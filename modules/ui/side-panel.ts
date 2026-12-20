@@ -20,7 +20,7 @@ export type SidePanelKind = "record" | "pdf" | "call";
 // Never narrower than the minimum, never more than 60 % of the window
 // (on windows where that is less, the minimum wins).
 export const SIDE_PANEL_WIDTH = {
-  record: { key: "flowplan-side-panel-record", fallback: 520, min: 360 },
+  record: { key: "flowplan-side-panel-record", fallback: 720, min: 360 },
   pdf: { key: "flowplan-side-panel-pdf", fallback: 560, min: 360 },
   call: { key: "flowplan-side-panel-call", fallback: 380, min: 300 },
 } satisfies Record<SidePanelKind, { key: string; fallback: number; min: number }>;

@@ -78,6 +78,8 @@ import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, 
 import { foldOption } from "@/modules/database-model/option-search";
 import { SprintContext } from "@/modules/databases/ui/sprint-context";
 import { RecordLayoutEditor } from "@/modules/databases/ui/record-layout-editor";
+import { RecordMoreMenu, RecordPeekMenu, type RecordMenuEntry } from "@/modules/screens/ui/record-head";
+import { RecordAddProperty } from "@/modules/screens/ui/record-add-property";
 import { RecordPropertyList } from "@/modules/databases/ui/record-property-order";
 import { RecordPropertiesFold, useRecordDevice } from "@/modules/databases/ui/record-properties-fold";
 import { RecordSideColumnToggle, useSideColumnFolded } from "@/modules/databases/ui/record-side-column";
@@ -214,7 +216,7 @@ import { UnlinkedMentions } from "@/modules/documents/ui/unlinked-mentions";
 import { DuplicateHint, RelatedPages } from "@/modules/documents/ui/related-pages";
 import { useDiscoveryPanels } from "@/modules/document-model/discovery-panels-prefs";
 import { MarkdownRecordsImport } from "@/modules/import-export/ui/markdown-records-import";
-import { DatabaseExportMenu, RecordExportMenu } from "@/modules/import-export/ui/record-export";
+import { DatabaseExportMenu } from "@/modules/import-export/ui/record-export";
 import { DatabaseImportInput, DatabaseImportMenu, DatabaseImportSub } from "@/modules/databases/ui/database-import-menu";
 import { hasBookmarkLinks, useLinkCheck } from "@/modules/capture/ui/link-check";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked } from "@/modules/contacts/ui/contacts";
@@ -282,7 +284,6 @@ import {
   Star,
   Funnel,
   Rows,
-  ArrowsIn,
   ArrowsOut,
   LockSimple,
   LockSimpleOpen,
@@ -799,7 +800,7 @@ function DatabaseViewBody({
     [newView, setNewView] = useState(false),
     [rowId, setLocalRowId] = useState<string | null>(record?.id ?? null),
     [fieldDraft, setFieldDraft] = useState<
-      Field & { bidirectional?: boolean; inverseName?: string }
+      Field & { bidirectional?: boolean; inverseName?: string; fromRecord?: string }
     >({
       id: "",
       name: "",
@@ -1253,7 +1254,9 @@ function DatabaseViewBody({
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
-  const docksIn = (mode: RecordOpenMode) => mode === "side" && recordDocks(view.type, view.sidePanel);
+  // A side peek docks beside the view (nothing dimmed, the rows stay usable)
+  // unless the view chose "Over".
+  const docksIn = (mode: RecordOpenMode) => mode === "side" && recordDocks(view.type, view.sidePanel ?? "beside");
   const docking = docksIn(viewRecordMode);
   const dockRoom = useRecordDock();
   const modeOnScreen = (mode: RecordOpenMode): RecordOpenMode => (docksIn(mode) && !dockRoom ? "full" : mode);
@@ -1732,6 +1735,7 @@ function DatabaseViewBody({
   const recordGone = !!record && !selected;
   const closeGoneRecord = useEffectEvent(() => record?.onClose());
   // Records of other databases from relation cells open on top (#192).
+  const rowDetailRef = useRef<HTMLDivElement>(null);
   const relatedRecord = useRelatedRecord();
   const selectedEditable = editable && selected?.role !== "viewer";
   // Open for reading: the text without editing, handles or block menus.
@@ -1811,207 +1815,241 @@ function DatabaseViewBody({
   }
   const canManageAccess = (row: Row) =>
     editable && (data.role === "owner" || row.created_by === userId);
-  // The record's header: open as a page, favorite, permissions, layout.
+  // The record's header, as Notion lays it out: at the left "Open in full
+  // page", "Switch peek mode" and the arrows to the records before and after
+  // it, at the right Share, Copy link, Favourite and "More actions" (reading
+  // mode, permissions, layout, export, trash).
+  const copyRecordLink = async (row: Row) => {
+    try {
+      await navigator.clipboard.writeText(
+        `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`,
+      );
+      showToast({ text: t("Link kopiert", "Link copied") });
+    } catch {
+      onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+    }
+  };
+  // How this record opens from now on, for this view.
+  const setViewRecordDefault = (mode: RecordOpenMode) =>
+    updateView({ recordOpen: mode })
+      .then((saved) => {
+        if (saved) showToast({ text: t(`Einträge dieser Ansicht öffnen jetzt: ${t(recordOpenLabels[mode])}.`, `Records of this view now open as “${t(recordOpenLabels[mode])}”.`) });
+      })
+      .catch(reportError);
   const recordActions = (row: Row) => {
     const starred = favoriteRows.some((f) => f.rowId === row.id);
     const access = row.access || "inherit";
     const AccessIcon =
       access === "inherit" ? UsersThree : access === "private" ? LockSimple : LockSimpleOpen;
-    const backLabel = t(`Zurück zur Ansicht „${t(recordOpenLabels[viewRecordMode])}“`, `Back to “${t(recordOpenLabels[viewRecordMode])}”`);
+    const changes = editable && row.role !== "viewer";
+    const rowTitle = cellText(row.cells[fields[0]?.id || "title"]) || t("Eintrag", "Record||database noun");
     // The record as a page of its own (#231): a real link, so it also
     // opens in a new tab or window.
     const pageHash = pageLocationHash({ pageId: page.id, rowId: row.id, full: true });
+    const chooseMode = (mode: RecordOpenMode) => {
+      if (mode === "full") {
+        if (record) return record.onOpenInDatabase(true);
+        if (!pageRecord) openRecordAs(row.id, "full");
+        return;
+      }
+      if (mode === recordMode && !pageRecord) return;
+      setRowId(row.id, undefined, undefined, mode);
+    };
+    const moreGroups: RecordMenuEntry[][] = [
+      [
+        { id: "link", icon: <LinkIcon />, label: t("Link kopieren", "Copy link"), run: () => copyRecordLink(row) },
+        ...(changes ? [{ id: "duplicate", icon: <CopySimple />, label: t("Eintrag duplizieren", "Duplicate record"), run: () => recordsAction([row.id], "duplicate").catch(reportError) }] : []),
+        ...(changes
+          ? [
+              {
+                id: "reading",
+                icon: rowReading(row) ? <PencilSimple /> : <BookOpen />,
+                label: t("Lesemodus", "Reading mode"),
+                hint: keyHints.keys("Mod+Alt+E"),
+                checked: rowReading(row),
+                run: () => toggleRecordReading(row),
+              },
+            ]
+          : []),
+        ...(aiSummarize !== "hidden"
+          ? [
+              {
+                id: "summary",
+                icon: <Sparkle />,
+                label: t("Mit KI zusammenfassen", "Summarise with AI"),
+                disabled: aiSummarize !== "ok",
+                run: () => setAiSummary({ pageId: page.id, rowId: row.id, title: rowTitle, kind: "record" }),
+              },
+            ]
+          : []),
+        ...(canManageAccess(row)
+          ? [
+              {
+                id: "access",
+                icon: <AccessIcon />,
+                label: t("Rechte des Eintrags", "Record permissions"),
+                hint: access === "inherit" ? undefined : rowAccessSummary(row, t),
+                checked: accessOpen,
+                run: () => {
+                  setAccessOpen((v) => !v);
+                  setLayoutOpen(false);
+                },
+              },
+            ]
+          : []),
+      ],
+      editable && allowFieldChanges && !phoneRecord
+        ? [{ id: "layout", icon: <SlidersHorizontal />, label: t("Darstellung und Layout", "Appearance & layout"), run: () => (setLayoutOpen(true), setAccessOpen(false)) }]
+        : [],
+    ];
     return (
       <>
-        {stepPosition && stepPosition.total > 1 && (
-          <>
+        <div className="record-head-group record-head-left">
+          {!pageRecord && (
+            <a
+              className="icon-button record-page-toggle"
+              href={pageHash}
+              aria-label={t("Als Seite öffnen", "Open in full page")}
+              title={t("Als Seite öffnen", "Open in full page")}
+              onClick={(e) => {
+                if (!plainClick(e)) return;
+                e.preventDefault();
+                if (record) return record.onOpenInDatabase(true);
+                if (!routeNavigation) setLocalRowId(null);
+                openHash(pageHash);
+              }}
+            >
+              <ArrowsOut size={17} />
+            </a>
+          )}
+          {!record && (
+            <RecordPeekMenu
+              mode={recordMode}
+              onChoose={chooseMode}
+              onNewTab={() => window.open(`${location.origin}${location.pathname}${pageHash}`, "_blank", "noopener")}
+              onSetDefault={viewEditable && editable ? () => setViewRecordDefault(recordMode) : undefined}
+            />
+          )}
+          {stepPosition && stepPosition.total > 1 && (
             <RecordPager
               onPrevious={stepPosition.previous ? () => stepTo(stepPosition.previous!) : null}
               onNext={stepNext}
               also={docked ? () => boardRef.current : undefined}
             />
-            <span className="modal-heading-divider" aria-hidden="true" />
-          </>
-        )}
-        {pageRecord ? (
-          openMode !== "full" && (
+          )}
+          {recordMode === "full" && (
             <button
               type="button"
-              className="icon-button record-page-toggle active"
-              aria-pressed
-              aria-label={backLabel}
-              title={backLabel}
-              // Back to the dialog it came from, or to a new one.
-              onClick={() => leaveTo(pageLocationHash({ pageId: page.id, rowId: row.id }))}
+              className={`icon-button${recordFullWidth ? " active" : ""}`}
+              aria-pressed={recordFullWidth}
+              aria-label={t("Volle Breite", "Full width")}
+              title={
+                allWide
+                  ? t("Volle Breite – deine Einstellung „Seiten in voller Breite anzeigen“ ist an", "Full width – your setting “Show pages at full width” is on")
+                  : t("Volle Breite", "Full width")
+              }
+              disabled={allWide}
+              onClick={toggleRecordWide}
             >
-              <ArrowsIn size={17} />
+              <ArrowsOutLineHorizontal size={17} />
             </button>
-          )
-        ) : (
-          <a
-            className="icon-button record-page-toggle"
-            href={pageHash}
-            aria-label={t("Als Seite öffnen", "Open as page")}
-            title={t("Als Seite öffnen", "Open as page")}
-            onClick={(e) => {
-              if (!plainClick(e)) return;
-              e.preventDefault();
-              if (record) return record.onOpenInDatabase(true);
-              if (!routeNavigation) setLocalRowId(null);
-              openHash(pageHash);
-            }}
-          >
-            <ArrowsOut size={17} />
-          </a>
-        )}
-        {/* In the middle (#859): "Daneben öffnen" moves it beside the view. */}
-        {recordMode === "center" && !record && !pageRecord && (
-          <button
-            type="button"
-            className="icon-button record-open-beside"
-            aria-label={t("Daneben öffnen", "Open beside")}
-            title={t("Daneben öffnen", "Open beside")}
-            onClick={() => setRowId(row.id, undefined, undefined, "side")}
-          >
-            <SidebarSimple size={17} />
-          </button>
-        )}
-        {recordMode === "full" && (
-          <button
-            type="button"
-            className={`icon-button${recordFullWidth ? " active" : ""}`}
-            aria-pressed={recordFullWidth}
-            aria-label={t("Volle Breite", "Full width")}
-            title={
-              allWide
-                ? t("Volle Breite – deine Einstellung „Seiten in voller Breite anzeigen“ ist an", "Full width – your setting “Show pages at full width” is on")
-                : t("Volle Breite", "Full width")
-            }
-            disabled={allWide}
-            onClick={toggleRecordWide}
-          >
-            <ArrowsOutLineHorizontal size={17} />
-          </button>
-        )}
-        <span className="modal-heading-divider" aria-hidden="true" />
-        {editable && row.role !== "viewer" && (
-          <button
-            type="button"
-            className={`icon-button read-mode-toggle${rowReading(row) ? " active" : ""}`}
-            aria-pressed={rowReading(row)}
-            aria-label={rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
-            title={(rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + keyHints.suffix("Mod+Alt+E")}
-            onClick={() => toggleRecordReading(row)}
-          >
-            {rowReading(row) ? <PencilSimple size={17} /> : <BookOpen size={17} />}
-          </button>
-        )}
-        <button
-          type="button"
-          className={`icon-button record-star${starred ? " active" : ""}`}
-          aria-pressed={starred}
-          aria-label={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
-          title={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
-          onClick={() =>
-            act({ action: "favorite.row", rowId: row.id, value: !starred })
-          }
-        >
-          <Star size={17} weight={starred ? "fill" : "regular"} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("Link kopieren", "Copy link")}
-          title={t("Link kopieren", "Copy link")}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`,
-              );
-              showToast({ text: t("Link kopiert", "Link copied") });
-            } catch {
-              onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
-            }
-          }}
-        >
-          <LinkIcon size={17} />
-        </button>
-        {editable && row.role !== "viewer" && (
-          // Share this record alone (#231); the database's Share stays with the database.
-          <button
-            type="button"
-            className={pageRecord ? "button compact share-button record-share-button" : "icon-button record-share-button"}
-            aria-label={t("Eintrag teilen", "Share record")}
-            title={t("Eintrag teilen", "Share record")}
-            onClick={() => setShareRecord({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
-          >
-            <ShareNetwork size={pageRecord ? 15 : 17} />
-            {pageRecord && t("Teilen", "Share")}
-          </button>
-        )}
-        {aiSummarize !== "hidden" && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-disabled={aiSummarize === "blocked" || undefined}
-            aria-label={t("Mit KI zusammenfassen", "Summarise with AI")}
-            title={aiSummarize === "blocked" ? aiBlockedHint : t("Mit KI zusammenfassen", "Summarise with AI")}
-            onClick={() => {
-              if (aiSummarize !== "ok") return;
-              setAiSummary({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Eintrag", "Record||database noun"), kind: "record" });
-            }}
-          >
-            <Sparkle size={17} />
-          </button>
-        )}
-        <RecordExportMenu
-          pageId={page.id}
-          rowId={row.id}
-          title={cellText(row.cells[fields[0]?.id || "title"]) || t("Eintrag", "Record||database noun")}
-          printRoot={() => document.querySelector<HTMLElement>(pageRecord ? ".record-page .row-detail" : ".modal .row-detail")}
-          onError={onError}
-          onToPage={editable && row.role !== "viewer" ? () => setToPage(row.id) : undefined}
-          onApplyTemplate={editable && row.role !== "viewer" && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
-          onQr={() => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
-          onSuggestTitle={
-            editable && row.role !== "viewer" && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
-              ? () => setTitleSuggest(row.id)
-              : undefined
-          }
-        />
-        {canManageAccess(row) && (
-          <button
-            type="button"
-            className={`icon-button record-access-button${access !== "inherit" ? " restricted" : ""}`}
-            aria-expanded={accessOpen}
-            aria-label={t(`${rowAccessSummary(row, t)} · Rechte des Eintrags`, `${rowAccessSummary(row, t)} · record permissions`)}
-            title={t(`${rowAccessSummary(row, t)} · Rechte des Eintrags`, `${rowAccessSummary(row, t)} · record permissions`)}
-            onClick={() => {
-              setAccessOpen((v) => !v);
-              setLayoutOpen(false);
-            }}
-          >
-            <AccessIcon size={17} />
-            {access !== "inherit" && (
+          )}
+        </div>
+        <div className="record-head-group record-head-right">
+          {canManageAccess(row) && access !== "inherit" && (
+            <button
+              type="button"
+              className="icon-button record-access-button restricted"
+              aria-expanded={accessOpen}
+              aria-label={t(`${rowAccessSummary(row, t)} · Rechte des Eintrags`, `${rowAccessSummary(row, t)} · record permissions`)}
+              title={t(`${rowAccessSummary(row, t)} · Rechte des Eintrags`, `${rowAccessSummary(row, t)} · record permissions`)}
+              onClick={() => {
+                setAccessOpen((v) => !v);
+                setLayoutOpen(false);
+              }}
+            >
+              <AccessIcon size={17} />
               <span>{access === "private" ? t("Privat", "Private") : t("Nur lesen", "Read only")}</span>
-            )}
-          </button>
-        )}
-        {editable && allowFieldChanges && (
+            </button>
+          )}
+          {changes && (
+            // Share this record alone (#231); the database's Share stays with the database.
+            <button
+              type="button"
+              className="button compact share-button record-share-button"
+              aria-label={t("Eintrag teilen", "Share record")}
+              title={t("Eintrag teilen", "Share record")}
+              onClick={() => setShareRecord({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
+            >
+              <ShareNetwork size={15} />
+              {t("Teilen", "Share")}
+            </button>
+          )}
           <button
             type="button"
             className="icon-button"
-            aria-expanded={layoutOpen}
-            aria-label={t("Layout anpassen", "Adjust layout")}
-            title={t("Layout anpassen", "Adjust layout")}
-            onClick={() => {
-              setLayoutOpen((v) => !v);
-              setAccessOpen(false);
-            }}
+            aria-label={t("Link kopieren", "Copy link")}
+            title={t("Link kopieren", "Copy link")}
+            onClick={() => copyRecordLink(row)}
           >
-            <SlidersHorizontal size={17} />
+            <LinkIcon size={17} />
           </button>
-        )}
+          <button
+            type="button"
+            className={`icon-button record-star${starred ? " active" : ""}`}
+            aria-pressed={starred}
+            aria-label={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
+            title={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
+            onClick={() => act({ action: "favorite.row", rowId: row.id, value: !starred })}
+          >
+            <Star size={17} weight={starred ? "fill" : "regular"} />
+          </button>
+          <RecordMoreMenu
+            groups={moreGroups}
+            exportProps={{
+              pageId: page.id,
+              rowId: row.id,
+              title: rowTitle,
+              printRoot: () => rowDetailRef.current,
+              onError,
+              onToPage: changes ? () => setToPage(row.id) : undefined,
+              onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+              onQr: () => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") }),
+              onSuggestTitle:
+                changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
+                  ? () => setTitleSuggest(row.id)
+                  : undefined,
+            }}
+            last={
+              rowEditable(row)
+                ? [
+                    {
+                      id: "trash",
+                      icon: <Trash />,
+                      label: t("Eintrag löschen", "Delete record"),
+                      danger: true,
+                      run: () => {
+                        // Gone at once; "Rückgängig" in the toast brings it back.
+                        setRowId(null);
+                        act({ action: "row.delete", rowId: row.id }).catch(reportError);
+                      },
+                    },
+                  ]
+                : undefined
+            }
+            footer={t(`Bearbeitet ${new Date(row.updated_at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}`, `Edited ${new Date(row.updated_at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}`)}
+            panel={
+              editable && allowFieldChanges && !phoneRecord && recordDevice !== "phone"
+                ? {
+                    open: layoutOpen,
+                    onClose: () => setLayoutOpen(false),
+                    label: t("Layout der Einträge", "Record layout"),
+                    children: <RecordLayoutEditor layout={recordLayout} fields={fields} save={(layout) => act({ action: "database.recordLayout", layout })} />,
+                  }
+                : undefined
+            }
+          />
+        </div>
       </>
     );
   };
@@ -2127,7 +2165,7 @@ function DatabaseViewBody({
             pageId: page.id,
             rowId: row.id,
             title,
-            printRoot: () => document.querySelector<HTMLElement>(".modal .row-detail"),
+            printRoot: () => rowDetailRef.current,
             onError,
             onToPage: changes ? () => setToPage(row.id) : undefined,
             onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
@@ -2356,11 +2394,17 @@ function DatabaseViewBody({
   // swipe sideways (or the arrows) opens the one before or after it in the
   // view's order and filter.
   const [phoneRecordEl, setPhoneRecordEl] = useState<HTMLDivElement | null>(null);
-  const phoneRecordRef = (el: HTMLDivElement | null) => {
-    watchRecordWidth(el);
-    setPhoneRecordEl(el);
-  };
   const phoneRecord = phoneCards && !!selected && !record;
+  const attachRowDetail = useCallback((el: HTMLDivElement | null) => {
+    rowDetailRef.current = el;
+    if (phoneRecord) setPhoneRecordEl(el);
+    const stop = watchRecordWidth(el);
+    return () => {
+      stop?.();
+      rowDetailRef.current = null;
+      if (phoneRecord) setPhoneRecordEl(null);
+    };
+  }, [phoneRecord]);
   const besideText = propertiesBeside(recordLayout.properties, { phone: phoneRecord || recordDevice === "phone", panel: docked || recordMode === "side" });
   const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
   const phoneGo = (id: string | null | undefined) => (id ? () => setRowId(id) : null);
@@ -3818,6 +3862,44 @@ function DatabaseViewBody({
   const optionPicker = (f: Field) => ({
     create: optionsEditable && hasOwnOptions(f) ? (name: string) => createOption(f.id, name) : undefined,
   });
+  // "+ Add a property" in an open record: the types of the table header's
+  // dialog; one chosen creates the property at once (a type that needs
+  // settings opens that dialog with name and type filled in) and the value
+  // of the open record takes the focus.
+  const recordPropertyTypes = Object.entries(fieldNames)
+    .filter(([k]) => k !== "sla" && moduleShownIn(hiddenModules, FIELD_MODULE[k]) && !(k === "aliases" && fields.some((f) => f.type === "aliases")))
+    .map(([k, n]) => ({ id: k, label: t(n[0], n[1]) }));
+  async function addRecordProperty(type: string, name: string) {
+    if (!isFieldType(type) || !editable || !allowFieldChanges) return;
+    const base = name || t(...fieldNames[type]);
+    let unique = base;
+    for (let n = 2; fields.some((f) => f.name.toLowerCase() === unique.toLowerCase()); n++) unique = `${base} ${n}`;
+    const id = crypto.randomUUID();
+    const needsSettings = !["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "checklist", "person", "created_at", "updated_at", "created_by", "updated_by", "files"].includes(type);
+    if (needsSettings) {
+      const draft: typeof fieldDraft = { id, name: unique, type, fromRecord: selected?.id };
+      if (type === "id") draft.prefix = suggestedPrefix(page.title);
+      setFieldDraft(draft);
+      setFieldVersion(data.database.version);
+      setFieldError("");
+      setNewField(true);
+      return;
+    }
+    const created: Field = { id, name: unique, type };
+    if (type === "select" || type === "multiselect") created.options = [];
+    const saved = await updateSchema([...fields, created]);
+    if (saved) await revealRecordProperty(id);
+  }
+  async function revealRecordProperty(id: string) {
+    // New, it is empty: shown even where empty properties are hidden.
+    setShowEmpty(true);
+    // The new row appears with the refreshed data: its value takes the focus.
+    for (let tries = 0; tries < 30; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const value = document.querySelector<HTMLElement>(`[data-property="${CSS.escape(id)}"] .record-value, [data-property="${CSS.escape(id)}"] .row-property-value :is(button, input, select)`);
+      if (value) return value.focus();
+    }
+  }
   function openFieldSettings(f: Field) {
     setFieldDraft({
       ...f,
@@ -5226,6 +5308,10 @@ function DatabaseViewBody({
       setRowId(r.id);
     }
   }
+  // The title cell of a table row is edited where it stands (a mouse click
+  // on its text) when it is a plain text property of a record one may change.
+  const titleEditable = (r: Row) => rowEditable(r) && !phoneLayout && titleMode(fields[0]) === "text" && !fieldLocked(r, fields[0]);
+  const titleEditsInPlace = (r: Row) => titleEditable(r) && !!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
   // The record icon dialog (#788: the page icon dialog's tabs Emoji ·
   // Symbole · Bild), from the open record or from a record's menu.
   function rowIconDialog(row: Row, onClose: () => void) {
@@ -5295,7 +5381,13 @@ function DatabaseViewBody({
             style={stickyCell(f, i).style}
             title={lockedTitle(f, r)}
             onClick={() => {
-              if (
+              // The title: a click on its text edits it (with a mouse; a
+              // finger opens the record); "Öffnen" at the cell's end and
+              // Enter on it open the record.
+              if (f.id === fields[0].id && titleEditsInPlace(r)) {
+                cellOpenedByClick.current = true;
+                setEditingCell({ rowId: r.id, fieldId: f.id, groupKey });
+              } else if (
                 !rowEditable(r) ||
                 f.id === fields[0].id ||
                 computedTypes.includes(f.type) ||
@@ -5402,9 +5494,20 @@ function DatabaseViewBody({
                   // The title opens the record: a real button, so Enter and
                   // Space work and the dialog can hand the focus back here.
                   <>
+                  <span className="row-title-main" data-editable={titleEditable(r) || undefined}>
+                    {r.icon && <PageIcon name={r.icon} size={15} className="row-icon" />}
+                    <span className="row-title-text flex-1 min-w-[0]">{display(r, f)}</span>
+                    {contentTip(r) && (
+                      // The record has content (#1096): the start of its
+                      // preview on hover.
+                      <span className="row-content-mark" title={contentTip(r)}>
+                        <TextAlignLeft size={13} aria-hidden="true" />
+                      </span>
+                    )}
+                  </span>
                   <button
                     type="button"
-                    className="row-title-link"
+                    className="row-title-link row-open-pill"
                     aria-label={
                       contentTip(r)
                         ? t(`Eintrag öffnen: ${title} (hat Inhalt)`, `Open record: ${title} (has content)`)
@@ -5415,19 +5518,8 @@ function DatabaseViewBody({
                       setRowId(r.id);
                     }}
                   >
-                    {r.icon && <PageIcon name={r.icon} size={15} className="row-icon" />}
-                    <span className="row-title-text flex-1 min-w-[0]">{display(r, f)}</span>
-                    {contentTip(r) && (
-                      // The record has content (#1096): the start of its
-                      // preview on hover; a click opens the record, as on
-                      // the title.
-                      <span className="row-content-mark" title={contentTip(r)}>
-                        <TextAlignLeft size={13} aria-hidden="true" />
-                      </span>
-                    )}
-                    {/* The word is drawn by CSS (data-label): the cell's
-                        text stays the title, also when copied or read. */}
-                    <span className="row-open-mark row-open-pill" aria-hidden="true" data-label={t("Öffnen", "Open")} />
+                    <ArrowSquareOut size={12} aria-hidden="true" />
+                    <span className="row-open-pill-text" data-label={t("Öffnen", "Open")} aria-hidden="true" />
                   </button>
                   {timerButton(r, title)}
                   </>
@@ -5982,7 +6074,7 @@ function DatabaseViewBody({
           <Select
             aria-label={t("Seitenleiste", "Side peek")}
             disabled={!viewEditable}
-            value={recordDocks(view.type, view.sidePanel) ? "beside" : "over"}
+            value={recordDocks(view.type, view.sidePanel ?? "beside") ? "beside" : "over"}
             onChange={(e) => updateView({ sidePanel: z.enum(["beside", "over"]).parse(e.target.value) })}
           >
             <option value="beside">{t("Daneben – die Ansicht wird schmaler", "Beside – the view narrows")}</option>
@@ -8706,6 +8798,7 @@ function DatabaseViewBody({
             const {
               bidirectional: _bidirectional,
               inverseName: _inverseName,
+              fromRecord,
               ...draft
             } = fieldDraft;
             if (draft.type === "formula")
@@ -8795,8 +8888,10 @@ function DatabaseViewBody({
                     ? t("1 Nummer übernommen.", "1 number kept.")
                     : t(`${numbers.taken.toLocaleString(LOCALE_TAG)} Nummern übernommen.`, `${numbers.taken.toLocaleString(LOCALE_TAG)} numbers kept.`),
               });
-            if (r) setNewField(false);
-            else
+            if (r) {
+              setNewField(false);
+              if (fromRecord && fromRecord === selected?.id) await revealRecordProperty(draft.id);
+            } else
               setFieldError(
                 t("Die Eigenschaft konnte nicht gespeichert werden. Dein Entwurf bleibt erhalten.", "The property could not be saved. Your draft is kept."),
               );
@@ -9788,7 +9883,7 @@ function DatabaseViewBody({
             <RecordSkeleton />
           </div>
         ) : selected && (
-          <div className={`row-detail${phoneRecord ? " phone-record [touch-action:pan-y_pinch-zoom]" : ""}`} ref={phoneRecord ? phoneRecordRef : watchRecordWidth}>
+          <div className={`row-detail${phoneRecord ? " phone-record [touch-action:pan-y_pinch-zoom]" : ""}`} ref={attachRowDetail}>
             {phoneRecord && phoneArrange && (
               <div className="phone-arrange-bar position-sticky top-[var(--modal-heading-bottom,_theme(--spacing-fixed-0))] z-5 flex items-center gap-fixed-10 m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-8)_theme(--spacing-fixed-8)_theme(--spacing-fixed-14)] rounded-[theme(--spacing-fixed-12)] [background:var(--blue-light)] text-accent-strong [font-size:var(--text-md)]" role="status">
                 <span>{t("Tippe auf einen Griff, um die Eigenschaft zu verschieben.", "Tap a handle to move the property.")}</span>
@@ -9878,7 +9973,7 @@ function DatabaseViewBody({
                 )}
               </CoverFrame>
             )}
-            {layoutOpen && editable && allowFieldChanges && (
+            {layoutOpen && editable && allowFieldChanges && (phoneRecord || recordDevice === "phone") && (
               <RecordLayoutEditor
                 layout={recordLayout}
                 fields={fields}
@@ -10081,6 +10176,9 @@ function DatabaseViewBody({
                     </Fragment>
                     )}
                   />
+                  {selectedEditable && editable && allowFieldChanges && !phoneRecord && recordDevice !== "phone" && (
+                    <RecordAddProperty types={recordPropertyTypes} onPick={(type, name) => addRecordProperty(type, name).catch(reportError)} />
+                  )}
                   {emptyHidden > 0 && (
                     <button
                       className="text-button"
@@ -10209,20 +10307,6 @@ function DatabaseViewBody({
                 {!commentsFirst && recordComments}
               </div>
             </div>
-            {selectedEditable && !phoneRecord && (
-              <button
-                className="button danger"
-                onClick={() => {
-                  // Gone at once; "Rückgängig" in the toast brings it back.
-                  const id = selected.id;
-                  setRowId(null);
-                  act({ action: "row.delete", rowId: id }).catch(reportError);
-                }}
-              >
-                <Trash />
-                {t("Eintrag löschen", "Delete record")}
-              </button>
-            )}
           </div>
         );
         if (docked && selected)
@@ -10236,6 +10320,7 @@ function DatabaseViewBody({
                 actions={recordActions(selected)}
                 onClose={closeRecord}
                 className="record-dock"
+                bare
                 // A new record keeps the focus in its title.
                 autoFocus={freshRowId !== selected.id}
               >
@@ -10272,6 +10357,9 @@ function DatabaseViewBody({
         }}
         title={t("Eintrag", "Record||database noun")}
         wide
+        // The header holds the actions only (not on phones: their own bar).
+        bare={!phoneRecord}
+        closeFirst={!phoneRecord && recordMode === "side"}
         // Centred records are bottom sheets on phones.
         sheet={!phoneRecord && recordMode !== "full" && recordMode !== "side"}
         actions={selected && (phoneRecord ? phoneRecordBar(selected) : recordActions(selected))}

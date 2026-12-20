@@ -36,7 +36,7 @@ test("the record's heading stays at the top while the content scrolls", async ({
       pageId: db.id,
       version: current.database.version,
       fields: [{ id: "title", name: "Name", type: "text" }],
-      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: mode }],
+      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: mode, sidePanel: "over" }],
     });
     await page.goto("about:blank");
     await page.goto(`/#page=${db.id}&row=${row.id}`);
@@ -70,7 +70,6 @@ test("the record's heading stays at the top while the content scrolls", async ({
     await expect.poll(line).not.toBe(plain);
     const after = (await heading.boundingBox())!;
     expect(Math.abs(after.y - before.y), `${mode}: heading moved`).toBeLessThan(2);
-    await expect(dialog.getByRole("heading", { name: "Eintrag", exact: true })).toBeInViewport();
     await expect(close).toBeInViewport({ ratio: 1 });
     // Nothing of the content shows through the heading.
     const box = (await close.boundingBox())!;

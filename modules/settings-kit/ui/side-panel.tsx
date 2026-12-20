@@ -10,7 +10,7 @@
 import { useEffectEvent, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
-import { X } from "@phosphor-icons/react";
+import { CaretDoubleRight, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SidebarResize } from "@/modules/ui/ui/sidebar-resize";
 import { useSheetDrag } from "@/modules/ui/ui/sheet-drag";
@@ -60,6 +60,7 @@ export function SidePanel({
   inline = false,
   autoFocus = true,
   onKeyDown,
+  bare = false,
 }: {
   kind: SidePanelKind;
   // Who has the panel (one at a time, modules/app-shell/side-dock.ts).
@@ -77,6 +78,9 @@ export function SidePanel({
   // Focus moves into the panel when it opens.
   autoFocus?: boolean;
   onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
+  // A record's header: the close button first as "»", then the actions; the
+  // title stays as the panel's name for screen readers only.
+  bare?: boolean;
 }) {
   const t = useT();
   const headingId = useId();
@@ -185,15 +189,15 @@ export function SidePanel({
           hint={t("Ziehen zum Ändern, Doppelklick setzt zurück", "Drag to resize, double-click to reset")}
         />
       )}
-      <header className="side-panel-head">
+      <header className={`side-panel-head${bare ? " side-panel-head-bare" : ""}`}>
         {icon}
-        <h2 id={headingId} className="side-panel-heading" tabIndex={-1} aria-label={label}>
+        <h2 id={headingId} className={`side-panel-heading${bare ? " sr-only" : ""}`} tabIndex={-1} aria-label={label}>
           {title}
         </h2>
         <span className="side-panel-actions">
           {actions}
           <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen (Esc)", "Close (Esc)")} onClick={() => onClose()}>
-            <X size={18} />
+            {bare ? <CaretDoubleRight size={17} /> : <X size={18} />}
           </button>
         </span>
       </header>

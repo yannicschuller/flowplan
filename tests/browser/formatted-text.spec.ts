@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { nextFrame } from "./frame-signals";
+import { openRecord } from "./record-open";
 
 // Formatted text properties (#126): a table cell edits bold, links and line
 // breaks with the keyboard and shows them formatted; existing values with
@@ -145,7 +146,7 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   await expect(link).toHaveAttribute("rel", /noopener/);
 
   // The record: line breaks shown, Enter makes another one.
-  await row("Alpha").getByText("Alpha", { exact: true }).click();
+  await openRecord(row("Alpha"), "Alpha");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   // The value shows formatted (its link as text inside the button) and
   // opens the editor on click (#519).
@@ -167,7 +168,7 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   if (shots) await entry.screenshot({ path: `${shots}/record-dialog.png` });
   // Leaving the field saves (a click beside it: in the panel's sheet on phones).
   if (info.project.name === "mobile") await panel.getByRole("heading").click();
-  else await entry.getByRole("heading").first().click();
+  else await entry.getByRole("heading", { name: "Kommentare" }).click();
   await expect.poll(() => notes("Alpha")).toBe("[Hello](https://example.com/docs) **world**\nsecond line\n_third_");
   expect(errors).toEqual([]);
 });

@@ -135,11 +135,17 @@ test("timeline records dock beside the view: switch, ↑/↓, Escape, width kept
   await expect(page.getByRole("complementary", { name: "Eintrag „Entwurf“" })).toBeVisible();
   // The width: dragged (here with the keyboard) and kept after a reload.
   const handle = page.getByRole("separator", { name: "Breite des Seitenfensters" });
-  const wide = (await page.locator(".side-panel").boundingBox())!.width;
+  const panelWidth = async () => Math.round((await page.locator(".side-panel").boundingBox())!.width);
+  await expect.poll(panelWidth).toBe(720);
   await handle.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
-  await expect.poll(async () => (await page.locator(".side-panel").boundingBox())!.width).toBeGreaterThan(wide + 150);
-  const dragged = Math.round((await page.locator(".side-panel").boundingBox())!.width);
+  // Four 48 px steps reach the 60% cap. Save a width below it so the
+  // reload also distinguishes the stored width from the cap.
+  const cap = Math.round(page.viewportSize()!.width * 0.6);
+  await expect.poll(panelWidth).toBe(cap);
+  await page.keyboard.press("Shift+ArrowRight");
+  const dragged = cap - 48;
+  await expect.poll(panelWidth).toBe(dragged);
   // Escape closes it, the view gets its width back.
   await page.locator(".side-panel-heading").focus();
   await page.keyboard.press("Escape");
@@ -149,7 +155,7 @@ test("timeline records dock beside the view: switch, ↑/↓, Escape, width kept
   await expect(timeline).toBeVisible({ timeout: 30_000 });
   await name(rows[2]).click();
   await expect(page.getByRole("complementary", { name: "Eintrag „Abgabe“" })).toBeVisible();
-  await expect.poll(async () => Math.round((await page.locator(".side-panel").boundingBox())!.width)).toBe(dragged);
+  await expect.poll(panelWidth).toBe(dragged);
   // ×: closed.
   await page.getByRole("button", { name: "Seitenfenster schließen" }).click();
   await expect(page.locator(".side-panel")).toHaveCount(0);

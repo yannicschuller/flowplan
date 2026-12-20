@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { ensureAccount } from "./sign-in-form";
+import { openRecordById } from "./record-open";
 // The first view after a full navigation (editor chunk, comments) may take
 // longer than an assertion's 5 s on a busy dev server.
 const LOAD = 30_000;
@@ -126,7 +127,7 @@ async function fixture(page: Page, browser: Browser) {
         await shade.click({ position: { x: 300, y: 600 } });
     }
     if (record)
-      await p.locator(`[data-row-id="${row.id}"] .title-cell`).click();
+      await openRecordById(p, row.id);
     await expect(p.locator(".tiptap")).toContainText("Alpha Bravo", { timeout: LOAD });
   }
   async function threads(record = false, p = page, detail = "") {

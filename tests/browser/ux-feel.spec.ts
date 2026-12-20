@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { createdResult } from "../helpers/created-result";
 import { gate, animationsDone } from "./frame-signals";
+import { openRecord } from "./record-open";
 
 // Feeling instant: optimistic changes (shown before the server answers,
 // rolled back with its message when it refuses), "Rückgängig" toasts, and
@@ -117,9 +118,10 @@ test("a deleted record comes back with Mod+Z", async ({ page }, info) => {
   const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Liste ${Date.now()}`, kind: "database" });
   await command({ action: "row.create", pageId: p.id, cells: { title: "Bleibt erhalten" } });
   await page.goto(`/#page=${p.id}`);
-  await page.getByText("Bleibt erhalten").click({ timeout: 20_000 });
+  await openRecord(page, "Bleibt erhalten");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
-  await entry.getByRole("button", { name: "Eintrag löschen" }).click();
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Eintrag löschen" }).click();
   await expect(page.locator(".database").getByText("Bleibt erhalten")).toHaveCount(0, { timeout: 400 });
   await expect(page.locator(".toast-undo")).toContainText("„Bleibt erhalten“ in den Papierkorb gelegt");
   await page.locator("main").focus();

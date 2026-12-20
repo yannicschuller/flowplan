@@ -33,7 +33,7 @@ Oben steht die **Kontaktkarte**: Foto (oder Initialen), Position und Firma, ankl
 
 Das Foto ist das Symbol des Eintrags: **Symbol ändern → Bild** setzt eines, beim vCard- oder LDAP-Import kommt es mit.
 
-Die Kontaktkarte ist eine Einstellung des Layouts: **Layout anpassen** (Regler im Eintrag) → **Kontaktkarte oben**. So bekommt auch eine bestehende Datenbank eine Kontaktkarte, wenn sie Eigenschaften mit den Kennungen `firstName`, `lastName`, `company`, `email` … hat.
+Die Kontaktkarte ist eine Einstellung des Layouts: **⋯ → Darstellung und Layout** (im Eintrag) → **Kontaktkarte oben**. So bekommt auch eine bestehende Datenbank eine Kontaktkarte, wenn sie Eigenschaften mit den Kennungen `firstName`, `lastName`, `company`, `email` … hat.
 
 ## Kontakte erwähnen
 

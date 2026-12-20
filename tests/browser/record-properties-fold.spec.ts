@@ -124,13 +124,16 @@ test.describe("on an iPhone", () => {
 test.describe("on a larger screen", () => {
   test.use({ viewport: { width: 1440, height: 1000 }, locale: "de-DE" });
 
-  test("open by default; folding there leaves phones alone; printing shows all", async ({ page }) => {
+  test("open by default; folding there leaves phones alone; printing shows all", async ({ page }, info) => {
     const { db, first, second } = await setup(page);
     await page.goto(`/#page=${db}&row=${first}`);
     const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
-    const toggle = entry.getByRole("button", { name: "Eigenschaften", exact: true });
+    // The desktop chevron gets its name from the title; touch keeps the visible label.
+    const mouse = info.project.name === "desktop";
+    const toggle = entry.getByRole("button", { name: mouse ? "Eigenschaften einklappen" : "Eigenschaften", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(entry.getByRole("button", { name: /^Budget: / })).toBeVisible();
+    if (mouse) await entry.getByRole("group", { name: "Eigenschaften", exact: true }).hover();
     await toggle.click();
     const summary = entry.getByRole("button", { name: /^Eigenschaften ausklappen/ });
     await expect(summary).toContainText("In Arbeit");

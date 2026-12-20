@@ -57,8 +57,10 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   await page.goto(`/#page=${db.id}&row=${record.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry.locator(".row-document")).toContainText("Absatz 40");
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
-  const layout = entry.getByRole("group", { name: "Layout der Einträge" });
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+  // The layout settings are a panel next to the menu, outside the dialog.
+  const layout = page.getByRole("group", { name: "Layout der Einträge" });
   const place = layout.getByLabel("Position der Unterseiten");
   await expect(place).toHaveValue("bottom");
   await place.selectOption("top");
@@ -70,11 +72,12 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   // Directly below the properties.
   expect(await above(entry.locator(".row-properties"), subPages)).toBe(true);
 
-  // The side panel.
+  // A side peek opens as a full page on phones.
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  await expect(entry).toHaveClass(/modal-side/);
-  await expect(subPages.locator(".record-subpage")).toHaveCount(1);
-  expect(await above(subPages, entry.locator(".row-document"))).toBe(true);
+  const dock = info.project.name === "mobile" ? recordPage : page.locator(".side-panel.record-dock");
+  await expect(dock).toBeVisible();
+  await expect(dock.locator(".record-subpages .record-subpage")).toHaveCount(1);
+  expect(await above(dock.locator(".record-subpages"), dock.locator(".row-document"))).toBe(true);
 
   // The record's page.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);

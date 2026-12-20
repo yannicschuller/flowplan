@@ -3,6 +3,7 @@ import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
+import { openRecordById } from "./record-open";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function fixture(page: Page, browser: Browser) {
@@ -118,7 +119,7 @@ async function fixture(page: Page, browser: Browser) {
       if (await shade.isVisible())
         await shade.click({ position: { x: 300, y: 600 } });
     }
-    if (rid) await p.locator(`[data-row-id="${rid}"] .title-cell`).click();
+    if (rid) await openRecordById(p, rid);
     await expect(p.locator(".tiptap")).toBeVisible({ timeout: 30_000 }); // The editor loads with the page.
     await expect
       .poll(() =>
@@ -298,7 +299,8 @@ test("row documents isolate cursors per row and generation and remove revoked re
     f.db
       .prepare("DELETE FROM members WHERE workspace_id=? AND user_id=?")
       .run(f.boot.workspace.id, f.uid);
-    await expect(page.locator(".collaborator-cursor")).toHaveCount(0);
+    // Allow one 5 s heartbeat and its response, but not the 15 s lease expiry.
+    await expect(page.locator(".collaborator-cursor")).toHaveCount(0, { timeout: 8000 });
     expect(f.errors).toEqual([]);
   } finally {
     await f.context.close();

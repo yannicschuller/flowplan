@@ -96,10 +96,11 @@ test("records follow their database's space; a switch beats it", async ({ page }
   await page.goto(`/#page=${db}&row=${row}`);
   const record = page.getByRole("dialog", { name: "Eintrag" });
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
-  const toggle = record.locator(".read-mode-toggle").first();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(toggle).toHaveAttribute("aria-label", "Bearbeiten");
-  await toggle.click();
+  // Reading mode is a checkbox item of the record's "Weitere Aktionen" menu.
+  await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+  const reading = page.getByRole("menuitemcheckbox", { name: /Lesemodus/ });
+  await expect(reading).toHaveAttribute("aria-checked", "true");
+  await reading.click();
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "true");
   await page.reload();
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "true", { timeout: 60_000 });

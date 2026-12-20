@@ -103,9 +103,9 @@ test("a record's toolbar docks at the bottom of its sheet, also while one writes
   await expect.poll(() => focusIn(page, ".ProseMirror")).toBe(false);
   await expect.poll(() => bottomOf(toolbar)).toBe(844);
 
-  // The end of the sheet scrolls above the toolbar: its last button stays
-  // reachable.
-  const remove = dialog.getByRole("button", { name: "Eintrag löschen" });
+  // The end of the sheet scrolls above the toolbar: its last block (the
+  // text) stays reachable.
+  const remove = editor;
   await remove.scrollIntoViewIfNeeded();
   await dialog.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect.poll(async () => (await bottomOf(remove)) <= Math.round((await box(toolbar)).y)).toBe(true);
