@@ -170,6 +170,13 @@ button.public-site-caret:hover {
   .public-page.with-site-nav.public-wide {
     margin-left: 264px;
   }
+  /* Embedded database tables leave the reading column for the window's
+     width elsewhere (app/globals.css, #391); beside the bar they would run
+     under it, so here they keep to the column and scroll in it. */
+  .public-page.with-site-nav:not(.public-wide) .public-embed {
+    width: auto;
+    margin-inline: 0;
+  }
   body:has(.public-page.with-site-nav) .legal-footer {
     margin-left: 264px;
   }
