@@ -41889,7 +41889,7 @@
       "to": [
         "tests/browser/whiteboard-label-gap.spec.ts"
       ],
-      "note": "The path selector infers SVGPathElement. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "The path selector infers SVGPathElement. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Supply required connector endpoint coordinates so the labels render on distinct routes and remain editable."
     },
     {
       "from": "tests/browser/whiteboard-link-records.spec.ts",
@@ -79289,7 +79289,7 @@
       "to": [
         "tests/browser/sidebar-tap-no-scroll.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded. The desktop case waits for hydration (aside.sidebar:not([inert])): the fork renders the sidebar on the server, and the dev server's late hydration put the scrolled list back to the top. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded. The desktop case waits for hydration (aside.sidebar:not([inert])): the fork renders the sidebar on the server, and the dev server's late hydration put the scrolled list back to the top. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Settle the clipped row after focus restoration before measuring the tap."
     },
     {
       "from": "tests/browser/sticky-table-footer.spec.ts",

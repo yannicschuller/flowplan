@@ -37,11 +37,11 @@ async function setup(page: Page) {
   const a = add({ type: "shape", shape: "rectangle", x: 0, y: 0, w: 120, h: 300, z: 1, fill: "#ffffff", stroke: "#1f2937" });
   const b = add({ type: "shape", shape: "rectangle", x: 400, y: 0, w: 120, h: 300, z: 2, fill: "#ffffff", stroke: "#1f2937" });
   const c = add({ type: "shape", shape: "rectangle", x: 400, y: 450, w: 120, h: 80, z: 3, fill: "#ffffff", stroke: "#1f2937" });
-  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 4, from: { id: a }, to: { id: b }, text: "Wird gelesen von" });
+  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 4, from: { id: a, x: 120, y: 150 }, to: { id: b, x: 400, y: 150 }, text: "Wird gelesen von" });
   // The elbow leaves the left box at the bottom: out of its right side it
   // would run along the straight arrow and draw over that arrow's label.
-  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 5, route: "elbow", from: { id: a, anchor: { x: 0.5, y: 1, side: "bottom" } }, to: { id: c }, text: "ja" });
-  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 6, route: "curved", from: { id: c }, to: { id: a }, text: "zurück\nzur Prüfung" });
+  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 5, route: "elbow", from: { id: a, x: 60, y: 300, anchor: { x: 0.5, y: 1, side: "bottom" } }, to: { id: c, x: 400, y: 490 }, text: "ja" });
+  add({ type: "connector", x: 0, y: 0, w: 0, h: 0, z: 6, route: "curved", from: { id: c, x: 413, y: 450 }, to: { id: a, x: 120, y: 201 }, text: "zurück\nzur Prüfung" });
   await command({
     action: "whiteboard.sync",
     pageId: board.id,

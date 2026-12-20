@@ -48,21 +48,23 @@ async function setUp(page: Page, tabs: boolean) {
 // the sticky filter field – as in the report – or, where the phone's
 // compact drawer folds the field (#1082), half under the list's top edge.
 async function scrollUnderFilter(first: Locator) {
-  await first.evaluate((row) => {
-    const scroller = row.closest<HTMLElement>(".sidebar-scroll")!;
-    const filter = scroller.querySelector<HTMLElement>(".tree-filter")?.getBoundingClientRect();
-    const edge = filter && filter.height > 0 ? filter.bottom : scroller.getBoundingClientRect().top;
-    scroller.scrollTop += row.getBoundingClientRect().top - edge + 12;
-  });
-  // Settled (no smooth scroll under way).
-  await first.page().waitForTimeout(200);
-  const hidden = await first.evaluate((row) => {
-    const scroller = row.closest<HTMLElement>(".sidebar-scroll")!;
-    const filter = scroller.querySelector<HTMLElement>(".tree-filter")?.getBoundingClientRect();
-    const edge = filter && filter.height > 0 ? filter.bottom : scroller.getBoundingClientRect().top;
-    return edge - row.getBoundingClientRect().top;
-  });
-  expect(hidden).toBeGreaterThan(4);
+  // The long-press menu can still restore focus and move the list while
+  // setting up the tap. Start recording only after the row stays clipped.
+  await expect.poll(async () => {
+    await first.evaluate((row) => {
+      const scroller = row.closest<HTMLElement>(".sidebar-scroll")!;
+      const filter = scroller.querySelector<HTMLElement>(".tree-filter")?.getBoundingClientRect();
+      const edge = filter && filter.height > 0 ? filter.bottom : scroller.getBoundingClientRect().top;
+      scroller.scrollBy({ top: row.getBoundingClientRect().top - edge + 12, behavior: "instant" });
+    });
+    await first.page().waitForTimeout(200);
+    return first.evaluate((row) => {
+      const scroller = row.closest<HTMLElement>(".sidebar-scroll")!;
+      const filter = scroller.querySelector<HTMLElement>(".tree-filter")?.getBoundingClientRect();
+      const edge = filter && filter.height > 0 ? filter.bottom : scroller.getBoundingClientRect().top;
+      return edge - row.getBoundingClientRect().top;
+    });
+  }).toBeGreaterThan(4);
 }
 
 type Frame = { t: number; open: boolean; scrollTop: number; top: number; height: number; above: number };

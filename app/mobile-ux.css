@@ -1399,7 +1399,7 @@ label.hit-check {
     padding: 0 12px;
     gap: 6px;
     background: none !important;
-    font-size: var(--text-base);
+    font-size: var(--text-sidebar);
   }
   .sidebar .main-nav.drawer-chips > button::before {
     content: "";
