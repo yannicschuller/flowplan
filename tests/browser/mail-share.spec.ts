@@ -143,7 +143,8 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await manage.getByRole("button", { name: "Teilen beenden" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Teilen beenden" }).click();
     await expect(sidebar.getByRole("heading", { name: "Geteilte Postfächer" })).toBeHidden({ timeout: 30_000 });
-    expect(sql((db) => (db.prepare("SELECT COUNT(*) AS n FROM mail_shares WHERE owner_id=?").get(anna) as { n: number }).n)).toBe(0);
+    // The account goes back into Anna's vault first, then the share is deleted.
+    await expect.poll(() => sql((db) => (db.prepare("SELECT COUNT(*) AS n FROM mail_shares WHERE owner_id=?").get(anna) as { n: number }).n)).toBe(0);
     await page.keyboard.press("Escape");
 
     // A mail card: inserted into the document, opening the mail again.
