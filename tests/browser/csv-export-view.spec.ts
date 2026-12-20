@@ -1,4 +1,5 @@
 import { parsedJson } from "../../modules/shared/json-value";
+import { openExportMenu } from "./database-controls";
 import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
@@ -58,7 +59,7 @@ test("CSV of the current view has its columns and readable names, and imports ba
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   await expect(page.getByText("A. Muster").first()).toBeVisible();
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("menuitem", { name: "CSV (aktuelle Ansicht)" }).click(),

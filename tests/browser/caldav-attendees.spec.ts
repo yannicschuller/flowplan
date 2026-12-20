@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openViewSettings } from "./database-controls";
 
 // "Ort und Teilnehmer" in the settings of a calendar view (#1035): a text
 // property as the location of synced CalDAV events, and attendees – off
@@ -36,9 +37,7 @@ test("choosing location and attendees for synced events", async ({ page }, info)
   const stored = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.views[0].eventText;
 
   await page.goto(`/#page=${db.id}`);
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).first().click();
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await settings.getByRole("tab", { name: "Datum", exact: true }).click();
+  const settings = await openViewSettings(page, "date");
   const extras = settings.getByRole("group", { name: "Ort und Teilnehmer", exact: true });
   await expect(extras.getByRole("heading", { name: "Ort und Teilnehmer (Synchronisierung mit CalDAV)" })).toBeVisible();
 

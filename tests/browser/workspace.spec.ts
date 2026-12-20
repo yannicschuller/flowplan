@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { openShare, searchPageMenu } from "./page-top-bar";
 import { formProof } from "./form-proof";
-import { addViewButton, addViewOfType, chooseNewPropertyType, openAdvancedFilter, openView } from "./database-controls";
+import { addViewButton, addViewOfType, chooseNewPropertyType, openAdvancedFilter, openGroupSettings, openView, openViewSettings, escapeViewSettings, switchViewSettings } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
@@ -579,17 +579,18 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
       (r: { cells: { status: string } }) => r.cells.status === "Erledigt",
     ),
   ).toBe(true);
-  await page
-    .getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })
-    .click();
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren" });
-  await settings.getByRole("tab", { name: "Spalten", exact: true }).click();
-  await settings
-    .getByRole("button", { name: "Status nach oben", exact: true })
-    .click();
+  const settings = await openViewSettings(page, "properties");
+  // The panel moves a property by its handle (Alt + ↑), the phone's dialog has arrows.
+  const up = settings.getByRole("button", { name: "Status nach oben", exact: true });
+  if (await up.count()) await up.click();
+  else {
+    await settings.getByRole("button", { name: /^Status verschieben/ }).focus();
+    await page.keyboard.press("Alt+ArrowUp");
+  }
   await expect
     .poll(async () => (await read()).database.views[0].fieldOrder?.[0])
     .toBe("status");
+  await switchViewSettings(settings, "columns");
   await settings
     .getByRole("spinbutton", { name: "Aufgabe Breite in Pixeln", exact: true })
     .fill("340");
@@ -1449,12 +1450,10 @@ test("rollup property picker, progress display and relation board groups work on
   // The toolbar's Group chip: "Gruppieren", or "Gruppieren · Nach …".
   const hint = page.locator(".board-group-hint");
   await expect(hint.getByRole("button", { name: "Gruppieren nach", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^Gruppieren(?: ·|$)/ }).click();
-  const grouping = page.getByRole("dialog", { name: "Gruppierung", exact: true });
+  const grouping = await openGroupSettings(page);
   await grouping.getByRole("radio", { name: "Aufgaben", exact: true }).check();
   await expect(grouping.locator("fieldset")).toBeEnabled();
-  await page.keyboard.press("Escape");
-  await expect(grouping).toHaveCount(0);
+  await escapeViewSettings(page, grouping);
   // Grouped by the relation: no hint any more.
   await expect(hint).toHaveCount(0);
   await expect(
@@ -2438,11 +2437,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
     "Aktualisierter Feed-Inhalt",
     { timeout: 15000 },
   );
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Ansicht konfigurieren",
-    exact: true,
-  });
+  const settings = await openViewSettings(page, "more");
   await settings
     .getByLabel("Feed-Dokumentinhalt", { exact: true })
     .selectOption("compact");
@@ -2454,8 +2449,9 @@ test("feed views show rich documents, load more entries and preserve searchable 
         ).feed?.content,
     )
     .toBe("compact");
-  await settings.getByRole("tab", { name: "Spalten", exact: true }).click();
-  await settings.getByRole("checkbox", { name: "Status", exact: true }).click();
+  await switchViewSettings(settings, "properties");
+  // The panel's eye button, the phone dialog's checkbox.
+  await settings.getByRole("button", { name: "Status ausblenden", exact: true }).or(settings.getByRole("checkbox", { name: "Status", exact: true })).click();
   await expect
     .poll(
       async () =>
@@ -2464,7 +2460,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
         ).hiddenFields,
     )
     .toEqual(["status"]);
-  await settings.getByRole("tab", { name: "Allgemein", exact: true }).click();
+  await switchViewSettings(settings, "more");
   await settings
     .getByRole("checkbox", { name: "Erstellungsdatum anzeigen", exact: true })
     .click();
@@ -2754,18 +2750,13 @@ test("grouped tables and lists collapse independently, select visible rows and m
   ])
     ids.push((await command({ action: "row.create", pageId: p.id, cells })).id);
   await page.goto(`/#page=${p.id}`);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Gruppierung",
-    exact: true,
-  });
+  const settings = await openGroupSettings(page);
   // One tap on the property groups (design review).
   await settings.getByRole("radio", { name: "Status", exact: true }).check();
   await expect
     .poll(async () => (await read()).database.views[0].groupBy)
     .toBe("status");
-  await page.keyboard.press("Escape");
-  await expect(settings).toHaveCount(0);
+  await escapeViewSettings(page, settings);
   const open = page.getByRole("rowgroup", { name: "Gruppe Open", exact: true }),
     done = page.getByRole("rowgroup", { name: "Gruppe Done", exact: true });
   await expect(open.locator(".title-cell")).toHaveText(["Alpha", "Beta"]);
@@ -2793,7 +2784,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   await expect(
     open.getByRole("button", { name: "Gruppe Open ausklappen", exact: true }),
   ).toHaveAttribute("aria-expanded", "false");
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
+  await openGroupSettings(page);
   await settings
     .getByRole("checkbox", { name: "Leere Gruppen ausblenden", exact: true })
     .click();
@@ -2806,8 +2797,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   await expect
     .poll(async () => (await read()).database.views[0].groupSettings.sort)
     .toBe("asc");
-  await page.keyboard.press("Escape");
-  await expect(settings).toHaveCount(0);
+  await escapeViewSettings(page, settings);
   await expect(page.locator(".data-table tbody")).toHaveCount(4);
   await expect
     .poll(() =>
@@ -3548,11 +3538,7 @@ test("gallery covers use document or file properties with independent size and f
   await expect(
     page.locator(".gallery-cover").filter({ hasText: "Kein Bild" }),
   ).toHaveCount(1);
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Ansicht konfigurieren",
-    exact: true,
-  });
+  const settings = await openViewSettings(page, "more");
   await settings
     .getByLabel("Galerie-Bildquelle", { exact: true })
     .selectOption("field:photo");

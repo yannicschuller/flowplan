@@ -122,6 +122,11 @@ test("gallery groups, the + Neu card, renaming in the list and the board's group
     await expect
       .poll(async () => (await f.read()).database.fields.find((x: { id: string }) => x.id === "status").optionColors?.Offen)
       .toBeTruthy();
+    await column.getByRole("button", { name: "Menü der Gruppe Offen" }).click();
+    await page.getByRole("menuitem", { name: "Gruppen bearbeiten" }).click();
+    const panel = page.getByRole("complementary", { name: "Ansichtseinstellungen" });
+    await expect(panel.getByRole("heading", { name: "Gruppieren", exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Schließen", exact: true }).click();
     // The column's ghost "Neue Gruppe" sits after the last column.
     await expect(page.locator(".board-add-group-ghost")).toBeVisible();
   } finally {
@@ -137,7 +142,7 @@ test("a later occurrence has no date editor and a grouped record has only one re
     await f.command({ action: "row.recurrence", pageId: f.pageId, rowId: row.id, version: row.version, recurrence: { freq: "weekly", interval: 1 } });
     await page.goto(`/#page=${f.pageId}`);
     await page.locator(`.calendar-day[data-day="${f.month}-27"] .calendar-chip.occurrence .calendar-event`).click({ button: "right" });
-    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Eintrag", exact: true })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Termin bearbeiten …" })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "Kopieren nach …" })).toBeVisible();

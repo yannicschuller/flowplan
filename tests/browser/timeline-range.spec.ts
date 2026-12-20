@@ -71,6 +71,9 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // Outside the fitted range, so T has to move the viewport even when all records fit.
+  const todayKey = "2026-09-01";
+  await page.clock.setFixedTime(new Date(todayKey + "T12:00:00Z"));
   const f = await fixture(page, `Zeitraum ${info.project.name} ${Date.now()}`);
   try {
     await page.goto(`/#page=${f.page.id}`);
@@ -202,8 +205,6 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
     await page.keyboard.press("f");
     await expect.poll(() => dayWidth(grid)).toBeLessThan(80);
     await page.keyboard.press("t");
-    const today = new Date();
-    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     await expect
       .poll(async () => {
         const v = await (await settings(timeline)).getByLabel("Timeline: Datum", { exact: true }).inputValue();
@@ -319,6 +320,7 @@ test("milestones as diamonds, titles that stay in sight with their properties, a
     // The checkbox property makes Abnahme a milestone; Nr. beside titles.
     const panel = await settings(timeline);
     await panel.getByLabel("Timeline: Meilensteine").selectOption({ label: "Ziel" });
+    await expect.poll(async () => (await view(f)).milestoneField).toBe("goal");
     await panel.getByRole("checkbox", { name: "Nr.", exact: true }).check();
     await expect.poll(async () => [(await view(f)).milestoneField, (await view(f)).labelFields]).toEqual(["goal", ["no"]]);
     await expect(timeline.locator(`[data-row-id="${f.rows.finish.id}"] .timeline-range`)).toHaveClass(/milestone/);

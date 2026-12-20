@@ -2,6 +2,14 @@
   "$comment": "Upstream declarations the fork re-implemented instead of moving. Read by port-list.mjs: an upstream change to one of them is reported as `rewritten` with its diff, to be ported by hand. `from` is the fork path of the upstream file (after move.mjs), `names` the top-level declarations (exported or not; \"(module scope)\" for top-level statements such as a loop), `to` the fork file or files that hold the fork's version, `note` what the fork did, in one sentence. Moved code (same text, other file) goes to redirects.json instead. Styles the fork re-implemented (a module converted to Tailwind) are CSS entries: `from` the fork path of the style sheet, and `names: [\"*\"]` (every rule), `selectors` (rules with one of these selectors) and/or `prefixes` (rules using a class with one of these prefixes, in any style sheet), `to` what holds the styles now; see css-rules.mjs.",
   "rewrites": [
     {
+      "from": "tests/browser/sidebar-brand-narrow.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-brand-narrow.spec.ts"
+      ],
+      "note": "Check all three K-Note toolbar actions against the macOS traffic lights and resize handle at every supported width."
+    },
+    {
       "from": "tests/ai-markdown.test.ts",
       "names": [],
       "to": [
@@ -780,7 +788,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). The filter panel test checks the filter chip row and one chip's panel, as the toolbar's Filter icon no longer opens a 640 px panel. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
     },
     {
       "from": "tests/browser/subspaces.spec.ts",
@@ -4815,7 +4823,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The calendar grid sets --calendar-span at runtime (the days a bar spans in its week row). The compact comment composer sets --comment-placeholder while empty."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty. The calendar grid sets --calendar-span at runtime for multi-day entries."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -20587,7 +20595,7 @@
       "to": [
         "tests/browser/database-controls.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape. openNewBoardGroup clicks \"Neue Gruppe\" inside the group panel, since the board also ends in a \"Neue Gruppe\" button."
+      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Helpers for the docked view settings panel, the grouping settings and the Export and Import entries of the tools menu. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape. A board's \"Neue Gruppe\" is reached through the grouping settings (the panel's Gruppieren page, the Group chip on a phone). Use the phone table's View and properties button and close board grouping in the panel or chip that opened it."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -21842,7 +21850,7 @@
       "to": [
         "tests/browser/record-access-layout.spec.ts"
       ],
-      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/page-icon-inline.spec.ts",
@@ -21996,7 +22004,7 @@
       "to": [
         "tests/browser/csv-round-trip.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/tabs-block.spec.ts",
@@ -22050,7 +22058,7 @@
       "to": [
         "tests/browser/qr-labels.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/protected-pages.spec.ts",
@@ -22146,7 +22154,7 @@
       "to": [
         "tests/browser/timeline-range.spec.ts"
       ],
-      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. The published timeline has no settings panel, so its zoom button is used from the header."
+      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. The published timeline has no settings panel, so its zoom button is used from the header. Place today outside the fitted window to exercise the T shortcut and wait for the milestone save before selecting labels."
     },
     {
       "from": "tests/stale-copy.test.ts",
@@ -27822,17 +27830,6 @@
       "from": "app/globals.css",
       "names": [
         ".chip-panel-alert"
-      ],
-      "to": [
-        "modules/databases/ui/database-toolbar.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".chip-property-list"
       ],
       "to": [
         "modules/databases/ui/database-toolbar.tsx"
@@ -37190,7 +37187,7 @@
       "to": [
         "tests/browser/design-batch.spec.ts"
       ],
-      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The page menu is a flat list with a search field; Darstellung & Layout and Mehr are submenus, the search lists their entries flat. Menu items are matched by their exact name (\"Verschieben\" beside \"In Datenbank verschieben …\")."
+      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field; Darstellung & Layout and Mehr are submenus, the search lists their entries flat. Menu items are matched by their exact name (\"Verschieben\" beside \"In Datenbank verschieben …\")."
     },
     {
       "from": "tests/browser/document-list.spec.ts",
@@ -41892,7 +41889,7 @@
       "to": [
         "tests/browser/timeline-schedule.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The unscheduled button names its drag hint through aria-describedby since de9cd17f3 (strict jsx-a11y), so the spec checks the accessible description instead of the aria-description attribute."
+      "note": "HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The unscheduled button names its drag hint through aria-describedby since de9cd17f3 (strict jsx-a11y), so the spec checks the accessible description instead of the aria-description attribute. Anchor drag targets early in the displayed month to avoid triggering edge scrolling."
     },
     {
       "from": "tests/browser/trash-loading.spec.ts",
@@ -41924,7 +41921,7 @@
       "to": [
         "tests/browser/whiteboard-label-gap.spec.ts"
       ],
-      "note": "The path selector infers SVGPathElement. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "The path selector infers SVGPathElement. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Supply required connector endpoint coordinates so the labels render on distinct routes and remain editable."
     },
     {
       "from": "tests/browser/whiteboard-link-records.spec.ts",
@@ -42892,7 +42889,7 @@
       "to": [
         "tests/browser/database-windows.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/export-downloads.spec.ts",
@@ -43728,7 +43725,7 @@
       "to": [
         "tests/browser/group-levels-filters.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/group-order.spec.ts",
@@ -43736,7 +43733,7 @@
       "to": [
         "tests/browser/group-order.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Notion parity: columns move through the column header menu."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: columns move through the column header menu. Escape goes back from grouping before closing the desktop panel."
     },
     {
       "from": "tests/browser/guest-live-editing.spec.ts",
@@ -44090,7 +44087,7 @@
       "to": [
         "tests/browser/subgroups.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Escape returns to the settings root before closing the panel."
     },
     {
       "from": "tests/browser/table-caption-toolbar.spec.ts",
@@ -44188,7 +44185,7 @@
       "to": [
         "tests/browser/timeline-setup.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize the native click log before listening and keep the empty-array assertion intact. Narrow click targets to Elements before matching uncancelled native select clicks. The fork moved the period select into the timeline settings, so they hold four enabled selects."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize the native click log before listening and keep the empty-array assertion intact. Narrow click targets to Elements before matching uncancelled native select clicks. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The fork moved the period select into the timeline settings, so they hold four enabled selects."
     },
     {
       "from": "tests/browser/timeline-unschedule.spec.ts",
@@ -73833,7 +73830,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -74180,7 +74177,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",
@@ -75030,7 +75027,7 @@
       "to": [
         "tests/browser/database-drop.spec.ts"
       ],
-      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Validate page.create results at both ID reads while keeping the raw command result for deletes. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Validate page.create results at both ID reads while keeping the raw command result for deletes. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/comment-margin.spec.ts",
@@ -77435,7 +77432,7 @@
       "to": [
         "tests/browser/sheet-database-import.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/monitoring-processes.spec.ts",
@@ -77501,7 +77498,7 @@
       "to": [
         "tests/browser/csv-export-view.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/workflows.spec.ts",
@@ -77569,7 +77566,7 @@
       "to": [
         "tests/browser/database-cells-focus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. #1135's people check counts the row's avatars and type icons (only the state's), because the Tailwind people group has no .my-record-people class. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. #1135's people check counts the row's avatars and type icons (only the state's), because the Tailwind people group has no .my-record-people class. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/scroll-past-end.spec.ts",
@@ -77595,7 +77592,7 @@
       "to": [
         "tests/browser/sheet-database.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/sheet-to-table.spec.ts",
@@ -77634,7 +77631,7 @@
       "to": [
         "tests/browser/formatting-toolbar-setting.spec.ts"
       ],
-      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries."
+      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries. Collapse the selection left by the colour action before selecting the same word again with the mouse."
     },
     {
       "from": "tests/browser/database-phone-view-menu.spec.ts",
@@ -78348,7 +78345,7 @@
       "to": [
         "tests/browser/sticky-table-header.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for all phone toolbar animations to finish or cancel before measuring the table. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType)."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for all phone toolbar animations to finish or cancel before measuring the table. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Wait for the primary document before opening the split pane."
     },
     {
       "from": "tests/browser/study-ai.spec.ts",
@@ -78494,7 +78491,7 @@
       "to": [
         "tests/browser/record-full-page.spec.ts"
       ],
-      "note": "Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/survey.spec.ts",
@@ -78586,7 +78583,7 @@
       "to": [
         "tests/browser/board-calm-cards.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow. Check the active group colour in the desktop settings panel or the phone toolbar."
     },
     {
       "from": "tests/browser/board-card-properties.spec.ts",
@@ -78602,7 +78599,7 @@
       "to": [
         "tests/browser/board-group-source.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Notion parity: a group is added through the Group chip popover."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: a group is added through the Group chip popover."
     },
     {
       "from": "tests/browser/board-timer-drag.spec.ts",
@@ -78618,7 +78615,7 @@
       "to": [
         "tests/browser/board-wip-save.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/board-wip.spec.ts",
@@ -78634,7 +78631,7 @@
       "to": [
         "tests/browser/caldav-attendees.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/caldav.spec.ts",
@@ -78650,7 +78647,7 @@
       "to": [
         "tests/browser/calendar-event-text.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/calendar-time.spec.ts",
@@ -79138,7 +79135,7 @@
       "to": [
         "tests/browser/table-wrap-cells.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/task-tick-focus.spec.ts",
@@ -79186,7 +79183,7 @@
       "to": [
         "tests/browser/view-settings-save.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/view-timer-button.spec.ts",
@@ -79194,7 +79191,7 @@
       "to": [
         "tests/browser/view-timer-button.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/whiteboard-455-pdf.spec.ts",
@@ -79290,7 +79287,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/session-ended.spec.ts",
@@ -79428,7 +79425,7 @@
       "to": [
         "tests/browser/sidebar-tap-no-scroll.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded. The desktop case waits for hydration (aside.sidebar:not([inert])): the fork renders the sidebar on the server, and the dev server's late hydration put the scrolled list back to the top. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded. The desktop case waits for hydration (aside.sidebar:not([inert])): the fork renders the sidebar on the server, and the dev server's late hydration put the scrolled list back to the top. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Settle the clipped row after focus restoration before measuring the tap."
     },
     {
       "from": "tests/browser/sticky-table-footer.spec.ts",
@@ -79500,7 +79497,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\"."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\"."
     },
     {
       "from": "tests/browser/ipad-keyboard-topbar.spec.ts",
@@ -80984,7 +80981,7 @@
       "to": [
         "tests/browser/pdf-file.spec.ts"
       ],
-      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler. Drops both test.setTimeout lines (anti-slop/no-flake-masking): the tests run well inside the default minute."
+      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler. Drops both test.setTimeout lines (anti-slop/no-flake-masking): the tests run well inside the default minute. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/export-native-pdf.test.ts",
@@ -86716,7 +86713,7 @@
       "to": [
         "tests/browser/csv-export-view.spec.ts"
       ],
-      "note": "The fork updates csv-export-view.spec to validate values before consuming them."
+      "note": "The fork updates csv-export-view.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/csv-round-trip.spec.ts",
@@ -86724,7 +86721,7 @@
       "to": [
         "tests/browser/csv-round-trip.spec.ts"
       ],
-      "note": "The fork updates csv-round-trip.spec to validate values before consuming them."
+      "note": "The fork updates csv-round-trip.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/cursor-heading-end.spec.ts",
@@ -86740,7 +86737,7 @@
       "to": [
         "tests/browser/database-cells-focus.spec.ts"
       ],
-      "note": "The fork updates database-cells-focus.spec to validate values before consuming them."
+      "note": "The fork updates database-cells-focus.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/database-confirmations.spec.ts",
@@ -86756,7 +86753,7 @@
       "to": [
         "tests/browser/database-drop.spec.ts"
       ],
-      "note": "The fork updates database-drop.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "The fork updates database-drop.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/database-phone-view-menu.spec.ts",
@@ -86764,7 +86761,7 @@
       "to": [
         "tests/browser/database-phone-view-menu.spec.ts"
       ],
-      "note": "The fork updates database-phone-view-menu.spec to validate values before consuming them."
+      "note": "The fork updates database-phone-view-menu.spec to validate values before consuming them. Verify the shared view menu order including copy link and add to sidebar after long press."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -86788,7 +86785,7 @@
       "to": [
         "tests/browser/database-windows.spec.ts"
       ],
-      "note": "The fork updates database-windows.spec to validate values before consuming them."
+      "note": "The fork updates database-windows.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/date-reminders.spec.ts",
@@ -87540,7 +87537,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "The fork updates notes-databases.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "The fork updates notes-databases.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -87988,7 +87985,7 @@
       "to": [
         "tests/browser/sheet-database-import.spec.ts"
       ],
-      "note": "The fork updates sheet-database-import.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates sheet-database-import.spec to validate values before consuming them and check declared types at their source. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Wait for the Import button on phones and the tools menu on desktop."
     },
     {
       "from": "tests/browser/sheet-database.spec.ts",
@@ -87996,7 +87993,7 @@
       "to": [
         "tests/browser/sheet-database.spec.ts"
       ],
-      "note": "The fork updates sheet-database.spec to validate values before consuming them."
+      "note": "The fork updates sheet-database.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Wait for the Import button on phones and the tools menu on desktop."
     },
     {
       "from": "tests/browser/sheet-numbers.spec.ts",
@@ -88476,7 +88473,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "The fork updates workspace.spec to validate values before consuming them. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The share panel has Erweitert (unfolds the links) instead of the Links tab and no Fertig button. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\". The relation's header click opens the column menu, then \"Eigenschaft bearbeiten\". \"Eine Idee festhalten\" opens a new untitled page at once, without the dialog."
+      "note": "The fork updates workspace.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The share panel has Erweitert (unfolds the links) instead of the Links tab and no Fertig button. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\". The relation's header click opens the column menu, then \"Eigenschaft bearbeiten\". The grouped table test uses escapeViewSettings after sorting groups because Escape first returns to the panel root on desktop. \"Eine Idee festhalten\" opens a new untitled page at once, without the dialog."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -88652,7 +88649,7 @@
       "to": [
         "tests/browser/pdf-templates.spec.ts"
       ],
-      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler). The preview width check verifies that the element is a canvas before reading its width."
+      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler). The preview width check verifies that the element is a canvas before reading its width. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "modules/calls/meetings.ts",
@@ -88906,7 +88903,7 @@
       "to": [
         "tests/browser/pdf-file.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The page menu's search for \"PDF\" lists both print and download."
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The page menu's search for \"PDF\" lists both print and download."
     },
     {
       "from": "tests/release-notes.test.ts",
@@ -89800,7 +89797,7 @@
       "to": [
         "tests/browser/database-windows.spec.ts"
       ],
-      "note": "Strict lint: the seen cell texts live on a declared Window property instead of `as unknown as`; the slow window is held by a gate until the save answered and the cell shows the change, instead of a fixed 1500 ms delay."
+      "note": "Strict lint: the seen cell texts live on a declared Window property instead of `as unknown as`; the slow window is held by a gate until the save answered and the cell shows the change, instead of a fixed 1500 ms delay. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
     },
     {
       "from": "tests/browser/record-prev-next.spec.ts",
@@ -89962,7 +89959,7 @@
       "to": [
         "tests/browser/discovery-folds.spec.ts"
       ],
-      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions."
+      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions. On retries and repeated runs only, reopen panels left folded on the shared demo account by the preceding attempt. The first run checks the untouched defaults."
     },
     {
       "from": "tests/browser/sidebar-touch-highlight.spec.ts",
@@ -90797,7 +90794,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The board now uses 276 px columns with a 12 px gap between groups."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths."
     },
     {
       "from": "tests/visual/__screenshots__/database-board.png",
@@ -90805,7 +90802,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The board now uses 276 px columns with a 12 px gap between groups."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths."
     },
     {
       "from": "tests/visual/__screenshots__/database-table-fr.png",
@@ -90813,7 +90810,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table-fr.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Also the table view's header “…” and the split “New” button (Notion parity round 3)."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility."
     },
     {
       "from": "tests/visual/__screenshots__/database-table.png",
@@ -90821,7 +90818,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Also the table view's header “…” and the split “New” button (Notion parity round 3)."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility."
     },
     {
       "from": "tests/visual/__screenshots__/document-en.png",
@@ -91013,7 +91010,7 @@
       "to": [
         "tests/browser/import-relation-match.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Wait for the Import button on phones and the tools menu on desktop."
     },
     {
       "from": "tests/browser/page-layout-options.spec.ts",

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openAdvancedFilter, searchView, viewTabs } from "./database-controls";
+import { openAdvancedFilter, searchView, viewTabs, openExportMenu } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 import { gate } from "./frame-signals";
 
@@ -122,7 +122,7 @@ test("above the threshold a table loads windows of the view from the server", as
   await expect(bar).not.toBeVisible();
   // The CSV export: every record of the view, written by the server.
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "CSV (aktuelle Ansicht)" }).click();
   const csv = await (await download).createReadStream();
   let text = "";

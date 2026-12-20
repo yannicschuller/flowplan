@@ -531,6 +531,12 @@ label.hit-check {
   .toolbar-chip.toolbar-chip-icon::after {
     inset: -8px -9px -10px -3px;
   }
+  .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child {
+    margin-inline-start: 6px;
+  }
+  .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child::after {
+    inset-inline-start: -9px;
+  }
   /* A row's title from the left edge of its cell, beside the checkbox. */
   .title-cell .row-title-link::after {
     left: -9px;
@@ -1393,7 +1399,7 @@ label.hit-check {
     padding: 0 12px;
     gap: 6px;
     background: none !important;
-    font-size: var(--text-base);
+    font-size: var(--text-sidebar);
   }
   .sidebar .main-nav.drawer-chips > button::before {
     content: "";

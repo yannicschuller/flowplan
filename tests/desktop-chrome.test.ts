@@ -61,7 +61,7 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
   assert.match(css, /var\(--desktop-titlebar-inset-left, 0px\)/);
   assert.match(css, /-webkit-app-region: drag/);
   assert.match(css, /-webkit-app-region: no-drag/);
-  assert.match(css, /\.sidebar-top \{\s*padding-left: max\(19px, var\(--desktop-inset\)\)/);
+  assert.match(css, /\.sidebar-toolbar \{\s*padding-left: max\(19px, var\(--desktop-inset\)\)/);
   assert.match(css, /color-mix\(in srgb, var\(--sidebar\) 62%, transparent\)/);
   // A look that differs from Windows' own (Mica follows Windows) keeps the sidebar solid.
   assert.match(css, /prefers-color-scheme: dark\) \{\s*html\[data-desktop-material="mica"\]\[data-theme="light"\] \.app-shell:not\(\.desktop-collapsed\) > \.sidebar \{\s*background: var\(--sidebar\);/);

@@ -243,7 +243,7 @@ export function RecordRow({
     >
       <input
         type="checkbox"
-        className={`${ROW_CHECK} [align-self:start] mt-[calc((1.4em-1rem)/2)] ${compact ? "row-1 col-1 mr-0" : "tasks-narrow:row-1 tasks-narrow:col-1 tasks-narrow:mr-[0.4375rem]"}`}
+        className={`${ROW_CHECK} [align-self:start] mt-[calc((1.4em-1rem)/2)] ${compact ? "row-1 col-1" : "tasks-narrow:row-1 tasks-narrow:col-1 tasks-narrow:mr-[0.4375rem]"}`}
         aria-label={t(`${title} erledigt`, `${title} completed`)}
         checked={checked}
         disabled={busy}

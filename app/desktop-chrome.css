@@ -18,17 +18,17 @@ html[data-desktop-titlebar="inset"] {
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) {
   --desktop-inset: var(--desktop-titlebar-inset-left, 0px);
 }
-html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) :is(.topbar, .sidebar-top, .doclist-head) {
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) :is(.topbar, .sidebar-toolbar, .doclist-head) {
   -webkit-app-region: drag;
 }
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
-  :is(.topbar, .sidebar-top, .doclist-head)
+  :is(.topbar, .sidebar-toolbar, .doclist-head)
   :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
   -webkit-app-region: no-drag;
 }
 /* The sidebar's head is at the top left whenever the sidebar shows: in its
    column, or over the page (a collapsed sidebar pulled in, narrow windows). */
-html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .sidebar-top {
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .sidebar-toolbar {
   padding-left: max(19px, var(--desktop-inset));
 }
 /* Narrow windows: the sidebar is a drawer, the top bar is at the left. */

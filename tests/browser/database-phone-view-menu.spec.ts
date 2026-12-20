@@ -95,11 +95,13 @@ test("a phone's view chips have the view's menu: rename, duplicate, delete the d
   const items = menu.getByRole("menuitem");
   expect(await items.allTextContents()).toEqual([
     "Umbenennen",
-    "Duplizieren",
     "Einstellungen …",
+    "Link zur Ansicht kopieren",
+    "Ansicht zur Seitenleiste hinzufügen",
     "Als Standardansicht festlegen",
     "Nach links",
     "Nach rechts",
+    "Duplizieren",
     "Ansicht löschen",
   ]);
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toHaveAttribute("aria-disabled", "true");

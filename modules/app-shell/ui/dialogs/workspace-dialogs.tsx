@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
 import { FindInPage } from "../find-in-page";
 import { AppPromo } from "@/modules/mobile/ui/app-promo";
 import { KeyboardShortcuts } from "../keyboard-shortcuts";
@@ -14,7 +13,7 @@ import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // Calls (#952): the call screen's place.
 import { CallHost } from "@/modules/calls/ui/call-host";
-import { SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard } from "../lazy-views";
+import { SpaceExportDialog, SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard } from "../lazy-views";
 import { runWorkspaceAction, refreshFailed } from "../background-tasks";
 import { BulkMoveDialog } from "../page-selection/bulk-move-dialog";
 import type { ShellModel } from "../shell-model";

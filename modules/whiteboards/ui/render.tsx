@@ -65,11 +65,12 @@ function TextBox({
   background?: string;
   children?: ReactNode;
 }) {
+  "use no memo";
   const t = useT();
   const colors = useBoardColors();
   // Text that does not fit is never cut silently (#1017): it starts at the
   // top and a mark at the bottom edge shows that more follows. Measured
-  // after every render, like the board lays out the text (CSS).
+  // after every render, so the compiler must not memoize the ref callback.
   const [cut, setCut] = useState(false);
   const measure = (el: HTMLDivElement | null) => {
     if (!el) return;

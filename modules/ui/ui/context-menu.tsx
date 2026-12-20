@@ -19,7 +19,7 @@ export type ContextMenuItem =
 
 // A small menu at the pointer (right-click): arrow keys move, Escape,
 // scrolling or a click elsewhere close it.
-export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void }) {
+export function ContextMenu({ x, y, label, items, onClose, className = "" }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void; className?: string }) {
   const menu = useRef<HTMLDivElement>(null),
     submenuBox = useRef<HTMLDivElement>(null);
   const closeFromListener = useEffectEvent(onClose);
@@ -128,7 +128,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
     );
   return (
     <>
-      <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top, maxHeight: high - top - 8 - safe.bottom, overflowY: "auto" }}>
+      <div ref={menu} className={`dropdown record-menu${className ? ` ${className}` : ""}`} role="menu" aria-label={label} style={{ position: "fixed", left, top, maxHeight: high - top - 8 - safe.bottom, overflowY: "auto" }}>
         {itemList(items, false)}
       </div>
       {/* Beside the menu, not inside it: its opening animation would make it

@@ -118,13 +118,14 @@ test("add view with a name, the header's visible properties, New's templates, se
 
   // "…" after the header's "+": the toolbar's visible properties.
   await page.locator(".data-table thead").getByRole("button", { name: "Sichtbare Eigenschaften" }).click();
-  await expect(page.getByRole("dialog", { name: "Sichtbare Eigenschaften" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Sichtbare Eigenschaften" })).toBeHidden();
+  const panel = page.getByRole("complementary", { name: "Ansichtseinstellungen" });
+  await expect(panel.getByRole("heading", { name: "Sichtbarkeit der Eigenschaften" })).toBeVisible();
+  await panel.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(panel).toBeHidden();
 
   // "Neu"'s caret: an empty record (its dialog opens), the record templates.
-  await page.getByRole("button", { name: "Neuer Eintrag aus Vorlage" }).click();
-  await expect(page.getByRole("menuitem", { name: "Datensatzvorlagen …" })).toBeVisible();
+  await page.getByRole("button", { name: "Vorlagen für neue Einträge" }).click();
+  await expect(page.getByRole("menuitem", { name: "Neue Vorlage" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Leerer Eintrag" }).click();
   await expect.poll(rows).toHaveLength(2);
   await page.keyboard.press("Escape");

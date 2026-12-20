@@ -1,4 +1,5 @@
 import { parsedJson } from "../../modules/shared/json-value";
+import { openViewSettings } from "./database-controls";
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { Field, View } from "../../modules/shared/types";
@@ -128,12 +129,12 @@ test("the title property cannot be hidden (#710)", async ({ page }, info) => {
   await page.goto(`/#page=${db.id}`);
   // Shown all the same: the record still opens.
   await expect(page.getByRole("button", { name: "Eintrag öffnen: Birnen" })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Eigenschaften", exact: true }).click();
-  const title = page.getByRole("checkbox", { name: /^Name/ });
-  await expect(title).toBeChecked();
+  // The panel's eye buttons, the phone dialog's checkboxes.
+  const settings = await openViewSettings(page, "properties");
+  const title = settings.getByRole("button", { name: "Name ausblenden", exact: true }).or(settings.getByRole("checkbox", { name: /^Name/ }));
   await expect(title).toBeDisabled();
-  await expect(page.getByText("Der Titel bleibt sichtbar – über ihn öffnest du einen Eintrag.")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Menge" })).toBeEnabled();
+  await expect(settings.getByText("Der Titel bleibt sichtbar – über ihn öffnest du einen Eintrag.")).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Menge ausblenden", exact: true }).or(settings.getByRole("checkbox", { name: "Menge" }))).toBeEnabled();
 });
 
 test("an empty view shows one notice and a button for the first record (#717)", async ({ page }) => {

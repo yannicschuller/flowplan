@@ -9,7 +9,7 @@ import type { JsonValue } from "../../modules/shared/json-value";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.SHOT_DIR;
 
-async function setup(page: Page) {
+async function setup(page: Page, repeat: boolean) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: Record<string, JsonValue | undefined>) => {
@@ -17,6 +17,11 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
+  if (repeat) {
+    for (const panel of ["related", "backlinks"]) {
+      if (boot.discoveryFolds?.[panel]) await command({ action: "profile.discoveryFold", panel, collapsed: false });
+    }
+  }
   const stamp = `${Date.now()}`;
   const spaceId: string = boot.spaces[0].id;
   const create = async (title: string): Promise<string> => (await command({ action: "page.create", spaceId, title, kind: "document" })).id;
@@ -46,7 +51,7 @@ test("related pages and linked from fold below pages, for all pages and after a 
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const { stamp, first, second } = await setup(page);
+  const { stamp, first, second } = await setup(page, testInfo.retry > 0 || testInfo.repeatEachIndex > 0);
   const source = `Quelle ${stamp}`;
 
   await page.goto(`/#page=${first}`);

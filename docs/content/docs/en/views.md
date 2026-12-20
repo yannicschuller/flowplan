@@ -12,18 +12,18 @@ A database has as many views as you like, with their own layout, filters, sortin
 
 ![The "Projects" database in the calendar view: the tabs Table, Board, Calendar, Timeline, Gallery at the top and November 2026](/screenshots/calendar.webp "A database in the calendar view, with the tabs of the other views.")
 
-New view: **+** next to the tabs, optionally type a name, then click one of the {{facts.views|word}} layouts. **View and properties** opens **Configure view** as a side panel. {since=0.15.1}
+Click **+** beside the tabs, optionally name the view and choose a layout. {since=0.15.1} **View settings** opens **Layout**, **Property visibility**, **Filter**, **Sort** and **Group** on the right. **Esc** goes back. Phones use **View and properties**. **+ Filter** adds a condition below the tabs. Open **…** for imports and exports or the arrow beside **New** for templates.
 
-A **right-click** or a click on the shown view tab opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (the records are kept; the last view cannot be deleted). Drag tabs to reorder them; a double-click renames. On touch screens a long press opens the menu.
+Click the active tab, right-click any tab or long-press for settings, links, sidebar shortcuts, duplication and deletion. Drag to reorder or double-click to rename. Deleting a view keeps its records. The last view cannot be deleted.
 
-**Default view:** appears first when the database opens (without one, the first view); a star in the tab marks it.
+The starred **default view** opens first. Otherwise the first tab opens.
 
 ## Reordering records by dragging
 
-In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
+Drag **⋮⋮** in tables, lists, feeds, boards and galleries. With a mouse, drag cards anywhere on their surface.
 
-- **Mouse:** dragging starts only after a few pixels; a click still opens the record, or on the handle **Move record**. A lifted copy follows the pointer; a blue line shows the target. Over a group header it lands at that group's end.
-- Near its edge the view scrolls along; <kbd>Esc</kbd> cancels without changing anything.
+- A click opens the record or, on its handle, **Move record**. A blue line marks the drop position. Dropping on a group header appends the record.
+- Edges scroll automatically. Press <kbd>Esc</kbd> to cancel.
 - **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A short tap opens **Move record**. On boards the card handle and the column handle drag right away.
 - **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. ++Alt ↑/↓++ still moves it by one place at once.
 - A record can also be dragged onto a **database in the sidebar** this way (see [Copy and move records](/databases#copy-and-move-records)).
@@ -33,12 +33,12 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 - Edit cells directly; open records as a page via their title.
 - Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Click it for [its menu](/properties-and-formulas#column-header-menu).
 - **Footer** {since=0.15.0}: **New row** adds a row to type in at once (**Open** opens the record, **+** at a row's left inserts below), then the count and each column's calculation; a click on it opens the choices. {since=0.15.1}
-- **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
+- **Grouping:** **View settings → Group** → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
-- **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
+- **Pages** {since=0.15.0} under **More settings**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
 - When you scroll down, the header row with the column names stays at the top – also in documents, open records and the split view. It scrolls sideways with the rows. {since=0.9.7}
-- **Wrap cells** under **Configure view** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, and each row grows to its tallest cell – at most ten lines per cell, then "…". The setting belongs to the view and applies to everyone, also in linked databases and published tables. {since=0.12.3}
-- **Alternate row shading** {since=0.15.1} under **Configure view** gives every other row a subtle background (per view, off at first).
+- **Wrap cells** under **More settings** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, at most ten lines per cell, then "…". Applies to everyone, also in linked databases and published tables. {since=0.12.3}
+- **Alternate row shading** {since=0.15.1} under **More settings** gives every other row a subtle background (per view, off at first).
 
 ## Board
 
@@ -47,8 +47,8 @@ The kanban view groups cards into columns, for example by status, select, person
 - Move cards by drag and drop – into another column this changes the grouping property; the target column opens a gap.
 - **New** at the foot of a column, a bordered row in the column's colour, creates a record right in that group.
 - The header shows name and count; **…** opens **Edit groups**, **Hide count**, collapse, move, **Hide group** and the option's colours {since=0.15.1}. "No group" collects records without a value and only appears when there are such records – or while you drag a card, to clear its group. {since=0.11.6}
-- **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups**, **Sort groups** and **Color columns** follow below. {since=0.15.1}
-- **Groups** in that popover: ▲▼ reorders, the eye hides a column (the records stay), **Hide all** hides all, **New group** (also after the last column) creates a new option and column. {since=0.15.1}
+- **Columns and swimlanes:** **View settings → Group** opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups**, **Sort groups** and **Color columns** follow below. {since=0.15.1}
+- **Groups** below: ▲▼ reorders, the eye hides a column (the records stay), **Hide all** hides all, **New group** (also after the last column) creates a new option and column. {since=0.15.1}
 - Without a select property, the board offers **Add group**: it creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
 - {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest, then the number of comments. **Color columns** (on by default) tints each column and its cards in its option's colour.
 - With multi-select and relations, a card shows in several columns; moving it only replaces that assignment.
@@ -80,9 +80,9 @@ In the same dialog, **Set up access** sets up sync with Apple Calendar, Thunderb
 - **Apple**: **Set up in Apple Calendar** downloads a configuration profile with the account – install it under Settings → **Profile Downloaded**. Several calendars at once: **Settings → Calendars & issues → Calendars on iPhone, iPad and Mac**. By hand: Add account → Other → CalDAV account, type “Manual”.
 - **Thunderbird and DAVx⁵**: they take the calendar address directly.
 - **Several devices**: each profile gets its own access, so a calendar set up on the Mac keeps working when you install the profile on the iPhone. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
-- **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.
+- **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar.
 
-Google Calendar has no CalDAV; use the calendar sync below.
+Google Calendar: see the calendar sync below.
 
 ### Contacts as an address book (CardDAV)
 

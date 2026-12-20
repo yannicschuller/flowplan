@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { viewTabs } from "./database-controls";
+import { viewTabs, openViewSettings, escapeViewSettings } from "./database-controls";
 
 // #963: "Zeiterfassung-Knopf zeigen" in "Configure view" puts ▶️ on every
 // record; ▶️ starts the record's timer, the button turns into ⏹️ with the
@@ -42,15 +42,12 @@ test("#963: time tracking button in a database view", async ({ page }, info) => 
   // Off by default: no button.
   await expect(table.getByRole("button", { name: /Zeiterfassung starten/ })).toHaveCount(0);
 
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  await expect(settings).toBeVisible();
+  const settings = await openViewSettings(page, "more");
   const toggle = settings.getByRole("checkbox", { name: "Zeiterfassung-Knopf zeigen", exact: true });
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await expect.poll(async () => (await stored()).timerField, { timeout: 15_000 }).toBe("spent");
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await escapeViewSettings(page, settings);
 
   // ▶️ on each record; starting does not open the record.
   const start = table.getByRole("button", { name: "Zeiterfassung starten: Angebot", exact: true });
