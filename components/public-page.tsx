@@ -796,9 +796,10 @@ async function renderPublishedPage({
           />
         </>
       )}
-      {/* The list of sub-pages, unless the side bar shows them. */}
-      {!record && !nodes && children.length > 0 && (
-        <nav className="public-children" aria-label={t("Unterseiten", "Sub-pages")}>
+      {/* The list of sub-pages; with the side bar only below 1024 px, where
+          the side bar is a closed drawer (app/public-site.css). */}
+      {!record && children.length > 0 && (
+        <nav className={`public-children${nodes ? " with-site-nav" : ""}`} aria-label={t("Unterseiten", "Sub-pages")}>
           <h2>{t("Unterseiten", "Sub-pages")}</h2>
           {children.map((p) => (
             <a key={p.id} href={href(p.id)}>

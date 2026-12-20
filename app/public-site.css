@@ -234,3 +234,11 @@ button.public-site-caret:hover {
     margin-left: auto;
   }
 }
+
+/* The sub-page list under a page: on wide windows the side bar shows the
+   sub-pages, on narrow ones (its drawer closed) the list stays. */
+@media (min-width: 1024px) {
+  .public-children.with-site-nav {
+    display: none;
+  }
+}
