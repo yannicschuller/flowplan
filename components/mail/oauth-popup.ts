@@ -1,4 +1,4 @@
-// "Mit Google/Microsoft anmelden" for a mail account (docs/specs/mail.md):
+// "Mit Microsoft anmelden" for a mail account (docs/specs/mail.md; Gmail uses an app password):
 // OAuth 2.0 with PKCE entirely in the browser (lib/mail/oauth.ts). The
 // provider's page opens in a window of its own and comes back to
 // /mail/oauth on this origin (app/mail/oauth), which hands code and state

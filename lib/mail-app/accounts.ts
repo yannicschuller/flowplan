@@ -9,9 +9,10 @@ import { UNIFIED } from "./route";
 
 export type MailAuth =
   | { kind: "password"; password: string }
-  // OAuth (PKCE in the browser, lib/mail/oauth.ts): the refresh token; the
-  // access token is kept only in memory.
-  | { kind: "oauth"; provider: "google" | "microsoft"; refreshToken: string };
+  // OAuth with Microsoft (PKCE in the browser, lib/mail/oauth.ts): the
+  // refresh token; the access token is kept only in memory. Gmail signs in
+  // with an app password.
+  | { kind: "oauth"; provider: "microsoft"; refreshToken: string };
 
 export type MailServer = { host: string; port: number; user: string };
 
@@ -68,12 +69,11 @@ export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], set
 // A new account's id: 12 random letters and digits (never "all", the
 // unified inbox's address).
 export function newAccountId(random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  // Base32 (32 symbols): the low five bits of each random byte pick one,
+  // every symbol equally likely – no modulo bias.
+  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
   let id = "";
-  while (id.length < 12 || id === UNIFIED) {
-    id = "";
-    for (const byte of random(12)) id += alphabet[byte % alphabet.length];
-  }
+  while (id.length !== 12 || id === UNIFIED) id = Array.from(random(12), (byte) => alphabet[byte & 31]).join("");
   return id;
 }
 
@@ -96,7 +96,7 @@ function account(raw: unknown): MailAccount | null {
   if (smtp.port !== 465 && smtp.port !== 587) return null;
   let parsedAuth: MailAuth;
   if (auth.kind === "password" && typeof auth.password === "string") parsedAuth = { kind: "password", password: auth.password };
-  else if (auth.kind === "oauth" && (auth.provider === "google" || auth.provider === "microsoft") && typeof auth.refreshToken === "string")
+  else if (auth.kind === "oauth" && auth.provider === "microsoft" && typeof auth.refreshToken === "string")
     parsedAuth = { kind: "oauth", provider: auth.provider, refreshToken: auth.refreshToken };
   else return null;
   return {

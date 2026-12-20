@@ -30,7 +30,7 @@ import {
 import { connectImap, connectSmtp, defaultRelayUrl } from "@/lib/mail/connect";
 import { ImapClient, ImapError, type ImapUpdate } from "@/lib/mail/imap";
 import { SmtpError } from "@/lib/mail/smtp";
-import { buildMessage, parseMessage, type OutgoingMessage, type ParsedMail } from "@/lib/mail/mime";
+import { buildMessage, htmlToText, parseMessage, type OutgoingMessage, type ParsedMail } from "@/lib/mail/mime";
 import { deriveCacheKeys, IndexedDbBackend, MailCache, MemoryBackend, type CacheBackend, type CacheKeys, type CachedEnvelope } from "@/lib/mail/cache";
 import { refreshAccessToken, needsRefresh, type TokenSet } from "@/lib/mail/oauth";
 import { RelayError } from "@/lib/mail/transport";
@@ -494,7 +494,7 @@ export class MailRuntime {
     this.restartWatching();
   }
 
-  // The OAuth tokens from "Mit Google/Microsoft anmelden" (lib/mail/oauth.ts):
+  // The OAuth tokens from "Mit Microsoft anmelden" (lib/mail/oauth.ts):
   // the access token stays in memory, the refresh token goes into the vault
   // with the account.
   rememberToken(accountId: string, tokens: TokenSet) {
@@ -1182,16 +1182,8 @@ function decodePartial(bytes: Uint8Array, part: TextPartInfo): string {
   } catch {
     decoded = new TextDecoder("utf-8").decode(data);
   }
-  if (part.html)
-    decoded = decoded
-      .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<[^>]*>?/g, " ")
-      .replace(/&nbsp;/gi, " ")
-      .replace(/&amp;/gi, "&")
-      .replace(/&lt;/gi, "<")
-      .replace(/&gt;/gi, ">")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;/gi, "'");
+  // HTML as text with the engine's scanner (tags, then entities, &amp; last).
+  if (part.html) decoded = htmlToText(decoded);
   // A cut multi-byte character at the end.
   return decoded.replace(/\uFFFD$/, "");
 }

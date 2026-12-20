@@ -408,12 +408,31 @@ async function main() {
       const mark = shot.error ? "✗" : "✓";
       console.log(`${mark} [${done}/${jobs.length}] ${scene.id} (${variant.id}) ${((Date.now() - t0) / 1000).toFixed(1)}s${shot.error ? ` – ${shot.error}` : ""}`);
     };
-    const queue = [...jobs];
-    await Promise.all(
-      Array.from({ length: Math.min(options.concurrency, queue.length) }, async () => {
-        for (let job = queue.shift(); job; job = queue.shift()) await runJob(job);
-      }),
-    );
+    const runAll = async (list: typeof jobs) => {
+      const queue = [...list];
+      await Promise.all(
+        Array.from({ length: Math.min(options.concurrency, queue.length) }, async () => {
+          for (let job = queue.shift(); job; job = queue.shift()) await runJob(job);
+        }),
+      );
+    };
+    // Scenes with instance settings of their own (Scene.instanceSettings,
+    // e.g. the mail client) run after all others, one set at a time, with
+    // those settings switched on only meanwhile – no other screenshot shows
+    // what they switch on.
+    await runAll(jobs.filter((j) => !j.scene.instanceSettings));
+    const sets = [...new Set(jobs.filter((j) => j.scene.instanceSettings).map((j) => JSON.stringify(j.scene.instanceSettings)))];
+    for (const set of sets) {
+      const settings = JSON.parse(set) as Record<string, unknown>;
+      const before = ((await (await api.get("/api/admin")).json().catch(() => ({}))) as { settings?: Record<string, unknown> }).settings ?? {};
+      const restore = Object.fromEntries(Object.keys(settings).flatMap((k) => (k in before ? [[k, before[k]]] : [])));
+      await command({ action: "admin.settings", settings }).catch((e) => console.warn(`Gallery: settings for ${set} not applied (${String(e.message).slice(0, 120)})`));
+      try {
+        await runAll(jobs.filter((j) => JSON.stringify(j.scene.instanceSettings) === set));
+      } finally {
+        await command({ action: "admin.settings", settings: restore }).catch((e) => console.warn(`Gallery: settings not restored (${String(e.message).slice(0, 120)})`));
+      }
+    }
     await api.dispose();
 
     const order = new Map(jobs.map((j, i) => [`${j.scene.id}--${j.variant.id}`, i]));

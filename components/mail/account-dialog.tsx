@@ -6,10 +6,10 @@
 // administrators set a client id. "Verbindung testen" signs in to IMAP and
 // SMTP through the relay before anything is saved into the vault.
 import { useMemo, useState } from "react";
-import { GoogleLogo, MicrosoftOutlookLogo, CheckCircle, Info } from "@phosphor-icons/react";
+import { MicrosoftOutlookLogo, CheckCircle, Info } from "@phosphor-icons/react";
 import { discoverSettings, ISPDB_ORIGIN, splitAddress, type MailSettings as Discovered } from "@/lib/mail/autoconfig";
 import { newAccountId, SIGNATURE_MAX, validEmail, validHost, type MailAccount } from "@/lib/mail-app/accounts";
-import type { OAuthProvider, TokenSet } from "@/lib/mail/oauth";
+import type { TokenSet } from "@/lib/mail/oauth";
 import { useT } from "../i18n";
 import { PasswordInput } from "../password-input";
 import { Select } from "../select";
@@ -69,7 +69,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
   const [step, setStep] = useState<"address" | "details">(account ? "details" : "address");
   const [found, setFound] = useState<Discovered | null>(null);
   const [manual, setManual] = useState(!!account);
-  const [oauth, setOauth] = useState<{ provider: OAuthProvider; tokens: TokenSet } | null>(null);
+  const [oauth, setOauth] = useState<{ provider: "microsoft"; tokens: TokenSet } | null>(null);
   const [busy, setBusy] = useState<"" | "discover" | "test" | "oauth">("");
   const [error, setError] = useState("");
   const [failedTest, setFailedTest] = useState(false);
@@ -80,8 +80,11 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
     setFailedTest(false);
   };
   const usesOauth = oauth !== null || (account?.auth.kind === "oauth" && !form.password);
-  const oauthProvider: OAuthProvider | null = found?.oauth ?? (account?.auth.kind === "oauth" ? account.auth.provider : null);
-  const oauthOffered = !!oauthProvider && !!ctx.boot.oauth[oauthProvider];
+  // Sign-in with the provider: Microsoft only (Gmail with an app password,
+  // since Google wants a client secret for web clients).
+  const oauthProvider: "microsoft" | null = found?.oauth === "microsoft" || account?.auth.kind === "oauth" ? "microsoft" : null;
+  const oauthOffered = !!oauthProvider && !!ctx.boot.oauth.microsoft;
+  const gmail = /^(gmail|googlemail)\.com$/i.test(splitAddress(form.email)?.domain ?? "");
 
   const discover = async () => {
     if (!validEmail(form.email)) return setError(t("Bitte eine gültige Mailadresse eingeben.", "Please enter a valid e-mail address."));
@@ -163,7 +166,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
 
   const signIn = async () => {
     if (!oauthProvider) return;
-    const clientId = ctx.boot.oauth[oauthProvider];
+    const clientId = ctx.boot.oauth.microsoft;
     if (!clientId) return;
     setBusy("oauth");
     setError("");
@@ -178,6 +181,11 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
   };
 
   const note = useMemo(() => {
+    if (gmail)
+      return t(
+        "Für Gmail brauchst du ein App-Passwort: In deinem Google-Konto die Bestätigung in zwei Schritten einschalten, dann unter myaccount.google.com/apppasswords ein App-Passwort erstellen und hier eintragen. IMAP muss in den Gmail-Einstellungen an sein.",
+        "Gmail needs an app password: switch on 2-Step Verification in your Google account, then create an app password at myaccount.google.com/apppasswords and enter it here. IMAP must be on in the Gmail settings.",
+      );
     if (found?.note === "app-password")
       return t(
         "Dieser Anbieter verlangt für Mailprogramme meist ein App-Passwort. Du erstellst es in den Sicherheitseinstellungen deines Mailkontos.",
@@ -186,7 +194,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
     if (found?.note === "enable-imap")
       return t("Bei diesem Anbieter musst du IMAP zuerst in den Einstellungen deines Mailkontos einschalten.", "With this provider you first have to switch on IMAP in your mail account's settings.");
     return "";
-  }, [found, t]);
+  }, [found, gmail, t]);
   const domain = splitAddress(form.email)?.domain ?? "";
 
   return (
@@ -285,11 +293,11 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                 {oauth ? (
                   <p className="mail-found">
                     <CheckCircle size={16} weight="fill" aria-hidden="true" />
-                    {oauthProvider === "google" ? t("Mit Google angemeldet.", "Signed in with Google.") : t("Mit Microsoft angemeldet.", "Signed in with Microsoft.")}
+                    {t("Mit Microsoft angemeldet.", "Signed in with Microsoft.")}
                   </p>
                 ) : (
-                  <Button icon={oauthProvider === "google" ? <GoogleLogo size={16} /> : <MicrosoftOutlookLogo size={16} />} onClick={() => void signIn()} loading={busy === "oauth"}>
-                    {oauthProvider === "google" ? t("Mit Google anmelden", "Sign in with Google") : t("Mit Microsoft anmelden", "Sign in with Microsoft")}
+                  <Button icon={<MicrosoftOutlookLogo size={16} />} onClick={() => void signIn()} loading={busy === "oauth"}>
+                    {t("Mit Microsoft anmelden", "Sign in with Microsoft")}
                   </Button>
                 )}
                 {!oauth && <p className="muted">{t("Oder mit Passwort:", "Or with a password:")}</p>}

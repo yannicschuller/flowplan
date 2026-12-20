@@ -2186,7 +2186,7 @@ const editorScenes: Scene[] = [
         d.settings = {
           ...d.settings,
           mailClient: true,
-          mailClientGoogleId: "1234567890-example.apps.googleusercontent.com",
+          mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444",
           mailRelayAllowHosts: ["gmail.com", "outlook.office365.com"],
         };
         await route.fulfill({ response, json: d });
@@ -5733,15 +5733,19 @@ const designSystemScenes: Scene[] = [
   },
 ];
 
-// The mail client (docs/specs/mail.md, components/mail). Setting up shows in
+// The mail client (docs/specs/mail.md, components/mail), switched on only
+// while its scenes run (Scene.instanceSettings). Setting up shows in
 // every build (the vault answered as missing); the inbox, reader, editor,
 // account and settings dialogs need the e2e build's fake mail server
 // (scripts/gallery/mail-seed.ts) and the real clock (its certificate is
 // made at run time).
+// The mail client (off by default) only for these scenes.
+const MAIL_ON = { mailClient: true, mailClientAi: true };
 const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
 const mailScenes: Scene[] = [
   {
     id: "mail-setup",
+    instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: set up (passphrase and recovery key)",
     covers: ["components/mail/vault-screens.tsx", ...MAIL_FILES],
@@ -5754,6 +5758,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-inbox",
+    instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: inbox",
     e2eBuild: true,
@@ -5765,6 +5770,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-reader",
+    instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
@@ -5778,6 +5784,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-images",
+    instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: HTML mail with blocked images",
     e2eBuild: true,
@@ -5791,6 +5798,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-compose",
+    instanceSettings: MAIL_ON,
     group: "Dialogs",
     title: "Mail: writing a reply",
     e2eBuild: true,
@@ -5805,6 +5813,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-ai-notice",
+    instanceSettings: MAIL_ON,
     group: "Dialogs",
     title: "Mail: the notice before AI",
     e2eBuild: true,
@@ -5819,6 +5828,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-tab",
+    instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: the sidebar's Mail tab with accounts and folders",
     e2eBuild: true,
@@ -5833,6 +5843,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-account",
+    instanceSettings: MAIL_ON,
     group: "Dialogs",
     title: "Mail: add an account",
     e2eBuild: true,
@@ -5850,6 +5861,7 @@ const mailScenes: Scene[] = [
   },
   {
     id: "mail-settings",
+    instanceSettings: MAIL_ON,
     group: "Dialogs",
     title: "Mail: settings",
     e2eBuild: true,

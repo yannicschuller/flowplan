@@ -37,9 +37,6 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
   // is new, so it would follow the instance default ("Normal") and hide the
   // Expert ones – such as setting up end-to-end encryption.
   await command({ action: "profile.settingsLevel", level: "expert" }).catch(() => {});
-  // The mail client and its AI (docs/specs/mail.md, off by default): on,
-  // so its tab and screens are in the gallery like every other module.
-  if (fresh) await command({ action: "admin.settings", settings: { mailClient: true, mailClientAi: true } }).catch((e) => console.warn(`Gallery seed: no mail client (${String(e.message).slice(0, 120)})`));
   const create = async (kind: string, title: string, extra: Record<string, unknown> = {}) =>
     (await command({ action: "page.create", workspaceId, spaceId, kind, title, ...extra })).id as string;
 

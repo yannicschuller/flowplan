@@ -29,7 +29,8 @@ Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Di
 Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Browser – in einer eingebauten Liste bekannter Anbieter und in der öffentlichen Anbieterdatenbank von Thunderbird. Findet es nichts, rät es (`imap.` und `smtp.` vor der Domain); mit **Manuell einrichten** trägst du die Server selbst ein.
 
 - **Passwort:** Viele Anbieter (Gmail, iCloud, Yahoo, Fastmail) verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst. Bei GMX und WEB.DE musst du IMAP zuerst einschalten.
-- **Mit Google anmelden / Mit Microsoft anmelden:** nur, wenn die Admins eine Client-ID eingetragen haben (siehe unten). Ein Fenster des Anbieters öffnet sich; Flowplan bekommt nur das Anmeldetoken, nicht dein Passwort.
+- **Gmail:** nur mit einem **App-Passwort**. Schalte in deinem Google-Konto die Bestätigung in zwei Schritten ein, erstelle unter `myaccount.google.com/apppasswords` ein App-Passwort und trage es als Passwort ein; IMAP muss in den Gmail-Einstellungen an sein. Flowplan zeigt das beim Einrichten an.
+- **Mit Microsoft anmelden:** nur, wenn die Admins eine Anwendungs-ID eingetragen haben (siehe unten). Ein Fenster von Microsoft öffnet sich; Flowplan bekommt nur das Anmeldetoken, nicht dein Passwort.
 
 **Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Du kannst mehrere Konten verbinden; **Alle Posteingänge** zeigt dann ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
 
@@ -107,14 +108,13 @@ Die Mailkonten einer Person stehen in ihrem **Mail-Tresor**: verschlüsselt im B
 
 Mit **KI für Mail** (Standard: aus) kann eine Person aus einer Mail eine Zusammenfassung, Aufgaben oder einen Antwortentwurf machen lassen. Das geschieht nur auf Klick und nach einem Hinweis: Dann geht der Text dieser einen Mail über den Server an den [KI-Anbieter](/ai) der Instanz – für genau diese Aktion verlässt er also die Verschlüsselung. Ohne den Schalter bietet der Mail-Client keine KI an.
 
-## Anmeldung mit Google und Microsoft {since=0.15.1}
+## Anmeldung mit Microsoft, Gmail mit App-Passwort {since=0.15.1}
 
-Ohne weitere Einrichtung verbinden Personen ihre Konten mit IMAP und SMTP und einem Passwort (bei Gmail und Microsoft ein App-Passwort). Für **Mit Google anmelden** und **Mit Microsoft anmelden** tragen Admins die **öffentliche Client-ID** einer eigenen OAuth-App ein:
+Ohne weitere Einrichtung verbinden Personen ihre Konten mit IMAP und SMTP und einem Passwort (bei Gmail ein App-Passwort). Für **Mit Microsoft anmelden** tragen Admins die **Anwendungs-ID** einer eigenen App-Registrierung ein – die GUID, als öffentlicher Client (Plattform „Single-Page-Anwendung“, Umleitungs-URI `https://<deine Instanz>/mail/oauth`).
 
-- **Google: öffentliche Client-ID** – eine ID der Form `…apps.googleusercontent.com`.
-- **Microsoft: Anwendungs-ID** – die GUID der App-Registrierung, als öffentlicher Client.
+Die Anmeldung läuft ganz im Browser (OAuth mit PKCE); ein Client-Secret wird nie gebraucht und lässt sich nicht eintragen. Erst mit einer Anwendungs-ID erlaubt die Content Security Policy der Seiten Anfragen an `https://login.microsoftonline.com`.
 
-Die Anmeldung läuft ganz im Browser (OAuth mit PKCE); ein Client-Secret wird nie gebraucht und lässt sich nicht eintragen. Erst mit einer Client-ID erlaubt die Content Security Policy der Seiten Anfragen an `https://oauth2.googleapis.com` bzw. `https://login.microsoftonline.com`.
+Eine Anmeldung mit Google gibt es bewusst nicht: Google verlangt für Web-Apps ein Client-Secret, der Tausch gegen das Token müsste dann über den Server laufen – und der Server sähe das Token. Gmail verbindet sich deshalb mit einem App-Passwort, das nur verschlüsselt im Tresor liegt.
 
 ## Grenzen des Relays {since=0.15.1}
 

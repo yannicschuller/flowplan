@@ -54,7 +54,6 @@ Instance settings (`lib/instance-settings.ts`), edited under Administration
 | --- | --- | --- |
 | `mailClient` | `false` | The switch. `FLOWPLAN_MAIL_CLIENT=off` wins. |
 | `mailClientAi` | `false` | "KI für Mail". The AI routes check `requireMailClientAi()`. |
-| `mailClientGoogleId` | `""` | Public client id, must end in `.apps.googleusercontent.com` (secrets are refused by shape). |
 | `mailClientMicrosoftId` | `""` | Application (client) id, a GUID. |
 | `mailRelayConnections` | `4` | Connections at once per person (per process). |
 | `mailRelayDailyMb` | `2048` | Bytes per person and UTC day, both directions; 0 = unlimited. |
@@ -64,7 +63,7 @@ Instance settings (`lib/instance-settings.ts`), edited under Administration
 Changing `mailClient` or `mailClientAi` writes a security event.
 
 The browser reads `boot.instance.mailClient` (`MailClientBoot`):
-`{ relay: "/api/mail/relay", ai, oauth: { google, microsoft }, connections, dailyMb }`;
+`{ relay: "/api/mail/relay", ai, oauth: { microsoft }, connections, dailyMb }`;
 missing while off, for demo accounts and accounts that still have to set up
 two-factor sign-in. Off, the relay refuses the upgrade with 404 and the vault
 API answers 404.
@@ -185,9 +184,8 @@ as `ws(s)://<host>` (for browsers whose `'self'` does not cover WebSockets),
 Thunderbird's ISPDB `https://autoconfig.thunderbird.net` (server settings
 looked up from the browser; a domain's own `autoconfig.<domain>` cannot be
 listed ahead, so the client skips it and uses its built-in table, the ISPDB
-and guesses) and the OAuth token endpoints of the providers with a client
-id: `https://oauth2.googleapis.com`, `https://login.microsoftonline.com`
-(`mailClientConnectOrigins`, `proxy.ts`, cached for 10 s).
+and guesses) and, with a Microsoft client id, Microsoft's token endpoint
+`https://login.microsoftonline.com` (`mailClientConnectOrigins`, `proxy.ts`, cached for 10 s).
 
 ## Operations
 
@@ -243,10 +241,13 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   which hands code and state to the tab over a `BroadcastChannel` and closes;
   the code is exchanged in the browser with the PKCE verifier. The code
   passes the server once as a query parameter of `/mail/oauth`, useless
-  without the verifier. Google needs a "Web application" client that allows
-  PKCE without a secret for `https://<host>/mail/oauth` – Google's token
-  endpoint may still ask for a client secret for web clients; Microsoft's
-  "single-page application" platform works as a public client.
+  without the verifier. Microsoft only (a "single-page application"
+  registration works as a public client). No Google sign-in (maintainer's
+  decision): Google's token endpoint wants a client secret for web clients,
+  so the exchange would have to run on the server, which would then see the
+  token. Gmail uses an app password; the setup shows how to make one. A
+  `mailClientGoogleId` stored by an earlier beta is ignored, and settings
+  files that carry it still import.
 
 ### Test hooks (never in production)
 

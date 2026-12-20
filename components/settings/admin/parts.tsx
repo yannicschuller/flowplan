@@ -254,7 +254,7 @@ export function InstanceText({
   maxLength,
   multiline = false,
 }: {
-  field: "name" | "announcement" | "moreLimitsUrl" | "contentReportsContact" | "mailClientGoogleId" | "mailClientMicrosoftId";
+  field: "name" | "announcement" | "moreLimitsUrl" | "contentReportsContact" | "mailClientMicrosoftId";
   label: string;
   description?: ReactNode;
   placeholder?: string;

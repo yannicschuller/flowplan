@@ -29,7 +29,8 @@ After a reload and after a while without activity, mail is **locked**: the keys 
 Enter your e-mail address: Flowplan looks up the server settings in your browser – in a built-in list of well-known providers and in Thunderbird's public provider database. If it finds nothing, it guesses (`imap.` and `smtp.` before the domain); with **Set up manually** you enter the servers yourself.
 
 - **Password:** many providers (Gmail, iCloud, Yahoo, Fastmail) need an **app password** for mail programs, which you create in your mail account's security settings. With GMX and WEB.DE you first have to switch on IMAP.
-- **Sign in with Google / Sign in with Microsoft:** only when the admins have entered a client ID (see below). A window of the provider opens; Flowplan only gets the sign-in token, not your password.
+- **Gmail:** only with an **app password**. Switch on 2-Step Verification in your Google account, create an app password at `myaccount.google.com/apppasswords` and enter it as the password; IMAP must be on in the Gmail settings. Flowplan shows this while setting up.
+- **Sign in with Microsoft:** only when the admins have entered an application ID (see below). A Microsoft window opens; Flowplan only gets the sign-in token, not your password.
 
 **Test connection and save** signs in to IMAP and SMTP as a test and only then puts the account into your vault. You can connect several accounts; **All inboxes** then shows their inboxes together. With **…** next to an account you edit it (own label, signature, password) or remove it – the mail at the provider stays.
 
@@ -107,14 +108,13 @@ A person's mail accounts are kept in their **mail vault**: encrypted in the brow
 
 With **AI for mail** (default: off) a person can turn a mail into a summary, tasks or a reply draft. That happens only on a click and after a notice: then the text of that one mail goes through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption. Without the switch the mail client offers no AI.
 
-## Signing in with Google and Microsoft {since=0.15.1}
+## Signing in with Microsoft, Gmail with an app password {since=0.15.1}
 
-Without further setup, people connect their accounts with IMAP and SMTP and a password (an app password for Gmail and Microsoft). For **Sign in with Google** and **Sign in with Microsoft**, admins enter the **public client ID** of an OAuth app of their own:
+Without further setup, people connect their accounts with IMAP and SMTP and a password (an app password for Gmail). For **Sign in with Microsoft**, admins enter the **application ID** of an app registration of their own – the GUID, as a public client (platform “single-page application”, redirect URI `https://<your instance>/mail/oauth`).
 
-- **Google: public client ID** – an ID of the form `…apps.googleusercontent.com`.
-- **Microsoft: application ID** – the GUID of the app registration, as a public client.
+The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is never needed and cannot be entered. Only with an application ID does the pages' Content Security Policy allow requests to `https://login.microsoftonline.com`.
 
-The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is never needed and cannot be entered. Only with a client ID does the pages' Content Security Policy allow requests to `https://oauth2.googleapis.com` or `https://login.microsoftonline.com`.
+There is deliberately no sign-in with Google: Google wants a client secret for web apps, so the exchange for the token would have to go through the server – and the server would see the token. Gmail therefore connects with an app password, which is kept only encrypted in the vault.
 
 ## Limits of the relay {since=0.15.1}
 
