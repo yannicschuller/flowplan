@@ -11,6 +11,8 @@ import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/lib/admin-summary";
 import { settingsHash, type GroupMeta, type Text } from "@/lib/settings-sections";
 import { sectionVisible } from "@/lib/settings-level";
+import { settingsWithoutAi } from "@/lib/settings-ai";
+import { useModuleShown } from "@/lib/feature-modules-client";
 import { setOwnSettingsLevel, useSettingsLevel } from "@/lib/settings-level-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { quotaPossible } from "@/lib/limits-summary";
@@ -105,9 +107,12 @@ function SettingsScreen(props: UserSettingsProps) {
   const level = useSettingsLevel();
   const levelProp = { value: level, onChange: (next: typeof level) => void setOwnSettingsLevel(props.mutate, next).catch((e) => props.onError((e as Error).message)) };
   // Speicher & KI: the AI ring and the sidebar's line.
-  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
+  const aiShown = useModuleShown("ai");
+  const quota = useAiQuota(aiShown && quotaPossible(boot.ai, !!boot.user.demo));
   const route = useSettingsRoute();
-  const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : USER).find((s) => s.id === route.section) || null : null;
+  // The AI switched off in Funktionen (#1374, lib/settings-ai.ts): no AI section or part.
+  const user = useMemo(() => (aiShown ? USER : settingsWithoutAi(USER)), [aiShown]);
+  const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : user).find((s) => s.id === route.section) || null : null;
   const onHome = !found;
   const { summary, load: loadSummary } = useAdminSummary(admin, onHome, props.onError);
   // The instance's addresses are for admins: everyone else gets the start page.
@@ -118,14 +123,14 @@ function SettingsScreen(props: UserSettingsProps) {
   useEffect(() => {
     if (refused) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
   }, [refused]);
-  const userSummaries = userTiles(boot, props.theme, t, quota, LOCALE_TAG);
+  const userSummaries = userTiles(boot, props.theme, t, quota, LOCALE_TAG, aiShown);
   const adminSummaries = useMemo(() => (summary ? adminTiles(summary, t) : {}), [summary, t]);
   const summaryOf = useCallback((s: SectionDef) => (s.area === "admin" ? adminSummaries[s.id] : userSummaries[s.id]), [adminSummaries, userSummaries]);
   const listed = useMemo(() => {
-    const own = USER.filter((s) => sectionVisible(s, level));
+    const own = user.filter((s) => sectionVisible(s, level));
     return admin ? [...own, ...ADMIN] : own;
-  }, [admin, level]);
-  const searchable = useMemo(() => (admin ? [...USER, ...ADMIN] : USER), [admin]);
+  }, [admin, level, user]);
+  const searchable = useMemo(() => (admin ? [...user, ...ADMIN] : user), [admin, user]);
   const groups: GroupMeta[] = admin ? [...USER_GROUPS, ...ADMIN_GROUPS] : USER_GROUPS;
   const groupName = (g: GroupMeta) => (g.id === "workspace" && g.area === "settings" ? t(`Arbeitsbereich „${boot.workspace.name}“`, `Workspace “${boot.workspace.name}”`) : tx(g.title));
   const root = useRef<HTMLDivElement>(null);

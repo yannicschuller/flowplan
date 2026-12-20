@@ -196,7 +196,6 @@ import * as PageMenu from "./page-menu";
 import {
   Images,
   Cards,
-  Stack,
   CaretDown,
   CaretUp,
   CaretRight,
@@ -384,7 +383,7 @@ import { templateCategories, templateKindLabel } from "@/lib/template-categories
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, FunnelSimple, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { parseMailHash, samePlace, type MailPlace } from "@/lib/mail-app/route";
@@ -3836,9 +3835,25 @@ export default function WorkspaceApp({
   };
   // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
   const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
-  // The phone's compact drawer: a tab's filter field opened by the magnifier
-  // beside the tabs (folded again when left empty).
+  // A filter field opened by its button (folded again when left empty): the
+  // pages' beside the sidebar's search field (#1374), on the phone's compact
+  // drawer a tab's by the magnifier beside the tabs.
   const [drawerFilter, setDrawerFilter] = useState(false);
+  // The start page's search hint, hidden for good with its × (#1374): per
+  // person in this browser, read after mount (the first paint has it).
+  const searchHintKey = `flowplan.home-search-hint-hidden:${boot.user.id}`;
+  const [searchHintHidden, setSearchHintHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setSearchHintHidden(localStorage.getItem(searchHintKey) === "1");
+    } catch {}
+  }, [searchHintKey]);
+  const hideSearchHint = () => {
+    setSearchHintHidden(true);
+    try {
+      localStorage.setItem(searchHintKey, "1");
+    } catch {}
+  };
   // …and the page whose handle and "+" show there after a long press
   // (until the drawer closes or another page is held).
   const [touchHandles, setTouchHandles] = useState<string | null>(null);
@@ -4908,16 +4923,16 @@ export default function WorkspaceApp({
     setDocListScreen(next && phoneLayout());
     if (next && phoneLayout()) closeNav();
   };
-  // A click in the tree on a space or a page with sub-pages makes it the
-  // list's place. On phones that shows the list instead of the page.
-  // Returns true when the click is done (phones).
-  const placeFromTree = (place: DocPlace): boolean => {
-    if (!docList) return false;
+  // The list shows a place only on request (#1374): "Alle Seiten anzeigen"
+  // in a space's ⋯ menu, "Unterseiten in der Dokumentliste" in a page's.
+  // Clicks in the tree only open and fold, as without the list. On phones
+  // the list's screen shows at once.
+  const showDocList = (place: DocPlace) => {
     chooseDocPlace(place);
-    if (!phoneLayout()) return false;
+    setDocList(true);
+    if (!phoneLayout()) return;
     closeNav();
     setDocListScreen(true);
-    return true;
   };
   // Beside the page on wide windows (hidden by the stylesheet below 1024 px
   // and in focus mode); on phones only as its own screen.
@@ -5065,8 +5080,6 @@ export default function WorkspaceApp({
         toggleSelected(p.id, e.shiftKey);
         return;
       }
-      // A page with sub-pages becomes the document list's place (#1010).
-      if (hasListedChildren(docIndex, p.id) && placeFromTree({ kind: "page", id: p.id })) return;
       // In the frame worked in (the right one shows it there).
       if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
       void openPage(p.id);
@@ -5276,7 +5289,7 @@ export default function WorkspaceApp({
                 label={sub.name}
                 open={open}
                 onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
-                onOpen={() => !placeFromTree({ kind: "space", id: sub.id }) && openSubspace(sub.id)}
+                onOpen={() => openSubspace(sub.id)}
                 selected={screen === "subspace" && subspaceId === sub.id}
                 className="subspace-row"
                 badge={
@@ -6374,6 +6387,8 @@ export default function WorkspaceApp({
   // "Neue Seite" with its shortcut, and the search as a field with ⌘K – it
   // opens the quick search. On phones the bottom bar has both.
   const searchKeys = keyHints.visible ? shortcutHint("search", mac) : "";
+  // The pages' filter field, focused once it shows (#1374).
+  const focusTreeFilter = () => requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(".tree-filter:not(.chat-nav-filter) input")?.focus());
   const sidebarActions = chipNav ? null : (
     <div className="sidebar-actions">
       {newPageHere && (
@@ -6387,12 +6402,32 @@ export default function WorkspaceApp({
           {t("Neue Seite", "New page")}
         </Button>
       )}
-      {/* Named by its visible text ("Suchen …" and the shortcut). */}
-      <button type="button" className="sidebar-search" aria-haspopup="dialog" onClick={() => openSearch()}>
-        <MagnifyingGlass aria-hidden />
-        <span className="sidebar-search-placeholder">{t("Suchen …", "Search …")}</span>
-        {searchKeys && <kbd className="sidebar-search-kbd">{searchKeys}</kbd>}
-      </button>
+      <div className="sidebar-search-row">
+        {/* Named by its visible text ("Suchen …" and the shortcut). */}
+        <button type="button" className="sidebar-search" aria-haspopup="dialog" onClick={() => openSearch()}>
+          <MagnifyingGlass aria-hidden />
+          <span className="sidebar-search-placeholder">{t("Suchen …", "Search …")}</span>
+          {searchKeys && <kbd className="sidebar-search-kbd">{searchKeys}</kbd>}
+        </button>
+        {/* The tree's filter (#1374): folded until this opens it – the search
+            field above finds everything, the filter narrows the tree. */}
+        {(!tabsActive || sidebarTab === "pages") && (
+          <button
+            type="button"
+            className={`icon-button sidebar-filter-toggle${drawerFilter || treeFilter ? " active" : ""}`}
+            aria-label={t("Seiten filtern", "Filter pages")}
+            title={t("Seiten filtern", "Filter pages")}
+            aria-expanded={drawerFilter || !!treeFilter}
+            onClick={() => {
+              if (treeFilter) return focusTreeFilter();
+              setDrawerFilter(!drawerFilter);
+              if (!drawerFilter) focusTreeFilter();
+            }}
+          >
+            <FunnelSimple size={16} />
+          </button>
+        )}
+      </div>
     </div>
   );
   const mainNav = (
@@ -6611,7 +6646,8 @@ export default function WorkspaceApp({
         data-filter-open={drawerFilter ? "" : undefined}
         onBlur={(e) => {
           const field = e.target as HTMLElement;
-          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
+          // Left empty: folded again – not when the focus goes to the filter's own button, which folds it itself.
+          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value && !(e.relatedTarget as HTMLElement | null)?.closest?.(".sidebar-filter-toggle")) setDrawerFilter(false);
         }}
       >
         <div className="sidebar-top">
@@ -6825,17 +6861,26 @@ export default function WorkspaceApp({
         >
           {!tabsActive && !chipNav && mainNav}
           <SidebarPanel tab="pages" active={tabsActive} shown={sidebarTab === "pages"}>
+          {/* Folded until its button opens it (#1374; the phone's drawer folds it in app/mobile-ux.css). */}
+          {(chipNav || drawerFilter || treeFilter) && (
           <div className="tree-filter">
             <MagnifyingGlass size={14} aria-hidden="true" />
             <input
               type="search"
               value={treeFilter}
               onChange={(e) => setTreeFilter(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setTreeFilter("")}
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                setTreeFilter("");
+                if (chipNav) return;
+                setDrawerFilter(false);
+                treeRoot.current?.closest(".sidebar")?.querySelector<HTMLElement>(".sidebar-filter-toggle")?.focus();
+              }}
               placeholder={t("Seiten filtern", "Filter pages")}
               aria-label={t("Seiten filtern", "Filter pages")}
             />
           </div>
+          )}
           {filterMatches && !filterMatches.size && !branchPage && (
             <p className="sidebar-empty tree-filter-empty">{t("Keine Seite heißt so.", "No page has that name.")}</p>
           )}
@@ -7015,20 +7060,7 @@ export default function WorkspaceApp({
                   aria-expanded={!spaceClosed}
                   aria-controls={`space-tree-${space.id}`}
                   title={spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`)}
-                  onClick={(e) => {
-                    // With the document list (#1010) the space becomes its
-                    // place: unfolded, and folded only by a second click
-                    // (on phones its list shows; the caret folds).
-                    if (docList && !(phone && (e.target as Element).closest(".space-caret"))) {
-                      const chosen = docPlaceChosen?.kind === "space" && docPlaceChosen.id === space.id;
-                      if (placeFromTree({ kind: "space", id: space.id })) return;
-                      if (!chosen) {
-                        if (spaceClosed) foldSpace(space.id, false);
-                        return;
-                      }
-                    }
-                    foldSpace(space.id, !folded);
-                  }}
+                  onClick={() => foldSpace(space.id, !folded)}
                 >
                   <CaretRight size={10} className="space-caret" aria-hidden="true" />
                   <SpaceIcon icon={space.icon} color={space.icon_color} />
@@ -7073,6 +7105,11 @@ export default function WorkspaceApp({
                               {t("Inhaltspflege …", "Content upkeep …")}
                             </Dropdown.Item>
                           )}
+                          {/* The space's pages in the document list (#1010), only on request (#1374). */}
+                          <Dropdown.Item className="dropdown-item" onSelect={() => showDocList({ kind: "space", id: space.id })}>
+                            <ListDashes />
+                            {t("Alle Seiten anzeigen", "Show all pages")}
+                          </Dropdown.Item>
                           <Dropdown.Separator className="dropdown-separator" />
                           {/* Folding every page of the space (#97). */}
                           <Dropdown.Item className="dropdown-item" onSelect={() => foldAll(space.id, true)}>
@@ -7841,11 +7878,7 @@ export default function WorkspaceApp({
                       {hasListedChildren(docIndex, data.page.id) && (
                         <PageMenu.Item
                           className="dropdown-item"
-                          onSelect={() => {
-                            chooseDocPlace({ kind: "page", id: data.page.id });
-                            setDocList(true);
-                            if (phone) setDocListScreen(true);
-                          }}
+                          onSelect={() => showDocList({ kind: "page", id: data.page.id })}
                         >
                           <ListDashes />
                           {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
@@ -8132,12 +8165,7 @@ export default function WorkspaceApp({
               </PageMenu.Root>
               </>)}
             </div>
-          ) : (
-            <span className="topbar-note">
-              <span className="subtle-dot" />
-              {t("Dein Raum für Ideen", "Your room for ideas")}
-            </span>
-          )}
+          ) : null}
         </header>
         {/* Split view (#993): the main frame and up to three more, each
             placed by the split tree (tabs.boxes) – as siblings, so a frame
@@ -8184,13 +8212,15 @@ export default function WorkspaceApp({
               notifyError={notifyError}
               onHome={(home) => setBoot((b) => ({ ...b, home }))}
               footnote={
-                <div className="home-footnote">
-                  <Stack size={16} />
-                  <span>{t("Weniger suchen. Mehr bewegen.", "Search less. Get more done.")}</span>
-                  {keyHints.visible && shortcutHint("search", mac) && (
+                // The search's shortcut as a small hint, gone for good with its × (#1374).
+                keyHints.visible && shortcutHint("search", mac) && !searchHintHidden ? (
+                  <div className="home-footnote home-search-hint">
                     <span className="kbd-hint">{t(`${shortcutHint("search", mac)} zum schnellen Finden`, `${shortcutHint("search", mac)} to find things fast`)}</span>
-                  )}
-                </div>
+                    <button type="button" className="icon-button" aria-label={t("Hinweis ausblenden", "Hide hint")} title={t("Hinweis ausblenden", "Hide hint")} onClick={hideSearchHint}>
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : null
               }
             />
           )}

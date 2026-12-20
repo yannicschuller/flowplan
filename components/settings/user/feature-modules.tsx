@@ -20,6 +20,7 @@ import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../setting
 import { useUserSettings } from "../user-context";
 import { Sparkle } from "@phosphor-icons/react";
 import { aiUsable } from "@/lib/ai/client";
+import { moduleShownIn } from "@/lib/feature-modules";
 
 // The feature assistant (#838) loads when it is opened.
 const FeatureAssistantDialog = dynamic(() => import("../../feature-assistant").then((m) => m.FeatureAssistantDialog), { ssr: false });
@@ -43,6 +44,8 @@ export function FeatureModulesSettings() {
         "Hide what you don’t need – from “New page”, the “/” menu, the sidebar, the quick search, the widgets and the views. What exists stays: pages of that kind, also other people’s, still show and open from links, the sidebar and the search. Applies on all devices.",
       )}
     >
+      {/* The AI switched off (#1374): no assistant either. */}
+      {moduleShownIn(state.effective, "ai") && (
       <SettingRow
         anchor="feature-assistant"
         label={t("Funktionsassistent", "Feature assistant")}
@@ -55,6 +58,7 @@ export function FeatureModulesSettings() {
           <Sparkle size={14} aria-hidden /> {t("Assistent öffnen", "Open assistant")}
         </button>
       </SettingRow>
+      )}
       {assistant && (
         <FeatureAssistantDialog
           mode="person"
