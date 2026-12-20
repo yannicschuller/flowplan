@@ -126,14 +126,17 @@ test("wider windows keep Settings visible and open the other tools by keyboard",
   const popup = sheet(page);
   const items = popup.locator("button[data-sidebar-tool]");
   await expect(footer.getByRole("button", { name: "Einstellungen", exact: true })).toBeVisible();
+  // Help ("?") stays in the footer beside Settings.
+  await expect(footer.getByRole("button", { name: "Hilfe & Feedback", exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(popup).toBeHidden();
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(items.first()).toBeFocused();
-  for (const name of PLACES.filter((place) => place !== "Einstellungen"))
+  for (const name of PLACES.filter((place) => place !== "Einstellungen" && place !== "Hilfe & Feedback"))
     await expect(popup.getByRole("button", { name, exact: true })).toBeInViewport();
   await expect(popup.getByRole("button", { name: "Einstellungen", exact: true })).toHaveCount(0);
+  await expect(popup.getByRole("button", { name: "Hilfe & Feedback", exact: true })).toHaveCount(0);
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press("ArrowUp");

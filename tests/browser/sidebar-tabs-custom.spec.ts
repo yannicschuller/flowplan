@@ -61,7 +61,9 @@ test("a blank tab: named in place, a section added, kept after a reload, Alt + 3
   // + → Blank tab: chosen, its name in a field.
   await sidebar.getByRole("button", { name: "Tab hinzufügen" }).click();
   const add = page.getByRole("dialog", { name: "Tab hinzufügen" });
-  await expect(add.getByRole("searchbox", { name: "Vorlagen suchen" })).toBeFocused();
+  // A short list: no search field, the list itself takes the keys.
+  await expect(add.getByRole("searchbox")).toHaveCount(0);
+  await expect(add.getByRole("listbox", { name: "Tabs" })).toBeFocused();
   await expect(add.getByRole("option", { name: "Meetings" })).toHaveCount(0);
   await add.getByRole("option", { name: "Leerer Tab" }).click();
   const field = sidebar.getByRole("textbox", { name: "Name des Tabs" });
@@ -113,8 +115,10 @@ test("a blank tab: named in place, a section added, kept after a reload, Alt + 3
   await expect(sidebar.getByRole("tablist")).toHaveCount(0);
   await expect.poll(async () => (await layoutNow(page)).tabs.map((tab) => tab.id)).toEqual(["home"]);
   await sidebar.getByRole("button", { name: "Tab hinzufügen" }).click();
-  await page.getByRole("dialog", { name: "Tab hinzufügen" }).getByRole("searchbox").fill("meet");
-  await page.getByRole("dialog", { name: "Tab hinzufügen" }).getByRole("searchbox").press("Enter");
+  const options = page.getByRole("dialog", { name: "Tab hinzufügen" }).getByRole("listbox", { name: "Tabs" });
+  await options.press("ArrowDown");
+  await expect(options.getByRole("option", { name: "Meetings" })).toHaveAttribute("aria-selected", "true");
+  await options.press("Enter");
   await expect(tablist.getByRole("tab", { name: /^Meetings/ })).toHaveAttribute("aria-selected", "true");
   await expect.poll(async () => (await layoutNow(page)).tabs.map((tab) => tab.id)).toEqual(["home", "meetings"]);
 });
