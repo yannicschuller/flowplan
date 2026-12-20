@@ -4445,6 +4445,10 @@
       "upstream": "0cb4988ec753e754eee48e9e0e591726a2a1ccf2",
       "fork": "86b2628779aafe6cfbc088ce132cf10a28be2680"
     },
+    "tests/browser/sidebar-brand-narrow.spec.ts": {
+      "upstream": "c078498566ff47092f2abb738a4ee0fbd560af1b",
+      "fork": "1828d54cee0e5b2c7bcdf717740fe501e15bdce5"
+    },
     "tests/browser/sidebar-collapsed-reload.spec.ts": {
       "upstream": "dd72225b47538c10c238fb876c0015062f3b27f6",
       "fork": "c0ab122560aceea1e7e0802957f843db94eed6c3"
@@ -4575,7 +4579,7 @@
     },
     "tests/browser/sticky-table-header.spec.ts": {
       "upstream": "baa03a8ab2f4a65415dad5b8884eeb4fbc3a890d",
-      "fork": "96c503f191eec1f6474cef2dfff9e98f2e5866f6"
+      "fork": "5f07274c6bf397277b9a5d355c9154f8c170415a"
     },
     "tests/browser/strip-scroll.spec.ts": {
       "upstream": "def355a4d95105e4c7d60a8e216ba34f5e3be8bb",
@@ -4859,11 +4863,11 @@
     },
     "tests/browser/timeline-range.spec.ts": {
       "upstream": "d528aaae163d417aa04d052fdb1f0509bcdc515c",
-      "fork": "4ba4870c4b96600cafd5c2b115916846a2968d97"
+      "fork": "83a9f1306b77ece4f9d6749d5b5c67d4affafa1f"
     },
     "tests/browser/timeline-schedule.spec.ts": {
       "upstream": "572ee133198bad95801eceb4c4e037365984c46e",
-      "fork": "85711e22349d51dd7486d6ee2bd4c868a2956d1b"
+      "fork": "ea2a763f643cc905eba99ecba581fc6a73225a89"
     },
     "tests/browser/timeline-setup.spec.ts": {
       "upstream": "17fce6cb92b65362879eb63bd7d264012ee2f960",
@@ -5739,7 +5743,7 @@
     },
     "tests/desktop-chrome.test.ts": {
       "upstream": "4b28600b61799eb471b566f45bb9d885a6adbf0f",
-      "fork": "ffc0e86b6c5f8fae5ca724cb827d1c7aef4eb7a0"
+      "fork": "45accd31552472d74f88cd281708c2760015c7d3"
     },
     "tests/desktop-identity.test.ts": {
       "upstream": "907440066b21ee2d1205a71d848241fefb2062d9",
@@ -8587,11 +8591,11 @@
     },
     "tests/visual/__screenshots__/database-board-dark.png": {
       "upstream": "5b199639bd4fddfaea2ad6ffd15b7deff870dd1e",
-      "fork": "f6916bb28ba755bb10afb0e070a9dd0740eaface"
+      "fork": "e69fb11d6cfcea605995ca8d8427d0f259a0f7ce"
     },
     "tests/visual/__screenshots__/database-board.png": {
       "upstream": "23b923a60ae0c262e49a540cbc196db6d3443d57",
-      "fork": "80846bf4e17a0078b1639707c257c8491b14019d"
+      "fork": "06ac1cc5f00e7d4240a1ae3bc77ab2eade35d02c"
     },
     "tests/visual/__screenshots__/database-table-fr.png": {
       "upstream": "d2254a17436c675aafdfec32a5fd566979a74ea5",
