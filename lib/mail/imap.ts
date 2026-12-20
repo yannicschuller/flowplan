@@ -183,6 +183,9 @@ export class ImapClient {
   private closedWith: ImapError | null = null;
   private idleStop: (() => void) | null = null;
   private idleWatcher: ((update: ImapUpdate) => void) | null = null;
+  // Counts new and removed mail reported in any response: an IDLE with
+  // returnOnUpdate ends at once when some came between its call and its start.
+  private mailboxChanges = 0;
   private greeting: Promise<void>;
 
   private constructor(
@@ -317,6 +320,7 @@ export class ImapClient {
 
   private emit(update: ImapUpdate) {
     this.options.onUpdate?.(update);
+    if (update.type === "exists" || update.type === "expunge" || update.type === "vanished") this.mailboxChanges++;
     this.idleWatcher?.(update);
   }
 
@@ -567,6 +571,29 @@ export class ImapClient {
     return status;
   }
 
+  /**
+   * STATUS of a mailbox that need not be selected: message count, unread
+   * count, UIDNEXT and UIDVALIDITY – the folder list's unread numbers.
+   * Not for the selected mailbox (RFC 3501 says the answer may be stale).
+   */
+  async status(path: string): Promise<{ messages: number | null; unseen: number | null; uidNext: number | null; uidValidity: number | null }> {
+    const { untagged } = await this.run("STATUS", ["STATUS ", this.mailboxArg(path), " (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)"]);
+    const out = { messages: null as number | null, unseen: null as number | null, uidNext: null as number | null, uidValidity: null as number | null };
+    for (const response of untagged) {
+      if (response.kind !== "data" || response.name !== "STATUS") continue;
+      const items = list(response.tokens[1]);
+      for (let i = 0; i + 1 < items.length; i += 2) {
+        const key = (str(items[i]) ?? "").toUpperCase();
+        const value = num(items[i + 1]);
+        if (key === "MESSAGES") out.messages = value;
+        else if (key === "UNSEEN") out.unseen = value;
+        else if (key === "UIDNEXT") out.uidNext = value;
+        else if (key === "UIDVALIDITY") out.uidValidity = value;
+      }
+    }
+    return out;
+  }
+
   examine(path: string): Promise<MailboxStatus> {
     return this.select(path, { readOnly: true });
   }
@@ -740,9 +767,18 @@ export class ImapClient {
       if (!options.signal?.aborted) await this.noop();
       return;
     }
+    // A command issued before IDLE is under way (queued, or waiting for the
+    // server's "+") must not wait behind it: it cancels the IDLE early.
+    let cancelled = false;
+    const changesAtCall = this.mailboxChanges;
+    const cancelEarly = () => {
+      cancelled = true;
+    };
+    this.idleStop = cancelEarly;
     const task = this.queue.then(async () => {
+      if (this.idleStop === cancelEarly && cancelled) this.idleStop = null;
       if (this.closedWith) throw this.closedWith;
-      if (options.signal?.aborted) return;
+      if (options.signal?.aborted || cancelled) return;
       const tag = this.nextTag();
       const done = new Promise<{ untagged: ImapResponse[]; code: ResponseCode | null; text: string }>((resolve, reject) => {
         this.current = { tag, name: "IDLE", untagged: [], resolve, reject };
@@ -773,6 +809,7 @@ export class ImapClient {
       }
       options.signal?.addEventListener("abort", stop);
       this.idleStop = stop;
+      if (cancelled || (options.returnOnUpdate && this.mailboxChanges !== changesAtCall)) stop();
       try {
         await done;
       } finally {

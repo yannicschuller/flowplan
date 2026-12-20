@@ -4141,6 +4141,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/mobile/notifications/handler.ts": "Buttons on the mobile apps' push notifications, only with the device token",
   "app/api/mobile/share/[action]/handler.ts": "Sharing into the chat from the apps' share extensions (#955), only with the installation's share token: recent conversations and one message with files",
   "app/api/mail/vault/handler.ts": "The mail client's encrypted vault (docs/specs/mail.md): ciphertext only, signed-in browser sessions only, never API tokens; 404 while the mail client is off",
+  "app/api/mail/ai/handler.ts": "The mail client's AI on a click (docs/specs/mail.md): the one mail the person sends, nothing stored; signed-in browser sessions only, never API tokens; 404 while the mail client or its AI is off",
   "app/api/calendar-profile/handler.ts": "Apple configuration profile with CalDAV accounts: created from the browser's account settings, downloaded once by its link",
   "app/api/contacts/handler.ts": "Contacts databases of the browser app: LDAP directory import and sync, vCard import/export, CardDAV accesses and their Apple configuration profile (CardDAV itself is /api/carddav/…, basic auth with such an access)",
   "app/api/print/[token]/handler.ts": "Print views of the browser app",

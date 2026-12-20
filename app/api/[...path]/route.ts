@@ -59,6 +59,7 @@ import * as filesIdHtml from "../files/[id]/html/handler";
 import * as filesIdInk from "../files/[id]/ink/handler";
 import * as filesIdName from "../files/[id]/name/handler";
 import * as filesIdOffice from "../files/[id]/office/handler";
+import * as mailAi from "../mail/ai/handler";
 import * as mailVault from "../mail/vault/handler";
 import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
@@ -188,6 +189,7 @@ const routes = apiRoutes([
   ["issue-sync/hook/[token]", issueSyncHookToken],
   ["issue-sync/preview", issueSyncPreview],
   ["issue-sync", issueSync],
+  ["mail/ai", mailAi],
   ["mail/vault", mailVault],
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
