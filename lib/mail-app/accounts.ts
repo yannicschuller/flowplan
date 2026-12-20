@@ -1,0 +1,151 @@
+// What the mail vault holds once decrypted (docs/specs/mail.md "Vault"):
+// the person's mail accounts with their sign-in, and the settings that
+// carry personal data (senders whose images load, recent addresses). Only
+// ever in the browser's memory; the server stores it encrypted
+// (lib/mail-vault.ts). Settings without personal data that must work while
+// the vault is locked (auto-lock) live in lib/mail-app/prefs.ts. Pure, for
+// tests/mail-app.test.ts.
+import { UNIFIED } from "./route";
+
+export type MailAuth =
+  | { kind: "password"; password: string }
+  // OAuth (PKCE in the browser, lib/mail/oauth.ts): the refresh token; the
+  // access token is kept only in memory.
+  | { kind: "oauth"; provider: "google" | "microsoft"; refreshToken: string };
+
+export type MailServer = { host: string; port: number; user: string };
+
+export type MailAccount = {
+  id: string;
+  // The address mail is sent from, and the name shown with it.
+  email: string;
+  name: string;
+  // A label of one's own ("Arbeit"); empty: the address.
+  label: string;
+  imap: MailServer & { port: 993 };
+  smtp: MailServer & { port: 465 | 587 };
+  auth: MailAuth;
+  // Plain text added below new mails and replies.
+  signature: string;
+  // The provider files sent mail itself (Gmail, Microsoft 365): no copy
+  // is appended to "Gesendet".
+  sentSavedByServer: boolean;
+};
+
+export type MailSettings = {
+  // "Bilder immer laden" for these senders (lower-case addresses).
+  remoteSenders: string[];
+  // The AI notice ("Diese Mail wird an den KI-Dienst … geschickt") is not
+  // shown again.
+  aiNoticeSkip: boolean;
+  // Open = read.
+  markReadOnOpen: boolean;
+  // Seconds to undo a send (0: sent at once).
+  undoSeconds: number;
+  // Browser notifications for new mail while Flowplan is open.
+  notify: boolean;
+};
+
+// Addresses one wrote to, for the autocomplete (lib/mail-app/addresses.ts).
+export type RecentAddress = { address: string; name: string; at: number; count: number };
+
+export type MailVaultContents = {
+  v: 1;
+  accounts: MailAccount[];
+  settings: MailSettings;
+  recents: RecentAddress[];
+};
+
+export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false };
+export const UNDO_CHOICES = [0, 5, 10, 20, 30] as const;
+export const MAX_ACCOUNTS = 20;
+export const MAX_RECENTS = 300;
+export const MAX_REMOTE_SENDERS = 500;
+export const SIGNATURE_MAX = 2000;
+
+export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [] });
+
+// A new account's id: 12 random letters and digits (never "all", the
+// unified inbox's address).
+export function newAccountId(random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let id = "";
+  while (id.length < 12 || id === UNIFIED) {
+    id = "";
+    for (const byte of random(12)) id += alphabet[byte % alphabet.length];
+  }
+  return id;
+}
+
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
+export const validHost = (host: string) => HOST.test(host.trim());
+export const validEmail = (email: string) => /^[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,253}$/.test(email.trim()) && validHost(email.trim().split("@")[1] ?? "");
+
+function account(raw: unknown): MailAccount | null {
+  if (!raw || typeof raw !== "object") return null;
+  const a = raw as Record<string, unknown>;
+  const imap = a.imap as Record<string, unknown> | undefined;
+  const smtp = a.smtp as Record<string, unknown> | undefined;
+  const auth = a.auth as Record<string, unknown> | undefined;
+  if (typeof a.id !== "string" || !/^[a-z0-9]{1,32}$/.test(a.id) || a.id === UNIFIED) return null;
+  if (!imap || !smtp || !auth) return null;
+  const imapHost = text(imap.host, 253),
+    smtpHost = text(smtp.host, 253);
+  if (!validHost(imapHost) || !validHost(smtpHost)) return null;
+  if (smtp.port !== 465 && smtp.port !== 587) return null;
+  let parsedAuth: MailAuth;
+  if (auth.kind === "password" && typeof auth.password === "string") parsedAuth = { kind: "password", password: auth.password };
+  else if (auth.kind === "oauth" && (auth.provider === "google" || auth.provider === "microsoft") && typeof auth.refreshToken === "string")
+    parsedAuth = { kind: "oauth", provider: auth.provider, refreshToken: auth.refreshToken };
+  else return null;
+  return {
+    id: a.id,
+    email: text(a.email, 320),
+    name: text(a.name, 200),
+    label: text(a.label, 100),
+    imap: { host: imapHost, port: 993, user: text(imap.user, 320) },
+    smtp: { host: smtpHost, port: smtp.port, user: text(smtp.user, 320) },
+    auth: parsedAuth,
+    signature: text(a.signature, SIGNATURE_MAX),
+    sentSavedByServer: a.sentSavedByServer === true,
+  };
+}
+
+// The decrypted vault as this version understands it: unknown or broken
+// entries are left out, missing settings take their defaults.
+export function normalizeContents(raw: unknown): MailVaultContents {
+  const out = emptyContents();
+  if (!raw || typeof raw !== "object") return out;
+  const r = raw as Record<string, unknown>;
+  if (Array.isArray(r.accounts)) {
+    const seen = new Set<string>();
+    for (const item of r.accounts) {
+      const parsed = account(item);
+      if (parsed && !seen.has(parsed.id) && out.accounts.length < MAX_ACCOUNTS) {
+        seen.add(parsed.id);
+        out.accounts.push(parsed);
+      }
+    }
+  }
+  const s = (r.settings && typeof r.settings === "object" ? r.settings : {}) as Record<string, unknown>;
+  out.settings = {
+    remoteSenders: Array.isArray(s.remoteSenders) ? s.remoteSenders.filter((x): x is string => typeof x === "string").map((x) => x.toLowerCase()).slice(0, MAX_REMOTE_SENDERS) : [],
+    aiNoticeSkip: s.aiNoticeSkip === true,
+    markReadOnOpen: s.markReadOnOpen !== false,
+    undoSeconds: typeof s.undoSeconds === "number" && (UNDO_CHOICES as readonly number[]).includes(s.undoSeconds) ? s.undoSeconds : DEFAULT_SETTINGS.undoSeconds,
+    notify: s.notify === true,
+  };
+  if (Array.isArray(r.recents))
+    out.recents = r.recents
+      .filter((x): x is RecentAddress => !!x && typeof x === "object" && typeof (x as RecentAddress).address === "string")
+      .map((x) => ({ address: x.address.toLowerCase().slice(0, 320), name: text(x.name, 200), at: Number(x.at) || 0, count: Math.max(1, Number(x.count) || 1) }))
+      .slice(0, MAX_RECENTS);
+  return out;
+}
+
+// How an account is called in lists: its own label, else the address.
+export const accountLabel = (a: Pick<MailAccount, "label" | "email">) => a.label.trim() || a.email;
+
+// The addresses that are "me" (reply to all leaves them out).
+export const ownAddresses = (accounts: Pick<MailAccount, "email">[]) => accounts.map((a) => a.email.toLowerCase());
