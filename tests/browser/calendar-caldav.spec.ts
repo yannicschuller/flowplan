@@ -41,7 +41,10 @@ test("connecting a CalDAV calendar in the settings and syncing a view with it", 
     expect((await connectDav(password)).ok()).toBe(true);
     const account = `${username}@${new URL(mock.origin).host}`;
     await page.goto(`${origin}/#settings/connections`);
-    await expect(page.getByText(`CalDAV · ${account}`)).toBeVisible({ timeout: 30_000 });
+    // The settings' list of calendars: a CalDAV row with the account.
+    const row = page.getByRole("list", { name: "Verbundene Kalender" }).getByRole("listitem").filter({ hasText: account }).first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(row).toContainText("CalDAV");
 
     // A database with a calendar view, synced with the account's calendar.
     const api = context.request;

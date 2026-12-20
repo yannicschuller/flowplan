@@ -161,7 +161,9 @@ test("the whole way with CalDAV: access, calendar, view, summary – and the rec
     const events = [...mock.calendars.get("work")!.events.values()];
     expect(events).toHaveLength(1);
     expect(events[0].ics).toContain("SUMMARY:Planung");
-    await expect(page.getByText(`CalDAV · ${account}`)).toBeVisible();
+    const row = page.getByRole("list", { name: "Verbundene Kalender" }).getByRole("listitem").filter({ hasText: account }).first();
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("CalDAV");
     // The password never went into an address.
     expect(urls.filter((u) => u.includes(password))).toEqual([]);
   } finally {
