@@ -191,6 +191,13 @@ test("Navigation: opening and closing the drawer does not render the open docume
   expect(clean).toBe(true);
 });
 
+// A task that stalls the slide, with the CPU slowed down four times. Alone
+// on a CI machine the slide has none over 50 ms; in the full suite the
+// other browsers on the same machine stretch one of its tasks to about
+// 60 ms. The work the slide used to wait for (the whole app rendering the
+// open drawer) took far longer, and a late start shows in the first move.
+const LONG_TASK_MS = 100;
+
 // One opening, measured in the page (see the test below).
 const measureSlide = (page: Page) =>
   page.evaluate(
@@ -227,7 +234,7 @@ const measureSlide = (page: Page) =>
               resolve({
                 firstMove,
                 inPlace: end,
-                longTasks: longTasks.filter((l) => l.start - t0 < end && l.duration > 50).map((l) => ({ start: Math.round(l.start - t0), duration: Math.round(l.duration) })),
+                longTasks: longTasks.filter((l) => l.start - t0 < end && l.duration > LONG_TASK_MS).map((l) => ({ start: Math.round(l.start - t0), duration: Math.round(l.duration) })),
                 mobileBeforeEnd,
               });
             }, 50);
@@ -243,7 +250,7 @@ const measureSlide = (page: Page) =>
 // app's state for the open drawer (the page inert, the focus, "back") and
 // its render come once it has slid in (lib/drawer-settle.ts). Measured in
 // the page: when the drawer first moves after the tap, when it is in place,
-// and the long tasks (over 50 ms) of the main thread in between – none,
+// and the long tasks (over LONG_TASK_MS) of the main thread in between – none,
 // with the CPU slowed down to a phone's.
 test("Navigation: the drawer moves at once and the slide is free of long tasks", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
