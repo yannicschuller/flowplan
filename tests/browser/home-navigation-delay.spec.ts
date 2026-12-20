@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function createDocument(page: Page, name: string) {
-  const { workspace, spaces } = await (await page.request.get("/api/bootstrap")).json();
+  const { workspace, spaces, pages } = await (await page.request.get("/api/bootstrap")).json();
   const title = `${name} ${Date.now()}`;
   const response = await page.request.post("/api/command", {
     headers,
@@ -18,6 +18,14 @@ async function createDocument(page: Page, name: string) {
   });
   await expect(response).toBeOK();
   const { id } = await response.json();
+  // The server renders only the first batch of the Pages widget before hydration.
+  const first = pages.find((p: { space_id: string; parent_id: string | null }) => p.space_id === spaces[0].id && !p.parent_id);
+  if (first) {
+    await expect(await page.request.post("/api/command", {
+      headers,
+      data: { action: "page.move", pageId: id, targetId: first.id, placement: "before" },
+    })).toBeOK();
+  }
   return { id, title, url: `/#page=${id}` };
 }
 
@@ -83,7 +91,7 @@ test("a page link still opens when its response arrives after sidebar hydration"
   });
   try {
     await beforeHydration(page, doc.url, async () => {
-      await expect(page.locator(".route-pending-page")).toBeVisible();
+      await expect(page.locator('.route-pending-page[data-shape="document"]')).toBeVisible();
       await expect(page.locator(".home-screen")).toBeHidden();
       await search.focus();
       await expect(search).not.toBeFocused();

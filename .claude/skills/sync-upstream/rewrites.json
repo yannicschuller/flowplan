@@ -174,7 +174,7 @@
       "to": [
         "tests/ui-kit.test.ts"
       ],
-      "note": "Assert the Start root stylesheet and the fork’s utility classes beside modal-subtitle."
+      "note": "Assert the Start root stylesheet and the fork’s utility classes beside modal-subtitle. Check the default heading and close classes together with the fork’s optional bare heading and leading close button."
     },
     {
       "from": "modules/flowlets/flowlets.ts",
@@ -41170,7 +41170,7 @@
       "to": [
         "tests/offline-changes.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Narrow document generation and database rows before editing the document and reading the record version."
+      "note": "Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Narrow document generation and database rows before editing the document and reading the record version. Take the incremental cursor just after the last database trigger timestamp so a clock offset between PostgreSQL and the test process cannot hide edits."
     },
     {
       "from": "tests/offline-create-server.test.ts",
@@ -43916,7 +43916,7 @@
       "to": [
         "tests/browser/english-no-german.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for the asynchronous workspace options before checking their labels."
     },
     {
       "from": "tests/browser/feed-compact.spec.ts",
@@ -75298,7 +75298,7 @@
       "to": [
         "tests/browser/comment-margin.spec.ts"
       ],
-      "note": "Measure card alignment after the margin transitions finish. Closing a thread on a shared line moves the preceding card back to its passage. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and text nodes before selecting the word for a margin comment. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "Measure card alignment after the margin transitions finish. Closing a thread on a shared line moves the preceding card back to its passage. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and text nodes before selecting the word for a margin comment. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Open the fork’s comments panel through the top bar and filter using status checkboxes."
     },
     {
       "from": "tests/browser/comment-popover.spec.ts",
@@ -78640,7 +78640,7 @@
       "to": [
         "tests/browser/table-scrollbar-hover.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Turns transitions off (the row handles' fade-in, no layout), settles and reads the geometry in one round trip, and splits the window heights into two tests, instead of a raised timeout. The settled geometry waits only for animations on the document timeline: the stuck header and footer animations of upstream 6646aa83 (#1180) run on a scroll timeline and never finish."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Turns transitions off (the row handles' fade-in, no layout), settles and reads the geometry in one round trip, and splits the window heights into two tests, instead of a raised timeout. The settled geometry waits only for animations on the document timeline: the stuck header and footer animations of upstream 6646aa83 (#1180) run on a scroll timeline and never finish. Wait for entrance animations before measuring the hovered table."
     },
     {
       "from": "tests/browser/whiteboard-pins.spec.ts",
@@ -79390,7 +79390,7 @@
       "to": [
         "tests/browser/whiteboard-style-bar.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Wait for the board to open and select the connector clear of the moderation controls."
     },
     {
       "from": "tests/browser/demo.spec.ts",
@@ -86976,7 +86976,7 @@
       "to": [
         "tests/browser/document-blocks.spec.ts"
       ],
-      "note": "The fork updates document-blocks.spec to narrow DOM elements and event targets."
+      "note": "The fork updates document-blocks.spec to narrow DOM elements and event targets. Use the row action to open the record because activating its title edits it in place."
     },
     {
       "from": "tests/browser/drawing-eink.spec.ts",
@@ -87560,7 +87560,7 @@
       "to": [
         "tests/browser/my-tasks-menu.spec.ts"
       ],
-      "note": "The fork updates my-tasks-menu.spec to validate values before consuming them."
+      "note": "The fork updates my-tasks-menu.spec to validate values before consuming them. Measure each touch target after the menu scales into place."
     },
     {
       "from": "tests/browser/my-tasks-record-align.spec.ts",
@@ -87568,7 +87568,7 @@
       "to": [
         "tests/browser/my-tasks-record-align.spec.ts"
       ],
-      "note": "The fork updates my-tasks-record-align.spec to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates my-tasks-record-align.spec to validate values before consuming them and check declared types at their source. Wait for navigation animations before comparing record positions."
     },
     {
       "from": "tests/browser/my-tasks-record-bell.spec.ts",
@@ -87728,7 +87728,7 @@
       "to": [
         "tests/browser/overlay-scroll.spec.ts"
       ],
-      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The fork's / menu is up to 392 px tall, so the / test runs in a 1440 x 1100 window where the menu keeps its room below the / at every scroll step."
+      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>. The fork's / menu is up to 392 px tall, so the / test runs in a 1440 x 1100 window where the menu keeps its room below the / at every scroll step. Place the caret at the end of the line via Selection because End scrolls the document on macOS."
     },
     {
       "from": "tests/browser/page-archive.spec.ts",
@@ -88424,7 +88424,7 @@
       "to": [
         "tests/browser/version-history.spec.ts"
       ],
-      "note": "The fork updates version-history.spec to validate values before consuming them."
+      "note": "The fork updates version-history.spec to validate values before consuming them. Wait for the entire sentence to be saved before taking the revision."
     },
     {
       "from": "tests/browser/view-tabs.spec.ts",
@@ -90927,7 +90927,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-drawer-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The compact drawer shows separate active tabs without an underline, matching the desktop sidebar. Verified in Linux Chromium with German fixtures."
     },
     {
       "from": "tests/visual/__screenshots__/phone-home.png",
@@ -91055,7 +91055,7 @@
       "to": [
         "tests/browser/dashboard-ai.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped. The \"Bearbeiten\" button is matched exactly: another spec's page in the shared demo workspace may be titled \"Bearbeiten …\"."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped. The \"Bearbeiten\" button is matched exactly: another spec's page in the shared demo workspace may be titled \"Bearbeiten …\". Sort the fixture near the start of the capped source list in populated workspaces."
     },
     {
       "from": "tests/browser/form-rich-text.spec.ts",
@@ -91079,7 +91079,7 @@
       "to": [
         "tests/browser/page-layout-options.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests. The inline comments' own toggle is matched without the new \"Kommentare filtern\" button. Use typed browser fixtures and guard DOM reads."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests. The inline comments' own toggle is matched without the new \"Kommentare filtern\" button. Use typed browser fixtures and guard DOM reads. Check the header action group and the comments filter button, and wait for submission before reloading."
     },
     {
       "from": "tests/browser/sla.spec.ts",
@@ -91151,7 +91151,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "#1284: the open text comment step sits in the fork's commented() setup; the editor is typed via Editor (sync 80bc1288). The panel opens through openCommentsPanel (the button's Discussions popover on wide windows)."
+      "note": "#1284: the open text comment step sits in the fork's commented() setup; the editor is typed via Editor (sync 80bc1288). The panel opens through openCommentsPanel (the button's Discussions popover on wide windows). Wait for the editor to take focus before sending its shortcut."
     },
     {
       "from": "modules/ai/dashboard-builder.ts",

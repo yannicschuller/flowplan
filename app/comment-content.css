@@ -494,7 +494,7 @@ form.inline-comment-reply.compact > .text-button {
   }
 }
 /* Empty, not focused: only the placeholder; the tools show on focus or with content. */
-.comment-composer.compact:not(.filled):not(:focus-within) .comment-compact-row {
+form:not(:focus-within) .comment-composer.compact:not(.filled) .comment-compact-row {
   display: none;
 }
 .comment-composer.compact:not(.filled) .comment-input > p:only-child:has(> br:only-child)::before {

@@ -204,7 +204,7 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   const header = page.locator(".document-header");
   const add = header.getByRole("button", { name: "Kommentar hinzufügen", exact: true });
   await expect(add).toHaveCount(1);
-  const opacity = () => add.evaluate((el) => getComputedStyle(el).opacity);
+  const opacity = () => header.locator(".header-actions").evaluate((el) => getComputedStyle(el).opacity);
   if (info.project.name === "mobile") await expect.poll(opacity).toBe("1");
   else {
     await page.mouse.move(0, 0);
@@ -218,7 +218,7 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   const section = page.getByRole("region", { name: "Kommentare", exact: true });
   const composer = section.locator(".comment-input");
   await expect(composer).toBeFocused();
-  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Kommentare filtern" })).toHaveCount(0);
   await expect(section.locator(".empty-state")).toHaveCount(0);
   await page.keyboard.type("Wer holt die Lieferung ab?");
   await page.screenshot({ path: `test-results/page-layout-options/composer-${info.project.name}.png` });
@@ -247,6 +247,7 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   }).toPass({ timeout: 30_000 });
   await form.getByRole("textbox", { name: "Kommentar zur Textstelle" }).fill("Welcher Dienstag genau?");
   await form.getByRole("button", { name: "Kommentar senden", exact: true }).click();
+  await expect(form).toHaveCount(0);
   await expect(page.locator(".inline-comment-mark")).toHaveText("Dienstag", { timeout: 15_000 });
   await page.keyboard.press("Escape");
   await open(page, doc);
@@ -274,7 +275,7 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   // All threads, the filters and resolved ones on request; a thread's reply
   // field only after "Antworten".
   await section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true }).click();
-  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Kommentare filtern" })).toBeVisible();
   const thread = section.getByRole("group", { name: "Textkommentar zu „Dienstag“" });
   await expect(thread).toContainText("Welcher Dienstag genau?", { timeout: 15_000 });
   const reply = thread.getByRole("textbox", { name: "Antwort", exact: true });
@@ -287,10 +288,10 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   await expect(section.getByRole("toolbar")).toHaveCount(0);
   await page.screenshot({ path: `test-results/page-layout-options/all-${info.project.name}.png` });
   await section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true }).click();
-  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Kommentare filtern" })).toHaveCount(0);
   // The speech bubble in the header opens the same overview (#1332).
   await page.locator(".comments-button").click();
-  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Kommentare filtern" })).toBeVisible();
   await expect(section.getByRole("group", { name: "Textkommentar zu „Dienstag“" })).toBeVisible({ timeout: 15_000 });
   await expect(section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);

@@ -13,7 +13,6 @@ import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { lazy, Suspense, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
-import { PlainHttpNote, SetupTokenNote } from "@/modules/auth/ui/plain-http-note";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { LoginOptions } from "@/modules/auth/local-auth";
 import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
@@ -34,6 +33,9 @@ import {
 } from "@/modules/auth/sign-in-ways";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 import { isAccountTabKey } from "@/modules/shared/tab-storage";
+
+const PlainHttpNote = lazy(() => import("./plain-http-note").then((m) => ({ default: m.PlainHttpNote })));
+const SetupTokenNote = lazy(() => import("./plain-http-note").then((m) => ({ default: m.SetupTokenNote })));
 
 // Restoring a backup at setup is rare: its code (and the table of server
 // messages it uses) loads only when chosen.
@@ -835,8 +837,10 @@ export default function Login({
             <AppProfilesLink />
           </>
         )}
-        {firstAccount && unprotectedSetup && <SetupTokenNote />}
-        {plainHttp && <PlainHttpNote />}
+        <Suspense fallback={null}>
+          {firstAccount && unprotectedSetup && <SetupTokenNote />}
+          {plainHttp && <PlainHttpNote />}
+        </Suspense>
       </div>
       {/* One quiet line: legal links and the language. */}
       <AuthFooter legal={legal} sourceUrl={sourceUrl} />

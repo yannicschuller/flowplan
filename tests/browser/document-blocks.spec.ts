@@ -1,3 +1,4 @@
+import { openRecordById } from "./record-open";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 async function fixture(page: Page, title: string, kind = "document") {
@@ -253,7 +254,7 @@ test("record and guest editors reorder blocks while guest duplication preserves 
     ).toString("base64"),
   });
   await page.goto(`/#page=${f.host.id}`);
-  await page.getByText("Block example", { exact: true }).dblclick();
+  await openRecordById(page, row.id);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await caretIn(entry.locator("p", { hasText: "First" }), info.project.name === "mobile");
   await entry

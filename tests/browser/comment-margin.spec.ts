@@ -1,3 +1,4 @@
+import { openCommentsPanel } from "./page-top-bar";
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
@@ -214,12 +215,19 @@ test.describe("text comments in the margin (#387)", () => {
     // resolved thread under their filter.
     await expect(page.getByRole("button", { name: /^Textkommentare \(/ })).toHaveCount(0);
     await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
-    await page.locator(".comments-button").click();
+    await openCommentsPanel(page);
     const hub = page.locator(".comments-panel");
-    await hub.getByLabel("Status der Kommentare").selectOption("resolved");
+    const showOnly = async (show: string, hide: string) => {
+      const trigger = hub.getByRole("button", { name: "Kommentare filtern" });
+      await trigger.click();
+      await page.getByRole("menuitemcheckbox", { name: show, exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: hide, exact: true }).click();
+      await trigger.click();
+    };
+    await showOnly("Erledigt", "Offen");
     await expect(hub.locator(".comment-text")).toHaveCount(1, { timeout: LOAD });
     await expect(hub.locator(".comment-text")).toContainText("First note on Bravo");
-    await hub.getByLabel("Status der Kommentare").selectOption("open");
+    await showOnly("Offen", "Erledigt");
     await expect(hub.locator(".comment-text")).toHaveCount(2);
     await hub.getByRole("button", { name: "Kommentare schließen", exact: true }).click();
     expect(f.errors).toEqual([]);

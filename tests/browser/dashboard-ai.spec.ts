@@ -58,7 +58,7 @@ test("a dashboard from a description: proposal, follow-up, apply", async ({ page
     await command({ action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: mock.base, model: "mock-model", embeddingModel: "" } } });
     await command({ action: "ai.settings", enabled: true });
     const stamp = Date.now().toString(36);
-    const tickets = createdResult(await command({ action: "page.create", ...where, kind: "database", title: `Tickets ${stamp}` })).id;
+    const tickets = createdResult(await command({ action: "page.create", ...where, kind: "database", title: `000 Tickets ${stamp}` })).id;
     await command({ action: "row.create", pageId: tickets, cells: { title: `Geheimer Inhalt ${stamp}` } });
     const dashboard = createdResult(await command({ action: "page.create", ...where, kind: "dashboard", title: `Service Desk ${stamp}` })).id;
     mock.dashboard = (user): z.JSONType => {

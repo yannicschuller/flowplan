@@ -43,6 +43,7 @@ export function BlockArrange({
   move: (pos: number, target: number) => boolean;
   onClose: () => void;
 }) {
+  "use no memo";
   const t = useT();
   const [, setTick] = useState(0);
   const [error, setError] = useState("");

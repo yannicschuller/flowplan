@@ -30,7 +30,7 @@ test("version history marks manual versions and shows word-level changes since a
   await expect(editor).toBeVisible();
   await editor.click();
   await page.keyboard.type("Der Hund bellt laut");
-  await expect.poll(html, { timeout: 15000 }).toContain("bellt");
+  await expect.poll(html, { timeout: 15000 }).toContain("Der Hund bellt laut");
   const openHistory = async () => {
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
     await page.getByRole("menuitem", { name: "Versionsverlauf" }).click();

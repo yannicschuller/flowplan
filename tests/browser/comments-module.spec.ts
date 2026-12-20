@@ -102,6 +102,7 @@ async function commented(browser: Browser, info: TestInfo) {
       tiptap.commands.focus();
       tiptap.commands.setTextSelection({ from: 7, to: 12 });
     });
+    await expect(editor).toBeFocused();
     await page.keyboard.press("ControlOrMeta+Alt+m");
     await page.getByLabel("Kommentar zur Textstelle", { exact: true }).fill("Offene Textstelle");
     await page.getByRole("button", { name: "Kommentar senden", exact: true }).click();

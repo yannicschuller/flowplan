@@ -71,7 +71,7 @@ export function PageCommentField({
     formLoaded ??= loadForm();
     formLoaded
       .then(() => {
-        if (field.current?.value || pressed.current) setFormShown(true);
+        if (autoStart || field.current?.value || pressed.current) setFormShown(true);
       })
       // Not loaded (offline): the plain field keeps what is typed.
       .catch((error) => {

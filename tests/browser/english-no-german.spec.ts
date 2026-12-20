@@ -59,6 +59,7 @@ test("guest comments, move dialog, templates and chart CSV are English", async (
   await page.getByRole("button", { name: "Page actions" }).click();
   await page.getByRole("menuitem", { name: "Move", exact: true }).click();
   const move = page.getByRole("dialog", { name: "Move page" });
+  await expect(move.getByLabel("Workspace").locator("option").first()).toBeAttached();
   const options = await move.getByLabel("Workspace").locator("option").allTextContents();
   expect(options.join(" | ")).toContain(`${boot.workspace.name} (current)`);
   expect(options.join(" | ")).not.toContain("aktuell");

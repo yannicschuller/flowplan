@@ -141,9 +141,9 @@ test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab h
   assert.doesNotMatch(html(h(DialogHeader, { title: "Filter" })), /icon-button/);
   // The same markup as the Modal of modules/ui/ui/ui.tsx, which it replaces.
   const ui = readFileSync("modules/ui/ui/ui.tsx", "utf8");
-  assert.match(ui, /<div className="modal-heading" data-stuck=\{stuck \|\| undefined\}>/);
+  assert.match(ui, /<div className=\{`modal-heading\$\{bare \? " modal-heading-bare" : ""\}`\} data-stuck=\{stuck \|\| undefined\}>/);
   assert.match(ui, /<span className="modal-subtitle(?: [^"]+)?" title=\{subtitle\}>/);
-  assert.match(ui, /<Dialog.Close className="icon-button" aria-label=\{t\("Schließen", "Close"\)\}>/);
+  assert.match(ui, /<Dialog.Close className=\{`icon-button\$\{closeFirst \? " modal-close-first" : ""\}`\} aria-label=\{t\("Schließen", "Close"\)\}>/);
   assert.match(ui, /<div className="modal-heading-actions">/);
   assert.match(html(h(SheetHeader, { title: "Filter", onClose: () => {} })), /^<div class="sheet-handle" aria-hidden="true"><\/div><div class="modal-heading">/);
 });

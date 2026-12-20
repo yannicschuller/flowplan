@@ -1,3 +1,4 @@
+import { animationsDone } from "./frame-signals";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
@@ -71,6 +72,7 @@ async function openAt(page: Page, boardId: string, url: string, view: { x: numbe
   const wb = page.getByLabel("Whiteboard", { exact: true });
   await expect(wb.locator(".wb-canvas")).toBeVisible();
   await expect(wb.locator("g.wb-text", { hasText: "Rechts oben" })).toBeVisible();
+  await animationsDone(page);
   return wb;
 }
 
@@ -101,7 +103,7 @@ async function checkBoard(page: Page, boardId: string, url: string, zoom: number
   }
   const width = await wide();
   const canvas = (await wb.locator(".wb-canvas").boundingBox())!;
-  await page.mouse.click(canvas.x + left + ((CONNECTOR.x2 - CONNECTOR.x1) / 2) * zoom, canvas.y + 24);
+  await page.mouse.click(canvas.x + left + 24 * zoom, canvas.y + 24);
   const selection = wb.locator(".wb-selection");
   await expect(selection).toBeVisible();
   const bar = await expectClear(wb, `${label} connector`, selection);

@@ -1452,7 +1452,7 @@ export function TextMenu({
               onResults(text);
             }}
           >
-            <ListChecks size={15} /> {t("Ergebnisse", "Results")}
+            <ListChecks size={15} /> <span className={compact ? "sr-only" : undefined}>{t("Ergebnisse", "Results")}</span>
           </button>
         )}
       </div>

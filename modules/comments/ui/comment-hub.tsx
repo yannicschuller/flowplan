@@ -287,7 +287,6 @@ export function CommentHub({
               <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} author={author} compact={compact} />
             </div>
             <CommentPill
-              onReply={(e) => e.currentTarget.closest<HTMLElement>(".comment-text")?.querySelector<HTMLElement>(".comment-input")?.focus()}
               resolve={
                 item.thread.canResolve
                   ? {

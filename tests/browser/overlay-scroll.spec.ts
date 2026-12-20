@@ -94,7 +94,7 @@ test("the / menu stays at the / while the page scrolls", async ({ page }, info) 
   await page.setViewportSize({ width: 1440, height: 1100 });
   await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await line.click();
-  await page.keyboard.press("End");
+  await line.evaluate((el) => window.getSelection()?.collapse(el, el.childNodes.length));
   await page.keyboard.press("Enter");
   await page.keyboard.type("/");
   await expect(page.locator(".slash-menu")).toBeVisible();

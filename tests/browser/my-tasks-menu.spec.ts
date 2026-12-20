@@ -271,7 +271,7 @@ test("Phones: a long press opens the menu below the row, with fingers' targets",
   // Below the row, not under the finger.
   const menuBox = (await menu(page).boundingBox())!;
   expect(menuBox.y >= box.y + box.height - 1 || menuBox.y + menuBox.height <= box.y + 1).toBe(true);
-  for (const item of await menu(page).locator(".dropdown-item").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  for (const item of await menu(page).locator(".dropdown-item").all()) await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await shot(page, "menu-task-phone");
   // Settled (it fades in) before the finger comes back.
   await expect(menu(page)).toHaveCSS("opacity", "1");

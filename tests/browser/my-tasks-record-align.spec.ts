@@ -1,3 +1,4 @@
+import { animationsDone } from "./frame-signals";
 import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
@@ -136,6 +137,7 @@ test("#1110: a record's row lines up with a task's in the widget and in My tasks
   await expect(pageTask.locator(".task-due")).toBeVisible({ timeout: 30_000 });
   await expect(pageRecord.locator(".task-due")).toBeVisible({ timeout: 15_000 });
   await page.mouse.move(1, 1);
+  await animationsDone(page);
   const p = await geometry(pageTask, pageRecord);
   expect(Math.abs(p.record.title.x - p.task.title.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(right(p.record.due) - right(p.task.due))).toBeLessThanOrEqual(1);

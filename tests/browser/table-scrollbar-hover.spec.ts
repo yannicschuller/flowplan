@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
-import { nextFrame } from "./frame-signals";
+import { animationsDone, nextFrame } from "./frame-signals";
 
 // #870: a table searched (or filtered) down to a few rows, on a system with
 // classic scrollbars (Windows, Linux): when the page only just fits, the
@@ -110,6 +110,7 @@ for (const half of [0, 1]) {
     const search = page.getByLabel("Datenbank durchsuchen", { exact: true });
     await search.fill("Projekt");
     await expect(rows).toHaveCount(6);
+    await animationsDone(page);
     // Classic scrollbars take room here: the table's horizontal one does.
     const scrollbar = await page.locator(".data-table-scroll").evaluate((el: HTMLElement) => el.offsetHeight - el.clientHeight);
     expect(scrollbar, "a classic horizontal scrollbar under the table").toBeGreaterThan(0);

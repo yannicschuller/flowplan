@@ -30,6 +30,9 @@ const ImageAnnotator = dynamic(() => import("@/modules/documents/ui/image-annota
 const OcclusionEditor = dynamic(() => import("@/modules/study/ui/occlusion-editor").then((m) => m.OcclusionEditor), { ssr: false });
 // "In Tabelle umwandeln" of a spreadsheet card (#790): its dialog and the embed.
 const SheetToTable = dynamic(() => import("@/modules/import-export/ui/sheet-to-table"), { ssr: false });
+const MarkdownSourceView = dynamic(() => import("@/modules/documents/ui/markdown-source").then((m) => m.MarkdownSourceView), { ssr: false });
+const CitationDialog = dynamic(() => import("@/modules/documents/ui/citation-dialog").then((m) => m.CitationDialog), { ssr: false });
+const LinkPopover = dynamic(() => import("@/modules/documents/ui/link-popover").then((m) => m.LinkPopover), { ssr: false });
 // "Aus der Mediathek" (#947): loaded when opened.
 const MediaPickerDialog = dynamic(() => import("@/modules/files/ui/media-picker"), { ssr: false });
 import { FunctionPlotView } from "@/modules/math/ui/function-plot-view";
@@ -323,17 +326,14 @@ import { boardFileName } from "@/modules/shared/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/modules/documents/authorship-plugin";
 import { authorColor } from "@/modules/document-model/authorship";
 import { BibliographyView, CitationView } from "@/modules/documents/ui/citation-views";
-import { CitationDialog } from "@/modules/documents/ui/citation-dialog";
 import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/modules/document-model/footnotes";
 import { beginUndoStep } from "@/modules/editor-kit/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/modules/documents/link-edit";
-import { LinkPopover } from "@/modules/documents/ui/link-popover";
 import { BlockDirectionExtension } from "@/modules/document-model/text-direction";
 import { BlockColorAttribute, blockColorLabels } from "@/modules/document-model/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/modules/document-model/document-blocks";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/modules/document-model/list-tidy";
-import { MarkdownSourceView } from "@/modules/documents/ui/markdown-source";
 import { PageLinkIcons } from "@/modules/editor-kit/ui/page-link-icons";
 import { ImeGuards } from "@/modules/document-model/ime-guard";
 import { MarkShortcuts } from "@/modules/document-model/mark-shortcuts";

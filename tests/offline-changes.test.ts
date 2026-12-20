@@ -7,7 +7,7 @@ import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-offline-changes-"));
-const { id, run } = await import("../modules/platform/db");
+const { id, one, run } = await import("../modules/platform/db");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { rowDocumentData } = await import("../modules/document-model/row-document");
@@ -36,8 +36,9 @@ const passport = await row("Reisepass"),
 // Each step asks from a point after everything before it.
 let mark = 0;
 const step = async () => {
-  await new Promise((r) => setTimeout(r, 15));
-  mark = Date.now();
+  const latest = await one<{ at: number }>("SELECT MAX(at) AS at FROM offline_changes");
+  assert.ok(latest?.at);
+  mark = Number(latest.at) + 1;
   await new Promise((r) => setTimeout(r, 15));
 };
 const changedNow = async (who: Identity = owner) => await offlineChanges(who, wid, mark, Date.now(), 0);
