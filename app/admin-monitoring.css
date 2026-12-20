@@ -127,7 +127,7 @@
   border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
 }
 .mon-kpi.tone-error {
-  border-color: color-mix(in srgb, #c43a3a 45%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 .mon-kpi-label {
   display: flex;

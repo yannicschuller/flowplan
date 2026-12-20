@@ -4,9 +4,10 @@
 // origins they may reach (FLOWLETS_NETWORK=off keeps them off the network
 // regardless) and a switch per Flowlet that blocks it everywhere.
 import { useCallback, useEffect, useId, useState } from "react";
+import { PuzzlePiece } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
+import { EmptyState, SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
 type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean };
@@ -109,7 +110,7 @@ export function FlowletAdminSettings() {
             ))}
           </ul>
         ) : (
-          <p className="ws-note">{t("Noch keine Flowlets.", "No Flowlets yet.")}</p>
+          <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Flowlets", "No Flowlets yet")} />
         )}
       </SettingRow>
     </SettingGroup>

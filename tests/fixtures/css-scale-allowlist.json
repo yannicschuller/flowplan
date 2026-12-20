@@ -1,12 +1,12 @@
 {
   "app/admin-monitoring.css": {
     "fontSize": 17,
-    "hex": 10
+    "hex": 9
   },
   "app/admin-users.css": {
     "radius": 1,
-    "fontSize": 35,
-    "hex": 5
+    "fontSize": 34,
+    "hex": 3
   },
   "app/ai-results.css": {
     "fontSize": 1
@@ -92,8 +92,8 @@
   },
   "app/globals.css": {
     "radius": 163,
-    "fontSize": 1185,
-    "hex": 634
+    "fontSize": 1181,
+    "hex": 631
   },
   "app/group-access.css": {
     "fontSize": 5
