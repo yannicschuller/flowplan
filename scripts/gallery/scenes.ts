@@ -5323,6 +5323,38 @@ const mobileScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
+  // Editing on phones (#1354): the toolbar on the keyboard starts with what
+  // is used most there (undo, bold, italic, link, text style, task list, list).
+  {
+    id: "phone-editor-toolbar",
+    group: "Mobile-only",
+    title: "Formatting toolbar on a phone",
+    devices: ["phone"],
+    covers: ["components/editor.tsx", "app/mobile-ux.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Toolbar");
+      await editor(page).getByText("Bravo", { exact: true }).tap();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: /^Task list/ }).waitFor();
+    },
+  },
+  // A table cell's date on a phone (#1354): a sheet along the bottom edge,
+  // not a small box beside the cell; the table ends above the round "+".
+  {
+    id: "phone-database-table-date",
+    group: "Mobile-only",
+    title: "Date cell editor as a sheet",
+    devices: ["phone"],
+    covers: ["components/cell-popover.tsx", "app/database-phone.css"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.getByRole("button", { name: "Show as a table", exact: true }).click();
+      const cell = page.locator(".data-table tbody tr").first().locator("td:has(.date-cell)").first();
+      await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
+      const box = (await cell.boundingBox())!;
+      await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
+      await page.locator(".cell-popover.cell-popover-sheet input[type=date]").waitFor();
+    },
+  },
   {
     id: "phone-database-record",
     group: "Mobile-only",
