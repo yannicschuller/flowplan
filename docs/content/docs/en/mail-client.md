@@ -42,6 +42,8 @@ To keep you safe, Flowplan shows HTML mail cleaned up and in a sealed-off frame:
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. Whether an opened mail counts as read is set in the mail settings.
 
+Right-clicking a mail in the list (a long press on phones, the context menu key or `Shift`+`F10` on the keyboard) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**. For a conversation, mark as read, flag, move, archive and delete apply to all its mails. {since=0.15.1}
+
 | Key | |
 | --- | --- |
 | `J` / `K` | Next / previous mail |
