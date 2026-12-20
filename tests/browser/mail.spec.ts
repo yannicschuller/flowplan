@@ -14,6 +14,8 @@ import { join } from "node:path";
 // (scripts/e2e-server.mjs, tests/fixtures/mail/e2e-hosts.json) and whose
 // throwaway CA the page trusts in that build only (lib/mail/tls.ts).
 // Needs the specs' production build (`npm run build:e2e`) and openssl.
+// The fake servers' fixed ports stay below Linux's ephemeral range
+// (32768–60999), where an outgoing connection could already hold them.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;

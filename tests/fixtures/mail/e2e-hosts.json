@@ -1,7 +1,7 @@
 {
-  "mail-desktop.flowplan.test": { "993": 39931, "465": 39932 },
-  "mail-mobile.flowplan.test": { "993": 39941, "465": 39942 },
-  "mail-gallery.flowplan.test": { "993": 39951, "465": 39952 },
-  "mail-share.flowplan.test": { "993": 39961, "465": 39962 },
-  "mail-menu.flowplan.test": { "993": 39971, "465": 39972 }
+  "mail-desktop.flowplan.test": { "993": 24931, "465": 24932 },
+  "mail-mobile.flowplan.test": { "993": 24941, "465": 24942 },
+  "mail-gallery.flowplan.test": { "993": 24951, "465": 24952 },
+  "mail-share.flowplan.test": { "993": 24961, "465": 24962 },
+  "mail-menu.flowplan.test": { "993": 24971, "465": 24972 }
 }
