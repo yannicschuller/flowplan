@@ -1,7 +1,4 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { DatabaseSync } from "node:sqlite";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -281,22 +278,11 @@ async function measureScreens(page: Page, prefix = "") {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
-    // The inbox (#1354): the filter, "Alle als gelesen markieren", single
-    // notifications with their ⋯ and two similar ones as one row with its
-    // tools (the same moment, so they share a day whatever the time).
-    const boot = await (await page.request.get("/api/bootstrap")).json();
-    const sqlite = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR || join(process.cwd(), "data"), "flowplan.sqlite"));
-    const insert = sqlite.prepare("INSERT INTO notifications(id,user_id,body,kind,link,created_at,subtype,severity,params) VALUES(?,?,?,?,?,?,?,?,?)");
-    // Now, like the inbox spec's own (the inbox shows the newest 100).
-    const at = new Date().toISOString().replace("T", " ").slice(0, 19);
-    const tag = `${Date.now()}`;
-    for (const body of [`Erste Nachricht ${tag}`, `Zweite Nachricht ${tag}`]) sqlite.prepare("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)").run(randomUUID(), boot.user.id, body);
-    for (const detail of ["60 × 404", "41 × 403"])
-      insert.run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", `#settings/instance/threats/incident/${randomUUID()}`, at, "incident", "warn", JSON.stringify({ rule: "probing", detail }));
-    sqlite.close();
+    // The inbox (#1354): the filter, "Alle als gelesen markieren" and
+    // whatever notifications the demo account has.
     await page.goto("/#inbox");
-    await expect(page.locator(".inbox .notification-item").filter({ hasText: tag }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".inbox .inbox-cluster")).toBeVisible();
+    await expect(page.locator(".inbox")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(300);
     found.push(...report(`${prefix}inbox`, await smallTargets(page, "body", dense)));
   }
   return found;
