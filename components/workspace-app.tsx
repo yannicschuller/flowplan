@@ -2072,7 +2072,7 @@ export default function WorkspaceApp({
         });
         const same = result.dayId === draftData.page.id && result.generation === draftData.generation;
         if (!same) {
-          notify(t("Die Seite für heute wurde inzwischen angelegt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
+          notify(t("Die Seite für heute wurde inzwischen erstellt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
           void openPageRef.current(result.dayId);
         } else void refresh();
         return same;
@@ -4061,7 +4061,7 @@ export default function WorkspaceApp({
       const byDatabase = new Map<string, string[]>();
       for (const r of records) byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r.rowId]);
       showUndo(
-        records.length === 1 ? t("1 Eintrag aus einer Datei angelegt.", "1 record created from a file.") : t(`${records.length} Einträge aus Dateien angelegt.`, `${records.length} records created from files.`),
+        records.length === 1 ? t("1 Eintrag aus einer Datei erstellt.", "1 record created from a file.") : t(`${records.length} Einträge aus Dateien erstellt.`, `${records.length} records created from files.`),
         async () => {
           for (const [db, rows] of byDatabase)
             for (let i = 0; i < rows.length; i += ROWS_BULK_MAX)
@@ -7470,8 +7470,8 @@ export default function WorkspaceApp({
             <span className="topbar-note journal-draft-note" role="status">
               <span className="subtle-dot" />
               {data.draft.local
-                ? t("Offline-Entwurf – wird angelegt, sobald die Verbindung zurück ist", "Offline draft – created once the connection is back")
-                : t("Entwurf – wird beim ersten Schreiben angelegt", "Draft – created when you start writing")}
+                ? t("Offline-Entwurf – wird erstellt, sobald die Verbindung zurück ist", "Offline draft – created once the connection is back")
+                : t("Entwurf – wird beim ersten Schreiben erstellt", "Draft – created when you start writing")}
             </span>
           ) : screen === "page" && data ? (
             <div className="page-top-actions">
@@ -8259,7 +8259,7 @@ export default function WorkspaceApp({
                             "You're offline: what you write here stays on this device and goes into the day's page as soon as the connection is back.",
                           )
                         : t(
-                            "Noch nicht gespeichert: Die Seite für heute wird angelegt, sobald du etwas schreibst, eine Aufgabe abhakst, einen Wert einträgst oder eine Datei hinzufügst.",
+                            "Noch nicht gespeichert: Die Seite für heute wird erstellt, sobald du etwas schreibst, eine Aufgabe abhakst, einen Wert einträgst oder eine Datei hinzufügst.",
                             "Not saved yet: today's page is created as soon as you write something, tick a task, enter a value or add a file.",
                           )}
                     </p>

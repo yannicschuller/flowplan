@@ -155,7 +155,7 @@ async function requireCollection(user: Identity, collectionId: string, edit = fa
   const c = await one<Row>(`SELECT * FROM collections WHERE id=? AND deleted_at IS ${deleted ? "NOT " : ""}NULL`, collectionId);
   if (!c || !(await canSee(user, c))) throw new HttpError(404, "Sammlung nicht gefunden.");
   if (edit && !(await canEditRow(user, c)))
-    throw new HttpError(403, "Diese Sammlung ändern nur die Person, die sie angelegt hat, und Eigentümer des Arbeitsbereichs.");
+    throw new HttpError(403, "Diese Sammlung ändern nur die Person, die sie erstellt hat, und Eigentümer des Arbeitsbereichs.");
   return c;
 }
 export async function getCollection(user: Identity, collectionId: string): Promise<CollectionInfo> {
@@ -230,7 +230,7 @@ export async function updateCollection(user: Identity, raw: unknown) {
   const query = b.query === undefined ? c.query : cleanQuery(b.query);
   if (b.shared !== undefined && b.shared !== !!c.shared) {
     // Only its creator shares or unshares a collection.
-    if (c.owner_id !== user.id) throw new HttpError(403, "Nur die Person, die die Sammlung angelegt hat, kann sie teilen.");
+    if (c.owner_id !== user.id) throw new HttpError(403, "Nur die Person, die die Sammlung erstellt hat, kann sie teilen.");
     if (b.shared) await checkLimits(user, c.workspace_id, true, c.id);
     await audit(user.id, b.shared ? "collection.share" : "collection.unshare", c.id, c.name);
   }

@@ -813,7 +813,7 @@
           "подстраница"
         ],
         "description": [
-          "Neue Unterseite anlegen und hier verlinken",
+          "Neue Unterseite erstellen und hier verlinken",
           "Create a sub-page and link it here"
         ],
         "note": [
@@ -904,7 +904,7 @@
           "canvas"
         ],
         "description": [
-          "Board anzeigen oder neu anlegen",
+          "Board anzeigen oder neu erstellen",
           "Show or create a board"
         ]
       },

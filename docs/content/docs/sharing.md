@@ -115,7 +115,7 @@ Besucher sehen Titel, Symbol, Cover, die gewählten Eigenschaften und das Dokume
 - **Links:** Name, Recht (Lesen, Kommentieren, Bearbeiten), Passwort, Ablaufdatum, seit wann und von wem; Bearbeiten-Links ohne Schutz sind markiert.
 - **Personen und Gruppen** mit eigenem Zugriff und ihrer Rolle, **offene Einladungen** und **öffentliche Formulare**.
 
-Dazu gehören Seiten, die du angelegt hast, und Seiten, auf denen du selbst einen Link erstellt oder die du veröffentlicht hast – solange du sie noch sehen darfst. Du siehst, was dir auch der Teilen-Dialog zeigt: Links, wenn du die Seite bearbeiten darfst; Adressen, Gruppen und Einladungen, wenn du sie mit Personen teilen darfst.
+Dazu gehören Seiten, die du erstellt hast, und Seiten, auf denen du selbst einen Link erstellt oder die du veröffentlicht hast – solange du sie noch sehen darfst. Du siehst, was dir auch der Teilen-Dialog zeigt: Links, wenn du die Seite bearbeiten darfst; Adressen, Gruppen und Einladungen, wenn du sie mit Personen teilen darfst.
 
 Oben suchst du nach dem Seitentitel und filterst nach Art (Web, Links, Personen & Gruppen, Einladungen, Formulare), nach Arbeitsbereich oder Bereich und nach Recht; sortiert wird nach dem letzten Teilen oder nach Seite. Direkt in der Zeile beendest du eine Veröffentlichung, löschst einen Link oder änderst sein Recht, entziehst Personen oder Gruppen den Zugriff, ziehst Einladungen zurück und schließt ein Formular – mit denselben Rechten wie im Teilen-Dialog. **Seite öffnen** und **Teilen-Dialog öffnen** führen zur Seite.
 

@@ -161,7 +161,7 @@ test("saving checks the task database, its properties and the rights of who save
   await assert.rejects(rules([{ ...base, actions: [task({ target: "database", database: tasks, personField: "deadline" })] }]), /unbekannte Eigenschaft/);
   // Only viewing the task database: the rule cannot be saved by them.
   await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,'','viewer','page',?)", tasks, editor.id, wid);
-  await assert.rejects(rules([{ ...base, actions: [task({ target: "database", database: tasks })] }], editor), /darfst du keine Einträge anlegen/);
+  await assert.rejects(rules([{ ...base, actions: [task({ target: "database", database: tasks })] }], editor), /darfst du keine Einträge erstellen/);
   await run("DELETE FROM grants WHERE resource_id=? AND user_id=?", tasks, editor.id);
   // Scheduled rules have no record: no document, no relation, no record people.
   const schedule = { type: "schedule", freq: "daily", interval: 1, time: "00:00", timeZone: "UTC" };
@@ -184,7 +184,7 @@ test("the rule acts with its creator's rights: without edit rights on the task d
   await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,'','viewer','page',?)", tasks, editor.id, wid);
   const count = (await all("SELECT id FROM rows WHERE page_id=?", tickets)).length;
   await assert.rejects(act({ action: "row.create", pageId: tickets, cells: { title: "Blocked" } }), (e: Error) => {
-    assert.match(e.message, /^Regel „Hand over“: Aufgabe nicht erstellt – Emil darf in „To-dos“ nichts anlegen\.$/);
+    assert.match(e.message, /^Regel „Hand over“: Aufgabe nicht erstellt – Emil darf in „To-dos“ nichts erstellen\.$/);
     assert.equal(englishMessage(e.message), "Rule “Hand over”: task not created – Emil may not create anything in “To-dos”.");
     return true;
   });

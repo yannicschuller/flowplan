@@ -72,7 +72,7 @@ export const journalOptionsSchema = z.object({
   // work, #169). Off: such a day counts as empty (lib/journal-days.ts
   // emptyJournalDay), for the automatic tidying and "Leere Tage suchen".
   keepCompleted: z.boolean().default(false),
-  // "Seite des Tages anlegen": when the day starts (auto) or with the first
+  // "Seite des Tages erstellen": when the day starts (auto) or with the first
   // keystroke, ticked task, tracker value or file (write; lib/journal-days.ts).
   create: z.enum(["auto", "write"]).default("auto"),
   // How the days appear in the page tree (lib/journal-nav.ts).
@@ -590,7 +590,7 @@ export async function mayResetJournalLock(user: Identity, journal: Page) {
 }
 export async function setJournalLock(user: Identity, journal: Page, pin: string | null, current?: string) {
   if (!(await mayManageJournalLock(user, journal)))
-    throw new HttpError(403, "Die PIN setzen nur, wer das Journal angelegt hat, und Besitzer des Arbeitsbereichs.");
+    throw new HttpError(403, "Die PIN setzen nur, wer das Journal erstellt hat, und Besitzer des Arbeitsbereichs.");
   await ensureSettings(journal.id);
   const row = await settingsRow(journal.id);
   // Changing or removing an existing lock needs the PIN – except for an

@@ -307,7 +307,7 @@ export function ShareDialog({
                     <div className="sh-opt">
                       <span className="sh-opt-label">
                         <span id={`${id}-children`}>{t("Aktuell vorhandene Unterseiten mit veröffentlichen", "Also publish the current sub-pages")}</span>
-                        <Hint text={t("Später angelegte Unterseiten kommen erst dazu, wenn du die Auswahl ergänzt.", "Sub-pages created later only join once you add them to the selection.")} />
+                        <Hint text={t("Später erstellte Unterseiten kommen erst dazu, wenn du die Auswahl ergänzt.", "Sub-pages created later only join once you add them to the selection.")} />
                       </span>
                       <button
                         type="button"
@@ -326,7 +326,7 @@ export function ShareDialog({
                         <span id={`${id}-auto-children`}>{t("Neue Unterseiten automatisch veröffentlichen", "Publish new sub-pages automatically")}</span>
                         <Hint
                           text={t(
-                            "Auch Seiten, die andere später unter dieser Seite anlegen oder hierher verschieben, werden dann öffentlich – mit Passwort, Ablauf und Aussehen dieser Veröffentlichung.",
+                            "Auch Seiten, die andere später unter dieser Seite erstellen oder hierher verschieben, werden dann öffentlich – mit Passwort, Ablauf und Aussehen dieser Veröffentlichung.",
                             "Pages that others later create under this page or move here become public too – with this publication's password, expiry and look.",
                           )}
                         />

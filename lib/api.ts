@@ -1362,7 +1362,7 @@ async function runCommand(
         if (!(await instanceSettings()).allowWorkspaceCreation && !user.isAdmin)
           throw new HttpError(
             403,
-            "Neue Arbeitsbereiche legen auf dieser Instanz nur Admins an.",
+            "Neue Arbeitsbereiche erstellen auf dieser Instanz nur Admins.",
           );
         await assertMayCreateWorkspace(user);
         // With the configurator's settings (lib/workspace-setup.ts): checked
@@ -5810,7 +5810,7 @@ async function runCommand(
         result = { url: await adminResetLink(uuid.parse(b.userId)) };
         securityEvent("admin.user", { actorId: user.id, detail: `password reset link ${b.userId}` });
         break;
-      // "Konto anlegen" (#433, lib/account-create.ts): an account with
+      // "Konto erstellen" (#433, lib/account-create.ts): an account with
       // e-mail and password for someone else, and its link once more.
       case "admin.createAccount":
         requireAdmin(user);

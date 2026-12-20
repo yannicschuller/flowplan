@@ -305,14 +305,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     toTask: (m) => {
       void api<{ pageId: string; rowId: string }>("/api/command", { action: "chat.toTask", messageId: m.id })
         .then((made) =>
-          showToast({ text: t("Aufgabe angelegt.", "Task created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, made.rowId) } }),
+          showToast({ text: t("Aufgabe erstellt.", "Task created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, made.rowId) } }),
         )
         .catch(() => setMakeOf({ m, kind: "task" }));
     },
     toPage: (m) => {
       if (!channel?.spaceId) return setMakeOf({ m, kind: "page" });
       void api<{ pageId: string }>("/api/command", { action: "chat.toPage", messageId: m.id })
-        .then((made) => showToast({ text: t("Seite angelegt.", "Page created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, null) } }))
+        .then((made) => showToast({ text: t("Seite erstellt.", "Page created."), action: { label: t("Öffnen", "Open"), run: () => ctx.onOpenPage(made.pageId, null) } }))
         .catch(() => setMakeOf({ m, kind: "page" }));
     },
     remind: (m) => setRemind(m),

@@ -306,7 +306,7 @@ async function deliver(job: Job, q: Queue) {
       const { method, path } = paths(target);
       const made = (await providerCall(access.provider, endpoint, token, method, path, { body })) as { id?: unknown } | null;
       commentId = made && (typeof made.id === "number" || typeof made.id === "string") ? String(made.id).slice(0, 64) : "";
-      if (!/^\d+$/.test(commentId)) throw new HttpError(502, "Der Git-Anbieter hat keinen Kommentar angelegt.", { service: "git", host: endpoint.api });
+      if (!/^\d+$/.test(commentId)) throw new HttpError(502, "Der Git-Anbieter hat keinen Kommentar erstellt.", { service: "git", host: endpoint.api });
     }
     await record(pageId, target.url, { commentId, hash, status: null, error: null });
   } catch (error) {

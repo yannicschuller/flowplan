@@ -349,7 +349,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
   // Synced, query and linked database blocks (#920, phase 2).
   const blockDirective = (name: string, title: string, attrs: Record<string, string>): Record<string, string> | null => {
     if (name === "synced") {
-      if (attrs.id === undefined) throw new DirectiveError("::synced braucht id= eines bestehenden synchronisierten Blocks; einen neuen legt :::synced … ::: an.");
+      if (attrs.id === undefined) throw new DirectiveError("::synced braucht id= eines bestehenden synchronisierten Blocks; einen neuen erstellt :::synced … :::.");
       if (!isId(attrs.id)) throw new DirectiveError(`Unbekannter synchronisierter Block: ${attrs.id.slice(0, 60)}`);
       return lookup("synced", attrs.id.toLowerCase());
     }
