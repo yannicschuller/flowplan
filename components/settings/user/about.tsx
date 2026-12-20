@@ -1,7 +1,7 @@
 "use client";
 // Settings → Über Flowplan: the running version, the licence (AGPL-3.0) with
 // the source of what runs here, links to website, docs, community and bug
-// reports, and one quiet way to support Flowplan. What may be shown is
+// reports, the terms for switchers (#1374), and one quiet way to support Flowplan. What may be shown is
 // decided on the server (lib/about.ts): FLOWPLAN_SOURCE_URL, and no sponsor
 // link with FLOWPLAN_HIDE_SPONSOR or inside the mobile apps.
 import { formatDateTime } from "@/lib/clock";
@@ -15,6 +15,7 @@ import { docsLanguage } from "@/lib/i18n";
 import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { DiagnosticsCopy } from "../diagnostics-copy";
+import { MigrationTermsButton } from "../../migration-terms";
 
 const noSubscribe = () => () => {};
 
@@ -117,6 +118,17 @@ export default function AboutSection() {
           <External href={docsUrl} label={t("Dokumentation", "Documentation")}>
             docs.flowplan.org
           </External>
+        </SettingRow>
+        {/* The introduction's term table again (#1374). */}
+        <SettingRow
+          anchor="glossary"
+          label={t("Begriffe für Umsteiger", "Terms for switchers")}
+          description={t(
+            "Was du aus Notion, AFFiNE, Obsidian und anderen Werkzeugen kennst – und wie es in Flowplan heißt.",
+            "What you know from Notion, AFFiNE, Obsidian and other tools – and what it is called in Flowplan.",
+          )}
+        >
+          <MigrationTermsButton />
         </SettingRow>
         <SettingRow label={t("Community", "Community")} description={t("Fragen stellen und Ideen teilen auf Discord.", "Ask questions and share ideas on Discord.")}>
           <External href={DISCORD_URL} label="Discord">
