@@ -234,10 +234,10 @@ test("a dump with objects Flowplan does not make is refused before it is staged,
   assert.ok(kinds.has("FUNCTION evil_trigger()") && kinds.has("TRIGGER users") && kinds.has("RULE workspaces"), [...kinds].join(", "));
   // Administration's restore and the setup screen (checkDumpBackup): refused, nothing staged.
   const { stageDumpRestore, checkDumpBackup, pendingRestore } = await import("../lib/instance-backup");
-  await assert.rejects(checkDumpBackup(foreignDump), /Datenbankobjekte, die Flowplan nicht selbst anlegt/);
+  await assert.rejects(checkDumpBackup(foreignDump), /Datenbankobjekte, die Flowplan nicht selbst erstellt/);
   const upload = join(dir, "fremd-upload.dump");
   copyFileSync(foreignDump, upload);
-  await assert.rejects(stageDumpRestore(upload), /Datenbankobjekte, die Flowplan nicht selbst anlegt/);
+  await assert.rejects(stageDumpRestore(upload), /Datenbankobjekte, die Flowplan nicht selbst erstellt/);
   assert.equal(pendingRestore(), null);
   // The restore refuses it too (a dump staged by an older version).
   const { SCHEMA_VERSION } = await import("../lib/db");

@@ -149,7 +149,7 @@ Im Eintrag kann jede Person für jedes gefüllte Datumsfeld eine persönliche Er
 Über das Rechte-Symbol oben im Eintrag lässt sich ein Eintrag über die Rechte der Datenbank hinaus einschränken:
 
 - **Rechte wie Datenbank**: Standard.
-- **Schreibgeschützter Eintrag**: nur die Verwaltenden (Seiteneigentümer und die Person, die den Eintrag angelegt hat) und ausdrücklich Freigegebene ändern ihn.
+- **Schreibgeschützter Eintrag**: nur die Verwaltenden (Seiteneigentümer und die Person, die den Eintrag erstellt hat) und ausdrücklich Freigegebene ändern ihn.
 - **Privater Eintrag**: nur Verwaltende und Freigegebene sehen ihn – samt seinen Kommentaren, Aufgaben und Dateien (in Dateiliste, Suche, Mediathek, Kopien, Vorlagen und Sicherungen).
 
 Freigaben an Personen oder Gruppen gehen nie über die Rolle an der Datenbankseite hinaus.

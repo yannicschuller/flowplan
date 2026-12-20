@@ -143,7 +143,7 @@ export async function setMyTaskTarget(user: Identity, raw: unknown): Promise<{ t
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", input.databaseId);
   const problem = await taskTargetProblem(user, page, input.workspaceId);
   if (problem === "missing" || (problem && !(await canRead(user, page!)))) throw new HttpError(404, "Datenbank nicht gefunden.");
-  if (problem === "readonly") throw new HttpError(403, "In dieser Datenbank darfst du keine Einträge anlegen.");
+  if (problem === "readonly") throw new HttpError(403, "In dieser Datenbank darfst du keine Einträge erstellen.");
   if (problem === "untracked")
     throw new HttpError(400, "Diese Datenbank zählt nicht für Meine Aufgaben: Sie braucht einen Status oder ein Erledigt-Häkchen.");
   await run(

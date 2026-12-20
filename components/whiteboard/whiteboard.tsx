@@ -4247,7 +4247,7 @@ export default function Whiteboard({
             toolItem("stamp"),
             action("card", t("Seite verknüpfen", "Link page"), t("Seite, Datenbank, Whiteboard oder Eintrag verknüpfen", "Link a page, database, whiteboard or record"), <FileText size={18} />, () => setCardOpen(true)),
             ...(subPageCreator()
-              ? [action("new-page", t("Neue Seite", "New page"), t("Neue Seite unter diesem Board anlegen und daneben öffnen", "Create a new page below this board and open it beside it"), <FilePlus size={18} />, () => void addNewPage())]
+              ? [action("new-page", t("Neue Seite", "New page"), t("Neue Seite unter diesem Board erstellen und daneben öffnen", "Create a new page below this board and open it beside it"), <FilePlus size={18} />, () => void addNewPage())]
               : []),
             ...extras.insertActions,
             action("mindmap", t("Mindmap", "Mind map"), t("Mindmap einfügen (Tab: Unterthema, Enter: weiteres Thema)", "Insert mind map (Tab: subtopic, Enter: another topic)"), <Graph size={18} />, () => mind.insert()),

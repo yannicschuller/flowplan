@@ -1,4 +1,4 @@
-// Administration → Benutzer → "Konto anlegen" (#433, lib/account-create.ts):
+// Administration → Benutzer → "Konto erstellen" (#433, lib/account-create.ts):
 // only administrators, the checks of sign-up, a link to set the password
 // (by e-mail or to hand over), once and for seven days, the workspace
 // option and the activity log.
