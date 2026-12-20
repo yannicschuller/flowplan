@@ -222,7 +222,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
                 ? t("Die Datei ist zu groß für die Vorschau. Du kannst sie herunterladen.", "The file is too large for the preview. You can download it.")
                 : state === "missing"
                   ? t("Diese Datei ist nicht (mehr) verfügbar.", "This file is not available (any more).")
-                  : t("Die Vorschau konnte nicht geladen werden.", "The preview could not be loaded.")}
+                  : t("Die Vorschau konnte nicht geladen werden. Du kannst die Datei herunterladen.", "The preview could not be loaded. You can download the file.")}
             </p>
             {state !== "missing" && (
               <a className="button" href={src} download={name}>

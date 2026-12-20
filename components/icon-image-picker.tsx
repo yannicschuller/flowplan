@@ -84,7 +84,7 @@ export function IconImagePicker({
               const response = await postUpload(body, { headers: idempotencyHeaders() });
               const result = await response.json();
               if (!response.ok)
-                throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+                throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
               setUploads((prior) => [...prior, result]);
               await onSelect(result.url);
             } catch (e) {

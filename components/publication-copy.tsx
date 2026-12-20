@@ -34,7 +34,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
       return;
     }
     if (!response.ok) {
-      setError(t("Arbeitsbereiche konnten nicht geladen werden.", "Workspaces could not be loaded."));
+      setError(t("Arbeitsbereiche konnten nicht geladen werden. Lade die Seite neu.", "Workspaces could not be loaded. Reload the page."));
       return;
     }
     const next = (await response.json()) as Bootstrap;

@@ -35,6 +35,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { api, Avatar } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { safeCollisionPadding } from "./safe-area";
 import { useT } from "./i18n";
 import { NotificationText } from "./notification-text";
@@ -492,11 +493,11 @@ export function Inbox(props: InboxProps) {
         <p className="muted inbox-note">{t("Keine ungelesenen Benachrichtigungen.", "No unread notifications.")}</p>
       )}
       {!items.length && (
-        <div className="empty-state">
-          <Bell size={38} />
-          <h3>{t("Du bist auf dem Laufenden", "You are all caught up")}</h3>
-          <p>{t("Erwähnungen, Kommentare, Aufgaben und Freigaben erscheinen hier.", "Mentions, comments, tasks and shares appear here.")}</p>
-        </div>
+        <EmptyState
+          icon={<Bell />}
+          title={t("Du bist auf dem Laufenden", "You are all caught up")}
+          text={t("Erwähnungen, Kommentare, Aufgaben und Freigaben erscheinen hier.", "Mentions, comments, tasks and shares appear here.")}
+        />
       )}
       {more && !!items.length && (
         <div className="inbox-load">

@@ -302,6 +302,7 @@
   .home-board-column h3,
   .home-gallery h3,
   .empty-state :is(h2, h3),
+  .ui-empty-state-title,
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
@@ -314,6 +315,7 @@
 }
 :is(
   .empty-state p,
+  .ui-empty-state-text,
   .modal p.muted,
   .settings-home-head p,
   .settings-detail-head p,

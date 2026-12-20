@@ -310,7 +310,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       const { blocks } = await suggestFeaturesAi({ text, locale: aiLocale(locale), audience: mode, workspaceId }, controller.signal);
       if (!controller.signal.aborted) showProposal(blocks);
     } catch (e) {
-      if (!controller.signal.aborted) setAiError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      if (!controller.signal.aborted) setAiError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen. Versuche es noch einmal.", "The AI request failed. Try again."));
     } finally {
       if (abort.current === controller) setAiBusy(false);
     }

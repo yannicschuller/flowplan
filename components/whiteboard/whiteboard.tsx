@@ -3128,7 +3128,7 @@ export default function Whiteboard({
     body.set("file", file);
     const response = await postUpload(body, { headers: idempotencyHeaders() });
     const result = await response.json();
-    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
+    if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     primePlaceholder(result.url, result.placeholder);
     return { url: result.url as string, placeholder: result.placeholder as PlaceholderInfo | undefined };
   }

@@ -48836,9 +48836,6 @@ td > span > .required-missing:only-child {
 .my-tasks-search-toggle {
   justify-content: center;
 }
-.my-tasks-search-empty .button {
-  margin-top: 4px;
-}
 /* The open tasks like the one being typed (#865): a list below the field,
    over what follows (nothing moves). */
 .my-tasks-add {
