@@ -3,6 +3,8 @@
 // exchange sent from the browser straight to the provider, so the Flowplan
 // server never sees a code or token. The access token signs in to IMAP and
 // SMTP with XOAUTH2.
+import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type OAuthProvider = "google" | "microsoft";
 
@@ -20,7 +22,7 @@ export function providerEndpoints(provider: OAuthProvider, tenant = "common"): P
       scope: "https://mail.google.com/",
     };
   }
-  if (!/^[A-Za-z0-9.\-]+$/.test(tenant)) throw new Error("Bad tenant");
+  if (!/^[A-Za-z0-9.-]+$/.test(tenant)) throw new Error("Bad tenant");
   return {
     authorizeUrl: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`,
     tokenUrl: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`,
@@ -68,22 +70,20 @@ export interface AuthorizeOptions {
 export function authorizeUrl(provider: OAuthProvider, options: AuthorizeOptions): string {
   const endpoints = providerEndpoints(provider, options.tenant);
   const url = new URL(endpoints.authorizeUrl);
-  const params: Record<string, string> = {
-    response_type: "code",
-    client_id: options.clientId,
-    redirect_uri: options.redirectUri,
-    scope: endpoints.scope,
-    state: options.state,
-    code_challenge: options.codeChallenge,
-    code_challenge_method: "S256",
-  };
+  const params = url.searchParams;
+  params.set("response_type", "code");
+  params.set("client_id", options.clientId);
+  params.set("redirect_uri", options.redirectUri);
+  params.set("scope", endpoints.scope);
+  params.set("state", options.state);
+  params.set("code_challenge", options.codeChallenge);
+  params.set("code_challenge_method", "S256");
   if (provider === "google") {
     // A refresh token, so the person does not sign in again every hour.
-    params.access_type = "offline";
-    params.prompt = "consent";
+    params.set("access_type", "offline");
+    params.set("prompt", "consent");
   }
-  if (options.loginHint) params.login_hint = options.loginHint;
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  if (options.loginHint) params.set("login_hint", options.loginHint);
   return url.toString();
 }
 
@@ -105,32 +105,44 @@ export class OAuthError extends Error {
   }
 }
 
-type FetchLike = (input: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+type FetchLike = (input: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<JsonValue> }>;
 
-async function tokenRequest(provider: OAuthProvider, params: Record<string, string>, options: { tenant?: string; fetch?: FetchLike; now?: number }): Promise<TokenSet> {
+// The provider's token answer. A field of another type counts as missing;
+// an expiry that is no number is read as one (a text "3599"), else an hour.
+const tokenAnswer = z
+  .object({
+    access_token: z.string().optional().catch(undefined),
+    error: z.string().optional().catch(undefined),
+    expires_in: z.number().or(z.unknown().optional().transform((value) => Number(value) || 3600)),
+    refresh_token: z.string().nullable().catch(null),
+    scope: z.string().nullable().catch(null),
+  })
+  .catch({ access_token: undefined, error: undefined, expires_in: 3600, refresh_token: null, scope: null });
+
+async function tokenRequest(provider: OAuthProvider, params: URLSearchParams, options: { tenant?: string; fetch?: FetchLike; now?: number }): Promise<TokenSet> {
   const { tokenUrl } = providerEndpoints(provider, options.tenant);
-  const doFetch = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
+  const doFetch: FetchLike = options.fetch ?? globalThis.fetch;
   const response = await doFetch(tokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: new URLSearchParams(params).toString(),
+    body: params.toString(),
   });
-  let data: Record<string, unknown> = {};
+  let json: JsonValue = {};
   try {
-    data = (await response.json()) as Record<string, unknown>;
+    json = await response.json();
   } catch {
     // not JSON
   }
-  if (!response.ok || typeof data.access_token !== "string") {
+  const data = tokenAnswer.parse(json);
+  if (!response.ok || data.access_token === undefined) {
     // The description may echo request details; keep only the error code.
-    throw new OAuthError(typeof data.error === "string" ? data.error : `http_${response.status}`, "The provider refused the sign-in");
+    throw new OAuthError(data.error ?? `http_${response.status}`, "The provider refused the sign-in");
   }
-  const expiresIn = typeof data.expires_in === "number" ? data.expires_in : Number(data.expires_in) || 3600;
   return {
     accessToken: data.access_token,
-    refreshToken: typeof data.refresh_token === "string" ? data.refresh_token : null,
-    expiresAt: (options.now ?? Date.now()) + expiresIn * 1000,
-    scope: typeof data.scope === "string" ? data.scope : null,
+    refreshToken: data.refresh_token,
+    expiresAt: (options.now ?? Date.now()) + data.expires_in * 1000,
+    scope: data.scope,
   };
 }
 
@@ -139,14 +151,14 @@ export function exchangeCode(
   provider: OAuthProvider,
   options: { clientId: string; code: string; codeVerifier: string; redirectUri: string; tenant?: string; fetch?: FetchLike; now?: number },
 ): Promise<TokenSet> {
-  const params: Record<string, string> = {
+  const params = new URLSearchParams({
     grant_type: "authorization_code",
     client_id: options.clientId,
     code: options.code,
     code_verifier: options.codeVerifier,
     redirect_uri: options.redirectUri,
-  };
-  if (provider === "microsoft") params.scope = providerEndpoints(provider, options.tenant).scope;
+  });
+  if (provider === "microsoft") params.set("scope", providerEndpoints(provider, options.tenant).scope);
   return tokenRequest(provider, params, options);
 }
 
@@ -155,8 +167,8 @@ export async function refreshAccessToken(
   provider: OAuthProvider,
   options: { clientId: string; refreshToken: string; tenant?: string; fetch?: FetchLike; now?: number },
 ): Promise<TokenSet> {
-  const params: Record<string, string> = { grant_type: "refresh_token", client_id: options.clientId, refresh_token: options.refreshToken };
-  if (provider === "microsoft") params.scope = providerEndpoints(provider, options.tenant).scope;
+  const params = new URLSearchParams({ grant_type: "refresh_token", client_id: options.clientId, refresh_token: options.refreshToken });
+  if (provider === "microsoft") params.set("scope", providerEndpoints(provider, options.tenant).scope);
   const tokens = await tokenRequest(provider, params, options);
   return { ...tokens, refreshToken: tokens.refreshToken ?? options.refreshToken };
 }
@@ -166,9 +178,10 @@ export function needsRefresh(tokens: Pick<TokenSet, "expiresAt">, now = Date.now
   return tokens.expiresAt - now < marginMs;
 }
 
+const CONTROL_CHARACTER = new RegExp(String.raw`[\x00-\x1f]`);
 /** The SASL XOAUTH2 initial response, base64 ("user=…^Aauth=Bearer …^A^A"). */
 export function xoauth2(user: string, accessToken: string): string {
-  if (/[\x00-\x1f]/.test(user + accessToken)) throw new Error("Control characters in user or token");
+  if (CONTROL_CHARACTER.test(user + accessToken)) throw new Error("Control characters in user or token");
   const bytes = new TextEncoder().encode(`user=${user}\u0001auth=Bearer ${accessToken}\u0001\u0001`);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);

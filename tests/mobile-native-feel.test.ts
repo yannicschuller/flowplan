@@ -91,9 +91,11 @@ test("pull to refresh: a rubber band that arms past the threshold, only down and
 
 test("pull to refresh is in the inbox, My tasks and databases opened as their page", () => {
   assert.match(readFileSync("modules/notifications/ui/inbox.tsx", "utf8"), /<PullToRefresh onRefresh=\{props\.onRefresh\} \/>/);
-  assert.match(readFileSync("modules/app-shell/ui/workspace-app.tsx", "utf8"), /onRefresh=\{\(\) => refresh\(\{ page: false \}\)\}/);
-  assert.match(readFileSync("modules/tasks/ui/my-tasks.tsx", "utf8"), /<PullToRefresh enabled=\{!widget\}/);
-  assert.match(readFileSync("modules/screens/ui/database-view.tsx", "utf8"), /phoneLayout && routeNavigation && !compact && !record && \(view\.type === "table" \|\| view\.type === "list"\) && <PullToRefresh onRefresh=\{onRefresh\} \/>/);
+  assert.match(readFileSync("modules/app-shell/ui/page-view/shell-screens.tsx", "utf8"), /onRefresh=\{\(\) => refresh\(\{ page: false \}\)\}/);
+  // The fork returns the widget before the page, so the page's PullToRefresh never shows in it.
+  const myTasks = readFileSync("modules/tasks/ui/my-tasks.tsx", "utf8");
+  assert.ok(myTasks.indexOf("if (widget) {", 1000) < myTasks.indexOf("<PullToRefresh"), "the widget returns before the pull");
+  assert.match(readFileSync("modules/screens/ui/database-view.tsx", "utf8"), /phoneLayout && routeNavigation && !compact && !record && \(view\.type === "table" \|\| view\.type === "list"\) && <PullToRefresh onRefresh=\{async \(\) => \{ await onRefresh\(\); \}\} \/>/);
 });
 
 test("the keyboard button keeps a strip free in every sheet that reaches it, without flicker", () => {
@@ -104,7 +106,9 @@ test("the keyboard button keeps a strip free in every sheet that reaches it, wit
   assert.equal(sheetReachesFab([510], 500, true, 56), false);
   assert.equal(sheetReachesFab([530], 500, true, 56), true);
   for (const sheet of [".modal", ".comment-popover-sheet", ".menu-sheet", ".cell-popover-sheet", "[data-sheet-drag]"]) assert.ok(KEYBOARD_SHEETS.includes(sheet));
-  assert.match(readFileSync("app/comment-margin.css", "utf8"), /html\.hide-keyboard-fab-shown \.comment-popover-sheet \{/);
+  // Tailwind: the strip is a variant on the sheet (comment-popover.tsx), the utility in tailwind.css.
+  assert.match(readFileSync("modules/comments/ui/comment-popover.tsx", "utf8"), /\[html\.hide-keyboard-fab-shown_&\]:pb-hide-keyboard-fab/);
+  assert.match(readFileSync("modules/ui/ui/tailwind.css", "utf8"), /@utility pb-hide-keyboard-fab \{\s*padding-bottom: calc\(var\(--control-touch\) \+ var\(--space-3\)\);/);
 });
 
 test("a menu's sheet is named by the code, its label, its button, else 'Menü'", () => {
@@ -125,12 +129,12 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
     });
   // Radix's menu content only through modules/ui/ui/menu-sheet.tsx.
   const pending = new Set(["modules/ui/ui/menu-sheet.tsx"]);
-  for (const file of walk("components")) {
+  for (const file of walk("modules")) {
     if (pending.has(file)) continue;
     assert.doesNotMatch(readFileSync(file, "utf8"), /<Dropdown\.(Sub)?Content\b/, file);
   }
   const context = readFileSync("modules/ui/ui/context-menu.tsx", "utf8");
-  assert.match(context, /phoneChunk\(\(\) => import\("\.\/context-menu-sheet"\)/);
+  assert.match(context, /phoneChunk(<\w+>)?\(\(\) => import\("\.\/context-menu-sheet"\)/);
   assert.doesNotMatch(context, /from "\.\/ui"/, "the Modal stays out of pages that only use the floating menu");
   // A context menu's sheet has the rows of every menu sheet, no boxed groups.
   const contextSheet = readFileSync("modules/ui/ui/context-menu-sheet.tsx", "utf8");

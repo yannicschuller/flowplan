@@ -9,16 +9,24 @@
 // and the keyboard (app/mobile-ux.css, .menu-sheet). Its items, roles and
 // arrow keys stay Radix's.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
+import { forwardRef, lazy, Suspense, useCallback, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useMedia } from "./use-media";
+import { useSubscription } from "./effects";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
+import { mediaStore } from "@/modules/ui/phone-media";
 import { phoneChunk } from "@/modules/ui/phone-chunk";
+import type { MenuSheetChrome as LoadedChrome } from "./menu-sheet-chrome";
 
 // The sheet's parts (title, grab handle, swiping, the lifted finger) load
 // once the screen is a phone's: desktop pages keep them out of their
 // bundles (the document budget, scripts/quality).
-const loadChrome = phoneChunk(() => import("./menu-sheet-chrome"), SHEET_MEDIA, { MenuSheetChrome: (() => null) as never });
+type ChromeChunk = { MenuSheetChrome: (props: ComponentProps<typeof LoadedChrome>) => ReactNode };
+const loadChrome = phoneChunk<ChromeChunk>(() => import("./menu-sheet-chrome"), SHEET_MEDIA, { MenuSheetChrome: () => null });
 const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })));
+// A failed load already falls back (phoneChunk); nothing waits for it here.
+const prefetchChrome = () => {
+  loadChrome().catch(reportError);
+};
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
 export const MENU_SHEET = "menu-sheet";
@@ -38,15 +46,20 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
       setElement(node);
-      if (typeof ref === "function") ref(node);
+      if (ref instanceof Function) ref(node);
       else if (ref) ref.current = node;
     },
     [ref],
   );
   // Fetched as soon as the screen is a phone's, before a menu opens.
-  useEffect(() => {
-    if (phone) void loadChrome();
-  }, [phone]);
+  useSubscription(() => {
+    const sheet = mediaStore(SHEET_MEDIA);
+    const fetchOnPhone = () => {
+      if (sheet.snapshot()) prefetchChrome();
+    };
+    fetchOnPhone();
+    return sheet.subscribe(fetchOnPhone);
+  }, []);
   return (
     <Dropdown.Content
       {...props}
@@ -70,6 +83,5 @@ type SubContentProps = ComponentPropsWithoutRef<typeof Dropdown.SubContent> & Ex
  *  its entry on phones too, over the menu's sheet: a second sheet on top
  *  broke Radix's pointer grace between the entry and its submenu. */
 export const MenuSubContent = forwardRef<HTMLDivElement, SubContentProps>(function MenuSubContent({ sheetTitle: _title, ...props }, ref) {
-  void _title;
   return <Dropdown.SubContent {...props} ref={ref} />;
 });

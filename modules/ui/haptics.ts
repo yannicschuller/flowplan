@@ -10,12 +10,12 @@ export type HapticKind = "light" | "success" | "warning" | "error";
 
 // How long the browser's fallback vibrates per kind (ms; patterns for the
 // notifications).
-export const VIBRATION: Record<HapticKind, number | number[]> = {
+export const VIBRATION = {
   light: 8,
   success: [8, 60, 8],
   warning: [12, 80, 12],
   error: [16, 60, 16, 60, 16],
-};
+} satisfies Record<HapticKind, number | number[]>;
 
 type HapticHost = {
   FlowplanApp?: { haptic?: (kind: HapticKind) => void } | null;
@@ -41,10 +41,10 @@ export function hapticRoute(host: HapticHost | undefined): "app" | "vibrate" | n
 }
 
 /** A short tick: the app's haptics, else a vibration on touch-only screens. */
-export function haptic(kind: HapticKind = "light", host: HapticHost | undefined = typeof window === "undefined" ? undefined : (window as unknown as HapticHost)) {
+export function haptic(kind: HapticKind = "light", host: HapticHost | undefined = globalThis.window) {
   try {
     const route = hapticRoute(host);
-    if (route === "app") host!.FlowplanApp!.haptic!(kind);
-    else if (route === "vibrate") host!.navigator!.vibrate!(VIBRATION[kind]);
+    if (route === "app") host?.FlowplanApp?.haptic?.(kind);
+    else if (route === "vibrate") host?.navigator?.vibrate?.(VIBRATION[kind]);
   } catch {}
 }

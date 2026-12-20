@@ -114,7 +114,7 @@ export async function startTlsClient(stream: ByteStream, host: string, options: 
   } catch (error) {
     stream.close();
     if (error instanceof TlsError) throw error;
-    throw new TlsError(`TLS failed for ${serverName}: ${(error as Error).message}`);
+    throw new TlsError(`TLS failed for ${serverName}: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }

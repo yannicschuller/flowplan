@@ -46,7 +46,7 @@ const POPOVER =
 // ausblenden" floats above the keyboard the sheet keeps a strip free for it
 // (#1354, modules/app-shell/ui/hide-keyboard-button.tsx).
 const SHEET =
-  "comment-popover-sheet top-auto right-0 bottom-[var(--sheet-bottom,0rem)] left-0 max-h-[min(60dvh,calc(var(--sheet-height,100dvh)-3.5rem))] w-auto rounded-t-[var(--sheet-radius)] rounded-b-none border-0 border-t border-border pt-0 pr-[calc(0.375rem+var(--safe-right,0rem))] pb-[calc(0.25rem+var(--safe-bottom,0rem))] [html.hide-keyboard-fab-shown_&]:pb-[calc(var(--control-touch)+var(--space-3))] pl-[calc(1rem+var(--safe-left,0rem))] text-base leading-[1.45] animate-sheet-in motion-reduce:[animation:none]";
+  "comment-popover-sheet top-auto right-0 bottom-[var(--sheet-bottom,0rem)] left-0 max-h-[min(60dvh,calc(var(--sheet-height,100dvh)-3.5rem))] w-auto rounded-t-[var(--sheet-radius)] rounded-b-none border-0 border-t border-border pt-0 pr-[calc(0.375rem+var(--safe-right,0rem))] pb-[calc(0.25rem+var(--safe-bottom,0rem))] [html.hide-keyboard-fab-shown_&]:pb-hide-keyboard-fab pl-[calc(1rem+var(--safe-left,0rem))] text-base leading-[1.45] animate-sheet-in motion-reduce:[animation:none]";
 // The sheet's grab handle, at the top while the thread scrolls; its bar is
 // the shared .sheet-handle::before (app/mobile-ux.css).
 const HANDLE =

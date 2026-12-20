@@ -161,7 +161,7 @@ export function formatDate(date: Date): string {
 }
 
 export function newMessageId(fromAddress: string): string {
-  const domain = /@([A-Za-z0-9.\-]+)$/.exec(fromAddress)?.[1] ?? "flowplan.invalid";
+  const domain = /@([A-Za-z0-9.-]+)$/.exec(fromAddress)?.[1] ?? "flowplan.invalid";
   return `<${randomHex(16)}@${domain}>`;
 }
 
@@ -219,7 +219,7 @@ function textPart(subtype: "plain" | "html", text: string): Part {
 }
 
 function attachmentPart(attachment: OutgoingAttachment): Part {
-  const type = /^[a-z0-9!#$&^_.+\-]+\/[a-z0-9!#$&^_.+\-]+$/i.test(attachment.contentType) ? attachment.contentType.toLowerCase() : "application/octet-stream";
+  const type = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(attachment.contentType) ? attachment.contentType.toLowerCase() : "application/octet-stream";
   const headers: [string, string][] = [
     ["Content-Type", `${type}; ${param("name", attachment.filename)}`],
     ["Content-Transfer-Encoding", "base64"],
@@ -326,12 +326,12 @@ export async function parseMessage(raw: Uint8Array | string): Promise<ParsedMail
     inReplyTo: messageIds(email.inReplyTo)[0] ?? email.inReplyTo ?? null,
     references: messageIds(email.references),
     subject: email.subject ?? "",
-    from: flatten(email.from as PmAddress | undefined)[0] ?? null,
-    sender: flatten(email.sender as PmAddress | undefined)[0] ?? null,
-    to: flatten(email.to as PmAddress[] | undefined),
-    cc: flatten(email.cc as PmAddress[] | undefined),
-    bcc: flatten(email.bcc as PmAddress[] | undefined),
-    replyTo: flatten(email.replyTo as PmAddress[] | undefined),
+    from: flatten(email.from)[0] ?? null,
+    sender: flatten(email.sender)[0] ?? null,
+    to: flatten(email.to),
+    cc: flatten(email.cc),
+    bcc: flatten(email.bcc),
+    replyTo: flatten(email.replyTo),
     date: date && !Number.isNaN(date.getTime()) ? date : null,
     text: email.text ?? null,
     html: email.html ?? null,
@@ -344,9 +344,9 @@ export async function parseMessage(raw: Uint8Array | string): Promise<ParsedMail
       content:
         attachment.content instanceof ArrayBuffer
           ? new Uint8Array(attachment.content)
-          : typeof attachment.content === "string"
-            ? utf8(attachment.content)
-            : attachment.content,
+          : attachment.content instanceof Uint8Array
+            ? attachment.content
+            : utf8(attachment.content),
     })),
     headers: email.headers.map(({ key, value }) => ({ key, value })),
   };
@@ -375,8 +375,9 @@ export function forwardSubject(subject: string): string {
   return `Fwd: ${subject.trim()}`;
 }
 
+export type ReplyThreading = { inReplyTo?: string; references: string[] };
 /** In-Reply-To and References for an answer (RFC 5322 §3.6.4). */
-export function replyThreading(original: Pick<ParsedMail, "messageId" | "references" | "inReplyTo">): { inReplyTo?: string; references: string[] } {
+export function replyThreading(original: Pick<ParsedMail, "messageId" | "references" | "inReplyTo">): ReplyThreading {
   if (!original.messageId) return { references: original.references };
   const parents = original.references.length ? original.references : original.inReplyTo ? [original.inReplyTo] : [];
   // Keep the first and the last references when the list grows long.
@@ -385,11 +386,12 @@ export function replyThreading(original: Pick<ParsedMail, "messageId" | "referen
   return { inReplyTo: original.messageId, references };
 }
 
+export type ReplyRecipients = { to: MailAddress[]; cc: MailAddress[] };
 /**
  * Who an answer goes to: Reply-To (else From); for "reply all" also the
  * other To and Cc recipients, without the user's own addresses.
  */
-export function replyRecipients(original: ParsedMail, ownAddresses: string[], all: boolean): { to: MailAddress[]; cc: MailAddress[] } {
+export function replyRecipients(original: ParsedMail, ownAddresses: string[], all: boolean): ReplyRecipients {
   const own = new Set(ownAddresses.map((a) => a.toLowerCase()));
   const seen = new Set<string>();
   const keep = (address: MailAddress) => {
@@ -417,7 +419,14 @@ export function quoteText(text: string, attribution: string): string {
   return `\n\n${attribution}\n${quoted}\n`;
 }
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+const HTML_ESCAPES = new Map([
+  ["&", "&amp;"],
+  ["<", "&lt;"],
+  [">", "&gt;"],
+  ['"', "&quot;"],
+  ["'", "&#39;"],
+]);
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => HTML_ESCAPES.get(c) ?? c);
 
 /** The original HTML (already sanitized by the caller) in a cite blockquote. */
 export function quoteHtml(sanitizedHtml: string, attribution: string): string {

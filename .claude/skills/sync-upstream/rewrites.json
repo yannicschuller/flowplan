@@ -92067,7 +92067,485 @@
       "to": [
         "modules/ui/ui/context-menu-sheet.tsx"
       ],
-      "note": "Tailwind: the item hint (dropdown-item-hint) carries the utilities context-menu.tsx gives it (converted-class), as the fork moved .dropdown-item-hint out of app/postpone-options.css."
+      "note": "Tailwind: the item hint (dropdown-item-hint) carries the utilities context-menu.tsx gives it (converted-class), as the fork moved .dropdown-item-hint out of app/postpone-options.css. Lint: the focused row is found with findIndex instead of a cast."
+    },
+    {
+      "from": "tests/mobile-native-feel.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-native-feel.test.ts"
+      ],
+      "note": "Layout: the dropdown check walks modules/ (components/ is empty in the fork); the inbox pull is upstream's, the page pull sits in modules/app-shell/ui/page-view/shell-screens.tsx (the fork split workspace-app.tsx). My tasks: the fork returns the widget before the page, so the test checks that order instead of enabled={!widget}. database-view awaits onRefresh in an arrow (PullToRefresh wants a Promise<void>). Tailwind: the comment sheet's keyboard strip is [html.hide-keyboard-fab-shown_&]:pb-hide-keyboard-fab on comment-popover.tsx with the utility in tailwind.css, not a rule in app/comment-margin.css. phoneChunk takes the chunk type argument the lint fix added."
+    },
+    {
+      "from": "modules/ui/ui/menu-sheet.tsx",
+      "names": [
+        "loadChrome",
+        "MenuContent",
+        "MenuSubContent"
+      ],
+      "to": [
+        "modules/ui/ui/menu-sheet.tsx"
+      ],
+      "note": "Typed fallback chunk (ChromeChunk) instead of `as never`; the phone prefetch subscribes to SHEET_MEDIA via mediaStore in useSubscription and calls prefetchChrome (`.catch(reportError)`); ref merge uses instanceof Function; dropped `void _title`."
+    },
+    {
+      "from": "modules/ui/ui/menu-sheet-chrome.tsx",
+      "names": [
+        "MenuSheetChrome"
+      ],
+      "to": [
+        "modules/ui/ui/menu-sheet-chrome.tsx"
+      ],
+      "note": "Title derived with useMemo instead of setState in a layout effect; the lifted-finger listeners moved to useSubscription; detail check uses instanceof MouseEvent."
+    },
+    {
+      "from": "modules/ui/ui/pull-to-refresh.tsx",
+      "names": [
+        "PullToRefresh"
+      ],
+      "to": [
+        "modules/ui/ui/pull-to-refresh.tsx"
+      ],
+      "note": "onRefresh typed `Promise<void> | void`; useEffectEvent instead of writing a ref during render; useSubscription; refresh chain rewritten as an async settle() whose failure goes to reportError instead of an empty catch. The touch listeners sit on the root element when the page itself scrolls (instead of the document), so they are typed without casts."
+    },
+    {
+      "from": "modules/ui/ui/pull-to-refresh-lazy.tsx",
+      "names": [
+        "loadPull"
+      ],
+      "to": [
+        "modules/ui/ui/pull-to-refresh-lazy.tsx"
+      ],
+      "note": "Typed fallback chunk (PullChunk) instead of `as never`."
+    },
+    {
+      "from": "modules/ui/haptics.ts",
+      "names": [
+        "VIBRATION",
+        "haptic"
+      ],
+      "to": [
+        "modules/ui/haptics.ts"
+      ],
+      "note": "VIBRATION uses `satisfies`; default host is globalThis.window (no double cast), optional calls instead of `!`."
+    },
+    {
+      "from": "modules/ui/phone-chunk.ts",
+      "names": [
+        "phoneChunk"
+      ],
+      "to": [
+        "modules/ui/phone-chunk.ts"
+      ],
+      "note": "`void get()` became `get().catch(reportError)`."
+    },
+    {
+      "from": "modules/offline/calm-offline.ts",
+      "names": [
+        "Timers",
+        "browserTimers",
+        "calmOffline",
+        "TimerHandle"
+      ],
+      "to": [
+        "modules/offline/calm-offline.ts"
+      ],
+      "note": "Timer handles typed as TimerHandle instead of unknown."
+    },
+    {
+      "from": "modules/settings-kit/view-direction.ts",
+      "names": [
+        "traverseDirection",
+        "watchHistoryDirection",
+        "NavigationLike"
+      ],
+      "to": [
+        "modules/settings-kit/view-direction.ts"
+      ],
+      "note": "undefined checks instead of typeof; lib.dom's Navigation type behind a `\"navigation\" in window` check instead of a double cast."
+    },
+    {
+      "from": "modules/databases/ui/rich-text-editor.tsx",
+      "names": [
+        "RichTextEditor bar-shift layout sync"
+      ],
+      "to": [
+        "modules/databases/ui/rich-text-editor.tsx"
+      ],
+      "note": "Deps reduced to [bar]; a ResizeObserver re-fits the bar when the link field or colours change its width (was: link/colors as unused deps)."
+    },
+    {
+      "from": "modules/pdf/ui/pdf-viewer-dialog.tsx",
+      "names": [
+        "PdfViewerDialog"
+      ],
+      "to": [
+        "modules/pdf/ui/pdf-viewer-dialog.tsx"
+      ],
+      "note": "animate-[fade-in_…] replaced by the identical @utility animate-fade-in."
+    },
+    {
+      "from": "modules/notifications/ui/inbox.tsx",
+      "names": [
+        "InboxProps"
+      ],
+      "to": [
+        "modules/notifications/ui/inbox.tsx"
+      ],
+      "note": "onRefresh typed `() => Promise<void>`."
+    },
+    {
+      "from": "modules/comments/ui/comment-popover.tsx",
+      "names": [
+        "SHEET"
+      ],
+      "to": [
+        "modules/comments/ui/comment-popover.tsx"
+      ],
+      "note": "`pb-[calc(var(--control-touch)+var(--space-3))]` replaced by new @utility pb-hide-keyboard-fab (same value)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "SECTION_COVERS",
+        "sectionScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Map instead of Record<string,…>; covers added in a separate statement instead of a conditional spread."
+    },
+    {
+      "from": "tests/calm-offline.test.ts",
+      "names": [],
+      "to": [
+        "tests/calm-offline.test.ts"
+      ],
+      "note": "Test clock keyed by TimerHandle; clear has a block body."
+    },
+    {
+      "from": "tests/browser/mobile-native-feel.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mobile-native-feel.spec.ts"
+      ],
+      "note": "beforeEach without empty pattern (test.info()); touchDrag paces with nextFrame instead of waitForTimeout (ms option dropped); window.__directions declared globally instead of casts. Lint: command bodies typed as CommandData (action + JSON fields) instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/mobile-editor-db.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mobile-editor-db.spec.ts"
+      ],
+      "note": "test.setTimeout(90_000) dropped; cleanup failures noted as a test annotation instead of an empty catch; window.__ticks declared globally (VibratePattern[]) instead of casts. Lint: command bodies typed as CommandData (action + JSON fields) instead of Record<string, unknown>; the page id with String() instead of a cast."
+    },
+    {
+      "from": "tests/helpers/mail-fakes.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/mail-fakes.ts"
+      ],
+      "note": "Lint: instanceof instead of typeof in send; named return interfaces FakeImap/FakeSmtp instead of anonymous object types."
+    },
+    {
+      "from": "tests/mail-imap.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-imap.test.ts"
+      ],
+      "note": "Lint: startsWith instead of ^-regexes; awaited writer promise instead of void; IDLE push fails the test on a write error; rejection validators take Error instead of unknown; dropped `void server`."
+    },
+    {
+      "from": "tests/mail-smtp.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-smtp.test.ts"
+      ],
+      "note": "Lint: startsWith instead of ^-regexes; rejection validators take Error; Reflect.set instead of a double cast to make the client insecure."
+    },
+    {
+      "from": "tests/mail-oauth.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-oauth.test.ts"
+      ],
+      "note": "Lint: .catch((e: Error) => e) instead of unknown."
+    },
+    {
+      "from": "tests/mail-transport.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-transport.test.ts"
+      ],
+      "note": "Lint: FakeSocket typed as WebSocketConstructor without casts; instanceof instead of typeof; awaited writer promise instead of void; rejection validators take Error. Strict lint: the handshake frame parsed with z.string(); the invalid port goes through an AnyPortRelay interface instead of `25 as 993`."
+    },
+    {
+      "from": "tests/mail-tls.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-tls.test.ts"
+      ],
+      "note": "Lint: servers list typed as net Server so the TCP STARTTLS server needs no double cast. Strict lint: NODE_ENV written with Reflect.set; the listening port read through a zod-parsed portOf(server)."
+    },
+    {
+      "from": "tests/mail-vault.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-vault.test.ts"
+      ],
+      "note": "Lint: call() builds Headers/RequestInit in statements, raw string body via zod, JSON answer parsed with a zod record (no empty catch); dropped the now unneeded `body!`. Strict lint: decrypted contents narrowed with Array.isArray; VaultRequestBody values JsonValue; vaultAnswer is z.record(z.string(), parsedJson) and also parses body.vault."
+    },
+    {
+      "from": "tests/mail-relay.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-relay.test.ts"
+      ],
+      "note": "Lint: frames told apart with instanceof/zod; the two 50 ms sleeps replaced by waiting until the echo server's last socket closed (the relay uncounts in the same step); added refusals for a string port (bad_request) and a numeric host (host_invalid), moved here from mail-relay-filter.test.ts. Strict lint: zod portOf for the servers; the WebSocket built with Reflect.construct and narrowed by instanceof; frames checked with instanceof Uint8Array; NODE_ENV via Reflect.set."
+    },
+    {
+      "from": "tests/mail-relay-filter.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-relay-filter.test.ts"
+      ],
+      "note": "normalHost/isMailRelayPort now take string/number (the relay parses the hello with zod), so the non-string/non-number cases moved to mail-relay.test.ts as relay refusals."
+    },
+    {
+      "from": "modules/instance/mail-relay-filter.ts",
+      "names": [
+        "isMailRelayPort",
+        "normalHost",
+        "hostRule"
+      ],
+      "to": [
+        "modules/instance/mail-relay-filter.ts"
+      ],
+      "note": "isMailRelayPort takes a number and normalHost a string (the relay's hello is parsed with zod before); the CIDR family is chosen without a cast."
+    },
+    {
+      "from": "modules/mail/mail-relay-install.ts",
+      "names": [
+        "installMailRelay"
+      ],
+      "to": [
+        "modules/mail/mail-relay-install.ts"
+      ],
+      "note": "isMailRelayRequest moved to modules/mail/mail-relay-path.ts (re-exported here) to break the install <-> relay cycle; the upgrade arguments are checked with instanceof, `this` is no longer `unknown`, a failed relay import is logged."
+    },
+    {
+      "from": "modules/mail/mail-relay.ts",
+      "names": [
+        "MESSAGES",
+        "REASONS",
+        "resetMailRelayState",
+        "handleMailRelayUpgrade",
+        "upgrade",
+        "Relay"
+      ],
+      "to": [
+        "modules/mail/mail-relay.ts"
+      ],
+      "note": "No longer re-exports isMailRelayRequest (now modules/mail/mail-relay-path.ts); the hello is parsed with zod, failed policy/session lookups are logged and count as none, promises are handled with .catch instead of void, the session check gets a real Request."
+    },
+    {
+      "from": "modules/mail/transport.ts",
+      "names": [
+        "normalizeHost",
+        "WebSocketLike",
+        "openRelay"
+      ],
+      "to": [
+        "modules/mail/transport.ts"
+      ],
+      "note": "The relay answer and text frames are parsed with zod, the global WebSocket is read without a cast, send takes Uint8Array<ArrayBuffer> (ownBuffer from modules/mail/bytes.ts); restores split(\".\") in normalizeHost, which the move script had rewritten to \"@/modules/notifications/mail\"."
+    },
+    {
+      "from": "modules/mail/oauth.ts",
+      "names": [
+        "providerEndpoints",
+        "authorizeUrl",
+        "FetchLike",
+        "tokenRequest",
+        "exchangeCode",
+        "refreshAccessToken",
+        "xoauth2"
+      ],
+      "to": [
+        "modules/mail/oauth.ts"
+      ],
+      "note": "URLSearchParams instead of open records, the token answer is parsed with zod, the control-character class is built with new RegExp(String.raw`…`), a useless escape dropped."
+    },
+    {
+      "from": "modules/mail/imap.ts",
+      "names": [
+        "assertFlag",
+        "ImapClient"
+      ],
+      "to": [
+        "modules/mail/imap.ts"
+      ],
+      "note": "Queue tails use an awaited try/catch (settled), failed writes of SASL answers and DONE fail the connection (CLOSED) instead of being dropped, the loop's rejection rejects the greeting, the control-character class uses new RegExp(String.raw`…`), useless escapes dropped, no casts."
+    },
+    {
+      "from": "modules/mail/smtp.ts",
+      "names": [
+        "assertAddress",
+        "isAscii",
+        "SmtpClient"
+      ],
+      "to": [
+        "modules/mail/smtp.ts"
+      ],
+      "note": "RSET after refused recipients uses try/catch; the ASCII class uses new RegExp(String.raw`…`); useless escapes dropped."
+    },
+    {
+      "from": "modules/mail/mime.ts",
+      "names": [
+        "newMessageId",
+        "attachmentPart",
+        "parseMessage",
+        "replyThreading",
+        "replyRecipients",
+        "escapeHtml"
+      ],
+      "to": [
+        "modules/mail/mime.ts"
+      ],
+      "note": "Named return types ReplyThreading/ReplyRecipients, attachment content narrowed with instanceof, no address casts, escapeHtml reads a Map; useless escapes dropped."
+    },
+    {
+      "from": "modules/mail/imap-parser.ts",
+      "names": [
+        "parseStatusText",
+        "parseResponse",
+        "params",
+        "disposition"
+      ],
+      "to": [
+        "modules/mail/imap-parser.ts"
+      ],
+      "note": "Named return types, status words narrowed by the isStatusKind guard."
+    },
+    {
+      "from": "modules/mail/cache.ts",
+      "names": [
+        "IndexedDbBackend",
+        "deriveCacheKeys",
+        "MailCache"
+      ],
+      "to": [
+        "modules/mail/cache.ts"
+      ],
+      "note": "Records read back are checked with zod schemas (a record of another shape reads as missing), write is generic, byte views go through ownBuffer (modules/mail/bytes.ts) instead of BufferSource casts."
+    },
+    {
+      "from": "modules/mail/mail-vault.ts",
+      "names": [
+        "utf8",
+        "buffer",
+        "encryptVault",
+        "decryptVault",
+        "createVault",
+        "sealContents"
+      ],
+      "to": [
+        "modules/mail/mail-vault.ts"
+      ],
+      "note": "Contents are JsonValue; decryptVault returns JsonValue checked with parsedJson (no type parameter); buffer is ownBuffer."
+    },
+    {
+      "from": "modules/mail/mail-vault-server.ts",
+      "names": [
+        "putMailVault"
+      ],
+      "to": [
+        "modules/mail/mail-vault-server.ts"
+      ],
+      "note": "Takes a typed MailVaultPut (VaultBody & baseVersion) and still parses it with vaultPutSchema; the route parses the body first."
+    },
+    {
+      "from": "modules/mail/sanitize.ts",
+      "names": [
+        "SanitizeOptions",
+        "instances",
+        "instance",
+        "sanitizeMailHtml"
+      ],
+      "to": [
+        "modules/mail/sanitize.ts"
+      ],
+      "note": "The window is DOMPurify's WindowLike, the hook checks node instanceof win.Element, no casts."
+    },
+    {
+      "from": "modules/mail/autoconfig.ts",
+      "names": [
+        "ENTITIES",
+        "decodeEntities",
+        "serverFrom"
+      ],
+      "to": [
+        "modules/mail/autoconfig.ts"
+      ],
+      "note": "ENTITIES inferred with an Object.hasOwn guard; the port is narrowed by isMailPort."
+    },
+    {
+      "from": "modules/mail/tls.ts",
+      "names": [
+        "startTlsClient"
+      ],
+      "to": [
+        "modules/mail/tls.ts"
+      ],
+      "note": "The error message is read with instanceof Error."
+    },
+    {
+      "from": "modules/mail/roots.generated.ts",
+      "names": [
+        "ROOT_INDEX"
+      ],
+      "to": [
+        "modules/mail/roots.generated.ts"
+      ],
+      "note": "Typed as subtls' RootCertsIndex."
+    },
+    {
+      "from": "app/api/mail/vault/handler.ts",
+      "names": [
+        "failure",
+        "handlePUT"
+      ],
+      "to": [
+        "app/api/mail/vault/handler.ts"
+      ],
+      "note": "Parameter named cause, the conflict answer built without a conditional spread, the PUT body parsed with vaultPutSchema before putMailVault."
+    },
+    {
+      "from": "app/api/health/handler.ts",
+      "names": [
+        "GET"
+      ],
+      "to": [
+        "app/api/health/handler.ts"
+      ],
+      "note": "A failed upload cache status is logged before answering without it."
+    },
+    {
+      "from": "scripts/mail-roots.mjs",
+      "names": [],
+      "to": [
+        "scripts/mail-roots.mjs"
+      ],
+      "note": "The generated ROOT_INDEX is typed as subtls' RootCertsIndex (lint: no open record type)."
+    },
+    {
+      "from": "tests/mail-sanitize.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-sanitize.test.ts"
+      ],
+      "note": "Strict lint: the jsdom module from createRequire validated with zod instead of a cast."
     }
   ]
 }

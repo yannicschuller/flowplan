@@ -234,6 +234,7 @@ export type ImapResponse =
   | { kind: "data"; name: string; number: number | null; tokens: ImapToken[] };
 
 const STATUS = new Set(["OK", "NO", "BAD", "BYE", "PREAUTH"]);
+const isStatusKind = (word: string): word is StatusKind => STATUS.has(word);
 
 function readWord(t: Tokenizer): string {
   t.skipSpaces();
@@ -242,7 +243,8 @@ function readWord(t: Tokenizer): string {
   return latin1.decode(t.bytes.subarray(start, t.pos));
 }
 
-function parseStatusText(t: Tokenizer): { code: ResponseCode | null; text: string } {
+type StatusText = { code: ResponseCode | null; text: string };
+function parseStatusText(t: Tokenizer): StatusText {
   t.skipSpaces();
   let code: ResponseCode | null = null;
   if (!t.done && t.peek() === LBRACKET) {
@@ -272,7 +274,7 @@ export function parseResponse(bytes: Uint8Array): ImapResponse {
   if (tag === "*") {
     const word = readWord(t);
     const upper = word.toUpperCase();
-    if (STATUS.has(upper)) return { kind: "status", tag: null, status: upper as StatusKind, ...parseStatusText(t) };
+    if (isStatusKind(upper)) return { kind: "status", tag: null, status: upper, ...parseStatusText(t) };
     if (/^\d+$/.test(word)) {
       const name = readWord(t).toUpperCase();
       return { kind: "data", name, number: Number(word), tokens: tokenize(bytes, t.pos) };
@@ -280,8 +282,8 @@ export function parseResponse(bytes: Uint8Array): ImapResponse {
     return { kind: "data", name: upper, number: null, tokens: tokenize(bytes, t.pos) };
   }
   const status = readWord(t).toUpperCase();
-  if (!STATUS.has(status)) throw new Error(`Unexpected response: ${latin1.decode(bytes.subarray(0, 80))}`);
-  return { kind: "status", tag, status: status as StatusKind, ...parseStatusText(t) };
+  if (!isStatusKind(status)) throw new Error(`Unexpected response: ${latin1.decode(bytes.subarray(0, 80))}`);
+  return { kind: "status", tag, status, ...parseStatusText(t) };
 }
 
 // ── ENVELOPE and BODYSTRUCTURE ─────────────────────────────────────────
@@ -351,7 +353,7 @@ export interface BodyPart {
   children: BodyPart[];
 }
 
-function params(token: ImapToken | undefined): Record<string, string> {
+function params(token: ImapToken | undefined): BodyPart["params"] {
   const items = list(token);
   const out: Record<string, string> = {};
   for (let i = 0; i + 1 < items.length; i += 2) {
@@ -362,7 +364,7 @@ function params(token: ImapToken | undefined): Record<string, string> {
   return out;
 }
 
-function disposition(token: ImapToken | undefined): { disposition: string | null; dispositionParams: Record<string, string> } {
+function disposition(token: ImapToken | undefined): Pick<BodyPart, "disposition" | "dispositionParams"> {
   const items = list(token);
   return { disposition: str(items[0])?.toLowerCase() ?? null, dispositionParams: params(items[1]) };
 }

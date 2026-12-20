@@ -1,4 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
+
+declare global {
+  interface Window {
+    __directions: string[];
+  }
+}
 
 // The native feel on phones (#1354, mobile track part 1): one sheet for
 // dialogs and menus (grab handle, SheetHeader, swipe down), pull to refresh
@@ -9,9 +16,16 @@ import { test, expect, type Page } from "@playwright/test";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "test-results/mobile-native-feel";
 
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name !== "mobile", "Sheets, pull to refresh and the slide are a phone's.");
+test.beforeEach(() => {
+  test.skip(test.info().project.name !== "mobile", "Sheets, pull to refresh and the slide are a phone's.");
 });
+
+// A /api/command body: the action and its fields.
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+interface CommandData {
+  action: string;
+  [field: string]: Json;
+}
 
 async function signIn(page: Page, cards = false) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -29,9 +43,9 @@ async function signIn(page: Page, cards = false) {
 }
 
 type Point = { x: number; y: number };
-// A finger from `from` to `to`; `release: false` keeps it on the screen
-// (then `lift` lets go – a touch ends in the session it started in).
-async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, ms = 260, release = true } = {}) {
+// A finger from `from` to `to`, one step a frame; `release: false` keeps it
+// on the screen (then `lift` lets go – a touch ends in the session it started in).
+async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, release = true } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const lift = async () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -40,7 +54,7 @@ async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, ms = 
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...from, id: 1 }] });
   for (let i = 1; i <= steps; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps, id: 1 }] });
-    await page.waitForTimeout(ms / steps);
+    await nextFrame(page);
   }
   if (release) await lift();
   return lift;
@@ -74,7 +88,7 @@ test("a dialog is the sheet: the grab handle above the shared heading, swiped do
 test("a dropdown menu is the sheet on a phone: same handle and heading, a tap beside it or a swipe closes it", async ({ page }) => {
   const errors = await signIn(page, true);
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: CommandData) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -147,7 +161,7 @@ test("pull to refresh in My tasks loads the tasks again", async ({ page }) => {
 async function recordDirections(page: Page) {
   await page.addInitScript(() => {
     const seen: string[] = [];
-    (window as unknown as { __directions: string[] }).__directions = seen;
+    window.__directions = seen;
     // The init script runs before <html> exists: the whole document.
     new MutationObserver(() => {
       const value = document.documentElement?.dataset.viewDirection;
@@ -155,7 +169,7 @@ async function recordDirections(page: Page) {
     }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-view-direction"] });
   });
 }
-const directions = (page: Page) => page.evaluate(() => (window as unknown as { __directions: string[] }).__directions);
+const directions = (page: Page) => page.evaluate(() => window.__directions);
 
 test("a page change slides on a phone: forward from the right, back from the left", async ({ page }) => {
   const errors = await signIn(page);

@@ -2,7 +2,8 @@
 // The phone's parts of a menu shown as a sheet (modules/ui/ui/menu-sheet.tsx,
 // #1354): the SheetHeader with the title and close button, swiping down to
 // close, and the lifted finger of a long press. Loaded lazily.
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useSubscription } from "./effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useSheetDrag } from "./sheet-drag";
 import { SheetHeader } from "./ui-kit/panels";
@@ -19,12 +20,11 @@ function dismissMenu(menu: Element | null) {
 
 export function MenuSheetChrome({ element, label, sheetTitle }: { element: HTMLDivElement | null; label: string | undefined; sheetTitle: string | undefined }) {
   const t = useT();
-  const [title, setTitle] = useState(sheetTitle ?? label ?? "");
-  useLayoutEffect(() => {
-    if (!element) return;
+  const title = useMemo(() => {
+    if (!element) return sheetTitle ?? label ?? "";
     // The button that opened it names the menu (aria-controls is Radix's).
     const trigger = element.id ? document.querySelector(`[aria-controls="${CSS.escape(element.id)}"]`) : null;
-    setTitle(menuSheetTitle({ sheetTitle, label, trigger: trigger?.getAttribute("aria-label") ?? trigger?.textContent ?? null }, t("Menü", "Menu")));
+    return menuSheetTitle({ sheetTitle, label, trigger: trigger?.getAttribute("aria-label") ?? trigger?.textContent ?? null }, t("Menü", "Menu"));
   }, [element, sheetTitle, label, t]);
   // A menu opened by a long press appears under the finger that is still
   // down (the page tree, a card, a row): when it lifts, the browser's
@@ -33,10 +33,9 @@ export function MenuSheetChrome({ element, label, sheetTitle }: { element: HTMLD
   // used to swallow them: the focus left the menu and it closed, or the
   // item under the finger was chosen. They are swallowed here until a new
   // finger or pointer comes down; a real tap still works.
-  useEffect(() => {
-    if (!element) return;
-    const scrim = element.parentElement;
-    if (!scrim) return;
+  useSubscription(() => {
+    const scrim = element?.parentElement;
+    if (!scrim) return () => {};
     // Only the mouse events right after the lift of the finger that was
     // down when the menu opened; anything after a new touch goes through.
     let fresh = false;
@@ -49,7 +48,7 @@ export function MenuSheetChrome({ element, label, sheetTitle }: { element: HTMLD
     };
     const swallow = (event: Event) => {
       // detail 0: a click by keyboard (Enter on the close button), no lift.
-      if (fresh || !event.isTrusted || (event as MouseEvent).detail === 0) return;
+      if (fresh || !event.isTrusted || (event instanceof MouseEvent && event.detail === 0)) return;
       if (event.timeStamp - liftAt > 800) return;
       if (!(event.target instanceof Node) || !scrim.contains(event.target)) return;
       event.preventDefault();

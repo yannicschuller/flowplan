@@ -102,7 +102,7 @@
 //   [background:var(--bg)]     as in modules/forms/ui: the building blocks' background position
 //   and its no-unknown-classes list: the hooks of tests/browser/math-keys.spec.ts (math-popover,
 //   math-preview), math-validation (a shared rule: editor-kit, drawio, import-export, home)
-//   and the shared classes of unconverted modules (muted, button, primary, modal-actions).
+//   and the shared classes of unconverted modules (muted, button, primary, danger, modal-actions).
 // and in modules/templates/ui with modules/database-model/ui/placeholder-menu.tsx (unit U4+) no arbitrary value beyond rem, em and %;
 //   its no-unknown-classes list: the shared classes of unconverted modules
 //   (utility-row, trash-toolbar of the trash view, page-review-banner, callout, …)
@@ -940,7 +940,7 @@
     {
       "files": ["modules/math/ui/**"],
       "rules": {
-        "shadcn/no-unknown-classes": ["error", { "allow": ["muted", "button", "primary", "modal-actions", "math-validation", "math-popover", "math-preview"] }],
+        "shadcn/no-unknown-classes": ["error", { "allow": ["muted", "button", "primary", "danger", "modal-actions", "math-validation", "math-popover", "math-preview"] }],
         "shadcn/no-raw-colors": "error",
         "shadcn/no-arbitrary-values": ["error", { "allow": ["*-[*rem]", "*-[*rem*]", "*-[var(--*]", "leading-[1.*]", "[background:var(--bg)]"] }],
         "shadcn/require-static-classes": "error",
@@ -1019,7 +1019,7 @@
               "call-network", "call-talking", "call-strokes", "call-audio", "call-promoted", "call-log", "call-log-button",
               "call-running", "mine", "call-running-dot", "call-start", "call-pip-picture", "call-bar", "call-tabpanel",
               "dc-video", "dc-toggle", "dc-meter", "dc-devices", "dc-row", "pre-join", "waiting-banner",
-              "other-device-call"
+              "other-device-call", "call-ring"
             ]
           }
         ],

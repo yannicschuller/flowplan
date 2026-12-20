@@ -8,6 +8,11 @@
 // answers {"ok":true} or {"error":code,"message":…}; after that, binary frames
 // in both directions are the TCP bytes. Loaded lazily, never from shared code.
 
+import { z } from "zod";
+import { ownBuffer } from "./bytes";
+
+const LABEL_SEPARATOR = ".";
+
 /** A bidirectional stream of bytes: TCP through the relay, TLS on top, or an in-memory pipe. */
 export interface ByteStream {
   /** The next chunk of bytes, or null once the other side has closed. */
@@ -34,7 +39,7 @@ export class RelayError extends Error {
 export function normalizeHost(host: string): string | null {
   const value = host.trim().toLowerCase().replace(/\.$/, "");
   if (value.length < 1 || value.length > 253) return null;
-  const labels = value.split("@/modules/notifications/mail");
+  const labels = value.split(LABEL_SEPARATOR);
   if (labels.length < 2) return null;
   for (const label of labels) {
     if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) return null;
@@ -49,7 +54,7 @@ export type WebSocketLike = {
   binaryType: string;
   readyState: number;
   bufferedAmount: number;
-  send(data: string | ArrayBufferView | ArrayBuffer): void;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
   close(code?: number, reason?: string): void;
   addEventListener(type: string, listener: (event: { data?: unknown; code?: number }) => void): void;
 };
@@ -95,6 +100,18 @@ class ChunkQueue {
 }
 
 const OPEN = 1;
+/** A text frame of the relay (the handshake answer, or an error after it). */
+const textFrame = z.string();
+/** The relay's handshake answer: anything but {"ok":true} is a refusal. */
+const relayAnswer = z
+  .object({
+    ok: z.unknown().optional().transform((ok) => ok === true),
+    error: z.string().catch("refused"),
+    message: z.string().catch("The relay refused the connection"),
+  })
+  .catch({ ok: false, error: "refused", message: "The relay refused the connection" });
+/** The browser's own WebSocket, when there is one. */
+const globalWebSocket = (): WebSocketConstructor | undefined => ("WebSocket" in globalThis ? globalThis.WebSocket : undefined);
 /** Above this many unsent bytes a write waits, so a large upload does not pile up in memory. */
 const HIGH_WATER = 1 << 20;
 
@@ -112,7 +129,7 @@ export function openRelay(
   const target = normalizeHost(host);
   if (!target) return Promise.reject(new RelayError("invalid_host", `Not a host name: ${host}`));
   if (!MAIL_PORTS.includes(port)) return Promise.reject(new RelayError("invalid_port", `Port ${port} is not a mail port`));
-  const Ctor = WebSocketCtor ?? (globalThis as unknown as { WebSocket?: WebSocketConstructor }).WebSocket;
+  const Ctor = WebSocketCtor ?? globalWebSocket();
   if (!Ctor) return Promise.reject(new RelayError("unsupported", "WebSockets are not available"));
 
   return new Promise((resolve, reject) => {
@@ -141,23 +158,23 @@ export function openRelay(
     socket.addEventListener("message", (event) => {
       const { data } = event;
       if (!connected) {
-        if (typeof data !== "string") return fail(new RelayError("protocol", "The relay sent data before connecting"));
-        let answer: { ok?: unknown; error?: unknown; message?: unknown };
+        const text = textFrame.safeParse(data);
+        if (!text.success) return fail(new RelayError("protocol", "The relay sent data before connecting"));
+        let json;
         try {
-          answer = JSON.parse(data);
+          json = JSON.parse(text.data);
         } catch {
           return fail(new RelayError("protocol", "The relay's answer is not JSON"));
         }
-        if (answer.ok !== true) {
-          return fail(new RelayError(typeof answer.error === "string" ? answer.error : "refused", typeof answer.message === "string" ? answer.message : "The relay refused the connection"));
-        }
+        const answer = relayAnswer.parse(json);
+        if (!answer.ok) return fail(new RelayError(answer.error, answer.message));
         connected = true;
         settled = true;
         clearTimeout(timer);
         resolve(stream);
         return;
       }
-      if (typeof data === "string") {
+      if (textFrame.safeParse(data).success) {
         // After the handshake only bytes travel; a text frame is a relay error.
         queue.end(new RelayError("protocol", "Unexpected text from the relay"));
         socket.close();
@@ -180,7 +197,7 @@ export function openRelay(
       async write(bytes) {
         if (socket.readyState !== OPEN) throw new RelayError("closed", "The connection is closed");
         while (socket.bufferedAmount > HIGH_WATER && socket.readyState === OPEN) await new Promise((r) => setTimeout(r, 20));
-        socket.send(bytes);
+        socket.send(ownBuffer(bytes));
       },
       close() {
         queue.end();

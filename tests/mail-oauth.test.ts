@@ -47,7 +47,7 @@ test("code exchange and refresh: a public client, no secret; errors keep only th
   assert.equal(refreshed.refreshToken, "rt1", "the old refresh token stays when no new one comes");
   assert.match(calls[1].body.get("scope")!, /IMAP\.AccessAsUser\.All/);
 
-  const error = await refreshAccessToken("google", { clientId: "cid", refreshToken: "rt1", fetch }).catch((e: unknown) => e);
+  const error = await refreshAccessToken("google", { clientId: "cid", refreshToken: "rt1", fetch }).catch((e: Error) => e);
   assert.ok(error instanceof OAuthError);
   assert.equal(error.code, "invalid_grant");
   assert.ok(!error.message.includes("secret details"));

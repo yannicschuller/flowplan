@@ -305,6 +305,11 @@
   animation-timing-function: var(--ease-standard);
   animation-fill-mode: both;
 }
+/* Room at a sheet's end for "Tastatur ausblenden" while it shows
+ * (modules/app-shell/ui/hide-keyboard-button.tsx): its button and a gap. */
+@utility pb-hide-keyboard-fab {
+  padding-bottom: calc(var(--control-touch) + var(--space-3));
+}
 /* A popover over the page: the app's --shadow (the 3D viewer's View menu). */
 @utility shadow-raised {
   box-shadow: var(--shadow);
@@ -2088,13 +2093,13 @@
 /* Partial JSX migrations outside the scanned files. */
 @source inline("-bottom-fixed-7 -left-fixed-10 -left-fixed-10000 -ml-fixed-7 -ml-fixed-8 -mt-fixed-12 -mt-fixed-2");
 @source inline("-mt-fixed-26 -mx-fixed-4 -right-fixed-11 -right-fixed-7 -top-fixed-10 -top-fixed-11 -top-fixed-12");
-@source inline("@container-size [align-self:end] [background:color-mix(in_srgb,_var(--danger)_5%,_var(--bg))]");
-@source inline("[background:color-mix(in_srgb,_#d9a400_10%,_var(--bg))]");
+@source inline("@container-size [align-self:end] [background:color-mix(in_srgb,_#d9a400_10%,_var(--bg))]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_14%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_5.098%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_55%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_6%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue-light)_55%,_var(--bg))]");
+@source inline("[background:color-mix(in_srgb,_var(--danger)_5%,_var(--bg))]");
 @source inline("[background:color-mix(in_srgb,_var(--muted)_45%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--opt-fg)_16%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--signal)_12%,_var(--bg))]");

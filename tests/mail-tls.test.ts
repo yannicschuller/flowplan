@@ -5,19 +5,21 @@
 // STARTTLS and IMAP over TLS end to end.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createServer, TLSSocket, type Server } from "node:tls";
-import { createServer as createNetServer } from "node:net";
+import { createServer, TLSSocket } from "node:tls";
+import { z } from "zod";
+import { createServer as createNetServer, type AddressInfo, type Server as NetServer } from "node:net";
 import { connectLocal, hasOpenssl, makeTestPki } from "./helpers/mail-net";
 import { setTestRootsForTesting, startTlsClient } from "../modules/mail/tls";
 import { SmtpClient } from "../modules/mail/smtp";
 import { ImapClient } from "../modules/mail/imap";
 
-const env = process.env as Record<string, string | undefined>;
-env.NODE_ENV = "test";
+Reflect.set(process.env, "NODE_ENV", "test");
 
 const HOST = "mail.flowplan.test";
 const pki = hasOpenssl ? makeTestPki(HOST) : null;
-const servers: Server[] = [];
+const servers: NetServer[] = [];
+const listening = z.object({ port: z.number() });
+const portOf = (server: { address(): AddressInfo | string | null }) => listening.parse(server.address()).port;
 after(() => {
   for (const server of servers) server.close();
 });
@@ -30,7 +32,7 @@ function echoServer(key: string, cert: string): Promise<number> {
   });
   server.on("tlsClientError", () => {});
   servers.push(server);
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(portOf(server))));
 }
 
 const text = (bytes: Uint8Array | null) => new TextDecoder().decode(bytes ?? new Uint8Array());
@@ -72,11 +74,11 @@ test("IP addresses and odd names are not accepted as hosts", async () => {
 });
 
 test("the test roots cannot be set outside a test run", () => {
-  env.NODE_ENV = "production";
+  Reflect.set(process.env, "NODE_ENV", "production");
   try {
     assert.throws(() => setTestRootsForTesting("x"), /only be set in tests/);
   } finally {
-    env.NODE_ENV = "test";
+    Reflect.set(process.env, "NODE_ENV", "test");
   }
 });
 
@@ -124,8 +126,8 @@ test("SMTP on port 587: STARTTLS upgrades the same connection with subtls", { sk
     };
     socket.on("data", plain);
   });
-  servers.push(server as unknown as Server);
-  const port = await new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
+  servers.push(server);
+  const port = await new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve(portOf(server))));
   const smtp = await SmtpClient.connect(await connectLocal(port), { host: HOST, secure: false });
   assert.equal(smtp.isSecure, true);
   await smtp.login("me", "secret");
@@ -145,7 +147,7 @@ test("IMAP over implicit TLS (port 993)", { skip: !pki }, async () => {
     });
   });
   servers.push(server);
-  const port = await new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
+  const port = await new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve(portOf(server))));
   const imap = await ImapClient.connect(await startTlsClient(await connectLocal(port), HOST));
   assert.ok(imap.has("AUTH=PLAIN"));
   await imap.noop();

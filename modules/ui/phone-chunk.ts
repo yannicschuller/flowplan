@@ -19,7 +19,7 @@ export function phoneChunk<T>(load: () => Promise<T>, media: string, fallback: T
       const touch = () => {
         if (navigator.onLine === false) return;
         window.removeEventListener("pointerdown", touch, true);
-        void get();
+        get().catch(reportError);
       };
       window.addEventListener("pointerdown", touch, { capture: true, passive: true });
     }

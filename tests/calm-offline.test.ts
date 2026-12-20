@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calmOffline, OFFLINE_NOTICE_DELAY, OFFLINE_START_GRACE } from "../modules/offline/calm-offline";
+import { calmOffline, OFFLINE_NOTICE_DELAY, OFFLINE_START_GRACE, type TimerHandle } from "../modules/offline/calm-offline";
 
 // A clock and timers by hand: `tick` moves the time and runs what is due.
 function clock() {
   let now = 0;
   let next = 1;
-  const due = new Map<number, { at: number; run: () => void }>();
+  const due = new Map<TimerHandle, { at: number; run: () => void }>();
   return {
     timers: {
       now: () => now,
@@ -15,7 +15,9 @@ function clock() {
         due.set(id, { at: now + ms, run });
         return id;
       },
-      clear: (id: unknown) => void due.delete(id as number),
+      clear: (id: TimerHandle) => {
+        due.delete(id);
+      },
     },
     tick(ms: number) {
       now += ms;

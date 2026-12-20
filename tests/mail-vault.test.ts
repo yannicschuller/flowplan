@@ -8,6 +8,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { parsedJson, type JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-vault-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -53,7 +55,9 @@ test("vault: create, unlock with passphrase, recovery key and passkey, change, c
   // New contents, new passphrase, new recovery key.
   const changed = await vault.changePassphrase(await vault.sealContents(body, key, [...ACCOUNTS, { id: "a2" }]), key, "another passphrase");
   await assert.rejects(() => vault.unlockWithPassphrase(changed, "my mail passphrase"), vault.DecryptError);
-  assert.equal(((await vault.decryptVault(await vault.unlockWithPassphrase(changed, "another passphrase"), changed.data)) as unknown[]).length, 2);
+  const changedAccounts = await vault.decryptVault(await vault.unlockWithPassphrase(changed, "another passphrase"), changed.data);
+  assert.ok(Array.isArray(changedAccounts));
+  assert.equal(changedAccounts.length, 2);
   const renewed = await vault.renewRecovery(changed, key);
   await assert.rejects(() => vault.unlockWithRecovery(renewed.body, recoveryKey), vault.DecryptError);
   await vault.unlockWithRecovery(renewed.body, renewed.recoveryKey);
@@ -78,13 +82,22 @@ async function person(name: string) {
   return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))! };
 }
 const url = "https://flowplan.example.test/api/mail/vault";
-const call = async (method: "GET" | "PUT" | "DELETE", cookie: string | null, body?: unknown, origin: string | null = ORIGIN) => {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (cookie) headers.cookie = cookie;
-  if (origin) headers.origin = origin;
-  const req = new Request(url, { method, headers, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) });
-  const res = await handler[method](req);
-  return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> | null };
+/** What a test PUTs: a raw string as it is, a vault (well formed or not) as JSON. */
+type VaultRequestBody = string | { readonly baseVersion: number | null; readonly [field: string]: JsonValue | undefined };
+const rawBody = z.string();
+// Every answer of the vault route, errors included, is a JSON object.
+const vaultAnswer = z.record(z.string(), parsedJson);
+const call = async (method: "GET" | "PUT" | "DELETE", cookie: string | null, body?: VaultRequestBody, origin: string | null = ORIGIN) => {
+  const headers = new Headers({ "content-type": "application/json" });
+  if (cookie) headers.set("cookie", cookie);
+  if (origin) headers.set("origin", origin);
+  const init: RequestInit = { method, headers };
+  if (body !== undefined) {
+    const raw = rawBody.safeParse(body);
+    init.body = raw.success ? raw.data : JSON.stringify(body);
+  }
+  const res = await handler[method](new Request(url, init));
+  return { status: res.status, body: vaultAnswer.parse(await res.json()) };
 };
 
 test("API: off by default (404), then ciphertext with optimistic versions", async () => {
@@ -99,17 +112,17 @@ test("API: off by default (404), then ciphertext with optimistic versions", asyn
   assert.equal((await call("PUT", anna.cookie, { baseVersion: null, ...body }, "https://evil.example")).status, 403);
   const created = await call("PUT", anna.cookie, { baseVersion: null, ...body });
   assert.equal(created.status, 200);
-  assert.equal(created.body!.version, 1);
+  assert.equal(created.body.version, 1);
   // Creating again: someone else (another tab) was first.
   const again = await call("PUT", anna.cookie, { baseVersion: null, ...body });
-  assert.deepEqual([again.status, again.body!.version], [409, 1]);
-  const got = (await call("GET", anna.cookie)).body!.vault as Record<string, unknown>;
+  assert.deepEqual([again.status, again.body.version], [409, 1]);
+  const got = vaultAnswer.parse((await call("GET", anna.cookie)).body.vault);
   assert.equal(got.version, 1);
   assert.deepEqual({ ...got, version: undefined, updatedAt: undefined }, { ...body, version: undefined, updatedAt: undefined });
   // Updates name the version they started from.
-  assert.equal((await call("PUT", anna.cookie, { baseVersion: 1, ...body })).body!.version, 2);
+  assert.equal((await call("PUT", anna.cookie, { baseVersion: 1, ...body })).body.version, 2);
   const stale = await call("PUT", anna.cookie, { baseVersion: 1, ...body });
-  assert.deepEqual([stale.status, stale.body!.version], [409, 2]);
+  assert.deepEqual([stale.status, stale.body.version], [409, 2]);
   // Only the shapes the browser makes, bounded.
   for (const bad of [
     { baseVersion: 2 },

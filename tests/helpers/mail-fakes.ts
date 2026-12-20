@@ -9,7 +9,7 @@ const latin1 = new TextDecoder("latin1");
 
 /** Writes text in chunks of `chunk` bytes (0 = all at once). */
 export async function send(stream: ByteStream, data: string | Uint8Array, chunk = 0) {
-  const bytes = typeof data === "string" ? enc.encode(data) : data;
+  const bytes = data instanceof Uint8Array ? data : enc.encode(data);
   if (!chunk) return stream.write(bytes);
   for (let i = 0; i < bytes.length; i += chunk) await stream.write(bytes.subarray(i, i + chunk));
 }
@@ -33,8 +33,14 @@ export interface FakeServer {
   log: string[];
 }
 
+export interface FakeImap {
+  client: ByteStream;
+  server: FakeServer;
+  done: Promise<void>;
+}
+
 /** A fake IMAP server; returns the client side of the pipe. */
-export function fakeImap(greeting: string, handler: ImapHandler, options: { chunk?: number } = {}): { client: ByteStream; server: FakeServer; done: Promise<void> } {
+export function fakeImap(greeting: string, handler: ImapHandler, options: { chunk?: number } = {}): FakeImap {
   const [client, serverStream] = memoryPipe();
   const reader = new StreamReader(serverStream);
   const server: FakeServer = { stream: serverStream, reader, write: (text) => send(serverStream, text, options.chunk ?? 0), log: [] };
@@ -78,12 +84,19 @@ export function fakeImap(greeting: string, handler: ImapHandler, options: { chun
 
 export type SmtpHandler = (line: string, server: FakeServer) => string | Promise<string>;
 
+export interface FakeSmtp {
+  client: ByteStream;
+  server: FakeServer;
+  messages: Uint8Array[];
+  done: Promise<void>;
+}
+
 /** A fake SMTP server: the handler answers each command line; DATA collects the message. */
 export function fakeSmtp(
   greeting: string,
   handler: SmtpHandler,
   options: { onData?: (data: Uint8Array) => string; afterStartTls?: (server: FakeServer) => Promise<void> } = {},
-): { client: ByteStream; server: FakeServer; messages: Uint8Array[]; done: Promise<void> } {
+): FakeSmtp {
   const [client, serverStream] = memoryPipe();
   const reader = new StreamReader(serverStream);
   const server: FakeServer = { stream: serverStream, reader, write: (text) => send(serverStream, text), log: [] };

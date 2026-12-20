@@ -29,26 +29,21 @@ export function takeViewDirection(at = now()): ViewDirection {
 /** The direction of a history step from the entry indices (the Navigation
  *  API), null when it cannot tell. */
 export function traverseDirection(from: number | undefined, to: number | undefined): ViewDirection | null {
-  if (typeof from !== "number" || typeof to !== "number" || from === to) return null;
+  if (from === undefined || to === undefined || from === to) return null;
   return to < from ? "back" : "forward";
 }
-
-type NavigationLike = {
-  currentEntry?: { index?: number } | null;
-  addEventListener?: (type: string, listener: (event: Event) => void) => void;
-};
 
 let installed = false;
 /** Watches the browser's history steps (back and forward buttons, swipes). */
 export function watchHistoryDirection() {
   if (installed || typeof window === "undefined") return;
   installed = true;
-  const navigation = (window as unknown as { navigation?: NavigationLike }).navigation;
-  if (navigation?.addEventListener) {
-    navigation.addEventListener("currententrychange", (event) => {
-      const change = event as Event & { navigationType?: string; from?: { index?: number } };
+  // Not every browser has the Navigation API yet (lib.dom declares it always).
+  const navigation = "navigation" in window ? window.navigation : undefined;
+  if (navigation) {
+    navigation.addEventListener("currententrychange", (change) => {
       if (change.navigationType !== "traverse") return;
-      const direction = traverseDirection(change.from?.index, navigation.currentEntry?.index ?? undefined);
+      const direction = traverseDirection(change.from.index, navigation.currentEntry?.index ?? undefined);
       if (direction) noteViewDirection(direction);
     });
     return;

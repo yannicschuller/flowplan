@@ -91,14 +91,15 @@ export function dotStuff(data: Uint8Array): Uint8Array {
 
 /** An address for MAIL FROM / RCPT TO: no spaces, brackets or line breaks. */
 function assertAddress(address: string): string {
-  if (!/^[^\s<>()\[\],;:"\\]+@[^\s<>()\[\],;:"\\]+$/.test(address) && !/^"[^"\\\r\n]+"@[^\s<>]+$/.test(address)) {
+  if (!/^[^\s<>()[\],;:"\\]+@[^\s<>()[\],;:"\\]+$/.test(address) && !/^"[^"\\\r\n]+"@[^\s<>]+$/.test(address)) {
     throw new SmtpError("recipient", `Not an e-mail address: ${address}`);
   }
   return address;
 }
 
 const textDecoder = new TextDecoder();
-const isAscii = (text: string) => /^[\x00-\x7f]*$/.test(text);
+const ASCII_ONLY = new RegExp(String.raw`^[\x00-\x7f]*$`);
+const isAscii = (text: string) => ASCII_ONLY.test(text);
 
 function base64(text: string): string {
   let binary = "";
@@ -292,7 +293,11 @@ export class SmtpClient {
       else rejected.push({ address: recipient, code: reply.code, message: reply.lines.join(" ") });
     }
     if (!accepted.length) {
-      await this.command("RSET").catch(() => undefined);
+      try {
+        await this.command("RSET");
+      } catch {
+        // RSET only tidies up: the refused recipients below are the error to report.
+      }
       const first = rejected[0];
       throw new SmtpError(first.code >= 500 ? "recipient" : "temporary", `No recipient was accepted: ${first.message}`, first.code);
     }

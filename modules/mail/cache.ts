@@ -5,6 +5,8 @@
 // the record's slot as additional data, so records cannot be swapped. The
 // record names are HMACs, so not even folder names show in IndexedDB.
 // IndexedDB in the browser; an in-memory backend for tests.
+import { z } from "zod";
+import { ownBuffer } from "./bytes";
 
 export interface CacheBackend {
   get(key: string): Promise<Uint8Array | undefined>;
@@ -60,7 +62,7 @@ export class IndexedDbBackend implements CacheBackend {
 
   async get(key: string) {
     const value = await this.run<unknown>("readonly", (store) => store.get(key));
-    return value instanceof ArrayBuffer ? new Uint8Array(value) : (value as Uint8Array | undefined);
+    return value instanceof ArrayBuffer ? new Uint8Array(value) : value instanceof Uint8Array ? value : undefined;
   }
 
   async put(key: string, value: Uint8Array) {
@@ -108,14 +110,14 @@ export interface CacheKeys {
 export async function deriveCacheKeys(material: CryptoKey, salt: Uint8Array): Promise<CacheKeys> {
   const info = (label: string) => new TextEncoder().encode(`flowplan-mail-cache/${label}`);
   const enc = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: salt as BufferSource, info: info("enc") },
+    { name: "HKDF", hash: "SHA-256", salt: ownBuffer(salt), info: info("enc") },
     material,
     { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"],
   );
   const mac = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: salt as BufferSource, info: info("mac") },
+    { name: "HKDF", hash: "SHA-256", salt: ownBuffer(salt), info: info("mac") },
     material,
     { name: "HMAC", hash: "SHA-256", length: 256 },
     false,
@@ -161,6 +163,34 @@ interface FolderIndex {
   folders: string[];
 }
 
+// The shapes of the records, checked when read back.
+const cachedAddress: z.ZodType<CachedAddress> = z.looseObject({ name: z.string().optional(), address: z.string() });
+const cachedEnvelopes: z.ZodType<CachedEnvelope[]> = z.array(
+  z.looseObject({
+    uid: z.number(),
+    messageId: z.string().nullable().optional(),
+    inReplyTo: z.string().nullable().optional(),
+    references: z.array(z.string()).optional(),
+    subject: z.string(),
+    from: z.array(cachedAddress),
+    to: z.array(cachedAddress),
+    cc: z.array(cachedAddress).optional(),
+    date: z.number(),
+    flags: z.array(z.string()),
+    size: z.number().optional(),
+    snippet: z.string().optional(),
+    hasAttachments: z.boolean().optional(),
+  }),
+);
+const syncState: z.ZodType<SyncState> = z.looseObject({
+  uidValidity: z.number(),
+  uidNext: z.number().nullable().optional(),
+  highestModseq: z.string().nullable().optional(),
+  syncedAt: z.number().optional(),
+});
+const folderIndex: z.ZodType<FolderIndex> = z.looseObject({ folders: z.array(z.string()) });
+const uidList = z.array(z.number());
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const VERSION = 1;
@@ -193,7 +223,7 @@ export class MailCache {
     return `${this.prefix}/${await hmac(this.keys.mac, JSON.stringify(parts))}`;
   }
 
-  private async write(slot: string, value: unknown): Promise<void> {
+  private async write<T>(slot: string, value: T): Promise<void> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const plain = encoder.encode(JSON.stringify(value));
     const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode(slot) }, this.keys.enc, plain));
@@ -206,7 +236,7 @@ export class MailCache {
 
   private async writeBytes(slot: string, bytes: Uint8Array): Promise<void> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode(slot) }, this.keys.enc, bytes as BufferSource));
+    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode(slot) }, this.keys.enc, ownBuffer(bytes)));
     const record = new Uint8Array(1 + iv.length + cipher.length);
     record[0] = VERSION;
     record.set(iv, 1);
@@ -220,9 +250,9 @@ export class MailCache {
     if (!record || record.length < 29 || record[0] !== VERSION) return undefined;
     try {
       const plain = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: record.subarray(1, 13) as BufferSource, additionalData: encoder.encode(slot) },
+        { name: "AES-GCM", iv: ownBuffer(record.subarray(1, 13)), additionalData: encoder.encode(slot) },
         this.keys.enc,
-        record.subarray(13) as BufferSource,
+        ownBuffer(record.subarray(13)),
       );
       return new Uint8Array(plain);
     } catch {
@@ -230,19 +260,23 @@ export class MailCache {
     }
   }
 
-  private async read<T>(slot: string): Promise<T | undefined> {
+  /** A record as `schema` reads it; undefined when missing, damaged or of another shape. */
+  private async read<T>(slot: string, schema: z.ZodType<T>): Promise<T | undefined> {
     const bytes = await this.readBytes(slot);
     if (!bytes) return undefined;
+    let json;
     try {
-      return JSON.parse(decoder.decode(bytes)) as T;
+      json = JSON.parse(decoder.decode(bytes));
     } catch {
       return undefined;
     }
+    const parsed = schema.safeParse(json);
+    return parsed.success ? parsed.data : undefined;
   }
 
   private async addFolder(folder: string) {
     const slot = await this.slot("folders");
-    const index = (await this.read<FolderIndex>(slot)) ?? { folders: [] };
+    const index = (await this.read(slot, folderIndex)) ?? { folders: [] };
     if (!index.folders.includes(folder)) {
       index.folders.push(folder);
       await this.write(slot, index);
@@ -251,11 +285,11 @@ export class MailCache {
 
   /** The folders that have cached data. */
   async folders(): Promise<string[]> {
-    return (await this.read<FolderIndex>(await this.slot("folders")))?.folders ?? [];
+    return (await this.read(await this.slot("folders"), folderIndex))?.folders ?? [];
   }
 
   async getSyncState(folder: string): Promise<SyncState | undefined> {
-    return this.read<SyncState>(await this.slot("sync", folder));
+    return this.read(await this.slot("sync", folder), syncState);
   }
 
   /**
@@ -275,14 +309,14 @@ export class MailCache {
   }
 
   async getEnvelopes(folder: string): Promise<CachedEnvelope[]> {
-    return (await this.read<CachedEnvelope[]>(await this.slot("envelopes", folder))) ?? [];
+    return (await this.read(await this.slot("envelopes", folder), cachedEnvelopes)) ?? [];
   }
 
   /** Adds or replaces envelopes (by UID); `replaceAll` makes the list exactly these. */
   async putEnvelopes(folder: string, envelopes: CachedEnvelope[], options: { replaceAll?: boolean } = {}): Promise<void> {
     const slot = await this.slot("envelopes", folder);
     const byUid = new Map<number, CachedEnvelope>();
-    if (!options.replaceAll) for (const envelope of (await this.read<CachedEnvelope[]>(slot)) ?? []) byUid.set(envelope.uid, envelope);
+    if (!options.replaceAll) for (const envelope of (await this.read(slot, cachedEnvelopes)) ?? []) byUid.set(envelope.uid, envelope);
     for (const envelope of envelopes) byUid.set(envelope.uid, envelope);
     await this.addFolder(folder);
     await this.write(slot, [...byUid.values()].sort((a, b) => b.date - a.date));
@@ -291,7 +325,7 @@ export class MailCache {
   /** Updates the flags of cached messages (after STORE or a server push). */
   async updateFlags(folder: string, changes: { uid: number; flags: string[] }[]): Promise<void> {
     const slot = await this.slot("envelopes", folder);
-    const list = (await this.read<CachedEnvelope[]>(slot)) ?? [];
+    const list = (await this.read(slot, cachedEnvelopes)) ?? [];
     const flags = new Map(changes.map((c) => [c.uid, c.flags]));
     let changed = false;
     for (const envelope of list) {
@@ -308,7 +342,7 @@ export class MailCache {
   async removeMessages(folder: string, uids: number[]): Promise<void> {
     const gone = new Set(uids);
     const slot = await this.slot("envelopes", folder);
-    const list = (await this.read<CachedEnvelope[]>(slot)) ?? [];
+    const list = (await this.read(slot, cachedEnvelopes)) ?? [];
     await this.write(slot, list.filter((envelope) => !gone.has(envelope.uid)));
     const validity = (await this.getSyncState(folder))?.uidValidity ?? 0;
     await this.backend.delete(await Promise.all(uids.map((uid) => this.slot("body", folder, validity, uid))));
@@ -325,7 +359,7 @@ export class MailCache {
     await this.addFolder(folder);
     await this.writeBytes(await this.slot("body", folder, validity, uid), raw);
     const bodiesSlot = await this.slot("bodies", folder);
-    const uids = (await this.read<number[]>(bodiesSlot)) ?? [];
+    const uids = (await this.read(bodiesSlot, uidList)) ?? [];
     if (!uids.includes(uid)) {
       uids.push(uid);
       await this.write(bodiesSlot, uids);
@@ -335,7 +369,7 @@ export class MailCache {
   /** Drops everything cached for one folder. */
   async dropFolder(folder: string): Promise<void> {
     const validity = (await this.getSyncState(folder))?.uidValidity ?? 0;
-    const uids = (await this.read<number[]>(await this.slot("bodies", folder))) ?? [];
+    const uids = (await this.read(await this.slot("bodies", folder), uidList)) ?? [];
     const slots = await Promise.all([
       this.slot("envelopes", folder),
       this.slot("bodies", folder),

@@ -5,13 +5,13 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check } from "@phosphor-icons/react";
 import { Modal } from "./ui";
-import type { ContextMenuItem } from "./context-menu";
+import type { ContextMenuItem } from "./context-menu-item";
 import { nextMenuIndex } from "@/modules/ui/menu-keys";
 
 // Up and Down move between the rows, as in the floating menu.
 function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
   const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^='menuitem']:not([aria-disabled='true'])")];
-  const next = nextMenuIndex(event.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+  const next = nextMenuIndex(event.key, items.findIndex((item) => item === document.activeElement), items.length);
   if (next === null) return;
   event.preventDefault();
   items[next].focus();

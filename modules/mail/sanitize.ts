@@ -6,7 +6,7 @@
 // blob URLs of the message's own parts. The UI shows the result in a
 // sandboxed frame with a strict CSP as well, so this is not the only line.
 
-import createDOMPurify, { type DOMPurify as DOMPurifyInstance } from "dompurify";
+import createDOMPurify, { type DOMPurify as DOMPurifyInstance, type WindowLike } from "dompurify";
 
 export interface SanitizeOptions {
   /** Load remote images and CSS (the person clicked "show images"). */
@@ -14,7 +14,7 @@ export interface SanitizeOptions {
   /** Content-ID (without angle brackets) → blob: URL of the inline part. */
   cidMap?: Record<string, string>;
   /** The window to sanitize with (tests pass a happy-dom window); default globalThis.window. */
-  window?: unknown;
+  window?: WindowLike;
 }
 
 export interface SanitizeResult {
@@ -40,7 +40,7 @@ interface Context {
 }
 
 let context: Context | null = null;
-const instances = new WeakMap<object, DOMPurifyInstance>();
+const instances = new WeakMap<WindowLike, DOMPurifyInstance>();
 
 /** Protocol-relative URLs ("//host/x") load over https. */
 const absolute = (url: string) => (url.startsWith("//") ? `https:${url}` : url);
@@ -121,10 +121,10 @@ function cleanUrlAttribute(element: Element, name: string, ctx: Context) {
   element.removeAttribute(name);
 }
 
-function instance(win: object): DOMPurifyInstance {
+function instance(win: WindowLike): DOMPurifyInstance {
   const existing = instances.get(win);
   if (existing) return existing;
-  const purify = createDOMPurify(win as Parameters<typeof createDOMPurify>[0]);
+  const purify = createDOMPurify(win);
   purify.addHook("uponSanitizeElement", (node, data) => {
     if (!context) return;
     if (data.tagName === "style" && node.textContent) node.textContent = cleanCss(node.textContent, context);
@@ -132,7 +132,8 @@ function instance(win: object): DOMPurifyInstance {
   purify.addHook("afterSanitizeAttributes", (node) => {
     const ctx = context;
     if (!ctx) return;
-    const element = node as Element;
+    if (!(node instanceof win.Element)) return;
+    const element = node;
     for (const name of URL_ATTRS) if (element.hasAttribute?.(name)) cleanUrlAttribute(element, name, ctx);
     const style = element.getAttribute?.("style");
     if (style) element.setAttribute("style", cleanCss(style, ctx));
@@ -151,7 +152,7 @@ function instance(win: object): DOMPurifyInstance {
 
 /** Sanitizes the HTML of an incoming message. */
 export function sanitizeMailHtml(html: string, options: SanitizeOptions = {}): SanitizeResult {
-  const win = (options.window ?? (globalThis as { window?: unknown }).window) as object | undefined;
+  const win = options.window ?? ("window" in globalThis ? globalThis.window : undefined);
   if (!win) throw new Error("sanitizeMailHtml needs a DOM window");
   const purify = instance(win);
   const ctx: Context = { allowRemote: !!options.allowRemote, cidMap: options.cidMap ?? {}, blocked: 0 };

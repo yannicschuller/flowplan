@@ -112,7 +112,8 @@ interface XmlNode {
   text: string;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const isEntityName = (name: string): name is keyof typeof ENTITIES => Object.hasOwn(ENTITIES, name);
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, entity: string) => {
@@ -120,7 +121,8 @@ function decodeEntities(text: string): string {
       const code = entity[1] === "x" || entity[1] === "X" ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : "";
     }
-    return ENTITIES[entity.toLowerCase()] ?? whole;
+    const name = entity.toLowerCase();
+    return isEntityName(name) ? ENTITIES[name] : whole;
   });
 }
 
@@ -174,6 +176,8 @@ function resolvePlaceholders(value: string, email: string): string {
     .replace(/%EMAILDOMAIN%/g, parts?.domain ?? "");
 }
 
+const isMailPort = (port: number): port is ServerSettings["port"] => port === 993 || port === 465 || port === 587;
+
 function serverFrom(node: XmlNode, email: string): ServerSettings | null {
   const type = node.attrs.type;
   const host = normalizeHost(resolvePlaceholders(textOf(child(node, "hostname")), email));
@@ -191,7 +195,8 @@ function serverFrom(node: XmlNode, email: string): ServerSettings | null {
     if (method === "password-cleartext" || method === "plain") auth.add("password");
   }
   if (!auth.size) return null; // only methods we speak
-  return { host, port: port as ServerSettings["port"], socket, username: resolvePlaceholders(textOf(child(node, "username")), email) || email.trim(), auth: [...auth] };
+  if (!isMailPort(port)) return null;
+  return { host, port, socket, username: resolvePlaceholders(textOf(child(node, "username")), email) || email.trim(), auth: [...auth] };
 }
 
 /** Reads an autoconfig file (clientConfig v1.1) for `email`; null when it names nothing usable. */

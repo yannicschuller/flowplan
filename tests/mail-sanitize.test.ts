@@ -8,10 +8,12 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { z } from "zod";
 import { BLOCKED_IMAGE, sanitizeMailHtml } from "../modules/mail/sanitize";
 
 type DomWindow = Window & typeof globalThis & { close(): void };
-const { JSDOM } = createRequire(import.meta.url)("jsdom") as { JSDOM: new (html: string, options?: { url?: string }) => { window: DomWindow } };
+const jsdomModule: unknown = createRequire(import.meta.url)("jsdom");
+const { JSDOM } = z.object({ JSDOM: z.custom<new (html: string, options?: { url?: string }) => { window: DomWindow }>((value) => value instanceof Function) }).parse(jsdomModule);
 const win = new JSDOM("", { url: "https://flowplan.test/" }).window;
 after(() => win.close());
 

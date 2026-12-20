@@ -735,15 +735,22 @@ export default function RichTextEditor({
   );
 
   // Kept inside the window on narrow screens: centred on a selection near
-  // the edge, the bar's buttons stuck out of a phone's screen.
+  // the edge, the bar's buttons stuck out of a phone's screen. Measured
+  // again when the bar changes width (the link field, the colours open).
   useLayoutSync(() => {
     const el = barRef.current;
     if (!el || !bar) return;
-    el.style.removeProperty("--bar-shift");
-    const box = el.getBoundingClientRect();
-    const shift = box.left < 8 ? 8 - box.left : box.right > window.innerWidth - 8 ? window.innerWidth - 8 - box.right : 0;
-    if (shift) el.style.setProperty("--bar-shift", `${shift}px`);
-  }, [bar, link, colors]);
+    const fit = () => {
+      el.style.removeProperty("--bar-shift");
+      const box = el.getBoundingClientRect();
+      const shift = box.left < 8 ? 8 - box.left : box.right > window.innerWidth - 8 ? window.innerWidth - 8 - box.right : 0;
+      if (shift) el.style.setProperty("--bar-shift", `${shift}px`);
+    };
+    fit();
+    const resized = globalThis.ResizeObserver && new ResizeObserver(fit);
+    resized?.observe(el);
+    return () => resized?.disconnect();
+  }, [bar]);
 
   return (
     <div className="rich-text-field relative min-w-[0] w-full" ref={registerField}>

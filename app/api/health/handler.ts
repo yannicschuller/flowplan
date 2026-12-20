@@ -61,7 +61,12 @@ export async function GET(request: Request) {
   const build = buildInfo();
   const [mirror, cache] = await readPair(
     () => storageStatus().catch(() => ({ enabled: false as const })),
-    () => uploadCacheStatus().catch(() => null),
+    () =>
+      uploadCacheStatus().catch((error) => {
+        // The cache figures are extra detail: the answer goes out without them.
+        console.error("Health: upload cache status failed", error);
+        return null;
+      }),
   );
   return Response.json(
     {

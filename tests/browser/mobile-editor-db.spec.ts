@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __ticks: VibratePattern[];
+  }
+}
+
 // #1354, mobile track part 2: editing documents and databases on a phone.
 // - The formatting toolbar along the bottom edge starts with what is used
 //   most while writing on a phone (undo, bold, italic, link, text style,
@@ -12,9 +18,22 @@ import { test, expect, type Page } from "@playwright/test";
 //   in a browser on a phone through navigator.vibrate, recorded here).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
+// Each test signs in to a demo workspace of its own: a page left behind
+// harms nothing, so a failed delete is noted on the test, not thrown.
+function noteCleanupFailure(error: Error) {
+  test.info().annotations.push({ type: "cleanup", description: `Deleting the test page failed: ${error.message}` });
+}
+
+// A /api/command body: the action and its fields.
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+interface CommandData {
+  action: string;
+  [field: string]: Json;
+}
+
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: CommandData) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -39,12 +58,11 @@ async function database(page: Page) {
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
   for (const title of ["Angebot schreiben", "Rechnung prüfen", "Team einladen"]) await command({ action: "row.create", pageId: p.id, cells: { title, due: "2026-12-10" } });
-  return { command, id: p.id as string };
+  return { command, id: String(p.id) };
 }
 
 test("the phone's formatting toolbar starts with the most used actions, all on screen", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The toolbar along the bottom edge is the phone's.");
-  test.setTimeout(90_000);
   const { command, boot } = await setup(page);
   const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Leiste ${Date.now()}`, kind: "document" });
   const { htmlState } = await import("../../modules/document-model/document-server");
@@ -90,13 +108,12 @@ test("the phone's formatting toolbar starts with the most used actions, all on s
     await bar.getByRole("button", { name: "Aufgabenliste", exact: true }).tap();
     await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator('ul[data-type="taskList"] li', { hasText: "Ein Absatz" })).toBeVisible();
   } finally {
-    await command({ action: "page.delete", pageId: doc.id }).catch(() => {});
+    await command({ action: "page.delete", pageId: doc.id }).catch(noteCleanupFailure);
   }
 });
 
 test("a table cell's date opens as a sheet on a phone, and the table ends above the +", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The sheet is the phone's; desktop keeps the popover beside the cell.");
-  test.setTimeout(90_000);
   const db = await database(page);
   try {
     // The real table (playwright.config.ts shows it for every view).
@@ -127,22 +144,21 @@ test("a table cell's date opens as a sheet on a phone, and the table ends above 
     await page.locator("textarea.page-title").first().tap();
     await expect(sheet).toHaveCount(0);
   } finally {
-    await db.command({ action: "page.delete", pageId: db.id }).catch(() => {});
+    await db.command({ action: "page.delete", pageId: db.id }).catch(noteCleanupFailure);
   }
 });
 
 test("quick add ticks in the hand when the record is saved", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Quick add and the vibration are the phone's.");
-  test.setTimeout(90_000);
   await page.addInitScript(() => {
     try {
       localStorage.removeItem("flowplan-phone-table");
     } catch {}
-    const ticks: unknown[] = [];
-    (window as unknown as { __ticks: unknown[] }).__ticks = ticks;
+    const ticks: VibratePattern[] = [];
+    window.__ticks = ticks;
     Object.defineProperty(navigator, "vibrate", {
       configurable: true,
-      value: (pattern: unknown) => {
+      value: (pattern: VibratePattern) => {
         ticks.push(pattern);
         return true;
       },
@@ -155,13 +171,15 @@ test("quick add ticks in the hand when the record is saved", async ({ page }, in
     await page.getByRole("button", { name: "Schnell hinzufügen" }).tap();
     const sheet = page.getByRole("dialog", { name: "Neuer Eintrag" });
     await sheet.getByLabel("Name", { exact: true }).fill("Brot kaufen");
-    await page.evaluate(() => ((window as unknown as { __ticks: unknown[] }).__ticks.length = 0));
+    await page.evaluate(() => {
+      window.__ticks.length = 0;
+    });
     await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
     await expect(sheet).toHaveCount(0);
     await expect(page.locator(".phone-card")).toHaveCount(4);
     // The success pattern (modules/ui/haptics.ts VIBRATION.success).
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __ticks: unknown[] }).__ticks)).toContainEqual([8, 60, 8]);
+    await expect.poll(() => page.evaluate(() => window.__ticks)).toContainEqual([8, 60, 8]);
   } finally {
-    await db.command({ action: "page.delete", pageId: db.id }).catch(() => {});
+    await db.command({ action: "page.delete", pageId: db.id }).catch(noteCleanupFailure);
   }
 });

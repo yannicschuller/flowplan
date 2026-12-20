@@ -5106,29 +5106,33 @@ const dialogScenes: Scene[] = [
 // (modules/settings-kit/settings-sections.ts), so a new section shows up by itself.
 // The files whose look a section page shows, where the file's name does
 // not lead to the section's scene (scripts/gallery/pr-scenes.ts).
-const SECTION_COVERS: Record<string, string[]> = {
-  "admin-threats": ["modules/settings/ui/admin/security-center.tsx"],
-  "admin-mail": ["modules/settings/ui/admin/mail.tsx"],
-  "admin-monitoring": ["modules/settings/ui/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
-  "admin-general": ["modules/settings/ui/admin/branding.tsx"],
-  "admin-extensions": ["modules/settings/ui/admin/flowlets.tsx"],
-  "admin-users": ["app/admin-users.css"],
-  "admin-ai": ["modules/ai/ui/ai-settings.tsx"],
-  "settings-security": ["modules/settings/ui/user/security.tsx"],
-  "settings-tags": ["modules/settings/ui/user/tags.tsx"],
-  "settings-ai": ["modules/ai/ui/ai-settings.tsx"],
-};
+const SECTION_COVERS = new Map([
+  ["admin-threats", ["modules/settings/ui/admin/security-center.tsx"]],
+  ["admin-mail", ["modules/settings/ui/admin/mail.tsx"]],
+  ["admin-monitoring", ["modules/settings/ui/admin/monitoring-errors.tsx", "app/admin-monitoring.css"]],
+  ["admin-general", ["modules/settings/ui/admin/branding.tsx"]],
+  ["admin-extensions", ["modules/settings/ui/admin/flowlets.tsx"]],
+  ["admin-users", ["app/admin-users.css"]],
+  ["admin-ai", ["modules/ai/ui/ai-settings.tsx"]],
+  ["settings-security", ["modules/settings/ui/user/security.tsx"]],
+  ["settings-tags", ["modules/settings/ui/user/tags.tsx"]],
+  ["settings-ai", ["modules/ai/ui/ai-settings.tsx"]],
+]);
 
-const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
-  id: `${s.area}-${s.id}`,
-  group: s.area === "admin" ? "Admin" : "Settings",
-  title: s.title.en,
-  path: settingsHash({ area: s.area, section: s.id }),
-  ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
-  steps: async (page: Page) => {
-    await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
-  },
-}));
+const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => {
+  const scene: Scene = {
+    id: `${s.area}-${s.id}`,
+    group: s.area === "admin" ? "Admin" : "Settings",
+    title: s.title.en,
+    path: settingsHash({ area: s.area, section: s.id }),
+    steps: async (page: Page) => {
+      await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
+    },
+  };
+  const covers = SECTION_COVERS.get(scene.id);
+  if (covers) scene.covers = covers;
+  return scene;
+});
 
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },

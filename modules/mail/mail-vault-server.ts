@@ -86,7 +86,10 @@ export async function mailVaultVersion(userId: string): Promise<number | null> {
   return row ? Number(row.version) : null;
 }
 
-export async function putMailVault(user: Pick<Identity, "id">, input: unknown, now = Date.now()) {
+// A PUT body: the vault and the version it started from (null: none stored).
+export type MailVaultPut = VaultBody & { baseVersion: number | null };
+// Checks the shapes again (strict, with the size bounds), whoever calls it.
+export async function putMailVault(user: Pick<Identity, "id">, input: MailVaultPut, now = Date.now()) {
   const { baseVersion, ...body } = vaultPutSchema.parse(input);
   const fields = {
     passphrase: JSON.stringify(body.passphrase),

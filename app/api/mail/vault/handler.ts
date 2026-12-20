@@ -5,7 +5,7 @@ import { allow } from "@/modules/platform/action-limits";
 import { localeOfRequest, withRequestLocale } from "@/modules/platform/content-locale";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { requireMailClient } from "@/modules/mail/mail-client-config";
-import { deleteMailVault, getMailVault, MAIL_VAULT_REQUEST_BYTES, MailVaultConflict, putMailVault } from "@/modules/mail/mail-vault-server";
+import { deleteMailVault, getMailVault, MAIL_VAULT_REQUEST_BYTES, MailVaultConflict, putMailVault, vaultPutSchema } from "@/modules/mail/mail-vault-server";
 import { serverError } from "@/modules/platform/request-context";
 import { readJsonLimited } from "@/modules/platform/request-body";
 
@@ -20,11 +20,13 @@ const headers = { "Cache-Control": "no-store" };
 // Saving the vault: after every change of an account, a few per minute.
 const PUT_LIMIT = [60, 60_000] as const;
 
-function failure(e: unknown, req: Request) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
-  const message = e instanceof HttpError && status !== 500 ? e.message : status === 500 ? "Fehler" : "Ungültige Anfrage.";
-  return Response.json({ error: localizedMessage(message, localeOfRequest(req)), ...(e instanceof MailVaultConflict ? { version: e.version } : {}) }, { status, headers });
+function failure(cause: unknown, req: Request) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
+  const message = cause instanceof HttpError && status !== 500 ? cause.message : status === 500 ? "Fehler" : "Ungültige Anfrage.";
+  const error = localizedMessage(message, localeOfRequest(req));
+  if (cause instanceof MailVaultConflict) return Response.json({ error, version: cause.version }, { status, headers });
+  return Response.json({ error }, { status, headers });
 }
 
 async function caller(req: Request) {
@@ -52,7 +54,7 @@ async function handlePUT(req: Request) {
     const user = await caller(req);
     if (!allow(`mail-vault:${user.id}`, ...PUT_LIMIT)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
     const body = await readJsonLimited(req, MAIL_VAULT_REQUEST_BYTES, "Der Mail-Tresor ist zu groß.");
-    return Response.json(await putMailVault(user, body), { headers });
+    return Response.json(await putMailVault(user, vaultPutSchema.parse(body)), { headers });
   } catch (e) {
     return failure(e, req);
   }

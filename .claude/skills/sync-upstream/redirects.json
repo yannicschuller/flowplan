@@ -5693,6 +5693,23 @@
       "names": [
         "MailClientBoot"
       ]
+    },
+    {
+      "from": "modules/ui/ui/context-menu.tsx",
+      "to": "modules/ui/ui/context-menu-item.ts",
+      "names": [
+        "ContextMenuItem"
+      ]
+    },
+    {
+      "from": "modules/mail/mail-relay-install.ts",
+      "to": "modules/mail/mail-relay-path.ts",
+      "names": [
+        "isMailRelayRequest"
+      ],
+      "importers": [
+        "modules/mail/mail-relay.ts"
+      ]
     }
   ],
   "packages": [

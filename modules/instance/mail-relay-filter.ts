@@ -11,7 +11,8 @@ import { isIP } from "node:net";
 // and SMTP submission with STARTTLS. Port 25 (server to server) never.
 export const MAIL_RELAY_PORTS = [993, 465, 587] as const;
 export type MailRelayPort = (typeof MAIL_RELAY_PORTS)[number];
-export const isMailRelayPort = (port: unknown): port is MailRelayPort => typeof port === "number" && (MAIL_RELAY_PORTS as readonly number[]).includes(port);
+const mailRelayPorts: readonly number[] = MAIL_RELAY_PORTS;
+export const isMailRelayPort = (port: number): port is MailRelayPort => mailRelayPorts.includes(port);
 
 // IPv4 special-purpose blocks (RFC 6890 and the IANA registry): never a mail
 // server on the internet.
@@ -126,8 +127,7 @@ export const blockedAddress = (ip: string) => publicAddress(ip) === null;
 // labels of at most 63 characters, at most 253 in all, at least one dot) or
 // an IP address (IPv6 with or without brackets). Lower case, a trailing dot
 // dropped. null: not a host.
-export function normalHost(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
+export function normalHost(raw: string): string | null {
   let host = raw.trim().toLowerCase();
   if (!host || host.length > 255) return null;
   if (host.startsWith("[") && host.endsWith("]")) host = host.slice(1, -1);
@@ -167,7 +167,7 @@ export function hostRule(raw: string): HostRule | null {
     const bits = slash > 0 ? Number(text.slice(slash + 1)) : max;
     if (!Number.isInteger(bits) || bits < 0 || bits > max || (slash > 0 && !/^\d{1,3}$/.test(text.slice(slash + 1)))) return null;
     const bytes = family === 4 ? Uint8Array.from(ip.split(".").map(Number)) : ipv6Bytes(ip);
-    return bytes ? { kind: "cidr", family: family as 4 | 6, bytes, bits } : null;
+    return bytes ? { kind: "cidr", family: family === 4 ? 4 : 6, bytes, bits } : null;
   }
   const subOnly = text.startsWith("*.");
   const name = normalHost(subOnly ? text.slice(2) : text);

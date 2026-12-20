@@ -32,6 +32,8 @@ import {
   type PassphraseWrap,
   type RecoveryWrap,
 } from "@/modules/auth/e2ee";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
+import { ownBuffer } from "./bytes";
 
 export { DecryptError };
 export const MAIL_VAULT_FORMAT = 1;
@@ -71,8 +73,8 @@ const subtle = () => {
 };
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
-const utf8 = (text: string) => encoder.encode(text) as Uint8Array<ArrayBuffer>;
-const buffer = (bytes: Uint8Array) => bytes as Uint8Array<ArrayBuffer>;
+const utf8 = (text: string) => encoder.encode(text);
+const buffer = ownBuffer;
 
 async function aesKey(raw: Uint8Array) {
   return subtle().importKey("raw", buffer(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
@@ -120,19 +122,19 @@ async function unwrapWithSecret(wrap: RecoveryWrap, secret: Uint8Array, info: st
 
 // ---- Contents ----
 
-export async function encryptVault(key: VaultKey, contents: unknown): Promise<VaultData> {
+export async function encryptVault(key: VaultKey, contents: JsonValue): Promise<VaultData> {
   const { iv, ct } = await seal(key.key, utf8(JSON.stringify(contents)), DATA_AAD);
   return { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct };
 }
-export async function decryptVault<T = unknown>(key: VaultKey, data: VaultData): Promise<T> {
-  return JSON.parse(decoder.decode(await open(key.key, data.iv, data.ct, DATA_AAD))) as T;
+export async function decryptVault(key: VaultKey, data: VaultData): Promise<JsonValue> {
+  return parsedJson.parse(JSON.parse(decoder.decode(await open(key.key, data.iv, data.ct, DATA_AAD))));
 }
 
 // ---- Setting up and unlocking ----
 
 // A new vault: the key, the body to PUT (baseVersion null) and the recovery
 // key to show once (download / print / copy, like encrypted spaces).
-export async function createVault(passphrase: string, contents: unknown, iterations = PBKDF2_ITERATIONS) {
+export async function createVault(passphrase: string, contents: JsonValue, iterations = PBKDF2_ITERATIONS) {
   if (passphrase.normalize("NFC").length < MAIL_PASSPHRASE_MIN) throw new Error(`The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`);
   const key = await vaultKey(randomBytes(32));
   const recovery = randomBytes(RECOVERY_BYTES);
@@ -174,7 +176,7 @@ export const newPrfInput = () => randomBytes(32);
 
 // ---- Changes (each returns the body to PUT) ----
 
-export async function sealContents(body: VaultBody, key: VaultKey, contents: unknown): Promise<VaultBody> {
+export async function sealContents(body: VaultBody, key: VaultKey, contents: JsonValue): Promise<VaultBody> {
   return { ...body, data: await encryptVault(key, contents) };
 }
 export async function changePassphrase(body: VaultBody, key: VaultKey, passphrase: string, iterations = PBKDF2_ITERATIONS): Promise<VaultBody> {

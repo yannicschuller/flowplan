@@ -46,7 +46,7 @@ test("status responses carry their code; continuation and tagged lines are told 
 test("a response with a literal is read whole, even one byte at a time", async () => {
   const [a, b] = memoryPipe();
   const text = "* 12 FETCH (UID 7 BODY[] {11}\r\nhello\r\nworld)\r\n* 13 EXISTS\r\n";
-  void (async () => {
+  const writing = (async () => {
     for (const byte of enc.encode(text)) await a.write(new Uint8Array([byte]));
   })();
   const reader = new StreamReader(b);
@@ -54,6 +54,7 @@ test("a response with a literal is read whole, even one byte at a time", async (
   assert.equal(dec.decode(first!), "* 12 FETCH (UID 7 BODY[] {11}\r\nhello\r\nworld)");
   const second = await readResponse(reader);
   assert.equal(dec.decode(second!), "* 13 EXISTS");
+  await writing;
 });
 
 test("modified UTF-7 mailbox names (RFC 3501 §5.1.3)", () => {
@@ -107,13 +108,13 @@ function session(chunk = 0) {
   const fake = fakeImap("* OK [CAPABILITY IMAP4rev1 SASL-IR AUTH=PLAIN AUTH=XOAUTH2 UIDPLUS SPECIAL-USE LIST-EXTENDED IDLE ENABLE CONDSTORE] ready\r\n", async (cmd, server) => {
     const { tag, text } = cmd;
     const rest = text.slice(tag.length + 1);
-    if (/^LOGIN /.test(rest)) {
+    if (rest.startsWith("LOGIN ")) {
       loggedIn = true;
       return `${tag} OK [CAPABILITY IMAP4rev1 UIDPLUS SPECIAL-USE LIST-EXTENDED IDLE ENABLE CONDSTORE] logged in\r\n`;
     }
     if (!loggedIn) return `${tag} BAD log in first\r\n`;
-    if (/^ENABLE/.test(rest)) return `* ENABLED CONDSTORE\r\n${tag} OK done\r\n`;
-    if (/^LIST /.test(rest)) {
+    if (rest.startsWith("ENABLE")) return `* ENABLED CONDSTORE\r\n${tag} OK done\r\n`;
+    if (rest.startsWith("LIST ")) {
       return (
         '* LIST (\\HasNoChildren) "/" INBOX\r\n' +
         '* LIST (\\HasNoChildren \\Sent) "/" "Sent Items"\r\n' +
@@ -123,7 +124,7 @@ function session(chunk = 0) {
         `${tag} OK done\r\n`
       );
     }
-    if (/^SELECT /.test(rest)) {
+    if (rest.startsWith("SELECT ")) {
       return (
         "* FLAGS (\\Answered \\Flagged \\Deleted \\Seen \\Draft)\r\n" +
         "* 3 EXISTS\r\n* 0 RECENT\r\n" +
@@ -140,29 +141,31 @@ function session(chunk = 0) {
         `${tag} OK fetched\r\n`
       );
     }
-    if (/^UID FETCH 102 \(UID BODY\.PEEK\[\]\)/.test(rest)) {
+    if (rest.startsWith("UID FETCH 102 (UID BODY.PEEK[])")) {
       const body = new Uint8Array([...enc.encode("Subject: x\r\n\r\n"), 0xff, 0x00, 0x80, ...enc.encode("\r\n")]);
       await server.write(`* 2 FETCH (UID 102 BODY[] {${body.length}}\r\n`);
       await server.write(body);
       return `)\r\n${tag} OK done\r\n`;
     }
-    if (/^UID SEARCH/.test(rest)) return `* SEARCH 101 102\r\n${tag} OK searched\r\n`;
-    if (/^UID STORE/.test(rest)) return `* 1 FETCH (UID 101 FLAGS (\\Seen \\Flagged))\r\n${tag} OK stored\r\n`;
-    if (/^UID COPY/.test(rest)) return `${tag} OK [COPYUID 38505 101 3956] copied\r\n`;
-    if (/^UID EXPUNGE/.test(rest)) return `* 1 EXPUNGE\r\n${tag} OK expunged\r\n`;
-    if (/^APPEND/.test(rest)) {
+    if (rest.startsWith("UID SEARCH")) return `* SEARCH 101 102\r\n${tag} OK searched\r\n`;
+    if (rest.startsWith("UID STORE")) return `* 1 FETCH (UID 101 FLAGS (\\Seen \\Flagged))\r\n${tag} OK stored\r\n`;
+    if (rest.startsWith("UID COPY")) return `${tag} OK [COPYUID 38505 101 3956] copied\r\n`;
+    if (rest.startsWith("UID EXPUNGE")) return `* 1 EXPUNGE\r\n${tag} OK expunged\r\n`;
+    if (rest.startsWith("APPEND")) {
       appended.push(cmd.literals[cmd.literals.length - 1]);
       return `${tag} OK [APPENDUID 38505 3955] appended\r\n`;
     }
-    if (/^IDLE/.test(rest)) {
+    if (rest.startsWith("IDLE")) {
       await server.write("+ idling\r\n");
-      setTimeout(() => void server.write("* 4 EXISTS\r\n"), 5);
+      setTimeout(() => {
+        server.write("* 4 EXISTS\r\n").catch((error: Error) => assert.fail(error));
+      }, 5);
       const done = await server.reader.readLine();
       assert.equal(done, "DONE");
       return `${tag} OK idle done\r\n`;
     }
-    if (/^NOOP/.test(rest)) return `${tag} OK\r\n`;
-    if (/^LOGOUT/.test(rest)) return `* BYE bye\r\n${tag} OK logged out\r\n`;
+    if (rest.startsWith("NOOP")) return `${tag} OK\r\n`;
+    if (rest.startsWith("LOGOUT")) return `* BYE bye\r\n${tag} OK logged out\r\n`;
     return `${tag} BAD unknown\r\n`;
   }, { chunk });
   return { ...fake, appended };
@@ -287,7 +290,7 @@ test("XOAUTH2: a JSON error challenge is answered, the NO is an authentication f
     return `${cmd.tag} OK\r\n`;
   });
   const imap = await ImapClient.connect(client);
-  const error = await imap.authenticateXOAuth2("me@gmail.com", "token").catch((e: unknown) => e);
+  const error = await imap.authenticateXOAuth2("me@gmail.com", "token").catch((e: Error) => e);
   assert.ok(error instanceof ImapError);
   assert.equal(error.authFailed, true);
   const expected = Buffer.from("user=me@gmail.com\u0001auth=Bearer token\u0001\u0001").toString("base64");
@@ -312,13 +315,12 @@ test("AUTHENTICATE PLAIN without SASL-IR sends the response after '+'", async ()
 });
 
 test("a dropped connection fails the running command, a BYE greeting fails connecting", async () => {
-  const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (_cmd, srv) => {
+  const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (_cmd, srv) => {
     srv.stream.close();
     return "";
   });
-  void server;
   const imap = await ImapClient.connect(client);
-  await assert.rejects(imap.noop(), (e: unknown) => e instanceof ImapError && e.status === "CLOSED");
+  await assert.rejects(imap.noop(), (e: Error) => e instanceof ImapError && e.status === "CLOSED");
   await assert.rejects(imap.noop(), ImapError);
 
   const bye = fakeImap("* BYE too many connections\r\n", () => "");

@@ -36,15 +36,16 @@
 // frames of at most 1 MiB from the browser.
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { connect, isIP, type Socket } from "node:net";
+import { connect, isIP, Socket } from "node:net";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
+import { z } from "zod";
 import { sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { appUrl } from "@/modules/platform/app-url";
 import { aliasOriginAllowed } from "@/modules/instance/branding-hosts";
 import { mailClientAllowedFor, mailClientPolicy, type MailClientPolicy } from "./mail-client-config";
 import { isMailRelayPort, judgeHost, localName, normalHost } from "@/modules/instance/mail-relay-filter";
-import { isMailRelayRequest } from "./mail-relay-install";
+import { isMailRelayRequest } from "./mail-relay-path";
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 export const MAX_FRAME_BYTES = 1024 * 1024;
@@ -62,7 +63,7 @@ export type RelayErrorCode =
   | "connect_timeout"
   | "limit_connections"
   | "limit_bytes";
-const MESSAGES: Record<RelayErrorCode, string> = {
+const MESSAGES = {
   bad_request: "Expected {\"host\": string, \"port\": 993|465|587} as the first message.",
   port_not_allowed: "Only the ports 993 (IMAP), 465 and 587 (SMTP) are allowed.",
   host_invalid: "This is not a valid host name.",
@@ -73,7 +74,23 @@ const MESSAGES: Record<RelayErrorCode, string> = {
   connect_timeout: "The mail server did not answer in time.",
   limit_connections: "Too many mail connections at once.",
   limit_bytes: "The daily mail transfer limit is used up.",
-};
+} satisfies Record<RelayErrorCode, string>;
+type RelayReply = { ok: true } | { error: RelayErrorCode; message: string };
+// The browser's first message (contract 2). A host that is no string is
+// judged like an invalid name ("host_invalid"), a port that is no whole
+// number as a malformed message ("bad_request").
+const helloMessage = z.object({ host: z.string().catch(""), port: z.number().refine(Number.isInteger) });
+// What the frame reader throws: a close code. Anything else closes as a
+// protocol error (1002).
+const thrownCloseCode = z.number().catch(1002);
+// A failed lookup of the policy or the session counts as "none": the relay
+// refuses (404, 401) or closes (4404, 4401) instead of failing open.
+function noneOnFailure<T>(promise: Promise<T>, message: string): Promise<T | null> {
+  return promise.catch((error) => {
+    console.error(message, error);
+    return null;
+  });
+}
 
 // ---- Test hooks (never in production) ----
 
@@ -120,20 +137,27 @@ export function resetMailRelayState() {
   active.clear();
   usage.clear();
   day = "";
-  for (const key of Object.keys(stats) as (keyof typeof stats)[]) stats[key] = 0;
+  stats.opened = 0;
+  stats.refused = 0;
+  stats.bytesUp = 0;
+  stats.bytesDown = 0;
 }
 
 // ---- HTTP refusals before the upgrade ----
 
-const REASONS: Record<number, string> = { 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error" };
+const REASONS = new Map([
+  [400, "Bad Request"],
+  [401, "Unauthorized"],
+  [403, "Forbidden"],
+  [404, "Not Found"],
+  [500, "Internal Server Error"],
+]);
 function refuse(socket: Duplex, status: number) {
-  const body = REASONS[status] || "Error";
+  const body = REASONS.get(status) || "Error";
   if (socket.writable)
     socket.end(`HTTP/1.1 ${status} ${body}\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
   setTimeout(() => socket.destroy(), 1000).unref();
 }
-
-export { isMailRelayRequest } from "./mail-relay-install";
 
 function headersOf(req: IncomingMessage) {
   const h = new Headers();
@@ -159,12 +183,15 @@ export function handleMailRelayUpgrade(req: IncomingMessage, socket: Duplex, hea
   socket.removeAllListeners("error");
   socket.on("error", () => socket.destroy());
   socket.pause();
-  void upgrade(req, socket, head).catch(() => refuse(socket, 500));
+  upgrade(req, socket, head).catch((error) => {
+    console.error("Mail relay: upgrade failed", error);
+    refuse(socket, 500);
+  });
   return true;
 }
 
 async function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
-  const policy = await mailClientPolicy().catch(() => null);
+  const policy = await noneOnFailure(mailClientPolicy(), "Mail relay: policy not read");
   if (!policy) return refuse(socket, 404);
   const key = String(req.headers["sec-websocket-key"] || "");
   if (
@@ -178,15 +205,18 @@ async function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
   const headers = headersOf(req);
   if (!originAllowed(headers)) return refuse(socket, 403);
   // Only the session cookie: API tokens never open a relay.
-  const fakeRequest = { headers } as Request;
-  const user = await sessionIdentityFromRequest(fakeRequest).catch(() => null);
+  const fakeRequest = new Request("http://mail-relay.invalid/api/mail/relay", { headers });
+  const user = await noneOnFailure(sessionIdentityFromRequest(fakeRequest), "Mail relay: session not read");
   if (!user) return refuse(socket, 401);
   if (!mailClientAllowedFor(user)) return refuse(socket, 403);
   if (socket.destroyed) return;
   const accept = createHash("sha1").update(key + GUID).digest("base64");
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   new Relay(socket, user.id, policy, async () => {
-    const [still, now] = await Promise.all([sessionIdentityFromRequest(fakeRequest).catch(() => null), mailClientPolicy().catch(() => null)]);
+    const [still, now] = await Promise.all([
+      noneOnFailure(sessionIdentityFromRequest(fakeRequest), "Mail relay: session not read"),
+      noneOnFailure(mailClientPolicy(), "Mail relay: policy not read"),
+    ]);
     return !still || still.id !== user.id ? 4401 : !now ? 4404 : 0;
   }).start(head);
 }
@@ -291,12 +321,16 @@ class Relay {
     this.ws.on("drain", () => this.tcp?.resume());
     this.timers.push(setTimeout(() => this.state === "hello" && this.fail("bad_request"), timeout("hello")));
     const check = setInterval(() => {
-      void this.recheck().then((code) => {
-        if (code && this.state !== "closed") this.close(code);
-      });
+      this.recheck()
+        .then((code) => {
+          if (code && this.state !== "closed") this.close(code);
+        })
+        .catch((error) => {
+          console.error("Mail relay: recheck failed", error);
+        });
     }, timeout("recheck"));
     check.unref?.();
-    this.timers.push(check as unknown as ReturnType<typeof setTimeout>);
+    this.timers.push(check);
     if (head.length) this.onData(head);
     this.ws.resume();
   }
@@ -313,7 +347,7 @@ class Relay {
     this.ws.write(header);
     return body.length ? this.ws.write(body) : true;
   }
-  private sendJson(value: unknown) {
+  private sendJson(value: RelayReply) {
     this.send(0x1, Buffer.from(JSON.stringify(value)));
   }
 
@@ -326,7 +360,7 @@ class Relay {
     try {
       for (let frame = this.reader.next(); frame; frame = this.isClosed() ? null : this.reader.next()) this.onFrame(frame);
     } catch (code) {
-      this.close(typeof code === "number" ? code : 1002);
+      this.close(thrownCloseCode.parse(code));
     }
   }
 
@@ -337,7 +371,10 @@ class Relay {
       // Echoed when it is a code one may send (RFC 6455 7.4), else 1000.
       return this.close((code >= 3000 && code < 5000) || [1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011].includes(code) ? code : 1000);
     }
-    if (opcode === 0x9) return void this.send(0xa, payload);
+    if (opcode === 0x9) {
+      this.send(0xa, payload);
+      return;
+    }
     if (opcode === 0xa) return;
     if (opcode !== 0x0 && opcode !== 0x1 && opcode !== 0x2) throw 1002;
     if (opcode === 0x0 && !this.message) throw 1002;
@@ -358,7 +395,10 @@ class Relay {
       return;
     }
     this.message = null;
-    void this.hello(Buffer.concat(message.parts).toString("utf8"));
+    this.hello(Buffer.concat(message.parts).toString("utf8")).catch((error) => {
+      console.error("Mail relay: connecting failed", error);
+      this.close(1011);
+    });
   }
 
   private upstream(payload: Buffer) {
@@ -381,17 +421,17 @@ class Relay {
 
   private async hello(text: string) {
     this.state = "connecting";
-    let request: { host?: unknown; port?: unknown };
+    let json;
     try {
-      request = JSON.parse(text);
+      json = JSON.parse(text);
     } catch {
       return this.fail("bad_request");
     }
-    if (!request || typeof request !== "object" || Array.isArray(request)) return this.fail("bad_request");
-    const port = request.port;
-    if (typeof port !== "number" || !Number.isInteger(port)) return this.fail("bad_request");
+    const request = helloMessage.safeParse(json);
+    if (!request.success) return this.fail("bad_request");
+    const port = request.data.port;
     if (!isMailRelayPort(port) && !(testOptions.ports ?? []).includes(port)) return this.fail("port_not_allowed");
-    const host = normalHost(request.host);
+    const host = normalHost(request.data.host);
     if (!host || (localName(host) && !testOptions.allowLoopback)) return this.fail("host_invalid");
     // Limits: connections at once, bytes today.
     if ((active.get(this.userId) || 0) >= this.policy.connections) return this.fail("limit_connections");
@@ -409,10 +449,10 @@ class Relay {
     if (!verdict.ok) return this.fail(verdict.code);
     const tcp = await connectFirst(verdict.addresses, port, timeout("connect"));
     if (this.state !== "connecting") {
-      if (typeof tcp !== "string") tcp.destroy();
+      if (tcp instanceof Socket) tcp.destroy();
       return;
     }
-    if (typeof tcp === "string") return this.fail(tcp);
+    if (!(tcp instanceof Socket)) return this.fail(tcp);
     this.tcp = tcp;
     this.state = "open";
     stats.opened++;

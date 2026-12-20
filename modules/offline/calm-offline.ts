@@ -11,16 +11,19 @@ export const OFFLINE_NOTICE_DELAY = 3000;
 // Offline reported this soon after the start counts as starting offline.
 export const OFFLINE_START_GRACE = 1500;
 
+// What `set` hands back for `clear`: the platform's timer, or a test clock's id.
+export type TimerHandle = ReturnType<typeof setTimeout> | number;
+
 type Timers = {
   now: () => number;
-  set: (run: () => void, ms: number) => unknown;
-  clear: (handle: unknown) => void;
+  set: (run: () => void, ms: number) => TimerHandle;
+  clear: (handle: TimerHandle) => void;
 };
 
 const browserTimers: Timers = {
   now: () => Date.now(),
   set: (run, ms) => setTimeout(run, ms),
-  clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  clear: (handle) => clearTimeout(handle),
 };
 
 // `show` hears every change of whether the icon shows (never the same value
@@ -28,7 +31,7 @@ const browserTimers: Timers = {
 export function calmOffline(show: (shown: boolean) => void, timers: Timers = browserTimers) {
   const startedAt = timers.now();
   let shown = false;
-  let pending: unknown = null;
+  let pending: TimerHandle | null = null;
   const set = (value: boolean) => {
     if (value === shown) return;
     shown = value;

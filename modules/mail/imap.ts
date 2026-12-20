@@ -46,6 +46,17 @@ export class ImapError extends Error {
 
 /** A piece of a command: plain text (already safe) or a literal. */
 type Piece = string | { literal: Uint8Array };
+const isTextPiece = (piece: Piece): piece is string => typeof piece === "string";
+const NOT_QUOTABLE = new RegExp(String.raw`[\x00-\x1f\x7f]`);
+// The command queue only orders commands: each command's caller gets its
+// own result or error from the command's promise.
+async function settled(task: Promise<unknown>): Promise<void> {
+  try {
+    await task;
+  } catch {
+    // reported to the command's caller
+  }
+}
 
 export interface Mailbox {
   /** The name as the server spells it (modified UTF-7), for commands. */
@@ -150,7 +161,7 @@ function assertSet(set: string): string {
 }
 
 function assertFlag(flag: string): string {
-  if (!/^\\?[A-Za-z0-9$_.\-]+$/.test(flag) || flag.length > 128) throw new ImapError("PROTOCOL", `Not a flag: ${flag}`);
+  if (!/^\\?[A-Za-z0-9$_.-]+$/.test(flag) || flag.length > 128) throw new ImapError("PROTOCOL", `Not a flag: ${flag}`);
   return flag;
 }
 
@@ -196,7 +207,7 @@ export class ImapClient {
       resolveGreeting = resolve;
       rejectGreeting = reject;
     });
-    void this.loop(resolveGreeting, rejectGreeting);
+    this.loop(resolveGreeting, rejectGreeting).catch(rejectGreeting);
   }
 
   /** Reads the server's greeting; resolves once the connection is ready for commands. */
@@ -241,7 +252,7 @@ export class ImapClient {
         this.dispatch(response);
       }
     } catch (error) {
-      const failure = error instanceof ImapError ? error : new ImapError("PROTOCOL", (error as Error).message);
+      const failure = error instanceof ImapError ? error : new ImapError("PROTOCOL", error instanceof Error ? error.message : String(error));
       this.fail(failure);
       if (!greeted) rejectGreeting(failure);
     }
@@ -333,7 +344,7 @@ export class ImapClient {
   ): Promise<{ untagged: ImapResponse[]; code: ResponseCode | null; text: string }> {
     this.idleStop?.();
     const task = this.queue.then(() => this.send(name, pieces, respond));
-    this.queue = task.catch(() => undefined);
+    this.queue = settled(task);
     return task;
   }
 
@@ -357,7 +368,7 @@ export class ImapClient {
       const literalMinus = this.has("LITERAL-");
       let text = `${tag} `;
       for (const piece of pieces) {
-        if (typeof piece === "string") {
+        if (isTextPiece(piece)) {
           text += piece;
           continue;
         }
@@ -380,7 +391,7 @@ export class ImapClient {
         const install = () => {
           this.continuation = (challenge) => {
             install();
-            this.stream.write(utf8(`${respond(challenge)}\r\n`)).catch(() => undefined);
+            this.stream.write(utf8(`${respond(challenge)}\r\n`)).catch(() => this.fail(new ImapError("CLOSED", "The connection broke off", null, name)));
           };
         };
         install();
@@ -396,7 +407,7 @@ export class ImapClient {
   /** A string argument: quoted when it is safe, else a literal. */
   private string(value: string): Piece {
     const asciiOnly = /^[\x20-\x7e]*$/.test(value);
-    const utf8Quoted = this.utf8Accept && !/[\x00-\x1f\x7f]/.test(value);
+    const utf8Quoted = this.utf8Accept && !NOT_QUOTABLE.test(value);
     if ((asciiOnly || utf8Quoted) && value.length < 1000) return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
     return { literal: utf8(value) };
   }
@@ -493,7 +504,7 @@ export class ImapClient {
     if (!this.has("ENABLE")) return [];
     const wanted = extensions.filter((name) => this.has(name) || (name === "CONDSTORE" && this.has("QRESYNC")));
     if (!wanted.length) return [];
-    for (const name of wanted) if (!/^[A-Z0-9=+\-]+$/i.test(name)) throw new ImapError("PROTOCOL", `Bad extension name: ${name}`);
+    for (const name of wanted) if (!/^[A-Z0-9=+-]+$/i.test(name)) throw new ImapError("PROTOCOL", `Bad extension name: ${name}`);
     const { untagged } = await this.run("ENABLE", [`ENABLE ${wanted.join(" ")}`]);
     const enabled = untagged.flatMap((r) => (r.kind === "data" && r.name === "ENABLED" ? r.tokens.map((t) => (str(t) ?? "").toUpperCase()) : []));
     if (enabled.includes("UTF8=ACCEPT")) this.utf8Accept = true;
@@ -758,12 +769,15 @@ export class ImapClient {
         this.idleStop = null;
         this.idleWatcher = null;
         clearTimeout(timer);
-        this.stream.write(utf8("DONE\r\n")).catch(() => undefined);
+        this.stream.write(utf8("DONE\r\n")).catch(() => this.fail(new ImapError("CLOSED", "The connection broke off", null, "IDLE")));
         // A dead connection never answers DONE: give up after 30 seconds.
         const guard = setTimeout(() => {
           if (this.current?.tag === tag) this.fail(new ImapError("TIMEOUT", "IDLE did not end", null, "IDLE"));
         }, 30_000);
-        done.finally(() => clearTimeout(guard)).catch(() => undefined);
+        done.then(
+          () => clearTimeout(guard),
+          () => clearTimeout(guard),
+        );
       };
       timer = setTimeout(stop, timeoutMs);
       if (options.returnOnUpdate) {
@@ -780,7 +794,7 @@ export class ImapClient {
         options.signal?.removeEventListener("abort", stop);
       }
     });
-    this.queue = task.catch(() => undefined);
+    this.queue = settled(task);
     return task;
   }
 

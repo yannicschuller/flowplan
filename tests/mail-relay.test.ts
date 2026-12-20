@@ -11,6 +11,7 @@ import { createServer, type Server } from "node:http";
 import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-relay-"));
 process.env.APP_URL = "http://flowplan.example.test";
@@ -28,21 +29,33 @@ async function person(name: string, extra: { demo?: boolean } = {}) {
   return { id: uid, cookie: `flowplan_session=${token}`, token };
 }
 
-// The mail server: echoes, and says hello first like IMAP does.
+// The mail server: echoes, and says hello first like IMAP does. The relay
+// stops counting a connection in the same step as it drops the TCP side, so
+// the echo server's last socket closing means the relay holds none.
+let echoSockets = 0;
+const echoDrained: (() => void)[] = [];
 const echo = createTcpServer((socket) => {
+  echoSockets++;
+  socket.on("close", () => {
+    echoSockets--;
+    if (echoSockets === 0) for (const resolve of echoDrained.splice(0)) resolve();
+  });
   socket.write("* OK hello\r\n");
   socket.on("data", (d) => socket.write(d));
   socket.on("error", () => {});
 });
+const relayIdle = () => (echoSockets === 0 ? Promise.resolve() : new Promise<void>((resolve) => echoDrained.push(resolve)));
 await new Promise<void>((r) => echo.listen(0, "127.0.0.1", r));
-const echoPort = (echo.address() as AddressInfo).port;
+const listening = z.object({ port: z.number() });
+const portOf = (server: { address(): AddressInfo | string | null }) => listening.parse(server.address()).port;
+const echoPort = portOf(echo);
 
 // The app: plain upgrade handling, as instrumentation.ts installs it.
 const app: Server = createServer((_req, res) => res.end("app"));
 app.on("upgrade", (_req, socket) => socket.destroy());
 installMailRelay(Object.getPrototypeOf(app).constructor);
 await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
-const url = `ws://127.0.0.1:${(app.address() as AddressInfo).port}/api/mail/relay`;
+const url = `ws://127.0.0.1:${portOf(app)}/api/mail/relay`;
 after(() => {
   app.close();
   echo.close();
@@ -51,17 +64,21 @@ after(() => {
 
 relay.setMailRelayTestOptions({ allowLoopback: true, ports: [echoPort], lookup: async (host) => (host === "mail.example.test" ? ["127.0.0.1"] : host === "inside.example.test" ? ["10.0.0.7"] : host === "meta.example.test" ? ["169.254.169.254"] : Promise.reject(new Error("ENOTFOUND"))) });
 
+// The relay sends text frames (its JSON answers) and binary frames (the mail server's bytes).
+const textFrame = z.string();
+
 type Opened = { ws: WebSocket; messages: (string | Uint8Array)[]; closed: Promise<{ code: number }>; next: () => Promise<string | Uint8Array> };
 function open(cookie: string | null, origin: string | null = ORIGIN): Promise<Opened | { status: "error" }> {
   const headers: Record<string, string> = {};
   if (cookie) headers.cookie = cookie;
   if (origin) headers.origin = origin;
-  const ws = new WebSocket(url, { headers } as never);
+  const ws: unknown = Reflect.construct(WebSocket, [url, { headers }]);
+  assert.ok(ws instanceof WebSocket);
   ws.binaryType = "arraybuffer";
   const messages: (string | Uint8Array)[] = [];
   const waiting: ((m: string | Uint8Array) => void)[] = [];
   ws.onmessage = (e) => {
-    const m = typeof e.data === "string" ? e.data : new Uint8Array(e.data as ArrayBuffer);
+    const m = e.data instanceof ArrayBuffer ? new Uint8Array(e.data) : textFrame.parse(e.data);
     const w = waiting.shift();
     if (w) w(m);
     else messages.push(m);
@@ -73,7 +90,7 @@ function open(cookie: string | null, origin: string | null = ORIGIN): Promise<Op
     ws.onerror = () => resolve({ status: "error" });
   });
 }
-const text = (m: string | Uint8Array) => (typeof m === "string" ? m : Buffer.from(m).toString());
+const text = (m: string | Uint8Array) => (m instanceof Uint8Array ? Buffer.from(m).toString() : m);
 async function connected(cookie: string, host = "mail.example.test", port: number = echoPort) {
   const o = await open(cookie);
   assert.ok("ws" in o, "opened");
@@ -110,7 +127,9 @@ test("relays bytes both ways after ok, and closing one side closes both", async 
   const got: Buffer[] = [];
   let size = 0;
   while (size < big.length) {
-    const part = Buffer.from((await o.next()) as Uint8Array);
+    const frame = await o.next();
+    assert.ok(frame instanceof Uint8Array);
+    const part = Buffer.from(frame);
     got.push(part);
     size += part.length;
   }
@@ -118,14 +137,14 @@ test("relays bytes both ways after ok, and closing one side closes both", async 
   assert.equal(relay.mailRelayStats().open, 1);
   o.ws.close(1000);
   await o.closed;
-  await new Promise((r) => setTimeout(r, 50));
+  await relayIdle();
   assert.equal(relay.mailRelayStats().open, 0);
 });
 
 test("the mail server closing closes the WebSocket", async () => {
   const closing = createTcpServer((s) => s.end("* BYE\r\n"));
   await new Promise<void>((r) => closing.listen(0, "127.0.0.1", r));
-  const port = (closing.address() as AddressInfo).port;
+  const port = portOf(closing);
   relay.setMailRelayTestOptions({ allowLoopback: true, ports: [echoPort, port], lookup: async () => ["127.0.0.1"] });
   const o = await connected(anna.cookie, "mail.example.test", port);
   assert.deepEqual(JSON.parse(text(await o.next())), { ok: true });
@@ -145,6 +164,8 @@ test("refusals: port, host, internal addresses, DNS, lists, text after ok", asyn
   await refusal("not json", "bad_request");
   await refusal(JSON.stringify(["x"]), "bad_request");
   await refusal(JSON.stringify({ host: "mail.example.test" }), "bad_request");
+  await refusal(JSON.stringify({ host: "mail.example.test", port: "993" }), "bad_request");
+  await refusal(JSON.stringify({ host: 42, port: 993 }), "host_invalid");
   await refusal(JSON.stringify({ host: "mail.example.test", port: 25 }), "port_not_allowed");
   await refusal(JSON.stringify({ host: "mail.example.test", port: 143 }), "port_not_allowed");
   await refusal(JSON.stringify({ host: "localhost", port: 993 }), "host_invalid");
@@ -181,7 +202,7 @@ test("limits: connections at once and bytes a day", async () => {
   assert.deepEqual(JSON.parse(text(await d.next())), { ok: true });
   for (const o of [a, b, d]) o.ws.close();
   await Promise.all([a.closed, b.closed, d.closed]);
-  await new Promise((r) => setTimeout(r, 50));
+  await relayIdle();
   await saveInstanceSettings({ mailRelayConnections: 4, mailRelayDailyMb: 1 });
   relay.resetMailRelayState();
   const e = await connected(ben.cookie);
@@ -190,7 +211,7 @@ test("limits: connections at once and bytes a day", async () => {
   e.ws.send(randomBytes(700_000));
   let last: string | Uint8Array;
   do last = await e.next();
-  while (typeof last !== "string");
+  while (last instanceof Uint8Array);
   assert.equal(JSON.parse(last).error, "limit_bytes");
   assert.equal((await e.closed).code, 4429);
   // Used up for today: refused at once.
@@ -231,12 +252,11 @@ test("frames: encoding, masking, limits", () => {
   const [h3] = relay.encodeFrame(2, Buffer.alloc(70_000));
   assert.deepEqual([h1.length, h2.length, h3.length], [2, 4, 10]);
   // The test options do not exist in production.
-  const env = process.env as Record<string, string | undefined>;
-  const before = env.NODE_ENV;
-  env.NODE_ENV = "production";
+  const before = process.env.NODE_ENV;
+  Reflect.set(process.env, "NODE_ENV", "production");
   try {
     assert.throws(() => relay.setMailRelayTestOptions({ allowLoopback: true }), /not available in production/);
   } finally {
-    env.NODE_ENV = before;
+    Reflect.set(process.env, "NODE_ENV", before);
   }
 });
