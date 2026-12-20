@@ -37020,10 +37020,8 @@ td > span > .required-missing:only-child {
    hidden. */
 @media (min-width: 601px) and (hover: hover) and (pointer: fine) {
   :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) {
+    /* Keep the chevron above the rows. The first drag handle owns the left margin. */
     & .record-properties-toggle {
-      position: absolute;
-      left: -24px;
-      top: 6px;
       width: 22px;
       min-height: 22px;
       margin: 0;

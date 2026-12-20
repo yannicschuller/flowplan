@@ -77494,7 +77494,7 @@
       "to": [
         "tests/browser/record-properties-fold.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Hover the desktop properties group and use the chevron’s accessible name, retaining the touch label."
     },
     {
       "from": "tests/browser/database-cells-focus.spec.ts",
@@ -87833,7 +87833,7 @@
       "to": [
         "tests/browser/side-panel.spec.ts"
       ],
-      "note": "The fork updates side-panel.spec to validate values before consuming them."
+      "note": "The fork updates side-panel.spec to validate values before consuming them. Verify the record panel starts at 720 px, clamps at 60% of the viewport and persists a width below the cap."
     },
     {
       "from": "tests/browser/sidebar-and-records.spec.ts",
@@ -89597,7 +89597,7 @@
       "to": [
         "tests/browser/record-prev-next.spec.ts"
       ],
-      "note": "Strict lint: commands take JsonValue data and the test runs in the default timeout instead of test.setTimeout(120_000)."
+      "note": "Strict lint: commands take JsonValue data and the test runs in the default timeout instead of test.setTimeout(120_000). Focus the enabled pager control before keyboard navigation because the dialog title is visually hidden."
     },
     {
       "from": "tests/cell-search.test.ts",

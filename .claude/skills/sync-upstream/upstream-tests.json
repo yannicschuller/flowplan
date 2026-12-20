@@ -4227,11 +4227,11 @@
     },
     "tests/browser/record-prev-next.spec.ts": {
       "upstream": "0d6bb84396863c21c85f3300d5e711919619d415",
-      "fork": "259f2d2319af9b4b852189d268b6aa7209d8ea85"
+      "fork": "57497370999cf04ee38918890cdd83bb874b0f17"
     },
     "tests/browser/record-properties-fold.spec.ts": {
       "upstream": "2d1ccedf514d19cb932dadfc2eaf9e86ac9ddbcc",
-      "fork": "b175cfd4052ec0897f5814df0cebcd2de9baa1e7"
+      "fork": "3f388fb20fb4655e8ff049f1fc8a3ff1cbbfbeed"
     },
     "tests/browser/record-property-order.spec.ts": {
       "upstream": "f9b6e3c68c99b4e19e49f5e3c572d9324d3f4246",
@@ -4431,7 +4431,7 @@
     },
     "tests/browser/side-panel.spec.ts": {
       "upstream": "86a8230fd57ac7c335d4d5abc3689eb6fd3e344f",
-      "fork": "9223b9579fe8f246827a89eb439d06d7880c0acf"
+      "fork": "bb5896a530d33160977cca4932a2bdff727ed142"
     },
     "tests/browser/sidebar-a11y.spec.ts": {
       "upstream": "0db5111adb9a9abb23d158d4692280796bc47aa2",

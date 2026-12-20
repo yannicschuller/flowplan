@@ -273,6 +273,11 @@ label.hit-check {
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
   }
+  /* Grow toward the title, which also opens the record, away from the timer. */
+  .title-cell .row-open-pill::after {
+    left: auto;
+    min-width: 44px;
+  }
   /* The folded properties can end flush against this toggle. Grow into
      the space below it, keeping both buttons' own boxes clear. */
   .unlinked-toggle {
@@ -357,6 +362,8 @@ label.hit-check {
       .row-selection-controls,
       .modal-heading,
       .modal-heading-actions,
+      .record-head-group,
+      .record-pager,
       .row-document-heading
     ) {
     isolation: isolate;
@@ -389,6 +396,8 @@ label.hit-check {
       .row-selection-controls,
       .modal-heading,
       .modal-heading-actions,
+      .record-head-group,
+      .record-pager,
       .row-document-heading
     )
     > :where(button:enabled, a[href]) {
@@ -410,6 +419,8 @@ label.hit-check {
       .row-selection-controls,
       .modal-heading,
       .modal-heading-actions,
+      .record-head-group,
+      .record-pager,
       .row-document-heading
     )
     > :where(button:enabled, a[href])::after {
@@ -537,10 +548,6 @@ label.hit-check {
   .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child::after {
     inset-inline-start: -9px;
   }
-  /* A row's title from the left edge of its cell, beside the checkbox. */
-  .title-cell .row-title-link::after {
-    left: -9px;
-  }
   /* A record's properties and its related pages: lists of rows. */
   .record-value::after,
   .related-page::after {
@@ -559,10 +566,32 @@ label.hit-check {
   .related-pages.foldable .related-pages-toggle {
     z-index: 1;
   }
+  .record-dialog:not(.record-dialog-phone) .row-document-heading {
+    margin-bottom: 8px;
+  }
+  .record-add-property {
+    min-height: 44px;
+  }
+  /* Reserve the first 44px of the label column for the drag handle.
+     The value stays aligned with properties without a handle. */
+  .row-property-sortable {
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 0;
+  }
+  .row-property-sortable > .row-property:has(> .row-property-name) {
+    grid-template-columns: 116px minmax(0, 1fr);
+  }
+  .row-property-sortable > .record-property-handle {
+    width: 20px;
+    margin: 7px auto;
+  }
+  .row-property-sortable .record-value::after {
+    inset-block: -6px;
+  }
   .record-property-handle::after {
     content: "";
     position: absolute;
-    inset: -4px -10px -8px;
+    inset: -7px -12px;
   }
   /* The start page's recently visited pills (34 px, 6 px apart): a row of
      tools of their own – each area 44 px around its pill, below the pills,
@@ -876,6 +905,14 @@ label.hit-check {
     min-height: 44px;
   }
   /* Dialogs: close and the tools in the heading. */
+  .record-head-group {
+    flex-shrink: 0;
+  }
+  .record-head-group :is(.icon-button, .share-button),
+  .record-add-property {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .modal-heading > .icon-button,
   .modal-heading-actions .icon-button {
     width: 44px;

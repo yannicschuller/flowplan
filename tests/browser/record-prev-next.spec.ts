@@ -85,7 +85,8 @@ test("an open record steps through the view's order and goes back to the page it
   await expect(previous).toBeDisabled();
 
   // The keys, with the focus outside fields: J / K and Alt+↓ / Alt+↑.
-  await dialog.getByRole("heading", { name: "Eintrag" }).click();
+  await next.focus();
+  await expect(next).toBeFocused();
   await page.keyboard.press("j");
   await expect(recordTitle).toHaveValue(title("Gamma"));
   await page.keyboard.press("Alt+ArrowDown");
