@@ -42,6 +42,17 @@ async function signedInPerson(page: Page) {
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
 }
 
+// Off again afterwards: the specs after this one on the same server see
+// the instance as it was (no Mail tab).
+function mailClientOff() {
+  const db = database();
+  try {
+    db.prepare("DELETE FROM instance_settings WHERE key='mailClient'").run();
+  } finally {
+    db.close();
+  }
+}
+
 async function startFake(host: string) {
   const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
   const ports = HOSTS[host];
@@ -181,6 +192,7 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     expect(errors, errors.join("\n")).toEqual([]);
   } finally {
     await fake.close();
+    mailClientOff();
   }
 });
 
@@ -212,5 +224,6 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await expect(list).toBeVisible();
   } finally {
     await fake.close();
+    mailClientOff();
   }
 });

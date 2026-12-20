@@ -517,6 +517,10 @@
   align-items: center;
   gap: var(--space-1);
 }
+.mail-ai-reply > * {
+  flex: none;
+  width: auto;
+}
 .mail-ai-result {
   display: flex;
   flex-direction: column;
