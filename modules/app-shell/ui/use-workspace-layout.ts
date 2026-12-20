@@ -10,9 +10,9 @@ import { TABLET_UP_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
 export function useWorkspaceLayout(layout?: StoredLayout | null) {
   const [mobile, renderMobile] = useState(false);
   const setMobile = useCallback((next: boolean | ((open: boolean) => boolean)) => {
-    const open = typeof next === "function" ? next(navDrawerShown()) : next;
+    const open = next instanceof Function ? next(navDrawerShown()) : next;
     showNavDrawer(open);
-    if (typeof next === "function" || open) startTransition(() => renderMobile(open));
+    if (next instanceof Function || open) startTransition(() => renderMobile(open));
     else renderMobile(false);
   }, []);
   // The sidebar hidden on wide screens. It starts as the person left it on

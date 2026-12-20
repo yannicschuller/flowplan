@@ -15,7 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { PageLoading, SettingsScreenLoading, UtilityListLoading } from "./page-skeleton";
 import { PAGE_SKELETON_VARIANTS, type PageSkeletonVariant } from "@/modules/app-shell/page-skeleton";
-import { ROUTE_PENDING_ATTRIBUTE, ROUTE_SHAPE_ATTRIBUTE } from "@/modules/app-shell/route-pending";
+import { ROUTE_PENDING_ATTRIBUTE, ROUTE_VARIANT_ATTRIBUTE } from "@/modules/app-shell/route-pending";
 
 const ALL = "*";
 const noSubscription = () => () => {};
@@ -23,7 +23,7 @@ const noSubscription = () => () => {};
 function marked() {
   const root = document.documentElement;
   const pending = root.getAttribute(ROUTE_PENDING_ATTRIBUTE) || "";
-  return pending === "page" ? `page:${root.getAttribute(ROUTE_SHAPE_ATTRIBUTE) || "document"}` : pending;
+  return pending === "page" ? `page:${root.getAttribute(ROUTE_VARIANT_ATTRIBUTE) || "document"}` : pending;
 }
 
 export function RoutePendingPlaceholder() {

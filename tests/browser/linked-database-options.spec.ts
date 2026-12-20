@@ -360,7 +360,7 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
     await expect(block.locator(".database-toolbar")).toBeVisible();
     expect(await block.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgba(0, 0, 0, 0)");
     await block.screenshot({ path: `${shots}/borderless.png` });
-    await expect.poll(async () => (await f.read(f.host.id)).html as string, { timeout: 15_000 }).toContain('data-linked-border="none"');
+    await expect.poll(async () => (await f.read(f.host.id)).html, { timeout: 15_000 }).toContain('data-linked-border="none"');
     // Kompakt has no frame anyway: the option is not offered there.
     await page.getByRole("button", { name: "Blockaktionen: Verknüpfte Datenbank", exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: "Kompakt", exact: true }).click();

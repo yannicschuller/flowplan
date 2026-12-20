@@ -1,3 +1,4 @@
+import { isCellText } from "@/modules/database-model/empty-value";
 // Mind maps on the whiteboard (docs/specs/mind-maps.md). Pure functions over
 // the board's items: no DOM, no Yjs. The board (modules/whiteboards/ui/
 // mindmap.tsx) calls them and writes their changes in one transaction.
@@ -56,11 +57,11 @@ export type MindTree = {
 
 // Ids compare by code unit, the same on every client (not localeCompare).
 const cmpId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const num = (v: number | undefined, fallback = 0) => (v !== undefined && Number.isFinite(v) ? v : fallback);
 const orderOf = (item: Pick<WhiteboardItem, "mindOrder"> | undefined) => num(item?.mindOrder);
 const storedSide = (item: Pick<WhiteboardItem, "mindSide"> | undefined): Side => (item?.mindSide === "left" ? "left" : "right");
 const layoutOf = (item: Pick<WhiteboardItem, "mindLayout"> | undefined): MindLayout =>
-  item && MIND_LAYOUTS.includes(item.mindLayout as MindLayout) ? (item.mindLayout as MindLayout) : "both";
+  MIND_LAYOUTS.find((layout) => layout === item?.mindLayout) ?? "both";
 // Topics are read from items with a map; lines that slipped into the items
 // (a view fed back) are never topics.
 const topicItem = (item: WhiteboardItem) => isMindTopic(item) && !isMindLine(item);
@@ -164,7 +165,7 @@ export function mindTrees(items: readonly WhiteboardItem[]): Map<string, MindTre
     for (const id of members) {
       if (id === mapId && hasRoot) continue;
       const p = byId.get(id)!.mindParent;
-      if (typeof p === "string" && p !== id && inMap.has(p)) parent.set(id, p);
+      if (isCellText(p) && p !== id && inMap.has(p)) parent.set(id, p);
       else if (hasRoot) {
         parent.set(id, mapId);
         repaired.push(id);
@@ -253,7 +254,7 @@ export function mindWithBranches(list: readonly WhiteboardItem[], stored: readon
 // Whether a topic is folded for this viewer.
 export function mindFolded(item: Pick<WhiteboardItem, "id" | "mindFolded">, own?: FoldOverride): boolean {
   const mine = own?.get(item.id);
-  return typeof mine === "boolean" ? mine : item.mindFolded === true;
+  return mine === true || mine === false ? mine : item.mindFolded === true;
 }
 // How many topics a folded topic hides (all descendants), 0 when open.
 export function mindHiddenCount(items: readonly WhiteboardItem[], id: string, own?: FoldOverride): number {
@@ -375,7 +376,7 @@ const sideMidpoint = (side: AnchorSide): ConnectorAnchor =>
 // of its place among the main branches.
 function branchStroke(tree: MindTree, byId: ReadonlyMap<string, WhiteboardItem>, mainId: string): string {
   const stroke = byId.get(mainId)?.stroke;
-  if (typeof stroke === "string" && /^#[0-9a-f]{3,8}$/i.test(stroke)) return stroke;
+  if (isCellText(stroke) && /^#[0-9a-f]{3,8}$/i.test(stroke)) return stroke;
   return mindBranchColor(tree.children.get(tree.rootId)!.indexOf(mainId));
 }
 
@@ -521,9 +522,9 @@ export const mindTopicHeight = (fontSize: number) => Math.round(fontSize * 1.5 +
 export function mindTopicStyle(depth: number, branchIndex: number): TopicStyle {
   const w = MIND_TOPIC_WIDTH[Math.max(0, Math.min(2, depth))];
   if (depth <= 0)
-    return { shape: "rounded", fill: MIND_ROOT_COLOR, stroke: MIND_ROOT_COLOR, strokeWidth: 2, textColor: "#ffffff", fontSize: mindFontSize(0), bold: true, w };
+    return { "shape": "rounded", fill: MIND_ROOT_COLOR, stroke: MIND_ROOT_COLOR, strokeWidth: 2, textColor: "#ffffff", fontSize: mindFontSize(0), bold: true, w };
   const c = branchColors(branchIndex);
-  const style: TopicStyle = { shape: "rounded", fill: c.fill, stroke: c.stroke, strokeWidth: 2, textColor: "#1f2937", fontSize: mindFontSize(depth), w };
+  const style: TopicStyle = { "shape": "rounded", fill: c.fill, stroke: c.stroke, strokeWidth: 2, textColor: "#1f2937", fontSize: mindFontSize(depth), w };
   if (depth === 1) style.bold = true;
   return style;
 }
@@ -560,14 +561,14 @@ function applied(items: readonly WhiteboardItem[], d: Draft): WhiteboardItem[] {
       out.push(item);
       continue;
     }
-    const next = { ...item } as Record<string, unknown>;
+    const next = { ...item };
     for (const [k, v] of Object.entries(props)) {
-      if (v === undefined) delete next[k];
-      else next[k] = v;
+      if (v === undefined) Reflect.deleteProperty(next, k);
+      else Reflect.set(next, k, v);
     }
-    out.push(next as WhiteboardItem);
+    out.push(next);
   }
-  for (const a of d.add) out.push({ z: 0, ...a } as WhiteboardItem);
+  for (const a of d.add) out.push({ z: 0, ...a });
   return out;
 }
 // Completes a change: stores the repaired parent of every topic it touches
@@ -700,8 +701,8 @@ function newTopic(ix: Index, tree: MindTree, parentId: string, id: string, side:
     const main = ix.byId.get(tree.branch.get(parentId) ?? parentId);
     const index = tree.children.get(tree.rootId)!.indexOf(tree.branch.get(parentId) ?? parentId);
     style = mindTopicStyle(depth, index);
-    if (typeof main?.stroke === "string") style.stroke = main.stroke;
-    if (typeof main?.fill === "string") style.fill = main.fill;
+    if (isCellText(main?.stroke)) style.stroke = main.stroke;
+    if (isCellText(main?.fill)) style.fill = main.fill;
   }
   const topic: Omit<WhiteboardItem, "z"> = {
     id,
@@ -795,22 +796,25 @@ function restyleBranch(ix: Index, tree: MindTree, d: Draft, id: string, depth: n
     const level = (tree.depth.get(t) ?? 0) + shift;
     const want: Partial<WhiteboardItem> = { fontSize: mindFontSize(level), bold: level === 1 ? true : undefined, ...colors };
     const props: Partial<WhiteboardItem> = {};
-    for (const [key, value] of Object.entries(want) as [keyof WhiteboardItem, unknown][])
-      if (item[key] !== value && (value !== undefined || key in item)) (props as Record<string, unknown>)[key] = value;
+    for (const key of ["fontSize", "bold", "fill", "stroke"] as const) {
+      if (!(key in want)) continue;
+      const value = want[key];
+      if (item[key] !== value && (value !== undefined || key in item)) Reflect.set(props, key, value);
+    }
     if (Object.keys(props).length) patch(d, t, props);
   }
 }
 // The colours of a branch: its main branch topic's, or a new branch colour.
-function branchColorsFor(ix: Index, tree: MindTree, under: string): { fill?: string; stroke?: string } {
+function branchColorsFor(ix: Index, tree: MindTree, under: string) {
   if (under === tree.rootId) {
     const c = mindTopicStyle(1, freshBranchIndex(ix, tree));
     return { fill: c.fill, stroke: c.stroke };
   }
   const main = ix.byId.get(tree.branch.get(under) ?? under);
-  return {
-    ...(typeof main?.fill === "string" ? { fill: main.fill } : {}),
-    ...(typeof main?.stroke === "string" ? { stroke: main.stroke } : {}),
-  };
+  const colors: Pick<WhiteboardItem, "fill" | "stroke"> = {};
+  if (isCellText(main?.fill)) colors.fill = main.fill;
+  if (isCellText(main?.stroke)) colors.stroke = main.stroke;
+  return colors;
 }
 // Moves topic `id` (with its branch) under `parentId` at `index` of its
 // children, with the side it gets there.
@@ -963,7 +967,7 @@ export function mindRemapCopies(copies: WhiteboardItem[], newId: ReadonlyMap<str
   for (const c of kept) if (isMindTopic(c)) topics.set(c.id, c);
   const parent = new Map<string, string>();
   for (const c of topics.values()) {
-    const p = typeof c.mindParent === "string" ? newId.get(c.mindParent) : undefined;
+    const p = isCellText(c.mindParent) ? newId.get(c.mindParent) : undefined;
     if (p !== undefined && p !== c.id && topics.has(p)) parent.set(c.id, p);
   }
   breakCycles([...parent.keys()], parent, (id) => parent.delete(id));
@@ -1005,9 +1009,8 @@ export function mindRemapCopies(copies: WhiteboardItem[], newId: ReadonlyMap<str
       const out = { ...c, mindParent: p, mindMap: rootOf(c.id) };
       return newId.get(c.mindMap ?? "") === out.mindMap ? out : leveled(out);
     }
-    const { mindParent, mindOrder, mindSide, mindFolded: folded, ...rest } = c;
-    void mindParent, mindOrder, mindSide, folded;
-    const root = { ...rest, mindMap: c.id, mindLayout: wasRoot ? layoutOf(c) : "both" } as WhiteboardItem;
+    const { mindParent: _parent, mindOrder: _order, mindSide: _side, mindFolded: _folded, ...rest } = c;
+    const root: WhiteboardItem = { ...rest, mindMap: c.id, mindLayout: wasRoot ? layoutOf(c) : "both" };
     return wasRoot ? root : leveled(root);
   });
 }
@@ -1107,7 +1110,7 @@ export function mindOutline(
   if (!tree.children.has(fromId) || maxLines < 1) return [];
   const text = (id: string) => {
     const raw = byId.get(id)?.text;
-    return (typeof raw === "string" ? plainText(raw) : "").replace(/\s*\n\s*/g, " ").trim();
+    return (isCellText(raw) ? plainText(raw) : "").replace(/\s*\n\s*/g, " ").trim();
   };
   const out: string[] = [];
   const stack: [string, number][] = [[fromId, 0]];

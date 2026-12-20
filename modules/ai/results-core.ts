@@ -4,11 +4,13 @@
 // in modules/ai/ui/ai-results.tsx). This part is shared by the server and the
 // browser: the shapes, the groups and the plain helpers (dates, field
 // guesses, timestamps). No imports of server code.
+import { z } from "zod";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import type { DatabaseProposal } from "./database-fields";
 
 export const RESULT_TYPES = ["task", "decision", "record", "followup", "page", "database"] as const;
 export type ResultType = (typeof RESULT_TYPES)[number];
-export const isResultType = (value: unknown): value is ResultType => typeof value === "string" && (RESULT_TYPES as readonly string[]).includes(value);
+export const isResultType = (value: string | null | undefined): value is ResultType => RESULT_TYPES.some((type) => type === value);
 
 // The cards of the panel, in this order.
 export const RESULT_GROUPS = ["tasks", "decisions", "records", "followups", "pages"] as const;
@@ -47,7 +49,7 @@ export type ResultItem = {
   reason?: string | null;
   // Record: the database and its values by property id.
   databaseId?: string;
-  cells?: Record<string, unknown>;
+  cells?: JsonMembers;
   // Page: its Markdown.
   markdown?: string;
   // New database: what the AI proposed (modules/ai/database.ts proposeDatabase).
@@ -88,14 +90,14 @@ const plus = (iso: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return day(d);
 };
-export function isDay(value: unknown): value is string {
+export function isDay(value: string | null | undefined): value is string {
   return typeof value === "string" && ISO.test(value) && !Number.isNaN(utc(value).getTime()) && day(utc(value)) === value;
 }
-const WEEKDAYS: Record<string, number> = {
+const WEEKDAYS = new Map(Object.entries({
   sunday: 0, sonntag: 0, monday: 1, montag: 1, tuesday: 2, dienstag: 2, wednesday: 3, mittwoch: 3,
   thursday: 4, donnerstag: 4, friday: 5, freitag: 5, saturday: 6, samstag: 6, sonnabend: 6,
-};
-const NUMBERS: Record<string, number> = { ein: 1, eine: 1, einem: 1, einer: 1, one: 1, a: 1, zwei: 2, two: 2, drei: 3, three: 3, vier: 4, four: 4, fünf: 5, five: 5, sechs: 6, six: 6 };
+}));
+const NUMBERS = new Map(Object.entries({ ein: 1, eine: 1, einem: 1, einer: 1, one: 1, a: 1, zwei: 2, two: 2, drei: 3, three: 3, vier: 4, four: 4, fünf: 5, five: 5, sechs: 6, six: 6 }));
 
 // A due date as the model or a person wrote it, resolved against the day
 // the meeting or recording took place (never today): "2026-11-20",
@@ -121,7 +123,7 @@ export function resolveRelativeDate(value: string | null | undefined, reference:
   const weekday = utc(reference).getUTCDay();
   const amount = /^in (\d{1,3}|[a-zäöü]+) (days?|tagen?|weeks?|wochen?|months?|monaten?)$/.exec(text);
   if (amount) {
-    const n = /^\d+$/.test(amount[1]) ? Number(amount[1]) : NUMBERS[amount[1]];
+    const n = /^\d+$/.test(amount[1]) ? Number(amount[1]) : (NUMBERS.get(amount[1]) ?? Number.NaN);
     if (!n) return undefined;
     if (/^(day|tag)/.test(amount[2])) return plus(reference, n);
     if (/^(week|woche)/.test(amount[2])) return plus(reference, 7 * n);
@@ -136,8 +138,8 @@ export function resolveRelativeDate(value: string | null | undefined, reference:
     return day(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)));
   }
   const named = /^(?:(next|nächsten|nächster|nächste|kommenden|kommender|this|diesen|am|on|by|bis) )?([a-zäöü]+)$/.exec(text);
-  if (named && named[2] in WEEKDAYS) {
-    let delta = (WEEKDAYS[named[2]] - weekday + 7) % 7;
+  if (named && WEEKDAYS.has(named[2])) {
+    let delta = (WEEKDAYS.get(named[2])! - weekday + 7) % 7;
     if (delta === 0) delta = 7;
     return plus(reference, delta);
   }
@@ -170,15 +172,38 @@ export function guessFieldMap(fields: FieldLite[], group: "tasks" | "decisions")
   const title = fields.find((f) => f.id === "title") || fields.find((f) => f.type === "text");
   if (group === "tasks")
     return {
-      ...(title ? { title: title.id } : {}),
+      ...(!!title && { title: title.id }),
       ...withId("assignee", pick(fields, "person", /(zuständig|verantwortlich|assignee|owner|person|wer)/i)),
       ...withId("due", pick(fields, "date", /(fällig|due|deadline|frist|termin|bis)/i)),
     };
   const reason = fields.find((f) => f.type === "text" && f.id !== title?.id && /(grund|begründung|reason|why|rationale|kontext|context|warum)/i.test(f.name));
   return {
-    ...(title ? { title: title.id } : {}),
+    ...(!!title && { title: title.id }),
     ...withId("reason", reason),
     ...withId("date", pick(fields, "date", /(datum|date|entschieden|decided|wann|when)/i)),
   };
 }
 const withId = (key: keyof ResultFieldMap, field: FieldLite | undefined) => (field ? { [key]: field.id } : {});
+
+const text = z.string();
+const optionalText = text.optional();
+const resultType = z.enum(RESULT_TYPES);
+const resultTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("summary") }),
+  z.object({ kind: z.literal("page"), pageId: text }),
+  z.object({ kind: z.literal("database"), databaseId: text, fields: z.record(text, text) }),
+]).nullable();
+const namedMember = z.object({ id: text, name: text });
+export const proposalAnswer = z.object({
+  source: z.object({ key: text, kind: z.enum(["meeting", "recording", "page"]), title: text, date: text, pageId: text, meetingId: optionalText, summarized: z.boolean(), pendingAssignees: z.boolean() }),
+  items: z.array(z.looseObject({ id: text, type: resultType, text })),
+  targets: z.object({ tasks: resultTarget, decisions: resultTarget }),
+  remembered: z.object({ tasks: z.boolean(), decisions: z.boolean() }),
+  catalog: z.object({
+    spaces: z.array(namedMember), members: z.array(namedMember),
+    currentPage: z.object({ id: text, title: text }).nullable(),
+    records: z.array(z.object({ databaseId: text, recordId: text, title: text, database: text })),
+    databases: z.array(z.object({ id: text, title: text, fields: z.array(z.object({ id: text, name: text, type: text, options: z.array(text).optional() })) })),
+  }),
+  spaceId: text.nullable(), types: z.array(resultType), prepared: z.number().optional(),
+});

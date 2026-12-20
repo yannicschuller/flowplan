@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Personal filters (#1347): in reading mode, or with read-only rights, a
 // person narrows a view for themselves. The pure rules (modules/databases/personal-
 // filters.ts) and the storage per person, page and view
@@ -8,7 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, FilterGroup, Identity, View } from "../modules/shared/types";
+import type { Field, Filter, FilterGroup, Identity, View } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-personal-filters-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -21,11 +22,11 @@ const { deleteInactiveAccount } = await import("../modules/auth/account-deletion
 const { USER_REFERENCES } = await import("../modules/auth/account-merge");
 const { hasPersonalFilters, personalFiltersSchema, readyPersonal, replacePersonalRule, withPersonalFilters, MAX_PERSONAL_FILTERS } = await import("../modules/databases/personal-filters");
 
-const cond = (field: string, op: string, value = "", extra = {}) => ({ kind: "condition" as const, field, op, value, ...extra }) as FilterGroup["rules"][number];
+const cond = (field: string, op: Filter["op"], value = "", extra = {}) => ({ kind: "condition" as const, field, op, value, ...extra });
 const group = (...rules: FilterGroup["rules"]): FilterGroup => ({ kind: "group", join: "and", rules });
 
 test("personal filters narrow the view on top of its own", () => {
-  const view = { id: "v", name: "T", type: "table", filters: [], sorts: [], filterGroup: group(cond("status", "eq", "Done")) } as View;
+  const view: View = { id: "v", name: "T", type: "table", filters: [], sorts: [], filterGroup: group(cond("status", "eq", "Done")) };
   assert.equal(withPersonalFilters(view, undefined), view);
   assert.equal(withPersonalFilters(view, group()), view);
   const mine = withPersonalFilters(view, group(cond("title", "contains", "B")));
@@ -36,11 +37,11 @@ test("personal filters narrow the view on top of its own", () => {
     { id: "title", name: "Name", type: "text" },
     { id: "status", name: "Status", type: "select", options: ["Todo", "Done"] },
   ];
-  const rows = ["A", "B", "Bb"].map((title, i) => ({ id: `r${i}`, page_id: "p", cells: { title, status: i ? "Done" : "Todo" }, position: i, version: 1 }) as never);
+  const rows = ["A", "B", "Bb"].map((title, i) => ({ id: `r${i}`, page_id: "p", cells: { title, status: i ? "Done" : "Todo" }, position: i, version: 1, created_at: "", updated_at: "", created_by: "", updated_by: "" }));
   assert.deepEqual(queryRows(rows, fields, view).map((r: { id: string }) => r.id), ["r1", "r2"]);
   assert.deepEqual(queryRows(rows, fields, withPersonalFilters(view, group(cond("title", "eq", "Bb")))).map((r: { id: string }) => r.id), ["r2"]);
   // Without saved filters the personal ones stand alone.
-  const plain = { ...view, filterGroup: undefined } as View;
+  const plain: View = { ...view, filterGroup: undefined };
   assert.deepEqual(withPersonalFilters(plain, group(cond("title", "eq", "A"))).filterGroup, group(cond("title", "eq", "A")));
 });
 
@@ -55,13 +56,13 @@ test("only finished conditions filter; badges are replaced and removed by index"
   // Joined with AND, bounded.
   assert.equal(personalFiltersSchema.safeParse({ ...two, join: "or" }).success, false);
   assert.equal(personalFiltersSchema.safeParse(group(...Array.from({ length: MAX_PERSONAL_FILTERS + 1 }, () => cond("status", "empty")))).success, false);
-  assert.equal(personalFiltersSchema.safeParse(group(cond("status", "nonsense"))).success, false);
+  assert.equal(personalFiltersSchema.safeParse({ ...group(), rules: [{ ...cond("status", "eq"), op: "nonsense" }] }).success, false);
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("kept per person and view; readers may set their own, nobody else sees them", async () => {
@@ -71,8 +72,8 @@ test("kept per person and view; readers may set their own, nobody else sees them
   const wid = await createWorkspace(owner.id, "Agentur");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const team = (await bootstrap(owner, wid)).spaces[0].id;
-  const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
-  const page = async (title: string, kind: string) => ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
+  const act = (input: Parameters<typeof command>[1], as = owner) => command(as, input);
+  const page = async (title: string, kind: string) => z.object({ id: z.string() }).parse(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
   const db = await page("Packliste", "database");
   const fields: Field[] = [
     { id: "title", name: "Name", type: "text" },
@@ -84,8 +85,8 @@ test("kept per person and view; readers may set their own, nobody else sees them
   ];
   await act({ action: "database.update", pageId: db, version: (await database(db)).version, fields, views });
   const before = await database(db);
-  const mine = (pageId: string, as = owner) => pageData(as, pageId).then((d) => (d as { personalFilters?: Record<string, FilterGroup> }).personalFilters);
-  const set = (viewId: string, filters: unknown, as = owner, extra = {}) => act({ action: "view.personalFilters", pageId: db, viewId, filters, ...extra }, as);
+  const mine = (pageId: string, as = owner) => pageData(as, pageId).then((d) => z.object({ personalFilters: z.record(z.string(), personalFiltersSchema).optional() }).parse(d).personalFilters);
+  const set = (viewId: string, filters: FilterGroup | null, as = owner, extra = {}) => act({ action: "view.personalFilters", pageId: db, viewId, filters, ...extra }, as);
   const unpacked = group(cond("packed", "unchecked"));
 
   assert.deepEqual(await mine(db), {});
@@ -127,7 +128,7 @@ test("kept per person and view; readers may set their own, nobody else sees them
 
   // Record edits in the embed (what reading mode now lets through) still
   // follow the rights on the source: a reader is refused, an editor not.
-  const row = ((await act({ action: "row.create", pageId: db, cells: { title: "Zelt" } })) as { id: string }).id;
+  const row = z.object({ id: z.string() }).parse(await act({ action: "row.create", pageId: db, cells: { title: "Zelt" } })).id;
   const generation = (await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", doc))!.generation;
   const edit = (as: Identity) =>
     act({ action: "linked.command", pageId: doc, blockId: block, generation, mutation: { action: "row.update", rowId: row, version: 1, cells: { packed: true } } }, as);

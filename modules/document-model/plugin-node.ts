@@ -51,7 +51,7 @@ export const PluginBlock = Node.create({
       "data-plugin-type": node.attrs.blockType,
       "data-plugin-label": node.attrs.label,
       "data-plugin-data": storedBlockData(node.attrs.data),
-      ...(storedBindings(node.attrs.bindings) ? { "data-plugin-bindings": storedBindings(node.attrs.bindings) } : {}),
+      ...(!!storedBindings(node.attrs.bindings) && { "data-plugin-bindings": storedBindings(node.attrs.bindings) }),
       class: "plugin-block",
     },
     // The searchable text (modules/search/search-index.ts reads the document's text).

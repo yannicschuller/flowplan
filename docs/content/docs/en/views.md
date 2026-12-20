@@ -12,33 +12,33 @@ A database has as many views as you like, with their own layout, filters, sortin
 
 ![The "Projects" database in the calendar view: the tabs Table, Board, Calendar, Timeline, Gallery at the top and November 2026](/screenshots/calendar.webp "A database in the calendar view, with the tabs of the other views.")
 
-New view: **+** next to the tabs, optionally type a name, then click one of the {{facts.views|word}} layouts. **View and properties** opens **Configure view** as a side panel. {since=0.15.1}
+Click **+** beside the tabs, optionally name the view, then choose one of {{facts.views|word}} layouts. **View and properties** opens the **Configure view** panel. {since=0.15.1}
 
-A **right-click** or a click on the shown view tab opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (the records are kept; the last view cannot be deleted). Drag tabs to reorder them; a double-click renames. On touch screens a long press opens the menu.
+Click the active tab, right-click any tab or long-press on touchscreens to **Rename**, **Duplicate**, open **Settings …**, **Set as default view**, **Move left**, **Move right** or **Delete view**. Deleting preserves records. The last view stays. Drag tabs to reorder, double-click to rename.
 
-**Default view:** appears first when the database opens (without one, the first view); a star in the tab marks it.
+The database opens the starred **default view**, otherwise the first tab.
 
 ## Reordering records by dragging
 
-In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
+Drag records by their **handle** (⋮⋮) in tables, lists, feeds, boards and galleries. With a mouse, drag cards anywhere on the card.
 
-- **Mouse:** dragging starts only after a few pixels; a click still opens the record, or on the handle **Move record**. A lifted copy follows the pointer; a blue line shows the target. Over a group header it lands at that group's end.
-- Near its edge the view scrolls along; <kbd>Esc</kbd> cancels without changing anything.
-- **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A short tap opens **Move record**. On boards the card handle and the column handle drag right away.
-- **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. ++Alt ↑/↓++ still moves it by one place at once.
-- A record can also be dragged onto a **database in the sidebar** this way (see [Copy and move records](/databases#copy-and-move-records)).
+- Click a record to open it or its handle for **Move record**. After a few pixels, a copy follows the pointer. A blue line marks the target. Drop on a group header to append.
+- Edges auto-scroll. <kbd>Esc</kbd> cancels.
+- **Touch:** hold the handle for 0.3 seconds, then drag. Tap for **Move record**. Board card and column handles drag immediately.
+- **Keyboard:** focus the handle. <kbd>Space</kbd> lifts, <kbd>↑</kbd>/<kbd>↓</kbd> move, <kbd>Space</kbd> or <kbd>Enter</kbd> drops. On boards, <kbd>←</kbd>/<kbd>→</kbd> switch columns and <kbd>Home</kbd>/<kbd>End</kbd> jump to either end. ++Alt ↑/↓++ moves one place immediately.
+- Drag onto a [database in the sidebar](/databases#copy-and-move-records) to move records.
 
 ## Table
 
-- Edit cells directly; open records as a page via their title.
-- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Click it for [its menu](/properties-and-formulas#column-header-menu).
-- **Footer** {since=0.15.0}: **New row** adds a row to type in at once (**Open** opens the record, **+** at a row's left inserts below), then the count and each column's calculation; a click on it opens the choices. {since=0.15.1}
-- **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
-- **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
-- **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
-- When you scroll down, the header row with the column names stays at the top – also in documents, open records and the split view. It scrolls sideways with the rows. {since=0.9.7}
-- **Wrap cells** under **Configure view** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, and each row grows to its tallest cell – at most ten lines per cell, then "…". The setting belongs to the view and applies to everyone, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails; a click opens them to page through. {since=0.15.1}
-- Per view under **Configure view**: **Alternate row shading** {since=0.15.1} gives every other row a subtle background. **Table style** {since=0.15.1}: **Classic** (the default) with a frame, column lines and shaded header rows, or **Minimal** with only light lines between the rows. **Collapse all groups** and **Expand all groups** are icons at the end of the tab row (on a computer when you point at the view).
+- Edit cells directly. Click a record title to open its page.
+- Drag headers to reorder columns (blue line before the target), edges to resize. On touchscreens, hold first. Click a [header for its menu](/properties-and-formulas#column-header-menu).
+- In the **footer** {since=0.15.0}, **New row** starts editing, **Open** opens the record and **+** beside a row inserts below. The footer shows the count and clickable column calculations. {since=0.15.1}
+- **Group** → **Group by** starts at **No grouping**. Choose **Sub-groups by**, then **More levels …** for up to five levels. Groups collapse and show summaries.
+- **Freeze columns** {since=0.15.0} keeps titles visible while scrolling sideways. Pin more editable columns on the left with **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu). **Unfreeze column** releases them. Phones pin only the first (maximum 40% width).
+- **Configure view** → **Pages** {since=0.15.0} replaces infinite scrolling with 20–200 records per page. Navigate in the footer. Searching, filtering or sorting resets to page 1.
+- Headers stay up and scroll horizontally with rows, including in documents, open records and split view. {since=0.9.7}
+- **Configure view** → **Wrap cells** wraps text, multi-selects, relations and people. Rows fit their tallest cell (ten lines maximum, then “…”) for everyone, including linked databases and published tables. {since=0.12.3} Click adjacent Files thumbnails to browse images. {since=0.15.1}
+- **Configure view** offers **Alternate row shading** {since=0.15.1} and **Table style** {since=0.15.1}. **Classic** (default) adds borders, column dividers and shaded headers. **Minimal** uses light row dividers only. **Collapse all groups** and **Expand all groups** appear at the end of the tabs (hover on desktop).
 
 ## Board
 

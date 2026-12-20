@@ -8,13 +8,13 @@ import { applyMindLayout, isMindLine, isMindRoot, isMindTopic, mindTrees, mindWi
 import { boardCopyText } from "../modules/whiteboards/whiteboard-tools";
 import { templateDrafts } from "../modules/whiteboards/whiteboard-template-save";
 import { cleanTemplateItems } from "../modules/whiteboards/whiteboard-user-templates";
-import { placeDrafts, type BoardDraft } from "../modules/whiteboards/whiteboard-import";
+import { placeDrafts } from "../modules/whiteboards/whiteboard-import";
 import { autoLayoutItems } from "../modules/whiteboards/whiteboard-autolayout";
 import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";
 
 const ctx = { image: (src: string) => src, page: () => null, record: () => null, label: (_de: string, en: string) => en };
-const topic = (id: string, props: Partial<WhiteboardItem>) =>
-  ({ id, type: "shape", shape: "rounded", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+const topic = (id: string, props: Partial<WhiteboardItem>): WhiteboardItem =>
+  ({ id, type: "shape", "shape": "rounded", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props });
 // Alpha and Delta shown, Beta folded with Gamma inside.
 const board = (): WhiteboardItem[] => [
   topic("r", { text: "Root", mindLayout: "both", w: 220, h: 60 }),
@@ -51,7 +51,7 @@ test("copy as text: topics as an indented list, other items as they are", () => 
 });
 
 test("copy as text of a very deep branch: no recursion, the indent stops at depth 10", () => {
-  const chain = Array.from({ length: 5_000 }, (_, i) => topic(`t${i}`, { text: `T${i}`, ...(i ? { mindParent: `t${i - 1}` } : {}) }));
+  const chain = Array.from({ length: 5_000 }, (_, i) => topic(`t${i}`, i ? { text: `T${i}`, mindParent: `t${i - 1}` } : { text: `T${i}` }));
   const lines = boardCopyText(chain).split("\n");
   assert.equal(lines.length, 5_000);
   assert.equal(lines[1], "  - T1");
@@ -62,7 +62,7 @@ test("copy as text of a very deep branch: no recursion, the indent stops at dept
 test("templates and auto layout leave the map to itself", () => {
   const view = applyMindLayout(board());
   assert.ok(view.some(isMindLine));
-  assert.ok(!templateDrafts(view).some((d) => isMindLine(d as WhiteboardItem)), "lines are not stored in templates");
+  assert.ok(!templateDrafts(view).some((d) => isMindLine(d)), "lines are not stored in templates");
   assert.equal(autoLayoutItems(view, null, "TB"), null, "topics are placed by their map");
 });
 
@@ -83,7 +83,7 @@ test("copy as text: a chain thousands of levels deep, no recursion, indent cappe
 test("only shapes are topics: other items with mind fields stay ordinary", () => {
   const fields = { mindMap: "r", mindParent: "r" } as const;
   for (const type of ["connector", "frame", "sticky", "text"] as const) {
-    const item = { id: "x", type, x: 0, y: 0, w: 10, h: 10, z: 1, ...fields } as WhiteboardItem;
+    const item = { id: "x", type, x: 0, y: 0, w: 10, h: 10, z: 1, ...fields };
     assert.equal(isMindTopic(item), false, type);
     assert.equal(isMindRoot({ ...item, mindMap: "x" }), false, type);
     const trees = mindTrees([...board(), item]);
@@ -104,9 +104,9 @@ test("templates: a saved map comes back as one map with its tree under new ids",
   // A selection of one branch takes the branch along.
   assert.deepEqual(mindWithBranches([view.find((i) => i.id === "b")!], board()).map((i) => i.id), ["b", "c"]);
   const stored = cleanTemplateItems(JSON.parse(JSON.stringify(templateDrafts(source))));
-  assert.ok(stored.every((d) => !isMindLine(d as WhiteboardItem)));
+  assert.ok(stored.every((d) => !isMindLine(d)));
   let n = 0;
-  const placed = placeDrafts(stored as never, { newId: () => `n${++n}`, dx: 1000, dy: 50 });
+  const placed = placeDrafts(stored, { newId: () => `n${++n}`, dx: 1000, dy: 50 });
   assert.equal(placed.length, 5);
   const trees = mindTrees(placed);
   assert.equal(trees.size, 1, "one map, not five");
@@ -122,7 +122,7 @@ test("templates: a saved map comes back as one map with its tree under new ids",
   assert.equal(placed.find((p) => p.text === "Beta")!.mindFolded, true);
   assert.equal(placed.find((p) => p.text === "Root")!.mindLayout, "both");
   // Inserted twice: two separate maps.
-  const again = placeDrafts(stored as never, { newId: () => `m${++n}` });
+  const again = placeDrafts(stored, { newId: () => `m${++n}` });
   assert.equal(mindTrees([...placed, ...again]).size, 2);
 });
 
@@ -132,7 +132,7 @@ test("a map saved as a template comes back as one map with new ids", () => {
   assert.ok(!view.some((i) => i.id === "c"));
   const saved = cleanTemplateItems(templateDrafts([...view, board().find((i) => i.id === "c")!]));
   let n = 0;
-  const placed = placeDrafts(saved as BoardDraft[], { newId: () => `n${++n}`, dx: 500, dy: 500 });
+  const placed = placeDrafts(saved, { newId: () => `n${++n}`, dx: 500, dy: 500 });
   const trees = [...mindTrees(placed).values()];
   assert.equal(trees.length, 1, "one map");
   const tree = trees[0];
@@ -145,6 +145,6 @@ test("a map saved as a template comes back as one map with new ids", () => {
   assert.equal(byText.get("Beta")!.mindSide, "left");
   assert.equal(byText.get("Root")!.mindLayout, "both");
   // Inserted twice: two maps of their own.
-  const again = placeDrafts(saved as BoardDraft[], { newId: () => `m${++n}` });
+  const again = placeDrafts(saved, { newId: () => `m${++n}` });
   assert.equal(mindTrees([...placed, ...again]).size, 2);
 });

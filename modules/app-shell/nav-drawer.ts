@@ -18,13 +18,13 @@ export function navDrawerShown() {
 export function showNavDrawer(open: boolean) {
   if (open === shown) return false;
   shown = open;
-  for (const listener of [...listeners]) listener();
+  for (const listener of listeners) listener();
   return true;
 }
 
 export function subscribeNavDrawer(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
 const serverShown = () => false;

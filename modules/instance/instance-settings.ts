@@ -250,7 +250,7 @@ export async function saveInstanceSettings(input: Parameters<typeof instanceSett
   // Nextcloud servers strictly: HTTPS, no credentials, no internal
   // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (modules/nextcloud/nextcloud.ts).
   if (fields && "nextcloudServers" in fields)
-    fields = { ...fields, nextcloudServers: (await import("@/modules/nextcloud/nextcloud")).checkedNextcloudServers(fields.nextcloudServers) };
+    fields = { ...fields, nextcloudServers: (await import("@/modules/nextcloud/nextcloud-servers")).checkedNextcloudServers(fields.nextcloudServers) };
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (fields && key in fields) hiddenModulesSchema.parse(fields[key]);
   // Fields a form does not send keep their stored value.

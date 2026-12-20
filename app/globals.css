@@ -1557,7 +1557,7 @@ a.icon-button {
 .space-toggle[data-navigable] .space-icon {
   display: none;
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .space-toggle:not(:hover, :focus-visible) .space-caret {
     opacity: 0;
   }
@@ -2421,13 +2421,14 @@ a.icon-button {
 }
 /* Keep the page heading and its loading placeholder on the same rhythm.
    The largest selectable page icon is 64px. */
-:is(.document-header, .sk-heading) {
+:is(.document-header, .sk-heading, .sk-head) {
   --heading-icon-size: 64px;
   --heading-icon-gap: 12px;
   --heading-action-height: 32px;
   --heading-action-inset: 8px;
   --heading-action-gap: 2px;
 }
+.sk-head,
 .document-header {
   display: grid;
 }
@@ -2540,7 +2541,7 @@ a.icon-button {
     row-gap: 12px;
   }
   /* Keep the extended hit area clear of the title below it. */
-  :is(.document-header, .sk-heading) {
+  :is(.document-header, .sk-heading, .sk-head) {
     --heading-action-gap: 6px;
   }
 }
@@ -4256,7 +4257,7 @@ tr:hover .row-open,
 }
 /* Keep one invitation to calculate. Reveal the others together anywhere
    in the footer. Saved summaries and touch targets are always visible. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .configurable-table tfoot:not(:hover, :focus-within) .column-calculations td:has(.column-calculation) ~ td .column-calculation:not(:has(strong)) {
     opacity: 0;
   }
@@ -8880,7 +8881,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     --page-title-size: clamp(20px, 6.2vw, 26px) !important;
     margin-bottom: 16px;
   }
-  :is(.document-header, .sk-heading) {
+  :is(.document-header, .sk-heading, .sk-head) {
     --heading-icon-gap: 4px;
   }
   .document-editor h2 {
@@ -11270,10 +11271,6 @@ tr.order-drop-after > td {
 }
 .group-view-toolbar > span {
   margin-right: auto;
-}
-/* A table's counts are in its footer (#1347): the buttons stay at the right. */
-.group-view-toolbar {
-  justify-content: flex-end;
 }
 .data-table .database-group-row th {
   padding: 0;
@@ -32845,17 +32842,6 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .sk-properties {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.sk-setting-group {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-}
-.sk-setting .sk-line-text {
-  flex: 1;
-}
-.sk-setting > .sk {
-  flex: none;
-  border-radius: var(--radius-control);
-}
 @media (max-width: 767.98px) {
   .sk-board {
     grid-template-columns: repeat(4, 72vw);
@@ -35822,7 +35808,7 @@ td > span > .required-missing:only-child {
   font-weight: 500;
 }
 /* The header's "…" shows on hover or focus (always where there is no hover). */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .board-column > header .column-menu {
     opacity: 0;
     transition: opacity 0.12s ease;
@@ -35888,7 +35874,7 @@ td > span > .required-missing:only-child {
 /* Pencil and "…" in the title row on hover or focus (a mouse); the drag
    handle moves to the bottom right, where the "open" mark was. Fingers keep
    the handle at the top and the record's long-press menu. */
-@media (hover: hover) and (min-width: 601px) {
+@media (hover: hover) and (min-width: 601px) and (not (any-pointer: coarse)) {
   .record-card-wrap > .card-actions {
     position: absolute;
     top: 6px;
@@ -36270,7 +36256,7 @@ td > span > .required-missing:only-child {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .calendar-grid:not(.compact) .calendar-chip .calendar-edit,
   .calendar-all-day .calendar-chip .calendar-edit {
     position: absolute;
@@ -36422,7 +36408,7 @@ td > span > .required-missing:only-child {
   height: 26px;
   padding: 5px;
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .gallery-group-header > .icon-button {
     opacity: 0;
   }
@@ -36518,7 +36504,7 @@ td > span > .required-missing:only-child {
   border-radius: 6px;
   background: var(--bg);
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .record-list-item > button.list-rename {
     opacity: 0;
   }

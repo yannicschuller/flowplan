@@ -21,7 +21,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import type { Identity, Filter, View } from "@/modules/shared/types";
 import { documentChanged } from "@/modules/document-model/document-live";
-import { personalFilters } from "./personal-filters-server";
+import { personalFilters } from "./personal-filters-read";
 import type { ThisRecord } from "@/modules/database-model/this-record";
 // The host is a page document or, with `rowId`, a record document.
 async function hostDocument(

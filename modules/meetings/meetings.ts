@@ -1100,8 +1100,8 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
     // "Automatically after processing" (#1317): suggestions prepared for
     // the person who recorded – nothing is written.
     if (settings.results.mode === "auto" && !result.note) {
-      const { prepareResults } = await import("@/modules/ai/results");
-      await prepareResults(actor, row.workspace_id, { kind: "meeting", meetingId: row.id }).catch((error) => console.warn("Results of a meeting skipped", (error as Error)?.message || error));
+      const { prepareWithMeetings } = await import("@/modules/ai/results-proposal");
+      await prepareWithMeetings({ meetingSettings, meetingResultsSource }, actor, row.workspace_id, { kind: "meeting", meetingId: row.id }).catch((error) => console.warn("Results of a meeting skipped", error instanceof Error ? error.message : error));
     }
   } catch (error) {
     const { message, detail } = failure(error, "Die Zusammenfassung ist fehlgeschlagen.");

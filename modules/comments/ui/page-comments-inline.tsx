@@ -15,7 +15,7 @@
 // open comments the section shows nothing; "Kommentar hinzufügen" in the
 // page's header (modules/documents/ui/page-chrome.tsx, `compose`) opens the composer
 // with the cursor in it.
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useId, useRef, useState } from "react";
 import { CaretRight, ChatCircle, SlidersHorizontal } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -77,6 +77,10 @@ export function PageCommentsInline({
   const [all, setAll] = useState(false);
   // The composer opened right away (a number, so each use focuses it anew).
   const [writing, setWriting] = useState(0);
+  const composer = useRef<HTMLDivElement>(null);
+  useLayoutSync(() => {
+    if (writing) composer.current?.querySelector<HTMLElement>("textarea, [contenteditable='true']")?.focus();
+  }, [writing]);
   // A reveal opens the section (also one from the start, `revealed`) …
   const [seen, setSeen] = useState(revealed ? -1 : reveal);
   if (reveal !== seen) {
@@ -141,7 +145,7 @@ export function PageCommentsInline({
           </button>
         )}
       </h3>
-      <div id={bodyId} className="page-comments-inline-body mt-2.5" hidden={!expanded}>
+      <div id={bodyId} className="mt-2.5" hidden={!expanded}>
         {/* Loaded only while open: "all" asks for the text comments. */}
         {expanded && (
           <>
@@ -170,9 +174,8 @@ export function PageCommentsInline({
                 </PageComment>
               ))
             )}
-            <div className="page-comment-compose">
+            <div ref={composer} className="mt-1 min-w-0">
               <PageCommentField
-                key={writing}
                 pageId={pageId}
                 act={act}
                 author={{ id: userId, name: userName }}

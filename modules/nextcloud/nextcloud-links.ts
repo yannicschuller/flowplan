@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Nextcloud share links (#1274, #1095): which addresses are public share
 // links of a Nextcloud server the administrators listed (Settings →
 // Instance → Extensions & domains, instance setting nextcloudServers), and
@@ -46,11 +47,13 @@ export function nextcloudServerOf(raw: string): string | null {
 
 // The listed servers, normalised, without repeats; entries that are not
 // servers are dropped (read leniently: a stored list never voids the rest).
-export function nextcloudServersOf(value: unknown): string[] {
+const serverText = z.string();
+export function nextcloudServersOf(value: Parameters<typeof serverText.safeParse>[0]): string[] {
   if (!Array.isArray(value)) return [];
   const out: string[] = [];
   for (const entry of value) {
-    const server = typeof entry === "string" ? nextcloudServerOf(entry) : null;
+    const text = serverText.safeParse(entry);
+    const server = text.success ? nextcloudServerOf(text.data) : null;
     if (server && !out.includes(server)) out.push(server);
     if (out.length >= MAX_NEXTCLOUD_SERVERS) break;
   }

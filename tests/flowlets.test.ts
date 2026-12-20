@@ -3,12 +3,14 @@
 // limits, grants (never delete), the reader's rights, approvals per version
 // and their re-approval, the network allow-list and who may upload. The
 // block extensions of protocol v1 keep working (tests/plugins.test.ts too).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
+import type { RecordsInput } from "../modules/flowlets/flowlets";
 import type { Field, Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-flowlets-"));
@@ -30,7 +32,7 @@ const { publicPluginIds } = await import("../modules/document-model/public-plugi
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 async function fails<T>(fn: () => T, status: number, message?: RegExp) {
   await assert.rejects(
@@ -47,7 +49,8 @@ const owner = await person("fl-owner"),
 const wid = await createWorkspace(owner.id, "Flowlets");
 for (const [who, role] of [[editor, "editor"], [creator, "editor"], [viewer, "viewer"]] as const) await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, role);
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (title: string, kind = "document") => ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })) as { id: string }).id;
+const created = z.object({ id: z.string() });
+const create = async (title: string, kind = "document") => created.parse(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id;
 const doc = await create("Seite mit Flowlet");
 const db = await create("Aufgaben", "database");
 const fields: Field[] = [
@@ -60,9 +63,9 @@ const fields: Field[] = [
   const d = await database(db);
   await command(owner, { action: "database.update", pageId: db, version: d.version, fields, views: d.views });
 }
-const rowA = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Open task", done: false, salary: "secret" } })) as { id: string }).id;
-const rowB = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Done task", done: true } })) as { id: string }).id;
-const rowPrivate = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Owner only", done: false } })) as { id: string }).id;
+const rowA = created.parse(await command(owner, { action: "row.create", pageId: db, cells: { title: "Open task", done: false, salary: "secret" } })).id;
+const rowB = created.parse(await command(owner, { action: "row.create", pageId: db, cells: { title: "Done task", done: true } })).id;
+const rowPrivate = created.parse(await command(owner, { action: "row.create", pageId: db, cells: { title: "Owner only", done: false } })).id;
 await command(owner, { action: "row.access", pageId: db, rowId: rowPrivate, access: "private", grants: [] });
 
 // ---- ZIPs ----
@@ -70,7 +73,7 @@ const exampleDir = "examples/flowlet-tasks";
 const exampleFiles = () => new Map(readdirSync(exampleDir).map((name) => [name, readFileSync(join(exampleDir, name))]));
 const exampleManifest = JSON.parse(readFileSync(join(exampleDir, "flowplan-plugin.json"), "utf8"));
 const zipOf = async (files: Map<string, Buffer>) => await writeZip(files);
-const withManifest = (patch: Record<string, unknown>) => {
+const withManifest = (patch: z.core.$loose["in"]) => {
   const files = exampleFiles();
   files.set("flowplan-plugin.json", Buffer.from(JSON.stringify({ ...exampleManifest, ...patch })));
   return files;
@@ -123,7 +126,7 @@ test("manifest v2: the example is valid, broken ones are refused", () => {
   const manifest = manifestLib.flowletManifestSchema.parse(exampleManifest);
   assert.deepEqual(manifest.grants, ["records.create", "records.read", "records.subscribe", "records.update"]);
   assert.deepEqual(manifestLib.blockSources(manifest, "tasks"), ["tasks"]);
-  const bad = (patch: Record<string, unknown>) => assert.equal(manifestLib.flowletManifestSchema.safeParse({ ...exampleManifest, ...patch }).success, false, JSON.stringify(patch));
+  const bad = (patch: z.core.$loose["in"]) => assert.equal(manifestLib.flowletManifestSchema.safeParse({ ...exampleManifest, ...patch }).success, false, JSON.stringify(patch));
   bad({ grants: ["records.delete"] });
   bad({ grants: ["network:http://insecure.example.org"] });
   bad({ grants: ["network:https://*.example.org"] });
@@ -161,12 +164,12 @@ test("bundles: zip-slip, odd names, types and limits are refused", async () => {
     await fails(() => readBundle(rawZip([...base, [name, Buffer.from("x")]])), 400, /Dateityp/);
   await fails(() => readBundle(rawZip([...base, ["big.js", Buffer.alloc(BUNDLE_LIMITS.fileBytes + 1)]])), 413);
   await fails(() => readBundle(Buffer.alloc(BUNDLE_LIMITS.zipBytes + 1)), 413);
-  await fails(() => readBundle(rawZip([...base, ...Array.from({ length: BUNDLE_LIMITS.files }, (_, i) => [`f${i}.txt`, Buffer.from("x")] as [string, Buffer])])), 400);
+  await fails(() => readBundle(rawZip([...base, ...Array.from({ length: BUNDLE_LIMITS.files }, (_, i) => [`f${i}.txt`, Buffer.from("x")] satisfies [string, Buffer])])), 400);
   await fails(() => readBundle(rawZip([["index.html", Buffer.from("x")]])), 400, /flowplan-plugin\.json/);
   await fails(() => readBundle(rawZip([["flowplan-plugin.json", Buffer.from(JSON.stringify({ ...exampleManifest, manifestVersion: undefined }))], ["index.html", Buffer.from("x")]])), 400, /manifestVersion/);
   await fails(() => readBundle(rawZip([["flowplan-plugin.json", manifest]])), 400, /Einstiegsseite/);
   // Twelve files of 1 MB each: more than 10 MB unpacked.
-  const many = Array.from({ length: 11 }, (_, i) => [`part${i}.js`, Buffer.alloc(1024 * 1024 - 1, 97)] as [string, Buffer]);
+  const many = Array.from({ length: 11 }, (_, i) => [`part${i}.js`, Buffer.alloc(1024 * 1024 - 1, 97)] satisfies [string, Buffer]);
   await fails(() => readBundle(rawZip([...base, ...many])), 413);
 });
 
@@ -183,7 +186,7 @@ test("who may upload: owners and groups with “Flowlets erstellen”, never vie
   await command(owner, { action: "group.rights", groupId: group, rights: ["flowlets.create"] });
   assert.equal(await flowlets.canCreateFlowlets(creator, wid), true);
   assert.equal(await flowlets.canCreateFlowlets(viewer, wid), false, "a viewer never uploads, whatever the group");
-  assert.equal(await flowlets.canCreateFlowlets({ ...creator, apiScope: "read" } as Identity, wid), false);
+  assert.equal(await flowlets.canCreateFlowlets({ ...creator, apiScope: "read" }, wid), false);
   const made = await upload(creator, withManifest({ name: "Creator's" }));
   assert.equal(made.created, true);
   // The creator manages their own, not the owner's.
@@ -200,8 +203,13 @@ test("who may upload: owners and groups with “Flowlets erstellen”, never vie
 const uploaded = await upload(owner, exampleFiles());
 const pluginId = uploaded.id;
 const binding = { database: db, properties: { title: "title", done: "done", due: "due" } };
-const records = (who: Identity, op: string, extra: Record<string, unknown> = {}) =>
-  flowlets.flowletRecords(who, { pluginId, pageId: doc, source: "tasks", binding, op, ...extra }) as Promise<any>;
+const records = (who: Identity, op: string, extra: Pick<RecordsInput, "values" | "query" | "recordId"> = {}) =>
+  flowlets.flowletRecords(who, { pluginId, pageId: doc, source: "tasks", binding, op, ...extra });
+const queryRecords = async (who: Identity, extra: Parameters<typeof records>[2] = {}) => {
+  const result = await records(who, "query", extra);
+  assert.ok("records" in result);
+  return result;
+};
 
 test("the served files: an opaque origin, nothing from elsewhere, framed by the app only", async () => {
   const response = await get(`/ext/${pluginId}/${uploaded.hash}/index.html`);
@@ -273,12 +281,13 @@ test("approval: nothing runs before it, it is stored per version, wider grants a
   const view = (await plugins.pluginsForPage(editor, doc)).plugins.find((p) => p.id === pluginId)!;
   assert.equal(view.kind, "bundle");
   assert.equal(view.blocks[0].entry, `/ext/${pluginId}/${uploaded.hash}/index.html`);
-  assert.equal((view as { consent: { approved: unknown } }).consent.approved, null);
-  await fails(() => records(editor, "query"), 403, /Freigabe/);
+  assert.ok("consent" in view);
+  assert.equal(view.consent.approved, null);
+  await fails(() => queryRecords(editor), 403, /Freigabe/);
   // Viewers cannot approve; editors of the page can.
   await fails(() => command(viewer, { action: "flowlet.approve", pluginId, hash: uploaded.hash, pageId: doc }), 403);
   await command(editor, { action: "flowlet.approve", pluginId, hash: uploaded.hash, pageId: doc });
-  assert.equal((await records(editor, "query")).records.length > 0, true);
+  assert.equal((await queryRecords(editor)).records.length > 0, true);
   // A new version asking for the same: approved by the earlier approval.
   const same = await upload(owner, withManifest({ version: "1.0.1" }), pluginId);
   await command(owner, { action: "flowlet.activate", pluginId, hash: same.hash });
@@ -291,10 +300,10 @@ test("approval: nothing runs before it, it is stored per version, wider grants a
   const state = await flowlets.consentState(pluginId, wider.hash, manifestLib.flowletManifestSchema.parse(widerManifest));
   assert.equal(state.approved, null);
   assert.deepEqual(state.wider, ["page.read"]);
-  await fails(() => records(editor, "query"), 403, /Freigabe/);
+  await fails(() => queryRecords(editor), 403, /Freigabe/);
   await fails(() => command(editor, { action: "flowlet.approve", pluginId, hash: uploaded.hash, pageId: doc }), 409, /nicht mehr aktiv/);
   await command(editor, { action: "flowlet.approve", pluginId, hash: wider.hash, pageId: doc });
-  assert.ok((await records(editor, "query")).records.length > 0);
+  assert.ok((await queryRecords(editor)).records.length > 0);
   // The optional grant only when chosen.
   const selfManifest = { ...widerManifest, version: "1.2.0", grants: [...widerManifest.grants, "user.self"] };
   const self = await upload(owner, withManifest(selfManifest), pluginId);
@@ -312,26 +321,27 @@ test("approval: nothing runs before it, it is stored per version, wider grants a
 test("records: the reader's rights – hidden records and properties never leave", async () => {
   const mapped = { ...binding, properties: { ...binding.properties, title: "salary" } };
   // The owner sees everything; the editor neither the private record nor the salary.
-  const mine = await records(owner, "query");
+  const mine = await queryRecords(owner);
   assert.deepEqual(mine.records.map((r: { id: string }) => r.id).sort(), [rowA, rowB, rowPrivate].sort());
-  const theirs = await records(editor, "query");
+  const theirs = await queryRecords(editor);
   assert.deepEqual(theirs.records.map((r: { id: string }) => r.id).sort(), [rowA, rowB].sort());
   assert.ok(!JSON.stringify(theirs).includes("secret"));
   assert.ok(!JSON.stringify(theirs).includes("Owner only"));
   // A binding to a property the reader cannot see: left out, as if unmapped.
   const hidden = await flowlets.flowletRecords(editor, { pluginId, pageId: doc, source: "tasks", binding: mapped, op: "query" });
   assert.ok(!JSON.stringify(hidden).includes("secret"));
-  assert.ok((hidden as { records: { values: Record<string, unknown> }[] }).records.every((r) => !("title" in r.values)));
+  assert.ok("records" in hidden);
+  assert.ok(hidden.records.every((r) => !("title" in r.values)));
   // …and cannot be filtered or sorted by.
   await fails(() => flowlets.flowletRecords(editor, { pluginId, pageId: doc, source: "tasks", binding: mapped, op: "query", query: { filter: { rules: [{ property: "title", op: "eq", value: "secret" }] } } }), 400);
   await fails(() => flowlets.flowletRecords(editor, { pluginId, pageId: doc, source: "tasks", binding: mapped, op: "query", query: { sort: [{ property: "title" }] } }), 400);
   // The private record cannot be changed either (nor its existence told).
   await fails(() => records(editor, "update", { recordId: rowPrivate, values: { done: true } }), 404);
   // Filters and paging on what the reader sees.
-  const open = await records(editor, "query", { query: { filter: { rules: [{ property: "done", op: "unchecked" }] } } });
+  const open = await queryRecords(editor, { query: { filter: { rules: [{ property: "done", op: "unchecked" }] } } });
   assert.deepEqual(open.records.map((r: { id: string }) => r.id), [rowA]);
   assert.deepEqual(open.records[0].values, { title: "Open task", done: false, due: null });
-  const paged = await records(owner, "query", { query: { limit: 1, sort: [{ property: "title", direction: "asc" }] } });
+  const paged = await queryRecords(owner, { query: { limit: 1, sort: [{ property: "title", direction: "asc" }] } });
   assert.equal(paged.records.length, 1);
   assert.equal(paged.cursor, "1");
   assert.equal(paged.total, 3);
@@ -339,17 +349,19 @@ test("records: the reader's rights – hidden records and properties never leave
   const otherOwner = await person("fl-other");
   const otherWid = await createWorkspace(otherOwner.id, "Other");
   const otherSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", otherWid))!.id;
-  const otherDb = ((await command(otherOwner, { action: "page.create", workspaceId: otherWid, spaceId: otherSpace, title: "Fremd", kind: "database" })) as { id: string }).id;
+  const otherDb = created.parse(await command(otherOwner, { action: "page.create", workspaceId: otherWid, spaceId: otherSpace, title: "Fremd", kind: "database" })).id;
   await fails(() => flowlets.flowletRecords(owner, { pluginId, pageId: doc, source: "tasks", binding: { ...binding, database: otherDb }, op: "query" }), 403);
   const stranger = await person("fl-stranger");
-  await fails(() => records(stranger, "query"), 403);
+  await fails(() => queryRecords(stranger), 403);
 });
 
 test("records: no write without its grant, never delete, viewers read only", async () => {
   // Reads and writes with the approved grants of the example.
   const changed = await records(editor, "update", { recordId: rowA, values: { done: true } });
+  assert.ok("record" in changed && changed.record);
   assert.equal(changed.record.values.done, true);
   const made = await records(editor, "create", { values: { title: "From the Flowlet", done: false } });
+  assert.ok("record" in made && made.record);
   assert.equal(made.record.values.title, "From the Flowlet");
   // Never delete – not even a way to ask.
   await fails(() => records(owner, "delete", { recordId: rowA }), 400, /löschen können sie nicht/);
@@ -363,13 +375,13 @@ test("records: no write without its grant, never delete, viewers read only", asy
   const readOnly = { ...exampleManifest, version: "2.0.0", grants: ["records.read"] };
   const ro = await upload(owner, withManifest(readOnly), pluginId);
   await command(owner, { action: "flowlet.activate", pluginId, hash: ro.hash });
-  assert.ok((await records(editor, "query")).records.length);
+  assert.ok((await queryRecords(editor)).records.length);
   await fails(() => records(editor, "update", { recordId: rowA, values: { done: false } }), 403, /records\.update/);
   await fails(() => records(editor, "create", { values: { title: "Nope" } }), 403, /records\.create/);
   // The frame side refuses the same before asking (modules/flowlets/flowlet-protocol.ts).
   const nonce = v1.createNonce();
   const frame = { readOnly: false, grants: ["records.read"], bound: ["tasks"] };
-  const message = (m: Record<string, unknown>) => protocol.parseFlowletMessage({ protocol: "flowplan-plugin/2", nonce, id: "1", ...m }, nonce)!;
+  const message = (m: z.core.$loose["in"]) => protocol.parseFlowletMessage({ protocol: "flowplan-plugin/2", nonce, id: "1", ...m }, nonce)!;
   assert.equal(protocol.flowletPermissionError(message({ type: "records.update", source: "tasks", recordId: rowA, values: { done: true } }), frame), "permission:records.update");
   assert.equal(protocol.flowletPermissionError(message({ type: "records.create", source: "tasks", values: {} }), frame), "permission:records.create");
   assert.equal(protocol.flowletPermissionError(message({ type: "records.subscribe", source: "tasks" }), frame), "permission:records.subscribe");
@@ -406,7 +418,7 @@ test("state patches stay inside the block's 64 KB and never touch prototypes", (
   assert.deepEqual(protocol.applyStatePatch({ list: [1, 2] }, [{ op: "delete", path: ["list", 0] }]), { list: [2] });
   assert.deepEqual(protocol.applyStatePatch(null, [{ op: "merge", path: ["x"], value: { y: 1 } }]), { x: { y: 1 } });
   assert.equal(protocol.applyStatePatch({}, [{ op: "set", path: ["__proto__", "polluted"], value: true }]), null);
-  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  assert.equal("polluted" in {}, false);
   assert.equal(protocol.applyStatePatch({ list: [] }, [{ op: "set", path: ["list", "x"], value: 1 }]), null);
   assert.equal(protocol.applyStatePatch({}, [{ op: "set", path: ["big"], value: "x".repeat(70 * 1024) }]), null);
   assert.equal(protocol.openableUrl("javascript:alert(1)"), null);

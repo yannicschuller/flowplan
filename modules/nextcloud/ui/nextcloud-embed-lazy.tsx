@@ -4,14 +4,14 @@
 // (modules/nextcloud/ui/nextcloud-embed.tsx, with the PDF and Office viewers it
 // reaches) loads only once a Nextcloud embed is on the page, so documents
 // without one do not carry it in their bundle (scripts/quality-check.mjs).
+import { z } from "zod";
 import { Suspense, lazy } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import type { Locale } from "@/modules/i18n/i18n";
 
-// Where a card is: the page (and record) in the app, or the link on a
-// published page – the server checks that the embed is on it.
-export type NextcloudContext = { pageId?: string; rowId?: string; shareToken?: string };
+import type { NextcloudContext } from "../nextcloud-consent";
+export type { NextcloudContext } from "../nextcloud-consent";
 
 const NextcloudEmbed = lazy(() => loadView(() => import("./nextcloud-embed")));
 
@@ -19,7 +19,7 @@ const NextcloudEmbed = lazy(() => loadView(() => import("./nextcloud-embed")));
 // record). Until the card has loaded, the share link stands in its place.
 export function nextcloudEmbedView(context: NextcloudContext) {
   return function NextcloudEmbedView({ node, selected }: NodeViewProps) {
-    const { src, title, width } = node.attrs as { src: string; title: string; width: number };
+    const { src, title, width } = z.object({ src: z.string(), title: z.string().nullish(), width: z.number().nullish() }).parse(node.attrs);
     return (
       <NodeViewWrapper className={`consent-embed nextcloud-embed${selected ? " is-selected" : ""}`} data-nextcloud-embed={src} data-width={width && width !== 100 ? width : undefined} contentEditable={false}>
         <Suspense
@@ -31,7 +31,7 @@ export function nextcloudEmbedView(context: NextcloudContext) {
             </div>
           }
         >
-          <NextcloudEmbed src={src} title={title} context={context} />
+          <NextcloudEmbed src={src} title={title ?? undefined} context={context} />
         </Suspense>
       </NodeViewWrapper>
     );
@@ -49,7 +49,7 @@ export function mountNextcloudEmbeds(root: ParentNode, locale: Locale, context: 
     .then((mod) => {
       if (!done) unmount = mod.mountNextcloudEmbeds(root, locale, context, published);
     })
-    .catch(() => {});
+    .catch((error) => { if (!done) console.error("Nextcloud embed failed to load", error); });
   return () => {
     done = true;
     unmount?.();

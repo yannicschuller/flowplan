@@ -7,7 +7,7 @@
 // registered as font sizes here. tests/cn.test.ts fails when this list and
 // globals.css disagree, and, once modules/ui/ui/tailwind.css exists (U0b),
 // when its `@theme` declares another `--text-*`.
-export const TEXT_SIZES = ["2xs", "xs", "xs-plus", "sm", "sm-plus", "md", "md-plus", "base", "lg",
+export const TEXT_SIZES = ["2xs", "xs", "xs-plus", "sm", "sm-plus", "md", "md-plus", "base", "lg", "xl",
   "fixed-2xs", "fixed-xs", "fixed-xs-plus", "fixed-sm", "fixed-sm-plus", "fixed-md", "fixed-base", "fixed-lg",
   "menu-row", "field", "sidebar", "section-title", "login-title", "settings-title", "settings-title-compact", "page-title", "page-title-compact", "heading-1", "heading-2",
   "display-22", "display-24", "display-26", "display-28", "display-30", "display-32", "display-34", "display-36", "display-40", "display-42", "display-46",

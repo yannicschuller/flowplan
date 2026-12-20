@@ -1,3 +1,4 @@
+import { isCellText } from "@/modules/database-model/empty-value";
 // What a mind map's item is, and how deep its text indents
 // (docs/specs/mind-maps.md). Kept apart from modules/whiteboards/whiteboard-mindmap.ts so
 // that code which only needs to recognise topics (auto layout, which the
@@ -13,7 +14,7 @@ export const MIND_LAYOUTS: readonly MindLayout[] = ["both", "right", "down"];
 // Only shapes are topics: a connector, frame or note carrying mind fields
 // (an import, an old client) is an ordinary item.
 export const isMindTopic = (item: Pick<WhiteboardItem, "type" | "mindMap"> | undefined): boolean =>
-  !!item && item.type === "shape" && typeof item.mindMap === "string" && item.mindMap.length > 0;
+  !!item && item.type === "shape" && isCellText(item.mindMap) && item.mindMap.length > 0;
 export const isMindRoot = (item: Pick<WhiteboardItem, "id" | "type" | "mindMap"> | undefined): boolean =>
   !!item && isMindTopic(item) && item.mindMap === item.id;
 export const isMindLine = (item: Pick<WhiteboardItem, "mindLine" | "id"> | undefined): boolean =>

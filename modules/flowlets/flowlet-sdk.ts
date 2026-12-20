@@ -12,7 +12,7 @@
 // The design tokens the page hands over (CSS variables of the app's :root,
 // read where the frame sits, so dark mode, contrast and a workspace's own
 // accent arrive too), as --fp-<name> inside the frame.
-export const FLOWLET_TOKENS: Record<string, string> = {
+export const FLOWLET_TOKENS = {
   bg: "--bg",
   surface: "--surface",
   hover: "--hover",

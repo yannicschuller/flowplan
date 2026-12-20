@@ -4,6 +4,8 @@
 // rights (a runner who may not edit the other database is still refused).
 // Relation values given as a list render their placeholders, in live and
 // dry runs alike.
+import { z } from "zod";
+import type { JsonMembers } from "../modules/shared/json-value";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -30,13 +32,15 @@ const wid = await createWorkspace(owner.id, "Relations"),
   boot = await bootstrap(owner, wid);
 const space = boot.spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const response = z.looseObject({ id: z.string().optional(), ok: z.boolean().optional(), runId: z.string().optional() });
+const act = async (body: JsonMembers, who = owner) => response.parse(await command(who, body));
 const get = async (path: string, who = owner) => {
   const url = new URL(`http://x/api/${path}`);
-  return (await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url))) as any;
+  const result = await withReadMemo(async () => await workflowGet(who, url.pathname.slice(5).split("/"), url));
+  return z.object({ status: z.string(), timeline: z.array(z.object({ nodeId: z.string(), output: z.unknown() })) }).parse(result);
 };
 const makeDatabase = async (title: string, fields: Field[]) => {
-  const pid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id as string;
+  const pid = z.string().parse((await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id);
   await act({ action: "database.update", pageId: pid, version: (await database(pid)).version, fields, views: (await database(pid)).views });
   return pid;
 };
@@ -52,18 +56,18 @@ const projects = await makeDatabase("Projects", [
 }
 const inverse = (await database(clients)).fields.find((f) => f.type === "relation")!.id;
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
-const client = async (name: string) => (await act({ action: "row.create", pageId: clients, cells: { name } })).id as string;
+const client = async (name: string) => z.string().parse((await act({ action: "row.create", pageId: clients, cells: { name } })).id);
 const projectNamed = async (title: string) => await one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? AND cells LIKE ?", projects, `%"${title}"%`);
 
 let seq = 0;
 const nid = () => `n_r${String(++seq).padStart(5, "0")}`;
-const node = (type: string, config: Record<string, unknown>) => ({ id: nid(), type, typeVersion: 1, label: `${type.split(".").pop()} ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
+const node = (type: string, config: JsonMembers) => ({ id: nid(), type, typeVersion: 1, label: `${type.split(".").pop()} ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
 const chain = (...nodes: ReturnType<typeof node>[]) => ({
   nodes,
   edges: nodes.slice(1).map((n, i) => ({ id: `e_${i + 1}`, from: { node: nodes[i].id, port: "out" }, to: { node: n.id, port: "in" } })),
 });
-async function workflow(title: string, graph: Record<string, unknown>, who = owner, activate = true) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id as string;
+async function workflow(title: string, graph: ReturnType<typeof chain>, who = owner, activate = true) {
+  const pageId = z.string().parse((await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title }, who)).id);
   await act({ action: "workflow.draft", pageId, graph }, who);
   if (activate) {
     const result = await act({ action: "workflow.activate", pageId }, who);
@@ -96,7 +100,7 @@ test("a live run updates a record's two-way relation; the old link goes, the new
   const pageId = await workflow("Relink", chain(trigger, update));
   const first = await client("First"),
     second = await client("Second");
-  const project = (await act({ action: "row.create", pageId: projects, cells: { title: "Shop", client: [first] } })).id as string;
+  const project = z.string().parse((await act({ action: "row.create", pageId: projects, cells: { title: "Shop", client: [first] } })).id);
   assert.deepEqual((await cells(first))[inverse], [project]);
   await act({ action: "workflow.run", pageId, inputs: { Record: project, Client: second } });
   await drainWorkflows();
@@ -137,7 +141,7 @@ test("a dry run renders placeholders inside a list of relation values, as the li
   assert.equal(dry.ok, true, JSON.stringify(dry));
   await drainWorkflows();
   const detail = await get(`workflow-runs/${dry.runId}`);
-  const out = detail.timeline.find((s: { nodeId: string }) => s.nodeId === create.id).output;
+  const out = z.object({ wouldCreate: z.object({ cells: z.unknown() }) }).parse(detail.timeline.find((s) => s.nodeId === create.id)?.output);
   assert.deepEqual(out.wouldCreate.cells, { title: "Onboarding", client: [sample] });
   assert.equal(await projectNamed("Onboarding"), undefined);
   // A test run writes what the dry run showed; the other side gets the link.

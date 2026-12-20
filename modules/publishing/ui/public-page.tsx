@@ -275,7 +275,7 @@ async function renderPublishedPage({
         tableFiles.set(file.id, { name: file.name, mime: file.mime });
     }
   }
-  const publicFileCell = (f: Field, value: unknown) => {
+  const publicFileCell = (f: Field, value: Row["cells"][string]) => {
     const files = fileUrls(value).flatMap((url) => {
       const fid = fileIdOf(url);
       const file = fid ? tableFiles.get(fid) : undefined;

@@ -1,3 +1,4 @@
+import { DEFAULT_RESULT_SETTINGS } from "../modules/ai/results-core"
 import assert from "node:assert/strict"
 import test, { type TestContext } from "node:test"
 import { Window } from "happy-dom"
@@ -27,6 +28,7 @@ async function mount(t: TestContext) {
   const { default: MeetingsSection } = await import("../modules/settings/ui/user/meetings")
 
   const settings = {
+    results: DEFAULT_RESULT_SETTINGS,
     instructions: "custom",
     prompt: "",
     glossary: "",

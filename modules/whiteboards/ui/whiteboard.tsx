@@ -1900,8 +1900,8 @@ export default function Whiteboard({
       for (const id of gone) {
         const target = byId.get(id) ?? folding.stored(id) ?? mind.stored(id);
         if (!target || target.locked) continue;
-        const was = itemsMap.get(id)?.toJSON();
-        if (was) removed.push({ ...was, id } as WhiteboardItem);
+        const was = itemNow(id);
+        if (was) removed.push(was);
         itemsMap.delete(id);
         // Connectors attached to removed items keep their last position.
         for (const c of stored)
@@ -4118,6 +4118,7 @@ export default function Whiteboard({
       const s = toScreen(box);
       return (
         <textarea
+          key={it.id}
           className={`wb-editor wb-editor-${it.type}${boardFontClass(it)}${mind.editorClass(it)}`}
           aria-label={t("Text bearbeiten", "Edit text")}
           ref={(el) => {

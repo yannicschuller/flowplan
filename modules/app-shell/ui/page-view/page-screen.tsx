@@ -19,13 +19,13 @@ import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
 import { PageCommentsInline } from "@/modules/comments/ui/page-comments-inline";
 import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 import { PageLoadingContent, pageLoadingLayoutClass } from "../page-skeleton";
-import { pageSkeletonVariant, rememberPageShape } from "../../page-skeleton";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { pageSkeletonVariant, rememberPageVariant } from "../../page-skeleton";
 import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
 import { relativeTime } from "@/modules/ui/ui/format";
 import { useSmallTextPages } from "@/modules/document-model/small-text-client";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "@/modules/documents/ui/page-chrome";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { EmptyPageStart } from "@/modules/documents/ui/empty-page-start";
 import { COMPACT_HEADER_CLASS } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
@@ -81,12 +81,28 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { openingKind, openingPage } = preload;
   const openedId = data?.page.id;
   const openedKind = data?.page.kind;
-  useLayoutSync(() => {
-    if (openedId && openedKind) rememberPageShape(openedId, pageSkeletonVariant(openedKind));
+  const rememberOpened = useCallback((node: HTMLElement | null) => {
+    if (node && openedId && openedKind) rememberPageVariant(openedId, pageSkeletonVariant(openedKind));
   }, [openedId, openedKind]);
   const { dropOnDatabase } = treeDrag;
   const { revealJournalDays, setRevealJournalDays } = treeUi;
   const { activePages, blockRoom, boardFull, canCreate, compactHead, editable, pageLibrary, recordFull, recordView, setRecordView, sourceOpen, titledPages, treeIndex } = view;
+  const convert = useLiveRef(emptyPageToDatabase);
+  const canConvert = !!emptyPageToDatabase;
+  const emptyPage = canCreate && data && !data.draft && !data.journalDay && !data.templateDraft &&
+    !data.page.locked && !recordFull && !boot.spaces.find((sp) => sp.id === data.page.space_id)?.encrypt_titles &&
+    !activePages.some((p) => p.parent_id === data.page.id) ? data.page : null;
+  const emptyStart = useMemo(() => emptyPage ? (
+    <EmptyPageStart
+      busy={converting}
+      onDatabase={canConvert ? (type, name) => {
+        const create = convert.current;
+        if (create) runWorkspaceAction(create(emptyPage, type, name));
+      } : undefined}
+      onTemplates={openTemplates}
+      onImport={() => setImportWizard(true)}
+    />
+  ) : undefined, [emptyPage, converting, canConvert, convert, openTemplates, setImportWizard]);
   // The panels below the page ("Verwandte Seiten", mentions, "Verlinkt
   // von") and its sub-pages: below the page, on a whiteboard in its title
   // card (#994).
@@ -161,6 +177,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
         data && (
           <div className={`page-layout ${comments && commentsShown && !recordFull && !commentsAbove ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
             <article
+              ref={rememberOpened}
               data-revalidating={revalidating ? "true" : undefined}
               className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), smallText: smallTextPages.has(data.page.id), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
             >
@@ -497,20 +514,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         : undefined
                   }
                   onSourceClose={closeSource}
-                  emptyStart={
-                    // A plain page of its own: no day of a journal, no draft, no
-                    // sub-pages the new database would leave behind.
-                    canCreate && !data.draft && !data.journalDay && !data.templateDraft && !data.page.locked && !recordFull &&
-                    !boot.spaces.find((sp) => sp.id === data.page.space_id)?.encrypt_titles &&
-                    !activePages.some((p) => p.parent_id === data.page.id) ? (
-                      <EmptyPageStart
-                        busy={converting}
-                        onDatabase={emptyPageToDatabase && ((type, name) => runWorkspaceAction(emptyPageToDatabase(data.page, type, name)))}
-                        onTemplates={openTemplates}
-                        onImport={() => setImportWizard(true)}
-                      />
-                    ) : undefined
-                  }
+                  emptyStart={emptyStart}
                   readOnlyHint={
                     reading
                       ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")

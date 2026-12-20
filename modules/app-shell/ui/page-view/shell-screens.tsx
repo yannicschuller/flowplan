@@ -1,13 +1,12 @@
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { shortcutHint } from "@/modules/ui/keymap";
-import { TagView, TrashView } from "../lazy-views";
 import { CollectionView } from "@/modules/search/ui/collection-view";
 import { Stack } from "@phosphor-icons/react";
 import { Inbox } from "@/modules/notifications/ui/inbox";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
-import { BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
+import { TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
 import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";

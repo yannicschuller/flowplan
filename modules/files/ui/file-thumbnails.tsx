@@ -26,6 +26,9 @@ export function FileThumbnails({
 }) {
   const { images, hidden, others, all } = splitCellFiles(files);
   const size = fileThumbSize(columnWidth);
+  const style: CSSProperties & { "--file-thumb": string; "--file-thumbs-width": string } = {
+    "--file-thumb": `${size}px`, "--file-thumbs-width": `${fileThumbsWidth(columnWidth)}px`,
+  };
   if (!images.length) return <span className="file-cell">{others.map(chip)}</span>;
   return (
     <span
@@ -33,7 +36,7 @@ export function FileThumbnails({
       {...{ [FILE_IMAGES_ATTRIBUTE]: JSON.stringify(all) }}
       // --file-thumbs-width: the room of the column, for a table that sizes
       // its columns by their content (the published one).
-      style={{ "--file-thumb": `${size}px`, "--file-thumbs-width": `${fileThumbsWidth(columnWidth)}px` } as CSSProperties}
+      style={style}
     >
       {images.map((file) => (
         <a

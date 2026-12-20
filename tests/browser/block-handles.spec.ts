@@ -120,7 +120,7 @@ test("on touch screens every block has a faint handle, at least 44 px to tap, wi
   expect(box.height).toBeGreaterThanOrEqual(44);
   // The faint handles take taps too: a tap opens the menu, the text keeps
   // no focus (no keyboard).
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).tap();
   await expect(page.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
   await expect(editor).not.toBeFocused();

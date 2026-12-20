@@ -16,14 +16,14 @@ export function applyMindChange(items: readonly WhiteboardItem[], change: MindCh
     .map((i) => {
       const props = change.set.get(i.id);
       if (!props) return i;
-      const next = { ...i } as Record<string, unknown>;
+      const next = { ...i };
       for (const [k, v] of Object.entries(props)) {
-        if (v === undefined) delete next[k];
-        else next[k] = v;
+        if (v === undefined) Reflect.deleteProperty(next, k);
+        else Object.assign(next, { [k]: v });
       }
-      return next as WhiteboardItem;
+      return next;
     });
-  for (const a of change.add) out.push({ ...a, z: a.z ?? ++z } as WhiteboardItem);
+  for (const a of change.add) out.push({ ...a, z: a.z ?? ++z });
   return out;
 }
 

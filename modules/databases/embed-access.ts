@@ -31,6 +31,6 @@ export function linkedDatabaseAccess(input: {
 // (`database.update`) and a record's place in their order (`row.move`).
 // Record changes go through; the server checks the rights as always.
 const VIEW_ACTIONS = new Set(["database.update", "row.move"]);
-export function readingAllows(action: unknown) {
+export function readingAllows(action: string) {
   return !VIEW_ACTIONS.has(String(action));
 }

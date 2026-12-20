@@ -26,6 +26,7 @@
 // - Uploading needs the workspace's owners or the group permission
 //   "Flowlets erstellen" (flowlets.create).
 import { z } from "zod";
+import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { rmSync } from "node:fs";
 import { all, audit, id, lockFor, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -37,7 +38,8 @@ import { visibleRows } from "@/modules/record-access/row-access";
 import { visibleFields } from "@/modules/record-access/visible-fields";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { requirePlaintext } from "@/modules/auth/e2ee-server";
-import { effectiveFilterGroup, filterGroupSchema, matchesFilterGroup } from "@/modules/database-model/database-filters";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+import { effectiveFilterGroup, filterSchema, filterGroupSchema, matchesFilterGroup } from "@/modules/database-model/database-filters";
 import { cellText } from "@/modules/shared/cell-text";
 import { personIds } from "@/modules/database-model/person-values";
 import { patchBase } from "@/modules/databases/row-patch";
@@ -91,7 +93,7 @@ async function requireFlowlets() {
 }
 // The origins the administrators allow Flowlets to reach (empty: none).
 export async function networkAllowList() {
-  if (flowletNetworkEnvOff()) return { on: false, origins: [] as string[] };
+  if (flowletNetworkEnvOff()) return { on: false, origins: [] };
   return { on: true, origins: (await instanceSettings()).flowletNetworkOrigins };
 }
 // FLOWPLAN_EXTENSION_ORIGIN: an origin of its own for the bundles (HTTPS,
@@ -135,7 +137,7 @@ async function requireCreator(user: Identity, workspaceId: string) {
     throw new HttpError(403, "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.");
 }
 // Group permissions (Settings → Gruppen & Rechte): owners only.
-export async function setGroupRights(user: Identity, input: Record<string, unknown>) {
+export async function setGroupRights(user: Identity, input: z.core.$loose["in"]) {
   const b = z.object({ groupId: uuid, rights: groupRightsSchema }).parse(input);
   const group = await one<{ workspace_id: string }>("SELECT workspace_id FROM groups WHERE id=?", b.groupId);
   if (!group) throw new HttpError(404, "Gruppe nicht gefunden.");
@@ -148,7 +150,7 @@ export async function setGroupRights(user: Identity, input: Record<string, unkno
 // ---- Versions ----
 
 const manifestOf = (version: VersionRow) => flowletManifestSchema.parse(JSON.parse(version.manifest));
-async function requireFlowletRow(pluginId: unknown) {
+async function requireFlowletRow(pluginId: Parameters<typeof uuid.parse>[0]) {
   const row = await one<Row>("SELECT id,workspace_id,kind,active_version,enabled,blocked,created_by FROM plugins WHERE id=?", uuid.parse(pluginId));
   if (!row || row.kind !== "bundle") throw new HttpError(404, "Flowlet nicht gefunden.");
   return row;
@@ -227,7 +229,7 @@ async function requireManager(user: Identity, row: Row) {
   if (row.created_by === user.id && (await canCreateFlowlets(user, row.workspace_id))) return;
   throw new HttpError(403, "Keine Berechtigung für diesen Arbeitsbereich.");
 }
-export async function activateFlowletVersion(user: Identity, input: Record<string, unknown>) {
+export async function activateFlowletVersion(user: Identity, input: z.core.$loose["in"]) {
   const row = await requireFlowletRow(input.pluginId);
   await requireManager(user, row);
   const hash = sha.parse(input.hash);
@@ -237,7 +239,7 @@ export async function activateFlowletVersion(user: Identity, input: Record<strin
   await audit(user.id, "flowlet.activate", row.id, hash);
   return { ok: true };
 }
-export async function deleteFlowletVersion(user: Identity, input: Record<string, unknown>) {
+export async function deleteFlowletVersion(user: Identity, input: z.core.$loose["in"]) {
   const row = await requireFlowletRow(input.pluginId);
   await requireManager(user, row);
   const hash = sha.parse(input.hash);
@@ -254,7 +256,7 @@ export async function forgetBundle(hash: string) {
   try {
     rmSync(uploadPath(storageKey(hash)), { force: true });
   } catch {}
-  await unpublishUpload(storageKey(hash)).catch(() => {});
+  await unpublishUpload(storageKey(hash)).catch((error) => console.error("Failed to unpublish unused Flowlet bundle", error));
 }
 export async function flowletHashes(pluginId: string) {
   return (await all<{ hash: string }>("SELECT hash FROM plugin_versions WHERE plugin_id=?", pluginId)).map((r) => r.hash);
@@ -272,7 +274,7 @@ export type ConsentState = {
 };
 async function storedConsent(pluginId: string, hash: string) {
   const row = await one<{ grants: string }>("SELECT grants FROM plugin_consents WHERE plugin_id=? AND hash=?", pluginId, hash);
-  return row ? (z.array(z.string()).catch([]).parse(JSON.parse(row.grants)) as string[]) : null;
+  return row ? z.array(z.string()).catch([]).parse(JSON.parse(row.grants)) : null;
 }
 // The approval of a version: its own, else the latest earlier one when the
 // version asks for nothing more (carried over and stored), else none. A
@@ -286,7 +288,7 @@ export async function consentState(pluginId: string, hash: string, manifest: Flo
     if (!requested.length) approved = [];
     else {
       const previous = await one<{ grants: string }>("SELECT grants FROM plugin_consents WHERE plugin_id=? ORDER BY approved_at DESC LIMIT 1", pluginId);
-      const before = previous ? (z.array(z.string()).catch([]).parse(JSON.parse(previous.grants)) as string[]) : null;
+      const before = previous ? z.array(z.string()).catch([]).parse(JSON.parse(previous.grants)) : null;
       wider = widerGrants(requested, before ?? []);
       if (before && !wider.length) {
         approved = approvedGrants(requested, before.filter((g) => OPTIONAL_GRANTS.includes(g)));
@@ -306,7 +308,7 @@ export async function consentState(pluginId: string, hash: string, manifest: Flo
 }
 // "Erlauben" in the block: someone who may edit the page approves the
 // active version's grants (the optional ones only when chosen).
-export async function approveFlowlet(user: Identity, input: Record<string, unknown>) {
+export async function approveFlowlet(user: Identity, input: z.core.$loose["in"]) {
   const b = z.object({ pluginId: uuid, hash: sha, pageId: uuid, optional: z.array(z.string()).max(10).default([]) }).parse(input);
   await requireFlowlets();
   const row = await requireFlowletRow(b.pluginId);
@@ -371,7 +373,7 @@ export async function flowletVersions(user: Identity, pluginId: string) {
           grants: manifest.grants,
           approved: await storedConsent(row.id, v.hash),
           size: v.size,
-          files: (JSON.parse(v.files) as unknown[]).length,
+          files: z.array(z.unknown()).parse(JSON.parse(v.files)).length,
           createdAt: v.created_at,
         };
       }),
@@ -391,7 +393,7 @@ async function boundSource(user: Identity, row: Row, manifest: FlowletManifest, 
   if (database.kind !== "database" || database.workspace_id !== row.workspace_id) throw new HttpError(404, "Datenbank nicht gefunden.");
   await requireUnlocked(user, database);
   await requirePlaintext(database);
-  const stored = JSON.parse(String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))?.fields || "[]")) as Field[];
+  const stored = storedFieldsSchema.parse(JSON.parse(String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))?.fields || "[]")));
   const fields = await visibleFields(user, database, stored);
   const mapped: Mapped[] = [];
   for (const [key, fieldId] of Object.entries(binding.properties)) {
@@ -403,16 +405,29 @@ async function boundSource(user: Identity, row: Row, manifest: FlowletManifest, 
     if (!COMPATIBLE_FIELDS[property.type].includes(field.type)) throw new HttpError(400, `Die Eigenschaft „${field.name}“ passt nicht zum Typ ${property.type}.`);
     mapped.push({ key, type: property.type, field });
   }
-  const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", database.id))?.views || "[]")) as { id: string; filters: never[]; filterGroup?: FilterGroup }[];
-  const view = binding.view ? views.find((v) => v.id === binding.view) : undefined;
-  if (binding.view && !view) throw new HttpError(404, "Ansicht nicht gefunden.");
+  let view;
+  if (binding.view) {
+    const raw = await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", database.id);
+    const views = z.array(z.looseObject({ id: z.string() })).parse(JSON.parse(raw?.views || "[]"));
+    const selected = views.find((v) => v.id === binding.view);
+    if (!selected) throw new HttpError(404, "Ansicht nicht gefunden.");
+    view = z.object({
+      id: z.string(),
+      filters: z.array(filterSchema).default([]),
+      filterGroup: filterGroupSchema.nullish().transform((group) => group ?? undefined),
+    }).parse(selected);
+  }
   return { database, stored, mapped, view };
 }
-function outValue(type: PropertyType, value: unknown, names: Map<string, string>): unknown {
+type StoredCell = Parameters<typeof personIds>[0];
+const numberCell = z.number();
+const textCell = z.string();
+const checkCell = z.boolean();
+function outValue(type: PropertyType, value: StoredCell, names: Map<string, string>) {
   if (value === undefined || value === null || value === "") return type === "checkbox" ? false : type === "multiSelect" || type === "person" ? [] : null;
   switch (type) {
     case "number":
-      return typeof value === "number" ? value : null;
+      return numberCell.safeParse(value).data ?? null;
     case "checkbox":
       return value === true;
     case "multiSelect":
@@ -421,7 +436,7 @@ function outValue(type: PropertyType, value: unknown, names: Map<string, string>
       return personIds(value).map((pid) => ({ id: pid, name: names.get(pid) || "" }));
     case "select":
     case "date":
-      return typeof value === "string" ? value : cellText(value);
+      return textCell.safeParse(value).data ?? cellText(value);
     default:
       return cellText(value);
   }
@@ -440,14 +455,16 @@ function toFilterGroup(query: RecordQuery, mapped: Mapped[]): FilterGroup | null
         field: property.field.id,
         op: rule.op,
         value: rule.value === undefined || rule.value === null ? "" : String(rule.value),
-        ...(rule.values ? { values: rule.values } : {}),
+        values: rule.values,
       };
     }),
   });
 }
 const collator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
-function compareValues(a: unknown, b: unknown) {
-  if (typeof a === "number" && typeof b === "number") return a - b;
+function compareValues(a: StoredCell, b: StoredCell) {
+  const left = numberCell.safeParse(a);
+  const right = numberCell.safeParse(b);
+  if (left.success && right.success) return left.data - right.data;
   const x = cellText(a),
     y = cellText(b);
   if (!x !== !y) return x ? -1 : 1;
@@ -486,7 +503,7 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
   const bound = await boundSource(user, row, manifest, b.source, b.binding);
   if (b.op === "query") return await queryRecords(user, bound, b.query ?? {});
   const values = b.values ?? {};
-  const cells: Record<string, unknown> = {};
+  const cells: Record<string, ReturnType<typeof inValue>> = {};
   for (const [key, value] of Object.entries(values)) {
     const property = bound.mapped.find((m) => m.key === key);
     if (!property) throw new HttpError(400, "Geschrieben werden kann nur in verknüpfte Eigenschaften.");
@@ -494,7 +511,7 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
     cells[property.field.id] = inValue(property, value);
   }
   if (!Object.keys(cells).length) throw new HttpError(400, "Mindestens eine Eigenschaft wählen.");
-  const { command } = await import("@/modules/api/api");
+  const command = registeredCommandRunner();
   let recordId: string;
   if (b.op === "update") {
     if (!b.recordId) throw new HttpError(400, "Datensatz fehlt.");
@@ -506,31 +523,33 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
     await command(user, { action: "row.update", pageId: bound.database.id, rowId: b.recordId, version: current.version, base: patchBase(JSON.parse(current.cells), cells), cells });
     recordId = b.recordId;
   } else {
-    recordId = ((await command(user, { action: "row.create", pageId: bound.database.id, cells })) as { id: string }).id;
+    recordId = z.object({ id: z.string() }).parse(await command(user, { action: "row.create", pageId: bound.database.id, cells })).id;
   }
   await audit(user.id, `flowlet.records.${b.op}`, row.id, `${bound.database.id} ${recordId}`);
   const [record] = (await queryRecords(user, bound, {}, recordId)).records;
   return { record: record ?? null };
 }
-function inValue(property: Mapped, value: unknown): unknown {
+function inValue(property: Mapped, value: z.infer<typeof recordValuesSchema>[string]) {
   const bad = () => new HttpError(400, `${property.field.name}: Wert passt nicht zum Typ ${property.type}.`);
   if (value === null) return property.type === "checkbox" ? false : property.type === "multiSelect" || property.type === "person" ? [] : "";
   switch (property.type) {
-    case "number":
-      if (typeof value !== "number") throw bad();
-      return value;
-    case "checkbox":
-      if (typeof value !== "boolean") throw bad();
-      return value;
+    case "number": {
+      const number = numberCell.safeParse(value);
+      if (!number.success) throw bad();
+      return number.data;
+    }
+    case "checkbox": {
+      const checked = checkCell.safeParse(value);
+      if (!checked.success) throw bad();
+      return checked.data;
+    }
     case "multiSelect":
     case "person":
       if (Array.isArray(value)) return value.map(String);
-      if (typeof value === "string") return property.type === "person" ? value : [value];
-      throw bad();
-    default:
-      if (typeof value !== "string") throw bad();
-      return value;
   }
+  const text = textCell.safeParse(value);
+  if (!text.success) throw bad();
+  return property.type === "multiSelect" ? [text.data] : text.data;
 }
 async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof boundSource>>, query: RecordQuery, only?: string) {
   const rows = await all<{ id: string; access: string; created_by: string | null; cells: string }>(
@@ -542,15 +561,16 @@ async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof bou
   // full cells of readable records only.
   const viewGroup = bound.view ? effectiveFilterGroup(bound.view) : null;
   const queryGroup = toFilterGroup(query, bound.mapped);
-  const full = new Map(rows.map((r) => [r.id, JSON.parse(r.cells) as Record<string, unknown>]));
+  const cellValues = z.record(z.string(), z.unknown());
+  const full = new Map(rows.map((r) => [r.id, cellValues.parse(JSON.parse(r.cells))]));
   let visible = await visibleRows(user, bound.database, rows.map((r) => ({ ...r, cells: full.get(r.id)! })));
   if (viewGroup) visible = visible.filter((r) => matchesFilterGroup(full.get(r.id)!, viewGroup, bound.stored));
-  if (queryGroup) visible = visible.filter((r) => matchesFilterGroup(r.cells as Record<string, unknown>, queryGroup, bound.stored));
+  if (queryGroup) visible = visible.filter((r) => matchesFilterGroup(r.cells, queryGroup, bound.stored));
   for (const sort of [...(query.sort ?? [])].reverse()) {
     const property = bound.mapped.find((m) => m.key === sort.property);
     if (!property) throw new HttpError(400, "Sortiert werden kann nur nach verknüpften Eigenschaften.");
     const sign = sort.direction === "desc" ? -1 : 1;
-    visible = [...visible].sort((a, b) => sign * compareValues((a.cells as Record<string, unknown>)[property.field.id], (b.cells as Record<string, unknown>)[property.field.id]));
+    visible = [...visible].sort((a, b) => sign * compareValues(a.cells[property.field.id], b.cells[property.field.id]));
   }
   const offset = Math.min(Number(query.cursor || 0), MAX_QUERY_OFFSET);
   const limit = query.limit ?? DEFAULT_PAGE_ROWS;
@@ -566,7 +586,7 @@ async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof bou
   return {
     records: page.map((r) => ({
       id: r.id,
-      values: Object.fromEntries(bound.mapped.map((m) => [m.key, outValue(m.type, (r.cells as Record<string, unknown>)[m.field.id], people)])),
+      values: Object.fromEntries(bound.mapped.map((m) => [m.key, outValue(m.type, r.cells[m.field.id], people)])),
     })),
     total: visible.length,
     cursor: next < visible.length && next <= MAX_QUERY_OFFSET ? String(next) : null,
@@ -575,7 +595,7 @@ async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof bou
 
 // The context a frame may ask for: the page's title with page.read, the
 // reader's id and name with user.self – nothing else, ever.
-export async function flowletContext(user: Identity, input: Record<string, unknown>) {
+export async function flowletContext(user: Identity, input: z.core.$loose["in"]) {
   const b = z.object({ pluginId: uuid, pageId: uuid }).parse(input);
   const row = await requireFlowletRow(b.pluginId);
   const page = await requirePage(user, b.pageId);
@@ -583,10 +603,11 @@ export async function flowletContext(user: Identity, input: Record<string, unkno
   const version = await versionOf(row.id, row.active_version);
   if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
   const approved = (await consentState(row.id, version.hash, manifestOf(version))).approved ?? [];
-  return {
-    ...(approved.includes("page.read") ? { page: { id: page.id, title: (page.title || "").slice(0, 500) } } : {}),
-    ...(approved.includes("user.self") ? { user: { id: user.id, name: user.name } } : {}),
-  };
+  type Context = { page?: { id: string; title: string }; user?: { id: string; name: string } };
+  const context: Context = {};
+  if (approved.includes("page.read")) context.page = { id: page.id, title: (page.title || "").slice(0, 500) };
+  if (approved.includes("user.self")) context.user = { id: user.id, name: user.name };
+  return context;
 }
 
 // What the block's settings offer: the databases of the workspace the
@@ -598,10 +619,10 @@ export async function bindingOptions(user: Identity, input: { pageId: unknown; d
     if (database.kind !== "database" || database.workspace_id !== host.workspace_id) throw new HttpError(404, "Datenbank nicht gefunden.");
     await requireUnlocked(user, database);
     const raw = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", database.id);
-    const fields = await visibleFields(user, database, JSON.parse(raw?.fields || "[]") as Field[]);
+    const fields = await visibleFields(user, database, storedFieldsSchema.parse(JSON.parse(raw?.fields || "[]")));
     return {
       fields: fields.map((f) => ({ id: f.id, name: f.name, type: f.type })),
-      views: (JSON.parse(raw?.views || "[]") as { id: string; name: string }[]).map((v) => ({ id: v.id, name: v.name })),
+      views: z.array(z.object({ id: z.string(), name: z.string() })).parse(JSON.parse(raw?.views || "[]")),
     };
   }
   const candidates = await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND kind='database' AND deleted_at IS NULL ORDER BY title LIMIT 500", host.workspace_id);
@@ -668,7 +689,7 @@ export function flowletPolicy(origin: string, pluginId: string, hash: string, ne
 const notFound = () =>
   new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; sandbox" } });
 function served(body: Buffer | string, type: string, policy: string, cache: string, head: boolean) {
-  const bytes = typeof body === "string" ? Buffer.from(body, "utf8") : body;
+  const bytes = Buffer.isBuffer(body) ? body : Buffer.from(body, "utf8");
   return new Response(head ? null : new Uint8Array(bytes), {
     headers: {
       "Content-Type": type,
@@ -732,7 +753,7 @@ export async function adminFlowlets() {
     return { id: r.id, name: manifest.success ? manifest.data.name : "?", version: manifest.success ? manifest.data.version : "", workspace: r.workspace, enabled: !!r.enabled, blocked: !!r.blocked };
   });
 }
-export async function blockFlowlet(user: Identity, input: Record<string, unknown>) {
+export async function blockFlowlet(user: Identity, input: z.core.$loose["in"]) {
   const b = z.object({ pluginId: uuid, blocked: z.boolean() }).parse(input);
   const row = await requireFlowletRow(b.pluginId);
   await run("UPDATE plugins SET blocked=? WHERE id=?", b.blocked ? 1 : 0, row.id);

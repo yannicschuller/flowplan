@@ -26,13 +26,13 @@ export const flowletGrant = z
   .string()
   .trim()
   .transform((value) => (value.startsWith("network:") ? value.toLowerCase() : value))
-  .refine((value) => (PLAIN_GRANTS as readonly string[]).includes(value) || isNetworkGrant(value), "Unbekannte Berechtigung.");
+  .refine((value) => PLAIN_GRANTS.some((grant) => grant === value) || isNetworkGrant(value), "Unbekannte Berechtigung.");
 
 // The value types a data source's property may have, and the property
 // types of a database each one can be bound to.
 export const PROPERTY_TYPES = ["text", "number", "checkbox", "select", "multiSelect", "date", "url", "person"] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
-export const COMPATIBLE_FIELDS: Record<PropertyType, readonly string[]> = {
+export const COMPATIBLE_FIELDS = {
   text: ["text", "url", "email", "phone", "id"],
   number: ["number"],
   checkbox: ["checkbox"],
@@ -41,7 +41,7 @@ export const COMPATIBLE_FIELDS: Record<PropertyType, readonly string[]> = {
   date: ["date"],
   url: ["url", "text"],
   person: ["person"],
-};
+} satisfies Record<PropertyType, readonly string[]>;
 // Properties a Flowlet may write (the others are computed or system values).
 export const WRITABLE_FIELDS = new Set(["text", "number", "checkbox", "select", "multiselect", "date", "url", "email", "phone", "person"]);
 
@@ -149,16 +149,18 @@ export type Binding = z.infer<typeof bindingSchema>;
 export const bindingsSchema = z.record(key, bindingSchema).refine((value) => Object.keys(value).length <= 5);
 export type Bindings = z.infer<typeof bindingsSchema>;
 export const MAX_BINDINGS_TEXT = 8 * 1024;
-export function decodeBindings(text: unknown): Bindings {
-  if (typeof text !== "string" || !text || text.length > MAX_BINDINGS_TEXT) return {};
+const bindingText = z.string().min(1).max(MAX_BINDINGS_TEXT);
+export function decodeBindings(raw: Parameters<typeof bindingText.safeParse>[0]): Bindings {
+  const text = bindingText.safeParse(raw);
+  if (!text.success) return {};
   try {
-    const parsed = bindingsSchema.safeParse(JSON.parse(text));
+    const parsed = bindingsSchema.safeParse(JSON.parse(text.data));
     return parsed.success ? parsed.data : {};
   } catch {
     return {};
   }
 }
-export const storedBindings = (text: unknown) => {
+export const storedBindings = (text: Parameters<typeof decodeBindings>[0]) => {
   const bindings = decodeBindings(text);
   return Object.keys(bindings).length ? JSON.stringify(bindings) : "";
 };

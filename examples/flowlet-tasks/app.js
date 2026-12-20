@@ -32,7 +32,7 @@
     box.addEventListener("change", function () {
       showDone = box.checked;
       // The block's own state: kept in the page, at most 64 KB.
-      flowlet.state.patch([{ op: "set", path: ["showDone"], value: showDone }]).catch(function () {});
+      flowlet.state.patch([{ op: "set", path: ["showDone"], value: showDone }]).catch(function (error) { console.error("Could not save the task filter", error); });
       render();
     });
     toggle.append(box, document.createTextNode("Show done"));

@@ -7,32 +7,13 @@
 // version, no notification, no event).
 import { database } from "./database-row";
 import { z } from "zod";
-import { all, run } from "@/modules/platform/db";
+import { run } from "@/modules/platform/db";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { HttpError } from "@/modules/platform/http-error";
 import { transformFilterGroup } from "@/modules/database-model/database-filters";
 import { hasPersonalFilters, personalFiltersSchema } from "./personal-filters";
 import type { Field, FilterGroup, Identity, View } from "@/modules/shared/types";
-
-// Every stored personal filter of the person on one page, by view.
-export async function personalFilters(user: Pick<Identity, "id">, pageId: string, viewIds?: string[]): Promise<Record<string, FilterGroup>> {
-  const rows = await all<{ view_id: string; filter_group: string }>(
-    "SELECT view_id,filter_group FROM view_personal_filters WHERE user_id=? AND page_id=?",
-    user.id,
-    pageId,
-  );
-  const wanted = viewIds ? new Set(viewIds) : null;
-  const result: Record<string, FilterGroup> = {};
-  for (const row of rows) {
-    if (wanted && !wanted.has(row.view_id)) continue;
-    try {
-      const parsed = personalFiltersSchema.safeParse(JSON.parse(row.filter_group));
-      if (parsed.success) result[row.view_id] = parsed.data as FilterGroup;
-    } catch {}
-  }
-  return result;
-}
 
 const uuid = z.string().uuid();
 const input = z.object({
@@ -62,11 +43,11 @@ async function viewsAt(user: Identity, b: z.infer<typeof input>): Promise<{ page
 
 // The command `view.personalFilters`: { pageId, rowId?, blockId?, viewId,
 // filters } – the person's own filters on top of the view's.
-export async function setPersonalFilters(user: Identity, body: unknown): Promise<{ viewId: string; filters: FilterGroup | null }> {
+export async function setPersonalFilters(user: Identity, body: Parameters<typeof input.parse>[0]): Promise<{ viewId: string; filters: FilterGroup | null }> {
   const b = input.parse(body);
   const { pageId, views, fields } = await viewsAt(user, b);
   if (!views.some((v) => v.id === b.viewId)) throw new HttpError(404, "Ansicht nicht gefunden.");
-  const filters = b.filters as FilterGroup | null;
+  const filters = b.filters;
   if (!hasPersonalFilters(filters)) {
     await run("DELETE FROM view_personal_filters WHERE user_id=? AND page_id=? AND view_id=?", user.id, pageId, b.viewId);
     return { viewId: b.viewId, filters: null };

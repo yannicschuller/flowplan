@@ -2,6 +2,163 @@
   "$comment": "Upstream declarations the fork re-implemented instead of moving. Read by port-list.mjs: an upstream change to one of them is reported as `rewritten` with its diff, to be ported by hand. `from` is the fork path of the upstream file (after move.mjs), `names` the top-level declarations (exported or not; \"(module scope)\" for top-level statements such as a loop), `to` the fork file or files that hold the fork's version, `note` what the fork did, in one sentence. Moved code (same text, other file) goes to redirects.json instead. Styles the fork re-implemented (a module converted to Tailwind) are CSS entries: `from` the fork path of the style sheet, and `names: [\"*\"]` (every rule), `selectors` (rules with one of these selectors) and/or `prefixes` (rules using a class with one of these prefixes, in any style sheet), `to` what holds the styles now; see css-rules.mjs.",
   "rewrites": [
     {
+      "from": "tests/workflows-two-way-relations.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-two-way-relations.test.ts"
+      ],
+      "note": "Parse JSON members before checking both sides of a relation."
+    },
+    {
+      "from": "tests/whiteboard-mindmap-collab.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-mindmap-collab.test.ts"
+      ],
+      "note": "Use typed fixtures and narrow returned values instead of unchecked casts."
+    },
+    {
+      "from": "tests/nextcloud-embeds.test.ts",
+      "names": [],
+      "to": [
+        "tests/nextcloud-embeds.test.ts"
+      ],
+      "note": "Validate response structures and check the network restriction across locales."
+    },
+    {
+      "from": "tests/caption-speed.test.ts",
+      "names": [],
+      "to": [
+        "tests/caption-speed.test.ts"
+      ],
+      "note": "Narrow the HTTP test server address before reading its port."
+    },
+    {
+      "from": "tests/browser/whiteboard-mindmap.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-mindmap.spec.ts"
+      ],
+      "note": "Use typed browser fixtures and guard DOM reads."
+    },
+    {
+      "from": "tests/helpers/mind-map-board.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/mind-map-board.ts"
+      ],
+      "note": "Apply typed whiteboard patches without widening items to a dictionary."
+    },
+    {
+      "from": "tests/browser/mobile-drawer-smooth.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mobile-drawer-smooth.spec.ts"
+      ],
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads."
+    },
+    {
+      "from": "tests/browser/loading-skeletons.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/loading-skeletons.spec.ts"
+      ],
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Use typed browser fixtures and guard DOM reads."
+    },
+    {
+      "from": "tests/browser/block-phone-move.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-phone-move.spec.ts"
+      ],
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Use typed browser fixtures and guard DOM reads."
+    },
+    {
+      "from": "tests/whiteboard-mindmap-readers.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-mindmap-readers.test.ts"
+      ],
+      "note": "Construct malformed document properties through Reflect to test the reader. Use typed fixtures and narrow returned values instead of unchecked casts."
+    },
+    {
+      "from": "tests/whiteboard-mindmap.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-mindmap.test.ts"
+      ],
+      "note": "Preserve the shape wire key and build malformed parent input through Object.assign. Use typed fixtures and narrow returned values instead of unchecked casts."
+    },
+    {
+      "from": "tests/personal-filters.test.ts",
+      "names": [],
+      "to": [
+        "tests/personal-filters.test.ts"
+      ],
+      "note": "Model optional record filters as FilterGroup or null. Use typed fixtures and narrow returned values instead of unchecked casts."
+    },
+    {
+      "from": "tests/page-skeleton.test.ts",
+      "names": [],
+      "to": [
+        "tests/page-skeleton.test.ts"
+      ],
+      "note": "Use the fork’s variant names for the persisted placeholder and retain all reload and storage checks."
+    },
+    {
+      "from": "tests/file-thumbnails.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-thumbnails.test.ts"
+      ],
+      "note": "Use the English locale provider for the Next button in a Japanese-default fork and attach the test environment without a cast. Use the shared DOM fixture and render the viewer in English to verify navigation."
+    },
+    {
+      "from": "tests/ui-kit.test.ts",
+      "names": [],
+      "to": [
+        "tests/ui-kit.test.ts"
+      ],
+      "note": "Assert the Start root stylesheet and the fork’s utility classes beside modal-subtitle."
+    },
+    {
+      "from": "modules/flowlets/flowlets.ts",
+      "names": [
+        "flowletRecords"
+      ],
+      "to": [
+        "modules/flowlets/flowlets.ts"
+      ],
+      "note": "Flowlet writes call the registered command runner instead of loading the API from a feature."
+    },
+    {
+      "from": "modules/ai/results.ts",
+      "names": [
+        "RESULT_LIMITS",
+        "resultSourceSchema",
+        "ResultSourceInput",
+        "resultsSystem",
+        "resultHash",
+        "proposeResultsInput",
+        "ResultsProposal",
+        "prepareResults",
+        "proposeResults"
+      ],
+      "to": [
+        "modules/ai/results.ts",
+        "modules/ai/results-proposal.ts"
+      ],
+      "note": "The meeting reader is injected into proposal generation so meeting imports do not cycle through the results runner."
+    },
+    {
+      "from": "tests/fixtures/css-scale-allowlist.json",
+      "names": [],
+      "to": [
+        "tests/fixtures/css-scale-allowlist.json"
+      ],
+      "note": "Tighten the upstream CSS counts to the fork’s module styles and Tailwind conversions."
+    },
+    {
       "from": "app/sidebar.css",
       "names": [
         "*"
@@ -17,7 +174,7 @@
       "to": [
         "tests/css-scale.test.ts"
       ],
-      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks."
+      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks. Validate the CSS allowlist before checking style limits."
     },
     {
       "from": "tests/browser/ai-results.spec.ts",
@@ -25,7 +182,7 @@
       "to": [
         "tests/browser/ai-results.spec.ts"
       ],
-      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/ipad-touch-tools.spec.ts",
@@ -33,7 +190,7 @@
       "to": [
         "tests/browser/ipad-touch-tools.spec.ts"
       ],
-      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/nextcloud-embeds.spec.ts",
@@ -41,7 +198,7 @@
       "to": [
         "tests/browser/nextcloud-embeds.spec.ts"
       ],
-      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Validate response structures and check the network restriction across locales."
     },
     {
       "from": "tests/browser/reading-mode-records.spec.ts",
@@ -49,7 +206,7 @@
       "to": [
         "tests/browser/reading-mode-records.spec.ts"
       ],
-      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/table-style.spec.ts",
@@ -57,7 +214,7 @@
       "to": [
         "tests/browser/table-style.spec.ts"
       ],
-      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/sidebar-head.spec.ts",
@@ -65,7 +222,7 @@
       "to": [
         "tests/browser/sidebar-head.spec.ts"
       ],
-      "note": "Exercise the K-Note toolbar, Search row, Shift-click page chooser, hover tools and tree depth via the fork’s CSS level and aria-level instead of Quire controls and guide lines."
+      "note": "Exercise the K-Note toolbar, Search row, Shift-click page chooser, hover tools and tree depth via the fork’s CSS level and aria-level instead of Quire controls and guide lines. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "scripts/gallery/uncovered.json",
@@ -83,7 +240,7 @@
       "to": [
         "tests/table-style.test.ts"
       ],
-      "note": "Parse the generated View schema with Zod before checking its tableStyle enum because the generator exposes a generic JSON schema."
+      "note": "Parse the generated View schema with Zod before checking its tableStyle enum because the generator exposes a generic JSON schema. Use typed fixtures and narrow returned values instead of unchecked casts."
     },
     {
       "from": "tests/ai-results.test.ts",
@@ -99,7 +256,7 @@
       "to": [
         "tests/flowlets.test.ts"
       ],
-      "note": "Read publicPluginIds from document-model/public-plugins, where the fork checks which block extensions can appear on public pages."
+      "note": "Read publicPluginIds from document-model/public-plugins, where the fork checks which block extensions can appear on public pages. Check response structures before reading plugin fields."
     },
     {
       "from": "tests/ai-markdown.test.ts",
@@ -1456,7 +1613,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -1552,7 +1709,7 @@
       "to": [
         "tests/mcp-whiteboard.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Name local bindings by role (shapes -> diagramNodes, shape -> targetEllipse). Check MCP tool responses and whiteboard items before indexing them. Validate the fixture token before use. Type the nested Yjs items map so the lock edit still targets the stored item."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Name local bindings by role (shapes -> diagramNodes, shape -> targetEllipse). Check MCP tool responses and whiteboard items before indexing them. Validate the fixture token before use. Type the nested Yjs items map so the lock edit still targets the stored item. Use typed fixtures and narrow returned values instead of unchecked casts."
     },
     {
       "from": "tests/mcp-write-tools.test.ts",
@@ -1968,7 +2125,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288)."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -20987,7 +21144,7 @@
       "to": [
         "tests/linked-block-options.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-sche, modules/document-model/linked-paste, modules/documents/linked-paste). Only import paths and grouping differ. Require a string action in linked-block-options act input while preserving fields for linked.command, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Type linked views, check raw HTML node arrays and use source page metadata for the public embed."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-sche, modules/document-model/linked-paste, modules/documents/linked-paste). Only import paths and grouping differ. Require a string action in linked-block-options act input while preserving fields for linked.command, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Type linked views, check raw HTML node arrays and use source page metadata for the public embed. Use typed fixtures and narrow returned values instead of unchecked casts."
     },
     {
       "from": "tests/linked-databases.test.ts",
@@ -21745,7 +21902,7 @@
       "to": [
         "tests/browser/linked-database-options.spec.ts"
       ],
-      "note": "A page opens New property directly unless the workspace already offers property definitions to choose from. Select the view as HTMLElement while retaining the nullable result. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the button tags in both toolbar selectors to type the visibility filter."
+      "note": "A page opens New property directly unless the workspace already offers property definitions to choose from. Select the view as HTMLElement while retaining the nullable result. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the button tags in both toolbar selectors to type the visibility filter. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/sidebar-nav-fold.spec.ts",
@@ -22246,7 +22403,7 @@
       "to": [
         "tests/browser/timeline-range.spec.ts"
       ],
-      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. The published timeline has no settings panel, so its zoom button is used from the header."
+      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: period, range, zoom and help moved into the timeline settings popover. The fork's timeline settings are a panel over the grid, so the test closes them (closeSettings) before it drags, pinches or clicks bars. The published timeline has no settings panel, so its zoom button is used from the header. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/stale-copy.test.ts",
@@ -29408,17 +29565,6 @@
       "to": [
         "modules/ui/ui/skeleton.tsx",
         "modules/ui/ui/ui.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".sk-setting"
-      ],
-      "to": [
-        "modules/ui/ui/skeleton.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -43601,7 +43747,7 @@
       "to": [
         "tests/browser/block-handles.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts). Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/block-menu-search.spec.ts",
@@ -75066,7 +75212,7 @@
       "to": [
         "tests/whiteboard-ai.test.ts"
       ],
-      "note": "no-shape-in-symbol-names: structureItems returns nodeDrafts instead of shapes (modules/whiteboards/whiteboard-ai.ts)."
+      "note": "no-shape-in-symbol-names: structureItems returns nodeDrafts instead of shapes (modules/whiteboards/whiteboard-ai.ts). Use typed fixtures and narrow returned values instead of unchecked casts."
     },
     {
       "from": "tests/cluster.test.ts",
@@ -90887,16 +91033,6 @@
       "note": "Notion-style sidebar (P4): the shelf rule of libraryShelves (a private space of the person's own is personal, the rest shared) is the exported ownPrivateSpace, which the sidebar's Private and Shared sections use too."
     },
     {
-      "from": "tests/browser/tree-handles.ts",
-      "names": [
-        "holdToShowHandles"
-      ],
-      "to": [
-        "tests/browser/tree-handles.ts"
-      ],
-      "note": "Notion-style sidebar: the phone drawer's shortcuts and sections above the tree can push a page row below the screen, so holdToShowHandles scrolls the row into view before the touch (else the finger lands on the bottom bar's search)."
-    },
-    {
       "from": "tests/visual/__screenshots__/command-palette.png",
       "names": [],
       "to": [
@@ -91134,7 +91270,7 @@
       "to": [
         "tests/browser/page-layout-options.spec.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests. The inline comments' own toggle is matched without the new \"Kommentare filtern\" button."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. no-flake-masking: test.setTimeout dropped in both tests. The inline comments' own toggle is matched without the new \"Kommentare filtern\" button. Use typed browser fixtures and guard DOM reads."
     },
     {
       "from": "tests/browser/sla.spec.ts",

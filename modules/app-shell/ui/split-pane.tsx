@@ -411,7 +411,7 @@ export function SplitPane({
     </>
   );
   let body: React.ReactNode;
-  if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
+  if (failed) body = <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
   // While it loads: the page's layout in its kind's shape (#1354).
   else if (!data) body = null;
   // Locked (#950, a journal PIN): the lock screen, whatever the kind – a

@@ -1592,10 +1592,6 @@ function DatabaseViewBody({
     setRowLimit(ROW_STEP);
     setGroupLimits({});
   }
-  const filterNow = useFilterClock(
-    hasRelativeFilters(effectiveFilterGroup(view)) ||
-      hasClockFormulas(fields, data.relatedSchemas),
-  );
   // Databases on phones (#992, modules/screens/ui/database-phone.tsx): a table view
   // of the database opened as the page shows its records as cards, unless
   // "Tabelle" was chosen for it on this device. Desktop: never.
@@ -1615,40 +1611,49 @@ function DatabaseViewBody({
   // Shown at once; saved shortly after the last change, conditions still
   // being filled in stay here until they filter something.
   const [personalMap, setPersonalMap] = useState<Record<string, FilterGroup>>(() => data.personalFilters || {});
-  const personalDirty = useRef(false),
-    personalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const personalTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const personalSaves = useRef(new Map<string, Promise<void>>());
   const storedPersonal = JSON.stringify(data.personalFilters || {});
   useLayoutSync(() => {
-    if (personalDirty.current) return;
-    const stored = JSON.parse(storedPersonal) as Record<string, FilterGroup>;
+    if (personalTimers.current.size || personalSaves.current.size) return;
+    const stored = data.personalFilters || {};
     setPersonalMap((current) => {
       const mine = Object.fromEntries(Object.entries(current).flatMap(([id, g]) => (hasPersonalFilters(readyPersonal(g)) ? [[id, readyPersonal(g)]] : [])));
-      return JSON.stringify(mine) === JSON.stringify(stored) ? current : stored;
+      return JSON.stringify(mine) === storedPersonal ? current : stored;
     });
-  }, [storedPersonal]);
+  }, [storedPersonal, data.personalFilters]);
   const personalOn = !viewEditable && !!personalTarget;
   const personal = personalOn ? personalMap[view.id] || EMPTY_PERSONAL : undefined;
-  const personalApplied = personal ? readyPersonal(personal) : undefined;
+  const personalApplied = useMemo(() => personal ? readyPersonal(personal) : undefined, [personal]);
+  const filterNow = useFilterClock(
+    hasRelativeFilters(effectiveFilterGroup(view)) ||
+      (!!personalApplied && hasRelativeFilters(personalApplied)) ||
+      hasClockFormulas(fields, data.relatedSchemas),
+  );
   function changePersonal(next: FilterGroup) {
     if (!personalTarget) return;
     const viewId = view.id;
     setPersonalMap((current) => ({ ...current, [viewId]: next }));
-    personalDirty.current = true;
-    if (personalTimer.current) clearTimeout(personalTimer.current);
-    personalTimer.current = setTimeout(() => {
-      personalTimer.current = null;
+    // Editing a second view must not cancel the first view's pending save.
+    const key = JSON.stringify([personalTarget, viewId]);
+    clearTimeout(personalTimers.current.get(key));
+    personalTimers.current.set(key, setTimeout(() => {
+      personalTimers.current.delete(key);
       const ready = readyPersonal(next);
-      void api("/api/command", {
-        action: "view.personalFilters",
-        ...personalTarget,
-        viewId,
-        filters: hasPersonalFilters(ready) ? ready : null,
-      })
-        .catch((error) => onError(error instanceof Error ? error.message : String(error)))
-        .finally(() => {
-          if (!personalTimer.current) personalDirty.current = false;
+      const previous = personalSaves.current.get(key) ?? Promise.resolve();
+      const save = previous.then(async () => {
+        await api("/api/command", {
+          action: "view.personalFilters",
+          ...personalTarget,
+          viewId,
+          filters: hasPersonalFilters(ready) ? ready : null,
         });
-    }, 400);
+      }).catch((error) => onError(error instanceof Error ? error.message : String(error)))
+        .finally(() => {
+          if (personalSaves.current.get(key) === save) personalSaves.current.delete(key);
+        });
+      personalSaves.current.set(key, save);
+    }, 400));
   }
   const [personalAdvanced, setPersonalAdvanced] = useState<number | null | false>(false);
   const [quietPanel, setQuietPanel] = useState<"filter" | "sort" | null>(null);
@@ -2765,7 +2770,7 @@ function DatabaseViewBody({
   // another without a place in the view's order (reading mode, #1347);
   // null when it stays where it is.
   function regroupCells(row: Row, change: ReturnType<typeof groupChange>) {
-    const cells: Record<string, unknown> = {};
+    const cells: Row["cells"] = {};
     if (groupField && change.group.from !== change.group.to) {
       const to = allGroups.find((g) => g.key === change.group.to);
       if (!to) return null;
@@ -3466,7 +3471,7 @@ function DatabaseViewBody({
           const cells = regroupCells(row, change);
           if (!cells) return;
           dropCommitted();
-          void act({ action: "row.update", rowId: row.id, version: row.version, cells });
+          act({ action: "row.update", rowId: row.id, version: row.version, cells }).catch(reportError);
           return;
         }
         dropCommitted();
@@ -5388,7 +5393,7 @@ function DatabaseViewBody({
             title={lockedTitle(f, r)}
             onClick={(e) => {
               // A thumbnail opens its image (#1311), not the cell.
-              if ((e.target as Element).closest?.(".file-thumb")) return;
+              if (e.target instanceof Element && e.target.closest(".file-thumb")) return;
               if (
                 !rowEditable(r) ||
                 f.id === fields[0].id ||
@@ -6385,7 +6390,7 @@ function DatabaseViewBody({
                 disabled={schemaBusy}
                 aria-label={t("Alle Gruppen einklappen", "Collapse all groups")}
                 title={t("Alle Gruppen einklappen", "Collapse all groups")}
-                onClick={() => void setGroupsCollapsed(groups.map((g) => g.key), true)}
+                onClick={() => setGroupsCollapsed(groups.map((g) => g.key), true).catch(reportError)}
               >
                 <ArrowsInLineVertical size={16} />
               </button>
@@ -6395,7 +6400,7 @@ function DatabaseViewBody({
                 disabled={schemaBusy}
                 aria-label={t("Alle Gruppen ausklappen", "Expand all groups")}
                 title={t("Alle Gruppen ausklappen", "Expand all groups")}
-                onClick={() => void setGroupsCollapsed(groups.map((g) => g.key), false)}
+                onClick={() => setGroupsCollapsed(groups.map((g) => g.key), false).catch(reportError)}
               >
                 <ArrowsOutLineVertical size={16} />
               </button>
@@ -6592,7 +6597,7 @@ function DatabaseViewBody({
       {/* A table's are on the tab row (#1347); on phones, which show no tab
           row, still here. */}
       {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && (
-        <div className="group-view-toolbar flex items-center gap-fixed-8 flex-wrap p-[theme(--spacing-fixed-10)_0] [font-size:var(--text-sm)] text-secondary-text">
+        <div className="group-view-toolbar flex justify-end items-center gap-fixed-8 flex-wrap p-[theme(--spacing-fixed-10)_0] [font-size:var(--text-sm)] text-secondary-text">
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
             <span>
@@ -7679,7 +7684,7 @@ function DatabaseViewBody({
               filters: [],
               filterGroup:
                 personalAdvanced !== null && personal.rules[personalAdvanced]?.kind === "group"
-                  ? (personal.rules[personalAdvanced] as FilterGroup)
+                  ? personal.rules[personalAdvanced]
                   : { kind: "group", join: "and", rules: [] },
             }}
             version={0}

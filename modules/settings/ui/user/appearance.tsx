@@ -168,7 +168,7 @@ export default function AppearanceSection() {
   const chooseNextcloud = (on: boolean) => {
     const before = nextcloudConsentState().always;
     setNextcloudConsent({ always: on });
-    void runNextcloud(async () => {
+    runNextcloud(async () => {
       try {
         await mutate({ action: "profile.nextcloudEmbedsAuto", nextcloudEmbedsAuto: on });
       } catch (e) {

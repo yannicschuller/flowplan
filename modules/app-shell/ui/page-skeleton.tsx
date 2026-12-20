@@ -23,11 +23,11 @@ type Variant = PageSkeletonVariant;
 
 // The page's head: icon, title, "+ Tag + Eigenschaft" (only where they can
 // be added – a read-only page has no such row).
-function HeadShape({ properties }: { properties: boolean }) {
+function HeadVariant({ properties }: { properties: boolean }) {
   const iconPlace = usePageIconPref();
   return (
     <>
-      <div className={`sk-head${iconPlace === "inline" ? " icon-inline" : ""}`} aria-hidden="true">
+      <div data-writable={properties || undefined} className={`sk-head${iconPlace === "inline" ? " icon-inline" : ""}`} aria-hidden="true">
         <span className="sk-icon-box">
           <span className="sk sk-page-icon" />
         </span>
@@ -53,7 +53,7 @@ function HeadShape({ properties }: { properties: boolean }) {
 
 // A document's text below the head: the formatting toolbar (where the page
 // can be edited) and a few paragraphs, in the editor's own type.
-function DocumentBodyShape({ toolbar }: { toolbar: boolean }) {
+function DocumentBodyVariant({ toolbar }: { toolbar: boolean }) {
   return (
     <div className="sk-editor" aria-hidden="true">
       <div className="document-writing-surface">
@@ -84,23 +84,25 @@ function DocumentBodyShape({ toolbar }: { toolbar: boolean }) {
 
 // A database below its head: the view tabs, the toolbar's chips and the
 // view (a table unless this tab saw another view type last).
-function DatabaseBodyShape({ view }: { view?: SkeletonViewType }) {
+function DatabaseBodyVariant({ view }: { view?: SkeletonViewType }) {
   return (
     <div className="sk-database" aria-hidden="true">
-      <div className="database-tab-row">
-        <div className="sk-tabs">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={`sk-view-tab${i === 0 ? " sk-view-tab-current" : ""}`}>
-              <span className="sk sk-text" />
-            </span>
-          ))}
+      <div className="database-view-head">
+        <div className="database-tab-row">
+          <div className="sk-tabs">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`sk-view-tab${i === 0 ? " sk-view-tab-current" : ""}`}>
+                <span className="sk sk-text" />
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="sk-db-toolbar">
-        <div className="toolbar-left toolbar-chips">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className="sk sk-toolbar-chip" />
-          ))}
+        <div className="sk-db-toolbar">
+          <div className="toolbar-left toolbar-chips">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="sk sk-toolbar-chip" />
+            ))}
+          </div>
         </div>
       </div>
       <ViewSkeletonBody type={view} />
@@ -111,7 +113,7 @@ function DatabaseBodyShape({ view }: { view?: SkeletonViewType }) {
 // The board: its canvas and the tool rail at the left edge (at the bottom
 // on phones), no text. With `label` it stands alone (the board's code
 // loads below a head that is there) and says what loads.
-function BoardShape({ label }: { label?: string }) {
+function BoardVariant({ label }: { label?: string }) {
   const rail = (
     <div className="sk-board-rail" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => (
@@ -134,7 +136,7 @@ function BoardShape({ label }: { label?: string }) {
 }
 
 // The whiteboard's title card over the board's top left.
-function BoardTitleCardShape() {
+function BoardTitleCardVariant() {
   return (
     <div className="sk-board-card" aria-hidden="true">
       <span className="sk sk-board-card-icon" />
@@ -143,12 +145,12 @@ function BoardTitleCardShape() {
   );
 }
 
-function BodyShape({ variant, view, editable }: { variant: Variant; view?: SkeletonViewType; editable: boolean }) {
+function BodyVariant({ variant, view, editable }: { variant: Variant; view?: SkeletonViewType; editable: boolean }) {
   switch (variant) {
     case "database":
-      return <DatabaseBodyShape view={view} />;
+      return <DatabaseBodyVariant view={view} />;
     case "whiteboard":
-      return <BoardShape />;
+      return <BoardVariant />;
     case "canvas":
       return <span className="sk sk-canvas" aria-hidden="true" />;
     case "list":
@@ -158,7 +160,7 @@ function BodyShape({ variant, view, editable }: { variant: Variant; view?: Skele
         </div>
       );
     default:
-      return <DocumentBodyShape toolbar={editable} />;
+      return <DocumentBodyVariant toolbar={editable} />;
   }
 }
 
@@ -168,7 +170,7 @@ function useLabel(variant: Variant) {
 }
 
 type PageLoadingProps = {
-  page?: { kind?: PageKind | string; font?: string; locked?: number } | null;
+  page?: { kind?: PageKind; font?: string; locked?: number } | null;
   variant?: Variant;
   fullWidth?: boolean;
   smallText?: boolean;
@@ -198,7 +200,7 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, sm
   const writable = editable && !page?.locked;
   const kind = variant === "database" ? "database" : board ? "whiteboard" : (page?.kind ?? "document");
   const className = pageContentClass(
-    { kind: kind as PageKind, font: page?.font || "sans" },
+    { kind, font: page?.font || "sans" },
     { fullWidth, smallText, blockRoom: skeletonBlockRoom({ kind: variant, locked: page?.locked }, editable), extra: `${marker ? "page-skeleton" : "route-skeleton"}${board ? " board-full" : ""}` },
   );
   return (
@@ -206,13 +208,13 @@ export function PageLoadingContent({ page, variant: given, fullWidth = false, sm
       <span className="sr-only">{label}</span>
       {board ? (
         <>
-          <BoardShape />
-          <BoardTitleCardShape />
+          <BoardVariant />
+          <BoardTitleCardVariant />
         </>
       ) : (
         <>
-          <HeadShape properties={writable} />
-          <BodyShape variant={variant} view={view} editable={writable} />
+          <HeadVariant properties={writable} />
+          <BodyVariant variant={variant} view={view} editable={writable} />
         </>
       )}
     </div>
@@ -243,11 +245,11 @@ export function PageBodyLoading({ variant, view, editable = true }: { variant: V
         : variant === "document"
           ? t("Dokument wird geöffnet …", "Opening document …")
           : t("Wird geladen …", "Loading …");
-  if (variant === "whiteboard") return <BoardShape label={label} />;
+  if (variant === "whiteboard") return <BoardVariant label={label} />;
   return (
     <div className="page-skeleton page-body-skeleton" data-skeleton={variant} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
-      <BodyShape variant={variant} view={view} editable={editable} />
+      <BodyVariant variant={variant} view={view} editable={editable} />
     </div>
   );
 }

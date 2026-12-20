@@ -34,7 +34,7 @@ export const flowletMessageSchema = z.discriminatedUnion("type", [
   z.object({ ...request, type: z.literal("toast"), text: z.string().min(1).max(200), tone: z.enum(["info", "error"]).default("info") }).strict(),
 ]);
 export type FlowletMessage = z.infer<typeof flowletMessageSchema>;
-export function parseFlowletMessage(raw: unknown, nonce: string): FlowletMessage | null {
+export function parseFlowletMessage(raw: Parameters<typeof flowletMessageSchema.safeParse>[0], nonce: string): FlowletMessage | null {
   const parsed = flowletMessageSchema.safeParse(raw);
   if (!parsed.success || parsed.data.nonce !== nonce) return null;
   return parsed.data;
@@ -72,44 +72,66 @@ export function flowletPermissionError(message: FlowletMessage, frame: FlowletFr
 
 // A patch applied to the stored state (a copy); null when a path does not
 // fit (a key on a list, an index past its end) or the result is too large.
-export function applyStatePatch(state: unknown, ops: readonly PatchOp[]): unknown {
-  let root: unknown = state === undefined ? null : structuredClone(state);
-  for (const { op, path, value } of ops) {
-    if (!path.length) {
-      if (op === "delete") root = null;
-      else if (op === "set") root = value ?? null;
-      else if (isObject(root) && isObject(value)) root = { ...root, ...value };
-      else return null;
-      continue;
-    }
-    if (!isObject(root) && !Array.isArray(root)) root = typeof path[0] === "number" ? [] : {};
-    let parent = root as Record<string | number, unknown>;
-    for (const key of path.slice(0, -1)) {
-      if (!fits(parent, key) || key === "__proto__" || key === "constructor" || key === "prototype") return null;
-      let next = parent[key];
-      if (!isObject(next) && !Array.isArray(next)) next = parent[key] = {};
-      parent = next as Record<string | number, unknown>;
-    }
-    const last = path[path.length - 1];
-    if (!fits(parent, last) || last === "__proto__" || last === "constructor" || last === "prototype") return null;
-    if (op === "delete") {
-      if (Array.isArray(parent) && typeof last === "number") parent.splice(last, 1);
-      else delete parent[last];
-    } else if (op === "set") parent[last] = value ?? null;
-    else {
-      const current = parent[last];
-      if (!isObject(value)) return null;
-      parent[last] = isObject(current) ? { ...current, ...value } : { ...value };
-    }
+const stateSchema = z.json();
+type State = z.infer<typeof stateSchema>;
+type StateObject = { [key: string]: State };
+type Container = StateObject | State[];
+const indexSchema = z.number().int().nonnegative();
+const objectState = (value: State): value is StateObject => value instanceof Object && !Array.isArray(value);
+const container = (value: State): value is Container => Array.isArray(value) || objectState(value);
+
+function patchKey(parent: Container, key: string | number) {
+  if (Array.isArray(parent)) {
+    const index = indexSchema.safeParse(key);
+    return index.success && index.data <= parent.length ? index.data : null;
   }
+  if (key === "__proto__" || key === "constructor" || key === "prototype") return null;
+  return z.string().safeParse(key).data ?? null;
+}
+
+export function applyStatePatch(state: Parameters<typeof stateSchema.parse>[0], ops: readonly PatchOp[]): State {
   try {
-    return byteLength(JSON.stringify(root ?? null)) <= MAX_BLOCK_DATA ? root : null;
+    let root = stateSchema.parse(state ?? null);
+    for (const { op, path, value } of ops) {
+      const incoming = op === "delete" ? null : stateSchema.parse(value ?? null);
+      if (!path.length) {
+        if (op !== "merge") root = incoming;
+        else if (objectState(root) && objectState(incoming)) root = { ...root, ...incoming };
+        else return null;
+        continue;
+      }
+      if (!container(root)) root = indexSchema.safeParse(path[0]).success ? [] : {};
+      let parent: Container = root;
+      for (const part of path.slice(0, -1)) {
+        const key = patchKey(parent, part);
+        if (key === null) return null;
+        const current: State = Object.hasOwn(parent, key) ? (Array.isArray(parent) ? parent[Number(key)] : parent[key]) : null;
+        const next: Container = container(current) ? current : {};
+        if (Array.isArray(parent)) parent[Number(key)] = next;
+        else parent[key] = next;
+        parent = next;
+      }
+      const key = patchKey(parent, path[path.length - 1]);
+      if (key === null) return null;
+      if (op === "delete") {
+        if (Array.isArray(parent)) parent.splice(Number(key), 1);
+        else delete parent[key];
+      } else {
+        let next = incoming;
+        if (op === "merge") {
+          if (!objectState(incoming)) return null;
+          const current: State = Object.hasOwn(parent, key) ? (Array.isArray(parent) ? parent[Number(key)] : parent[key]) : null;
+          if (objectState(current)) next = { ...current, ...incoming };
+        }
+        if (Array.isArray(parent)) parent[Number(key)] = next;
+        else parent[key] = next;
+      }
+    }
+    return byteLength(JSON.stringify(root)) <= MAX_BLOCK_DATA ? root : null;
   } catch {
     return null;
   }
 }
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const fits = (parent: unknown, key: string | number) => (Array.isArray(parent) ? typeof key === "number" && key <= parent.length : typeof key === "string");
 
 // Addresses openUrl may open: http(s) only, never script or data URLs.
 export function openableUrl(raw: string): string | null {

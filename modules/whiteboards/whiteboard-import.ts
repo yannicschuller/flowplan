@@ -904,7 +904,7 @@ export function placeDrafts(
   });
   // Topics of mind maps (templates, copies) keep their tree under the new
   // ids; lines that slipped in are dropped (they are drawn, not stored).
-  return placed.some((i) => i.mindMap || i.mindLine) ? (mindRemapCopies(placed, ids) as (WhiteboardItem & { id: string })[]) : placed;
+  return placed.some((i) => i.mindMap || i.mindLine) ? mindRemapCopies(placed, ids) : placed;
 }
 
 // Image items with "import:<id>" get their stored address; without one they

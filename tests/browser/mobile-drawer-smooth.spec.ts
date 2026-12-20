@@ -1,3 +1,4 @@
+import { createdResult } from "../helpers/created-result";
 import { test, expect, type Page } from "@playwright/test";
 
 // The navigation drawer on phones moves with the tap (#1314): in the iOS
@@ -22,22 +23,15 @@ async function setUp(page: Page) {
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
     // The app's web view (flowplan-app, src/bridge-script.ts).
-    (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: () => {} };
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = {
+    Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } });
+    Object.assign(window, { FlowplanApp: {
       platform: "ios",
       version: "1.4.0",
       refresh: () => {},
       haptic: () => {},
       backState: () => {},
       openSettings: () => {},
-    };
-    const hideDevBadge = () => {
-      const style = document.createElement("style");
-      style.textContent = "nextjs-portal { display: none !important; }";
-      document.head.append(style);
-    };
-    if (document.head) hideDevBadge();
-    else document.addEventListener("DOMContentLoaded", hideDevBadge);
+    } });
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const title = `Smooth drawer ${Date.now()}`;
@@ -46,7 +40,7 @@ async function setUp(page: Page) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  return { id: (await response.json()).id as string, title };
+  return { id: createdResult(await response.json()).id, title };
 }
 
 const tabBar = (page: Page) => page.getByRole("navigation", { name: "Schnellnavigation" });
@@ -78,7 +72,7 @@ const actAndWatch = (page: Page, action: "tap" | "escape") =>
   page.evaluate(async (action) => {
     const shell = document.querySelector<HTMLElement>(".app-shell")!;
     if (action === "tap") {
-      const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => /^Navigation/.test(b.getAttribute("aria-label") || ""))!;
+      const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => b.getAttribute("aria-label")?.startsWith("Navigation"))!;
       tab.click();
     } else {
       (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
@@ -86,7 +80,7 @@ const actAndWatch = (page: Page, action: "tap" | "escape") =>
     const atOnce = shell.dataset.nav === "open";
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const running = (el: Element | null) =>
-      (el?.getAnimations() ?? []).filter((a) => a.playState === "running").map((a) => (a as CSSTransition).transitionProperty);
+      (el?.getAnimations() ?? []).filter((a): a is CSSTransition => a instanceof CSSTransition && a.playState === "running").map((a) => a.transitionProperty);
     return {
       atOnce,
       sidebar: running(shell.querySelector(":scope > .sidebar")),
@@ -123,8 +117,14 @@ test("Navigation: the drawer slides and the page fades with the tap; Escape and 
   // The app's back (its swipe or Android's back button) closes it too.
   await menuTab(page).tap();
   await expectOpen(page, true);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { FlowplanNavigation?: { canGoBack: () => boolean } }).FlowplanNavigation?.canGoBack())).toBe(true);
-  expect(await page.evaluate(() => (window as unknown as { FlowplanNavigation: { back: () => boolean } }).FlowplanNavigation.back())).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const host: Window & { FlowplanNavigation?: { canGoBack: () => boolean } } = window;
+    return host.FlowplanNavigation?.canGoBack();
+  })).toBe(true);
+  expect(await page.evaluate(() => {
+    const host: Window & { FlowplanNavigation?: { back: () => boolean } } = window;
+    return host.FlowplanNavigation?.back();
+  })).toBe(true);
   await expectOpen(page, false);
   // The page stayed where it was.
   await expect(page).toHaveURL(new RegExp(`#page=${doc.id}`));
@@ -140,7 +140,7 @@ test("Navigation: opening and closing the drawer does not render the open docume
   // Let the page settle (its first reloads, presence); nothing in it has
   // the focus, which the drawer would take (a focused editor renders).
   await page.waitForTimeout(1500);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
 
   // React's own record of a component: the first hook of a function
   // component is a new object each time it renders. Found from the
@@ -148,27 +148,31 @@ test("Navigation: opening and closing the drawer does not render the open docume
   // and of its block controls (editor, onCopyLink).
   const snapshot = () =>
     page.evaluate(() => {
-      type Fiber = { tag: number; return: Fiber | null; alternate: Fiber | null; stateNode: unknown; memoizedProps: Record<string, unknown> | null; memoizedState: unknown };
+      type Fiber = { tag: number; return: Fiber | null; alternate: Fiber | null; stateNode: unknown; memoizedProps: object | null; memoizedState: unknown };
       // ProseMirror creates its own element; the nearest ancestor that
       // React rendered carries the fiber.
-      const fiberKey = (n: Element) => Object.keys(n).find((k) => k.startsWith("__reactFiber$"));
+      const fiberKey = (n: Element) => Object.keys(n).find((k): k is `__reactFiber$${string}` => k.startsWith("__reactFiber$"));
       let el: Element | null = document.querySelector(".page-content .ProseMirror");
       while (el && !fiberKey(el)) el = el.parentElement;
       if (!el) throw new Error("no React element around the editor");
-      const start = (el as unknown as Record<string, Fiber>)[fiberKey(el)!];
+      const start: Fiber | undefined = Object.getOwnPropertyDescriptor(el, fiberKey(el)!)?.value;
+      if (!start) throw new Error("missing editor fiber");
       // The fiber of the committed tree (a DOM node may point at either twin).
       let root: Fiber = start;
       while (root.return) root = root.return;
-      const committed = (root.stateNode as { current: Fiber }).current === root;
+      const state = root.stateNode;
+      if (!(state instanceof Object) || !("current" in state)) throw new Error("missing current React root");
+      const committed = state.current === root;
       let fiber: Fiber | null = committed ? start : start.alternate ?? start;
-      const found: Record<string, unknown> = {};
+      type Snapshot = { editor?: unknown; controls?: unknown };
+      const found: Snapshot = {};
       for (; fiber; fiber = fiber.return) {
         const props = fiber.memoizedProps;
-        if (!props || typeof props !== "object") continue;
+        if (!props) continue;
         if (!found.controls && "onCopyLink" in props && "editor" in props) found.controls = fiber.memoizedState;
         if (!found.editor && "generation" in props && "onHtml" in props && "pageId" in props) found.editor = fiber.memoizedState;
       }
-      const w = window as unknown as { __renders: Record<string, unknown>[] };
+      const w: Window & { __renders?: Snapshot[] } = window;
       (w.__renders ??= []).push(found);
       const list = w.__renders;
       const [before, after] = list.slice(-2);

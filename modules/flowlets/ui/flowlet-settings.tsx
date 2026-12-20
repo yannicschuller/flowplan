@@ -4,7 +4,8 @@
 // network origins, its versions (immutable, by SHA-256) and which one is
 // active, switch it off or remove it. The approval of the grants happens
 // where a block is inserted (modules/flowlets/ui/flowlet-block.ts).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useRef, useState } from "react";
 import { PuzzlePiece, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -39,26 +40,32 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
     [versions, setVersions] = useState<Record<string, { active: string | null; canManage: boolean; versions: Version[] }>>({});
   const file = useRef<HTMLInputElement>(null);
   const target = useRef<string>("");
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean } }>(`/api/plugins?workspace=${workspaceId}`);
+      const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean } }>(`/api/plugins?workspace=${workspaceId}`, undefined, {}, signal);
+      if (signal?.aborted) return;
       const list = r.plugins.filter((p): p is Flowlet => p.kind === "bundle");
       setFlowlets(list);
       if (r.flowlets) setState(r.flowlets);
       const all: typeof versions = {};
-      for (const f of list) all[f.id] = await api(`/api/flowlets/versions?plugin=${f.id}`);
+      for (const f of list) all[f.id] = await api(`/api/flowlets/versions?plugin=${f.id}`, undefined, {}, signal);
+      if (signal?.aborted) return;
       setVersions(all);
     } catch (e) {
-      onError((e as Error).message);
+      if (!signal?.aborted) onError(e instanceof Error ? e.message : String(e));
     }
   }, [workspaceId, onError]);
-  useEffect(() => void load(), [load]);
-  const act = async (body: Record<string, unknown>) => {
+  useAbortableTask(load, { onError: (error) => onError(error.message) });
+  const act = async (body:
+    | { action: "plugin.delete"; pluginId: string }
+    | { action: "plugin.update"; pluginId: string; enabled: boolean }
+    | { action: "flowlet.activate" | "flowlet.version.delete"; pluginId: string; hash: string }
+  ) => {
     try {
       await api("/api/command", body);
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     }
   };
   const upload = async (picked: File, flowletId: string) => {
@@ -80,7 +87,7 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
       });
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy("");
     }
@@ -100,7 +107,7 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
         onChange={(e) => {
           const picked = e.target.files?.[0];
           e.target.value = "";
-          if (picked) void upload(picked, target.current);
+          if (picked) return upload(picked, target.current);
         }}
       />
       <SettingGroup
@@ -160,7 +167,7 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
                     aria-label={t("Flowlet entfernen", "Remove Flowlet")}
                     onClick={async () => {
                       if (await confirmDanger(t("Flowlet mit allen Versionen entfernen? Seine Blöcke zeigen danach nur noch ihren Text.", "Remove the Flowlet with all its versions? Its blocks then only show their text."), t("Entfernen", "Remove")))
-                        void act({ action: "plugin.delete", pluginId: flowlet.id });
+                        await act({ action: "plugin.delete", pluginId: flowlet.id });
                     }}
                   >
                     <Trash size={18} />
@@ -183,7 +190,7 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
                 label={t("Aktiv", "Active")}
                 description={t("Ausgeschaltet zeigen seine Blöcke nur ihren Text und seine Dateien werden nicht mehr ausgeliefert.", "Switched off, its blocks only show their text and its files are no longer served.")}
                 checked={flowlet.enabled}
-                onChange={(enabled) => void act({ action: "plugin.update", pluginId: flowlet.id, enabled })}
+                onChange={(enabled) => act({ action: "plugin.update", pluginId: flowlet.id, enabled })}
               />
             )}
             <SettingRow wide label={t("Versionen", "Versions")}>
@@ -198,10 +205,10 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
                     {info?.active === v.hash && <StatusBadge tone="ok">{t("Aktiv", "Active")}</StatusBadge>}
                     {manage && info?.active !== v.hash && (
                       <span className="flowlet-version-actions">
-                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash })}>
+                        <button type="button" className="button" onClick={() => act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash })}>
                           {t("Aktivieren", "Activate")}
                         </button>
-                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash })}>
+                        <button type="button" className="button" onClick={() => act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash })}>
                           {t("Löschen", "Delete")}
                         </button>
                       </span>

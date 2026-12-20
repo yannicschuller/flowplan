@@ -465,3 +465,17 @@ test("failed plugin listings retry immediately and successful lists stay cached"
   assert.equal((await pagePlugins("page"))[0]?.id, "example");
   assert.equal(calls.length, 2);
 });
+
+test("Flowlet listings preserve bundle identity, grants and data sources", async (t) => {
+  mount(t);
+  const { pagePlugins } = await import("../modules/editor-kit/ui/plugin-block");
+  const plugin = {
+    id: "tasks", kind: "bundle", hash: "version", name: "Tasks", version: "1.0.0",
+    blocks: [{ type: "tasks", label: "Tasks", icon: "", description: "", entry: "/ext/tasks", dataSources: ["tasks"] }],
+    dataSources: { tasks: { name: "Tasks", properties: { title: { name: "Title", type: "text", required: true } } } },
+    consent: { requested: ["records.read"], approved: null, wider: ["records.read"], network: [] },
+    permissions: [], settings: {}, size: { height: 200, maxHeight: 600 },
+  };
+  replies.push(async () => win.Response.json({ plugins: [plugin] }));
+  assert.deepEqual(await pagePlugins("flowlet-page"), [plugin]);
+});

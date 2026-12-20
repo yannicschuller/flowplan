@@ -12,6 +12,6 @@ export const DEFAULT_NEXTCLOUD_EMBEDS_AUTO = false;
 export const nextcloudEmbedsAutoSchema = z.boolean();
 
 // What a stored value means: only an explicit "on" loads right away.
-export function nextcloudEmbedsAutoOf(value: unknown): boolean {
+export function nextcloudEmbedsAutoOf(value: boolean | number | string | null | undefined): boolean {
   return value === true || value === 1 || value === "1";
 }

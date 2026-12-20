@@ -1434,7 +1434,7 @@ const tools: Tool[] = [
       "Copies a page with everything below it (sub-pages, a database's records, attachments), like Duplicate in its menu in Flowplan. The copy's title gets \"(Kopie)\" or \"(copy)\" added (rename it with update_page) and it goes right after the original; links between the copied pages point into the copy. Comments and history are not copied. Use move_page to put it elsewhere, duplicate_space for a whole space. Needs editor rights on the page and read access to every page below it; not for locked or encrypted pages. Answers the copy's page ID and how many pages were copied.",
     input: z.object({ pageId: id("Page ID to copy") }),
     write: true,
-    run: duplicatePage as Tool["run"],
+    run: (user, args) => duplicatePage(user, { pageId: uuid.parse(args.pageId) }),
   },
   {
     name: "trash_page",

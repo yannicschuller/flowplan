@@ -17,11 +17,11 @@ import { officeImageResponse, officePreviewResponse } from "@/modules/viewers/of
 
 type Context = { params: Promise<{ path?: string[] }> };
 
-const failure = (e: unknown) => {
+const failure = (e: Parameters<typeof serverError>[0]) => {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", ...(e instanceof NextcloudError ? { code: e.code } : {}) },
+    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", code: e instanceof NextcloudError ? e.code : undefined },
     { status: e instanceof HttpError ? e.status : serverError(e), headers: { "Cache-Control": "no-store" } },
   );
 };

@@ -1,3 +1,4 @@
+import { createdResult } from "../helpers/created-result";
 import { test, expect, type Page } from "@playwright/test";
 import { boardInsert } from "./whiteboard-ui";
 
@@ -19,7 +20,7 @@ async function newBoard(page: Page, title: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "whiteboard" },
   });
   expect(r.ok(), await r.text()).toBe(true);
-  return (await r.json()).id as string;
+  return createdResult(await r.json()).id;
 }
 const board = (page: Page) => page.getByLabel("Whiteboard", { exact: true });
 const topic = (page: Page, name: string) => board(page).getByRole("treeitem", { name, exact: true });

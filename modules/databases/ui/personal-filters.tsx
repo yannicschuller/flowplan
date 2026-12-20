@@ -18,7 +18,7 @@ import { conditionTimeZone, effectiveFilterGroup, filterCount, hasRelativeFilter
 import { filterChipText } from "@/modules/database-model/database-phone";
 import { filterChipLabel } from "@/modules/databases/view-toolbar";
 import { MAX_PERSONAL_FILTERS, replacePersonalRule } from "@/modules/databases/personal-filters";
-import type { Field, Filter, FilterGroup, FilterNode, Row, User, View } from "@/modules/shared/types";
+import type { Field, FilterGroup, FilterNode, Row, User, View } from "@/modules/shared/types";
 
 export function PersonalFilterBar({
   view,
@@ -55,7 +55,8 @@ export function PersonalFilterBar({
     if (!personal || !onChange) return;
     const op = operatorsFor(field)[0];
     const timeZone = conditionTimeZone({ op }, field, browserZone());
-    const condition: FilterNode = { kind: "condition", field: field.id, op, value: "", ...(timeZone ? { timeZone } : {}) };
+    const condition: FilterNode = { kind: "condition", field: field.id, op, value: "" };
+    if (timeZone) condition.timeZone = timeZone;
     picked.current = true;
     onChange({ kind: "group", join: "and", rules: [...rules, condition] });
     setOpenIndex(rules.length);
@@ -96,7 +97,7 @@ export function PersonalFilterBar({
             </span>
           );
         }
-        const condition = rule as Filter & { kind: "condition" };
+        const condition = rule;
         const label = filterChipText({ index, field: condition.field, condition }, fields, t, members);
         return (
           <span key={index} className="personal-filter-badge">

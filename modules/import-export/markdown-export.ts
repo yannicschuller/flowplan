@@ -508,7 +508,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         if (!row) return null;
         try {
           // A Flowlet (#1318) has no address of its own ("flowlet:<id>").
-          return { name: String(JSON.parse(row.manifest).name || ""), url: /^https:\/\//.test(row.url) ? row.url.replace(/flowplan-plugin\.json$/, "") : "" };
+          return { name: String(JSON.parse(row.manifest).name || ""), url: row.url.startsWith("https://") ? row.url.replace(/flowplan-plugin\.json$/, "") : "" };
         } catch {
           return null;
         }

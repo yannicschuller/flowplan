@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // talks to Nextcloud; the server's fetch (modules/nextcloud/nextcloud.ts, tested in
 // tests/nextcloud-embeds.test.ts against a local mock) is answered here by
 // a stand-in of POST /api/nextcloud, so no Nextcloud is needed.
-async function command(page: Page, data: Record<string, unknown>) {
+async function command<Input extends { action: string }>(page: Page, data: Input) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();
@@ -39,7 +40,7 @@ test("a Nextcloud embed shows its card, loads through Flowplan on a click and as
   });
   const loads: { url: string; password?: string; pageId?: string }[] = [];
   await page.route("**/api/nextcloud", (route) => {
-    const body = route.request().postDataJSON() as { url: string; password?: string; pageId?: string };
+    const body = z.looseObject({ url: z.string(), password: z.string().optional(), pageId: z.string().optional() }).parse(route.request().postDataJSON());
     loads.push(body);
     if (body.url === LOCKED && body.password !== "s3cret-pass")
       return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "password", code: body.password ? "wrong-password" : "password" }) });

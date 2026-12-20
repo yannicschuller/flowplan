@@ -10,7 +10,10 @@
 // PDF's pages, the picture, the Office preview, the text. A share with a
 // password asks for it on the card; the password goes with that one load
 // and is not kept. No frame of Nextcloud.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { z } from "zod";
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { createRoot, type Root } from "react-dom/client";
 import { ArrowSquareOut, Cloud, File, FileDoc, FileImage, FilePdf, FileText, LockSimple, X } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
@@ -19,12 +22,11 @@ import { openOffice } from "@/modules/viewers/ui/office-viewer";
 import { api } from "@/modules/ui/ui/ui";
 import { sizeText } from "@/modules/shared/size-text";
 import { nextcloudShareOf, storedNextcloudShare } from "@/modules/nextcloud/nextcloud-links";
-import { rememberNextcloud, rememberedNextcloud, setNextcloudConsent, useNextcloudConsent, type NextcloudOpened } from "@/modules/nextcloud/nextcloud-consent";
+import { rememberNextcloud, rememberedNextcloud, setNextcloudConsent, useNextcloudConsent, type NextcloudOpened, type NextcloudContext } from "@/modules/nextcloud/nextcloud-consent";
 import type { Locale } from "@/modules/i18n/i18n";
 // This module loads only where a Nextcloud embed shows
 // (modules/nextcloud/ui/nextcloud-embed-lazy.tsx): the document's bundle does not
 // carry the card and its viewers.
-import type { NextcloudContext } from "./nextcloud-embed-lazy";
 
 type Failure = { code: string; message: string };
 type State = { status: "idle" } | { status: "loading" } | { status: "password"; wrong: boolean } | { status: "failed"; failure: Failure } | { status: "ready"; file: NextcloudOpened };
@@ -57,13 +59,11 @@ function FileIcon({ view, size = 26 }: { view?: NextcloudOpened["view"]; size?: 
 function TextView({ src }: { src: string }) {
   const t = useT();
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(src, { credentials: "same-origin", signal: controller.signal })
-      .then(async (r) => setText(r.ok ? (await r.text()).slice(0, 100_000) : ""))
-      .catch(() => !controller.signal.aborted && setText(""));
-    return () => controller.abort();
+  const loadText = useCallback(async (signal: AbortSignal) => {
+    const response = await fetch(src, { credentials: "same-origin", signal });
+    return response.ok ? (await response.text()).slice(0, 100_000) : "";
   }, [src]);
+  useAbortableTask(loadText, { onSuccess: setText, onError: () => setText("") });
   if (text === null) return <p className="nextcloud-embed-wait">{t("Wird geladen …", "Loading …")}</p>;
   return <pre className="nextcloud-embed-text">{text}</pre>;
 }
@@ -83,12 +83,12 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
   const off = !!consent.servers && !nextcloudShareOf(src, consent.servers);
   const where = host(src);
 
-  const messages: Record<string, string> = {
+  const messages = new Map(Object.entries({
     off: t("Nextcloud-Einbettungen von diesem Server sind hier nicht freigegeben.", "Nextcloud embeds from this server are not allowed here."),
     missing: t("Die Freigabe gibt es nicht mehr: abgelaufen oder entfernt.", "The share no longer exists: it expired or was removed."),
     "no-download": t("Diese Freigabe erlaubt kein Herunterladen.", "This share does not allow downloads."),
     folder: t("Das ist ein Ordner. Flowplan zeigt einzelne Dateien; verlinke eine Datei daraus.", "This is a folder. Flowplan shows single files; link a file inside it."),
-  };
+  }));
   const load = async (withPassword = "") => {
     if (!share) return;
     setState({ status: "loading" });
@@ -97,29 +97,42 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: src, ...(withPassword ? { password: withPassword } : {}), ...(context.shareToken ? {} : { pageId: context.pageId, rowId: context.rowId }) }),
+        body: JSON.stringify({
+          url: src,
+          password: withPassword || undefined,
+          pageId: context.shareToken ? undefined : context.pageId,
+          rowId: context.shareToken ? undefined : context.rowId,
+        }),
       });
-      const body = (await response.json().catch(() => ({}))) as Partial<NextcloudOpened> & { error?: string; code?: string };
+      const payload = await response.json();
       if (response.ok) {
-        const file = body as NextcloudOpened;
+        const file = z.object({
+          src: z.string().nullable(),
+          name: z.string(),
+          size: z.number(),
+          mime: z.string(),
+          view: z.enum(["pdf", "image", "office", "text", "other"]),
+        }).parse(payload);
         rememberNextcloud(key, file);
         setPassword("");
         return setState({ status: "ready", file });
       }
+      const body = z.object({ error: z.string().optional(), code: z.string().optional() }).parse(payload);
       if (body.code === "password" || body.code === "wrong-password") return setState({ status: "password", wrong: body.code === "wrong-password" });
       const code = body.code || "failed";
-      setState({ status: "failed", failure: { code, message: messages[code] || body.error || t("Nextcloud hat nicht geantwortet. Versuche es später noch einmal.", "Nextcloud did not answer. Try again later.") } });
+      setState({ status: "failed", failure: { code, message: messages.get(code) || body.error || t("Nextcloud hat nicht geantwortet. Versuche es später noch einmal.", "Nextcloud did not answer. Try again later.") } });
     } catch {
       setState({ status: "failed", failure: { code: "failed", message: t("Nextcloud hat nicht geantwortet. Versuche es später noch einmal.", "Nextcloud did not answer. Try again later.") } });
     }
   };
   // "Always load": once, in the app only, never on published pages.
-  useEffect(() => {
-    if (tried.current || off || published || !consent.always || !consent.account || state.status !== "idle") return;
+  const current = useLiveRef({ load, status: state.status });
+  const autoLoad = useCallback(async () => {
+    if (tried.current || off || published || !consent.always || !consent.account || current.current?.status !== "idle") return;
     tried.current = true;
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [off, published, consent.always, consent.account]);
+    await current.current.load();
+  }, [off, published, consent.always, consent.account, current]);
+  useAbortableTask(autoLoad, { onError: console.error });
   if (!share) return null;
 
   const openLink = (
@@ -170,7 +183,7 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (password) void load(password);
+    if (password) return load(password);
   };
   return (
     <div className="consent-embed-card nextcloud-embed-card" data-off={off || undefined} data-state={state.status}>
@@ -214,14 +227,14 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
           </form>
         )}
         {!off && state.status !== "password" && !(state.status === "failed" && state.failure.code === "missing") && (
-          <button type="button" className="consent-embed-load" disabled={state.status === "loading"} onClick={() => void load()}>
+          <button type="button" className="consent-embed-load" disabled={state.status === "loading"} onClick={() => load()}>
             {state.status === "loading" ? t("Wird geladen …", "Loading …") : t("Mit Nextcloud laden", "Load from Nextcloud")}
           </button>
         )}
         {openLink}
         {!off && consent.account && !published && state.status !== "password" && (
           <label className="checkbox-label consent-embed-always">
-            <input type="checkbox" checked={consent.always} onChange={(e) => void chooseAlways(e.currentTarget.checked)} />
+            <input type="checkbox" checked={consent.always} onChange={(e) => chooseAlways(e.currentTarget.checked)} />
             <span>{t("Nextcloud-Einbettungen immer laden", "Always load Nextcloud embeds")}</span>
           </label>
         )}

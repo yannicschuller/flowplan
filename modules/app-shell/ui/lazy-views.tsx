@@ -5,6 +5,9 @@ import { loadedCatalog } from "@/modules/templates/template-catalog-client";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
+function Loading({ what }: { what: "document" | "whiteboard" }) {
+  return <PageBodyLoading variant={what} />;
+}
 // Share each import between preloadOfflineViews and the lazy view so
 // a page created offline can use the already cached chunk (#370).
 export const loadEditor = () => import("@/modules/screens/ui/editor");
@@ -18,7 +21,7 @@ export const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
 export const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
 export const DocumentEditor = dynamic(() => loadView(loadEditor), {
   ssr: false,
-  loading: () => <PageBodyLoading variant="document" />,
+  loading: () => <Loading what="document" />,
 });
 // Databases with their views, toolbar, tools and records: loaded with the
 // first database (started together with the page's data, below, and on
@@ -101,7 +104,7 @@ export const DesktopIdentity = dynamic(() => import("./desktop-identity").then((
 export const OfflineOfferPrompt = dynamic(() => import("@/modules/offline/ui/offline-offer"), { ssr: false });
 export const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
   ssr: false,
-  loading: () => <PageBodyLoading variant="whiteboard" />,
+  loading: () => <Loading what="whiteboard" />,
 });
 // The settings with the instance's sections (#532; each section loads with
 // its page, modules/settings/ui/registry.tsx): loaded when opened.

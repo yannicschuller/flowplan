@@ -7,6 +7,7 @@
 // tab is kept (sessionStorage, like the view shape in modules/ui/ui/skeleton.tsx)
 // for the placeholder before the first paint (modules/app-shell/route-pending.ts).
 // Free of React and the DOM.
+import { z } from "zod";
 import type { PageKind } from "@/modules/shared/types";
 
 export type PageSkeletonVariant = "document" | "database" | "whiteboard" | "canvas" | "list";
@@ -41,7 +42,7 @@ export function skeletonBlockRoom(page: { kind?: string | null; locked?: number 
 
 // The shapes of the pages opened in this tab, for the placeholder of a
 // reload (only the shape, no content; bounded).
-export const PAGE_SHAPE_KEY = "flowplan:page-shape";
+export const PAGE_VARIANT_KEY = "flowplan:page-shape";
 const LIMIT = 200;
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -53,10 +54,10 @@ const session = (): Store | null => {
   }
 };
 
-function read(store: Store | null): Record<string, PageSkeletonVariant> {
+function read(store: Pick<Store, "getItem"> | null): Record<string, PageSkeletonVariant> {
   try {
-    const value = JSON.parse(store?.getItem(PAGE_SHAPE_KEY) || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const value = JSON.parse(store?.getItem(PAGE_VARIANT_KEY) || "{}");
+    return z.record(z.string(), z.enum(PAGE_SKELETON_VARIANTS).catch("document")).parse(value);
   } catch {
     return {};
   }
@@ -64,7 +65,7 @@ function read(store: Store | null): Record<string, PageSkeletonVariant> {
 
 /** Keeps the shape of a page opened in this tab (the document shape is the
  *  default and is not kept). */
-export function rememberPageShape(pageId: string, variant: PageSkeletonVariant, store: Store | null = session()) {
+export function rememberPageVariant(pageId: string, variant: PageSkeletonVariant, store: Store | null = session()) {
   if (!store || !pageId) return;
   const all = read(store);
   if ((all[pageId] ?? "document") === variant) return;
@@ -73,12 +74,12 @@ export function rememberPageShape(pageId: string, variant: PageSkeletonVariant, 
   const keys = Object.keys(all);
   if (keys.length > LIMIT) delete all[keys[0]];
   try {
-    store.setItem(PAGE_SHAPE_KEY, JSON.stringify(all));
+    store.setItem(PAGE_VARIANT_KEY, JSON.stringify(all));
   } catch {}
 }
 
 /** The shape kept for a page, or "document". */
-export function pageShapeOf(pageId: string | null | undefined, store: Store | null = session()): PageSkeletonVariant {
+export function pageVariantOf(pageId: string | null | undefined, store: Pick<Store, "getItem"> | null = session()): PageSkeletonVariant {
   const value = pageId ? read(store)[pageId] : undefined;
   return value && PAGE_SKELETON_VARIANTS.includes(value) ? value : "document";
 }

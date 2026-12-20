@@ -59,7 +59,7 @@ export function autoScrollVelocity(y: number, band: Band, zone = AUTO_SCROLL_ZON
  * some browsers: a slow creep would never move). A long pause (a frame the
  * page skipped, a tab in the background) counts as at most 50 ms.
  */
-export function autoScrollStep(velocity: number, elapsed: number, carry = 0): { step: number; carry: number } {
+export function autoScrollStep(velocity: number, elapsed: number, carry = 0) {
   if (!velocity) return { step: 0, carry: 0 };
   const exact = velocity * Math.min(50, Math.max(0, elapsed)) + carry;
   const step = Math.trunc(exact);

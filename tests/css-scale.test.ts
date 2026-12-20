@@ -8,9 +8,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { ALLOWLIST_FILE, CATEGORIES, countRaw, currentCounts, tighten, type Allowlist } from "../scripts/css-scale";
+import { ALLOWLIST_FILE, CATEGORIES, countRaw, currentCounts, tighten, readAllowlist } from "../scripts/css-scale";
 
-const list = JSON.parse(readFileSync(ALLOWLIST_FILE, "utf8")) as Allowlist;
+const list = readAllowlist();
 const current = currentCounts();
 
 const HINT = {

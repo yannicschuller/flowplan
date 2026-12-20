@@ -163,8 +163,8 @@ export function useBoardExtras(api: BoardApi) {
       if (!liveRef.current) return;
       const { folding } = liveRef.current;
       // A topic in a folded branch: the branch opens on this screen.
-      const hidden = liveRef.current.revealTopic?.(itemId) ? (liveRef.current.itemsMap.get(itemId)?.toJSON() as WhiteboardItem | undefined) : undefined;
-      const item = liveRef.current.byId.get(itemId) ?? folding.stored(itemId) ?? (hidden && { ...hidden, id: itemId });
+      const hidden = liveRef.current.revealTopic?.(itemId) ? boardItem.safeParse({ ...liveRef.current.itemsMap.get(itemId)?.toJSON(), id: itemId }).data : undefined;
+      const item = liveRef.current.byId.get(itemId) ?? folding.stored(itemId) ?? hidden;
       if (!item) {
         liveRef.current.onError(t("Dieses Element gibt es auf dem Board nicht mehr.", "This element is no longer on the board."));
         return;
@@ -349,8 +349,8 @@ export function useBoardExtras(api: BoardApi) {
     if (currentId && liveRef.current && lastFlown.current !== `${query}:${currentId}`) {
       lastFlown.current = `${query}:${currentId}`;
       const { folding } = liveRef.current;
-      const hidden = liveRef.current.revealTopic?.(currentId) ? (liveRef.current.itemsMap.get(currentId)?.toJSON() as WhiteboardItem | undefined) : undefined;
-      const item = folding.reveal(currentId) ? folding.stored(currentId) : (liveRef.current.byId.get(currentId) ?? folding.stored(currentId) ?? (hidden && { ...hidden, id: currentId }));
+      const hidden = liveRef.current.revealTopic?.(currentId) ? boardItem.safeParse({ ...liveRef.current.itemsMap.get(currentId)?.toJSON(), id: currentId }).data : undefined;
+      const item = folding.reveal(currentId) ? folding.stored(currentId) : (liveRef.current.byId.get(currentId) ?? folding.stored(currentId) ?? hidden);
       if (item) flyTo(item);
     }
     window.addEventListener("hashchange", go);

@@ -30,7 +30,7 @@ test("iPad: the page's + and a space's tools show in the docked sidebar without 
   expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
 
   // Nothing pointed at, nothing focused: the "+" shows (quieter) …
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await expect.poll(() => row.locator(".nav-add").evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.5);
   // … and so do a space's + and ….
   const tools = page.locator(".sidebar .nav-section[data-space-id] > .nav-section-title > .nav-section-tools").first();
@@ -40,15 +40,18 @@ test("iPad: the page's + and a space's tools show in the docked sidebar without 
   // touch screen – an iPad with a trackpad among them.
   const result = await page.evaluate(() => {
     const queries: string[] = [];
-    for (const sheet of [...document.styleSheets]) {
+    for (const sheet of document.styleSheets) {
       let rules: CSSRuleList;
       try {
         rules = sheet.cssRules;
       } catch {
         continue;
       }
-      for (const rule of [...rules])
+      const pending = Array.from(rules);
+      for (const rule of pending) {
+        if (rule instanceof CSSGroupingRule) pending.push(...rule.cssRules);
         if (rule instanceof CSSMediaRule && /hover:\s*hover/.test(rule.conditionText) && /any-pointer:\s*coarse/.test(rule.conditionText)) queries.push(rule.conditionText);
+      }
     }
     return { queries, valid: queries.every((q) => matchMedia(q).media !== "not all"), matching: queries.filter((q) => matchMedia(q).matches) };
   });

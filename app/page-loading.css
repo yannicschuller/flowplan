@@ -32,6 +32,19 @@
 }
 
 /* ---- a page's head ---- */
+.sk-head[data-writable].icon-inline {
+  padding-top: calc(var(--heading-action-height) + var(--heading-action-gap));
+}
+/* The header actions wrap to two rows on a touch phone. Reserve the
+   same room as .add-cover.header-actions, including its touch gap. */
+@media (max-width: 480px) and (pointer: coarse) {
+  .sk-head[data-writable]:not(.icon-inline) {
+    grid-template-rows: minmax(calc(2 * var(--heading-action-height) + 12px + var(--heading-icon-gap)), auto) auto;
+  }
+  .sk-head[data-writable]:not(.icon-inline) .sk-icon-box {
+    align-self: center;
+  }
+}
 .sk.sk-page-icon {
   width: 44px;
   height: 44px;

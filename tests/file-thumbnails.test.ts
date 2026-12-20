@@ -5,20 +5,10 @@
 // modules/files/file-thumbnails.ts, modules/files/file-image-group.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Window } from "happy-dom";
+import { installDom } from "./helpers/dom-window";
 import { readFileSync } from "node:fs";
 
-const win = new Window({ url: "https://flowplan.test/" });
-Object.assign(globalThis, {
-  window: win,
-  document: win.document,
-  HTMLElement: win.HTMLElement,
-  Element: win.Element,
-  Node: win.Node,
-  MouseEvent: win.MouseEvent,
-  KeyboardEvent: win.KeyboardEvent,
-});
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
@@ -26,6 +16,7 @@ const { renderToStaticMarkup } = await import("react-dom/server");
 const { FILE_THUMB_MAX, FILE_THUMB_MIN, MAX_CELL_THUMBS, fileThumbSize, fileThumbsWidth, splitCellFiles } = await import("../modules/files/file-thumbnails");
 const { fileImageGroup, isViewableImage } = await import("../modules/files/file-image-group");
 const { FileThumbnails } = await import("../modules/files/ui/file-thumbnails");
+const { LocaleProvider } = await import("../modules/i18n/ui/i18n");
 const { FileImageHost, fileImageAt } = await import("../modules/databases/ui/file-image-viewer");
 
 const file = (n: number) => `/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a${String(n).padStart(2, "0")}`;
@@ -106,11 +97,13 @@ test("rendered: square, lazy thumbnails sized by a custom property, chips after 
   assert.equal(plain, '<span class="file-cell"><span class="file-chip">offer.pdf</span></span>');
 });
 
-test("a click on a thumbnail opens the viewer at that image, with all of the cell's images", async () => {
+test("a click on a thumbnail opens the viewer at that image, with all of the cell's images", async (context) => {
+  installDom(context);
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(React.createElement(FileImageHost)));
+  const localized = { locale: "en", children: React.createElement(FileImageHost) } satisfies React.ComponentProps<typeof LocaleProvider>;
+  await act(async () => root.render(React.createElement(LocaleProvider, localized)));
   const cell = document.createElement("td");
   document.body.append(cell);
   const cellRoot = createRoot(cell);
@@ -125,17 +118,18 @@ test("a click on a thumbnail opens the viewer at that image, with all of the cel
   assert.equal(found?.index, 2);
   assert.equal(found?.items.length, 14);
 
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
-  await act(async () => void thumbs[2].dispatchEvent(event));
+  const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+  await act(async () => { thumbs[2].dispatchEvent(event); });
   assert.equal(event.defaultPrevented, true, "no tab");
   const viewer = document.querySelector(".image-viewer");
   assert.ok(viewer, "the viewer is open");
   assert.equal(viewer!.querySelector("img")!.getAttribute("src"), file(2));
   assert.equal(viewer!.querySelector(".expand-viewer-count")?.textContent?.replace(/\s+/g, ""), "3/14");
-  const next = [...document.querySelectorAll<HTMLButtonElement>(".image-viewer button")].find((b) => ["Next", "Weiter"].includes(b.getAttribute("aria-label") || ""));
-  await act(async () => void next!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
+  const next = viewer.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+  assert.ok(next, "the viewer has a Next button");
+  await act(async () => { next.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })); });
   assert.equal(document.querySelector(".image-viewer img")!.getAttribute("src"), file(3), "the next image");
-  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
   assert.ok(document.querySelector(".image-viewer") === null, "closed");
 
   await act(async () => cellRoot.unmount());

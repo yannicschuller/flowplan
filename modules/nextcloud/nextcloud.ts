@@ -41,7 +41,7 @@ import { pinnedLookup } from "@/modules/platform/safe-fetch";
 import { privateAddress } from "@/modules/platform/ip-address";
 import { securityEvent } from "@/modules/auth/security-events";
 import { instanceSettings } from "@/modules/instance/instance-settings";
-import { MAX_NEXTCLOUD_SERVERS, nextcloudServerOf, nextcloudShareOf, nextcloudViewOf, type NextcloudShare, type NextcloudView } from "./nextcloud-links";
+import { nextcloudShareOf, nextcloudViewOf, type NextcloudShare, type NextcloudView } from "./nextcloud-links";
 import type { Identity } from "@/modules/shared/types";
 
 const MB = 1024 * 1024;
@@ -51,7 +51,8 @@ const CACHE_BYTES = 256 * MB;
 const CACHE_ENTRIES = 64;
 const MINUTES_10 = 10 * 60_000;
 
-export const nextcloudAllowPrivate = () => process.env.NEXTCLOUD_ALLOW_PRIVATE === "true";
+import { nextcloudAllowPrivate } from "./nextcloud-servers";
+export { checkedNextcloudServers, nextcloudAllowPrivate } from "./nextcloud-servers";
 
 // What went wrong, for the card: `code` picks its message.
 export type NextcloudCode = "off" | "password" | "wrong-password" | "no-download" | "missing" | "folder" | "too-large" | "failed" | "expired";
@@ -66,29 +67,6 @@ export class NextcloudError extends HttpError {
 }
 const failed = () => new NextcloudError(502, "failed", ct("Nextcloud hat nicht geantwortet. Versuche es später noch einmal.", "Nextcloud did not answer. Try again later."));
 
-// ---- The administrators' list -------------------------------------------
-
-const isLocalName = (host: string) => host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal");
-// Settings → Instance → Extensions & domains: the list as saved, normalised,
-// or a 400 that names the entry. Internal addresses (private IP addresses,
-// localhost) only with NEXTCLOUD_ALLOW_PRIVATE=true; a name that resolves
-// to one is refused when it is fetched.
-export function checkedNextcloudServers(input: unknown, allowPrivate = nextcloudAllowPrivate()): string[] {
-  const list = z.array(z.string().max(300)).max(MAX_NEXTCLOUD_SERVERS, ct(`Höchstens ${MAX_NEXTCLOUD_SERVERS} Nextcloud-Server.`, `At most ${MAX_NEXTCLOUD_SERVERS} Nextcloud servers.`)).parse(input);
-  const out: string[] = [];
-  for (const raw of list.map((entry) => entry.trim()).filter(Boolean)) {
-    const server = nextcloudServerOf(raw);
-    if (!server) throw new HttpError(400, ct(`„${raw}“ ist keine HTTPS-Adresse eines Nextcloud-Servers (ohne Zugangsdaten).`, `“${raw}” is not the HTTPS address of a Nextcloud server (without credentials).`));
-    const host = new URL(server).hostname;
-    if (!allowPrivate && ((isIP(host) && privateAddress(host)) || isLocalName(host))) {
-      securityEvent("blocked.ssrf", { detail: host });
-      throw new HttpError(400, ct(`„${raw}“ ist eine interne Adresse. Interne Server erlaubt NEXTCLOUD_ALLOW_PRIVATE=true.`, `“${raw}” is an internal address. NEXTCLOUD_ALLOW_PRIVATE=true allows internal servers.`));
-    }
-    if (!out.includes(server)) out.push(server);
-  }
-  return out;
-}
-
 // ---- Who may load --------------------------------------------------------
 
 // The Nextcloud embeds stored in a document's HTML.
@@ -98,7 +76,7 @@ export function embedsIn(html: string) {
   return out;
 }
 const notOnPage = () => new HttpError(404, ct("Diese Einbettung steht auf keiner Seite, die du lesen darfst.", "This embed is not on a page you may read."));
-const canWrite = (check: () => Promise<unknown>) => check().then(
+const canWrite = <T>(check: () => Promise<T>) => check().then(
   () => true,
   () => false,
 );
@@ -169,7 +147,7 @@ export function davRequest(raw: string, method: "PROPFIND" | "GET", headers: Rec
         method,
         timeout,
         headers: { "user-agent": "Flowplan-Nextcloud/1.0", ...headers, "content-length": String(Buffer.byteLength(body)) },
-        lookup: pinnedLookup(allowPrivate) as never,
+        lookup: pinnedLookup(allowPrivate),
         agent: false,
       },
       (res) => {
@@ -296,7 +274,7 @@ export async function fetchShareFile(share: NextcloudShare, password: string, de
 // ---- Kept for the viewers ------------------------------------------------
 
 type Kept = { owner: string; name: string; mime: string; data: Buffer; at: number };
-const holder = globalThis as { flowplanNextcloudFiles?: Map<string, Kept> };
+const holder: typeof globalThis & { flowplanNextcloudFiles?: Map<string, Kept> } = globalThis;
 const kept = (holder.flowplanNextcloudFiles ??= new Map());
 function keep(entry: Kept) {
   const now = Date.now();
@@ -364,7 +342,7 @@ async function load(owner: string, url: string, password: string, srcOf: (id: st
 const tooMany = () => new HttpError(429, ct("Zu viele Abrufe von Nextcloud in kurzer Zeit. Bitte warte ein paar Minuten.", "Too many Nextcloud loads in a short time. Please wait a few minutes."));
 
 // POST /api/nextcloud { pageId, rowId?, url, password? }.
-export async function openNextcloudForUser(user: Identity, input: unknown, deps: NextcloudDeps = {}) {
+export async function openNextcloudForUser(user: Identity, input: Parameters<typeof inputSchema.parse>[0], deps: NextcloudDeps = {}) {
   if (user.demo) throw new HttpError(403, ct("In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.", "Not available in the demo. Sign up to use it."));
   const { url, password = "", pageId, rowId } = inputSchema.parse(input);
   if (!pageId) throw notOnPage();
@@ -374,7 +352,7 @@ export async function openNextcloudForUser(user: Identity, input: unknown, deps:
 }
 // POST /api/share/<token>/nextcloud { url, password? } – inside
 // withShareRequest (a link's password, modules/publishing/share-access.ts).
-export async function openNextcloudForShare(token: string, input: unknown, deps: NextcloudDeps = {}) {
+export async function openNextcloudForShare(token: string, input: Parameters<typeof inputSchema.parse>[0], deps: NextcloudDeps = {}) {
   const { url, password = "" } = inputSchema.parse(input);
   await shareMayLoad(token, url);
   if (!allow(`nextcloud-share:${token}`, 60, MINUTES_10)) throw tooMany();

@@ -1131,7 +1131,7 @@
   color: var(--text);
   font-size: 12px;
 }
-.whiteboard:has(> .wb-minimap) .wb-mind-help-toggle {
+.whiteboard:has(> [data-minimap]) .wb-mind-help-toggle {
   bottom: auto;
   top: calc(12px + var(--wb-head-h, 0px) + 52px);
 }

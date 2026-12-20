@@ -7,6 +7,7 @@
 // for its source (this frame's window, opaque origin "null"), its shape,
 // the nonce and the grants; records go to the server with the block's
 // bindings, which checks the grants and the reader's rights again.
+import { z } from "zod";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { blockText, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/modules/document-model/plugin-protocol";
@@ -15,7 +16,7 @@ import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, i
 import { FLOWLET_TOKENS } from "@/modules/flowlets/flowlet-sdk";
 import { showToast } from "@/modules/ui/ui/toast";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
-import type { PluginInfo } from "@/modules/editor-kit/ui/plugin-block";
+import type { PluginInfo } from "@/modules/flowlets/plugin-info";
 
 export type FlowletMount = {
   plugin: PluginInfo;
@@ -148,7 +149,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     approve.type = "button";
     approve.addEventListener("click", () => {
       approve.disabled = true;
-      void fetch("/api/command", {
+      fetch("/api/command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "flowlet.approve", pluginId: plugin.id, hash: plugin.hash, pageId: options.pageId, optional: optional.filter((c) => c.checked).map((c) => c.value) }),
@@ -182,7 +183,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         );
       return fieldCache.get(database)!;
     };
-    void fetch(`/api/flowlets/bindings?page=${encodeURIComponent(options.pageId || "")}`, { cache: "no-store" })
+    fetch(`/api/flowlets/bindings?page=${encodeURIComponent(options.pageId || "")}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { databases: [] }))
       .then(({ databases }: { databases: { id: string; title: string }[] }) => {
         for (const key of sources) {
@@ -239,11 +240,14 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
               rest.append(row);
             }
           };
-          dbSelect.addEventListener("change", () => void renderRest());
-          void renderRest();
+          const renderSelection = () => {
+            renderRest().catch((error) => console.error("Flowlet binding fields failed to load", error));
+          };
+          dbSelect.addEventListener("change", renderSelection);
+          renderSelection();
           panel.insertBefore(section, actions);
         }
-      });
+      }).catch((error) => console.error("Flowlet bindings failed to load", error));
     const actions = el("div", "flowlet-consent-actions");
     const save = el("button", "button primary", tr("Übernehmen", "Apply"));
     save.type = "button";
@@ -276,7 +280,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     nonce = createNonce();
     if (!consent.approved) return showConsent();
     const grants = consent.approved;
-    const post = (message: Record<string, unknown>) => frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, ...message }, "*");
+    const post = <T extends { type: string }>(message: T) => frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, ...message }, "*");
     const reply = (id: string, result: { ok: true; result: unknown } | { ok: false; error: string }) => post({ type: "response", id, ...result });
     const bound = sources.filter((s) => !!bindings[s]);
     frame = document.createElement("iframe");
@@ -317,12 +321,12 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const subscriptions = new Map<string, { source: string; query: RecordQuery }>();
     let serial = 0;
     const refresh = (event: Event) => {
-      const pages = (event as CustomEvent<string[]>).detail || [];
+      const pages = event instanceof CustomEvent ? z.array(z.string()).safeParse(event.detail).data ?? [] : [];
       for (const [key, sub] of subscriptions)
         if (!pages.length || pages.includes(bindings[sub.source]?.database))
-          void records("query", sub.source, { query: sub.query }).then(
+          records("query", sub.source, { query: sub.query }).then(
             (result) => post({ type: "records", subscription: key, result }),
-            () => {},
+            (error) => console.error("Flowlet subscription refresh failed", error),
           );
     };
     window.addEventListener("flowplan:workspace-changed", refresh);
@@ -342,7 +346,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       const denied = flowletPermissionError(message, { readOnly, grants, bound });
       if (denied && "id" in message) return reply(message.id, { ok: false, error: denied });
       const answer = (id: string, work: Promise<unknown>) =>
-        void work.then(
+        work.then(
           (result) => reply(id, { ok: true, result }),
           (e: Error) => reply(id, { ok: false, error: e.message || "error" }),
         );

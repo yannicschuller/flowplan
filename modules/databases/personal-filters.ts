@@ -19,7 +19,7 @@ export const personalFiltersSchema = z.object({
   rules: z.array(z.union([condition, filterGroupSchema])).max(MAX_PERSONAL_FILTERS),
 });
 
-export const EMPTY_PERSONAL: FilterGroup = Object.freeze({ kind: "group", join: "and", rules: [] }) as FilterGroup;
+export const EMPTY_PERSONAL: FilterGroup = Object.freeze({ kind: "group", join: "and", rules: [] });
 
 // Whether any personal filter is set.
 export function hasPersonalFilters(group: FilterGroup | null | undefined): group is FilterGroup {

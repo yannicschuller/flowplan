@@ -391,7 +391,6 @@
   {"from":"app/globals.css","selector":".sk-gallery-card","to":["modules/ui/ui/skeleton.tsx"],"properties":["display","gap","padding-bottom","overflow"]},
   {"from":"app/globals.css","selector":".sk-properties","to":["modules/ui/ui/skeleton.tsx"],"properties":["display","gap","padding-bottom","border-bottom"]},
   {"from":"app/globals.css","selector":".sk-row","to":["modules/ui/ui/skeleton.tsx"],"properties":["align-items","min-height"]},
-  {"from":"app/globals.css","selector":".sk-setting-group","to":["modules/ui/ui/skeleton.tsx"],"properties":["display","gap","padding"]},
   {"from":"app/globals.css","selector":".sk-table","to":["modules/ui/ui/skeleton.tsx"],"properties":["display"]},
   {"from":"app/globals.css","selector":".sk-tabs","to":["modules/ui/ui/ui.tsx"],"properties":["align-items"]},
   {"from":"app/globals.css","selector":".sk-title","to":["modules/ui/ui/ui.tsx"],"properties":["min-height","mask-image"]},

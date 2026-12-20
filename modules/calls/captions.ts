@@ -85,7 +85,8 @@ export async function setCaptions(user: Identity, callId: string, clientId: stri
 // speaches answers for a model it has not downloaded), for ten minutes.
 export const CAPTION_MODEL = "Systran/faster-whisper-base";
 const MISSING_MS = 10 * 60_000;
-const missingModels = (globalThis as typeof globalThis & { flowplanCaptionModels?: Map<string, number> }).flowplanCaptionModels ??= new Map();
+const captionRuntime: typeof globalThis & { flowplanCaptionModels?: Map<string, number> } = globalThis;
+const missingModels = captionRuntime.flowplanCaptionModels ??= new Map();
 export function captionModels(whisper: Pick<Transcriber, "url" | "model">, env: Record<string, string | undefined> = process.env, now = Date.now()): string[] {
   const wanted = env.CALLS_CAPTION_MODEL?.trim() || CAPTION_MODEL;
   const fallback = whisper.model || LOCAL_MODEL;

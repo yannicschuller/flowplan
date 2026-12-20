@@ -252,14 +252,14 @@ export default function InlineCommentThread({
         <button
           ref={replyButton}
           type="button"
-          className="text-button inline-comment-reply-open"
+          className="text-button mt-1"
           onClick={() => setReplying(true)}
         >
           {t("Antworten", "Reply")}
         </button>
       ) : (
         <form
-          className={compact ? "inline-comment-reply compact" : undefined}
+          className={compact ? "compact mt-1 display-grid gap-0.5 [&_.comment-composer]:m-0 [&>.text-button]:justify-self-start" : undefined}
           // Escape closes the compact reply field (the card stays open; a
           // second Escape closes it). In the text the composer says so
           // (onEscape: ProseMirror marks every Escape as handled, and an
@@ -271,7 +271,7 @@ export default function InlineCommentThread({
             compact
               ? (e) => {
                   if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
-                  if ((e.target as Element).closest?.("input, textarea, [contenteditable='true']")) return;
+                  if (e.target instanceof Element && e.target.closest("input, textarea, [contenteditable='true']")) return;
                   e.preventDefault();
                   e.stopPropagation();
                   closeReply();

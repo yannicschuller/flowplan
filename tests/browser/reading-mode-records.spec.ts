@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -17,7 +18,7 @@ const shots = process.env.TEST_SHOTS || "test-results/reading-mode-records";
 async function fixture(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -50,7 +51,8 @@ async function fixture(page: Page) {
   const views = escaped(JSON.stringify((await read(source.id)).database.views));
   const html = `<p>Für Samstag.</p><div data-linked-database="${block}" data-linked-source="${source.id}" data-linked-version="1" data-linked-views="${views}">Linked</div><p>Los um sieben.</p>`;
   await command({ action: "document.sync", pageId: host.id, generation: (await read(host.id)).generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  const cells = async (row: string) => ((await read(source.id)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row)!.cells;
+  const records = z.array(z.object({ id: z.string(), cells: z.object({ done: z.unknown(), note: z.unknown(), status: z.unknown() }) }));
+  const cells = async (row: string) => records.parse((await read(source.id)).rows).find((r) => r.id === row)!.cells;
   // The embed's saved views and their version, as the server keeps them.
   const linked = async () => (await page.request.get(`/api/pages/${host.id}/linked/${block}`)).json();
   const saved = async () => {

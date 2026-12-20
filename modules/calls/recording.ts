@@ -540,11 +540,11 @@ async function storeAndTranscribe(r: RecordingRow, user: Identity, mainPath: str
           await orm.update(callRecordingsTable).set({ page_id: page.pageId }).where(eq(callRecordingsTable.id, rid));
           const { resultSettings, prepareResults } = await import("@/modules/ai/results");
           if ((await resultSettings(r.workspace_id)).mode === "auto")
-            await prepareResults(user, r.workspace_id, { kind: "page", pageId: page.pageId }).catch((error) => console.warn("Results of a recording skipped", (error as Error)?.message || error));
+            await prepareResults(user, r.workspace_id, { kind: "page", pageId: page.pageId }).catch((error) => console.warn("Results of a recording skipped", error instanceof Error ? error.message : error));
         }
       }
     } catch (error) {
-      console.error("Transcript of a recording failed", (error as Error)?.message || error);
+      console.error("Transcript of a recording failed", error instanceof Error ? error.message : error);
       await orm.update(callRecordingsTable).set({ error: `transcript: ${errorMessage(error) || "Unknown error"}`.slice(0, 500) }).where(eq(callRecordingsTable.id, rid));
     }
   }

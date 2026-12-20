@@ -83,7 +83,7 @@ async function openMarkup(page: Page, mobile: boolean) {
   // x 200 landed at 208 (0.02 × 348 px to the centre ÷ fit 0.58 = 12 px
   // too far right of the 196 the shrunken box gave).
   await expect(canvas).toHaveAttribute("style", /width/);
-  await canvas.evaluate((el) => Promise.all((el.closest(".modal")?.getAnimations() ?? []).map((a) => a.finished.catch(() => null))));
+  await canvas.evaluate((el) => Promise.allSettled((el.closest(".modal")?.getAnimations() ?? []).map((a) => a.finished)).then(() => undefined));
   await expect(dialog).toHaveCSS("scale", "none"); // modal-in scales the canvas and its screen coordinates.
   const box = (await canvas.boundingBox())!;
   const fit = box.width / W;

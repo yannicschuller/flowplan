@@ -221,7 +221,7 @@ test("a range is one grid, All records fits, zoom with buttons and Ctrl+wheel, s
         const shown = await scroller.evaluate(
           (el) =>
             (el.clientWidth - parseFloat(getComputedStyle(el.firstElementChild!).getPropertyValue("--timeline-label"))) /
-            parseFloat((el.firstElementChild as HTMLElement).style.getPropertyValue("--timeline-day")),
+            parseFloat(getComputedStyle(el.firstElementChild!).getPropertyValue("--timeline-day")),
         );
         const off = (Date.parse(todayKey) - Date.parse(v)) / 86400000;
         return off >= 0 && off < shown;

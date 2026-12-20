@@ -74,10 +74,16 @@ function exampleFlowletZip(name: string): Promise<Buffer> {
     zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
   });
 }
-type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
+const flowletInfo = z.object({ id: z.string(), kind: z.literal("bundle"), name: z.string(), hash: z.string() });
+type FlowletInfo = z.infer<typeof flowletInfo>;
 async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<FlowletInfo> {
-  const find = async () =>
-    ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
+  const find = async () => {
+    const { plugins } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
+    for (const plugin of z.array(z.unknown()).parse(plugins)) {
+      const entry = flowletInfo.safeParse(plugin);
+      if (entry.success && entry.data.name === name) return entry.data;
+    }
+  };
   let flowlet = await find();
   if (!flowlet) {
     await ctx.api.post("/api/flowlets", {
@@ -112,7 +118,7 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
       ["Update the screenshots", true, "2026-03-10"],
       ["Tell the beta testers", false, ""],
     ] as const)
-      await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
+      await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(!!due && { due }) } });
     bindings = JSON.stringify({ tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } });
   }
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
@@ -125,7 +131,7 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
 // items), so the groups show it without the column's name and the footer
 // says "3 Groups · 7 records". `view` adds to the view's settings
 // ({ tableStyle: "minimal" }). Returns the database and its views.
-async function packingList(ctx: SceneContext, view: Record<string, unknown> = {}) {
+async function packingList(ctx: SceneContext, view: { tableStyle?: "minimal" } = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Packing list" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const views = [
@@ -156,7 +162,7 @@ async function packingList(ctx: SceneContext, view: Record<string, unknown> = {}
 }
 // A document with the packing list as a linked view; `extra` adds block
 // options (data-linked-border="none" for "No border"), `view` to the view.
-async function packingDocument(ctx: SceneContext, extra = "", view: Record<string, unknown> = {}) {
+async function packingDocument(ctx: SceneContext, extra = "", view: { tableStyle?: "minimal" } = {}) {
   const { db, views } = await packingList(ctx, view);
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const block = `<div data-linked-database="${crypto.randomUUID()}" data-linked-source="${db}" data-linked-version="1" data-linked-views="${attr(JSON.stringify(views))}"${extra}>Linked database</div>`;
@@ -350,7 +356,7 @@ async function productPhotos(page: Page, ctx: SceneContext) {
   });
   const upload = async (name: string, mimeType: string, buffer: Buffer) => {
     const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: db, file: { name, mimeType, buffer } } });
-    return response.ok() ? ((await response.json()).url as string) : null;
+    return response.ok() ? z.string().parse((await response.json()).url) : null;
   };
   // Each "angle" a different arrangement of the sample picture's regions.
   const photo = (i: number) =>
@@ -422,9 +428,9 @@ async function publishedNextcloud(page: Page, ctx: SceneContext) {
     html: `<p>The figures for the third quarter, straight from our Nextcloud.</p><div class="nextcloud-embed" data-nextcloud-embed="${pdf}" data-title="Q3 report.pdf"><a href="${pdf}">Q3 report.pdf</a></div><div class="nextcloud-embed" data-nextcloud-embed="${locked}"><a href="${locked}">Nextcloud</a></div>`,
   });
   await ctx.command({ action: "page.publish", pageId: id, enabled: true });
-  const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token);
   await page.route(`**/api/share/${token}/nextcloud`, (route) => {
-    const body = route.request().postDataJSON() as { url: string; password?: string };
+    const body = z.object({ url: z.string() }).parse(route.request().postDataJSON());
     if (body.url.includes("LockToken")) return route.fulfill({ status: 401, json: { error: "password", code: "password" } });
     return route.fulfill({ json: { src: `/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`, name: "Q3 report.pdf", size: 48_213, mime: "application/pdf", view: "pdf" } });
   });
@@ -629,7 +635,7 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown>) {
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: { pageComments?: "above"; commentMargin?: boolean }) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -1341,7 +1347,7 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Product roadmap" });
       const child = async (parentId: string, title: string) =>
-        (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId, kind: "document", title })).id as string;
+        z.string().parse((await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId, kind: "document", title })).id);
       const planning = await child(id, "Q1 planning");
       await child(id, "Research");
       const checklist = await child(planning, "Launch checklist");
@@ -2527,7 +2533,7 @@ const editorScenes: Scene[] = [
         { id: "00000000-0000-4000-8000-0000000000a1", name: "Ada Lovelace" },
         { id: "00000000-0000-4000-8000-0000000000b1", name: "Ben Becker" },
       ];
-      const item = (n: number, rest: Record<string, unknown>) => ({ id: String(n).padStart(32, "0"), ...rest });
+      const item = <T extends object>(n: number, rest: T) => ({ id: String(n).padStart(32, "0"), ...rest });
       await page.route("**/api/ai/results/propose", (route) =>
         route.fulfill({
           json: {
@@ -3374,8 +3380,8 @@ const databaseScenes: Scene[] = [
     covers: ["modules/settings/ui/user/group-edit.tsx"],
     steps: async (page, ctx) => {
       const name = "Flowlet builders";
-      const groups = (await (await ctx.api.get(`/api/settings?workspace=${ctx.ids.workspaceId}`)).json().catch(() => ({})))?.groups as { name: string }[] | undefined;
-      if (!groups?.some((g) => g.name === name)) await ctx.command({ action: "group.create", workspaceId: ctx.ids.workspaceId, name }).catch(() => {});
+      const groups = z.array(z.object({ name: z.string() })).optional().parse((await (await ctx.api.get(`/api/settings?workspace=${ctx.ids.workspaceId}`)).json().catch(() => ({})))?.groups);
+      if (!groups?.some((g) => g.name === name)) await ctx.command({ action: "group.create", workspaceId: ctx.ids.workspaceId, name });
       await ctx.open(settingsHash({ area: "settings", section: "groups" }));
       await button(page, `Manage members of ${name}`).first().click();
       await page.getByText("Group permissions").first().waitFor();

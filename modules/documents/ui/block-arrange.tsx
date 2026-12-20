@@ -46,7 +46,7 @@ export function BlockArrange({
   const t = useT();
   const [, setTick] = useState(0);
   const [error, setError] = useState("");
-  const [drag, setDragState] = useState<Drag | null>(null);
+  const [drag, setDragState] = useState<(Drag & { shift: number; line: number | null }) | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const holding = useRef<(() => void) | null>(null);
@@ -54,7 +54,17 @@ export function BlockArrange({
   const refocus = useRef<{ index: number; button: "up" | "down" } | null>(null);
   const setDrag = (next: Drag | null) => {
     dragRef.current = next;
-    setDragState(next);
+    if (!next) return setDragState(null);
+    const shift = next.y - next.startY + ((scrollParent(list.current)?.scrollTop ?? 0) - next.scroll0);
+    // The drop line: at the top of the row below the gap, or the end of the last.
+    const boxes = next.held && next.gap !== null && list.current ? [...list.current.querySelectorAll<HTMLElement>("[data-arrange-index]")] : [];
+    const line =
+      next.held && next.gap !== null && boxes.length && next.gap !== next.from && next.gap !== next.from + 1
+        ? next.gap < boxes.length
+          ? boxes[next.gap].offsetTop - 3
+          : boxes[boxes.length - 1].offsetTop + boxes[boxes.length - 1].offsetHeight + 1
+        : null;
+    setDragState({ ...next, shift, line });
   };
   // Every change of the document (also someone else's) redraws the rows.
   useSubscription(() => {
@@ -71,7 +81,7 @@ export function BlockArrange({
   // After ↑/↓ the moved row stays in view, its button keeps the focus.
   useLayoutSync(() => {
     const next = refocus.current;
-    if (!next) return;
+    if (!next || !rows[next.index]) return;
     refocus.current = null;
     const row = list.current?.querySelector<HTMLElement>(`[data-arrange-index="${next.index}"]`);
     row?.scrollIntoView({ block: "nearest" });
@@ -163,15 +173,8 @@ export function BlockArrange({
     moved(now[at].pos, arrangeTarget(now, at, current.gap));
   }
   const cancel = () => setDrag(null);
-  const shift = drag ? drag.y - drag.startY + ((scrollParent(list.current)?.scrollTop ?? 0) - drag.scroll0) : 0;
-  // The drop line: at the top of the row below the gap, or the end of the last.
-  const boxes = drag?.held && drag.gap !== null && list.current ? [...list.current.querySelectorAll<HTMLElement>("[data-arrange-index]")] : [];
-  const line =
-    drag?.held && drag.gap !== null && boxes.length && drag.gap !== drag.from && drag.gap !== drag.from + 1
-      ? drag.gap < boxes.length
-        ? boxes[drag.gap].offsetTop - 3
-        : boxes[boxes.length - 1].offsetTop + boxes[boxes.length - 1].offsetHeight + 1
-      : null;
+  const shift = drag?.shift ?? 0;
+  const line = drag?.line ?? null;
   return (
     <Modal
       open
@@ -204,7 +207,7 @@ export function BlockArrange({
               key={`${index}-${row.pos}`}
               data-arrange-index={index}
               className={`block-arrange-row${lifted ? " lifted" : ""}`}
-              style={lifted ? ({ "--arrange-shift": `${shift}px` } as CSSProperties) : undefined}
+              style={lifted ? ({ "--arrange-shift": `${shift}px` } satisfies CSSProperties & { "--arrange-shift": string }) : undefined}
             >
               <span className="block-arrange-text">
                 <span className="block-arrange-kind">{kind}</span>

@@ -1,3 +1,5 @@
+import { createdResult } from "../helpers/created-result";
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // K-Note keeps page creation in the toolbar and search in its own navigation row.
@@ -42,16 +44,16 @@ test("pages in the tree have matching visual and accessible depths", async ({ pa
   test.skip(info.project.name !== "desktop", "The tree with a mouse; the drawer shows the same rows.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const boot = (await (await page.request.get("/api/bootstrap")).json()) as { workspace: { id: string }; spaces: { id: string }[] };
+  const boot = z.object({ workspace: z.object({ id: z.string() }), spaces: z.array(z.object({ id: z.string() })).min(1) }).parse(await (await page.request.get("/api/bootstrap")).json());
   const create = async (title: string, parentId: string | null) =>
-    (
+    createdResult(
       await (
         await page.request.post("/api/command", {
           headers: { origin },
           data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId, kind: "document", title },
         })
       ).json()
-    ).id as string;
+    ).id;
   const stamp = Date.now();
   const top = await create(`Ebene 0 ${stamp}`, null);
   const middle = await create(`Ebene 1 ${stamp}`, top);

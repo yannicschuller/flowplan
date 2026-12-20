@@ -1324,8 +1324,8 @@ export const Media = Node.create({
       tag: "div[data-nextcloud-embed]",
       priority: 60,
       getAttrs: (el) => {
-        const src = (el as HTMLElement).getAttribute("data-nextcloud-embed") || "";
-        return storedNextcloudShare(src) ? { src, kind: "nextcloud", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
+        const src = el.getAttribute("data-nextcloud-embed") || "";
+        return storedNextcloudShare(src) ? { src, kind: "nextcloud", title: el.getAttribute("data-title") || "" } : false;
       },
     },
     // PDF with a preview of its first page (modules/pdf/ui/pdf-viewer.tsx).

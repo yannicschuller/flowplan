@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from "react";
 
+// Where a card is: the page (and record) in the app, or the link on a
+// published page – the server checks that the embed is on it.
+export type NextcloudContext = { pageId?: string; rowId?: string; shareToken?: string };
+
 // Nextcloud embeds (#1274) in the browser: the servers the administrators
 // listed (from the workspace's bootstrap; unknown on published pages, where
 // the server answers when someone loads) and whether this person chose

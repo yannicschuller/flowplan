@@ -3,7 +3,8 @@
 // modules/flowlets/flowlets.ts): whether the instance allows them, which network
 // origins they may reach (FLOWLETS_NETWORK=off keeps them off the network
 // regardless) and a switch per Flowlet that blocks it everywhere.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useCallback, useId, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -17,18 +18,20 @@ export function FlowletAdminSettings() {
   const id = useId();
   const { settings, save } = useInstanceSettings();
   const stored = (settings?.flowletNetworkOrigins ?? []).join("\n");
-  const [draft, setDraft] = useState(stored);
+  const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);
+  if (edit && edit.base !== stored) setEdit(null);
+  const draft = edit?.text ?? stored;
   const [error, setError] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
-  useEffect(() => setDraft(stored), [stored]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      setRows((await api<{ flowlets: Row[] }>("/api/admin/flowlets")).flowlets);
+      const result = await api<{ flowlets: Row[] }>("/api/admin/flowlets", undefined, {}, signal);
+      if (!signal?.aborted) setRows(result.flowlets);
     } catch (e) {
-      setError((e as Error).message);
+      if (!signal?.aborted) setError(e instanceof Error ? e.message : String(e));
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  useAbortableTask(load, { onError: (error) => setError(error.message) });
   return (
     <SettingGroup
       id="flowlets"
@@ -62,10 +65,10 @@ export function FlowletAdminSettings() {
         }
       >
         <div className="admin-text-setting multiline">
-          <textarea id={id} rows={3} value={draft} placeholder="https://api.example.org" onChange={(e) => setDraft(e.target.value)} />
+          <textarea id={id} rows={3} value={draft} placeholder="https://api.example.org" onChange={(e) => setEdit({ base: stored, text: e.target.value })} />
           {draft !== stored && (
             <span className="admin-text-actions">
-              <button type="button" className="button" onClick={() => setDraft(stored)}>
+              <button type="button" className="button" onClick={() => setEdit(null)}>
                 {t("Verwerfen", "Discard")}
               </button>
               <button
@@ -73,7 +76,7 @@ export function FlowletAdminSettings() {
                 className="button primary"
                 onClick={() => {
                   setError("");
-                  void save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }).catch((e: Error) => setError(e.message));
+                  save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }).catch((e: Error) => setError(e.message));
                 }}
               >
                 {t("Speichern", "Save")}
@@ -101,7 +104,7 @@ export function FlowletAdminSettings() {
                   <button
                     type="button"
                     className={row.blocked ? "button" : "button danger"}
-                    onClick={() => void api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(load, (e: Error) => setError(e.message))}
+                    onClick={() => api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(() => load(), (e: Error) => setError(e.message))}
                   >
                     {row.blocked ? t("Freigeben", "Unblock") : t("Sperren", "Block")}
                   </button>

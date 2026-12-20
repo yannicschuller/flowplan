@@ -129,6 +129,7 @@
   --text-md-plus: var(--text-md-plus);
   --text-base: var(--text-base);
   --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
   --text-fixed-2xs: var(--text-fixed-2xs);
   --text-fixed-xs: var(--text-fixed-xs);
   --text-fixed-xs-plus: var(--text-fixed-xs-plus);
@@ -2426,7 +2427,6 @@
 @source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)_theme(--spacing-fixed-4)]");
 @source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)]");
 @source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-14)]");
-@source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-16)]");
 @source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-4)]");
 @source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-6)_theme(--spacing-fixed-2)]");
 @source inline("p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)]");

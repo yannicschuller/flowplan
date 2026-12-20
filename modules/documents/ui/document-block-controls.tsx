@@ -1257,7 +1257,7 @@ export function DocumentBlockControls({
     if (selectingRef.current) endSelection(false);
     setMenu(null);
     // No keyboard: the rows are moved by touch.
-    if (editor.view.hasFocus()) (editor.view.dom as HTMLElement).blur();
+    if (editor.view.hasFocus()) editor.view.dom.blur();
     arrangingRef.current = true;
     setArranging(true);
     setError("");
@@ -1967,7 +1967,7 @@ export function DocumentBlockControls({
     return items;
   }
   const selectionActions = {
-    focusEditor, perform, shift, indent, toClipboard, startPicking, setAllTasks, deleteChecked,
+    focusEditor, perform, shift, indent, toClipboard, startPicking, startArranging, setAllTasks, deleteChecked,
     turnIntoPage: () => {
       onTurnIntoPage?.([...selected.current]).catch((e) => setError(documentError(e)));
     },
@@ -2551,7 +2551,7 @@ export function DocumentBlockControls({
           icon: <ArrowsDownUp />,
           label: t("Blöcke anordnen", "Arrange blocks"),
           keywords: "arrange reorder blocks anordnen sortieren reihenfolge",
-          run: () => setTimeout(() => startArranging(), 60),
+          onSelect: (actions) => setTimeout(() => actions.startArranging(), 60),
         });
     }
     else {
@@ -2955,7 +2955,7 @@ export function DocumentBlockControls({
                     "--handle-box-down": `${reaches[index].boxDown}px`,
                     "--handle-area-up": `${reaches[index].areaUp}px`,
                     "--handle-area-down": `${reaches[index].areaDown}px`,
-                  } as CSSProperties
+                  } satisfies CSSProperties & { [key: `--handle-${string}`]: string }
                 }
                 aria-label={t(`Blockaktionen: ${block.label}`, `Block actions: ${block.label}`)}
                 aria-haspopup="menu"

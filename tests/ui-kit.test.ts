@@ -45,7 +45,7 @@ test("IconButton: its label is the name and the tooltip; pressed toggles say so"
   assert.match(html(h(IconButton, { label: "Edit", icon, active: true, size: "sm" })), /data-active="true" class="ui-icon-button ui-size-sm"/);
   // The label is required: no icon-only button without a name.
   // @ts-expect-error label is missing
-  void h(IconButton, { icon });
+  h(IconButton, { icon });
 });
 
 test("Chip: a button when it does something, pressed state, a labelled ×", () => {
@@ -62,7 +62,7 @@ test("Chip: a button when it does something, pressed state, a labelled ×", () =
   // Never a button inside a button.
   assert.doesNotMatch(tag, /<button[^>]*>(?:(?!<\/button>).)*<button/);
   // @ts-expect-error the × needs its label
-  void h(Chip, { onRemove: () => {}, children: "Design" });
+  h(Chip, { onRemove: () => {}, children: "Design" });
 });
 
 test("CountBadge: nothing for 0, a cap, the emphasised variant", () => {
@@ -142,14 +142,14 @@ test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab h
   // The same markup as the Modal of modules/ui/ui/ui.tsx, which it replaces.
   const ui = readFileSync("modules/ui/ui/ui.tsx", "utf8");
   assert.match(ui, /<div className="modal-heading" data-stuck=\{stuck \|\| undefined\}>/);
-  assert.match(ui, /<span className="modal-subtitle" title=\{subtitle\}>/);
+  assert.match(ui, /<span className="modal-subtitle(?: [^"]+)?" title=\{subtitle\}>/);
   assert.match(ui, /<Dialog.Close className="icon-button" aria-label=\{t\("Schließen", "Close"\)\}>/);
   assert.match(ui, /<div className="modal-heading-actions">/);
   assert.match(html(h(SheetHeader, { title: "Filter", onClose: () => {} })), /^<div class="sheet-handle" aria-hidden="true"><\/div><div class="modal-heading">/);
 });
 
 test("the style sheet is loaded with the app and the gallery shows every block", () => {
-  assert.match(readFileSync("app/layout.tsx", "utf8"), /import "\.\/ui-kit\.css";/);
+  assert.match(readFileSync("src/routes/__root.tsx", "utf8"), /import "@\/app\/ui-kit\.css"/);
   const css = readFileSync("app/ui-kit.css", "utf8");
   for (const block of ["ui-button", "ui-icon-button", "ui-chip", "ui-count", "ui-list-row", "ui-section-header", "ui-empty-state"]) assert.match(css, new RegExp(`\\.${block}\\b`));
   // No literal colours: tokens only, so light and dark follow.

@@ -1,3 +1,4 @@
+import { nextFrame } from "./frame-signals";
 import { test, expect, type Page } from "@playwright/test";
 
 // Moving blocks on a phone (#1315): Up/Down in the block menu keep the sheet
@@ -7,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function fixture(page: Page, title: string, html: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -99,7 +100,7 @@ test("phone: “Arrange blocks” moves blocks with ↑/↓ and by dragging a gr
   await page.waitForTimeout(500);
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y0 + ((y1 - y0) * i) / 12, id: 1 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await expect(sheet.locator(".block-arrange-drop")).toBeVisible();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

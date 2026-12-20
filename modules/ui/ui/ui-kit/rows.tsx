@@ -3,11 +3,13 @@
 // title, count and actions that the sidebar, settings, inbox, menus and
 // pickers draw, and the small-caps title above a group of them. Styles in
 // app/ui-kit.css; UI text only through props.
+import { z } from "zod";
 import { CaretRight } from "@phosphor-icons/react";
 import type { MouseEvent, ReactNode } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { CountBadge } from "./controls";
 
+const badgeCount = z.number();
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
 export type ListRowProps = {
@@ -62,6 +64,7 @@ export function ListRow({
   className,
   tooltip,
 }: ListRowProps) {
+  const numericCount = badgeCount.safeParse(count);
   const t = useT();
   const body = (
     <>
@@ -74,7 +77,7 @@ export function ListRow({
         <span className="ui-list-row-title">{title}</span>
         {subtitle && <span className="ui-list-row-subtitle">{subtitle}</span>}
       </span>
-      {typeof count === "number" ? <CountBadge count={count} /> : count}
+      {numericCount.success ? <CountBadge count={numericCount.data} /> : count}
     </>
   );
   const shared = {

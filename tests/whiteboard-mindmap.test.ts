@@ -39,7 +39,9 @@ import type { MindLayout, WhiteboardItem } from "../modules/whiteboards/whiteboa
 // A topic of map "r" (or `map`): parent, order and the rest as given.
 let z = 0;
 function topic(id: string, parent?: string, extra: Partial<WhiteboardItem> = {}): WhiteboardItem {
-  return { id, type: "shape", shape: "rounded", x: 0, y: 0, w: 100, h: 40, z: ++z, text: id, mindMap: "r", ...(parent ? { mindParent: parent } : {}), ...extra };
+  const item: WhiteboardItem = { id, type: "shape", "shape": "rounded", x: 0, y: 0, w: 100, h: 40, z: ++z, text: id, mindMap: "r" };
+  if (parent) item.mindParent = parent;
+  return { ...item, ...extra };
 }
 // r ─ a (right) ─ a1, a2
 //   ─ b (left)  ─ b1
@@ -64,14 +66,14 @@ function apply(items: readonly WhiteboardItem[], change: MindChange | null): Whi
     .map((i) => {
       const props = change.set.get(i.id);
       if (!props) return i;
-      const next = { ...i } as Record<string, unknown>;
+      const next = { ...i };
       for (const [k, v] of Object.entries(props)) {
-        if (v === undefined) delete next[k];
-        else next[k] = v;
+        if (v === undefined) Reflect.deleteProperty(next, k);
+        else Reflect.set(next, k, v);
       }
-      return next as WhiteboardItem;
+      return next;
     });
-  for (const a of change.add) out.push({ z: ++z, ...a } as WhiteboardItem);
+  for (const a of change.add) out.push({ z: ++z, ...a });
   return out;
 }
 const tree = (items: WhiteboardItem[], id = "r") => mindTreeOf(items, id)!;
@@ -187,9 +189,9 @@ test("repair: without the central topic each topic without valid parent leads a 
 
 test("repair never throws on odd values", () => {
   const items = [
-    topic("r", undefined, { mindLayout: "spiral" as MindLayout, x: NaN }),
-    topic("a", "r", { mindOrder: NaN, mindSide: "up" as "left", w: -5 }),
-    topic("b", 42 as unknown as string),
+    Object.assign(topic("r"), { mindLayout: "spiral", x: NaN }),
+    Object.assign(topic("a", "r"), { mindOrder: NaN, mindSide: "up", w: -5 }),
+    Object.assign(topic("b"), { mindParent: 42 }),
   ];
   const t = tree(items);
   assert.equal(t.layout, "both");
@@ -214,7 +216,7 @@ test("mindBranchIds, mindFolded and mindHiddenCount (own folding wins)", () => {
 // ---- View ----
 
 test("applyMindLayout adds one line per shown non-root topic", () => {
-  const items = [...sample(), { id: "note", type: "sticky", x: 0, y: 0, w: 10, h: 10, z: 0 } as WhiteboardItem];
+  const items: WhiteboardItem[] = [...sample(), { id: "note", type: "sticky", x: 0, y: 0, w: 10, h: 10, z: 0 }];
   const view = applyMindLayout(items);
   const lines = view.filter(isMindLine);
   assert.equal(lines.length, 6);
@@ -256,7 +258,7 @@ test("applyMindLayout leaves out folded descendants and their lines; own folding
 });
 
 test("boards without topics come back as the same array; lines fed back are not doubled", () => {
-  const items = [{ id: "s", type: "sticky", x: 0, y: 0, w: 1, h: 1, z: 1 } as WhiteboardItem];
+  const items: WhiteboardItem[] = [{ id: "s", type: "sticky", x: 0, y: 0, w: 1, h: 1, z: 1 }];
   assert.equal(applyMindLayout(items), items);
   const view = applyMindLayout(sample());
   assert.equal(applyMindLayout(view).filter(isMindLine).length, 6);
@@ -266,7 +268,7 @@ test("the central topic stays put; unchanged topics keep their identity", () => 
   const view = applyMindLayout(sample());
   const r = view.find((i) => i.id === "r")!;
   assert.deepEqual([r.x, r.y], [500, 300]);
-  const placed = sample().map((i) => ({ ...i, ...(mindLayoutPositions(sample(), tree(sample())).get(i.id) || {}) }));
+  const placed = sample().map((i) => ({ ...i, ...mindLayoutPositions(sample(), tree(sample())).get(i.id) }));
   const again = applyMindLayout(placed);
   placed.forEach((item) => assert.equal(again.find((i) => i.id === item.id), item));
 });
@@ -299,7 +301,7 @@ test("layout: \"down\" puts children side by side below the parent, lines bottom
 });
 
 test("layout never overlaps topics of a map: random trees, sizes and folds, all layouts", () => {
-  for (const layout of ["both", "right", "down"] as MindLayout[])
+  for (const layout of ["both", "right", "down"] as const)
     for (let seed = 1; seed <= 30; seed++) {
       const items = randomMap(seed, 20 + seed * 4, layout, seed % 3 ? 0.15 : 0);
       const view = topicsOf(applyMindLayout(items));
@@ -307,7 +309,7 @@ test("layout never overlaps topics of a map: random trees, sizes and folds, all 
       const root = view.find((i) => i.id === "r")!;
       assert.deepEqual([root.x, root.y], [1000, 800], "the central topic stays");
       // Unfold a few for one viewer: still no overlap.
-      const own = new Map(items.filter((_, i) => i % 4 === 0).map((i) => [i.id, false] as [string, boolean]));
+      const own = new Map(items.filter((_, i) => i % 4 === 0).map((i) => [i.id, false] as const));
       assert.deepEqual(overlaps(topicsOf(applyMindLayout(items, own))), [], `${layout} seed ${seed} own`);
     }
 });
@@ -315,7 +317,7 @@ test("layout never overlaps topics of a map: random trees, sizes and folds, all 
 test("timing: 500 topics plus 500 other items", () => {
   const items = [
     ...randomMap(7, 500, "both", 0),
-    ...Array.from({ length: 500 }, (_, i) => ({ id: "s" + i, type: "sticky", x: i, y: i, w: 100, h: 100, z: i }) as WhiteboardItem),
+    ...Array.from({ length: 500 }, (_, i): WhiteboardItem => ({ id: "s" + i, type: "sticky", x: i, y: i, w: 100, h: 100, z: i })),
   ];
   // Warm up, so the numbers are not the first, unoptimised runs.
   for (let i = 0; i < 10; i++) {
@@ -548,7 +550,7 @@ test("an edit of a repaired topic stores its repaired parent", () => {
 
 test("only shapes are topics: other items with mind fields stay as they are", () => {
   const strays = (["connector", "frame", "sticky"] as const).map((type, i) => topic(`s${i}`, "r", { type, x: 900, y: 900 }));
-  const items = [...sample(), ...strays];
+  const items: WhiteboardItem[] = [...sample(), ...strays];
   for (const stray of strays) assert.equal(isMindTopic(stray), false, stray.type);
   assert.equal(mindTrees(items).get("r")!.order.length, 7);
   const shown = applyMindLayout(items);
@@ -559,12 +561,12 @@ test("only shapes are topics: other items with mind fields stay as they are", ()
 
 test("mindRemapCopies: relations kept inside the copy, other topics lead new maps", () => {
   const ids = new Map([["a", "A"], ["a1", "A1"], ["a2", "A2"], ["x", "X"]]);
-  const copies = [
+  const copies: WhiteboardItem[] = [
     { ...byId(sample(), "a"), id: "A", mindFolded: true },
     { ...byId(sample(), "a1"), id: "A1" },
     { ...byId(sample(), "a2"), id: "A2", mindFolded: true },
-    { id: "X", type: "sticky", x: 0, y: 0, w: 1, h: 1, z: 1 } as WhiteboardItem,
-    { id: MIND_LINE_PREFIX + "a1", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 1, mindLine: true } as WhiteboardItem,
+    { id: "X", type: "sticky", x: 0, y: 0, w: 1, h: 1, z: 1 },
+    { id: MIND_LINE_PREFIX + "a1", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 1, mindLine: true },
   ];
   const out = mindRemapCopies(copies, ids);
   assert.equal(out.length, 4, "the line is dropped");
@@ -651,7 +653,7 @@ test("mindMarkdown on a very deep map: stops at the line limit, the indent stops
 
 test("changing level changes the look: main branches bold with a colour of their own, deeper topics take their branch's", () => {
   const styled = (id: string, parent: string | undefined, depth: number, colors: { fill: string; stroke: string }, extra: Partial<WhiteboardItem> = {}) =>
-    topic(id, parent, { fontSize: depth === 1 ? 16 : 14, ...(depth === 1 ? { bold: true } : {}), ...colors, ...extra });
+    topic(id, parent, { fontSize: depth === 1 ? 16 : 14, bold: depth === 1 ? true : undefined, ...colors, ...extra });
   const blue = { fill: "#dbe4ff", stroke: "#1c7ed6" },
     green = { fill: "#d3f9d8", stroke: "#2f9e44" };
   const items = [
@@ -689,7 +691,7 @@ test("a copied branch that starts a new map takes the look of its new levels", (
     ["a1", "n1"],
     ["a11", "n2"],
   ]);
-  const copies = [
+  const copies: WhiteboardItem[] = [
     topic("n1", "a", { mindMap: "r", fontSize: 14, fill: "#dbe4ff", stroke: "#1c7ed6" }),
     topic("n2", "a1", { mindMap: "r", fontSize: 14, fill: "#dbe4ff", stroke: "#1c7ed6" }),
   ];
@@ -720,7 +722,7 @@ test("a new main branch takes the colour its map's main branches use least", () 
 
 // The control points of a curve bound it: none may leave the gap.
 test("lines stay in the gap between two levels on maps with many topics", () => {
-  for (const layout of ["both", "right", "down"] as MindLayout[]) {
+  for (const layout of ["both", "right", "down"] as const) {
     const items = [topic("r", undefined, { x: 500, y: 300, w: 200, h: 60, mindLayout: layout })];
     for (let i = 0; i < 40; i++) items.push(topic(`t${i}`, "r", { mindOrder: i, mindSide: i % 2 ? "left" : "right" }));
     const view = applyMindLayout(items);

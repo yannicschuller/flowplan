@@ -3,6 +3,7 @@
 // stored HTML and its sanitizer, Yjs, pasting and duplicating, the views'
 // own changes, page copies, templates and the archive; a compact block on a
 // public page shows its table without the title line.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -49,7 +50,7 @@ test("the options are off by default and come from the stored attributes only", 
 test("Ohne Rahmen (#1347): only the frame, kept through the sanitizer, Yjs and pasting", () => {
   const html = `<p>Lines</p>${block("s", "b1", [], ` data-linked-border="none"`)}${block("s", "b2", [], ` data-linked-border="thin"`)}`;
   const json = htmlJson(cleanHtml(html));
-  const nodes = json.content as { type: string; attrs: Record<string, unknown> }[];
+  const nodes = z.array(z.object({ type: z.string(), attrs: z.record(z.string(), z.unknown()).default({}) })).parse(json.content);
   assert.deepEqual(linkedBlockOptions(nodes[1].attrs), { compact: false, fullWidth: false, borderless: true });
   // Only the value the editor writes switches it on.
   assert.equal(linkedBlockOptions(nodes[2].attrs).borderless, false);

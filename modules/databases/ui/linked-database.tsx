@@ -139,7 +139,7 @@ function LinkedDatabaseView({
   async function mutate(mutation: Parameters<DatabaseMutation>[0]) {
     if (!data) throw new Error(t("Datenquelle wird geladen.", "Loading data source."));
     // Reading mode (#1347): the records stay editable, the views as saved.
-    if (lockedRef.current && !readingAllows(mutation.action))
+    if (lockedRef.current && !readingAllows(String(mutation.action)))
       throw new Error(t("Im Lesemodus lassen sich die Ansichten nicht ändern.", "In reading mode the views cannot be changed."));
     busy.current++;
     const currentRequest = start();

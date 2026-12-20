@@ -172,7 +172,7 @@ async function post(url: URL, fields: [string, string][], audio: Blob, name: str
   try {
     return await postOnce(url, fields, audio, name, timeoutMs, apiKey, true);
   } catch (error) {
-    if ((error as { reused?: boolean }).reused && (error as { code?: string }).code === "ECONNRESET") return await postOnce(url, fields, audio, name, timeoutMs, apiKey, false);
+    if (z.object({ reused: z.literal(true), code: z.literal("ECONNRESET") }).safeParse(error).success) return await postOnce(url, fields, audio, name, timeoutMs, apiKey, false);
     throw error;
   }
 }

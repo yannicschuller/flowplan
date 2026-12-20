@@ -1331,7 +1331,7 @@ function migrate(d: DatabaseSync) {
   // modules/nextcloud/nextcloud-embeds-pref.ts): users.nextcloud_embeds, NULL = the
   // default (show the card first), 0 = off, 1 = on. An older version
   // ignores the column, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "nextcloud_embeds"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("nextcloud_embeds"))
     d.exec("ALTER TABLE users ADD COLUMN nextcloud_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, modules/shared/toolbar-pref.ts):
   // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
@@ -2348,11 +2348,11 @@ export function migrateSla(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS row_sla_page ON row_sla(page_id);`);
 }
 export function migrateFlowlets(d: DatabaseSync) {
-  const plugins = (d.prepare("PRAGMA table_info(plugins)").all() as { name: string }[]).map((c) => c.name);
+  const plugins = pragmaColumnNames(d, "PRAGMA table_info(plugins)");
   if (!plugins.includes("kind")) d.exec("ALTER TABLE plugins ADD COLUMN kind TEXT NOT NULL DEFAULT 'url'");
   if (!plugins.includes("active_version")) d.exec("ALTER TABLE plugins ADD COLUMN active_version TEXT");
   if (!plugins.includes("blocked")) d.exec("ALTER TABLE plugins ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0");
-  if (!(d.prepare("PRAGMA table_info(groups)").all() as { name: string }[]).some((c) => c.name === "rights"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(groups)").includes("rights"))
     d.exec("ALTER TABLE groups ADD COLUMN rights TEXT NOT NULL DEFAULT '[]'");
   d.exec(`CREATE TABLE IF NOT EXISTS plugin_versions(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,manifest TEXT NOT NULL,files TEXT NOT NULL DEFAULT '[]',size INTEGER NOT NULL DEFAULT 0,created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
     CREATE TABLE IF NOT EXISTS plugin_consents(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,grants TEXT NOT NULL DEFAULT '[]',approved_by TEXT,approved_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));

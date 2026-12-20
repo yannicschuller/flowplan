@@ -74,6 +74,7 @@ export function Minimap({
     sy = (y: number) => oy + (y - world.y) * scale;
   return (
     <div
+      data-minimap=""
       className={
         "wb-minimap wb-mini-palette absolute z-3 touch-none p-1 rounded-md border border-border shadow-raised bg-wb-minimap bg-position-[initial] " +
         "right-[calc(0.75rem+var(--wb-inset-right,0rem))] bottom-[calc(0.75rem+var(--wb-inset-bottom,0rem))] " +

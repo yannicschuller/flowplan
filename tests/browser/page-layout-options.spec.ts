@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { z } from "zod";
 import { createdResult } from "../helpers/created-result";
@@ -230,10 +231,11 @@ test("above the text: the header's „Kommentar hinzufügen“, a text comment s
   const form = page.locator(".inline-comment-new").filter({ visible: true });
   await expect(async () => {
     await page.locator(".tiptap.document-editor").evaluate((el) => {
-      const editor = (el as HTMLElement & { editor: any }).editor;
+      const { editor }: Element & { editor?: Editor } = el;
+      if (!editor) throw new Error("Editor not mounted");
       let at = -1;
-      editor.state.doc.descendants((node: any, pos: number) => {
-        if (at >= 0 || !node.isText) return;
+      editor.state.doc.descendants((node, pos) => {
+        if (at >= 0 || !node.text) return;
         const i = node.text.indexOf("Dienstag");
         if (i >= 0) at = pos + i;
       });

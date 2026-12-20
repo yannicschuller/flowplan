@@ -1,3 +1,5 @@
+import type { Editor } from "@tiptap/core";
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { keepInstanceAi } from "./instance-ai";
@@ -19,7 +21,7 @@ test("a meeting's results: review, switch the target, edit, discard, accept", as
   const meetingId = randomUUID();
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -74,15 +76,13 @@ test("a meeting's results: review, switch the target, edit, discard, accept", as
       },
     });
   });
-  const runs: Record<string, unknown>[] = [];
+  const runs: unknown[] = [];
   await page.route("**/api/ai/results/run", async (r) => {
     runs.push(r.request().postDataJSON());
     await r.fulfill({ json: { results: [{ id: ids.task, type: "task", ok: true, pageId: db, rowId: randomUUID() }, { id: ids.page, type: "page", ok: true, pageId: randomUUID(), title: "Konzept Mai" }], told: 0 } });
   });
 
   await page.goto(`/#page=${pageId}`);
-  const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
   const html =
@@ -90,7 +90,8 @@ test("a meeting's results: review, switch the target, edit, discard, accept", as
     `<div data-meeting-part="summary"><h3>Aufgaben</h3><ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2026-11-13"><p>Angebot schicken</p></li></ul><h3>Entscheidungen</h3><ul><li><p>Wir starten im Mai</p></li></ul></div>` +
     `<div data-meeting-part="agenda"><p></p></div><div data-meeting-part="transcript"><p data-segment="s1" data-start="14" data-end="20" data-speaker="Ada" data-track="me" data-session="1">Ben schickt das Angebot bis Freitag.</p><p data-segment="s2" data-start="83" data-end="90" data-speaker="Ada" data-track="me" data-session="1">Wir starten im Mai.</p></div></div></div><p></p>`;
   await page.evaluate((content) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: { commands: { insertContent: (html: string) => boolean } } };
+    const dom = document.querySelector<Element & { editor?: Editor }>(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Editor not mounted");
     dom.editor.commands.insertContent(content);
   }, html);
   const block = page.locator(".meeting-block").first();
@@ -117,7 +118,11 @@ test("a meeting's results: review, switch the target, edit, discard, accept", as
   await panel.getByRole("button", { name: "Annehmen (2)" }).click();
   await expect(panel.getByRole("status")).toContainText("2 Ergebnisse angenommen.");
   expect(runs).toHaveLength(1);
-  const sent = runs[0] as { items: { id: string; text: string }[]; targets: { tasks: unknown }; remember: { tasks: boolean } };
+  const sent = z.object({
+    items: z.array(z.object({ id: z.string(), text: z.string() })),
+    targets: z.object({ tasks: z.unknown() }),
+    remember: z.object({ tasks: z.boolean() }),
+  }).parse(runs[0]);
   expect(sent.items.map((i) => [i.id, i.text])).toEqual([
     [ids.task, "Angebot an Contoso schicken"],
     [ids.page, "Konzept Mai"],

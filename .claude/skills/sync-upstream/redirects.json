@@ -5657,6 +5657,35 @@
       "names": [
         "deviceZone"
       ]
+    },
+    {
+      "names": [
+        "personalFilters"
+      ],
+      "to": "modules/databases/personal-filters-read.ts",
+      "from": "modules/databases/personal-filters-server.ts"
+    },
+    {
+      "names": [
+        "PluginInfo"
+      ],
+      "to": "modules/flowlets/plugin-info.ts",
+      "from": "modules/editor-kit/ui/plugin-block.ts"
+    },
+    {
+      "names": [
+        "nextcloudAllowPrivate",
+        "checkedNextcloudServers"
+      ],
+      "to": "modules/nextcloud/nextcloud-servers.ts",
+      "from": "modules/nextcloud/nextcloud.ts"
+    },
+    {
+      "names": [
+        "NextcloudContext"
+      ],
+      "to": "modules/nextcloud/nextcloud-consent.ts",
+      "from": "modules/nextcloud/ui/nextcloud-embed-lazy.tsx"
     }
   ],
   "packages": [

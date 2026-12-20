@@ -239,18 +239,22 @@ test("mind maps: topics listed with their tree, lines never listed, a topic remo
   const pageId = await createPage(wid, team, ana.id, "Karte", "whiteboard");
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const { changeBoard, setItem } = await import("../modules/whiteboards/whiteboard-change");
-  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", shape: "rounded", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  const topic = (id: string, props: Partial<WhiteboardItem>): WhiteboardItem => ({ id, type: "shape", shape: "rounded", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props });
   await changeBoard(ben, page, (map) => {
     setItem(map, topic("r", { text: "Root", mindLayout: "both", w: 220, h: 60 }));
     setItem(map, topic("a", { text: "Alpha", mindParent: "r", mindOrder: 1, mindSide: "right" }));
     setItem(map, topic("b", { text: "Beta", mindParent: "r", mindOrder: 2, mindSide: "left", mindFolded: true }));
     setItem(map, topic("c", { text: "Gamma", mindParent: "b", mindOrder: 1 }));
     setItem(map, topic("d", { text: "Delta", mindParent: "a", mindOrder: 1 }));
-    setItem(map, { id: "n", type: "sticky", text: "Notiz", x: 900, y: 0, w: 200, h: 200, z: 2 } as WhiteboardItem);
-    setItem(map, { id: "k", type: "connector", from: { id: "d", x: 0, y: 0 }, to: { id: "n", x: 0, y: 0 }, x: 0, y: 0, w: 0, h: 0, z: 3 } as WhiteboardItem);
+    setItem(map, { id: "n", type: "sticky", text: "Notiz", x: 900, y: 0, w: 200, h: 200, z: 2 });
+    setItem(map, { id: "k", type: "connector", from: { id: "d", x: 0, y: 0 }, to: { id: "n", x: 0, y: 0 }, x: 0, y: 0, w: 0, h: 0, z: 3 });
   });
   const read = await ok(benRead, "read_whiteboard", { pageId });
-  const byId = new Map<string, Record<string, unknown>>(read.items.map((i: { id: string }) => [i.id, i]));
+  const topics = z.array(z.object({
+    id: z.string(), x: z.number().optional(), level: z.number().optional(), mindMap: z.string().optional(),
+    mindParent: z.string().optional(), folded: z.boolean().optional(), hidden: z.boolean().optional(),
+  })).parse(read.items);
+  const byId = new Map(topics.map((i) => [i.id, i]));
   assert.equal(read.count, 7, "no virtual lines");
   assert.ok(!read.items.some((i: { id: string }) => i.id.startsWith("mind-line:")));
   assert.deepEqual([byId.get("r")!.level, byId.get("r")!.mindMap, byId.get("r")!.mindParent], [0, "r", undefined]);
@@ -260,7 +264,7 @@ test("mind maps: topics listed with their tree, lines never listed, a topic remo
   assert.equal(byId.get("a")!.hidden, undefined);
   assert.equal(byId.get("n")!.mindMap, undefined);
   // Laid out: Alpha right of the central topic, Beta left of it.
-  assert.ok((byId.get("a")!.x as number) > 220 && (byId.get("b")!.x as number) < 0);
+  assert.ok(z.number().parse(byId.get("a")?.x) > 220 && z.number().parse(byId.get("b")?.x) < 0);
 
   // Removing Alpha takes Delta and the connector on Delta with it.
   const removed = await ok(benWrite, "remove_whiteboard_items", { pageId, ids: ["a"] });

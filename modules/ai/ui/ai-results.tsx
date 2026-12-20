@@ -8,7 +8,8 @@
 // "Annehmen": the server checks every item again and writes it as the
 // person (modules/ai/results.ts). Created pages, records and meetings can be
 // taken back here.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowSquareOut, CalendarPlus, CaretDown, Database, FileText, Gavel, ListChecks, Sparkle, Table, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
@@ -21,7 +22,7 @@ import { RESULT_GROUPS, groupOf, guessFieldMap, timestampLabel, type ResultField
 
 export type AiResultsRequest = { source: ResultSourceInput };
 
-const ICONS: Record<ResultGroup, typeof ListChecks> = { tasks: ListChecks, decisions: Gavel, records: Table, followups: CalendarPlus, pages: FileText };
+const ICONS = { tasks: ListChecks, decisions: Gavel, records: Table, followups: CalendarPlus, pages: FileText } satisfies Record<ResultGroup, typeof ListChecks>;
 type Catalog = ResultsProposal["catalog"];
 type Db = Catalog["databases"][number];
 
@@ -53,7 +54,7 @@ export function AiResultsPanel({
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
 
-  const load = async (fresh = false) => {
+  const load = useCallback((fresh = false) => {
     if (!request) return;
     controller.current?.abort();
     const abort = new AbortController();
@@ -62,27 +63,25 @@ export function AiResultsPanel({
     setError("");
     setResults([]);
     setUndone(new Set());
-    try {
-      const next = await proposeAiResults(workspaceId, request.source, { fresh, signal: abort.signal });
-      if (controller.current !== abort) return;
-      setProposal(next);
-      setItems(next.items);
-      setAccepted(new Set(next.items.filter((i) => !i.done && !i.problem).map((i) => i.id)));
-      setTargets(next.targets);
-      setRemember({ tasks: next.remembered.tasks, decisions: next.remembered.decisions });
-      setSpaceId(next.spaceId);
+    proposeAiResults(workspaceId, request.source, { fresh, signal: abort.signal }).then((answer) => {
+      if (abort.signal.aborted || controller.current !== abort) return;
+      setProposal(answer);
+      setItems(answer.items);
+      setAccepted(new Set(answer.items.filter((i) => !i.done && !i.problem).map((i) => i.id)));
+      setTargets(answer.targets);
+      setRemember({ tasks: answer.remembered.tasks, decisions: answer.remembered.decisions });
+      setSpaceId(answer.spaceId);
       setPhase("review");
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-      setError((e as Error).message);
+    }).catch((e) => {
+      if (abort.signal.aborted || controller.current !== abort) return;
+      setError(e instanceof Error ? e.message : String(e));
       setPhase("error");
-    }
-  };
-  useEffect(() => {
-    if (request) void load();
+    });
+  }, [request, workspaceId]);
+  useSubscription(() => {
+    load();
     return () => controller.current?.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request]);
+  }, [load]);
 
   const catalog = proposal?.catalog;
   const members = catalog?.members ?? [];
@@ -100,7 +99,10 @@ export function AiResultsPanel({
   const toggle = (ids: string[], on: boolean) =>
     setAccepted((set) => {
       const next = new Set(set);
-      for (const id of ids) on ? next.add(id) : next.delete(id);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
       return next;
     });
   const discard = (id: string) => {
@@ -119,7 +121,7 @@ export function AiResultsPanel({
       setTold(answer.told);
       setPhase("done");
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
       setPhase("review");
     }
   };
@@ -129,7 +131,7 @@ export function AiResultsPanel({
       await api("/api/command", result.undo);
       setUndone((set) => new Set(set).add(result.id));
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
   const open = (pageId: string, rowId?: string) => {
@@ -241,7 +243,7 @@ export function AiResultsPanel({
   };
 
   const sourceChip = (item: ResultItem) => {
-    const at = item.source && typeof item.source.start === "number" ? timestampLabel(item.source.start) : null;
+    const at = item.source?.start !== undefined ? timestampLabel(item.source.start) : null;
     return at ? (
       <span className="chip ai-results-source" title={t("Stelle in der Quelle", "Place in the source")}>
         {at}
@@ -359,7 +361,7 @@ export function AiResultsPanel({
   return (
     <Modal sheet open={!!request} onClose={onClose} title={title} wide className="ai-actions ai-results">
       {phase === "loading" && (
-        <p className="ai-ask-thinking" aria-live="polite">
+        <p className="flex items-center gap-2 text-muted-foreground" aria-live="polite">
           <Sparkle size={14} /> {t("Ergebnisse werden gesucht …", "Looking for results …")}
         </p>
       )}
@@ -373,7 +375,7 @@ export function AiResultsPanel({
           <p className="ai-results-from muted">
             <span>{t(`Aus „${proposal.source.title}“ vom ${proposal.source.date}`, `From “${proposal.source.title}” of ${proposal.source.date}`)}</span>
             {proposal.prepared && (
-              <button type="button" className="button compact" onClick={() => void load(true)} disabled={phase === "running"}>
+              <button type="button" className="button compact" onClick={() => load(true)} disabled={phase === "running"}>
                 <Sparkle size={13} /> {t("Neu vorschlagen", "Suggest again")}
               </button>
             )}
@@ -445,7 +447,7 @@ export function AiResultsPanel({
         </>
       )}
       {phase === "done" && (
-        <div className="ai-action-results" role="status">
+        <div className="display-grid gap-2" role="status">
           <p>
             <strong>{okCount === 1 ? t("1 Ergebnis angenommen.", "1 result accepted.") : t(`${okCount} Ergebnisse angenommen.`, `${okCount} results accepted.`)}</strong>{" "}
             {told > 0 && (told === 1 ? t("1 Person benachrichtigt.", "1 person notified.") : t(`${told} Personen benachrichtigt.`, `${told} people notified.`))}
@@ -460,7 +462,7 @@ export function AiResultsPanel({
                     {item && <span className="muted"> · {r.title || item.text}</span>}
                   </span>
                   {r.ok ? (
-                    <span className="ai-action-buttons">
+                    <span className="flex flex-wrap items-center gap-1.5">
                       {r.pageId && !undone.has(r.id) && (
                         <button type="button" className="button compact" onClick={() => open(r.pageId!, r.rowId)}>
                           <ArrowSquareOut size={14} /> {t("Öffnen", "Open")}
@@ -470,7 +472,7 @@ export function AiResultsPanel({
                         (undone.has(r.id) ? (
                           <span className="muted">{t("Zurückgenommen", "Undone")}</span>
                         ) : (
-                          <button type="button" className="button compact" onClick={() => void undo(r)}>
+                          <button type="button" className="button compact" onClick={() => undo(r)}>
                             <ArrowCounterClockwise size={14} /> {t("Rückgängig", "Undo")}
                           </button>
                         ))}
@@ -500,12 +502,12 @@ export function AiResultsPanel({
               {t("Abbrechen", "Cancel")}
             </button>
             {phase === "error" && (
-              <button type="button" className="button" onClick={() => void load(true)}>
+              <button type="button" className="button" onClick={() => load(true)}>
                 {t("Erneut", "Retry")}
               </button>
             )}
             {(phase === "review" || phase === "running") && items.some(usable) && (
-              <button type="button" className="button primary" disabled={!chosen.length || phase === "running"} onClick={() => void accept()}>
+              <button type="button" className="button primary" disabled={!chosen.length || phase === "running"} onClick={accept}>
                 {phase === "running" ? t("Wird übernommen …", "Adding …") : t(`Annehmen (${chosen.length})`, `Accept (${chosen.length})`)}
               </button>
             )}

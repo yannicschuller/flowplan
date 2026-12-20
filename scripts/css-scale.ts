@@ -13,6 +13,7 @@
 //
 // It only lowers counts and drops files that reached zero; it never raises
 // a count or adds a file (without a list it writes the current counts).
+import { z } from "zod";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -57,7 +58,7 @@ export function currentCounts(dir = "app") {
 
 // The list after tightening: each count lowered to today's, files at zero
 // removed; never a higher count or a new file.
-export function tighten(list: Allowlist | null, current: Record<string, ScaleCounts>): Allowlist {
+export function tighten(list: Allowlist | null, current: Record<string, ScaleCounts>) {
   const out: Allowlist = {};
   const files = list ? Object.keys(list) : Object.keys(current);
   for (const file of files.sort()) {
@@ -73,8 +74,13 @@ export function tighten(list: Allowlist | null, current: Record<string, ScaleCou
   return out;
 }
 
+export function readAllowlist() {
+  const count = z.number().int().nonnegative().optional();
+  return z.record(z.string(), z.object({ radius: count, fontSize: count, hex: count })).parse(JSON.parse(readFileSync(ALLOWLIST_FILE, "utf8")));
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const list = existsSync(ALLOWLIST_FILE) ? (JSON.parse(readFileSync(ALLOWLIST_FILE, "utf8")) as Allowlist) : null;
+  const list = existsSync(ALLOWLIST_FILE) ? readAllowlist() : null;
   const next = tighten(list, currentCounts());
   writeFileSync(ALLOWLIST_FILE, `${JSON.stringify(next, null, 2)}\n`);
   const total = (l: Allowlist) => CATEGORIES.map((c) => `${c} ${Object.values(l).reduce((n, e) => n + (e[c] ?? 0), 0)}`).join(", ");

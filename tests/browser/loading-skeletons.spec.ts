@@ -1,3 +1,4 @@
+import { createdResult } from "../helpers/created-result";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -27,7 +28,7 @@ async function setup(page: Page) {
   const create = async (title: string, kind: "document" | "database") => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind } });
     expect(response.ok(), await response.text()).toBe(true);
-    return ((await response.json()) as { id: string }).id;
+    return createdResult(await response.json()).id;
   };
   return { errors, create };
 }
@@ -40,14 +41,14 @@ async function hold(page: Page, url: string | RegExp) {
   await page.route(url, async (route) => {
     held.push(route);
     await gate;
-    await route.continue().catch(() => {});
+    await route.continue();
   });
   return {
     // How many requests are held (the hold caught the load).
     count: () => held.length,
     release: async () => {
       open();
-      await page.unroute(url);
+      await page.unrouteAll({ behavior: "wait" });
     },
   };
 }
@@ -65,7 +66,7 @@ function expectNear(skeleton: Box, loaded: Box, what: string, keys: (keyof Box)[
 // back by its router, as in database-drop.spec.ts).
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 

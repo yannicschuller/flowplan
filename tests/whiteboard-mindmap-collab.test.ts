@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Mind maps edited by two people at once, through the board's real sync
 // (whiteboard.sync, Yjs): each client writes a change the way the board
 // does (modules/whiteboards/ui/mindmap.tsx apply(): one transaction, new
@@ -51,7 +52,7 @@ const SPEC = {
 };
 
 async function board() {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Map", kind: "whiteboard" })) as { id: string }).id;
+  const pageId = z.object({ id: z.string() }).parse(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Map", kind: "whiteboard" })).id;
   const built = buildMindMap(SPEC, { x: 0, y: 0 }, "t");
   const ids = built.ids;
   // All main branches on one side, in the order a, b, c.
@@ -69,7 +70,7 @@ async function board() {
 }
 
 async function client(pageId: string) {
-  const data = (await pageData(owner, pageId)) as { whiteboard: { state: string; generation: string } };
+  const data = z.object({ whiteboard: z.object({ state: z.string(), generation: z.string() }) }).parse(await pageData(owner, pageId));
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
   const itemsMap = doc.getMap<Y.Map<unknown>>("items");
@@ -114,14 +115,14 @@ async function client(pageId: string) {
       const vector = Y.encodeStateVector(doc);
       const update = Y.encodeStateAsUpdate(doc, sent);
       sent = vector;
-      const result = (await command(owner, {
+      const result = z.object({ state: z.string() }).parse(await command(owner, {
         action: "whiteboard.sync",
         pageId,
         generation: data.whiteboard.generation,
         update: b64(update),
         vector: b64(vector),
         client: tag,
-      })) as { state: string };
+      }));
       Y.applyUpdate(doc, Buffer.from(result.state, "base64"), "remote");
     },
   };

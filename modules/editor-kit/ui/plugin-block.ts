@@ -11,8 +11,7 @@ import { PluginBlock } from "@/modules/document-model/plugin-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { mountFlowlet } from "@/modules/flowlets/ui/flowlet-block";
-import type { DataSource } from "@/modules/flowlets/flowlet-manifest";
-import type { ConsentState } from "@/modules/flowlets/flowlets";
+import { pluginInfo, type PluginInfo } from "@/modules/flowlets/plugin-info";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
 import {
@@ -28,28 +27,6 @@ import {
   trustedSource,
   type HostMessage,
 } from "@/modules/document-model/plugin-protocol";
-import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
-
-export type PluginInfo = {
-  id: string;
-  name: string;
-  version: string;
-  blocks: { type: string; label: string; icon: string; description: string; entry: string; dataSources?: string[] }[];
-  permissions: string[];
-  size: { height: number; maxHeight: number };
-  settings: Record<string, JsonValue | undefined>;
-  // Flowlets (#1318, modules/flowlets/ui/flowlet-block.ts): hosted bundles.
-  kind?: "url" | "bundle";
-  hash?: string;
-  dataSources?: Record<string, DataSource>;
-  consent?: ConsentState;
-};
-
-const pluginInfo = z.object({
-  id: z.string(), name: z.string(), version: z.string(),
-  blocks: z.array(z.object({ type: z.string(), label: z.string(), icon: z.string(), description: z.string(), entry: z.string() })),
-  permissions: z.array(z.string()), size: z.object({ height: z.number(), maxHeight: z.number() }), settings: z.record(z.string(), parsedJson),
-});
 // The plugins of a page's workspace, fetched once per page for a minute.
 const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
 export function forgetPagePlugins(pageId: string) {
@@ -155,9 +132,11 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
         forgetPagePlugins(options.pageId);
         flowlet?.destroy();
         flowlet = null;
-        void pagePlugins(options.pageId).then((list) => {
+        pagePlugins(options.pageId).then((list) => {
           const next = list.find((p) => p.id === plugin.id);
           if (!destroyed && next) flowlet = mountFlowlet(element, { ...options, plugin: next, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
+        }).catch(() => {
+          if (!destroyed) note(tr("Diese Erweiterung ist nicht verfügbar.", "This extension is not available."));
         });
       };
       flowlet = mountFlowlet(element, { ...options, plugin, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
@@ -320,8 +299,8 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, data, text }));
           },
           onBindings: (bindings) => {
-            const pos = typeof getPos === "function" ? getPos() : undefined;
-            if (typeof pos !== "number" || !editor.isEditable) return;
+            const pos = getPos();
+            if (pos === undefined || !editor.isEditable) return;
             const at = editor.state.doc.nodeAt(pos);
             if (at?.type.name !== "pluginBlock") return;
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, bindings }));

@@ -52,7 +52,8 @@ export function rms(samples: ArrayLike<number>) {
 // One step of `ms` milliseconds at `level`: the next state and whether to
 // cut. After "send" or "roll" the caller starts the next chunk with
 // newChunk(next.speaking) – speech that goes on stays speech.
-export function chunkStep(state: ChunkerState, level: number, ms: number, o: ChunkerOptions = CHUNKER): { state: ChunkerState; step: ChunkerStep } {
+type ChunkResult = { state: ChunkerState; step: ChunkerStep };
+export function chunkStep(state: ChunkerState, level: number, ms: number, o: ChunkerOptions = CHUNKER): ChunkResult {
   const speaking = state.speaking ? level >= o.SPEECH_OFF : level > o.SPEECH_ON;
   const next: ChunkerState = {
     speaking,

@@ -4,7 +4,7 @@
 // links become Nextcloud embeds. Empty: no Nextcloud embeds. The server
 // checks every line (HTTPS, no credentials, no internal address unless
 // NEXTCLOUD_ALLOW_PRIVATE=true) and names the first it refuses.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
@@ -22,8 +22,9 @@ export function NextcloudServers() {
   const { settings, save } = useInstanceSettings();
   const [status, run] = useSaveState();
   const stored = (settings?.nextcloudServers ?? []).join("\n");
-  const [draft, setDraft] = useState(stored);
-  useEffect(() => setDraft(stored), [stored]);
+  const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);
+  if (edit && edit.base !== stored) setEdit(null);
+  const draft = edit?.text ?? stored;
   const dirty = listOf(draft).join("\n") !== stored;
   return (
     <SettingRow
@@ -41,15 +42,15 @@ export function NextcloudServers() {
       }
     >
       <div className="admin-text-setting multiline">
-        <textarea id={id} rows={3} maxLength={6000} placeholder="https://cloud.example.org" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+        <textarea id={id} rows={3} maxLength={6000} placeholder="https://cloud.example.org" value={draft} onChange={(e) => setEdit({ base: stored, text: e.target.value })} spellCheck={false} />
         {(dirty || status.state !== "idle") && (
           <span className="admin-text-actions">
             {dirty && (
               <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
+                <button type="button" className="button" onClick={() => setEdit(null)} disabled={status.state === "saving"}>
                   {t("Verwerfen", "Discard")}
                 </button>
-                <button type="button" className="button primary" onClick={() => void run(() => save({ nextcloudServers: listOf(draft) }))} disabled={status.state === "saving"}>
+                <button type="button" className="button primary" onClick={() => run(() => save({ nextcloudServers: listOf(draft) }))} disabled={status.state === "saving"}>
                   {t("Speichern", "Save")}
                 </button>
               </>

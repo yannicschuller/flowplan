@@ -447,7 +447,7 @@ type CopiedItem = Pick<WhiteboardItem, "text"> & Partial<Pick<WhiteboardItem, "i
 // deep copies like a flat list.
 export function boardCopyText(items: CopiedItem[]) {
   const line = (item: CopiedItem) => (isCellText(item.text) ? plainText(item.text).replace(/\s+/g, " ").trim() : "");
-  const topics = new Map(items.filter((i) => i.id && isMindTopic(i as Pick<WhiteboardItem, "type" | "mindMap">)).map((i) => [i.id!, i]));
+  const topics = new Map(items.filter((i) => i.id && i.type === "shape" && isMindTopic({ type: i.type, mindMap: i.mindMap })).map((i) => [i.id!, i]));
   const children = new Map<string, CopiedItem[]>();
   for (const topic of topics.values())
     if (topic.mindParent && topics.has(topic.mindParent) && topic.mindParent !== topic.id) {

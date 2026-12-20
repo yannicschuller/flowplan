@@ -41,7 +41,7 @@ export type LaneOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-const runtime = globalThis as typeof globalThis & { flowplanCaptionLane?: { waiting: Map<string, number>; tickets: number } };
+const runtime: typeof globalThis & { flowplanCaptionLane?: { waiting: Map<string, number>; tickets: number } } = globalThis;
 const lane = () => (runtime.flowplanCaptionLane ??= { waiting: new Map(), tickets: 0 });
 
 // Runs `work` in the caption lane for `key` (call and speaker), or drops it.

@@ -21,7 +21,7 @@
 // and to open its pull request. Needs git, gh (for the titles; optional)
 // and node_modules (npm ci) for `npm run regen`.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GENERATORS } from "./regen.mjs";
@@ -38,11 +38,11 @@ export const GENERATED = GENERATORS.filter(([, , , options]) => !options?.mainOn
 // How a conflicting file is settled: "locale", "generated" or "other".
 export function classify(path) {
   if (/^locales\/.+\.json$/.test(path)) return "locale";
-  if (GENERATED.some((out) => path === out || path.startsWith(`${out}/`))) return "generated";
+  if (GENERATED.some((out) => path === out || path.startsWith(`${String(out)}/`))) return "generated";
   return "other";
 }
 
-const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isObject = (v) => Object.prototype.toString.call(v) === "[object Object]";
 
 // Both sides' keys; where both have a key with different values, theirs
 // (the pull request being merged) – listed in `differing`.

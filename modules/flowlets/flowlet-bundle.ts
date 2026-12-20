@@ -6,6 +6,7 @@
 // the number of files, each file and everything unpacked (zip bombs end
 // at the budget). Nothing is ever written to disk by name – files are kept
 // by the version's hash and served from memory (modules/flowlets/flowlets.ts).
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { HttpError } from "@/modules/platform/http-error";
 import { readZip } from "@/modules/import-export/archive";
@@ -21,7 +22,7 @@ export const BUNDLE_LIMITS = {
 } as const;
 
 // The file types a bundle may hold, with the type they are served as.
-export const BUNDLE_TYPES: Record<string, string> = {
+export const BUNDLE_TYPES = {
   html: "text/html; charset=utf-8",
   htm: "text/html; charset=utf-8",
   js: "text/javascript; charset=utf-8",
@@ -43,7 +44,8 @@ export const BUNDLE_TYPES: Record<string, string> = {
   woff2: "font/woff2",
   wasm: "application/wasm",
 };
-export const bundleType = (path: string) => BUNDLE_TYPES[(/\.([a-z0-9]+)$/i.exec(path)?.[1] || "").toLowerCase()] || null;
+const typesByExtension = new Map(Object.entries(BUNDLE_TYPES));
+export const bundleType = (path: string) => typesByExtension.get((/\.([a-z0-9]+)$/i.exec(path)?.[1] || "").toLowerCase()) ?? null;
 
 export type Bundle = { manifest: FlowletManifest; files: Map<string, Buffer>; hash: string; size: number };
 
@@ -60,7 +62,7 @@ export function bundleHash(files: Map<string, Buffer>) {
   return hash.digest("hex");
 }
 
-export function parseFlowletManifest(json: unknown): FlowletManifest {
+export function parseFlowletManifest(json: Parameters<typeof flowletManifestSchema.safeParse>[0]): FlowletManifest {
   const parsed = flowletManifestSchema.safeParse(json);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -71,7 +73,7 @@ export function parseFlowletManifest(json: unknown): FlowletManifest {
 
 export async function readBundle(zip: Buffer): Promise<Bundle> {
   if (zip.length > BUNDLE_LIMITS.zipBytes) throw new HttpError(413, "Das Flowlet-Paket darf höchstens 5 MB groß sein.");
-  const raw = await readZip(zip, { foreign: true, maxEntries: BUNDLE_LIMITS.files, budget: { left: BUNDLE_LIMITS.unpackedBytes } }).catch((e: unknown) => {
+  const raw = await readZip(zip, { foreign: true, maxEntries: BUNDLE_LIMITS.files, budget: { left: BUNDLE_LIMITS.unpackedBytes } }).catch((e) => {
     if (e instanceof HttpError && e.status === 413) throw new HttpError(413, "Das entpackte Flowlet-Paket ist größer als 10 MB.");
     throw e;
   });
@@ -100,7 +102,7 @@ export async function readBundle(zip: Buffer): Promise<Bundle> {
   } catch {
     throw new HttpError(400, "Das Manifest ist kein gültiges JSON.");
   }
-  if ((json as { manifestVersion?: unknown } | null)?.manifestVersion !== 2)
+  if (!z.object({ manifestVersion: z.literal(2) }).safeParse(json).success)
     throw new HttpError(400, "Flowlets brauchen ein Manifest mit „manifestVersion“: 2.");
   const manifest = parseFlowletManifest(json);
   for (const entry of [manifest.entry, ...manifest.blocks.map((b) => b.entry).filter((e): e is string => !!e)])

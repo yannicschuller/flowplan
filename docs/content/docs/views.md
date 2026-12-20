@@ -12,33 +12,33 @@ Eine Datenbank hat beliebig viele Ansichten mit eigener Darstellung, Filtern, So
 
 ![Die Datenbank „Projects“ in der Kalenderansicht: oben die Reiter Table, Board, Calendar, Timeline, Gallery, darunter der November 2026 mit Einträgen](/screenshots/calendar.webp "Eine Datenbank in der Kalenderansicht, mit den Reitern der anderen Ansichten.")
 
-Neue Ansicht: **+** neben den Reitern, optional einen Namen tippen, dann eine der {{facts.views|word}} Darstellungen anklicken. **Ansicht und Eigenschaften** öffnet **Ansicht konfigurieren** als Seitenfenster. {since=0.15.1}
+Klicke neben den Reitern auf **+**, gib optional einen Namen ein und wähle eine der {{facts.views|word}} Darstellungen. **Ansicht und Eigenschaften** öffnet das Seitenfenster **Ansicht konfigurieren**. {since=0.15.1}
 
-Ein **Rechtsklick** oder Klick auf den gezeigten Ansichtsreiter öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (Einträge bleiben erhalten; die letzte Ansicht bleibt). Per Ziehen umsortieren, Doppelklick benennt um. Auf Touchscreens öffnet langes Drücken das Menü.
+Ein Klick auf den aktiven Reiter, Rechtsklick oder langes Drücken öffnet **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen**. Einträge und die letzte Ansicht bleiben erhalten. Ziehen sortiert um, Doppelklick benennt um.
 
-**Standardansicht:** erscheint beim Öffnen der Datenbank zuerst (ohne Einstellung die erste); ein Stern im Reiter markiert sie.
+Die Datenbank öffnet die mit einem Stern markierte **Standardansicht**, sonst den ersten Reiter.
 
 ## Einträge per Ziehen ordnen
 
-In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (⋮⋮) an eine andere Stelle ziehen; Karten im Board und in der Galerie auch mit der Maus an der ganzen Karte.
+Ziehe Einträge in Tabelle, Liste, Feed, Board und Galerie am **Griff** (⋮⋮), Karten mit der Maus auch an beliebiger Stelle.
 
-- **Maus:** Das Ziehen beginnt erst nach ein paar Pixeln; ein Klick öffnet weiterhin den Eintrag bzw. am Griff **Eintrag verschieben**. Eine angehobene Kopie folgt dem Zeiger, eine blaue Linie zeigt das Ziel. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe.
-- Nahe am Rand scrollt die Ansicht mit; <kbd>Esc</kbd> bricht ab, ohne etwas zu ändern.
-- **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
-- **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. ++Alt ↑/↓++ verschiebt weiterhin sofort um eine Stelle.
-- Ein Eintrag lässt sich so auch auf eine **Datenbank in der Seitenleiste** ziehen (siehe [Einträge kopieren und verschieben](/databases#eintraege-kopieren-und-verschieben)).
+- Ein Klick öffnet den Eintrag, am Griff **Eintrag verschieben**. Nach wenigen Pixeln folgt eine Kopie dem Zeiger. Eine blaue Linie markiert das Ziel. Ablegen auf einer Gruppenüberschrift hängt den Eintrag hinten an.
+- Am Rand scrollt die Ansicht mit. <kbd>Esc</kbd> bricht ab.
+- **Touchscreen:** Griff etwa 0,3 Sekunden halten, dann ziehen. Antippen öffnet **Eintrag verschieben**. Karten- und Spaltengriffe im Board reagieren sofort.
+- **Tastatur:** Griff fokussieren. <kbd>Leertaste</kbd> hebt an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben, <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab. Im Board wechseln <kbd>←</kbd>/<kbd>→</kbd> die Spalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> springen zum Anfang oder Ende. ++Alt ↑/↓++ verschiebt sofort um eine Stelle.
+- Ziehe Einträge auch auf eine [Datenbank in der Seitenleiste](/databases#eintraege-kopieren-und-verschieben).
 
 ## Tabelle
 
 - Zellen direkt bearbeiten, Einträge über den Titel als Seite öffnen.
-- Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Auf Touchscreens die Überschrift erst kurz halten. Ein Klick öffnet [ihr Menü](/properties-and-formulas#menue-der-spaltenueberschrift).
-- **Fußzeile** {since=0.15.0}: **Neue Zeile** legt eine Zeile zum Tippen an (**Öffnen** öffnet den Eintrag, **+** links einer Zeile fügt darunter ein), dann Anzahl und Berechnungen; ein Klick öffnet die Auswahl. {since=0.15.1}
-- **Gruppieren:** Chip **Gruppieren** → **Gruppieren nach** (voreingestellt **Keine Gruppierung**) gruppiert die Tabelle, **Untergruppen nach** fügt eine Ebene hinzu und **Weitere Ebenen …** bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.
-- **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
-- **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
-- Beim Scrollen nach unten bleibt die Kopfzeile mit den Spaltennamen oben stehen – auch in Dokumenten, geöffneten Einträgen und der geteilten Ansicht. Sie scrollt seitlich mit den Zeilen mit. {since=0.9.7}
-- **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, und jede Zeile wird so hoch wie ihre höchste Zelle – höchstens zehn Zeilen je Zelle, danach folgt „…“. Die Einstellung gehört zur Ansicht und gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3} Bilder einer Dateien-Eigenschaft stehen dann als Vorschauen nebeneinander; ein Klick öffnet sie zum Durchblättern. {since=0.15.1}
-- Pro Ansicht unter **Ansicht konfigurieren**: **Zeilen abwechselnd hinterlegen** {since=0.15.1} hinterlegt jede zweite Zeile dezent. **Tabellenstil** {since=0.15.1}: **Klassisch** (voreingestellt) mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen oder **Minimal** nur mit feinen Linien zwischen den Zeilen. **Alle Gruppen einklappen** und **ausklappen** sind Symbole am Ende der Reiterzeile (am Computer beim Darüberfahren).
+- Spalten am Kopf verschieben (blaue Linie vor dem Ziel), am Rand verbreitern oder verkleinern. Auf Touchscreens erst kurz halten. Ein Klick öffnet das [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift).
+- In der **Fußzeile** {since=0.15.0} startet **Neue Zeile** die Eingabe. **Öffnen** öffnet den Eintrag, **+** links fügt darunter eine Zeile ein. Die Fußzeile zeigt Anzahl und anklickbare Spaltenberechnungen. {since=0.15.1}
+- **Gruppieren** → **Gruppieren nach** startet mit **Keine Gruppierung**. **Untergruppen nach** und **Weitere Ebenen …** erlauben bis zu fünf Ebenen. Gruppen sind einklappbar und zeigen Zusammenfassungen.
+- **Spalten fixieren** {since=0.15.0} hält die Titelspalte beim horizontalen Scrollen sichtbar. Weitere bearbeitbare Spalten links im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) mit **Spalte fixieren** anheften oder die **Fixierung lösen**. Smartphones fixieren nur die erste Spalte (maximal 40 % Breite).
+- **Ansicht konfigurieren** → **Seiten** {since=0.15.0} ersetzt das Nachladen beim Scrollen durch 20–200 Einträge pro Seite. Blättere in der Fußzeile. Suche, Filter und Sortierung starten auf Seite 1.
+- Spaltenköpfe bleiben oben und scrollen seitlich mit, auch in Dokumenten, offenen Einträgen und geteilter Ansicht. {since=0.9.7}
+- **Ansicht konfigurieren** → **Zellen umbrechen** verteilt Text, Mehrfachauswahlen, Relationen und Personen auf mehrere Zeilen. Die höchste Zelle bestimmt die Zeilenhöhe (höchstens zehn Zeilen, dann „…“). Das gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3} Ein Klick auf die nebeneinanderstehenden Dateivorschauen öffnet die Bilder zum Durchblättern. {since=0.15.1}
+- **Ansicht konfigurieren** bietet **Zeilen abwechselnd hinterlegen** {since=0.15.1} und **Tabellenstil** {since=0.15.1}. **Klassisch** (Standard) zeigt Rahmen, Spaltenlinien und hinterlegte Kopfzeilen, **Minimal** nur feine Zeilenlinien. **Alle Gruppen einklappen** und **ausklappen** stehen am Ende der Reiterzeile (am Computer beim Darüberfahren).
 
 ## Board
 

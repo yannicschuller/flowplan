@@ -142,7 +142,9 @@ const whisper: Server = createServer((req, res) => {
   });
 });
 await new Promise<void>((resolve) => whisper.listen(0, "127.0.0.1", resolve));
-const whisperUrl = `http://127.0.0.1:${(whisper.address() as { port: number }).port}`;
+const address = whisper.address();
+assert.ok(address instanceof Object && "port" in address);
+const whisperUrl = `http://127.0.0.1:${address.port}`;
 after(() => whisper.close());
 
 test("lane: captions never wait behind the instance-wide transcription queue", async () => {

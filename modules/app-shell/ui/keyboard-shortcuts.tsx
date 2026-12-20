@@ -6,7 +6,7 @@
 // person (command shortcuts.save) and applied by modules/ui/keymap.ts. Shortcuts of
 // the page tree, the editor, presentations and the split view are fixed and
 // listed for reference.
-import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
+import { hardwareKeyboardUsed, useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useTimeout, useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useRef, useState } from "react";
 import { ArrowCounterClockwise, MagnifyingGlass, PencilSimple, Warning, X } from "@phosphor-icons/react";
@@ -39,7 +39,6 @@ import {
 } from "@/modules/ui/keymap";
 import { shortcutMatches } from "@/modules/app-shell/shortcut-search";
 import { desktopApp } from "@/modules/ui/native-app";
-import { hardwareKeyboardUsed } from "@/modules/ui/keyboard-hints";
 
 type T = (de: string, en: string) => string;
 // The German and English names as well, for the search (#204).

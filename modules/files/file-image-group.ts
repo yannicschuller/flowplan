@@ -1,3 +1,4 @@
+import { z } from "zod";
 // The markers of Files images that the viewer opens
 // (modules/databases/ui/file-image-viewer.tsx, #928), outside the client module so
 // server-rendered pages (the published table, #1311) can use them too.
@@ -16,7 +17,8 @@ export const OWN_FILE = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
 const VIEWABLE_MIME = /^image\/(png|jpeg|gif|webp|avif)$/i;
 export const isViewableImage = (mime: string | undefined) => !!mime && VIEWABLE_MIME.test(mime);
 
-export type FileImage = { src: string; alt: string };
+const imageEntry = z.object({ src: z.string().regex(OWN_FILE), alt: z.string().catch("") });
+export type FileImage = z.infer<typeof imageEntry>;
 // The images of the group a link of `src` belongs to and its place in them,
 // from the group's attribute; null when it is missing, broken, or does not
 // hold that image. Only uploaded files of this instance count.
@@ -29,9 +31,10 @@ export function fileImageGroup(json: string | null | undefined, src: string): { 
     return null;
   }
   if (!Array.isArray(parsed)) return null;
-  const items = parsed
-    .filter((x): x is FileImage => !!x && typeof x === "object" && typeof x.src === "string" && OWN_FILE.test(x.src))
-    .map((x) => ({ src: x.src, alt: typeof x.alt === "string" ? x.alt : "" }));
+  const items = parsed.flatMap((entry) => {
+    const result = imageEntry.safeParse(entry);
+    return result.success ? [result.data] : [];
+  });
   const index = items.findIndex((x) => x.src === src);
   return index < 0 ? null : { items, index };
 }

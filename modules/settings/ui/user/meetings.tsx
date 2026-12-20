@@ -15,7 +15,7 @@ import { settingsError, settingsHandler, useUserSettings } from "../user-context
 import { MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage } from "@/modules/meetings/meeting-core";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
 import { useMeetingSettings, useMeetingTextField } from "@/modules/meetings/ui/meeting-settings-query";
-import { RESULT_TYPES, type ResultSettings, type ResultType } from "@/modules/ai/results-core";
+import { RESULT_TYPES, RESULT_MODES, type ResultType } from "@/modules/ai/results-core";
 
 export default function MeetingsSection() {
   const { boot } = useUserSettings();
@@ -161,7 +161,10 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
         )}
       >
         <SettingRow label={t("Ergebnisse aus Transkripten vorschlagen", "Suggest results from transcripts")} id="meeting-results">
-          <Select id="meeting-results" value={settings.results.mode} disabled={!owner} onChange={(e) => void save({ results: { ...settings.results, mode: e.target.value as ResultSettings["mode"] } })}>
+          <Select id="meeting-results" value={settings.results.mode} disabled={!owner} onChange={(e) => {
+            const mode = RESULT_MODES.find((value) => value === e.target.value);
+            if (mode) save({ results: { ...settings.results, mode } });
+          }}>
             <option value="off">{t("Aus", "Off")}</option>
             <option value="button">{t("Auf Knopfdruck", "On a button")}</option>
             <option value="auto">{t("Automatisch nach der Verarbeitung", "Automatically after processing")}</option>
@@ -182,7 +185,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
                         type="checkbox"
                         checked={settings.results.types.includes(type)}
                         disabled={!owner}
-                        onChange={(e) => void save({ results: { ...settings.results, types: RESULT_TYPES.filter((x) => (x === type ? e.target.checked : settings.results.types.includes(x))) } })}
+                        onChange={(e) => save({ results: { ...settings.results, types: RESULT_TYPES.filter((x) => (x === type ? e.target.checked : settings.results.types.includes(x))) } })}
                       />
                       <span>{typeLabel(type)}</span>
                     </label>
@@ -195,7 +198,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
                 id="meeting-results-tasks"
                 value={settings.results.taskDatabaseId || ""}
                 disabled={!owner}
-                onChange={(e) => void save({ results: { ...settings.results, taskDatabaseId: e.target.value || null } })}
+                onChange={(e) => save({ results: { ...settings.results, taskDatabaseId: e.target.value || null } })}
               >
                 <option value="">{t("Die Besprechung oder Seite", "The meeting or page")}</option>
                 {databases.map((d) => (

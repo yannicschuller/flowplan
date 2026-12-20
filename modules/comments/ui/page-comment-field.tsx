@@ -79,7 +79,6 @@ export function PageCommentField({
         reportError(error, { background: true });
       });
   };
-  if (autoStart) return <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} extra={extra} author={author} placeholder={placeholder} />;
   if (start)
     return (
       <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} extra={extra} author={author} placeholder={placeholder} />
@@ -110,6 +109,7 @@ export function PageCommentField({
         className={extra ? "block min-h-16 w-full resize-none" : "block min-h-8 w-full resize-none rounded-control py-1.5"}
         rows={extra ? 2 : 1}
         ref={field}
+        autoFocus={autoStart}
         value={draft}
         onPointerDown={() => {
           pressed.current = true;

@@ -40,26 +40,26 @@ test("the style is stored per view, seen by everyone, classic by default; MCP se
   const wid = await createWorkspace(owner.id, "Style");
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Orders", kind: "database" })) as { id: string }).id;
+  const pageId = z.object({ id: z.string() }).parse(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Orders", kind: "database" })).id;
   const before = await database(pageId);
   const table = before.views.find((v) => v.type === "table")!;
   assert.equal(table.tableStyle, undefined, "a new table is classic");
-  const save = async (views: View[]) =>
+  const save = async (views: unknown[]) =>
     await command(owner, { action: "database.update", pageId, version: (await database(pageId)).version, fields: before.fields, views });
   await save(before.views.map((v) => (v.id === table.id ? { ...v, tableStyle: "minimal" } : v)));
   assert.equal((await database(pageId)).views.find((v) => v.id === table.id)?.tableStyle, "minimal");
   for (const v of (await database(pageId)).views.filter((v) => v.id !== table.id)) assert.equal(v.tableStyle, undefined, v.name);
-  const seen = (await pageData(viewer, pageId)) as { database: { views: View[] } };
+  const seen = z.object({ database: z.object({ views: z.array(viewSchema) }) }).parse(await pageData(viewer, pageId));
   assert.equal(seen.database.views.find((v) => v.id === table.id)?.tableStyle, "minimal");
   // A wrong value is refused and changes nothing.
-  await assert.rejects(async () => await save((await database(pageId)).views.map((v) => (v.id === table.id ? { ...v, tableStyle: "plain" as never } : v))));
+  await assert.rejects(async () => await save((await database(pageId)).views.map((v) => (v.id === table.id ? { ...v, tableStyle: "plain" } : v))));
   assert.equal((await database(pageId)).views.find((v) => v.id === table.id)?.tableStyle, "minimal");
 
-  type Answer = { view: { settings?: Record<string, unknown> } };
-  let answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { tableStyle: "classic" } })) as unknown as Answer;
+  const answerSchema = z.object({ view: z.object({ settings: z.object({ tableStyle: z.string().optional() }).optional() }) });
+  let answer = answerSchema.parse(await setView(owner, { databaseId: pageId, view: table.id, settings: { tableStyle: "classic" } }));
   assert.equal(answer.view.settings?.tableStyle, undefined, "classic is the default and left out");
   assert.equal((await database(pageId)).views.find((v) => v.id === table.id)?.tableStyle, undefined);
-  answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { tableStyle: "minimal" } })) as unknown as Answer;
+  answer = answerSchema.parse(await setView(owner, { databaseId: pageId, view: table.id, settings: { tableStyle: "minimal" } }));
   assert.equal(answer.view.settings?.tableStyle, "minimal");
   const other = (await database(pageId)).views.find((v) => v.type !== "table");
   if (other) await assert.rejects(setView(owner, { databaseId: pageId, view: other.id, settings: { tableStyle: "minimal" } }));

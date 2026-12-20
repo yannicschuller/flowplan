@@ -12,7 +12,9 @@
 // stored: they are drawn without data-item, never selected (dropMindLines),
 // never copied (forCopy) and never listed in a collapsed frame
 // (storableProps).
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { isCellText } from "@/modules/database-model/empty-value";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type * as Y from "yjs";
 import {
   ArrowClockwise,
@@ -80,8 +82,8 @@ const TOUCH = 44;
 const DOCK_HEIGHT = 176;
 // The same on a phone held sideways (one row of icons).
 const DOCK_HEIGHT_LOW = 124;
-const OPPOSITE: Record<MindKey, MindKey> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" };
-const ARROWS = new Set<string>(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+const OPPOSITE = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" } as const;
+const isArrow = (key: string): key is MindKey => key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown";
 
 // ---- Pure helpers for the board's own paths ----
 
@@ -121,10 +123,7 @@ export type MindView = {
 export function useMindView(stored: WhiteboardItem[]): MindView {
   const [own, setOwn] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const items = useMemo(() => applyMindLayout(stored, own.size ? own : undefined), [stored, own]);
-  const latest = useRef({ stored, own });
-  latest.current = { stored, own };
   const reveal = useCallback((id: string) => {
-    const { stored, own } = latest.current;
     const topic = stored.find((i) => i.id === id);
     if (!topic || !isMindTopic(topic)) return false;
     const tree = [...mindTrees(stored).values()].find((tr) => tr.depth.has(id));
@@ -142,7 +141,7 @@ export function useMindView(stored: WhiteboardItem[]): MindView {
       return next;
     });
     return true;
-  }, []);
+  }, [stored, own]);
   return { items, own, setOwn, reveal };
 }
 
@@ -201,7 +200,6 @@ export function useMindMap(api: MindMapApi) {
   const hints = useKeyboardHints();
   const { mv, editable, stored, items, byId, selection, editing, view } = api;
   const ref = useRef(api);
-  ref.current = api;
   const hasTopics = useMemo(() => stored.some(isMindTopic), [stored]);
   const trees = useMemo(() => (hasTopics ? mindTrees(stored) : new Map<string, MindTree>()), [stored, hasTopics]);
   // Read on every render (controls, tree roles): worked out once per change
@@ -237,17 +235,30 @@ export function useMindMap(api: MindMapApi) {
   const single = selection.size === 1 ? [...selection][0] : null;
   const topic = single && isMindTopic(byId.get(single)) ? single : null;
 
+  // ---- A selection hidden by folding: the nearest shown ancestor (§4.4) ----
+  useLayoutSync(() => {
+    ref.current = api;
+    if (!single || byId.has(single) || !isMindTopic(storedById.get(single))) return;
+    const tree = treeOf(single);
+    for (let at = tree?.parent.get(single); at; at = tree!.parent.get(at))
+      if (byId.has(at)) {
+        api.setSelection(new Set([at]));
+        return;
+      }
+  }, [api, single, byId, storedById, treeOf]);
+
   // ---- Announcements (spec §8) ----
   const [said, setSaid] = useState("");
   const say = (text: string) => setSaid((before) => (before === text ? `${text}\u00a0` : text));
 
   // ---- Help column (spec §4.8) ----
-  const [helpOpen, setHelpOpen] = useState(false);
-  useEffect(() => {
+  const [helpOpen, setHelpOpen] = useState(() => {
     try {
-      setHelpOpen(localStorage.getItem(HELP_KEY) === "1");
-    } catch {}
-  }, []);
+      return localStorage.getItem(HELP_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   // Not on touch screens without a keyboard, not on phones.
   const helpAvailable = hints.visible && !api.phone && hasTopics;
   const helpShown = helpOpen && helpAvailable && !api.docked;
@@ -260,7 +271,7 @@ export function useMindMap(api: MindMapApi) {
   // Opening or closing the column leaves the map where it is, so nothing
   // moves under the pointer; only a selected topic it would cover comes out.
   const helpWas = useRef(helpShown);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (helpWas.current === helpShown) return;
     helpWas.current = helpShown;
     const item = topic ? byId.get(topic) : undefined;
@@ -279,12 +290,13 @@ export function useMindMap(api: MindMapApi) {
   };
   // A topic moved to another place in the map: shown once it is laid out there.
   const moved = useRef<string | null>(null);
-  const placedAt = topic ? byId.get(topic) : undefined;
-  useEffect(() => {
+  const dockId = api.phone && editable && !editing ? topic : null;
+  const previousDock = useRef<string | null>(null);
+  useLayoutSync(() => {
+    if (dockId && previousDock.current !== dockId) pendingShow.current = dockId;
+    previousDock.current = dockId;
     if (topic && moved.current === topic) pendingShow.current = topic;
     moved.current = null;
-  }, [topic, placedAt?.x, placedAt?.y]);
-  useEffect(() => {
     const id = pendingShow.current;
     const item = id ? byId.get(id) : undefined;
     const el = api.container.current;
@@ -304,14 +316,14 @@ export function useMindMap(api: MindMapApi) {
     if (sy < m) dy = sy - m;
     else if (sy + sh > h - m) dy = Math.min(sy - m, sy + sh - (h - m));
     if (dx || dy) api.setView((v) => ({ ...v, x: v.x + dx / v.zoom, y: v.y + dy / v.zoom }));
-  });
+  }, [api, byId, editable, helpShown, view, topic, dockId]);
 
   // ---- Opening a board with a map and nothing at all in view (a phone, a
   // new window size): the view moves to the nearest map, once per board. A
   // saved view that shows anything stays as it is. ----
   const framed = useRef(false);
-  useEffect(() => {
-    if (framed.current || !hasTopics) return;
+  useSubscription(() => {
+    if (framed.current || !hasTopics) return () => {};
     // Checked once the board has placed its own view (a saved one, the content).
     const timer = setTimeout(() => {
       const { container, view, items, fitToContent } = ref.current;
@@ -335,17 +347,6 @@ export function useMindMap(api: MindMapApi) {
     }, 400);
     return () => clearTimeout(timer);
   }, [hasTopics]);
-
-  // ---- A selection hidden by folding: the nearest shown ancestor (§4.4) ----
-  useEffect(() => {
-    if (!single || byId.has(single) || !isMindTopic(storedById.get(single))) return;
-    const tree = treeOf(single);
-    for (let at = tree?.parent.get(single); at; at = tree!.parent.get(at))
-      if (byId.has(at)) {
-        api.setSelection(new Set([at]));
-        return;
-      }
-  });
 
   // ---- Editing a topic (spec §4.2) ----
   const session = useRef<Session | null>(null);
@@ -373,7 +374,7 @@ export function useMindMap(api: MindMapApi) {
   };
   const textOf = (id: string) => {
     const value = ref.current.itemsMap.get(id)?.get("text");
-    return typeof value === "string" ? value : "";
+    return isCellText(value) ? value : "";
   };
   // Back to one step per gesture.
   const release = () => {
@@ -432,7 +433,7 @@ export function useMindMap(api: MindMapApi) {
   // Edits opened elsewhere (double click) are one undo step too; edits
   // ended elsewhere (a click on the board, the field losing the focus) end
   // the step.
-  useEffect(() => {
+  useLayoutSync(() => {
     const s = session.current;
     if (s && s.id !== editing && api.editRef.current !== s.id) finish();
     if (editing && !session.current && isMindTopic(storedById.get(editing) ?? byId.get(editing))) {
@@ -445,20 +446,22 @@ export function useMindMap(api: MindMapApi) {
   }, [editing]);
   // A new map: its text selected, so typing replaces it.
   const editorShown = !!editing && byId.has(editing);
-  useEffect(() => {
+  useLayoutSync(() => {
     const s = session.current;
     if (!s?.selectAll || !editorShown || s.id !== editing) return;
     s.selectAll = false;
     api.container.current?.querySelector<HTMLTextAreaElement>("textarea.wb-editor")?.select();
   }, [editorShown, editing, api.container]);
-  // Leaving the board while editing.
-  useEffect(
-    () => () => {
-      if (session.current) release();
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  // Leaving an editor must end its undo capture, even on a board switch.
+  useSubscription(() => {
+    const undo = api.undo;
+    const timeout = undo.captureTimeout;
+    return () => {
+      if (!session.current) return;
+      undo.captureTimeout = timeout;
+      undo.stopCapturing();
+    };
+  }, [api.undo]);
 
   // ---- Applying a change ----
   function apply(c: MindChange | null, o: { from?: string; created?: boolean; selectAll?: boolean } = {}): boolean {
@@ -641,9 +644,9 @@ export function useMindMap(api: MindMapApi) {
     }
     if (mod) return false;
     const tree = treeOf(id);
-    if (ARROWS.has(e.key)) {
+    if (isArrow(e.key)) {
       e.preventDefault();
-      const key = e.key as MindKey;
+      const key = e.key;
       if (e.altKey) {
         // Alt+← is "back" in the browser: always taken here (§4.1).
         if (!editable || item.locked || !tree || isMindRoot(item)) return true;
@@ -728,7 +731,9 @@ export function useMindMap(api: MindMapApi) {
   function editorKey(e: React.KeyboardEvent, id: string): boolean {
     // Composing (IME, accents): the keys belong to the keyboard.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return false;
-    const back = () => requestAnimationFrame(() => ref.current.container.current?.focus({ preventScroll: true }));
+    // Return focus before the next key. A delayed focus can miss a fast
+    // Tab after Enter or steal focus from the newly opened child editor.
+    const back = () => ref.current.container.current?.focus({ preventScroll: true });
     if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       finish();
@@ -767,7 +772,8 @@ export function useMindMap(api: MindMapApi) {
     return new DOMRect(x, y + 4, 0, 0);
   };
   function onContextMenu(e: React.MouseEvent) {
-    const target = e.target as Element;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
     // Typing: the browser's own menu (paste, spelling).
     if (target.closest?.("textarea, input, [contenteditable=true]")) return;
     if (Date.now() - menuByKey.current < 600) {
@@ -927,7 +933,7 @@ export function useMindMap(api: MindMapApi) {
   const uid = useId();
   const topicDomId = (id: string) => `${uid}-${id}`;
   const boardProps = topic && !editing ? { role: "application", "aria-activedescendant": topicDomId(topic) } : {};
-  const itemProps = (item: WhiteboardItem): Record<string, string | number | boolean | undefined> => {
+  const itemProps = (item: WhiteboardItem) => {
     if (isMindLine(item)) return { "aria-hidden": true };
     if (!isMindTopic(item)) return {};
     const tree = treeOf(item.id);
@@ -949,7 +955,11 @@ export function useMindMap(api: MindMapApi) {
   // Topics show the map's actions; their own format after "Format".
   const [formatOpen, setFormatOpen] = useState(false);
   const selectionKey = [...selection].sort().join(" ");
-  useEffect(() => setFormatOpen(false), [selectionKey]);
+  const [formatSelection, setFormatSelection] = useState(selectionKey);
+  if (formatSelection !== selectionKey) {
+    setFormatSelection(selectionKey);
+    setFormatOpen(false);
+  }
   const onlyTopics = (selected: WhiteboardItem[]) => selected.length > 0 && selected.every(isMindTopic);
   const bar = (selected: WhiteboardItem[]): ReactNode => {
     // Phones: the map's actions are in the bar at the bottom (dock).
@@ -1061,36 +1071,35 @@ export function useMindMap(api: MindMapApi) {
   };
 
   // A click into the field being edited does not end the step.
-  const keepsStep = (e: React.PointerEvent) => !!session.current && !!(e.target as Element).closest?.("textarea.wb-editor");
+  const keepsStep = (e: React.PointerEvent) => !!session.current && e.target instanceof Element && !!e.target.closest("textarea.wb-editor");
 
   // ---- Phones: the actions of the selected topic (spec §4.9) ----
-  const dockItem = api.phone && editable && topic && !editing ? byId.get(topic) : undefined;
+  const dockItem = dockId ? byId.get(dockId) : undefined;
   const dock = (() => {
     if (!dockItem) return null;
     const id = dockItem.id;
     const root = isMindRoot(dockItem);
     const off = !!dockItem.locked;
     const folded = mindFolded(dockItem, mv.own);
-    const actions: { key: string; icon: ReactNode; label: string; disabled?: boolean; danger?: boolean; pressed?: boolean; run: () => void }[] = [
-      { key: "child", icon: <ArrowElbowDownRight size={20} />, label: t("Unterthema", "Subtopic"), disabled: off, run: () => act.child(id) },
-      { key: "sibling", icon: <RowsPlusBottom size={20} />, label: root ? t("Hauptast", "Main branch") : t("Thema darunter", "Topic below"), run: () => act.sibling(id) },
-      { key: "promote", icon: <TextOutdent size={20} />, label: t("Ebene höher", "Level up"), disabled: !mindPromote(stored, id), run: () => act.promote(id) },
-      { key: "demote", icon: <TextIndent size={20} />, label: t("Ebene tiefer", "Level down"), disabled: !mindDemote(stored, id), run: () => act.demote(id) },
-      { key: "edit", icon: <PencilSimple size={20} />, label: t("Bearbeiten", "Edit"), disabled: off, run: () => act.edit(id) },
+    const actions: { key: "child" | "sibling" | "promote" | "demote" | "edit" | "fold" | "format" | "remove"; icon: ReactNode; label: string; disabled?: boolean; danger?: boolean; pressed?: boolean; }[] = [
+      { key: "child", icon: <ArrowElbowDownRight size={20} />, label: t("Unterthema", "Subtopic"), disabled: off },
+      { key: "sibling", icon: <RowsPlusBottom size={20} />, label: root ? t("Hauptast", "Main branch") : t("Thema darunter", "Topic below") },
+      { key: "promote", icon: <TextOutdent size={20} />, label: t("Ebene höher", "Level up"), disabled: !mindPromote(stored, id) },
+      { key: "demote", icon: <TextIndent size={20} />, label: t("Ebene tiefer", "Level down"), disabled: !mindDemote(stored, id) },
+      { key: "edit", icon: <PencilSimple size={20} />, label: t("Bearbeiten", "Edit"), disabled: off },
       {
         key: "fold",
         icon: folded ? <CaretDown size={20} /> : <CaretUp size={20} />,
         label: folded ? t("Ausklappen", "Expand") : t("Einklappen", "Collapse"),
         disabled: !treeOf(id)?.children.get(id)?.length,
-        run: () => act.fold(id),
       },
-      { key: "format", icon: <PaintBrush size={20} />, label: t("Format", "Format"), pressed: formatOpen, run: () => setFormatOpen((open) => !open) },
-      { key: "remove", icon: <Trash size={20} />, label: t("Löschen", "Delete"), danger: true, disabled: !mindRemoveBranch(stored, id), run: () => act.remove(id) },
+      { key: "format", icon: <PaintBrush size={20} />, label: t("Format", "Format"), pressed: formatOpen },
+      { key: "remove", icon: <Trash size={20} />, label: t("Löschen", "Delete"), danger: true, disabled: !mindRemoveBranch(stored, id) },
     ];
     return (
       <div className="wb-mind-dock" role="toolbar" aria-label={t("Thema", "Topic")} onPointerDown={(e) => e.stopPropagation()}>
         {actions.map((a) => (
-          <button key={a.key} className={a.danger ? "danger" : a.pressed ? "active" : undefined} title={a.label} aria-pressed={a.pressed} disabled={a.disabled} onClick={a.run}>
+          <button key={a.key} className={a.danger ? "danger" : a.pressed ? "active" : undefined} title={a.label} aria-pressed={a.pressed} disabled={a.disabled} onClick={() => a.key === "format" ? setFormatOpen((open) => !open) : act[a.key](id)}>
             {a.icon}
             <span>{a.label}</span>
           </button>
@@ -1099,11 +1108,9 @@ export function useMindMap(api: MindMapApi) {
     );
   })();
   // A tapped topic the bar would cover moves above it.
-  const dockId = dockItem?.id;
   const [, relaid] = useState(0);
-  useEffect(() => {
-    if (!dockId) return;
-    showTopic(dockId);
+  useSubscription(() => {
+    if (!dockId) return () => {};
     // Turning the phone: the topic comes out from under the bar again.
     const again = () => {
       showTopic(dockId);

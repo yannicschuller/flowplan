@@ -4,14 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PAGE_SHAPE_KEY, pageShapeOf, pageSkeletonVariant, rememberPageShape, skeletonBlockRoom } from "../modules/app-shell/page-skeleton";
+import { PAGE_VARIANT_KEY, pageVariantOf, pageSkeletonVariant, rememberPageVariant, skeletonBlockRoom } from "../modules/app-shell/page-skeleton";
 
 function memoryStore() {
   const data = new Map<string, string>();
   return {
     data,
     getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => void data.set(key, value),
+    setItem: (key: string, value: string) => { data.set(key, value); },
   };
 }
 
@@ -40,31 +40,31 @@ test("the head starts where the text starts only on an editable, unlocked docume
 
 test("the shape of a page opened in this tab is kept for its reload, documents need no entry", () => {
   const store = memoryStore();
-  assert.equal(pageShapeOf("a", store), "document");
-  rememberPageShape("a", "database", store);
-  rememberPageShape("b", "whiteboard", store);
-  rememberPageShape("c", "document", store);
-  assert.equal(pageShapeOf("a", store), "database");
-  assert.equal(pageShapeOf("b", store), "whiteboard");
-  assert.equal(pageShapeOf("c", store), "document");
-  assert.deepEqual(Object.keys(JSON.parse(store.data.get(PAGE_SHAPE_KEY)!)).sort(), ["a", "b"]);
+  assert.equal(pageVariantOf("a", store), "document");
+  rememberPageVariant("a", "database", store);
+  rememberPageVariant("b", "whiteboard", store);
+  rememberPageVariant("c", "document", store);
+  assert.equal(pageVariantOf("a", store), "database");
+  assert.equal(pageVariantOf("b", store), "whiteboard");
+  assert.equal(pageVariantOf("c", store), "document");
+  assert.deepEqual(Object.keys(JSON.parse(store.data.get(PAGE_VARIANT_KEY)!)).sort(), ["a", "b"]);
   // A page that became a document again loses its entry.
-  rememberPageShape("a", "document", store);
-  assert.equal(pageShapeOf("a", store), "document");
-  assert.deepEqual(Object.keys(JSON.parse(store.data.get(PAGE_SHAPE_KEY)!)), ["b"]);
+  rememberPageVariant("a", "document", store);
+  assert.equal(pageVariantOf("a", store), "document");
+  assert.deepEqual(Object.keys(JSON.parse(store.data.get(PAGE_VARIANT_KEY)!)), ["b"]);
 });
 
 test("the kept shapes stay bounded and never break on a broken entry", () => {
   const store = memoryStore();
-  for (let i = 0; i < 250; i++) rememberPageShape(`p${i}`, "database", store);
-  assert.ok(Object.keys(JSON.parse(store.data.get(PAGE_SHAPE_KEY)!)).length <= 200);
-  assert.equal(pageShapeOf("p249", store), "database");
-  store.data.set(PAGE_SHAPE_KEY, "{not json");
-  assert.equal(pageShapeOf("p249", store), "document");
-  store.data.set(PAGE_SHAPE_KEY, JSON.stringify({ x: "<script>" }));
-  assert.equal(pageShapeOf("x", store), "document");
-  assert.equal(pageShapeOf("x", null), "document");
-  assert.doesNotThrow(() => rememberPageShape("y", "database", null));
+  for (let i = 0; i < 250; i++) rememberPageVariant(`p${i}`, "database", store);
+  assert.ok(Object.keys(JSON.parse(store.data.get(PAGE_VARIANT_KEY)!)).length <= 200);
+  assert.equal(pageVariantOf("p249", store), "database");
+  store.data.set(PAGE_VARIANT_KEY, "{not json");
+  assert.equal(pageVariantOf("p249", store), "document");
+  store.data.set(PAGE_VARIANT_KEY, JSON.stringify({ x: "<script>" }));
+  assert.equal(pageVariantOf("x", store), "document");
+  assert.equal(pageVariantOf("x", null), "document");
+  assert.doesNotThrow(() => rememberPageVariant("y", "database", null));
 });
 
 test("the placeholders stand in the loaded pages' frames and rules, never as the page itself", () => {

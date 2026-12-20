@@ -37,8 +37,8 @@ const side = (gap: number) => {
 /** The reach of each handle (same order as `places`). */
 export function handleReaches(places: HandlePlace[]): HandleReach[] {
   const order = places.map((_, i) => i).sort((a, b) => places[a].center - places[b].center);
-  const above = new Array<number>(places.length).fill(Infinity),
-    below = new Array<number>(places.length).fill(Infinity);
+  const above = places.map(() => Infinity),
+    below = places.map(() => Infinity);
   // Beyond this, a neighbour cuts nothing.
   const far = 2 * HANDLE_CORE + HANDLE_BOX + HANDLE_AREA;
   for (let k = 0; k < order.length; k++) {

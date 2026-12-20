@@ -109,7 +109,7 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
             checked={rights.includes("flowlets.create")}
             onChange={(e) => {
               const next = e.target.checked ? [...rights, "flowlets.create"] : rights.filter((r) => r !== "flowlets.create");
-              void run(async () => {
+              run(async () => {
                 await mutate({ workspaceId: boot.workspace.id, action: "group.rights", groupId: group.id, rights: next });
                 setRights(next);
                 await reload();

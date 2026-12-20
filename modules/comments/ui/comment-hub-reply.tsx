@@ -78,7 +78,7 @@ export default function CommentHubReply({
           </button>
         ))}
       {thread.resolved ? null : !replying ? (
-        <button type="button" className="text-button comment-hub-reply-open" onClick={() => setReplying(true)}>
+        <button type="button" className="text-button justify-self-start" onClick={() => setReplying(true)}>
           {t("Antworten", "Reply")}
         </button>
       ) : (

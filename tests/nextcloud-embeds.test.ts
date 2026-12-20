@@ -11,7 +11,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
+import { z } from "zod";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
@@ -97,7 +97,7 @@ test("the administrators' list: HTTPS origins, a subpath, no credentials, no int
   assert.throws(() => nc.checkedNextcloudServers(Array.from({ length: 21 }, (_, i) => `https://n${i}.example`), false));
   // Off by default; saved strictly, read leniently.
   assert.deepEqual((await instanceSettings()).nextcloudServers, []);
-  await assert.rejects(() => saveInstanceSettings({ nextcloudServers: ["https://10.1.2.3"] }), /intern|internal/i);
+  await assert.rejects(() => saveInstanceSettings({ nextcloudServers: ["https://10.1.2.3"] }), /NEXTCLOUD_ALLOW_PRIVATE=true/);
   await saveInstanceSettings({ nextcloudServers: ["https://Cloud.Example.org/"] });
   assert.deepEqual((await instanceSettings()).nextcloudServers, ["https://cloud.example.org"]);
   await run("UPDATE instance_settings SET value=? WHERE key='nextcloudServers'", JSON.stringify(["https://cloud.example.org", "garbage"]));
@@ -111,13 +111,15 @@ test("the card is stored as a link, kept by the cleaning, and only in its stored
   assert.match(html, /<div[^>]*data-nextcloud-embed="https:\/\/cloud\.example\.org\/s\/AbCdEf123456789\?path=%2FReports&amp;files=Q3\.pdf"/);
   assert.match(html, /<a href="https:\/\/cloud\.example\.org[^"]*"[^>]*>Q3\.pdf<\/a>/);
   assert.doesNotMatch(html, /<iframe/);
-  const json = generateJSON(html, documentExtensions) as { content: { type: string; attrs: { src: string; kind: string; title: string } }[] };
+  const json = generateJSON(html, documentExtensions);
+  assert.ok(json.content?.[0].attrs);
   assert.deepEqual([json.content[0].type, json.content[0].attrs.src, json.content[0].attrs.kind, json.content[0].attrs.title], ["media", src, "nextcloud", "Q3.pdf"]);
   const cleaned = cleanHtml(`${html}<div class="nextcloud-embed" data-nextcloud-embed="https://evil.example/x"><a href="https://evil.example/x">x</a></div>`);
   assert.equal(cleaned.match(/data-nextcloud-embed=/g)?.length, 1);
   assert.equal(nc.embedsIn(cleaned).has(src), true);
   // Not on the list any more: still a card with its link (the server refuses to load).
-  const unknown = generateJSON(`<div class="nextcloud-embed" data-nextcloud-embed="https://other.example/s/${T}"><a href="https://other.example/s/${T}">x</a></div>`, documentExtensions) as { content: { attrs: { kind: string } }[] };
+  const unknown = generateJSON(`<div class="nextcloud-embed" data-nextcloud-embed="https://other.example/s/${T}"><a href="https://other.example/s/${T}">x</a></div>`, documentExtensions);
+  assert.ok(unknown.content?.[0].attrs);
   assert.equal(unknown.content[0].attrs.kind, "nextcloud");
 });
 
@@ -203,7 +205,7 @@ const mock = createServer((req, res) => {
 });
 await new Promise<void>((done) => mock.listen(0, "127.0.0.1", done));
 after(() => mock.close());
-const port = (mock.address() as AddressInfo).port;
+const port = z.object({ port: z.number() }).parse(mock.address()).port;
 const local = `http://127.0.0.1:${port}`;
 let docxBytes = Buffer.alloc(0);
 // The listed server's address is mapped onto the mock.
@@ -233,7 +235,8 @@ test("the fetch: PROPFIND and GET on the public WebDAV endpoint, with the guards
       await nc.fetchShareFile(shareOf(token), password, { ...deps, ...extra });
       return "ok";
     } catch (e) {
-      return (e as { code?: string }).code ?? (e as Error).message;
+      assert.ok(e instanceof nc.NextcloudError);
+      return e.code;
     }
   };
   assert.equal(await code("LockToken1234"), "password");
@@ -260,7 +263,8 @@ test("internal addresses are refused unless allowed, also behind a name", async 
       await nc.fetchShareFile(shareOf("PdfToken12345"), "", { rewrite, allowPrivate: false, timeout: 500, total: 1500 });
       return "ok";
     } catch (e) {
-      return (e as { code?: string }).code;
+      assert.ok(e instanceof nc.NextcloudError);
+      return e.code;
     }
   };
   assert.equal(await code((u) => u.replace("https://cloud.example.org", local)), "failed", "http is refused");
@@ -269,10 +273,10 @@ test("internal addresses are refused unless allowed, also behind a name", async 
   assert.equal(requests.length, before, "the mock was never reached");
 });
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
 test("only people who may read the page load, a password is never kept, the file only for who loaded it", async () => {

@@ -31,7 +31,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
   const { act, boot, data, html, mutate, notify, notifyError, offlineQueue, online, pageId, refresh, refreshInBackground, screen } = core;
   const { ankiImport, coverPicker, e2eeDialog, encryptTitles, encryptedSpace, focusMode, history, iconPicker, importWizard, inboxSort, move, newSpace, newWorkspace, pageExport, pageQr, privateSpace, reminderFor, setAnkiImport, setCoverPicker, setE2eeDialog, setEncryptTitles, setEncryptedSpace, setEpoch, setHistory, setIconPicker, setImportWizard, setInboxSort, setMove, setNewSpace, setNewWorkspace, setPageExport, setPageQr, setPrivateSpace, setReminderFor, setShare, setSpaceColor, setSpaceIcon, setSpaceKeys, setSpaceManager, setSpaceName, setTemplateName, setTemplateTitle, setVersionChanges, share, shareMounted, spaceColor, spaceIcon, spaceKeys, spaceName, templateName, templateTitle, versionChanges } = dialogs;
   const { t } = env;
-  const { mobile, setMobile, tabs, wide } = frames;
+  const { setMobile, tabs, wide } = frames;
   const { openJournalToday, todayFavoriteLabel, toggleTodayFavorite } = journalOpeners;
   const { go, openCollection, openPageAs, openSplit } = navigation;
   const { setCreate, setTemplates, setTemplatesFor, templates, templatesFor } = newPageDraft;
