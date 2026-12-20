@@ -12,6 +12,7 @@ import { pageRole, requirePage } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { queryDatabaseRows } from "./database-query";
 import { calendarRange, calendarSchema } from "./database-calendar";
+import { scheduleFields } from "./database-timeline";
 import { cellText } from "./cell-text";
 import { eventDecor } from "./calendar-event-context";
 import { icsRecurrenceLines, parseRecurrence } from "./recurrence";
@@ -110,7 +111,8 @@ export async function calendarFeed(token: string) {
     : "UTC";
   // The view's filter on the server (lib/database-query.ts); no related
   // records, as before.
-  const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} } })).rows;
+  // A view placed by a formula (#1385) needs the records' computed cells.
+  const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} }, computed: scheduleFields(fields, view).computed })).rows;
   const titleField = fields[0];
   // The view's properties in title and description (#844); null: as before.
   const decor = await eventDecor(user, page, fields, view, zone);

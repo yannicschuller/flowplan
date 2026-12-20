@@ -11,7 +11,7 @@ import {
 } from "./date-values";
 import { clockText, propertyClock } from "./clock-date";
 import type { ClockHours } from "./clock-pref";
-import { scheduleFields, schedulePatch } from "./database-timeline";
+import { COMPUTED_SCHEDULE_MESSAGE, scheduleFields, schedulePatch } from "./database-timeline";
 import type { Field, Row, View } from "./types";
 
 export const calendarSchema = z.object({
@@ -119,12 +119,14 @@ export function calendarPatch(
   view: View,
   change: CalendarChange,
 ) {
-  const { start, end, invalidEnd } = scheduleFields(fields, view),
+  const { start, end, invalidEnd, computed } = scheduleFields(fields, view),
     zone = change.timeZone;
   if (!start || invalidEnd)
     throw new Error(
       "Gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
     );
+  // Placed by a formula (#1385): its value is computed.
+  if (computed) throw new Error(COMPUTED_SCHEDULE_MESSAGE);
   if (!validZone(zone)) throw new Error("Ungültige Zeitzone.");
   // The caller may use a personal display zone in a read-only linked view.
   // scheduleRow still checks the captured view version and source write rights.

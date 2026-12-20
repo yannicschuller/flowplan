@@ -32,7 +32,7 @@ import { pageRole, requirePage } from "./permissions";
 import { visibleRows } from "./row-access";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { assertFieldsWritable } from "./field-access";
-import { queryRows } from "./database";
+import { computedCells, queryRows } from "./database";
 import { calendarSchema } from "./database-calendar";
 import { scheduleFields } from "./database-timeline";
 import { cellText } from "./cell-text";
@@ -1522,7 +1522,8 @@ async function contextOf(mapping: MappingRow): Promise<Context> {
     view,
     fields,
     zone,
-    canWrite: (role === "owner" || role === "editor") && !page.locked,
+    // A view placed by a formula (#1385) only sends: its dates are computed.
+    canWrite: (role === "owner" || role === "editor") && !page.locked && !scheduleFields(fields, view).computed,
     decor: await eventDecor(user, page, fields, view, zone),
     extras,
     organizer,
@@ -1537,7 +1538,9 @@ async function rowsOf(ctx: Context, ids?: string[]): Promise<LiveRow[]> {
       }))
     : (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id));
   const parsed = raw.map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row);
-  return (await visibleRows(ctx.user, ctx.page, parsed)) as LiveRow[];
+  const rows = (await visibleRows(ctx.user, ctx.page, parsed)) as LiveRow[];
+  // Placed by a formula (#1385): the events go out with its computed value.
+  return scheduleFields(ctx.fields, ctx.view).computed ? rows.map((r) => ({ ...r, cells: computedCells(r, ctx.fields) })) : rows;
 }
 const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "owner" || row.role === "editor");
 // What the calendar shows of a record. With the view's event text (#844)
