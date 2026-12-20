@@ -366,7 +366,7 @@
   color: var(--blue);
   border-color: var(--blue);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .wf-edge-add {
     opacity: 1;
   }

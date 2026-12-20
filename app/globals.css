@@ -627,7 +627,7 @@ a.icon-button {
 .main-nav.compact > .main-nav-toggle {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .main-nav > .main-nav-toggle {
     opacity: 1;
   }
@@ -1227,6 +1227,13 @@ a.icon-button {
 @media (hover: hover) {
   .page-nav:hover .nav-add {
     opacity: 1;
+  }
+}
+/* Touch screens show it, quieter – an iPad with a trackpad too, which
+   reports hover but is still touched (#1354). */
+@media (hover: none), (any-pointer: coarse) {
+  .nav-add {
+    opacity: 0.7;
   }
 }
 /* Touch devices drag pages with this handle; mouse users drag the row.
@@ -1961,7 +1968,7 @@ a.icon-button {
 .page-header-actions:focus-within > .text-button {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .page-header-actions > .text-button {
     opacity: 1;
   }
@@ -3734,7 +3741,7 @@ tr:hover .row-open,
 }
 /* "Berechnen" where nothing is calculated: on pointing at the footer (or
    with the keyboard); touch screens show it all the time. */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .column-calculation-empty:not(:focus-visible) {
     opacity: 0;
   }
@@ -3962,7 +3969,7 @@ tr:hover .row-open,
 .board-column > header .group-move + .icon-button {
   margin-left: 0;
 }
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .board-column > header .group-move,
   .database-group-header .group-move {
     opacity: 0;
@@ -4864,7 +4871,7 @@ tr:hover .row-open,
 .timeline-link-handle:active {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .timeline-link-handle {
     opacity: 1;
   }
@@ -5101,7 +5108,7 @@ tr:hover .row-open,
   right: calc(100% + var(--timeline-label-gap));
 }
 /* The hint on holding a bar is for touch screens. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .timeline-touch-help {
     display: none;
   }
@@ -6186,7 +6193,7 @@ td:hover .link-cell-edit,
 :is(.link-cell, .link-field):focus-within .link-cell-edit {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .link-cell-edit {
     opacity: 1;
     width: 32px;
@@ -6819,7 +6826,7 @@ td:hover .link-cell-edit,
 .media-library:has(.media-selection-bar) .media-select {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .media-select {
     opacity: 1;
   }
@@ -8325,7 +8332,7 @@ button.record-value:focus-visible {
   width: auto;
   color: var(--muted);
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .record-value.record-value-pencil > svg {
     opacity: 0;
   }
@@ -10055,7 +10062,7 @@ time.date-chip::before {
 .document-outline li button.document-outline-link:focus-visible {
   opacity: 1;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .document-outline li button.document-outline-link {
     width: 32px;
     height: 32px;
@@ -11497,7 +11504,7 @@ tr.order-drop-after > td {
   color: var(--blue);
   background: var(--blue-light);
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .row-property-sortable > .record-property-handle {
     opacity: 0.35;
   }
@@ -12494,7 +12501,7 @@ tr.order-drop-after > td {
 .cover-preview .cover-credit {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .cover-credit {
     opacity: 1;
   }
@@ -12907,7 +12914,7 @@ tr.order-drop-after > td {
   opacity: 1;
 }
 /* Touch screens have no hover: the handle stays visible there. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .linked-database-handle {
     opacity: 1;
   }
@@ -13505,7 +13512,7 @@ tr.order-drop-after > td {
 .mermaid-block:not([data-diagram-state="ready"]) > .diagram-tools {
   display: none;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .diagram-tools {
     opacity: 1;
   }
@@ -17778,7 +17785,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-comment-message:focus-within .wb-comment-message-actions {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .wb-comment-message > span > .wb-comment-message-actions {
     opacity: 1;
   }
@@ -20597,7 +20604,7 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 /* Drag handle and "open" mark only on hover or keyboard focus with a
    mouse; on touch screens and phones they stay. They fade in where they
    always are, so nothing moves. */
-@media (hover: hover) and (min-width: 601px) {
+@media (hover: hover) and (min-width: 601px) and (not (any-pointer: coarse)) {
   .record-card-wrap > .row-order-handle,
   .record-card-wrap .card-open {
     opacity: 0;
@@ -22726,7 +22733,7 @@ button.task-assignee {
 /* Quiet until the row is hovered or focused, or a reminder is set (#1108);
    a record's bell sits in the same column as a task's (#1110), so hiding
    it moves nothing. */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]) {
     opacity: 0;
   }
@@ -22921,7 +22928,7 @@ button.task-assignee {
   text-overflow: ellipsis;
 }
 /* With a mouse: shown on the row's hover and to the keyboard. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .my-tasks-group li:not(:hover, :focus-within) > .my-task-move:not([aria-expanded="true"]) {
     opacity: 0;
   }
@@ -24911,7 +24918,7 @@ h3 .block-reactions {
 .wb-connect-handle:hover .wb-connect-arrow {
   fill-opacity: 1;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .wb-connect-arrow {
     fill-opacity: 0.8;
   }
@@ -26240,7 +26247,7 @@ h3 .block-reactions {
 .row-title-tools:focus-within {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .row-title-tools {
     opacity: 1;
   }
@@ -26256,7 +26263,7 @@ h3 .block-reactions {
 .row-cover .cover-change:focus-visible {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .row-cover .cover-change {
     opacity: 1;
   }
@@ -28476,7 +28483,7 @@ h3 .block-reactions {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .metric-gear {
     opacity: 1;
   }
@@ -30617,7 +30624,7 @@ h3 .block-reactions {
 .survey-outline-actions:focus-within {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .survey-outline-actions {
     opacity: 1;
   }
@@ -36762,7 +36769,7 @@ td.ai-filled {
   display: inline-flex;
   gap: 2px;
 }
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .group-fold-tools {
     opacity: 0;
     transition: opacity 0.12s ease;
@@ -39738,7 +39745,7 @@ body:not(.print-view) .presentation-print {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .frame-tab-close {
     opacity: 1;
   }
@@ -42435,7 +42442,7 @@ label.ws-search input {
   color: #e8590c;
 }
 /* Touch screens have no hover: the tools stay visible. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .notebook-cell-tools .icon-button {
     opacity: 0.92;
   }

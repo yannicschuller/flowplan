@@ -238,7 +238,7 @@ button.page-tag:focus-visible,
 .page-property-remove:focus-visible {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .page-property-remove {
     opacity: 0.6;
   }

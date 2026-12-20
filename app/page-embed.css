@@ -80,7 +80,7 @@ a.page-embed-source:hover .page-embed-title {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .page-embed-refresh,
   .page-embed-gear {
     opacity: 1;
