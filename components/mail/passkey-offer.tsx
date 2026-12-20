@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { Fingerprint, X } from "@phosphor-icons/react";
 import { declinePasskeyOffer, passkeyHintWanted, passkeyOfferDeclined, passkeyOfferWanted, platformKind, platformPasskeyPossible } from "@/lib/mail-app/passkey-offer";
+import { nativeApp } from "@/lib/native-app";
 import { useT } from "../i18n";
 import { showToast } from "../toast";
 import { Button, IconButton } from "../ui-kit";
@@ -24,13 +25,20 @@ function storage(): Storage | null {
 }
 
 // Whether this device can unlock with its built-in authenticator (answered
-// once per page: it does not change while the page is open).
+// once per page: it does not change while the page is open). Not in the
+// iPhone/Android app: its web view has no WebAuthn of its own (the app
+// hands passkey sign-ins to the system's sheet, which gives the page no PRF
+// output). The desktop app answers through Electron: Windows Hello, Touch ID
+// only in a build entitled for it, otherwise no.
 let possible: Promise<boolean> | null = null;
 export function usePlatformPasskey(): boolean {
   const [can, setCan] = useState(false);
   useEffect(() => {
     let live = true;
-    possible ??= typeof window === "undefined" ? Promise.resolve(false) : platformPasskeyPossible(window.PublicKeyCredential as never);
+    possible ??=
+      typeof window === "undefined" || nativeApp() || /\bFlowplanMobile\//.test(navigator.userAgent)
+        ? Promise.resolve(false)
+        : platformPasskeyPossible(window.PublicKeyCredential as never);
     void possible.then((answer) => live && setCan(answer));
     return () => {
       live = false;
