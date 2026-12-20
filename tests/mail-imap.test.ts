@@ -391,3 +391,24 @@ test("IDLE with returnOnUpdate ends at once when new mail came just before it st
   assert.deepEqual(updates, ["exists"]);
   imap.close();
 });
+
+test("IDLE aborted while waiting for the server's “+” still ends (no IDLE left holding the connection)", async () => {
+  const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1 IDLE] hi\r\n", async (cmd) => {
+    if (/ IDLE$/.test(cmd.text)) {
+      await new Promise((r) => setTimeout(r, 30));
+      await server.write("+ idling\r\n");
+      assert.equal(await server.reader.readLine(), "DONE");
+      return `${cmd.tag} OK idle done\r\n`;
+    }
+    return `${cmd.tag} OK\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  const abort = new AbortController();
+  const idle = imap.idle({ timeoutMs: 60_000, signal: abort.signal });
+  await new Promise((r) => setTimeout(r, 10));
+  abort.abort();
+  const started = Date.now();
+  await idle;
+  assert.ok(Date.now() - started < 5000, "IDLE ended at once");
+  imap.close();
+});

@@ -7513,6 +7513,35 @@ mark[data-color],
   object-fit: cover;
   flex-shrink: 0;
 }
+/* A mail card (docs/specs/mail.md "Mail cards", components/mail-card-view.ts). */
+.mail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  color: var(--text);
+}
+.mail-card > span,
+.mail-card > p {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.mail-card > p {
+  margin: 4px 0 0;
+}
+.mail-card-footer {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}
+.mail-card-note {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
 .template-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

@@ -1,4 +1,5 @@
 "use client";
+import { mailCardNode } from "./mail-card-view";
 import { announcePageSaved } from "@/lib/page-saved";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
@@ -1236,6 +1237,8 @@ function DocumentEditor({
         // Images and links that name a renamed file show its current name (#1143).
         LiveFileNames,
         LinkCard,
+        // A mail from the mail client (docs/specs/mail.md "Mail cards").
+        mailCardNode(t),
         linkedDatabaseNode(() => linkedContext.current),
         syncedBlockNode(() => syncedContext.current),
         meetingNode(() => meetingContext.current),

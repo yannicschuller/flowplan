@@ -809,7 +809,9 @@ export class ImapClient {
       }
       options.signal?.addEventListener("abort", stop);
       this.idleStop = stop;
-      if (cancelled || (options.returnOnUpdate && this.mailboxChanges !== changesAtCall)) stop();
+      // Aborted while waiting for the server's "+": the listener above
+      // came too late to hear it.
+      if (cancelled || options.signal?.aborted || (options.returnOnUpdate && this.mailboxChanges !== changesAtCall)) stop();
       try {
         await done;
       } finally {

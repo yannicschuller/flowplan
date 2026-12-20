@@ -6,7 +6,7 @@
 // only when the tab is first opened (components/workspace-app.tsx).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
-import { ArrowClockwise, DotsThree, GearSix, LockSimple, PencilSimple, Plus, Stack, Trash, EnvelopeSimple, NotePencil } from "@phosphor-icons/react";
+import { ArrowClockwise, DotsThree, GearSix, LockSimple, PencilSimple, Plus, Stack, Trash, EnvelopeSimple, NotePencil, ShareNetwork, SignOut } from "@phosphor-icons/react";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import { useT } from "../i18n";
@@ -17,9 +17,19 @@ import { CountBadge, EmptyState, IconButton, ListRow, SectionHeader, Button } fr
 import { ListSkeleton } from "../skeleton";
 import { FolderIcon, folderName } from "./folder-icon";
 import { AccountDialog } from "./account-dialog";
+import { ShareDialog } from "./share-dialog";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
-import { unreadKey } from "./runtime";
+import { unreadKey, type ShareMeta } from "./runtime";
 import "@/app/mail.css";
+
+// "Geteilt mit …" under a mailbox one shared.
+function shareAudience(share: ShareMeta, t: (de: string, en: string) => string) {
+  const parts: string[] = [];
+  if (share.workspace) parts.push(t(`Geteilt mit „${share.workspace.name}“`, `Shared with “${share.workspace.name}”`));
+  if (share.people.length === 1) parts.push(t(`Geteilt mit ${share.people[0].name}`, `Shared with ${share.people[0].name}`));
+  else if (share.people.length > 1) parts.push(t(`Geteilt mit ${share.people.length} Personen`, `Shared with ${share.people.length} people`));
+  return parts.join(" · ") || t("Noch mit niemandem geteilt", "Not shared with anyone yet");
+}
 
 export default function SidebarMail({ ctx, current }: { ctx: MailContext; current: MailPlace | null }) {
   return (
@@ -34,6 +44,7 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
   const [editing, setEditing] = useState<MailAccount | "new" | null>(null);
+  const [sharing, setSharing] = useState<MailAccount | null>(null);
   const go = (place: Partial<MailPlace>) => ctx.navigate(mailHash(place));
   if (snapshot.phase === "loading") return <ListSkeleton rows={4} />;
   if (snapshot.phase !== "unlocked")
@@ -85,11 +96,15 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
           onClick={() => go({ account: UNIFIED, folder: INBOX })}
         />
       )}
-      {snapshot.accounts.map((account) => {
+      {[...snapshot.accounts.filter((a) => !snapshot.shares[a.id]), ...snapshot.accounts.filter((a) => snapshot.shares[a.id])].map((account, index, sorted) => {
         const folders = snapshot.folders[account.id];
         const connection = snapshot.connections[account.id];
+        const share = snapshot.shares[account.id] ?? null;
+        const firstShared = !!share && (index === 0 || !snapshot.shares[sorted[index - 1].id]);
+        const owner = !share || share.role === "owner";
         return (
-          <section key={account.id} className="mail-sidebar-account">
+          <section key={account.id} className="mail-sidebar-account" data-shared={share ? "" : undefined}>
+            {firstShared && <h3 className="mail-sidebar-group">{t("Geteilte Postfächer", "Shared mailboxes")}</h3>}
             <SectionHeader
               label={accountLabel(account)}
               actions={
@@ -103,20 +118,41 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
                         <ArrowClockwise />
                         {t("Ordner aktualisieren", "Refresh folders")}
                       </Dropdown.Item>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(account)}>
-                        <PencilSimple />
-                        {t("Konto bearbeiten", "Edit account")}
-                      </Dropdown.Item>
+                      {owner && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(account)}>
+                          <PencilSimple />
+                          {t("Konto bearbeiten", "Edit account")}
+                        </Dropdown.Item>
+                      )}
+                      {owner && (share || (runtime.canShare && ctx.boot.share !== false)) && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setSharing(account)}>
+                          <ShareNetwork />
+                          {share ? t("Freigabe verwalten …", "Manage sharing …") : t("Teilen …", "Share …")}
+                        </Dropdown.Item>
+                      )}
+                      {share && !owner && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setSharing(account)}>
+                          <ShareNetwork />
+                          {t("Wer hat Zugriff?", "Who has access?")}
+                        </Dropdown.Item>
+                      )}
                       <Dropdown.Item
                         className="dropdown-item danger"
                         onSelect={async () => {
                           if (
                             !(await confirmDanger(
-                              t(
-                                `„${accountLabel(account)}“ aus Flowplan entfernen? Die Mails beim Anbieter bleiben; die Zugangsdaten und der Zwischenspeicher auf diesem Gerät werden gelöscht.`,
-                                `Remove “${accountLabel(account)}” from Flowplan? The mail at the provider stays; the sign-in data and the cache on this device are deleted.`,
-                              ),
-                              t("Entfernen", "Remove"),
+                              share && owner
+                                ? t(
+                                    `Das geteilte Postfach „${accountLabel(account)}“ für alle löschen? Die Mails beim Anbieter bleiben.`,
+                                    `Delete the shared mailbox “${accountLabel(account)}” for everyone? The mail at the provider stays.`,
+                                  )
+                                : share
+                                  ? t(`„${accountLabel(account)}“ verlassen? Du bekommst nur wieder Zugriff, wenn es neu mit dir geteilt wird.`, `Leave “${accountLabel(account)}”? You only get access again if it is shared with you anew.`)
+                                  : t(
+                                      `„${accountLabel(account)}“ aus Flowplan entfernen? Die Mails beim Anbieter bleiben; die Zugangsdaten und der Zwischenspeicher auf diesem Gerät werden gelöscht.`,
+                                      `Remove “${accountLabel(account)}” from Flowplan? The mail at the provider stays; the sign-in data and the cache on this device are deleted.`,
+                                    ),
+                              share && !owner ? t("Verlassen", "Leave") : share ? t("Löschen", "Delete") : t("Entfernen", "Remove"),
                             ))
                           )
                             return;
@@ -128,14 +164,19 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
                           }
                         }}
                       >
-                        <Trash />
-                        {t("Konto entfernen", "Remove account")}
+                        {share && !owner ? <SignOut /> : <Trash />}
+                        {share && !owner ? t("Postfach verlassen", "Leave mailbox") : share ? t("Geteiltes Postfach löschen", "Delete shared mailbox") : t("Konto entfernen", "Remove account")}
                       </Dropdown.Item>
                     </MenuContent>
                   </Dropdown.Portal>
                 </Dropdown.Root>
               }
             />
+            {share && (
+              <p className="mail-sidebar-note muted">
+                {share.role === "owner" ? shareAudience(share, t) : t(`Geteilt von ${share.owner.name}`, `Shared by ${share.owner.name}`)}
+              </p>
+            )}
             {connection?.state === "error" && !folders && (
               <p className="mail-sidebar-note form-error" role="status">
                 {mailErrorText(connection.error, t, ctx.boot)}{" "}
@@ -166,7 +207,16 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
         );
       })}
       <ListRow icon={<Plus size={16} aria-hidden="true" />} title={t("Konto hinzufügen", "Add account")} muted onClick={() => setEditing("new")} />
+      {snapshot.sharesWaiting.length > 0 && (
+        <p className="mail-sidebar-note muted" role="status">
+          {t(
+            `Geteilt von ${snapshot.sharesWaiting.map((w) => w.owner).join(", ")}: kommt, sobald jemand mit Zugriff Mail öffnet.`,
+            `Shared by ${snapshot.sharesWaiting.map((w) => w.owner).join(", ")}: arrives once someone with access opens mail.`,
+          )}
+        </p>
+      )}
       {editing && <AccountDialog account={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {sharing && <ShareDialog account={sharing} onClose={() => setSharing(null)} />}
     </nav>
   );
 }

@@ -170,6 +170,9 @@ API (session cookie only, same-origin for writes, 404 while off):
   + 1). Mismatch: 409 `{ error, version }` (the stored version, null for
   none) – reload, merge, retry. 400 for any other shape (strict), 413 above
   256 KB of stored text, 429 above 60 writes a minute.
+  An optional `identity: { publicKey, privateKey }` (the vault's key pair
+  for shared mailboxes) is kept when left out; a new public key deletes the
+  mailbox keys sealed for the old one.
 - `DELETE /api/mail/vault` → `{ deleted }`: the reset after losing both
   passphrase and recovery key.
 
@@ -229,8 +232,8 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   URLs (an opaque origin cannot read the page's blob URLs).
 - **Flowplan links:** "Als Aufgabe" (`task.add`, title only), "Als Seite"
   (`page.import` Markdown: sender, date, quoted text), "Zu Datensatz" (that
-  page, then `page.toRecord`), "In Seite verlinken" (a Markdown link to the
-  mail's address, copied). Only on a click, each dialog says what is stored.
+  page, then `page.toRecord`), "In Seite einfügen" (a mail card, see "Mail
+  cards"). Only on a click, each dialog says what is stored.
 - **AI** (`POST /api/mail/ai`, `requireMailClientAi`): summarize, tasks,
   reply, compose, improve through `aiComplete` (features `summarize` and
   `write`: the instance's provider, quotas, rate limits and rules). The text
@@ -248,6 +251,116 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   token. Gmail uses an app password; the setup shows how to make one. A
   `mailClientGoogleId` stored by an earlier beta is ignored, and settings
   files that carry it still import.
+
+## Shared mailboxes
+
+Code: `lib/mail-shares.ts` + `app/api/mail/shares/handler.ts` (storage and
+access), `lib/mail-vault.ts` (key pair, mailbox keys), `components/mail/runtime.ts`
+(`loadShares`, `shareAccount` …), `components/mail/share-dialog.tsx`. Tests:
+`tests/mail-shares.test.ts`, `tests/browser/mail-share.spec.ts`. Maintainer's
+decision: shared end-to-end encrypted, with chosen people or a whole
+workspace; owner and member roles.
+
+**Keys.** Every vault gets an X25519 key pair (`identity` in the vault body:
+the public key in the clear, the PKCS#8 private key encrypted with the vault
+key, associated data `flowplan:mail:private-key:v1`; columns
+`mail_vault.public_key`, `private_key`). Vaults made before get one at their
+next unlock (`ensureIdentity`); without it nothing can be shared with them.
+A shared mailbox has a random 256-bit **mailbox key** (versioned). It
+encrypts the account – exactly the `MailAccount` of the vault (hosts, user
+names, password or refresh token, signature) – as AES-256-GCM with
+`flowplan:mail:share-data:v1:<share>:<version>`, and is sealed for each
+person with access to their vault's public key (`sealKey` of `lib/e2ee.ts`:
+ephemeral X25519, HKDF-SHA256, AES-256-GCM, context
+`flowplan:mail:share-key:v1:<share>:<version>`; not bound to the user id, so
+an account merge keeps it usable). There is no server-side key.
+
+**Tables** (no new schema number: an older version ignores them):
+`mail_shares(id, owner_id, workspace_id, key_version, rotate_pending,
+version, ciphertext, size, …)`, `mail_share_people(share_id, user_id)`,
+`mail_share_keys(share_id, user_id, key_version, sealed)`.
+
+**Access.** The owner; the people in `mail_share_people` (only people who
+share a workspace with the owner, as members, not guests); with
+`workspace_id`, every member of that workspace who is not a guest and not
+disabled. Roles: **owner** shares, removes people, sets the workspace, ends
+the sharing (the account goes back into the owner's vault) and deletes;
+**member** reads, sends as the address, moves and flags, and may leave. A
+member may also write the encrypted account back (`update`), because OAuth
+refresh tokens change on use; the interface offers editing to the owner only.
+
+**Joining.** People added who have a vault public key get the sealed key at
+once; the others (no vault yet, a newcomer to the workspace) are `pending`
+and get it from the next browser with the key that loads the list
+(`keys.seal`), the way encrypted spaces add members. A vault made anew (new
+key pair) or reset loses its sealed keys; access stays and the key is
+sealed again the same way.
+
+**Removing.** `people.remove` (owner, or oneself), narrowing the workspace,
+or someone leaving the workspace: their sealed key row is deleted (stale ones
+when anyone with access lists the mailboxes) and `rotate_pending` is set; the
+next browser with the key makes a new mailbox key, encrypts the account
+again and seals it for exactly the remaining holders (`rotate`; the server
+checks the set). The dialog says plainly that the removed person may have
+kept the password (or an OAuth session) and to change it at the provider
+(for Microsoft: sign in again and end old sessions) – a new key protects
+only what is changed afterwards.
+
+**API** (session cookie, same origin for writes, 404 while the mail client is
+off; 404 for a mailbox one has no access to):
+
+- `GET /api/mail/shares` → `{ shares: [{ id, role, owner, workspace,
+  keyVersion, rotatePending, version, data, myKey, people, holders, pending,
+  waiting }] }`; `?candidates=1` → `{ people: [{ userId, name, email,
+  publicKey }], workspaces }`.
+- `POST /api/mail/shares` `{ action, … }`: `create`, `people.add`,
+  `workspace.set`, `people.remove`, `keys.seal`, `rotate`, `update`,
+  `delete` (strict shapes, 64 KB of ciphertext, 20 mailboxes per owner, 500
+  people per mailbox, 120 writes a minute; 409 on a stale version).
+
+Instance setting `mailClientShare` ("Postfächer teilen erlauben", default
+on): off, nothing new is shared and no one added; existing shared mailboxes
+keep working until their owners end them.
+
+**Interface.** In the Mail tab shared mailboxes come after one's own under
+"Geteilte Postfächer", with "Geteilt von …" or "Geteilt mit …"; "Alle
+Posteingänge" includes them. A mail sent from a shared mailbox is sent as its
+address; who sent it is not recorded anywhere (Sent shows it like any other
+mail). Relay limits count per person, as before.
+
+**Threat model.**
+
+| | sees |
+| --- | --- |
+| A member | the account's credentials (in their browser: they need them to connect), all mail of the mailbox, who else has access (names) |
+| A removed member | everything they saw until removal, possibly the password or a token they copied; nothing encrypted after the next key – until the password is changed at the provider they can still sign in there directly |
+| The server operator | that a mailbox is shared, by whom, with whom and when it changed, sizes; never credentials, addresses or mail |
+| A malicious server | can hand out a wrong public key or modified JavaScript (as with encrypted spaces: not protected against) |
+
+## Mail cards
+
+Code: `lib/mail-card.ts` (attributes, HTML, Markdown, hashes),
+`lib/document-schema.ts` (`MailCard`, block `mailCard`),
+`components/mail-card-view.ts` (the editor's view), `lib/mail-known.ts` (what
+the view knows of the mail client without loading it),
+`app/api/mail/card/handler.ts`. Tests: `tests/mail-card.test.ts`.
+
+"In Seite einfügen …" in a mail's menu inserts a card: appended to a chosen
+document (`POST /api/mail/card { pageId, card }`, the server builds the HTML
+from the checked attributes and appends it like the MCP's append), or copied
+as HTML to paste into any page. The card stores subject, sender, date and,
+only when the person ticks it (off by default), an excerpt of up to 280
+characters – ordinary page content, visible to everyone with access to the
+page; the dialog says so. The reference is the account id (random), the UID,
+and the folder path and Message-ID only as SHA-256 hashes bound to the
+account id (16 hex digits), so it tells no more than the card shows.
+
+Clicking "Mail öffnen" hands the card to the mail screen (unlock first if
+locked), which finds the folder by its hash, checks the message at the UID
+by the hash of its Message-ID and otherwise searches the mail's day in that
+folder. People without the mailbox see the card with "Diese Mail liegt im
+Postfach einer Person". Markdown export: a quote with subject, sender, date
+(UTC) and the excerpt.
 
 ### Test hooks (never in production)
 

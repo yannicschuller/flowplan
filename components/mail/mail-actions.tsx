@@ -3,17 +3,18 @@
 // both only on a click, and each dialog says what goes to the server:
 // "Als Aufgabe" (a task in My tasks with the subject), "Als Seite" (a page
 // with the text quoted), "Zu Datensatz" (that page as a record of a
-// database), "In Seite verlinken" (a reference to paste), and the AI's
+// database), "In Seite einfügen" (a mail card in a page, or copied to
+// paste: docs/specs/mail.md "Mail cards"), and the AI's
 // summary, task suggestions and reply drafts after the notice "Diese Mail
 // wird an den KI-Dienst der Instanz geschickt".
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
-import { CheckSquare, Database, FileText, Link as LinkIcon, Sparkle, ListChecks, ArrowBendUpLeft, Info } from "@phosphor-icons/react";
+import { CheckSquare, Database, FileText, Sparkle, ListChecks, ArrowBendUpLeft, Info, EnvelopeSimple } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/lib/mail/mime";
-import { aiMailText, mailAsMarkdown, mailReference, taskTextOf } from "@/lib/mail-app/content";
+import { aiMailText, mailAsMarkdown, taskTextOf } from "@/lib/mail-app/content";
+import { mailCardDate, mailCardFor, mailCardHtml, mailExcerpt, type MailCardAttrs } from "@/lib/mail-card";
 import { aiNoticeNeeded } from "@/lib/mail-app/prefs";
 import { envelopeKey, type ListedEnvelope } from "@/lib/mail-app/inbox";
-import { mailHash } from "@/lib/mail-app/route";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
@@ -21,7 +22,7 @@ import { api, Modal, showNotice } from "../ui";
 import { Button } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 
-export type MailLinkAction = "task" | "page" | "record" | "reference";
+export type MailLinkAction = "task" | "page" | "record" | "card";
 
 export function MailLinkMenuItems({ onSelect }: { onSelect: (action: MailLinkAction) => void }) {
   const t = useT();
@@ -40,9 +41,9 @@ export function MailLinkMenuItems({ onSelect }: { onSelect: (action: MailLinkAct
         <Database />
         {t("Zu Datensatz …", "To a record …")}
       </Dropdown.Item>
-      <Dropdown.Item className="dropdown-item" onSelect={() => onSelect("reference")}>
-        <LinkIcon />
-        {t("In Seite verlinken", "Link in a page")}
+      <Dropdown.Item className="dropdown-item" onSelect={() => onSelect("card")}>
+        <EnvelopeSimple />
+        {t("In Seite einfügen …", "Insert into a page …")}
       </Dropdown.Item>
     </>
   );
@@ -64,15 +65,118 @@ export function mailPlainText(mail: ParsedMail): string {
   return (doc.body.innerText || doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-// "In Seite verlinken": copied, nothing to confirm (nothing goes anywhere).
-export async function copyMailReference(envelope: ListedEnvelope, mail: ParsedMail, t: (de: string, en: string) => string) {
-  const link = `${location.origin}${location.pathname}#${mailHash({ account: envelope.account, folder: envelope.folder, uid: envelope.uid })}`;
-  const text = mailReference({ subject: mail.subject, from: fromText(mail) }, link, t("(ohne Betreff)", "(no subject)"));
-  await navigator.clipboard.writeText(text);
-  showNotice(t("Verweis kopiert. Er öffnet die Mail nur dort, wo dieses Konto eingerichtet und entsperrt ist.", "Reference copied. It opens the mail only where this account is set up and unlocked."));
+// "In Seite einfügen …": a mail card (lib/mail-card.ts) appended to a
+// document, or copied to paste anywhere in a page. Subject, sender and date
+// always; the excerpt only when the person ticks it (off by default).
+export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEnvelope; mail: ParsedMail; onClose: () => void }) {
+  const t = useT();
+  const ctx = useMailContext();
+  const [pages] = useState(() => ctx.pages());
+  const [withExcerpt, setWithExcerpt] = useState(false);
+  const [page, setPage] = useState(pages[0]?.id ?? "");
+  const [busy, setBusy] = useState<"" | "insert" | "copy">("");
+  const [error, setError] = useState("");
+  const excerpt = mailExcerpt(mailPlainText(mail));
+  const card = (): Promise<MailCardAttrs> =>
+    mailCardFor({
+      account: envelope.account,
+      folder: envelope.folder,
+      uid: envelope.uid,
+      messageId: mail.messageId ?? envelope.messageId ?? null,
+      subject: mail.subject || envelope.subject || "",
+      from: fromText(mail),
+      date: mail.date ?? new Date(envelope.date),
+      excerpt: withExcerpt ? excerpt : null,
+    });
+  const spaces = new Map(ctx.spaces.map((s) => [s.id, s.name]));
+  const insert = async () => {
+    setBusy("insert");
+    setError("");
+    try {
+      await api("/api/mail/card", { pageId: page, card: await card() });
+      onClose();
+      ctx.openPage(page);
+    } catch (e) {
+      setError((e as Error).message || mailErrorText(e, t));
+      setBusy("");
+    }
+  };
+  const copy = async () => {
+    setBusy("copy");
+    setError("");
+    try {
+      const attrs = await card();
+      const html = mailCardHtml(attrs, { noSubject: t("(ohne Betreff)", "(no subject)") });
+      const text = [attrs.subject || t("(ohne Betreff)", "(no subject)"), [attrs.from, mailCardDate(attrs.date)].filter(Boolean).join(" · "), attrs.excerpt].filter(Boolean).join("\n");
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write)
+        await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+      else await navigator.clipboard.writeText(text);
+      showNotice(t("Mail-Karte kopiert. Füge sie in eine Seite ein.", "Mail card copied. Paste it into a page."));
+      onClose();
+    } catch (e) {
+      setError(mailErrorText(e, t));
+      setBusy("");
+    }
+  };
+  return (
+    <Modal open onClose={onClose} title={t("In Seite einfügen", "Insert into a page")}>
+      <form
+        className="mail-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (page) void insert();
+        }}
+      >
+        <p className="mail-note">
+          <Info size={16} aria-hidden="true" />
+          {t(
+            "Was die Karte zeigt – Betreff, Absender, Datum und, wenn du es wählst, ein Auszug – wird wie normaler Seiteninhalt gespeichert, sichtbar für alle mit Zugriff auf die Seite. Die ganze Mail öffnet nur, wer dieses Postfach hat.",
+            "What the card shows – subject, sender, date and, if you choose, an excerpt – is stored like ordinary page content, visible to everyone with access to the page. Only people who have this mailbox open the whole mail.",
+          )}
+        </p>
+        <div className="mail-card mail-card-preview" aria-label={t("Vorschau", "Preview")}>
+          <strong>{mail.subject || t("(ohne Betreff)", "(no subject)")}</strong>
+          <span>{[fromText(mail), (mail.date ?? new Date(envelope.date)).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(" · ")}</span>
+          {withExcerpt && excerpt && <p>{excerpt}</p>}
+        </div>
+        <label className="checkbox-label mail-check">
+          <input type="checkbox" checked={withExcerpt} disabled={!excerpt} onChange={(e) => setWithExcerpt(e.target.checked)} />
+          {t("Kurzen Auszug des Textes zeigen", "Show a short excerpt of the text")}
+        </label>
+        {pages.length > 0 ? (
+          <label>
+            {t("Seite", "Page")}
+            <Select value={page} onChange={(e) => setPage(e.target.value)}>
+              {pages.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {(p.title || t("Ohne Titel", "Untitled")) + (spaces.size > 1 && spaces.get(p.spaceId) ? ` · ${spaces.get(p.spaceId)}` : "")}
+                </option>
+              ))}
+            </Select>
+          </label>
+        ) : (
+          <p className="muted">{t("Es gibt kein Dokument, in das du schreiben darfst. Kopiere die Karte und füge sie selbst ein.", "There is no document you may write to. Copy the card and paste it yourself.")}</p>
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
+          <Button loading={busy === "copy"} disabled={!!busy} onClick={() => void copy()}>
+            {t("Kopieren", "Copy")}
+          </Button>
+          <Button type="submit" variant="primary" loading={busy === "insert"} disabled={!page || !!busy}>
+            {t("Einfügen", "Insert")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
-export function MailLinkDialog({ action, envelope, mail, onClose }: { action: Exclude<MailLinkAction, "reference">; envelope: ListedEnvelope; mail: ParsedMail; onClose: () => void }) {
+export function MailLinkDialog({ action, envelope, mail, onClose }: { action: Exclude<MailLinkAction, "card">; envelope: ListedEnvelope; mail: ParsedMail; onClose: () => void }) {
   const t = useT();
   const locale = useLocale();
   const ctx = useMailContext();

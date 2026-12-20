@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { openGalleryMail } from "./mail-seed";
+import { openGalleryMail, routeGallerySharedMailbox } from "./mail-seed";
+import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
@@ -6371,6 +6372,94 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
       await waitDialog(page, "Mail settings");
+    },
+  },
+  // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
+  // dialog with people and a workspace to choose, and a mailbox shared
+  // with the gallery account under its own heading in the Mail tab.
+  {
+    id: "mail-share-dialog",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: share a mailbox",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/share-dialog.tsx", "lib/mail-shares.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Share …" }).click();
+      const share = page.getByRole("dialog");
+      // People appear once a name is typed; the first one found is ticked.
+      await share.getByRole("searchbox").fill("a");
+      const person = share.getByRole("checkbox").first();
+      await person.waitFor({ timeout: 5000 }).catch(() => undefined);
+      if (await person.count()) await person.check();
+    },
+  },
+  {
+    id: "mail-shared-tab",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a shared mailbox in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/mail-sidebar.tsx", "components/mail/share-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await routeGallerySharedMailbox(page, ctx);
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
+      await page.getByText("Shared by Grace Hopper").waitFor();
+    },
+  },
+  // Mail cards in pages (docs/specs/mail.md "Mail cards"): the dialog of
+  // "Insert into a page …" and a card in a document.
+  {
+    id: "mail-card-dialog",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: insert a mail card into a page",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-actions.tsx", "lib/mail-card.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      // The menu's Flowplan items come once the mail is loaded.
+      await page.locator(".mail-attachment").first().waitFor();
+      await page.getByRole("button", { name: "More actions" }).first().click();
+      await page.getByRole("menuitem", { name: "Insert into a page …" }).click();
+      await waitDialog(page, "Insert into a page");
+      await dialog(page, "Insert into a page").getByLabel("Show a short excerpt of the text").check();
+    },
+  },
+  {
+    id: "mail-card-document",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail card in a document",
+    covers: ["components/mail-card-view.ts", "lib/mail-card.ts", "lib/mail-known.ts", "lib/document-schema.ts", "components/editor.tsx"],
+    steps: async (page, ctx) => {
+      const card = await mailCardFor({
+        account: "gallery1",
+        folder: "INBOX",
+        uid: 3,
+        messageId: "<relaunch@example.org>",
+        subject: "Website relaunch proposal",
+        from: "Grace Hopper <grace@example.org>",
+        date: new Date(Date.UTC(2026, 10, 18, 9, 30)),
+        excerpt: "Here is the proposal for the relaunch: three phases, the first one starts in January.",
+      });
+      const id = await ctx.fixture({
+        title: "Relaunch notes",
+        html: `<p>The proposal came in by mail:</p>${mailCardHtml(card, { noSubject: "(no subject)" })}<p>Next step: go through the phases on Thursday.</p>`,
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".document-editor .mail-card").waitFor();
     },
   },
 ];

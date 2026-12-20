@@ -22,7 +22,8 @@ import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
 import { folderName } from "./folder-icon";
 import { blankDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
-import { copyMailReference, MailLinkDialog, type MailLinkAction } from "./mail-actions";
+import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
+import { pendingMailCardOpen, subscribeMailKnown, takeMailCardOpen } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailSettingsDialog } from "./mail-settings";
 import { listKey, type SendJob } from "./runtime";
@@ -131,7 +132,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [compose, setCompose] = useState<ComposeDraft | null>(null);
   const [editing, setEditing] = useState<MailAccount | "new" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [link, setLink] = useState<{ action: Exclude<MailLinkAction, "reference">; envelope: ListedEnvelope; mail: ParsedMail } | null>(null);
+  const [link, setLink] = useState<{ action: MailLinkAction; envelope: ListedEnvelope; mail: ParsedMail } | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown } | null>(null);
   const [extra, setExtra] = useState<ListedEnvelope | null>(null);
@@ -151,6 +152,24 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     void runtime.openList(place.account, place.folder).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime, place.account, place.folder, known, accounts.length]);
+
+  // A mail card clicked in a page (lib/mail-known.ts): found in my
+  // mailboxes and opened, or a note that it is in someone else's.
+  const [cardWaiting, setCardWaiting] = useState(() => !!pendingMailCardOpen());
+  useEffect(() => subscribeMailKnown(() => setCardWaiting(!!pendingMailCardOpen())), []);
+  useEffect(() => {
+    if (!cardWaiting) return;
+    const card = takeMailCardOpen();
+    setCardWaiting(false);
+    if (!card) return;
+    void runtime
+      .findCard(card)
+      .then((found) => {
+        if (found) ctx.navigate(mailHash({ account: found.account, folder: found.folder, uid: found.uid }));
+        else showToast({ text: t("Diese Mail ist in keinem deiner Postfächer (mehr).", "This mail isn't in any of your mailboxes (any more)."), tone: "error" });
+      })
+      .catch((error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }));
+  }, [cardWaiting, runtime, ctx, t]);
 
   // Asked for from the sidebar or a shortcut elsewhere.
   useEffect(() => {
@@ -240,8 +259,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   const onLink = (action: MailLinkAction, mail: ParsedMail) => {
     if (!selected) return;
-    if (action === "reference") void copyMailReference(selected, mail, t).catch((e) => ctx.notifyError(mailErrorText(e, t)));
-    else setLink({ action, envelope: selected, mail });
+    setLink({ action, envelope: selected, mail });
   };
 
   // ---- Keyboard ----
@@ -471,7 +489,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
         </section>
       )}
       {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} />}
-      {link && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
+      {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
+      {link && link.action !== "card" && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {settingsOpen && <MailSettingsDialog onClose={() => setSettingsOpen(false)} onPrefs={setPrefs} />}
       {editing && <AccountDialog account={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>

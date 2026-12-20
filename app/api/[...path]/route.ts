@@ -63,6 +63,8 @@ import * as filesIdName from "../files/[id]/name/handler";
 import * as filesIdOffice from "../files/[id]/office/handler";
 import * as mailAi from "../mail/ai/handler";
 import * as mailVault from "../mail/vault/handler";
+import * as mailShares from "../mail/shares/handler";
+import * as mailCard from "../mail/card/handler";
 import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
@@ -195,6 +197,8 @@ const routes = apiRoutes([
   ["issue-sync", issueSync],
   ["mail/ai", mailAi],
   ["mail/vault", mailVault],
+  ["mail/shares", mailShares],
+  ["mail/card", mailCard],
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
   ["mcp", mcp],
