@@ -4,7 +4,7 @@
 // there for the person (shortcut-availability.ts). On the phone's
 // compact drawer they are chips, without the places the bottom bar has.
 import { useState, type ReactNode } from "react";
-import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, Plus, type Icon } from "@phosphor-icons/react";
+import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare, NotePencil, Notebook, Cards, Graph, Plus, SquaresFour, GearSix, type Icon } from "@phosphor-icons/react";
 import { PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { LIBRARY_HOME } from "@/modules/document-model/library";
@@ -15,7 +15,7 @@ import type { ShellModel } from "../shell-model";
 import { shortcutAvailability } from "./shortcut-availability";
 import { runWorkspaceAction } from "../background-tasks";
 import { AddRowButton, useRowEditing, type EditableRow } from "./sidebar-rows";
-import { SidebarAddDialog } from "./sidebar-add-dialog";
+import { anchorOf, SidebarAddDialog, type AddAnchor } from "./sidebar-add-dialog";
 
 type ShortcutRow = {
   label: string;
@@ -35,9 +35,9 @@ type ShortcutRow = {
 // What each action is, opens, and when it shows.
 export function useShortcutRows(shell: ShellModel) {
   "use no memo";
-  const { addPageFlow, commands, core, env, frames, journalOpeners, navigation, paletteHandle, places, prefs, sidePanels, sidebarModel, sidebarPlaces, sidebarTabState, view } = shell;
+  const { addPageFlow, commands, core, env, frames, journalOpeners, navigation, newPageFlow, paletteHandle, places, prefs, sidePanels, sidebarModel, sidebarPlaces, sidebarTabState, view } = shell;
   const { boot, screen } = core;
-  const { t } = env;
+  const { phone, t } = env;
   const { tabs } = frames;
   const { go, openLibraryHome } = navigation;
   const { libraryPlace } = places;
@@ -63,20 +63,18 @@ export function useShortcutRows(shell: ShellModel) {
     home: { label: t("Startseite", "Home"), icon: House, shown: shown.home, inBar: true, selected: screen === "home", ...opening("home", () => go("home")) },
     search: { label: t("Suchen", "Search"), icon: MagnifyingGlass, shown: shown.search, inBar: true, run: () => paletteHandle.openSearch() },
     ask: { label: t("KI fragen", "Ask AI"), icon: Sparkle, shown: shown.ask, run: () => sidePanels.openAsk("") },
-    newPage: { label: t("Neue Seite", "New page"), icon: NotePencil, shown: shown.newPage, inBar: true, run: () => addPageFlow.newPageFromNavigation() },
+    newPage: { label: t("Neue Seite", "New page"), icon: NotePencil, shown: shown.newPage, inBar: true, run: (e) => addPageFlow.newPageFromNavigation(e.shiftKey) },
     meetings: { label: t("Meetings", "Meetings"), icon: CalendarCheck, shown: shown.meetings, selected: screen === "meetings", run: () => go("meetings") },
     library: { label: t("Bibliothek", "Library"), icon: Books, shown: shown.library, selected: libraryHome, ...opening(LIBRARY_HOME, openLibraryHome) },
     inbox: {
       label: t("Posteingang", "Inbox"),
       icon: Bell,
-      shown: shown.inbox,
+      // On a larger screen the inbox is the bell in the sidebar's head
+      // (a panel beside the sidebar); the phone keeps its row.
+      shown: shown.inbox && phone,
       inBar: true,
       selected: screen === "inbox",
-      place: "inbox",
       run: inboxAction.onClick,
-      aux: (e) => {
-        inboxAction.onAuxClick(e);
-      },
       badges: unreadNotifications > 0 && <span className="notification-count rounded-control">{unreadNotifications}</span>,
     },
     tasks: {
@@ -120,6 +118,8 @@ export function useShortcutRows(shell: ShellModel) {
       run: () => go("study"),
     },
     graph: { label: t("Graph", "Graph"), icon: Graph, shown: shown.graph, selected: screen === "graph", run: () => go("graph") },
+    templates: { label: t("Vorlagen", "Templates"), icon: SquaresFour, shown: shown.templates, run: () => newPageFlow.openTemplates() },
+    settings: { label: t("Einstellungen", "Settings"), icon: GearSix, shown: shown.settings, selected: screen === "settings", run: () => go("settings") },
   } satisfies Record<ShortcutAction, ShortcutRow>;
 }
 
@@ -139,7 +139,7 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
   const { t } = shell.env;
   const { chipNav } = shell.sidebarModel;
   const rows = useShortcutRows(shell);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<AddAnchor | null>(null);
   const pageOf = (shortcut: SidebarShortcut) => (shortcut.kind === "page" && shortcut.workspaceId === boot.workspace.id ? view.activePages.find((p) => p.id === shortcut.pageId) : undefined);
   const actionOf = (shortcut: SidebarShortcut) => (shortcut.kind === "action" && isShortcutAction(shortcut.action) ? shortcut.action : null);
   const shownRow = (shortcut: SidebarRow) => {
@@ -230,11 +230,11 @@ export function SidebarShortcuts({ shell, tab, divider }: { shell: ShellModel; t
     )}
     {rowMenu}
     {editableTab && customizing && (
-    <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={() => setAdding(true)}>
+    <AddRowButton label={t("Verknüpfung hinzufügen", "Add shortcut")} onClick={(e) => setAdding(anchorOf(e.currentTarget))}>
       <Plus size={15} aria-hidden />
     </AddRowButton>
     )}
-    {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} onClose={() => setAdding(false)} />}
+    {adding && <SidebarAddDialog shell={shell} tab={tab} list="shortcuts" rows={rows} anchor={adding} onClose={() => setAdding(null)} />}
     {divider && <div className={customizing ? "sidebar-divider sidebar-divider-line" : "sidebar-divider"} aria-hidden="true" />}
     </>
   );

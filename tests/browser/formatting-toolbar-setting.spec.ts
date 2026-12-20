@@ -65,17 +65,22 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     await expect(first).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toHaveCount(0);
 
-    // Selecting with the mouse: the full menu.
+    // Selecting with the mouse: the full menu, Notion's compact panel below the end of the selection.
     await selectWord(page, first, "Wort");
     const menu = page.locator(".text-menu.selection");
     await expect(menu).toBeVisible();
-    const format = menu.getByRole("group", { name: "Formatieren" });
+    const format = menu;
     await expect(format.getByRole("button", { name: "Umwandeln in: Text" })).toBeVisible();
-    for (const name of ["Fett", "Kursiv", "Unterstrichen", "Durchgestrichen", "Code", "Markieren", "Text- und Hintergrundfarbe", "Link", "Weitere Formatierungen"])
+    for (const name of ["Fett", "Kursiv", "Unterstrichen", "Durchgestrichen", "Code", "Text- und Hintergrundfarbe", "Link", "Inline-Formel", "Formatierung entfernen", "Weitere Formatierungen"])
       await expect(format.getByLabel(name, { exact: true }), name).toHaveCount(1);
-    for (const name of ["Kommentieren", "Fußnote", "Kopieren"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    // Comment, the reaction and suggesting form the last row; footnote, copy and highlight sit in "Weitere Formatierungen".
+    await expect(menu.getByRole("menuitem", { name: "Kommentieren" })).toBeVisible();
+    for (const name of ["Fußnote", "Kopieren", "Markieren"]) await expect(menu.getByRole("menuitem", { name })).toHaveCount(0);
     const box = (await menu.boundingBox())!;
-    expect(box.height, "a single compact row").toBeLessThanOrEqual(44);
+    const selected = (await first.boundingBox())!;
+    expect(box.width, "a narrow panel").toBeLessThanOrEqual(240);
+    expect(box.height, "several rows").toBeGreaterThanOrEqual(120);
+    expect(box.y, "below the selection").toBeGreaterThanOrEqual(selected.y + selected.height - 2);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
@@ -88,9 +93,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     // Clearing takes both off again.
     await selectWord(page, first, "Wort");
     await expect(menu).toBeVisible();
-    await format.getByLabel("Weitere Formatierungen", { exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Inline-Formel", exact: true })).toBeVisible();
-    await page.getByRole("menuitem", { name: "Formatierung entfernen", exact: true }).click();
+    await format.getByLabel("Formatierung entfernen", { exact: true }).click();
     await expect(first.locator("u")).toHaveCount(0);
     await expect(first.locator("span[style*='color']")).toHaveCount(0);
 
@@ -98,7 +101,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     await selectWord(page, second, "Umwandeln");
     await expect(menu).toBeVisible();
     await menu.getByRole("button", { name: "Umwandeln in: Text" }).click();
-    await page.getByRole("menuitem", { name: "Überschrift 2" }).click();
+    await page.getByRole("menuitemradio", { name: "Überschrift 2", exact: true }).click();
     await expect(editor.locator("h2")).toHaveText("Zweiter Absatz zum Umwandeln.");
 
     // A selection made with Shift + arrows shows it too.

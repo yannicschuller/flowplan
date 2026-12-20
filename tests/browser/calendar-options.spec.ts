@@ -1,11 +1,10 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
-// Phones fold the calendar's options behind "Kalenderoptionen" (#346).
+// The calendar's options, the view among them, sit behind "Kalenderoptionen".
 async function calendarOption(scope: Page | Locator, label: string) {
   await scope.locator(".calendar-nav").first().waitFor();
   const toggle = scope.getByRole("button", { name: "Kalenderoptionen", exact: true });
-  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   return scope.getByLabel(label, { exact: true });
 }
 

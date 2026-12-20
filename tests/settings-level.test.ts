@@ -78,7 +78,7 @@ test("every card in Settings shows its level's mark", () => {
   // panel builds its own "setting-group" (the administration has no levels).
   const ui = readFileSync("modules/settings-kit/ui/settings-ui.tsx", "utf8");
   const group = ui.slice(ui.indexOf("export function SettingGroup"), ui.indexOf("export function DangerZone"));
-  assert.match(group, /\{gate\.level && <LevelDot level=\{gate\.level\} \/>\}/, "the card shows the mark of the level it resolves to");
+  assert.match(group, /\{marked && gate\.level && <LevelDot level=\{gate\.level\} \/>\}/, "the card shows the mark of the level it resolves to");
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : d.name.endsWith(".tsx") ? [join(dir, d.name)] : []));
   for (const file of files("modules")) {

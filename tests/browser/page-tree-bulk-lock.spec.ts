@@ -38,8 +38,11 @@ test("sidebar locks and unlocks a selection of pages and skips read-only pages",
     await openNav();
     if (mobile) {
       // The page tree's checkboxes (not the "Erste Schritte" list's).
-      if (!(await nav.locator(".page-select").count()))
-        await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
+      if (!(await nav.locator(".page-select").count())) {
+        // In the space's … menu.
+        await nav.getByRole("button", { name: /^Bereich .* verwalten$/ }).first().click();
+        await page.getByRole("menuitem", { name: "Seiten auswählen" }).click();
+      }
       for (const name of names) await nav.getByRole("checkbox", { name: `${name} auswählen` }).check();
     } else {
       await title(names[0]).click({ modifiers: ["Shift"] });

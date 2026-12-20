@@ -1605,6 +1605,7 @@ const editorScenes: Scene[] = [
     group: "Documents & editor",
     title: "Insert a link",
     devices: ["desktop"],
+    covers: ["modules/documents/ui/link-popover.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
@@ -3152,6 +3153,18 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    id: "database-add-property",
+    group: "Databases",
+    title: "Add property: name and a searchable grid of types",
+    devices: ["desktop"],
+    covers: ["modules/databases/ui/property-type-picker.tsx"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx);
+      await page.getByRole("button", { name: "Add property" }).click();
+      await page.getByRole("dialog", { name: "Add property" }).waitFor();
+    },
+  },
+  {
     id: "form-public",
     group: "Public",
     title: "Form (public)",
@@ -3654,7 +3667,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Share page",
     path: docPath,
-    covers: ["modules/publishing/ui/share-dialog.tsx"],
+    covers: ["modules/publishing/ui/share-dialog.tsx", "modules/ui/ui/anchored-panel.tsx"],
     steps: async (page, ctx) => {
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
@@ -4209,6 +4222,18 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   },
 }));
 
+// The settings as a dialog over the app (wide screens): opens on Appearance & language.
+const settingsDialogScene: Scene = {
+  id: "settings-dialog",
+  group: "Settings",
+  title: "Settings dialog",
+  covers: ["modules/settings-kit/ui/settings-frame.tsx"],
+  path: "#settings",
+  steps: async (page: Page) => {
+    await page.getByRole("heading", { name: "Appearance & language", level: 1 }).first().waitFor();
+  },
+};
+
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
   {
@@ -4645,6 +4670,7 @@ export const SCENES: Scene[] = [
   ...journalScenes,
   ...dialogScenes,
   ...sectionScenes,
+  settingsDialogScene,
   ...authScenes,
   ...publicScenes,
   ...errorScenes,

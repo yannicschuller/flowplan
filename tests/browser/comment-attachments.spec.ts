@@ -26,11 +26,9 @@ async function setup(page: Page, title: string) {
   return { command, target, p };
 }
 async function openComments(page: Page) {
-  const mobile = test.info().project.name === "mobile";
-  if (mobile) {
-    await page.getByRole("button", { name: /Seitenmenü|Weitere Aktionen|Mehr/ }).first().click();
-    await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  } else await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+  // Without a comment "Kommentare" is only in the page menu.
+  await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
   return page.locator(".comments-panel");
 }
 
@@ -43,7 +41,7 @@ test("a page comment with an image, a file, a page mention and a link", async ({
   await page.goto(`/#page=${p.id}`);
   const panel = await openComments(page);
   // The field opens the comment's editor when used.
-  await panel.getByPlaceholder("Schreibe einen Kommentar …").click();
+  await panel.getByPlaceholder("Kommentar hinzufügen …").click();
   const field = panel.locator(".comment-input");
   await expect(field).toBeFocused({ timeout: LOAD });
   // Two files at once, by the paperclip's file field.

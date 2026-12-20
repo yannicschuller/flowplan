@@ -89,11 +89,10 @@ async function check(page: Page, editor: Locator, place: string, theme: string, 
     p = (await plus.boundingBox())!;
   expect(p.x + p.width).toBeLessThanOrEqual(g.x + 1);
   expect(text - (g.x + g.width)).toBeGreaterThanOrEqual(8);
-  // "+" takes the click: the document changes (a block below, or "/" in an
-  // empty block).
-  const before = await editor.innerHTML();
+  // "+" takes the click: the block picker opens (in an empty block without
+  // adding a block or a "/").
   await plus.click();
-  await expect.poll(() => editor.innerHTML()).not.toBe(before);
+  await expect(page.locator(".slash-menu")).toBeVisible();
   await page.keyboard.press("Escape");
 }
 

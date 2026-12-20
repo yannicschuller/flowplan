@@ -5,7 +5,7 @@
 // written with profile.sidebarLayout. Browser and server read it alike.
 //
 // Every tab and row has a stable id of its own, independent of its kind:
-// the built-in ones fixed (`home`, `sc-inbox`, `sec-spaces` …), the ones a
+// the built-in ones fixed (`home`, `sc-tasks`, `sec-spaces` …), the ones a
 // person adds random. Kinds and fields this version does not know (written
 // by a newer one) are kept as they are and only left out of the display, so
 // an older client never deletes what a newer one wrote.
@@ -31,6 +31,8 @@ export const SHORTCUT_ACTIONS = [
   "journal",
   "study",
   "graph",
+  "templates",
+  "settings",
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 export const isShortcutAction = (
@@ -88,6 +90,10 @@ const sectionSchema = z
     viewId: ref.optional(),
     workspaceId: ref.optional(),
     limit: z.number().int().min(1).max(SIDEBAR_LAYOUT_MAX.limit).optional(),
+    // How its entries are ordered (Sort): "edited" the last edited first,
+    // absent the manual order; a value of a later version is kept and
+    // read as manual.
+    sort: z.string().max(24).optional(),
     name: label.optional(),
   })
   .catchall(parsedJson)
@@ -117,6 +123,8 @@ export const sidebarLayoutSchema = z
   .object({
     v: z.literal(1),
     tabs: z.array(tabSchema).min(1).max(SIDEBAR_LAYOUT_MAX.tabs),
+    // "Hide tab names": every tab shows only its icon.
+    hideTabNames: z.boolean().optional(),
   })
   .catchall(parsedJson)
   .superRefine((layout, ctx) => {
@@ -201,7 +209,6 @@ export function defaultSidebarLayout(): SidebarLayout {
         id: HOME_TAB_ID,
         kind: "home",
         shortcuts: [
-          action("sc-inbox", "inbox"),
           action("sc-tasks", "tasks"),
           action("sc-library", "library"),
           action("sc-new-page", "newPage"),
@@ -248,6 +255,14 @@ const looseTab = tabSchema.extend({
   shortcuts: z.array(parsedJson),
   sections: z.array(parsedJson),
 });
+// A section of an older version may hold any `sort` (null among them): a
+// value that is no sort is left out rather than costing the section.
+function withoutBrokenSort(row: JsonValue): JsonValue {
+  if (row === null || Array.isArray(row) || !z.util.isObject(row) || !("sort" in row)) return row;
+  if (sectionSchema.shape.sort.safeParse(row.sort).success) return row;
+  const { sort: _broken, ...rest } = row;
+  return rest;
+}
 export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
   let input = value;
   const text = z.string().safeParse(value);
@@ -273,7 +288,7 @@ export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
       .flatMap((row) => shortcutSchema.safeParse(row).data ?? [])
       .filter((row) => fresh(row.id));
     const sections = tab.sections
-      .flatMap((row) => sectionSchema.safeParse(row).data ?? [])
+      .flatMap((row) => sectionSchema.safeParse(withoutBrokenSort(row)).data ?? [])
       .filter((row) => fresh(row.id));
     tabs.push({
       ...tab,
@@ -281,7 +296,12 @@ export function sidebarLayoutOf(value: JsonValue | undefined): SidebarLayout {
       sections: sections.slice(0, SIDEBAR_LAYOUT_MAX.rows),
     });
   }
-  const salvaged = sidebarLayoutSchema.safeParse({ ...doc.data, tabs });
+  // A broken "hide tab names" is left out rather than costing the layout.
+  const { hideTabNames, ...rest } = doc.data;
+  const salvage: JsonValue = { ...rest, tabs };
+  const hidden = z.boolean().safeParse(hideTabNames);
+  if (hidden.success) salvage.hideTabNames = hidden.data;
+  const salvaged = sidebarLayoutSchema.safeParse(salvage);
   return salvaged.success ? salvaged.data : defaultSidebarLayout();
 }
 
@@ -633,6 +653,42 @@ export const sectionDefaultLimit = (kind: string): number | undefined => DEFAULT
 export const shownLimit = (limit: number | undefined, fallback?: number): number | undefined =>
   limit === undefined ? fallback : limit >= SIDEBAR_LAYOUT_MAX.limit ? undefined : limit;
 
+// Sort (sections that list pages in an order of their own): the last
+// edited first, or (undefined) the manual order.
+export type SidebarSectionSort = "edited";
+export const SORTED_SECTIONS: readonly string[] = ["favorites"];
+export const sectionSortOf = (row: { sort?: string }): SidebarSectionSort | undefined => (row.sort === "edited" ? "edited" : undefined);
+export function setSidebarRowSort(layout: SidebarLayout, tabId: string, rowId: string, sort: SidebarSectionSort | undefined): SidebarLayout {
+  const at = findSidebarRow(layout, rowId, tabId);
+  if (!at || at.list !== "sections") return layout;
+  return withTab(layout, tabId, (tab) =>
+    withRows(
+      tab,
+      "sections",
+      tab.sections.map((row) => {
+        if (row.id !== rowId) return row;
+        const { sort: _old, ...rest } = row;
+        return sort === undefined ? rest : { ...rest, sort };
+      }),
+    ),
+  );
+}
+export const setSortOp = (tabId: string, rowId: string, sort: SidebarSectionSort | undefined): SidebarLayoutOp => ({
+  name: "setSort",
+  apply: (layout) => setSidebarRowSort(layout, tabId, rowId, sort),
+});
+
+// "Hide tab names": the tabs show only their icons (true), or their names
+// as well while there is room (absent).
+export function setSidebarTabNamesHidden(layout: SidebarLayout, hidden: boolean): SidebarLayout {
+  const { hideTabNames: _old, ...rest } = layout;
+  return hidden ? { ...rest, hideTabNames: true } : rest;
+}
+export const setTabNamesHiddenOp = (hidden: boolean): SidebarLayoutOp => ({
+  name: "setTabNamesHidden",
+  apply: (layout) => setSidebarTabNamesHidden(layout, hidden),
+});
+
 // Tabs (P3): added (a blank tab of one's own or a preset), renamed, given
 // an icon, removed. Like the rows' changes, each names its tab by id and
 // does nothing when it is gone; a tab's id is given when it is added.
@@ -724,8 +780,11 @@ export const sidebarTabRowIds = (tab: SidebarLayoutTab) => [...tab.shortcuts, ..
 // A delete confirmed for a tab that got rows since (another device): it
 // deletes nothing and asks to confirm again.
 export class SidebarTabChangedError extends Error {
-  constructor(readonly tabId: string) {
-    super(`The sidebar tab "${tabId}" changed since its delete was confirmed`);
+  constructor(
+    readonly tabId: string,
+    readonly change: "delete" | "reset" = "delete",
+  ) {
+    super(`The sidebar tab "${tabId}" changed since its ${change} was confirmed`);
     this.name = "SidebarTabChangedError";
   }
 }
@@ -745,3 +804,59 @@ export function neighbourSidebarTab(shown: readonly string[], tabId: string): st
   if (at < 0) return null;
   return shown[at + 1] ?? shown[at - 1] ?? null;
 }
+
+// "Reset tab": a built-in tab (Home, Meetings, Chat) gets the rows it
+// starts with again; the rows it had are gone. A built-in section that sits
+// in another tab now stays there (the Chat tab keeps the chat), and a
+// default row whose id another tab holds comes back with a new id. Custom
+// tabs have no rows to start with: nothing then. `seen`: the tab's rows
+// when the reset was confirmed; any change to them since (a row added,
+// removed, moved or set otherwise, e.g. its sort) refuses the reset.
+export const resettableSidebarTab = (tab: { kind: string }) => tab.kind === "home" || tab.kind === "meetings" || tab.kind === "chat";
+type StartingRows = Pick<SidebarLayoutTab, "shortcuts" | "sections">;
+export const sidebarTabRows = (tab: SidebarLayoutTab): StartingRows => ({ shortcuts: tab.shortcuts, sections: tab.sections });
+const tabRowsChanged = (layout: SidebarLayout, tabId: string, seen: StartingRows) => {
+  const tab = layout.tabs.find((own) => own.id === tabId);
+  return !!tab && canonical(sidebarTabRows(tab)) !== canonical(seen);
+};
+function startingRows(kind: string): StartingRows {
+  if (kind === "home") return defaultSidebarLayout().tabs[0];
+  if (kind === "chat") return { shortcuts: [], sections: [section(`${CHAT_TAB_ID}-sec`, "chat")] };
+  return { shortcuts: [], sections: [] };
+}
+export function resetSidebarTab(layout: SidebarLayout, tabId: string, fresh: (id: string) => string = () => newSidebarRowId(), seen?: StartingRows): SidebarLayout {
+  const tab = layout.tabs.find((own) => own.id === tabId);
+  if (!tab || !resettableSidebarTab(tab)) return layout;
+  if (seen && tabRowsChanged(layout, tabId, seen)) return layout;
+  // The layout without this tab's rows: where the others are.
+  const others: SidebarLayout = withTab(layout, tabId, (own) => ({ ...own, shortcuts: [], sections: [] }));
+  const start = startingRows(tab.kind);
+  const kept = (list: SidebarRowList, rows: SidebarRow[]) => {
+    const out: SidebarRow[] = [];
+    for (const row of rows) {
+      if (list === "sections" && sidebarRowTwin(others, tabId, list, row)) continue;
+      const id = sidebarIdFree(others, row.id) && !out.some((own) => own.id === row.id) ? row.id : fresh(row.id);
+      out.push({ ...row, id });
+    }
+    return out;
+  };
+  return withTab(others, tabId, (own) => withRows(withRows(own, "shortcuts", kept("shortcuts", start.shortcuts)), "sections", kept("sections", start.sections)));
+}
+// Whether a reset would change the tab.
+export const sidebarTabChangedFromStart = (layout: SidebarLayout, tabId: string) => {
+  const tab = layout.tabs.find((own) => own.id === tabId);
+  if (!tab) return false;
+  const reset = resetSidebarTab(layout, tabId, (id) => id);
+  return !sameSidebarLayout(reset, layout);
+};
+// Ids for rows made again are chosen when the reset is asked for, so the
+// same reset made again after a 409 gives them the same ids.
+export const resetTabOp = (tabId: string, seen?: StartingRows): SidebarLayoutOp => {
+  const ids = new Map<string, string>();
+  const fresh = (id: string) => ids.get(id) ?? (ids.set(id, newSidebarRowId()), ids.get(id)!);
+  return {
+    name: "resetTab",
+    apply: (layout) => resetSidebarTab(layout, tabId, fresh, seen),
+    refused: (layout) => (seen && tabRowsChanged(layout, tabId, seen) ? new SidebarTabChangedError(tabId, "reset") : null),
+  };
+};

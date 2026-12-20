@@ -20,13 +20,18 @@ async function clickBeside(page: Page) {
 }
 test.use({ timezoneId: "UTC" });
 
-// Phones fold the calendar's options behind "Kalenderoptionen" (#346).
+// The calendar's options, the view among them, sit behind "Kalenderoptionen".
 async function calendarOption(scope: Page | Locator, label: string) {
   await scope.locator(".calendar-nav").first().waitFor();
   const toggle = scope.getByRole("button", { name: "Kalenderoptionen", exact: true });
-  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   return scope.getByLabel(label, { exact: true });
+}
+
+async function closeCalendarOptions(calendar: Locator) {
+  const options = calendar.getByRole("button", { name: "Kalenderoptionen", exact: true });
+  if ((await options.getAttribute("aria-expanded")) === "true") await options.click();
+  await expect(calendar.getByRole("dialog", { name: "Kalenderoptionen" })).toHaveCount(0);
 }
 const pendingAreas = new Map<string, { id: string; name: string }>();
 async function removeArea(
@@ -149,6 +154,7 @@ async function fixture(page: Page, name: string) {
   const calendar = page.getByRole("region", { name: "Kalender", exact: true });
   await (await calendarOption(calendar, "Kalender: Datum"))
     .fill("2026-09-23");
+  await closeCalendarOptions(calendar);
   return {
     errors,
     source,
@@ -266,6 +272,7 @@ test("timed calendars move and resize with mouse, touch and keyboard and persist
     await expect
       .poll(async () => (await f.read()).database.views[0].calendar.mode)
       .toBe("week");
+    await closeCalendarOptions(f.calendar);
     // Moving across a day boundary retains pointer capture on the original event element.
     const column = f.calendar.locator(
         '.calendar-hours-day[data-day="2026-09-23"]',
@@ -287,8 +294,8 @@ test("timed calendars move and resize with mouse, touch and keyboard and persist
     await (await calendarOption(f.calendar, "Kalender: Ansicht"))
       .selectOption("day");
     await expect(body).toContainText("09:00–10:45");
-    await f.calendar
-      .getByLabel("Kalender: Zeitzone", { exact: true })
+    await closeCalendarOptions(f.calendar);
+    await f.calendar.getByLabel("Kalender: Zeitzone", { exact: true })
       .fill("America/New_York");
     await f.calendar
       .getByRole("button", { name: "Übernehmen", exact: true })
@@ -365,6 +372,7 @@ test("date and time editors reject DST gaps, select fold occurrences and save bo
     });
     await (await calendarOption(f.calendar, "Kalender: Datum"))
       .fill("2026-10-25");
+    await closeCalendarOptions(f.calendar);
     await expect(f.calendar.locator(".calendar-hours-heading")).toContainText(
       "25 Stunden",
     );
@@ -482,6 +490,7 @@ test("calendar conflicts preserve drafts, remote edits cancel gestures and locke
     await page.reload();
     await (await calendarOption(f.calendar, "Kalender: Datum"))
       .fill("2026-09-23");
+    await closeCalendarOptions(f.calendar);
     const body = f.calendar.locator(
       `[data-row-id="${f.meeting.id}"] .calendar-time-body`,
     );

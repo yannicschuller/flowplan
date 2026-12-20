@@ -62,7 +62,9 @@ test("sidebar tabs: menu to stacked and back, reorder, kept, Alt + n in order", 
   // Right click on the row: "Alles untereinander anzeigen" – the stacked sidebar.
   await tab(/^Meetings/).click({ button: "right" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(0);
+  // The only switch in it: "Tabnamen ausblenden".
+  await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(1);
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Tabnamen ausblenden" })).toHaveAttribute("aria-checked", "false");
   await menu.getByRole("menuitem", { name: "Alles untereinander anzeigen" }).click();
   await expect(sidebar.getByRole("tablist")).toHaveCount(0);
   await expect(sidebar.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });

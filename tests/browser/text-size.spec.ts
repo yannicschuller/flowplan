@@ -56,11 +56,11 @@ test("Sehr groß enlarges the document text but not the menus, and survives a re
 
   // "Sehr groß" in the settings: saved for the person.
   await page.goto("/#settings/appearance");
-  const choices = page.getByRole("radiogroup", { name: "Textgröße" });
+  const choices = page.getByRole("combobox", { name: "Textgröße" });
   await expect(choices).toBeVisible({ timeout: 30_000 });
-  await expect(choices.getByRole("radio", { name: "Normal" })).toBeChecked();
-  await choices.getByText("Sehr groß").click();
-  await expect(choices.getByRole("radio", { name: "Sehr groß" })).toBeChecked();
+  await expect(choices).toHaveValue("normal");
+  await choices.selectOption("x-large");
+  await expect(choices).toHaveValue("x-large");
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).textSize).toBe("x-large");
 
   // After a reload: the document's text 25 % larger, the menu unchanged.
@@ -76,8 +76,8 @@ test("Sehr groß enlarges the document text but not the menus, and survives a re
   // Back to Normal: today's sizes again, without a reload.
   await page.goto("/#settings/appearance");
   await expect(choices).toBeVisible({ timeout: 30_000 });
-  await choices.getByText("Normal", { exact: true }).click();
-  await expect(choices.getByRole("radio", { name: "Normal" })).toBeChecked();
+  await choices.selectOption("normal");
+  await expect(choices).toHaveValue("normal");
   await expect(page.locator("style[data-text-size]")).toHaveCount(0);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).textSize).toBe("normal");
   await page.goto(`/#page=${created.id}`);

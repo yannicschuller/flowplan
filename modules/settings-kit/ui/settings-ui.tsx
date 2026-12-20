@@ -11,6 +11,8 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import type { SettingsLevel } from "@/modules/settings-kit/settings-level";
 import { LevelDot, LevelHidden, LevelScope, useLevelGate } from "./settings-level";
 import { Switch } from "@/modules/ui/ui/form-primitives";
+import { Select } from "@/modules/ui/ui/select";
+import { useSettingsDialog } from "./settings-frame";
 
 // A card: a titled group of setting rows. `id` makes it a target of the
 // search and of addresses like #settings/account/passkeys. In Settings the
@@ -36,12 +38,15 @@ export function SettingGroup({
   level?: SettingsLevel;
 }) {
   const gate = useLevelGate(id, level);
+  // The settings dialog shows no level marks (Notion-style flat sections).
+  const dialog = useSettingsDialog();
+  const marked = !!gate.level && !dialog;
   if (gate.hidden) return null;
   return (
     <section className={`setting-group${tone === "danger" ? " danger-zone" : ""}`} id={id} aria-labelledby={id ? `${id}-title` : undefined}>
       <header>
-        <div className={gate.level ? "setting-group-title display-grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-x-fixed-8" : undefined}>
-          {gate.level && <LevelDot level={gate.level} />}
+        <div className={marked ? "setting-group-title display-grid grid-cols-[auto_minmax(0,_1fr)] items-center gap-x-fixed-8" : undefined}>
+          {marked && gate.level && <LevelDot level={gate.level} />}
           <h2 id={id ? `${id}-title` : undefined}>{title}</h2>
           {description && <p>{description}</p>}
         </div>
@@ -79,6 +84,7 @@ export function SettingRow({
   wide = false,
   anchor,
   level,
+  icon,
 }: {
   label: string;
   description?: ReactNode;
@@ -87,16 +93,31 @@ export function SettingRow({
   wide?: boolean;
   anchor?: string;
   level?: SettingsLevel;
+  // A tile in front of the text (a connected app), 32px.
+  icon?: ReactNode;
 }) {
   const gate = useLevelGate(anchor, level);
+  const marked = !useSettingsDialog();
   if (gate.hidden) return <LevelHidden />;
+  const text = (
+    <div className="setting-text display-grid min-w-[0]">
+      {marked && gate.own && gate.level && <LevelDot level={gate.level} />}
+      {id ? <label htmlFor={id}>{label}</label> : <span className="setting-label">{label}</span>}
+      {description && <small>{description}</small>}
+    </div>
+  );
   return (
     <div className={`setting-row${wide ? " wide" : ""}`} id={anchor}>
-      <div className="setting-text display-grid min-w-[0]">
-        {gate.own && gate.level && <LevelDot level={gate.level} />}
-        {id ? <label htmlFor={id}>{label}</label> : <span className="setting-label">{label}</span>}
-        {description && <small>{description}</small>}
-      </div>
+      {icon ? (
+        <div className="setting-row-icon">
+          <span className="setting-row-tile" aria-hidden>
+            {icon}
+          </span>
+          {text}
+        </div>
+      ) : (
+        text
+      )}
       <div className="setting-control min-w-[0]">{children}</div>
     </div>
   );
@@ -126,5 +147,44 @@ export function SwitchRow({
     <SettingRow label={label} description={description} anchor={anchor} level={level}>
       <Switch checked={checked} onChange={onChange} label={label} disabled={disabled} describedBy={describedBy} />
     </SettingRow>
+  );
+}
+
+// A choice of a few values as a dropdown pill in a row's control (the dialog
+// styles it quiet, app/settings-screen.css). `name` and `label`: as the radio
+// group it replaces had them, for forms and screen readers.
+export function PillSelect<Value extends string>({
+  name,
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  name: string;
+  label: string;
+  value: Value;
+  options: readonly (readonly [Value, string])[];
+  onChange: (value: Value) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Select
+      className="settings-pill"
+      name={name}
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => {
+        const next = options.find(([candidate]) => candidate === event.target.value);
+        if (next) onChange(next[0]);
+      }}
+    >
+      {options.map(([option, text]) => (
+        <option key={option} value={option}>
+          {text}
+        </option>
+      ))}
+    </Select>
   );
 }

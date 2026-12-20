@@ -593,9 +593,9 @@ test("comment notification links open exact row threads, survive reload and supp
       "Linked row discussion", { timeout: LOAD },
     );
     await f.other.goBack();
-    await expect(
-      f.other.getByRole("heading", { name: "Posteingang", exact: true }),
-    ).toBeVisible();
+    // Back to the place the inbox panel was opened over (wide screens: the
+    // inbox is a panel, its address the place below it).
+    await expect(f.other).not.toHaveURL(/thread=/);
     await f.other.goForward();
     await expect(f.other.locator(".inline-comment-message")).toContainText(
       "Linked row discussion",

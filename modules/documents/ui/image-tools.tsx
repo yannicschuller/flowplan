@@ -1,11 +1,12 @@
 "use client";
 // The tools of an image in a document (#240), as in Notion: pointing at an
 // image (on touch screens: tapping it, which selects it) shows a small bar
-// in its top right corner – comment, caption, replace, download, full
-// screen (expand, #1046), "Markieren" (#404: visible, as it is how a pen writes on a
-// worksheet; also double click and in "…") and "…" with alignment, marking up, copying the image or a link to
-// it, the masks of a flashcard (image occlusion, in records' documents), and
-// deleting. It replaces the "Add caption" button under the image
+// in its top right corner – comment, caption, crop, "Markieren" (#404:
+// visible as an icon, as it is how a pen writes on a worksheet; also double
+// click and in "…"), download, full screen (expand, #1046) and "…" with
+// alignment, replacing, duplicating, turning, marking up, copying the image
+// or a link to it, the masks of a flashcard (image occlusion, in records'
+// documents), and deleting. It replaces the "Add caption" button under the image
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
 import { elementOf } from "@/modules/ui/dom-target";
@@ -19,6 +20,7 @@ import {
   ArrowCounterClockwise,
   ArrowsOut,
   ChatCircle,
+  Copy,
   CopySimple,
   Crop,
   DotsThree,
@@ -46,8 +48,8 @@ import { flipView, isPlainView, orientedSize, PLAIN_VIEW, rotateView, viewAspect
 const ImageCropDialog = dynamic(() => import("@/modules/files/ui/image-crop").then((m) => m.ImageCropDialog), { ssr: false });
 
 type Shown = { pos: number; src: string; alt: string };
-// From this width of the image on, "Markieren" is spelled out in its bar.
-const MARKUP_LABEL_MIN = 340;
+// Below this width of the image, cropping moves into "…" as well.
+const NARROW_IMAGE = 460;
 
 // The image node a DOM element belongs to, with its position.
 function imageAtDom(editor: Editor, element: Element): Shown | null {
@@ -227,22 +229,40 @@ export function ImageTools({
     link.click();
     link.remove();
   };
+  // A file picker of its own, outside the editor (its own upload field
+  // stays the only one there).
+  const replace = (pos: number) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.addEventListener("change", () => {
+      const chosen = input.files?.[0];
+      if (chosen) onReplace(pos, chosen);
+    });
+    input.click();
+  };
+  const duplicate = (pos: number) => {
+    const current = editor.state.doc.nodeAt(pos);
+    if (current?.type.name !== "image") return;
+    editor.view.dispatch(editor.state.tr.insert(pos + current.nodeSize, current.copy(current.content)));
+  };
+  // Notion's small bar keeps the frequent tools; replacing, turning and
+  // duplicating are here.
   const menuItems = (pos: number): BlockMenuItem[] => [
     { heading: t("Ausrichtung", "Alignment") },
     { icon: <TextAlignLeft />, label: t("Links", "Left"), checked: !align, run: () => setAlign(pos, null) },
     { icon: <TextAlignCenter />, label: t("Mitte", "Centre"), checked: align === "center", run: () => setAlign(pos, "center") },
     { icon: <TextAlignRight />, label: t("Rechts", "Right"), checked: align === "right", run: () => setAlign(pos, "right") },
     "separator",
-    // Narrow images (phones) keep their bar on the picture: crop and rotate
-    // move in here (#804).
-    ...(narrow
-      ? ([
-          { icon: <Crop />, label: t("Zuschneiden", "Crop"), run: () => startCrop(pos) },
-          { heading: t("Drehen", "Rotate") },
-          ...rotateItems(pos).filter((item) => item !== "separator"),
-          "separator",
-        ] satisfies BlockMenuItem[])
-      : []),
+    { icon: <ImageSquare />, label: t("Bild ersetzen", "Replace image"), run: () => replace(pos) },
+    { icon: <Copy />, label: t("Duplizieren", "Duplicate"), run: () => duplicate(pos) },
+    "separator",
+    // Narrow images (phones) keep their bar on the picture: crop moves in
+    // here too (#804).
+    ...(narrow ? ([{ icon: <Crop />, label: t("Zuschneiden", "Crop"), run: () => startCrop(pos) }] satisfies BlockMenuItem[]) : []),
+    { heading: t("Drehen", "Rotate") },
+    ...rotateItems(pos).filter((item) => item !== "separator"),
+    "separator",
     {
       icon: <PencilSimpleLine />,
       label: t("Bild markieren", "Mark up image"),
@@ -291,13 +311,9 @@ export function ImageTools({
   );
   // Below this width crop and rotate sit in "…" (#804), so the bar fits
   // on the picture as before.
-  const narrow = !!box && box.width < MARKUP_LABEL_MIN + 120;
+  const narrow = !!box && box.width < NARROW_IMAGE;
   const shownImg = element ? (element.matches("img") ? element : element.querySelector("img")) : null;
   const expandable = shownImg && expandableImage(shownImg);
-  // With both Comment and Expand, reserve one more touch button and its
-  // gap (36 + 2 px in .image-tools) before spelling out “Markieren”.
-  const extraTouchButton = comments && expandable && window.matchMedia("(pointer: coarse)").matches;
-  const labelMin = MARKUP_LABEL_MIN + (extraTouchButton ? 38 : 0);
   return (
     <div ref={setLayer} className="image-tools-layer">
       {shown && box && origin && box.width > 60 && (
@@ -314,32 +330,7 @@ export function ImageTools({
               editor.view.dom.dispatchEvent(new CustomEvent("comment-create"));
             })}
           {editable && button(t("Beschriftung", "Caption"), <TextAa size={16} />, () => editCaption(editor.view, shown.pos))}
-          {editable &&
-            button(t("Bild ersetzen", "Replace image"), <ImageSquare size={16} />, () => {
-              // A file picker of its own, outside the editor (its own
-              // upload field stays the only one there).
-              const pos = shown.pos;
-              const input = document.createElement("input");
-              input.type = "file";
-              input.accept = "image/*";
-              input.addEventListener("change", () => {
-                const chosen = input.files?.[0];
-                if (chosen) onReplace(pos, chosen);
-              });
-              input.click();
-            })}
           {editable && !narrow && button(t("Zuschneiden", "Crop"), <Crop size={16} />, () => startCrop(shown.pos))}
-          {editable &&
-            !narrow &&
-            button(
-              t("Drehen", "Rotate"),
-              <ArrowClockwise size={16} />,
-              (e) => {
-                const target = e.currentTarget;
-                setMenu((open) => (open?.kind === "rotate" ? null : { pos: shown.pos, anchor: target.getBoundingClientRect(), button: target, kind: "rotate" }));
-              },
-              { "aria-haspopup": "menu", "aria-expanded": menu?.kind === "rotate" },
-            )}
           {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => download(shown))}
           {/* Expand (#1046): the viewer of the document's images and
               diagrams; not on a picture too small to gain anything. */}
@@ -355,8 +346,6 @@ export function ImageTools({
               onClick={() => onAnnotate(shown.pos)}
             >
               <PencilSimpleLine size={16} />
-              {/* Narrow images (phones) keep the bar on the picture: the icon alone. */}
-              {box.width >= labelMin && <span>{t("Markieren", "Mark up")}</span>}
             </button>
           )}
           {editable &&

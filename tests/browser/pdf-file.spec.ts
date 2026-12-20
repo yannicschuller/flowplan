@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openExportMenu } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
+import { searchPageMenu } from "./page-top-bar";
 
 // "PDF herunterladen" (#1205): the print dialog in its download mode, then a
 // real PDF file from the server (app/api/export/pdf-file) – for a page from
@@ -40,6 +42,7 @@ test("Download PDF of a page: the options dialog, then a PDF file", async ({ pag
   await page.keyboard.type("Ein Absatz für das PDF.");
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "PDF");
   // Next to the browser's print, which stays.
   await expect(page.getByRole("menuitem", { name: "Drucken / PDF" })).toBeVisible();
   await page.getByRole("menuitem", { name: "PDF herunterladen" }).click();
@@ -67,7 +70,7 @@ test("Download PDF of a view's records from the database's export menu", async (
   await page.goto(`/#page=${db}`);
   await closeWelcome(page);
   await expect(page.getByText("Gamma KG").first()).toBeVisible();
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "PDF (aktuelle Ansicht)" }).click();
   const dialog = page.getByRole("dialog", { name: "PDF herunterladen" });
   await expect(dialog.getByRole("checkbox", { name: "Inhaltsverzeichnis" })).toBeChecked();

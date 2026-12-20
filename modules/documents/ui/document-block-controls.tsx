@@ -24,6 +24,7 @@ import {
   ListChecks,
   Code,
   Columns,
+  Database,
   Tabs as TabsIcon,
   Rectangle,
   Copy,
@@ -58,6 +59,7 @@ import {
   TextOutdent,
   TextT,
   Trash,
+  TextAa,
 } from "@phosphor-icons/react";
 import {
   useCallback,
@@ -120,7 +122,11 @@ import { renamableFileId } from "@/modules/files/ui/file-rename";
 import { PAGE_CHIP, chipDisplay, chipsIn, setChipDisplay, type ChipDisplay } from "@/modules/document-model/page-chip";
 import EmojiPicker from "@/modules/ui/ui/emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/modules/document-model/text-direction";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
+import { registerBlockMenuOpener, type BlockMenuRequest } from "@/modules/documents/block-menu-request";
+import { lastBlockColor, rememberBlockColor } from "@/modules/documents/recent-colors";
+import { tableAt, tableHeaders, toggleHeaderLine } from "@/modules/documents/table-commands";
 import { usePhone } from "@/modules/ui/ui/use-phone";
 import { showToast } from "@/modules/ui/ui/toast";
 import { layerHost } from "@/modules/ui/ui/layer-host";
@@ -314,9 +320,11 @@ export function DocumentBlockControls({
   children,
   allowLinkedCopies = true,
   onCopyLink,
+  onPickBlock,
   onTurnIntoPage,
   onAskAi,
   onSheetToTable,
+  onTableToDatabase,
   onRenameFile,
   comments = false,
 }: {
@@ -325,6 +333,9 @@ export function DocumentBlockControls({
   allowLinkedCopies?: boolean;
   // "Link zum Block kopieren" (#88), for the block at this position.
   onCopyLink?: (pos: number) => void;
+  // "+": opens the block picker for the empty block at this position without
+  // writing a "/" into it. Without it the "/" is typed, as on the keyboard.
+  onPickBlock?: (pos: number) => void;
   // "Umwandeln in → Seite" (#238): the blocks become a sub-page, a link to
   // it takes their place.
   onTurnIntoPage?: (positions: number[]) => Promise<void>;
@@ -334,6 +345,8 @@ export function DocumentBlockControls({
   comments?: boolean;
   // "In Tabelle umwandeln" (#790) for the spreadsheet card at this position.
   onSheetToTable?: (pos: number) => void;
+  // "In Datenbank umwandeln" for the table at `pos`.
+  onTableToDatabase?: (pos: number) => void;
   // "Umbenennen" (#1138) for the uploaded file of the block at this
   // position (a file card, a player or an image).
   onRenameFile?: (pos: number) => void;
@@ -357,7 +370,7 @@ export function DocumentBlockControls({
     [error, setError] = useState("");
   // The menu of a block (a click on its handle) and the selection mode
   // ("Select" in it): circles in place of the handles and a bar of actions.
-  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number } | null>(null),
+  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number; format?: BlockMenuItem[] } | null>(null),
     [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
   // Choosing blocks with the mouse and the keyboard (#237), like Notion:
@@ -382,6 +395,59 @@ export function DocumentBlockControls({
   // keyboard focus – or everywhere (Settings › Appearance › Editor).
   const handlesAlways = useBlockHandlesAlways();
   const [hovered, setHovered] = useState<number | null>(null);
+  // The two-line tooltip of "+" and the handle, a moment after the pointer
+  // rests on one (Notion's: the action in bold, the other way in grey).
+  const hints = useKeyboardHints();
+  const [tip, setTip] = useState<{ kind: "add" | "drag"; left: number; top: number } | null>(null);
+  const tipTimer = useRef(0);
+  const hideTip = () => {
+    window.clearTimeout(tipTimer.current);
+    setTip(null);
+  };
+  const showTip = (kind: "add" | "drag") => (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "touch") return;
+    const button = event.currentTarget;
+    window.clearTimeout(tipTimer.current);
+    tipTimer.current = window.setTimeout(() => {
+      if (button.isConnected) setTip({ kind, left: button.offsetLeft, top: button.offsetTop + button.offsetHeight + 4 });
+    }, 300);
+  };
+  // The emoji of a callout is a button (Notion's): a click on it, in the
+  // callout's padding where the ::after symbol sits, opens the symbol
+  // dialog. The block menu's "Symbol" reaches the same by keyboard.
+  useSubscription(() => {
+    if (!editor) return () => {};
+    const dom = editor.view.dom;
+    const iconOf = (event: MouseEvent) => {
+      if (!editor.isEditable || event.button !== 0) return null;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches("aside[data-callout][data-callout-icon]")) return null;
+      const box = target.getBoundingClientRect();
+      const rtl = getComputedStyle(target).direction === "rtl";
+      const x = rtl ? box.right - event.clientX : event.clientX - box.left;
+      const y = event.clientY - box.top;
+      return x >= 8 && x <= 44 && y >= 8 && y <= 44 ? target : null;
+    };
+    const down = (event: MouseEvent) => {
+      if (iconOf(event)) event.preventDefault();
+    };
+    const click = (event: MouseEvent) => {
+      const aside = iconOf(event);
+      if (!aside) return;
+      event.preventDefault();
+      const pos = editor.view.posAtDOM(aside, 0) - 1;
+      const node = editor.state.doc.nodeAt(pos);
+      if (node?.type.name !== "callout") return;
+      setOwnSymbol(calloutIcon(node.attrs.icon) || "");
+      setSymbolFor(pos);
+    };
+    dom.addEventListener("mousedown", down);
+    dom.addEventListener("click", click);
+    return () => {
+      dom.removeEventListener("mousedown", down);
+      dom.removeEventListener("click", click);
+    };
+  }, [editor]);
   // The caret counts once the document has been in use (focused): a page
   // just opened shows no handle at its first block.
   const [engaged, setEngaged] = useState(false);
@@ -1028,7 +1094,8 @@ export function DocumentBlockControls({
   // The menu was opened by a click on a handle, which chose its block
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
-  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number) {
+  // `format`: the text menu's rarer formatting, when its "…" opened the menu.
+  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number, format?: BlockMenuItem[]) {
     if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
@@ -1040,7 +1107,7 @@ export function DocumentBlockControls({
         menuChose.current = true;
       }
     }
-    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip });
+    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip, format: format?.length ? format : undefined });
   }
   // A right click on a file card (#796: a spreadsheet's, an HTML, Office or
   // 3D file's – a PDF's has a menu of its own, images and videos keep the
@@ -1082,6 +1149,27 @@ export function DocumentBlockControls({
     if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
     else open();
   });
+  // The text menu asks for the menu of the block its selection is in
+  // (modules/documents/block-menu-request.ts): the innermost block around
+  // the selection's start that shows a handle, at the text menu's button.
+  const onMenuRequest = useEffectEvent((request: BlockMenuRequest) => {
+    if (!editor?.isEditable || picking || !surface.current) return false;
+    const from = editor.state.selection.from;
+    const around = all
+      .filter((b) => b.pos < from && from < b.end)
+      .sort((a, b) => b.pos - a.pos);
+    for (const block of around) {
+      const handle = surface.current.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
+      if (!handle) continue;
+      openMenu(handle, block, request.view, request.anchor, undefined, request.format);
+      return true;
+    }
+    return false;
+  });
+  useSubscription(() => {
+    if (!editor) return () => {};
+    return registerBlockMenuOpener(editor.view.dom, (request) => onMenuRequest(request));
+  }, [editor]);
   useSubscription(() => {
     const context = (event: MouseEvent) => onCardMenu(event);
     document.addEventListener("contextmenu", context, true);
@@ -1843,6 +1931,26 @@ export function DocumentBlockControls({
       return { ...entry, run: () => onSelect(selectionActions) };
     });
   }
+  // The order of the "Turn into" level, as Notion lists it: text, headings,
+  // page, the lists, toggle, code, quote, callout, equation, then toggle
+  // headings, columns and tabs. Entries of another kind keep their order.
+  function turnOrder(list: BlockMenuItem[]): BlockMenuItem[] {
+    const rank = (item: BlockMenuItem) => {
+      if (item === "separator" || !("keywords" in item)) return 99;
+      const k = item.keywords || "";
+      const heading = /^heading ([1-4])/.exec(k);
+      if (heading) return 1 + Number(heading[1]);
+      const toggleHeading = /^toggle heading ([1-4])/.exec(k);
+      if (toggleHeading) return 20 + Number(toggleHeading[1]);
+      const columns = /^([2-5]) columns/.exec(k);
+      if (columns) return 30 + Number(columns[1]);
+      const order = ["text", "", "", "", "", "", "page ", "bulleted", "numbered", "task list", "toggle list", "code", "quote", "callout", "block equation"];
+      const index = order.findIndex((start) => start && k.startsWith(start));
+      if (index >= 0) return index;
+      return k.startsWith("tabs") ? 40 : 99;
+    };
+    return list.map((item, index) => ({ item, index })).sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index).map((entry) => entry.item);
+  }
   // "Turn into" for one or more blocks: a page and columns.
   function wholeTurnItems(): BlockMenuItem[] {
     if (!editor || !rangeValid) return [];
@@ -1913,29 +2021,44 @@ export function DocumentBlockControls({
       if (!editor?.isEditable) return;
       const tr = editor.state.tr;
       if (!setBlockColors(tr, blocks.map((b) => b.pos), value)) return;
+      rememberBlockColor(value);
       editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [...selected.current]));
       setTick((n) => n + 1);
     };
-    const entry = (value: string | null, background: boolean): BlockMenuItem => {
+    // `recent`: the "Last used" entry, named so for screen readers and search.
+    const entry = (value: string | null, background: boolean, recent = false): BlockMenuItem => {
       const name = BLOCK_COLOR_NAMES.find((name) => name === value?.replace("-background", ""));
+      const label = background
+        ? name
+          ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`)
+          : t("Standardhintergrund", "Default background")
+        : name
+          ? t(`${labels[name]} (Text)`, `${labels[name]} text`)
+          : t("Standardtext", "Default text");
+      const keywords = `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`;
       return {
         icon: (
           <span className={`block-menu-color inline-grid place-items-center w-fixed-20 h-fixed-20 [font-size:var(--text-fixed-sm)] [font-weight:600] [line-height:1]${background ? " background" : ""}`} data-block-color-swatch={name || "default"} aria-hidden>
             A
           </span>
         ),
-        label: name ? labels[name] : t("Standard", "Default"),
-        ariaLabel: background ? (name ? t(`${labels[name]} (Hintergrund)`, `${labels[name]} background`) : t("Standardhintergrund", "Default background")) : undefined,
-        keywords: `${name || "default"} ${background ? "background hintergrund" : "text colour color farbe"}`,
+        // Named with what they colour, as Notion's: "Red text", "Red background".
+        label,
+        ariaLabel: recent ? t(`Zuletzt verwendet: ${label}`, `Last used: ${label}`) : undefined,
+        keywords: recent ? `last used ${keywords}` : keywords,
         checked: current === value,
         run: paint(value),
       };
     };
+    // The colour applied last from this menu, one click away.
+    const last = lastBlockColor();
+    const lastEntry: BlockMenuItem[] = last === undefined ? [] : [{ heading: t("Zuletzt verwendet", "Last used") }, entry(last, !!last?.endsWith("-background"), true)];
     return [
+      ...lastEntry,
       { heading: t("Textfarbe", "Text colour") },
       entry(null, false),
       ...BLOCK_COLOR_NAMES.map((name) => entry(name, false)),
-      { heading: t("Hintergrund", "Background") },
+      { heading: t("Hintergrundfarbe", "Background colour") },
       entry(null, true),
       ...BLOCK_COLOR_NAMES.map((name) => entry(`${name}-background`, true)),
     ];
@@ -1980,8 +2103,11 @@ export function DocumentBlockControls({
     const many = selectionPositions.length > 1;
     const chosenBlocks = all.filter((b) => selectionPositions.includes(b.pos));
     const items: SelectionItem[] = [];
+    // What the main level leaves out (Notion's short list): reached through
+    // "More" and through the search. Their keyboard shortcuts stay.
+    const more: SelectionItem[] = [];
     // "Turn into": the block types (one block), then a page and columns.
-    const turns = [...(only ? turnItems(only) : []), ...wholeTurnItems()];
+    const turns = turnOrder([...(only ? turnItems(only) : []), ...wholeTurnItems()]);
     if (turns.length) {
       items.push({ icon: <ArrowsClockwise />, label: t("Umwandeln in …", "Turn into …"), keywords: "turn into convert umwandeln", view: "turn" });
       views.turn = { title: t("Umwandeln in …", "Turn into …"), items: turns };
@@ -2034,6 +2160,11 @@ export function DocumentBlockControls({
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), keywords: "colour color farbe background hintergrund", view: "blockColor" });
       views.blockColor = { title: t("Farbe", "Colour"), items: colorItems(chosenBlocks) };
     }
+    // From the text menu's "…": its rarer formatting (superscript, align …).
+    if (menu?.format) {
+      items.push({ icon: <TextAa />, label: t("Formatieren", "Format"), keywords: "format formatieren superscript subscript align", view: "format" });
+      views.format = { title: t("Formatieren", "Format"), items: menu.format };
+    }
     if (only?.node.type.name === "callout") {
       const labels = calloutLabels(t);
       items.push({ icon: <Info />, label: t("Hinweistyp", "Callout type"), view: "callout" });
@@ -2046,7 +2177,8 @@ export function DocumentBlockControls({
           run: () => setAttribute(only, { type }),
         })),
       };
-      // Its own symbol and colour (issue #72); the kind stays its title.
+      // Its own symbol and colour (issue #72). With a symbol it is a plain
+      // box with that emoji; without one, the kind's title and icon.
       const icon = calloutIcon(only.node.attrs.icon),
         color = calloutColor(only.node.attrs.color),
         colorLabels = calloutColorLabels(t);
@@ -2069,7 +2201,7 @@ export function DocumentBlockControls({
             run: () => setAttribute(only, { icon: null }),
           },
         ],
-        note: t("Ohne eigenes Symbol zeigt der Hinweis das Symbol seines Typs.", "Without a symbol of its own, the callout shows the icon of its type."),
+        note: t("Ohne eigenes Symbol zeigt der Hinweis Titel und Symbol seines Typs.", "Without a symbol of its own, the callout shows the title and icon of its type."),
       };
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), view: "calloutColor" });
       views.calloutColor = {
@@ -2089,6 +2221,25 @@ export function DocumentBlockControls({
           })),
         ],
       };
+    }
+    // A table (Notion's block menu): its header row and column as switches,
+    // and turning it into a database.
+    if (only?.node.type.name === "table" && editor.isEditable) {
+      const table = tableAt(editor.state.doc, only.pos);
+      if (table) {
+        const headers = tableHeaders(table);
+        const toggle = (kind: "row" | "column") => () => {
+          if (!editor.isEditable) return;
+          toggleHeaderLine(only.pos, kind)(editor.state, editor.view.dispatch);
+          setTick((n) => n + 1);
+        };
+        items.push(
+          { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: toggle("row") },
+          { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: toggle("column") },
+        );
+        if (onTableToDatabase)
+          items.push({ icon: <Database />, label: t("In Datenbank umwandeln", "Convert to database"), keywords: "database datenbank convert umwandeln", run: () => onTableToDatabase(only.pos) });
+      }
     }
     // A spreadsheet card (.csv, .xlsx, .numbers) as an embedded table (#790); not an
     // .xls, which Flowplan cannot read (its card says "download only").
@@ -2228,7 +2379,7 @@ export function DocumentBlockControls({
     if (turnable.length) {
       const values = new Set(turnable.map((b) => textDirection(b.node.attrs.dir) || ""));
       const value = values.size === 1 ? [...values][0] : "mixed";
-      items.push({ icon: <ArrowsLeftRight />, label: t("Textrichtung", "Text direction"), view: "direction" });
+      more.push({ icon: <ArrowsLeftRight />, label: t("Textrichtung", "Text direction"), view: "direction" });
       views.direction = {
         title: t("Textrichtung", "Text direction"),
         items: ([
@@ -2246,7 +2397,7 @@ export function DocumentBlockControls({
     // Indent and outdent (#302): what Tab / ⇧Tab do, without a keyboard –
     // for all chosen blocks that can move, in one step.
     if (editor.isEditable) {
-      items.push({
+      more.push({
         icon: <TextIndent />,
         label: t("Einrücken", "Indent"),
         keywords: "indent nest einrücken tab",
@@ -2254,7 +2405,7 @@ export function DocumentBlockControls({
         onSelect: (actions) => actions.indent(false),
         shortcut: "Tab",
       });
-      items.push({
+      more.push({
         icon: <TextOutdent />,
         label: t("Ausrücken", "Outdent"),
         keywords: "outdent unindent lift ausrücken",
@@ -2276,9 +2427,8 @@ export function DocumentBlockControls({
       items: destinations,
       note: destinations.length ? t("Überschriften der Seite", "Headings of the page") : t("Keine andere Stelle möglich.", "No other place available."),
     };
-    items.push("separator");
     // Copy and cut (#263): as ⌘C and ⌘X on chosen blocks.
-    items.push({
+    more.push({
       icon: <CopySimple />,
       label: t("Kopieren", "Copy"),
       keywords: "copy kopieren clipboard zwischenablage",
@@ -2286,7 +2436,7 @@ export function DocumentBlockControls({
       onSelect: (actions) => actions.toClipboard(false),
       shortcut: "Mod+C",
     });
-    items.push({
+    more.push({
       icon: <Scissors />,
       label: t("Ausschneiden", "Cut"),
       keywords: "cut ausschneiden clipboard zwischenablage",
@@ -2294,6 +2444,29 @@ export function DocumentBlockControls({
       onSelect: (actions) => actions.toClipboard(true),
       shortcut: "Mod+X",
     });
+    // An empty block below or above (#261): what "+" beside the handle
+    // does, also on touch screens (no "+" there) and for every kind of
+    // block.
+    if (only && editor.isEditable) {
+      more.push({
+        icon: <Plus />,
+        label: t("Block darunter einfügen", "Add block below"),
+        keywords: "add insert new block below darunter einfügen neu",
+        run: () => setTimeout(() => editor && !editor.isDestroyed && addBlock(only, false), 60),
+      });
+      more.push({
+        icon: <ArrowLineUp />,
+        label: t("Block darüber einfügen", "Add block above"),
+        keywords: "add insert new block above darüber einfügen neu",
+        run: () => setTimeout(() => editor && !editor.isDestroyed && addBlock(only, true), 60),
+      });
+    }
+    if (!picking)
+      more.push({ icon: <CheckCircle />, label: t("Mehrere auswählen", "Select several"), keywords: "select several multiple", onSelect: (actions) => actions.startPicking() });
+    items.push("separator");
+    // The link of a block, for every kind of block (#88).
+    if (only && onCopyLink)
+      items.push({ icon: <LinkIcon />, label: t("Link zum Block kopieren", "Copy link to block"), keywords: "copy link", shortcut: "Mod+Shift+L", run: () => onCopyLink(only.pos) });
     items.push({
       icon: <Copy />,
       label: t("Duplizieren", "Duplicate"),
@@ -2307,27 +2480,13 @@ export function DocumentBlockControls({
       items.push({ icon: <ArrowsDownUp />, label: t("Verschieben", "Move"), keywords: "move", view: "moveTo" });
       views.moveTo = { title: t("Verschieben", "Move"), items: bindSelectionActions(moves) };
     }
-    // An empty block below or above (#261): what "+" beside the handle
-    // does, also on touch screens (no "+" there) and for every kind of
-    // block.
-    if (only && editor.isEditable) {
-      items.push({
-        icon: <Plus />,
-        label: t("Block darunter einfügen", "Add block below"),
-        keywords: "add insert new block below darunter einfügen neu",
-        run: () => setTimeout(() => editor && !editor.isDestroyed && addBlock(only, false), 60),
-      });
-      items.push({
-        icon: <ArrowLineUp />,
-        label: t("Block darüber einfügen", "Add block above"),
-        keywords: "add insert new block above darüber einfügen neu",
-        run: () => setTimeout(() => editor && !editor.isDestroyed && addBlock(only, true), 60),
-      });
-    }
+    // Notion paints Delete like the other entries, not red.
+    items.push({ icon: <Trash />, label: t("Löschen", "Delete"), keywords: "delete remove", disabled: !rangeValid, onSelect: (actions) => actions.perform("delete") });
     // Comment on the block and ask the AI about it (#238).
     const target = only && editor.isEditable ? only : undefined;
+    const talk: SelectionItem[] = [];
     if (target && comments)
-      items.push({
+      talk.push({
         icon: <ChatCircle />,
         label: t("Kommentieren", "Comment"),
         keywords: "comment kommentar",
@@ -2335,7 +2494,7 @@ export function DocumentBlockControls({
         run: () => commentOn(target),
       });
     if (target && onAskAi && target.node.textContent.trim())
-      items.push({
+      talk.push({
         icon: <Sparkle />,
         label: t("KI fragen", "Ask AI"),
         keywords: "ask ai ki assistant",
@@ -2345,13 +2504,11 @@ export function DocumentBlockControls({
           setTimeout(() => editor && !editor.isDestroyed && onAskAi(from, to), 60);
         },
       });
-    items.push("separator");
-    // The link of a block, for every kind of block (#88).
-    if (only && onCopyLink)
-      items.push({ icon: <LinkIcon />, label: t("Link zum Block kopieren", "Copy link to block"), keywords: "copy link", shortcut: "Mod+Shift+L", run: () => onCopyLink(only.pos) });
-    if (!picking)
-      items.push({ icon: <CheckCircle />, label: t("Mehrere auswählen", "Select several"), keywords: "select several multiple", onSelect: (actions) => actions.startPicking() });
-    items.push({ icon: <Trash />, label: t("Löschen", "Delete"), keywords: "delete remove", danger: true, disabled: !rangeValid, onSelect: (actions) => actions.perform("delete") });
+    if (more.length) {
+      talk.push({ icon: <DotsThree />, label: t("Mehr", "More"), keywords: "more mehr", view: "more" });
+      views.more = { title: t("Mehr", "More"), items: bindSelectionActions(more) };
+    }
+    if (talk.length) items.push("separator", ...talk);
     views.main = {
       title: many
         ? t(`${selectionPositions.length} Blöcke`, `${selectionPositions.length} blocks`)
@@ -2370,6 +2527,18 @@ export function DocumentBlockControls({
     const only = count === 1 ? byPos.get(selectionPositions[0]) : undefined;
     if (!only || !editor) return undefined;
     return blockTypeName(only.node, editor.state.doc.resolve(only.pos).parent);
+  }
+  // The words and characters of the chosen blocks, under the menu.
+  function menuFooter() {
+    if (!editor || phone) return undefined;
+    let text = "";
+    for (const pos of selectionPositions) text += `${byPos.get(pos)?.node.textContent ?? ""} `;
+    const chars = text.trim().length;
+    if (!chars) return undefined;
+    const words = text.trim().split(/\s+/).length;
+    const wordsText = words === 1 ? t("1 Wort", "1 word") : t(`${words} Wörter`, `${words} words`);
+    const charsText = chars === 1 ? t("1 Zeichen", "1 character") : t(`${chars} Zeichen`, `${chars} characters`);
+    return `${wordsText}, ${charsText}`;
   }
   // The text of a block (its first text block), for comments and the AI.
   function textRange(block: DocumentBlock) {
@@ -2592,9 +2761,9 @@ export function DocumentBlockControls({
       dom.removeEventListener("keydown", typing);
     };
   }, [editor, picking]);
-  // "+" (#236): an empty block below the block (⌥/Alt: above) with the "/"
-  // menu open, as if "/" had been typed there. An empty paragraph itself
-  // takes the "/".
+  // "+" (#236): an empty block below the block (⌥/Alt: above) with the block
+  // picker open. Where the editor offers no picker without a "/", the "/" is
+  // typed there, as on the keyboard.
   function addBlock(block: DocumentBlock, above: boolean) {
     if (!editor?.isEditable) return;
     const { view } = editor;
@@ -2608,6 +2777,11 @@ export function DocumentBlockControls({
     view.dispatch(tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView());
     view.focus();
     const pos = view.state.selection.from;
+    if (onPickBlock) {
+      onPickBlock(pos);
+      setError("");
+      return;
+    }
     const insert = () => view.state.tr.insertText("/", pos, pos);
     if (!view.someProp("handleTextInput", (f) => f(view, pos, pos, "/", insert))) view.dispatch(insert());
     setError("");
@@ -2692,16 +2866,21 @@ export function DocumentBlockControls({
                 aria-label={t(`Blockaktionen: ${block.label}`, `Block actions: ${block.label}`)}
                 aria-haspopup="menu"
                 aria-expanded={!!menu && selectionPositions.includes(block.pos)}
-                title={t("Ziehen zum Verschieben · Klicken für Menü", "Drag to move · Click to open menu")}
-                onPointerDown={(event) => pointerDown(event, block)}
+                aria-describedby={tip?.kind === "drag" ? "document-block-tip" : undefined}
+                onPointerDown={(event) => {
+                  hideTip();
+                  pointerDown(event, block);
+                }}
                 onPointerMove={pointerMove}
                 // A toggle's handle shows what belongs to it (#246).
                 onPointerEnter={(event) => {
+                  showTip("drag")(event);
                   if (event.pointerType === "touch" || !editor || block.node.type.name !== "toggle") return;
                   scoped.current?.classList.remove("toggle-scope");
                   scoped.current = markToggleScope(editor.view, block.pos);
                 }}
                 onPointerLeave={() => {
+                  hideTip();
                   scoped.current?.classList.remove("toggle-scope");
                   scoped.current = null;
                 }}
@@ -2763,13 +2942,37 @@ export function DocumentBlockControls({
                 className={`document-block-add${adding.rtl ? " rtl" : ""}`}
                 style={{ left: adding.rtl ? adding.right - adding.indent : adding.left + adding.indent, top: adding.handleTop }}
                 aria-label={t(`Block darunter einfügen: ${adding.label}`, `Add a block below: ${adding.label}`)}
-                title={t("Klicken: Block darunter einfügen · ⌥-Klick: darüber", "Click to add a block below · ⌥-click to add above")}
-                onPointerDown={(event) => event.preventDefault()}
+                aria-describedby={tip?.kind === "add" ? "document-block-tip" : undefined}
+                onPointerEnter={showTip("add")}
+                onPointerLeave={hideTip}
+                onPointerDown={(event) => {
+                  hideTip();
+                  event.preventDefault();
+                }}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={(event) => addBlock(adding, event.altKey)}
               >
                 <Plus size={15} weight="bold" aria-hidden />
               </button>
+            )}
+            {tip && !menu && !pointerActive && (
+              <div
+                id="document-block-tip"
+                role="tooltip"
+                className="document-block-tip pointer-events-none absolute z-5 flex flex-col gap-0.5 rounded-[0.5rem] border border-border bg-background px-2.5 py-1.5 text-xs-plus whitespace-nowrap shadow-menu-pop"
+                style={{ left: tip.left, top: tip.top }}
+              >
+                <strong className="font-semibold">
+                  {tip.kind === "add" ? t("Klicken: darunter einfügen", "Click to add below") : t("Ziehen zum Verschieben", "Drag to move")}
+                </strong>
+                <span className="text-muted-foreground">
+                  {tip.kind === "add"
+                    ? hints.mac
+                      ? t("Option-Klick: Block darüber einfügen", "Option-click to add a block above")
+                      : t("Alt-Klick: Block darüber einfügen", "Alt-click to add a block above")
+                    : t("Klicken für Menü", "Click to open menu")}
+                </span>
+              </div>
             )}
             {band &&
               typeof document !== "undefined" &&
@@ -2799,10 +3002,12 @@ export function DocumentBlockControls({
           key={`${menu.view}-${menu.anchor.top}-${menu.anchor.left}`}
           searchable={menu.view === "main"}
           flyouts
-          // Left of the handle (#253), right of it for right-to-left blocks.
-          // At the pointer (a card's right click, #796): right of it.
-          placement={menu.pointer || menu.handle?.classList.contains("rtl") ? "beside" : "before"}
+          // Right of the handle, over the text column, as Notion's does; left
+          // of it only where there is no room (right-to-left blocks: the
+          // other way round).
+          placement={menu.handle?.classList.contains("rtl") && !menu.pointer ? "before" : "beside"}
           heading={menuHeading()}
+          footer={menuFooter()}
           anchor={menu.anchor}
           views={menuViews()}
           initial={menu.view}
@@ -2842,6 +3047,22 @@ export function DocumentBlockControls({
               </button>
             </div>
           </form>
+          {calloutIcon(editor.state.doc.nodeAt(symbolFor)?.attrs.icon) && (
+            <button
+              type="button"
+              className="button callout-symbol-remove"
+              onClick={() => {
+                const pos = symbolFor;
+                setSymbolFor(null);
+                const node = editor.state.doc.nodeAt(pos);
+                if (!editor.isEditable || node?.type.name !== "callout") return;
+                editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, icon: null }));
+                setTick((t) => t + 1);
+              }}
+            >
+              {t("Symbol entfernen", "Remove symbol")}
+            </button>
+          )}
           {ownSymbol.trim() && !calloutIcon(ownSymbol) && (
             <p className="muted" role="status">
               {t("Nur ein einzelnes Emoji oder Symbolzeichen – keine Buchstaben, Ziffern, Satzzeichen oder Leerzeichen.", "Only a single emoji or symbol character – no letters, digits, punctuation or spaces.")}
@@ -2853,7 +3074,9 @@ export function DocumentBlockControls({
         editor?.isEditable &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="block-select-bar position-fixed z-70 flex items-center max-w-[calc(100vw-theme(--spacing-fixed-16))] [background:var(--bg)] shadow-raised" role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
+          // Hidden while its ⋯ menu is open: on a phone that menu is a sheet
+          // from the bottom, whose lower rows the bar would cover.
+          <div className={`block-select-bar position-fixed z-70 flex items-center max-w-[calc(100vw-theme(--spacing-fixed-16))] [background:var(--bg)] shadow-raised${menu ? " invisible" : ""}`} role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
             <span className="block-select-count [font-size:var(--text-sm)] text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis min-w-[0]" aria-live="polite">
               {error ||
                 (count

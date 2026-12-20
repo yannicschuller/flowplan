@@ -14,6 +14,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { ChipPopover } from "@/modules/ui/ui/chip-popover";
 import { ArrowLineRight, ArrowsInLineVertical, ArrowsOutLineVertical, CalendarBlank, Info, SlidersHorizontal, Warning, X } from "@phosphor-icons/react";
 import { friendlyError, Modal } from "@/modules/ui/ui/ui";
 import { cellText } from "@/modules/database-model/database";
@@ -73,7 +74,7 @@ import {
   TimelineZoom,
   useOutline,
   useTimelineFrame,
-  VisibleRange,
+  VisibleMonth,
   frameStyle,
   type ArrowObstacle,
   type MeasuredLink,
@@ -132,7 +133,10 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
   valueText,
   titleText,
   readOnlyFields,
+  headerExtra,
 }: {
+  // Beside the month in the header, e.g. "Abonnieren" (calendar apps).
+  headerExtra?: React.ReactNode;
   // A property's value and a record's title as text (modules/database-model/cell-label.ts):
   // people by name, related records by title – the timeline itself has no
   // members or related records.
@@ -186,7 +190,6 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
   // The settings open below the header line and push the grid down (no
   // layer over the bars, so dragging is never in its way); the button or
   // Escape closes them.
-  const settingsButton = useRef<HTMLButtonElement>(null);
   const [linking, setLinking] = useState<Linking | null>(null);
   // A dropped bar (and the successors moving with it) stays where it was
   // let go until the saved dates arrive, instead of jumping back first.
@@ -984,7 +987,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
     const name = row ? title(row) : line.type === "group" ? line.label : "";
     const linkHover = !!hoveredLink && (hoveredLink.from === id || hoveredLink.to === id);
     const todayLine = today >= period.start && today < period.end && (
-      <span className="timeline-today absolute [inset-block:0] w-fixed-2 [background:var(--blue)] pointer-events-none" aria-hidden="true" style={{ left: (today - period.start) * period.dayWidth }} />
+      <span className="timeline-today absolute [inset-block:0] w-fixed-2 [background:var(--timeline-today,var(--blue))] pointer-events-none" aria-hidden="true" style={{ left: (today - period.start) * period.dayWidth }} />
     );
     if (summary) {
       const box = barPlacement(summary, false, period, true).box;
@@ -1293,8 +1296,8 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
       {/* One header line (#390): ‹ Heute ›, what is visible, scale, period,
           zoom; everything else in the settings. */}
       <div className="timeline-controls relative flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)] max-phone:gap-x-fixed-4 p-[theme(--spacing-fixed-10)_0]">
-        <TimelineNavigation frame={frame} t={t} />
-        <VisibleRange frame={frame} tag={LOCALE_TAG} />
+        <VisibleMonth frame={frame} tag={LOCALE_TAG} />
+        {headerExtra}
         <label title={t("Maßstab", "Scale")}>
           <span className="timeline-control-name absolute w-fixed-1 h-fixed-1 overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">{t("Maßstab", "Scale")}</span>
           <Select
@@ -1317,102 +1320,103 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
             ))}
           </Select>
         </label>
-        <label title={t("Zeitraum", "Period")}>
-          <span className="timeline-control-name absolute w-fixed-1 h-fixed-1 overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">{t("Zeitraum", "Period")}</span>
-          <Select
-            aria-label={t("Timeline: Zeitraum", "Timeline: period")}
-            value={rangeMode}
-            disabled={busy}
-            onChange={(event) => {
-              const mode = event.target.value;
-              if (mode === "auto") chooseRange(undefined);
-              else if (mode === "fit") chooseRange("fit");
-              else {
-                // From what is visible now.
-                const a = Math.floor(frame.leftDay()),
-                  b = Math.max(a, Math.floor(a + frame.lane.width / frame.dayWidth) - 1);
-                chooseRange({ from: dayKey(a), to: dayKey(b) });
-              }
-            }}
-          >
-            <option value="auto">{t("Fortlaufend", "Continuous")}</option>
-            <option value="fit">{t("Alle Einträge", "All records")}</option>
-            <option value="custom">{t("Von – bis", "From – to")}</option>
-          </Select>
-        </label>
-        {rangeMode === "custom" && (
-          <span className="timeline-range-fields">
-            <DatePart
-              aria-label={t("Timeline: von", "Timeline: from")}
-              title={t("Von", "From")}
-              type="date"
-              min="0001-01-01"
-              max={rangeTo || "9999-12-31"}
-              value={rangeFrom}
-              disabled={busy}
-              onChange={(event) => {
-                const from = event.target.value;
-                if (keyDay(from) !== null) chooseRange({ from, to: rangeTo && rangeTo >= from ? rangeTo : from });
-              }}
-            />
-            <span aria-hidden="true">–</span>
-            <DatePart
-              aria-label={t("Timeline: bis", "Timeline: to")}
-              title={t("Bis", "To")}
-              type="date"
-              min={rangeFrom || "0001-01-01"}
-              max="9999-12-31"
-              value={rangeTo}
-              disabled={busy}
-              onChange={(event) => {
-                const to = event.target.value;
-                if (keyDay(to) !== null) chooseRange({ from: rangeFrom && rangeFrom <= to ? rangeFrom : to, to });
-              }}
-            />
-          </span>
-        )}
-        <TimelineZoom frame={frame} t={t} />
+        <TimelineNavigation frame={frame} t={t} />
         {canEdit && !cyclic.size && links.some((l) => l.shift > 0) && (
           <button className="button compact" disabled={busy} onClick={() => runAction(command({ action: "timeline.cascade" }))}>
             {t("Alle Konflikte nachziehen", "Resolve all conflicts")}
           </button>
         )}
-        {start && !invalidEnd && (
-          <button
-            className={`icon-button${helpOpen ? " active" : ""}`}
-            aria-label={t("Hilfe zur Timeline", "Timeline help")}
-            title={helpText}
-            aria-expanded={helpOpen}
-            aria-controls={`${view.id}-timeline-help`}
-            onClick={() => setHelpOpen((open) => !open)}
-          >
-            <Info size={17} />
-          </button>
-        )}
-        <button
-          ref={settingsButton}
-          className={`icon-button${settingsOpen ? " active" : ""}`}
-          aria-label={t("Timeline-Einstellungen", "Timeline settings")}
-          title={t("Timeline-Einstellungen", "Timeline settings")}
-          aria-expanded={settingsOpen}
-          aria-controls={`${view.id}-timeline-settings`}
-          onClick={() => setSettingsOpen((open) => !open)}
+        <ChipPopover
+          iconOnly
+          icon={<SlidersHorizontal size={17} />}
+          label={t("Timeline-Einstellungen", "Timeline settings")}
+          panelLabel={t("Timeline-Einstellungen", "Timeline settings")}
+          panelClassName="timeline-settings-popover"
+          id={`${view.id}-timeline-settings`}
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
         >
-          <SlidersHorizontal size={17} />
-        </button>
-        {settingsOpen && (
+          {() => (
           <div
-            id={`${view.id}-timeline-settings`}
-            className="timeline-settings basis-full display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] [align-items:start] gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] p-fixed-12 [background:var(--surface)]"
+            className="timeline-settings display-grid [align-items:start] gap-fixed-10 p-fixed-4"
             role="group"
             aria-label={t("Timeline-Einstellungen", "Timeline settings")}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              event.stopPropagation();
-              setSettingsOpen(false);
-              settingsButton.current?.focus();
-            }}
           >
+            <label title={t("Zeitraum", "Period")}>
+              {t("Zeitraum", "Period")}
+              <Select
+                aria-label={t("Timeline: Zeitraum", "Timeline: period")}
+                value={rangeMode}
+                disabled={busy}
+                onChange={(event) => {
+                  const mode = event.target.value;
+                  if (mode === "auto") chooseRange(undefined);
+                  else if (mode === "fit") chooseRange("fit");
+                  else {
+                    // From what is visible now.
+                    const a = Math.floor(frame.leftDay()),
+                      b = Math.max(a, Math.floor(a + frame.lane.width / frame.dayWidth) - 1);
+                    chooseRange({ from: dayKey(a), to: dayKey(b) });
+                  }
+                }}
+              >
+                <option value="auto">{t("Fortlaufend", "Continuous")}</option>
+                <option value="fit">{t("Alle Einträge", "All records")}</option>
+                <option value="custom">{t("Von – bis", "From – to")}</option>
+              </Select>
+            </label>
+            {rangeMode === "custom" && (
+              <span className="timeline-range-fields">
+                <DatePart
+                  aria-label={t("Timeline: von", "Timeline: from")}
+                  title={t("Von", "From")}
+                  type="date"
+                  min="0001-01-01"
+                  max={rangeTo || "9999-12-31"}
+                  value={rangeFrom}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const from = event.target.value;
+                    if (keyDay(from) !== null) chooseRange({ from, to: rangeTo && rangeTo >= from ? rangeTo : from });
+                  }}
+                />
+                <span aria-hidden="true">–</span>
+                <DatePart
+                  aria-label={t("Timeline: bis", "Timeline: to")}
+                  title={t("Bis", "To")}
+                  type="date"
+                  min={rangeFrom || "0001-01-01"}
+                  max="9999-12-31"
+                  value={rangeTo}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const to = event.target.value;
+                    if (keyDay(to) !== null) chooseRange({ from: rangeFrom && rangeFrom <= to ? rangeFrom : to, to });
+                  }}
+                />
+              </span>
+            )}
+            <TimelineZoom frame={frame} t={t} />
+            {start && !invalidEnd && (
+              <>
+                <button
+                  type="button"
+                  className="button compact"
+                  aria-label={t("Hilfe zur Timeline", "Timeline help")}
+                  title={helpText}
+                  aria-expanded={helpOpen}
+                  aria-controls={`${view.id}-timeline-help`}
+                  onClick={() => setHelpOpen((open) => !open)}
+                >
+                  <Info size={15} /> {t("Hilfe", "Help")}
+                </button>
+                {helpOpen && (
+                  <p className="muted timeline-help" id={`${view.id}-timeline-help`}>
+                    {helpText}
+                  </p>
+                )}
+              </>
+            )}
             <ZoomSlider frame={frame} t={t} />
             <GoToDate frame={frame} t={t} />
             <label className="checkbox-label">
@@ -1749,7 +1753,8 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
               </>
             )}
           </div>
-        )}
+          )}
+        </ChipPopover>
       </div>
       {!start || invalidEnd ? (
         <p className="timeline-notice p-fixed-15 text-secondary-text [font-size:var(--text-md)]">
@@ -1757,11 +1762,6 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
         </p>
       ) : (
         <>
-          {helpOpen && (
-            <p className="muted timeline-help" id={`${view.id}-timeline-help`}>
-              {helpText}
-            </p>
-          )}
           {dragConflicts.length > 0 && (
             <p className="timeline-drag-warning flex items-center gap-fixed-6 m-[theme(--spacing-fixed-6)_0] text-timeline-dependency-conflict [font-size:var(--text-md)]" role="status">
               <Warning size={15} weight="fill" />{" "}

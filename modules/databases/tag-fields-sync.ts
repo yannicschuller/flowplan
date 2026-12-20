@@ -173,7 +173,7 @@ function rewriteViews(views: View[], fields: Field[], map: (name: string) => str
       }),
       ...(!!v.filterGroup && { filterGroup: group(v.filterGroup) }),
       ...(grouped && !!v.groupSettings &&
-          { groupSettings: { ...v.groupSettings, collapsed: keys(v.groupSettings.collapsed)!, ...(!!v.groupSettings.order && { order: keys(v.groupSettings.order) }) } }),
+          { groupSettings: { ...v.groupSettings, collapsed: keys(v.groupSettings.collapsed)!, ...(!!v.groupSettings.order && { order: keys(v.groupSettings.order) }), ...(!!v.groupSettings.hidden && { hidden: keys(v.groupSettings.hidden) }) } }),
       ...(grouped && !!v.wip && { wip: record(v.wip) }),
       ...(grouped && !!v.groupRowOrder && { groupRowOrder: record(v.groupRowOrder) }),
     };
@@ -240,6 +240,7 @@ export type TaggedRecord = {
   databaseTitle: string;
   spaceId: string;
   updatedAt: string;
+  createdBy: string | null;
   // Tag ids, in the order of the workspace's tags.
   tags: string[];
 };
@@ -287,6 +288,7 @@ export async function taggedRecords(user: Identity, workspaceId: string): Promis
         databaseTitle: db.page.title,
         spaceId: db.page.space_id,
         updatedAt: row.updated_at,
+        createdBy: row.created_by,
         tags: tags.filter((t) => ids.has(t.id)).map((t) => t.id),
       });
     }

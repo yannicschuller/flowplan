@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openViewSettings } from "./database-controls";
 
 // #1021 (a timeline with one date and no checkbox, as the reporter had it):
 // - every select of the timeline settings opens one list, the styled one –
@@ -61,9 +62,9 @@ test("timeline settings: each select opens one list; milestones are set up there
   });
   const selects = settings.locator(".fp-select:not(.disabled)");
   const count = await selects.count();
-  // Milestones, group by, colour by (hierarchy and dependencies need a
-  // self-relation and stay disabled).
-  expect(count).toBe(3);
+  // Period, milestones, group by, colour by (hierarchy and dependencies need
+  // a self-relation and stay disabled).
+  expect(count).toBe(4);
   for (let i = 0; i < count; i++) {
     const select = selects.nth(i);
     const name = await select.locator("select").getAttribute("aria-label");
@@ -126,9 +127,7 @@ test("the period dialog adds the missing end date and saves a period", async ({ 
 
   // The properties are reached from the timeline too: "Spalten" opens one
   // in its dialog, which deletes it.
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).first().click();
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await settings.getByRole("tab", { name: "Spalten", exact: true }).click();
+  const settings = await openViewSettings(page, "properties");
   await settings.getByRole("button", { name: "Tags bearbeiten", exact: true }).click();
   const property = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   await expect(property.getByRole("button", { name: "Löschen", exact: true })).toBeVisible();

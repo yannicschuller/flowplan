@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { parsePageLocation, notificationUrl } from "@/modules/ui/page-location";
 import { Tag as TagIcon, type Icon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Gift, Question, Info as InfoIcon } from "@phosphor-icons/react";
@@ -15,6 +16,7 @@ import { openWhatsNew } from "@/modules/instance/update-notes-client";
 import { CATALOG_LOCALE, GettingStarted } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { FavoritesSection } from "./favorites-section";
+import type { SidebarSectionSort } from "@/modules/shared/sidebar-layout";
 import type { AddPage } from "../new-page/use-add-page";
 import type { AddressNavigation } from "../navigation/use-address-navigation";
 import type { ShellCommands } from "../use-shell-commands";
@@ -53,6 +55,9 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const { foldGroup, groupFolded } = treeFolds;
   const { setPageMenu } = treeUi;
   const { favorites, recordView, todayFavorites } = view;
+  // The trash opens as a popover above the footer (modules/documents/ui/trash-popover.tsx);
+  // on phones, where "Mehr" is a sheet, as its page.
+  const [trashOpen, setTrashOpen] = useState(false);
   // The workspace footer keeps Settings in reach and reveals other tools on demand.
   const sidebarTools: SidebarTool[] = [
     { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: openTemplates },
@@ -64,7 +69,7 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
     ...(placeShown("graph") || screen === "graph"
       ? [{ id: "graph", label: t("Graph", "Graph"), title: t("Graph der Verlinkungen", "Graph of links"), icon: Graph, selected: screen === "graph", onSelect: () => go("graph") }]
       : []),
-    { id: "trash", label: t("Papierkorb", "Trash"), icon: Trash, selected: screen === "trash", onSelect: () => go("trash") },
+    { id: "trash", label: t("Papierkorb", "Trash"), icon: Trash, selected: screen === "trash", onSelect: () => (phone ? go("trash") : setTrashOpen(true)) },
     { id: "settings", label: t("Einstellungen", "Settings"), icon: GearSix, selected: screen === "settings", onSelect: () => go("settings") },
     {
       // The help menu (#846, modules/app-shell/ui/help-menu.tsx): keyboard shortcuts,
@@ -88,8 +93,11 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
     },
   ];
   const visibleTools = toolRowOf(sidebarTools, hiddenTools);
-  const settingsTools = visibleTools.filter((tool) => tool.id === "settings");
-  const extraTools = visibleTools.filter((tool) => tool.id !== "settings");
+  // Settings and Help ("?") stay in the footer; the places open from the
+  // grid beside them.
+  const pinned = (tool: SidebarTool) => tool.id === "settings" || tool.id === "shortcuts";
+  const settingsTools = visibleTools.filter(pinned);
+  const extraTools = visibleTools.filter((tool) => !pinned(tool));
   // Each person's choice of symbols (#589, modules/shared/sidebar-tools-pref.ts): the
   // row leaves the hidden ones out; the phone's "Mehr" sheet too, but keeps
   // Settings; the quick search still has them all.
@@ -198,10 +206,11 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   // Pages tab or the stacked list, or the Favoriten tab's content (#1082,
   // never folded there).
   const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;
-  const favoritesSection = (inTab: boolean, limit?: number) => (
+  const favoritesSection = (inTab: boolean, limit?: number, sort?: SidebarSectionSort) => (
     <FavoritesSection
       inTab={inTab}
       limit={limit}
+      sort={sort}
       groupFolded={groupFolded}
       t={t}
       foldGroup={foldGroup}
@@ -235,6 +244,6 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const sidebarMore = (
     <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} after={(close) => <FeedbackSheetPart entries={feedback()} onChosen={close} />} />
   );
-  return { settingsTools, extraTools, hideSidebarTool, customizeSidebarTools, signOut, accountItems, openNotification, openAddedWorkspace, unreadNotifications, gettingStarted, hasFavorites, favoritesSection, chipNav, mainNavShown, sidebarMore };
+  return { trashOpen, setTrashOpen, settingsTools, extraTools, hideSidebarTool, customizeSidebarTools, signOut, accountItems, openNotification, openAddedWorkspace, unreadNotifications, gettingStarted, hasFavorites, favoritesSection, chipNav, mainNavShown, sidebarMore };
 }
 export type SidebarModel = ReturnType<typeof useSidebarModel>;

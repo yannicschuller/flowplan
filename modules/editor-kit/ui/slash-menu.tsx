@@ -25,14 +25,14 @@ type T = (de: string, en: string) => string;
 export const slashGroupLabels = (t: T) => ({
   recent: t("Zuletzt verwendet", "Recently used"),
   ai: t("KI", "AI"),
-  text: t("Text", "Text"),
-  lists: t("Listen", "Lists"),
-  blocks: t("Blöcke", "Blocks"),
+  basic: t("Basisblöcke", "Basic blocks"),
   media: t("Medien", "Media"),
-  math: t("Mathematik", "Math"),
-  database: t("Datenbank & Einbettungen", "Database & embeds"),
+  database: t("Datenbank", "Database"),
+  advanced: t("Erweiterte Blöcke", "Advanced blocks"),
+  layout: t("Layout", "Layout"),
+  inline: t("Im Text", "Inline"),
   extensions: t("Erweiterungen", "Extensions"),
-  advanced: t("Weitere", "More"),
+  filtered: t("Gefilterte Ergebnisse", "Filtered results"),
 }) satisfies Record<SlashGroup, string>;
 
 // The block menu next to the caret: sections of blocks that follow typing
@@ -208,8 +208,8 @@ export function SlashMenu({
     // What the menu takes in full: its frame plus the whole list.
     const full = el.offsetHeight - (list?.clientHeight ?? 0) + (list?.scrollHeight ?? 0);
     const anchor = measureAnchor?.() ?? givenAnchor;
-    const left = Math.max(8, Math.min(anchor.left, layout.viewport.width - 328));
-    const next = placeAtCaret(anchor, full, popoverArea(el));
+    const left = Math.max(8, Math.min(anchor.left, layout.viewport.width - 332));
+    const next = placeAtCaret(anchor, full, popoverArea(el), { max: 392 });
     const scroll = scrollSnapshot(scrollAnchor);
     if (!place || place.left !== left || place.top !== next.top || place.maxHeight !== next.maxHeight || place.below !== next.below || !sameSnapshot(place.scroll, scroll))
       setPlace({ ...next, left, scroll });
@@ -228,20 +228,20 @@ export function SlashMenu({
     // (The opening animation moves it a few pixels itself.)
     if (Math.abs(shift) > 12) el.style.top = `${place.top - shift}px`;
   }, [place]);
-  const left = place?.left ?? Math.max(8, Math.min(givenAnchor.left, viewport.width - 328));
+  const left = place?.left ?? Math.max(8, Math.min(givenAnchor.left, viewport.width - 332));
   const style: React.CSSProperties = {
     left,
     maxWidth: `calc(100% - ${left + 8}px)`,
     top: place?.top ?? givenAnchor.bottom + 6,
     // Measured and placed before the first paint (the layout effects
     // above); not hidden meanwhile – its search field takes the focus.
-    maxHeight: place?.maxHeight ?? 360,
+    maxHeight: place?.maxHeight ?? 392,
   };
   const label = t("Block hinzufügen", "Add block");
   return createPortal(
     <div
       ref={box}
-      className="slash-menu position-fixed z-400 flex w-80 max-h-90 flex-col touch-pan-y overflow-hidden rounded-[0.75rem] bg-background shadow-menu-pop origin-top-left animate-menu-in"
+      className="slash-menu position-fixed z-400 flex w-81 max-h-98 flex-col touch-pan-y overflow-hidden rounded-[0.75rem] bg-background shadow-menu-pop origin-top-left animate-menu-in"
       style={style}
       // A swipe on it near the left edge is not the sidebar's swipe.
       data-no-edge-swipe=""
@@ -286,7 +286,7 @@ export function SlashMenu({
       <div
         ref={listbox}
         id={`${id}-list`}
-        className="slash-menu-list block min-h-0 gap-px overflow-y-auto overscroll-contain px-1.5 pt-1 pb-1.5"
+        className="slash-menu-list block min-h-0 flex-1 gap-px overflow-y-auto overscroll-contain px-1.5 pt-1 pb-1.5"
         role="listbox"
         aria-label={layout.parent ? layout.parent.name : label}
       >
@@ -296,7 +296,7 @@ export function SlashMenu({
             return (
               <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="[&+&]:mt-0.5 [&+&]:border-t [&+&]:border-t-border [&+&]:pt-0.5">
                 {!parent && (
-                  <div id={headingId} className="slash-menu-heading flex items-center gap-1.25 px-2 pt-2 pb-1 text-xs font-semibold tracking-label text-muted-foreground uppercase" role="presentation">
+                  <div id={headingId} className="slash-menu-heading flex items-center gap-1.25 px-2 pt-2 pb-1 text-xs-plus font-medium text-muted-foreground" role="presentation">
                     {section.group === "recent" && <ClockCounterClockwise size={12} aria-hidden />}
                     {groupLabel[section.group]}
                   </div>
@@ -307,24 +307,32 @@ export function SlashMenu({
                     <button
                       key={`${section.group}:${item.id}`}
                       type="button"
-                      className="group display-grid w-full grid-cols-[2.125rem_1fr_auto] items-center gap-2.5 rounded-control px-2 py-1.5 text-left data-[active=true]:[background:var(--hover)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                      className="group display-grid min-h-8.25 w-full grid-cols-[1rem_1fr_auto] items-center gap-2.5 rounded-control px-2 py-1 text-left data-[active=true]:[background:var(--hover)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                       role="option"
                       id={`${id}-option-${current}`}
                       data-index={current}
                       data-active={current === active}
                       aria-selected={current === active}
                       aria-disabled={item.disabled || undefined}
+                      title={item.description}
                       onMouseMove={() => current !== active && onHover(current)}
                       onClick={() => onPick(current)}
                     >
-                      <span className="display-grid size-8.5 place-items-center rounded-[0.5rem] bg-surface text-secondary-text shadow-inset-border group-data-[active=true]:text-primary">
-                        <item.icon size={18} />
+                      <span className="display-grid place-items-center text-secondary-text group-data-[active=true]:text-foreground">
+                        <item.icon size={16} />
                       </span>
-                      <div className="min-w-0">
-                        <strong className="block text-md-plus font-[550]">{item.name}</strong>
-                        <small className="block overflow-hidden text-sm text-ellipsis whitespace-nowrap text-muted-foreground">{item.description}</small>
-                      </div>
-                      {item.children && <CaretRight size={14} className="text-muted-foreground" role="img" aria-label={t("öffnet weitere Arten", "opens more kinds")} />}
+                      <span className="min-w-0 truncate text-md font-normal">
+                        {item.name}
+                        {/* Filtered: the section it comes from, grey after its name. */}
+                        {section.group === "filtered" && item.group && <span className="text-sm text-muted-foreground"> · {groupLabel[item.group]}</span>}
+                        {/* The description stays for screen readers (and is the reason of a disabled entry). */}
+                        <small className={item.disabled ? "ml-2 text-sm text-muted-foreground" : "sr-only"}> {item.description}</small>
+                      </span>
+                      {item.children ? (
+                        <CaretRight size={14} className="text-muted-foreground" role="img" aria-label={t("öffnet weitere Arten", "opens more kinds")} />
+                      ) : (
+                        item.shortcut && <span className="text-sm text-muted-foreground" aria-hidden>{item.shortcut}</span>
+                      )}
                     </button>
                   );
                 })}
@@ -332,8 +340,16 @@ export function SlashMenu({
             );
           })
         ) : (
-          <p className="m-0 p-2.5 text-md text-muted-foreground">{t("Kein passender Block", "No matching block")}</p>
+          // Notion's: only the footer stays; screen readers still hear it.
+          <p className="sr-only" role="status">{t("Keine Ergebnisse", "No results")}</p>
         )}
+      </div>
+      {/* Notion-style footer: a way out that shows the key. */}
+      <div className="flex shrink-0 items-center justify-between border-t border-t-border px-3.5 py-1.5 text-sm text-muted-foreground">
+        <button type="button" className="rounded-control text-left hover:text-foreground focus-visible:text-foreground" onClick={onClose}>
+          {t("Menü schließen", "Close menu")}
+        </button>
+        <span aria-hidden>esc</span>
       </div>
     </div>,
     layout.host,

@@ -908,7 +908,7 @@
               "comment-preview-text",
               "comment-preview-replies",
               "segmented", "record-comment-kind", "record-comment-reply-note", "comment-mail-original", "comment-removed",
-              "related-pages-toggle", "related-pages-label", "related-pages-count", "page-properties-caret"
+              "related-pages-toggle", "related-pages-label", "related-pages-count", "page-properties-caret", "comment-send"
             ]
           }
         ],
@@ -928,7 +928,8 @@
               { "pattern": "^Button$", "allow": ["layout", "mt-*", "w-full"] },
               { "pattern": "^Modal$", "allow": ["layout"] },
               { "pattern": "^(Content|SubContent)$", "allow": ["layout", "dropdown"] },
-              { "pattern": "^(Item|CheckboxItem|RadioItem|SubTrigger)$", "allow": ["layout", "dropdown-item"] },
+              { "pattern": "^Trigger$", "allow": ["layout", "icon-button"] },
+              { "pattern": "^(Item|CheckboxItem|RadioItem|SubTrigger)$", "allow": ["layout", "dropdown-item", "danger"] },
               { "pattern": "^Separator$", "allow": ["dropdown-separator"] }
             ]
           }
@@ -1517,7 +1518,7 @@
       }
     },
     {
-      "files": ["modules/settings/ui/settings.tsx", "modules/settings/ui/nav.tsx"],
+      "files": ["modules/settings/ui/settings.tsx", "modules/settings/ui/nav.tsx", "modules/settings/ui/nav-dialog.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
@@ -1525,7 +1526,7 @@
             "allow": [
               "utility-content", "settings-shell", "settings-page", "admin-page", "settings-search", "button", "compact", "settings-refresh",
               "sv", "sv-main", "sv-mini", "sv-side", "sv-side-scroll", "sv-side-home", "sv-side-fold-all", "sv-side-group", "sv-side-list", "sv-side-text",
-              "sv-side-top", "sv-side-search"
+              "sv-side-top", "sv-side-search", "settings-dialog-body", "settings-dialog-pane", "settings-dialog-nav"
             ]
           }
         ],
@@ -2004,12 +2005,14 @@
       }
     },
     // The page browser (#browse) and the sidebar's section preview: new fork UI.
+    // The toolbar keeps the inbox badge's shared classes (notification-count, sidebar-inbox-count:
+    // app/globals.css and the inbox and phone text-size specs) and the hook sidebar-toolbar-end.
     // no-arbitrary-values allows text-[*rem]: the screen title's size, as the
     // other screens' titles (#study: text-[2rem]); the scale stops at text-lg.
     {
-      "files": ["modules/app-shell/ui/browse/**", "modules/app-shell/ui/sidebar/sidebar-section-preview.tsx"],
+      "files": ["modules/app-shell/ui/browse/**", "modules/app-shell/ui/sidebar/sidebar-section-preview.tsx", "modules/app-shell/ui/inbox-panel.tsx", "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx"],
       "rules": {
-        "shadcn/no-unknown-classes": ["error", { "allow": ["browse-screen"] }],
+        "shadcn/no-unknown-classes": ["error", { "allow": ["browse-screen", "icon-button", "sidebar-toolbar", "sidebar-toolbar-end", "sidebar-inbox", "sidebar-inbox-count", "notification-count", "sidebar-new-page", "sidebar-hide", "selected"] }],
         "shadcn/no-raw-colors": "error",
         "shadcn/no-arbitrary-values": ["error", { "allow": ["text-[*rem]"] }],
         "shadcn/require-static-classes": "error",

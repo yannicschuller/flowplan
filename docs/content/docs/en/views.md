@@ -4,7 +4,7 @@ keywords: view, kanban, board, group by, grouping, swimlanes, columns, calendar,
 
 # Views
 
-A database can have as many views as you like. Every view shows the same records with its own layout, filters, sorting and groups.
+A database has as many views as you like, with their own layout, filters, sorting and groups.
 
 {since=0.12.0} Records without a value sort last, even descending.
 
@@ -12,65 +12,65 @@ A database can have as many views as you like. Every view shows the same records
 
 ![The "Projects" database in the calendar view: the tabs Table, Board, Calendar, Timeline, Gallery at the top and November 2026](/screenshots/calendar.webp "A database in the calendar view, with the tabs of the other views.")
 
-New view: **+** next to the view tabs, then click one of the {{facts.views|word}} layouts. {since=0.15.1} **View and properties** controls which properties are visible and in which order.
+Click **+** beside the tabs, optionally name the view and choose a layout. {since=0.15.1} **View settings** opens **Layout**, **Property visibility**, **Filter**, **Sort** and **Group** on the right. **Esc** goes back. Phones use **View and properties**. **+ Filter** adds a condition below the tabs. Open **…** for imports and exports or the arrow beside **New** for templates.
 
-A **right-click** or a click on the shown view tab opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (the records are kept; the last view cannot be deleted). With the mouse, tabs can also be **reordered by dragging**, and a double-click renames them. On touch screens, swiping scrolls the tabs; a long press opens the menu with **Move left** and **Move right**.
+Click the active tab, right-click any tab or long-press for settings, links, sidebar shortcuts, duplication and deletion. Drag to reorder or double-click to rename. Deleting a view keeps its records. The last view cannot be deleted.
 
-**Default view:** the view that appears first when the database is opened – the board instead of the table, for example. Without it, the first view opens. A small star in the tab marks it; it can also be set in the view settings (handy on a phone).
+The starred **default view** opens first. Otherwise the first tab opens.
 
 ## Reordering records by dragging
 
-In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
+Drag **⋮⋮** in tables, lists, feeds, boards and galleries. With a mouse, drag cards anywhere on their surface.
 
-- **Mouse:** dragging starts only after the pointer has moved a few pixels – a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a lifted copy follows the pointer and a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
-- **Scrolling at the edges:** near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.
-- **Cancel:** <kbd>Esc</kbd> during the drag puts everything back; nothing is changed.
-- **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens **Move record**. On boards the card handle and the column handle drag right away.
-- **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. Screen readers announce every position. ++Alt ↑/↓++ still moves it by one place at once.
+- A click opens the record or, on its handle, **Move record**. A blue line marks the drop position. Dropping on a group header appends the record.
+- Edges scroll automatically. Press <kbd>Esc</kbd> to cancel.
+- **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A short tap opens **Move record**. On boards the card handle and the column handle drag right away.
+- **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. ++Alt ↑/↓++ still moves it by one place at once.
 - A record can also be dragged onto a **database in the sidebar** this way (see [Copy and move records](/databases#copy-and-move-records)).
 
 ## Table
 
 - Edit cells directly; open records as a page via their title.
-- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for [its menu](/properties-and-formulas#column-header-menu).
-- **Footer** {since=0.15.0}: **New row**, below it one slim line with the count and each column's calculation under it.
-- **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
+- Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Click it for [its menu](/properties-and-formulas#column-header-menu).
+- **Footer** {since=0.15.0}: **New row** adds a row to type in at once (**Open** opens the record, **+** at a row's left inserts below), then the count and each column's calculation; a click on it opens the choices. {since=0.15.1}
+- **Grouping:** **View settings → Group** → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
-- **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
-- When you scroll down, the header row with the column names stays at the top – on the full page, in a database inside a document, in an open record and in the split view. It scrolls sideways together with the rows and only leaves once the end of the table has passed. {since=0.9.7}
-- **Wrap cells** under **Configure view** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, and each row grows to its tallest cell – at most ten lines per cell, then "…". The setting belongs to the view and applies to everyone, also in linked databases and published tables. Switched off, every row stays on one line. {since=0.12.3}
-- **Alternate row shading** {since=0.15.1} under **Configure view** gives every other row a subtle background (per view, off at first).
+- **Pages** {since=0.15.0} under **More settings**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
+- When you scroll down, the header row with the column names stays at the top – also in documents, open records and the split view. It scrolls sideways with the rows. {since=0.9.7}
+- **Wrap cells** under **More settings** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, at most ten lines per cell, then "…". Applies to everyone, also in linked databases and published tables. {since=0.12.3}
+- **Alternate row shading** {since=0.15.1} under **More settings** gives every other row a subtle background (per view, off at first).
 
 ## Board
 
 The kanban view groups cards into columns, for example by status, select, person or relation.
 
 - Move cards by drag and drop – into another column this changes the grouping property; the target column opens a gap.
-- **New** at the foot of a column creates a record right in that group.
-- Reorder, hide or collapse columns; "No group" collects records without a value and only appears when there are such records – or while you drag a card, to clear its group there. {since=0.11.6}
-- **Add group** to the right of the columns creates your own status, such as "Waiting for customer", as a new option of the grouping select property and a column of its own.
-- Without a select property, **Add group** creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
-- **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups** and **Sort groups** follow below.
-- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest. **Tint columns** under **Configure view** (on by default) tints each column in its option's colour.
-- With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.
-- With a mouse, handle and open icon appear on hover or focus. On touch devices they stay: drag cards by their handle (swiping scrolls) and columns by the ⋮⋮ handle in their header; with the mouse, by their header. <kbd>Esc</kbd> cancels. {since=0.14.1}
+- **New** at the foot of a column, a bordered row in the column's colour, creates a record right in that group.
+- The header shows name and count; **…** opens **Edit groups**, **Hide count**, collapse, move, **Hide group** and the option's colours {since=0.15.1}. "No group" collects records without a value and only appears when there are such records – or while you drag a card, to clear its group. {since=0.11.6}
+- **Columns and swimlanes:** **View settings → Group** opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups**, **Sort groups** and **Color columns** follow below. {since=0.15.1}
+- **Groups** below: ▲▼ reorders, the eye hides a column (the records stay), **Hide all** hides all, **New group** (also after the last column) creates a new option and column. {since=0.15.1}
+- Without a select property, the board offers **Add group**: it creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
+- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest, then the number of comments. **Color columns** (on by default) tints each column and its cards in its option's colour.
+- With multi-select and relations, a card shows in several columns; moving it only replaces that assignment.
+- With a mouse, a pencil (rename in place) and **…** (the record's menu) appear on a card on hover or focus, and the handle at its bottom right. On touch devices the handle stays: drag cards by it (swiping scrolls) and columns by the ⋮⋮ handle in their header. <kbd>Esc</kbd> cancels. {since=0.15.1}
 
 ## Calendar
 
 Month, week and day view by a date field.
 
-- Week and day show an hourly grid with an all-day row and overlaps placed side by side.
+- Week and day: an hourly grid with an all-day row, overlaps side by side.
 - Move appointments in 15-minute steps, extend or shorten them at their edges.
 - Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices by their ⋮⋮ handle; the target day gets a dashed outline, <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
-- A click on an hour creates an appointment, **All day +** an all-day record.
-- Every view has its own time zone; without a setting the browser's applies. When it differs from your device's, it shows below the header; otherwise **Time zone** in the options opens the field. {since=0.11.0}
+- Every view has its own time zone (else the browser's); when it differs from your device's, it shows below the header, otherwise in the options. {since=0.11.0}
 - The **week start** (Monday or Sunday) can be set per view; without a setting it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.
-- Keyboard: ++Alt ↑/↓++ moves by 15 minutes, ++Alt ←/→++ by one day.
-- **On a phone** {since=0.11.0}: the top shows just **‹ Today ›** and the month; the icon beside it (**Calendar options**) opens view, week start, weekends, date, time zone and **Subscribe**. The month shows all seven days with the titles as short bars. Tap a day to see its records below – with the ⋮⋮ handle to move one to another day, the calendar icon for its date and **+ New** for a record on that day. The week shows three days at a time and swipes sideways.
+- In week and day, ++Alt ↑/↓++ moves by 15 minutes.
+- **Header:** the month at the left, **Subscribe** and **‹ Today ›** at the right. The **Calendar options** hold the view (month, week, day), date property, open as, weekends, icons, **Wrap titles**, week start, **Go to date**, time zone and **Plan a meeting**. {since=0.15.1}
+- New records: a month day's **+** (on hover or by keyboard), an hour or **All day +**. Records over several days are one bar per week; right-clicking opens their menu with **Edit date …**. {since=0.15.1}
+- **On a phone** {since=0.11.0}: the month shows all seven days with the titles as short bars. A tap on a day lists its records below – with the ⋮⋮ handle to move, the calendar icon for the date and **+ New**. The week shows three days at a time and swipes sideways.
 
 ### Subscribe to a calendar
 
-**Subscribe** in the calendar view creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows the records of this view with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. If you lose access to the database, the link returns nothing anymore.
+**Subscribe** in a calendar or timeline (also in the view's menu) creates your personal link for Apple Calendar, Google Calendar or Outlook. It shows the records of this view with its filters – only what you may see – and recurrences as series. The link is secret and shown only once; **Create new link** invalidates the old one, **End subscription** switches it off. If you lose access to the database, the link returns nothing anymore.
 
 ### Sync both ways (CalDAV)
 
@@ -80,9 +80,9 @@ In the same dialog, **Set up access** sets up sync with Apple Calendar, Thunderb
 - **Apple**: **Set up in Apple Calendar** downloads a configuration profile with the account – install it under Settings → **Profile Downloaded**. Several calendars at once: **Settings → Calendars & issues → Calendars on iPhone, iPad and Mac**. By hand: Add account → Other → CalDAV account, type “Manual”.
 - **Thunderbird and DAVx⁵**: they take the calendar address directly.
 - **Several devices**: each profile gets its own access, so a calendar set up on the Mac keeps working when you install the profile on the iPhone. **End access** or **Create new password** ends all accesses to this calendar, those of profiles included.
-- **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar. Workflow and automations apply as for any change.
+- **Permissions**: your own rights apply – whoever can only read the database cannot change anything from the calendar.
 
-Google Calendar has no CalDAV; use the calendar sync below.
+Google Calendar: see the calendar sync below.
 
 ### Contacts as an address book (CardDAV)
 
@@ -135,9 +135,11 @@ Cards with a preview image and every ticked property that has a value (as on the
 
 {since=0.14.0} New galleries start with **Cover, else first image**.
 
+{since=0.15.1} **Group** splits the gallery into sections; the **+ New** card ends it.
+
 ## List
 
-Compact rows with the title and up to three filled-in properties, good for long collections.
+Compact rows with the title and up to three filled-in properties, good for long collections. The pencil on hover renames. {since=0.15.1}
 
 Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}
 
@@ -158,9 +160,9 @@ Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#check
 **Configure chart** (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; **Results as CSV** exports the values you may read.
 
 - **Series** split every group by another property, side by side or stacked.
-- **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.
+- **More values** put up to four additional calculations next to the main value. Every value becomes a series of its own with a legend; series and more values cannot be combined.
 
-**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. Flow diagrams also exist as a block in documents, see [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
+**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV.
 
 ## Form
 
@@ -168,7 +170,7 @@ Collects records through a form, also from people without an account. See [Forms
 
 ## Linked databases
 
-In a document, `/db` shows a view of an existing database. The embed has its own views, filters and sorting; records and their changes still belong to the source. The source name in the header opens the full database.
+In a document, `/db` shows a view of an existing database. The embed has its own views, filters and sorting; records still belong to the source. The source name in the header opens the full database.
 
 **Compact** and **Full width**: see [Blocks](/blocks#linked-databases-compact-and-full-width). {since=0.13.0}
 

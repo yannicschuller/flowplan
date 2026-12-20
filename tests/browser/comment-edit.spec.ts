@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { openCommentsPanel } from "./page-top-bar";
 
 // Editing and deleting page and record comments (#450), as text comments:
 // pencil and bin on one's own comment, the edit in place with the
@@ -37,7 +38,7 @@ async function openComments(page: Page) {
   if (test.info().project.name === "mobile") {
     await page.getByRole("button", { name: /Seitenmenü|Weitere Aktionen|Mehr/ }).first().click();
     await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
-  } else await page.getByTitle("Kommentare", { exact: true }).click();
+  } else await openCommentsPanel(page);
   return page.locator(".comments-panel");
 }
 const doc = (text: string, attachments: { id: string }[] = []) => ({
@@ -73,8 +74,14 @@ test("a page comment: edit in place with its files, marked edited, then deleted 
   await expect(guest.getByRole("button", { name: "Kommentar bearbeiten" })).toHaveCount(0);
   await expect(guest.getByRole("button", { name: "Kommentar löschen" })).toHaveCount(0);
 
+  // In the panel a comment's tools are a pill at its corner: edit and delete in its ⋯ menu.
+  const commentTool = async (target: typeof comment, name: string) => {
+    await target.hover();
+    await target.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
   // Edit: the composer opens with the text and both files.
-  await comment.getByRole("button", { name: "Kommentar bearbeiten" }).click();
+  await commentTool(comment, "Kommentar bearbeiten");
   const field = comment.getByRole("textbox", { name: "Kommentartext bearbeiten" });
   await expect(field).toBeFocused({ timeout: LOAD });
   await expect(field).toHaveText("Erste Fassung");
@@ -103,7 +110,7 @@ test("a page comment: edit in place with its files, marked edited, then deleted 
   expect((await page.request.get(`/api/files/${keep.id}`)).ok()).toBe(true);
 
   // Cancelling an edit keeps the comment as it was.
-  await edited.getByRole("button", { name: "Kommentar bearbeiten" }).click();
+  await commentTool(edited, "Kommentar bearbeiten");
   await expect(edited.getByRole("textbox", { name: "Kommentartext bearbeiten" })).toBeFocused({ timeout: LOAD });
   await page.keyboard.type(" – verworfen");
   await edited.getByRole("button", { name: "Bearbeitung abbrechen" }).click();
@@ -111,13 +118,13 @@ test("a page comment: edit in place with its files, marked edited, then deleted 
   await expect(panel.getByText("verworfen")).toHaveCount(0);
 
   // Delete: asks first; closing the dialog keeps it.
-  await edited.getByRole("button", { name: "Kommentar löschen" }).click();
+  await commentTool(edited, "Kommentar löschen");
   const dialog = page.getByRole("dialog", { name: "Kommentar löschen" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(edited).toBeVisible();
-  await edited.getByRole("button", { name: "Kommentar löschen" }).click();
+  await commentTool(edited, "Kommentar löschen");
   await dialog.getByRole("button", { name: "Kommentar endgültig löschen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(panel.locator(".comment").filter({ hasText: "Erste Fassung" })).toHaveCount(0, { timeout: LOAD });

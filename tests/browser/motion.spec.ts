@@ -112,7 +112,7 @@ test("the text menu appears at its final place: it fades and scales, nothing tra
   await openWithText(page, doc.id);
   await watchOpenings(page, ".text-menu");
 
-  // Selecting a word: the menu above it, unfolding from its bottom centre.
+  // Selecting a word: the compact panel at it, unfolding from its corner.
   const at = await wordAt(page, "Wort");
   await page.mouse.dblclick(at.x, at.y);
   await expect(page.locator(".text-menu.selection")).toBeVisible();
@@ -120,12 +120,15 @@ test("the text menu appears at its final place: it fades and scales, nothing tra
   const [selection] = await openings(page);
   expect(selection.names).toEqual(["menu-in"]);
   expect(selection.properties.sort()).toEqual(["opacity", "scale"]);
-  expect(selection.duration).toBeGreaterThanOrEqual(100);
-  expect(selection.duration).toBeLessThanOrEqual(120);
-  // At the first frame it is where it ends: the same bottom centre, 98 %.
-  const centre = (b: Box) => b.x + b.width / 2;
-  expect(Math.abs(centre(selection.first) - centre(selection.last))).toBeLessThan(1.5);
-  expect(Math.abs(selection.first.y + selection.first.height - (selection.last.y + selection.last.height))).toBeLessThan(1.5);
+  expect(selection.duration).toBe(200);
+  // At the first frame it is where it ends, 98 %: the compact panel unfolds
+  // from the corner at the selection's end (its right edge; its top below
+  // the selection, its bottom above it).
+  const right = (b: Box) => b.x + b.width;
+  expect(Math.abs(right(selection.first) - right(selection.last))).toBeLessThan(1.5);
+  const below = (await page.locator(".text-menu.selection.below").count()) > 0;
+  const edge = (b: Box) => (below ? b.y : b.y + b.height);
+  expect(Math.abs(edge(selection.first) - edge(selection.last))).toBeLessThan(1.5);
   expect(selection.first.width).toBeGreaterThan(selection.last.width * 0.97);
 
   // Right click: the menu at the pointer, unfolding from its top left.
@@ -136,6 +139,7 @@ test("the text menu appears at its final place: it fades and scales, nothing tra
   await expect(page.locator(".text-menu.context")).toBeVisible();
   await expect.poll(async () => (await openings(page)).length).toBe(2);
   const context = (await openings(page))[1];
+  expect(context.duration).toBe(200);
   expect(context.properties.sort()).toEqual(["opacity", "scale"]);
   expect(Math.abs(context.first.x - context.last.x)).toBeLessThan(1);
   expect(Math.abs(context.first.y - context.last.y)).toBeLessThan(1);
@@ -212,7 +216,9 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
   await expect(menu).toBeHidden();
   // The side panel still opens (comments).
   if (info.project.name === "desktop") {
-    await page.getByRole("button", { name: "Kommentare", exact: true }).click();
+    // Without a comment "Kommentare" is only in the page menu.
+    await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+    await page.getByRole("menuitem", { name: "Kommentare", exact: true }).click();
     await expect(page.locator(".comments-panel")).toBeVisible();
     expect(await page.locator(".comments-panel").evaluate((el) => parseFloat(getComputedStyle(el).animationDuration))).toBeLessThanOrEqual(0.00001);
   }
@@ -254,12 +260,12 @@ test("the setting is under Darstellung and applies at once", async ({ page }) =>
   await reset(page);
   await page.goto("/#settings/appearance");
   await dismissWelcome(page);
-  const group = page.getByRole("radiogroup", { name: "Animationen" });
+  const group = page.getByRole("combobox", { name: "Animationen" });
   await expect(group).toBeVisible({ timeout: 30_000 });
-  await group.getByText("Aus", { exact: true }).click();
+  await group.selectOption("off");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).motion).toBe("off");
-  await group.getByText("Normal", { exact: true }).click();
+  await group.selectOption("normal");
   await expect(page.locator("html")).not.toHaveAttribute("data-motion", /./);
   await expect.poll(async () => (await (await page.request.get("/api/bootstrap")).json()).motion).toBe("normal");
 });

@@ -20,11 +20,14 @@ import {
 // The options of a code block (#93, #94): line numbers with their start,
 // highlighted lines and the collapsed height. A small dialog below the
 // "…" button of the block's toolbar; Escape or a click elsewhere closes it.
+// Copy code and line wrap are here too, as in the hover bar.
 export function CodeBlockMenu({
   attrs,
   numbered,
   collapsed,
   collapsible,
+  wrap,
+  onCopy,
   onChange,
 }: {
   attrs: Partial<CodeBlockOptions>;
@@ -32,7 +35,10 @@ export function CodeBlockMenu({
   numbered: boolean;
   collapsed: boolean;
   collapsible: boolean;
-  onChange: (attrs: Partial<CodeBlockOptions>) => void;
+  // Line wrap of the code, null while only the preview shows.
+  wrap: boolean | null;
+  onCopy: () => void;
+  onChange: (attrs: Partial<CodeBlockOptions> & { wrap?: boolean }) => void;
 }) {
   const t = useT();
   const id = useId();
@@ -152,6 +158,23 @@ export function CodeBlockMenu({
               }
             }}
           >
+            <button
+              type="button"
+              className="code-option-action"
+              onClick={() => {
+                onCopy();
+                close();
+              }}
+            >
+              {t("Code kopieren", "Copy code")}
+            </button>
+            {wrap !== null && (
+              <label className="code-option-check flex flex-row items-center gap-fixed-8 m-[0] [font-weight:400]">
+                <input type="checkbox" checked={wrap} onChange={(e) => onChange({ wrap: e.target.checked })} />
+                {t("Zeilenumbruch", "Line wrap")}
+              </label>
+            )}
+            <hr />
             <label className="code-option-check flex flex-row items-center gap-fixed-8 m-[0] [font-weight:400]">
               <input type="checkbox" checked={numbered} onChange={(e) => onChange({ lineNumbers: e.target.checked })} />
               {t("Zeilennummern", "Line numbers")}

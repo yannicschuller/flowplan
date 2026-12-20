@@ -97,9 +97,10 @@ Regeln:
   Menüeinträge sind mindestens 32 px hoch und auf Touchscreens mindestens
   44 px hoch. Eingaben bleiben 16 px, damit iOS beim Fokussieren nicht zoomt.
 - Beschriftungen der Web-Seitenleiste verwenden `--text-sidebar` (14 px) auf
-  Desktop und Mobilgeräten: Arbeitsbereich, Navigation, Suche, Seitenbaum,
-  Chat und Abschnittstitel. Sekundäre Hinweise können 12 px bleiben;
-  Menüeinträge und Eingaben behalten ihre 16 px-Rolle.
+  Desktop und Mobilgeräten: Arbeitsbereich, Navigation, Suche, Seitenbaum
+  und Chat. Abschnittsüberschriften sind mit Maus 12 px (Gewicht 500,
+  gedämpft), auf Touchscreens 14 px. Sekundäre Hinweise können 12 px
+  bleiben; Menüeinträge und Eingaben behalten ihre 16 px-Rolle.
 - Tabellen, Formulare und kompakte Metadaten dürfen 12 px verwenden.
   Vergleichbare Zahlen und wichtige Informationen bleiben mindestens
   14 px. Feste Größen verwenden benannte Rollen statt beliebiger Werte.
@@ -127,8 +128,8 @@ Bildschirmen.
 
 ## Seitenleiste
 
-In der oberen Werkzeugleiste steht der Seitenfilter links. Rechts folgen
-Posteingang, neue Seite und Schließen. Die Suche darunter behält am
+In der oberen Werkzeugleiste steht „Navigation schließen“ links. Rechts
+folgen Posteingang und neue Seite. Die Suche darunter behält am
 Desktop ihr Tastenkürzel und 12 px Seitenabstand. Die Navigation zeigt
 ihre Ziele immer als beschriftete, volle Zeilen. Zwischen den Zielen
 und innerhalb der Werkzeuggruppen liegen jeweils 2 px. Auf Touchscreens
@@ -136,9 +137,9 @@ sind die Schaltflächen mindestens 44 px groß. In schmalen Tabletleisten
 bleibt der Posteingang über die Navigationszeile erreichbar.
 
 Der Seitenbaum scrollt unabhängig von der Navigation. Unten bleiben
-in einer 44 px hohen Zeile der Arbeitsbereichswechsel, die Einstellungen
-und weitere Werkzeuge erreichbar. Zwischen Einstellungen und „Mehr“ liegen
-8 px. „Mehr“ öffnet darüber rechtsbündig eine Liste mit Symbol und Namen
+in einer 44 px hohen Zeile der Arbeitsbereichswechsel, die Einstellungen,
+„Hilfe & Feedback“ („?“) und weitere Werkzeuge erreichbar. „Mehr“ (Raster-Symbol)
+öffnet darüber rechtsbündig eine Liste mit Symbol und Namen
 je Werkzeug, ohne den Seitenbaum zu verschieben. Auf dem Telefon öffnet
 sich die Liste als Bottom Sheet. Das Arbeitsbereichsmenü zeigt das Konto, die Mitgliederzahl
 und den Instanznamen.
@@ -151,12 +152,152 @@ beim Hover gegen den Griff aus, ohne den Inhalt einzurücken oder zu bewegen.
 Verschachtelte Ebenen rücken je Stufe etwa 18 px ein. Die Zeile erhält bei
 Hover eine Fläche mit 5 % `--text`-Mischung in `--sidebar`, als aktives Ziel
 8 % plus Schriftgewicht 600. Der Tastaturfokus liegt innerhalb der Zeile.
+Das `+` hinter den Tabs der Seitenleiste zeigt sich mit der Maus nur, solange die Tabzeile Zeiger oder Fokus hat (auf
+Touchscreens immer, auch auf einem Laptop mit Maus und Touchscreen). Seine Liste hat erst ab sechs Einträgen ein Suchfeld.
+Das Menü eines Tabs: Umbenennen, Symbol ändern, Tab löschen; „Tab
+zurücksetzen“ (nur Start, Meetings, Chat, nach Rückfrage; hat ein anderes
+Gerät den Tab seitdem geändert, auch nur eine Sortierung, setzt es nichts
+zurück und fragt erneut); „Tabnamen
+ausblenden“ (nur Symbole, im Layout gespeichert), „Alles untereinander
+anzeigen“, „Seitenleiste anpassen“; Nach links/rechts. Überschriften von
+Favoriten und Zuletzt geöffnet zeigen bei Hover oder Fokus einen Pfeil
+(im Seitenbrowser öffnen) und `…`; ein Bereich hat diesen Eintrag in
+seinem `…`-Menü. Das Abschnittsmenü der Favoriten beginnt mit „Sortieren“
+(Manuell, Zuletzt bearbeitet), die gewählte Option trägt rechts ein
+Häkchen. Im Modus „Seitenleiste anpassen“ stehen die Zeilen mit der Maus
+31 px auseinander.
 Die Aktionen `+` und `…` einer Seitenzeile verwenden auf dem Desktop
 `--sidebar-action-size` (20 px), `--action-gap` (2 px; also
 `--sidebar-action-gap`) und `--sidebar-action-inset` (8 px). Ihre 20-px-Symbole sitzen mit 5 px
 vertikalem Innenabstand in der 30-px-Zeile; jede Aktion erhält ihren eigenen
 Hoverzustand, ohne die Zeilenfläche zu färben. Auf groben Zeigegeräten bleiben
 die Trefferflächen mindestens 44 px hoch.
+
+Die Tabs oben in der Seitenleiste sind einzelne Knöpfe, so breit wie ihr
+Name (8 px Innenabstand seitlich; 28 px hoch, bis 767 px Breite 34 px), ohne
+gemeinsamen Rahmen; inaktive Tabs dürfen schrumpfen, im Modus „nur Symbole“
+ohne Namen. Der aktive Tab erhält die `--hover`-Fläche und `--text`. Zwischen
+Verknüpfungen und Abschnitten liegt in Ruhe nur ein 12-px-Abstand, keine Linie.
+
+Das Zeilenmenü (Rechtsklick) verschiebt, entfernt und begrenzt Zeilen auch
+außerhalb des Modus „Seitenleiste anpassen“ (Zeilenmenü oder Link am
+Listenende). In diesem Modus wird jeder bearbeitbare Abschnitt eine kompakte
+Zeile mit Symbol und Namen; Griff, Einstellungen und × zeigt die aktive Zeile.
+„+ Verknüpfung hinzufügen“, „+ Abschnitt hinzufügen“ und eine 1-px-Linie
+erscheinen nur hier. „Fertig“ (Hauptknopf unten) beendet den Modus, ebenso
+Escape, wenn kein Menü oder Dialog es abfängt. Der Fokus geht beim Betreten
+auf „Fertig“; beim Verlassen kehrt er auf „Seitenleiste anpassen“ zurück,
+wenn er verloren war.
+
+## Datenbankansichten
+
+Wer die Ansichten bearbeiten darf: Ein Klick auf den gezeigten Ansichts-Tab
+öffnet dasselbe Menü wie ein Rechtsklick, unter dem Tab verankert; ein
+Doppelklick schließt es und benennt im Tab um. Ein kleiner Pfeil im
+gezeigten Tab erscheint beim Hover oder Tastaturfokus; sein Platz bleibt
+immer frei, damit der Tab überall gleich breit ist. Das „+“ neben den Tabs
+öffnet ein verankertes Popover (360 px): oben ein optionales Namensfeld,
+darunter ein Raster mit 4 Spalten, dessen Eintrag die Ansicht sofort anlegt
+(ohne Namen heißt sie wie der Typ). Mit der Tastatur geöffnet steht der Fokus
+im Namensfeld; ↓ führt ins Raster, ↑ auf dem ersten Typ zurück ins Feld. Am Telefon öffnet das Menü als Sheet und
+das Umbenennen als Dialog; nur die Tabellenansicht einer geöffneten
+Datenbank (Karten oder Tabelle) legt Ansichten über den Dialog mit Name und
+Typ an.
+
+- **Tabellenkopf:** Am Ende stehen „+“ (Eigenschaft hinzufügen) und „…“
+  (sichtbare Eigenschaften). „…“ öffnet den Eigenschaften-Chip der
+  Werkzeugleiste und erscheint nur, wo diese Leiste da ist (nicht eingebettet,
+  nicht in der Telefon-Tabelle), für Bearbeitende und nicht auf Touchscreens
+  (dort wäre er schmaler als ein Finger; der Chip bleibt).
+- **Menü eines Eintrags** (Rechtsklick): bei einem Eintrag, den man ändern
+  darf, auch „Symbol hinzufügen/ändern“; auf einer Tabellenzeile zusätzlich
+  „Eigenschaft bearbeiten“ als Untermenü der bearbeitbaren sichtbaren
+  Spalten, das die Zelle in der Zeile öffnet. Tastenkürzel stehen rechts im
+  Eintrag (`<kbd>`, nicht Teil des Namens, dafür `aria-keyshortcuts`).
+- **Tasten einer Tabellenzeile:** Auf der fokussierten Zeile oder ihrem
+  Titel dupliziert ⌘D / Strg+D, Entf oder Rücktaste legt sie in den Papierkorb,
+  beides mit Rückgängig (eine Kopie, die seitdem jemand geändert hat, auch nur ihren Text, bleibt,
+  und eine Meldung sagt es); gehört sie zur Auswahl, gilt es für alle
+  ausgewählten, auch die eines „Alle auswählen“, die nicht geladen sind, und
+  mit dem Stand beim Auswählen (wie die Leiste der Auswahl).
+  In Zellen und Eingabefeldern bleiben die Tasten unberührt.
+- **„Neu“** in der Werkzeugleiste ist am Desktop ein geteilter Knopf: links
+  ein Eintrag (mit Standardvorlage), der Pfeil rechts bietet die Vorlagen,
+  „Leerer Eintrag“ und „Datensatzvorlagen …“.
+- **Auswahl- und Mehrfachauswahl-Zellen:** Die Suche heißt „Option wählen
+  oder anlegen“, die Liste ist mindestens 240 px breit; „Anlegen“ steht unter
+  den passenden Optionen.
+
+- **Heute:** `--today` (#d1453b) füllt im Kalender den Kreis um die
+  Tageszahl (weiße Ziffern) und färbt die Heute-Linie der Timeline. Als
+  Schrift (Woche/Tag) gilt `--today-ink`, im dunklen Thema heller.
+- **Kalenderkopf:** links der Monat, rechts „Abonnieren“ (randloser Knopf),
+  ‹ Heute › und ein Optionenknopf. Ansicht, Datumseigenschaft, Öffnen als,
+  Wochenenden, Symbole, Titelumbruch, Wochenbeginn, Datum und Zeitzone
+  stehen im Popover. Auf dem Telefon steht „Abonnieren“ ebenfalls dort.
+- **Monatstag:** Zahl rechts, links ein „+“ (24 px), sichtbar bei Hover
+  oder Tastaturfokus, auf Touchscreens immer. Wochenenden haben
+  `--surface`, Tage anderer Monate `--bg`.
+- **Einträge im Monat:** weiße Karten (28 px, 6 px Radius, 1-px-Ring aus
+  `--border`), Titel 14 px/600. Ein mehrtägiger Eintrag ist je Wochenzeile
+  ein Balken auf fester Spur; der Titel steht nur am Anfang. Der
+  Bearbeiten-Knopf erscheint nur bei feinem Zeiger auf Hover.
+- **Board:** Spalten 276 px breit, 12 px Abstand; nach der letzten Spalte
+  ein randloses „Neue Gruppe“. Das „…“ einer Gruppe bündelt Gruppen
+  bearbeiten, Anzahl ausblenden, Einklappen, Verschieben, Ausblenden und
+  die Optionsfarben.
+- **Galerie:** gruppiert in Abschnitte mit Kopfzeile (Chip, Anzahl; „…“ und
+  „+“ bei Hover). Karten ohne Bild zeigen eine 96 px hohe ruhige Fläche.
+  Eine gestrichelte „+ Neu“-Karte schließt jede Galerie oder jeden Abschnitt ab.
+- **Liste:** Zeilen 34 px, Titel 14 px/600, Hover `--hover`. Der Stift zum
+  Umbenennen erscheint bei Hover oder Fokus; auf Touchscreens fehlt er.
+- **Ansichts-Tabs:** am Desktop so viele, wie in die Breite passen, der
+  Rest unter „Weitere“. Auf dem Telefon bleibt die scrollbare Leiste.
+- Rechte: „+“, Stift, „Neue Gruppe“ und „+ Neu“ nur für Bearbeitende.
+
+## Editor
+
+- **Kleine Fenster statt Dialoge:** Link, „@“ und Formeln öffnen am
+  Desktop ein Popover an der Auswahl bzw. am Cursor (ohne Platz darunter
+  darüber; passt es auf keine Seite, auf die mit mehr Platz, nur so hoch wie
+  dieser, die Liste scrollt). Ein Klick daneben oder Escape schließt es, der Fokus geht in den
+  Text zurück. Auf dem Telefon bleiben es Bottom Sheets, Formeln in schmalen
+  Fenstern ein Dialog.
+- **Link-Popover:** ein Feld „Link einfügen oder Seiten suchen“, darunter die
+  zuletzt bearbeiteten Seiten bzw. Treffer; Pfeiltasten und Enter wählen.
+  Nur http(s)-, mailto- und relative Adressen (Schema auch in Großbuchstaben,
+  gespeichert klein); sonst eine Meldung, das Popover bleibt offen. Sieht die
+  Eingabe wie eine Adresse aus („spec.md“), stehen die passenden Seiten
+  trotzdem in der Liste, eine Seite mit genau diesem Titel vor der Adresse.
+  Enter, das eine IME-Eingabe (Japanisch) abschließt, wählt nichts.
+- **„@“-Popover:** leer zeigt es heute und morgen, Personen und fünf Seiten;
+  „Neue Seite“ nur, wer im Bereich Seiten anlegen darf (nicht in
+  eingebetteten Editoren und im Journal). Rücktaste im leeren Feld schließt es.
+- **Datum im Text:** graue Inline-Schrift mit vorangestelltem „@“, ohne
+  Rahmen und Fläche.
+- **Codeblock:** graue Fläche ohne Rahmen. Sprache, Zeilenumbruch und
+  Kopieren schweben oben rechts und erscheinen bei Hover oder Fokus; auf
+  Touchgeräten stehen sie immer sichtbar als Zeile über dem Code.
+- **Hinweis („/callout“):** heller Kasten mit Emoji links; ein Klick auf das
+  Emoji öffnet die Symbolauswahl. Die fünf Hinweisarten findet die Suche.
+- **Textmenü kompakt:** „Umwandeln in“ und „…“ öffnen das Blockmenü des
+  Blocks; „…“ bringt dort die Ansicht „Formatieren“ mit. Die Farbauswahl
+  bleibt nach einer Wahl offen. Blockfarben nennen ihre Art („Rot (Text)“)
+  und die zuletzt genutzte steht oben.
+- **Blockhinweise** (Tooltips der Griffe) sind dunkel: Fläche `--text`,
+  Schrift `--bg`.
+- **„/“ ohne Suchtext** zeigt grau „Tippen zum Suchen …“ in der Zeile; nur
+  Darstellung, nicht Teil des Dokuments. Gefilterte Zeilen nennen ihre Gruppe.
+- **Spalten:** 46 px Abstand, ohne Rahmen; beim Bearbeiten ein schwacher
+  Umriss nur bei Hover oder Fokus.
+- **Zitat** mit Balken in 80 % `--text`; **Aufklappblock** mit gefülltem
+  Dreieck.
+- **Tabellen:** neue Tabellen ohne Kopfzeile; Kopfzeile, Kopfspalte und „In
+  Datenbank umwandeln“ stehen im Blockmenü (nur beim Bearbeiten).
+- **Bildleiste:** Kommentar, Beschriftung, Zuschneiden, Markieren,
+  Herunterladen, Vergrößern und „…“ (Ersetzen, Duplizieren, Drehen).
+  Größengriffe sind graue Pillen innen am linken und rechten Rand; sie
+  mischen festes Schwarz, weil sie über dem Bild liegen.
 
 ## Logo
 
@@ -209,10 +350,30 @@ die Trefferflächen mindestens 44 px hoch.
 - **Blöcke, Listen und Tabellen** zeigen beim Ziehen eine Einfügelinie;
   erst nach dem Loslassen gleitet das Element an die neue Stelle, die
   Blockgriffe gleiten in derselben Animation mit.
+- **Menüs und Popover** öffnen in 200 ms (`--motion-menu`) mit
+  Einblenden und `--motion-scale`; reduzierte Bewegung: 70 ms, ohne Skalierung.
+- **Kalendermonat:** der neue Monat gleitet 16 px von der Seite herein,
+  aus der er kommt. Bewegung „reduziert“: nur kurzes Einblenden; „aus“ oder
+  `prefers-reduced-motion`: keine Animation.
 - Animationen mit `fill-mode: both` und `transform` nie auf Vorfahren von
   `position: fixed`-Elementen (Vollbild, Popover) – dafür `backwards`.
 - `prefers-reduced-motion` schaltet Bewegung ab; Zustandswechsel bleiben
   sichtbar.
+
+## Seitenkopf
+
+Ab 768 px Breite zeigt die obere Leiste einer Seite „Bearbeitet …“,
+Teilen, Link kopieren, Stern und „…“. Von diesen Aktionen bleibt unter
+768 px nur „…“. Teilen
+öffnet ein verankertes Popover (`modules/ui/ui/anchored-panel.tsx`), auf
+dem Telefon ein Bottom Sheet; der Fokus springt erst nach der Platzierung
+hinein, Escape gibt ihn an den Auslöser zurück. Über 600 px ist das
+Seitenmenü „…“ eine flache, durchsuchbare Liste mit dem Untermenü
+„Darstellung & Layout“; bis 600 px öffnet es als Bottom Sheet ohne Suche,
+Darstellung und Layout stehen dort als Abschnitt. Über dem Titel erscheint
+bei Hover eine Zeile mit Symbol, Cover und Kommentar hinzufügen; auf
+Touchscreens bleibt sie sichtbar, umbrochene Zeilen halten 12 px Abstand,
+damit sich die 44-px-Trefferflächen nicht überlappen.
 
 ## Komponentenregeln (Kurzform)
 
@@ -229,3 +390,16 @@ die Trefferflächen mindestens 44 px hoch.
   Akzentschrift.
 - **Leere Zustände und Skelette** nutzen `--surface`/`--hover`, keine
   eigenen Grautöne.
+
+## Leere Seite und neue Seite
+
+- **Neue Seite** in der Seitenleiste legt sofort eine Seite ohne Titel an
+  und setzt den Cursor in den Titel; Umschalt-Klick öffnet die Auswahl
+  (Art, Bereich, Vorlage).
+- **Start-Chips** unter dem Text einer leeren Seite: Pillen (32 px hoch,
+  Radius 16 px, `--hover`-Fläche, Hover und geöffnet
+  `--sidebar-list-active`), 48 px Abstand nach oben, 8 px dazwischen,
+  darüber eine gedämpfte Beschriftung in `--text-sm`. „Mehr“ öffnet ein
+  Dropdown nach oben (mind. 200 px breit). Sichtbar nur, solange die Seite
+  leer ist und keine Unterseiten hat; ein deaktivierter Chip ist zu 60 %
+  deckend.

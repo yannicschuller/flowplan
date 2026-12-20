@@ -149,6 +149,7 @@ test("full page: the header row sticks to the top, stays aligned sideways and op
 
   // The header's menu (property settings) opens while it is stuck.
   await page.locator('thead th[data-field-id="c"] > button').click();
+  await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Eigenschaftsname", { exact: true })).toHaveValue("Spalte C");
@@ -232,6 +233,7 @@ test("split view: the header sticks to the top of the right frame", async ({ pag
   const id = await database(40);
   const doc = await create("document", "Links");
   await page.goto(`/#page=${doc}`);
+  await expect(page.locator("textarea.page-title")).toHaveValue(/^Links /);
   await page.locator(`.page-nav[data-page-id="${id}"] .page-nav-title`).first().click({ modifiers: ["ControlOrMeta", "Shift"] });
   const pane = page.locator(".split-pane-scroll");
   await expect(pane.locator("tbody tr")).toHaveCount(40);

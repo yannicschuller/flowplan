@@ -5,7 +5,7 @@
 // for a record also Print / PDF.
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { Article, BellRinging, Check, DotsThree, DownloadSimple, FileCsv, FileDoc, FilePdf, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
+import { Article, BellRinging, CaretRight, Check, DotsThree, DownloadSimple, FileCsv, FileDoc, FilePdf, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { Fragment, useState, type ReactNode } from "react";
 import { actionMessage, checkResponse } from "./action-error";
@@ -39,7 +39,11 @@ export function DatabaseExportMenu({
   onPdf,
   selected = 0,
   onPdfTemplates,
+  sub = false,
 }: {
+  // An entry of the toolbar's "…" menu with the formats as its submenu,
+  // instead of a button of its own.
+  sub?: boolean;
   pageId: string;
   title: string;
   // `content`: with the records' content as a last column (#1096).
@@ -70,6 +74,81 @@ export function DatabaseExportMenu({
       .catch((e) => onError(actionMessage(e)))
       .finally(() => setBusy(false));
   };
+  const items = (
+    <>
+      <Dropdown.Item className="dropdown-item" onSelect={() => onCsv(!!contentColumn && withContent)}>
+        <FileCsv />
+        {t("CSV (aktuelle Ansicht)", "CSV (current view)")}
+      </Dropdown.Item>
+      {contentColumn && (
+        // Stays open: the choice goes with the CSV above.
+        <Dropdown.CheckboxItem
+          className="dropdown-item"
+          checked={withContent}
+          title={t(
+            "Fügt der CSV eine Spalte „Inhalt“ mit dem Text jedes Eintrags als Markdown hinzu.",
+            "Adds a “Content” column with each record's text as Markdown to the CSV.",
+          )}
+          onSelect={(e) => e.preventDefault()}
+          onCheckedChange={(on) => setWithContent(on === true)}
+        >
+          <Article />
+          <span>{t("Inhalt der Einträge als Spalte", "Records' content as a column")}</span>
+          <Dropdown.ItemIndicator className="dropdown-hint">
+            <Check size={14} aria-hidden />
+          </Dropdown.ItemIndicator>
+        </Dropdown.CheckboxItem>
+      )}
+      <Dropdown.Item className="dropdown-item" onSelect={run("zip")}>
+        <FileZip />
+        {t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}
+      </Dropdown.Item>
+      <Dropdown.Item className="dropdown-item" onSelect={run("markdown")}>
+        <FileText />
+        Markdown (.md)
+      </Dropdown.Item>
+      <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={word}>
+        <FileDoc />
+        {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (DOCX)", "As Word (DOCX)")}
+      </Dropdown.Item>
+      {onPdf && (
+        <Dropdown.Item className="dropdown-item" onSelect={onPdf}>
+          <FilePdf />
+          {selected ? t(`PDF der ${selected} ausgewählten Einträge`, `PDF of the ${selected} selected records`) : t("PDF (aktuelle Ansicht)", "PDF (current view)")}
+        </Dropdown.Item>
+      )}
+      {onPdfTemplates && (
+        <Dropdown.Item className="dropdown-item" onSelect={onPdfTemplates}>
+          <FilePdf />
+          {t("PDF-Vorlagen …", "PDF templates …")}
+        </Dropdown.Item>
+      )}
+      {onQrLabels && (
+        <>
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Item className="dropdown-item" onSelect={onQrLabels}>
+            <QrCode />
+            {t("QR-Etiketten drucken …", "Print QR labels …")}
+          </Dropdown.Item>
+        </>
+      )}
+    </>
+  );
+  if (sub)
+    return (
+      <Dropdown.Sub>
+        <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger" aria-busy={busy || undefined}>
+          <DownloadSimple />
+          <span>{t("Exportieren", "Export")}</span>
+          <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+        </Dropdown.SubTrigger>
+        <Dropdown.Portal>
+          <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+            {items}
+          </Dropdown.SubContent>
+        </Dropdown.Portal>
+      </Dropdown.Sub>
+    );
   return (
     <Dropdown.Root>
       <Dropdown.Trigger asChild>
@@ -79,62 +158,7 @@ export function DatabaseExportMenu({
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
-          <Dropdown.Item className="dropdown-item" onSelect={() => onCsv(!!contentColumn && withContent)}>
-            <FileCsv />
-            {t("CSV (aktuelle Ansicht)", "CSV (current view)")}
-          </Dropdown.Item>
-          {contentColumn && (
-            // Stays open: the choice goes with the CSV above.
-            <Dropdown.CheckboxItem
-              className="dropdown-item"
-              checked={withContent}
-              title={t(
-                "Fügt der CSV eine Spalte „Inhalt“ mit dem Text jedes Eintrags als Markdown hinzu.",
-                "Adds a “Content” column with each record's text as Markdown to the CSV.",
-              )}
-              onSelect={(e) => e.preventDefault()}
-              onCheckedChange={(on) => setWithContent(on === true)}
-            >
-              <Article />
-              <span>{t("Inhalt der Einträge als Spalte", "Records' content as a column")}</span>
-              <Dropdown.ItemIndicator className="dropdown-hint">
-                <Check size={14} aria-hidden />
-              </Dropdown.ItemIndicator>
-            </Dropdown.CheckboxItem>
-          )}
-          <Dropdown.Item className="dropdown-item" onSelect={run("zip")}>
-            <FileZip />
-            {t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={run("markdown")}>
-            <FileText />
-            Markdown (.md)
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={word}>
-            <FileDoc />
-            {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (DOCX)", "As Word (DOCX)")}
-          </Dropdown.Item>
-          {onPdf && (
-            <Dropdown.Item className="dropdown-item" onSelect={onPdf}>
-              <FilePdf />
-              {selected ? t(`PDF der ${selected} ausgewählten Einträge`, `PDF of the ${selected} selected records`) : t("PDF (aktuelle Ansicht)", "PDF (current view)")}
-            </Dropdown.Item>
-          )}
-          {onPdfTemplates && (
-            <Dropdown.Item className="dropdown-item" onSelect={onPdfTemplates}>
-              <FilePdf />
-              {t("PDF-Vorlagen …", "PDF templates …")}
-            </Dropdown.Item>
-          )}
-          {onQrLabels && (
-            <>
-              <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Item className="dropdown-item" onSelect={onQrLabels}>
-                <QrCode />
-                {t("QR-Etiketten drucken …", "Print QR labels …")}
-              </Dropdown.Item>
-            </>
-          )}
+          {items}
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>

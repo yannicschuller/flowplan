@@ -134,7 +134,7 @@ export async function moveRow(
   if (b.subgroup && !b.group)
     throw new HttpError(400, "Untergruppe benötigt eine Gruppe.");
   if (b.group) {
-    if (!["board", "table", "list"].includes(view.type))
+    if (!["board", "table", "list", "gallery"].includes(view.type))
       throw new HttpError(
         400,
         "Gruppenwechsel benötigt eine gruppierte Ansicht.",

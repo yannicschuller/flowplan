@@ -15,6 +15,7 @@ import { inlineThreadsTable } from "@/modules/platform/db-schema/inline-threads"
 import { pageTagLinksTable } from "@/modules/platform/db-schema/page-tag-links";
 import { pageTagsTable } from "@/modules/platform/db-schema/page-tags";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
+import { usersTable } from "@/modules/platform/db-schema/users";
 import { entryId, entryIdIn, entryOrder, foldText, MARK_END, MARK_START, snippet, textMatch } from "@/modules/platform/search-store";
 import { registerSearchPort } from "@/modules/platform/search-port";
 import { personalBoost, personalSignals, titleScore } from "@/modules/document-model/search-visits";
@@ -27,7 +28,7 @@ import { matchedAlias, pageAliases } from "@/modules/shared/aliases";
 import { filteredPageIds, visibleScopes, workspaceProperties, workspaceTags } from "@/modules/documents/page-properties-server";
 import { parseSearchTokens, tagFilterIds } from "@/modules/document-model/page-properties";
 import { taggedRecords } from "@/modules/databases/tag-fields";
-import { isClassicQuery, parseQuery, type ItemType } from "./collection-query";
+import { dateRange, inDateRange, isClassicQuery, isGroup, parseQuery, type DayRange, type ItemType, type QueryNode } from "./collection-query";
 import { evaluateQuery } from "./collections";
 import { isShortTerm } from "@/modules/ai/chunks";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
@@ -117,10 +118,42 @@ export type SearchResult = {
   journalDate?: string;
   // When the page or record was last changed (ISO 8601, UTC), #243.
   updatedAt?: string;
+  // Who created the page or record (their name); comments and files have none.
+  author?: string;
 };
 // Order of the hits (#243): the best match (text and the person's own
 // visits), the last change or the creation, newest first.
 export type SearchSort = "relevance" | "edited" | "created";
+// What narrows a search besides its words (the quick search's filters):
+// `createdBy` (a user id), `inPage` (a page and everything below it, with
+// the records of its databases), `edited` (a date expression of
+// modules/database-model/collection-query.ts dateRange: today, -7d, this-year …) and
+// `titleOnly` (the words must stand in the title; no comments or files).
+export type SearchNarrowing = { createdBy?: string; inPage?: string; edited?: string; titleOnly?: boolean };
+// The page and every page below it (the quick search's "In" filter).
+async function pageTreeIds(workspaceId: string, rootId: string): Promise<Set<string>> {
+  const kids = new Map<string, string[]>();
+  for (const p of await all<{ id: string; parent_id: string | null }>("SELECT id,parent_id FROM pages WHERE workspace_id=? AND deleted_at IS NULL", workspaceId))
+    if (p.parent_id) kids.set(p.parent_id, [...(kids.get(p.parent_id) ?? []), p.id]);
+  const out = new Set([rootId]);
+  for (const id of out) for (const kid of kids.get(id) ?? []) out.add(kid);
+  return out;
+}
+// The date range of an `edited` expression in a time zone; null for none (or one that does not parse).
+function editedRange(expr: string | undefined, timeZone: string | undefined): DayRange | null {
+  if (!expr) return null;
+  try {
+    return dateRange(expr, new Date(), timeZone || "UTC");
+  } catch {
+    return dateRange(expr, new Date(), "UTC");
+  }
+}
+// Names of people by id, for the "author" of hits.
+async function authorNames(ids: Iterable<string | null | undefined>): Promise<Map<string, string>> {
+  const wanted = [...new Set([...ids].filter((id): id is string => !!id))];
+  if (!wanted.length) return new Map();
+  return new Map((await orm.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, wanted))).map((u) => [u.id, u.name]));
+}
 // Stored times ('YYYY-MM-DD HH:MM:SS', UTC) as ISO 8601.
 const isoTime = (value: string | null | undefined) =>
   !value ? undefined : /T/.test(value) ? value : `${value.replace(" ", "T")}Z`;
@@ -136,7 +169,7 @@ export async function searchWorkspace(
   // refresh: false – the caller brought the index up to date (a worker
   // thread, which only reads, gets the search after that).
   // archived: also archived pages (#806, modules/document-model/page-archive.ts) – left out by default.
-  options: { kind?: SearchKind; spaceId?: string; spaceIds?: readonly string[]; excludeDays?: boolean; timeZone?: string; sort?: SearchSort; refresh?: boolean; archived?: boolean } = {},
+  options: { kind?: SearchKind; spaceId?: string; spaceIds?: readonly string[]; excludeDays?: boolean; timeZone?: string; sort?: SearchSort; refresh?: boolean; archived?: boolean } & SearchNarrowing = {},
 ): Promise<SearchResult[]> {
   if (options.spaceIds && !options.spaceIds.length) return [];
   // Keep the index current for this request; a large backlog is also
@@ -187,7 +220,14 @@ export async function searchWorkspace(
   const isRecordKey = (key: string) => !!key && !/^[cmf]:/.test(key);
   const tagged = records.filter((r) => recordPasses(r.pageId, r.rowId));
   // Databases whose records may pass, besides the pages that pass.
-  const scoped = only ? new Set([...only, ...tagged.map((r) => r.pageId)]) : null;
+  let scoped = only ? new Set([...only, ...tagged.map((r) => r.pageId)]) : null;
+  // "In": the page and what is below it.
+  if (options.inPage) {
+    const inside = await pageTreeIds(workspaceId, options.inPage);
+    scoped = scoped ? new Set([...scoped].filter((id) => inside.has(id))) : inside;
+  }
+  const edited = editedRange(options.edited, options.timeZone);
+  const authors = new Map<SearchResult, { user: string | null; row?: string }>();
   const query = tokens.text.trim().slice(0, 200);
   const kind = options.kind || "all";
   const roles = new Map<string, boolean>();
@@ -286,6 +326,13 @@ export async function searchWorkspace(
       if (hiddenFiles.get(page.id)!.has(key.slice(2))) return;
     }
     const alias = matchedAlias(key ? title : page.title, aliases, query);
+    // Narrowed by date and by "title only" (comments and files have no title of their own).
+    if (edited && !inDateRange(isoTime(updatedAt ?? page.updated_at), edited, options.timeZone || "UTC")) return;
+    if (options.titleOnly && query) {
+      if (/^[cmf]:/.test(key)) return;
+      const folded = foldText(query);
+      if (!foldText(key ? title : page.title).includes(folded) && !aliases.some((a) => foldText(a).includes(folded))) return;
+    }
     const day = page.journal_date || null;
     if (day && options.excludeDays) return;
     if (day && days.length >= SEARCH_LIMIT) return;
@@ -308,6 +355,8 @@ export async function searchWorkspace(
     (day ? days : results).push(result);
     // Records their own icon, filled in below (one query for all, #383).
     if (type === "row" && rowId) icons.set(result, rowId);
+    if (type === "row" && rowId) authors.set(result, { user: null, row: rowId });
+    else if (type !== "comment" && type !== "file") authors.set(result, { user: page.created_by ?? null });
     return result;
   };
   const icons = new Map<SearchResult, string>();
@@ -324,6 +373,21 @@ export async function searchWorkspace(
     for (const r of wanted) r.icon = found.get(icons.get(r)!) || "";
     return out;
   };
+  // Who created each hit (names, one query for the records' creators, one for the names).
+  const withAuthors = async (out: SearchResult[]) => {
+    const rowIds = out.flatMap((r) => (authors.get(r)?.row ? [authors.get(r)!.row!] : []));
+    const creators = new Map(
+      rowIds.length ? (await orm.select({ id: rowsTable.id, by: rowsTable.created_by }).from(rowsTable).where(inArray(rowsTable.id, [...new Set(rowIds)]))).map((r) => [r.id, r.by]) : [],
+    );
+    const names = await authorNames(out.map((r) => { const a = authors.get(r); return a?.row ? creators.get(a.row) : a?.user; }));
+    for (const r of out) {
+      const a = authors.get(r);
+      const name = a && names.get((a.row ? creators.get(a.row) : a.user) ?? "");
+      if (name) r.author = name;
+    }
+    return out;
+  };
+  const decorate = async (out: SearchResult[]) => await withAuthors(await withIcons(out));
   const scope =
     // Drafts of template contents (#461) are not found, not even by their
     // creator (modules/templates/template-drafts.ts).
@@ -340,10 +404,13 @@ export async function searchWorkspace(
     ...(scoped ? [JSON.stringify([...scoped])] : []),
   ];
   if (!query) {
-    if (!["all", "document", "database", ...(only ? ["whiteboard", "row"] : [])].includes(kind)) return [];
+    // Without words, whiteboards are listed when a tag, a person, a page or a date narrows them.
+    const narrowedList = !!(options.createdBy || options.inPage || options.edited);
+    if (!["all", "document", "database", ...(only ? ["row"] : []), ...(only || narrowedList ? ["whiteboard"] : [])].includes(kind)) return [];
     for (const page of await all<Page>(
-      `SELECT p.* FROM pages p WHERE ${scope} ORDER BY p.updated_at DESC LIMIT 500`,
+      `SELECT p.* FROM pages p WHERE ${scope}${options.createdBy ? " AND p.created_by=?" : ""} ORDER BY p.updated_at DESC LIMIT 500`,
       ...scopeArgs,
+      ...(options.createdBy ? [options.createdBy] : []),
     )) {
       if (page.synced || !(await allowed(page)) || !matchesKind(page, "") || (only && !only.has(page.id))) continue;
       await push(page, "", page.title, "");
@@ -354,6 +421,8 @@ export async function searchWorkspace(
       const databases = new Map<string, Page>();
       for (const r of tagged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
         if (done()) break;
+        if (scoped && !scoped.has(r.pageId)) continue;
+        if (options.createdBy && options.createdBy !== r.createdBy) continue;
         if (options.spaceId && r.spaceId !== options.spaceId) continue;
         if (options.spaceIds && !options.spaceIds.includes(r.spaceId)) continue;
         if (!databases.has(r.pageId)) databases.set(r.pageId, (await one<Page>("SELECT * FROM pages WHERE id=?", r.pageId))!);
@@ -362,7 +431,7 @@ export async function searchWorkspace(
         await push(page, r.rowId, r.title || "Ohne Titel", "", r.updatedAt);
       }
     }
-    return await withIcons(finish());
+    return await decorate(finish());
   }
   // Trigram matching finds parts of compound words and ignores case and
   // diacritics; shorter queries fall back to a title/body scan.
@@ -391,21 +460,24 @@ export async function searchWorkspace(
   // the pages come in batches as the loop reaches them, the snippets only
   // for the hits that are returned.
   const entry = entryId();
+  // Created by: a page's creator, a record's own (comments and files have none here: no hits).
+  const byWhere = options.createdBy ? " AND (CASE WHEN s.row_id='' THEN p.created_by ELSE r.created_by END)=?" : "";
+  const byArgs = options.createdBy ? [options.createdBy] : [];
   const candidates = await all<Candidate>(
     short
       ? `SELECT s.page_id id,s.row_id,s.title hit_title,NULL hit_rank,${entry} hit_entry,${times} FROM search_index s JOIN pages p ON p.id=s.page_id ${rowJoin}
-         WHERE ${scope} AND (${titleLike} OR ${anyLike("s.body")})
+         WHERE ${scope}${byWhere} AND (${titleLike} OR ${anyLike("s.body")})
          ORDER BY ${dated}(CASE WHEN ${titleLike} THEN 1 ELSE 0 END) DESC,p.updated_at DESC${entryOrder()} LIMIT 1000`
       : `SELECT s.page_id id,s.row_id,s.title hit_title,${match.rank} hit_rank,${entry} hit_entry,${times}
          FROM search_index s JOIN pages p ON p.id=s.page_id ${rowJoin}
-         WHERE ${match.where} AND ${scope}
+         WHERE ${match.where} AND ${scope}${byWhere}
          ORDER BY ${dated}hit_rank,p.updated_at DESC${entryOrder()} LIMIT 1000`,
     ...(short
       ? (() => {
           const like = spellings.map((v) => `%${v.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-          return [...scopeArgs, ...like, ...like, ...like];
+          return [...scopeArgs, ...byArgs, ...like, ...like, ...like];
         })()
-      : [...match.rankArgs, ...match.whereArgs, ...scopeArgs]),
+      : [...match.rankArgs, ...match.whereArgs, ...scopeArgs, ...byArgs]),
   );
   if (sort === "relevance") await rankHits(user, candidates, query);
   const pages = new Map<string, Page>();
@@ -440,7 +512,7 @@ export async function searchWorkspace(
       r.snippet = value.includes(MARK_START) ? value : "";
     }
   }
-  return await withIcons(out);
+  return await decorate(out);
 }
 
 // A candidate of the text search: its index entry, page id (`id`) and times.
@@ -498,8 +570,9 @@ export async function recentlyVisited(
   const hidden = new Map<string, Set<string>>();
   const fields = new Map<string, Field[]>();
   const out: RecentVisit[] = [];
-  const visits = await all<Page & { v_row: string; v_at: number; cells: string | null; row_icon: string | null; row_updated: string | null }>(
-    `SELECT p.*,v.row_id v_row,v.last_at v_at,r.cells,r.icon row_icon,r.updated_at row_updated FROM search_visits v
+  const creators = new Map<RecentVisit, string | null>();
+  const visits = await all<Page & { v_row: string; v_at: number; cells: string | null; row_icon: string | null; row_updated: string | null; row_by: string | null }>(
+    `SELECT p.*,v.row_id v_row,v.last_at v_at,r.cells,r.icon row_icon,r.updated_at row_updated,r.created_by row_by FROM search_visits v
      JOIN pages p ON p.id=v.page_id LEFT JOIN rows r ON r.id=v.row_id AND r.page_id=v.page_id
      WHERE v.user_id=? AND p.workspace_id=? AND p.deleted_at IS NULL AND p.archived_at IS NULL${options.spaceId ? " AND p.space_id=?" : ""}
      ORDER BY v.last_at DESC LIMIT 200`,
@@ -551,26 +624,52 @@ export async function recentlyVisited(
       ...(!!isoTime(record ? v.row_updated : v.updated_at) && { updatedAt: isoTime(record ? v.row_updated : v.updated_at) }),
       visitedAt: Number(v.v_at),
     });
+    creators.set(out[out.length - 1], record ? v.row_by : v.created_by ?? null);
+  }
+  const names = await authorNames(creators.values());
+  for (const visit of out) {
+    const name = names.get(creators.get(visit) ?? "");
+    if (name) visit.author = name;
   }
   return out;
+}
+
+// Title only: every text condition of the query becomes a title condition,
+// in its place, so AND, OR and NOT keep their meaning.
+export function titleOnlyQuery(node: QueryNode | null): QueryNode | null {
+  if (!node) return null;
+  if (isGroup(node)) return { ...node, items: node.items.map((item) => titleOnlyQuery(item)!) };
+  return node.type === "text" ? { ...node, type: "title" } : node;
 }
 
 async function queryResults(
   user: Identity,
   workspaceId: string,
   node: Awaited<ReturnType<typeof parseQuery>>["node"],
-  options: { kind?: SearchKind; spaceId?: string; excludeDays?: boolean; timeZone?: string },
+  options: { kind?: SearchKind; spaceId?: string; excludeDays?: boolean; timeZone?: string } & SearchNarrowing,
 ): Promise<SearchResult[]> {
   const kind = options.kind || "all";
   if (kind === "comment" || kind === "file") return [];
   const types: ItemType[] | undefined = kind === "all" ? undefined : [kind === "row" ? "record" : kind];
-  const { items } = await evaluateQuery(user, workspaceId, node, {
+  const narrowed = !!(options.createdBy || options.inPage || options.edited || options.titleOnly);
+  const { items: found } = await evaluateQuery(user, workspaceId, options.titleOnly ? titleOnlyQuery(node) : node, {
     types,
     spaceId: options.spaceId,
     timeZone: options.timeZone,
     excludeDays: options.excludeDays,
-    limit: SEARCH_LIMIT,
+    // Narrowing happens below: look at more than the first page of matches.
+    limit: narrowed ? 500 : SEARCH_LIMIT,
   });
+  const inside = options.inPage ? await pageTreeIds(workspaceId, options.inPage) : null;
+  const range = editedRange(options.edited, options.timeZone);
+  const items = found
+    .filter(
+      (item) =>
+        (!options.createdBy || item.createdBy === options.createdBy) &&
+        (!inside || inside.has(item.pageId)) &&
+        (!range || inDateRange(item.updatedAt, range, options.timeZone || "UTC")),
+    )
+    .slice(0, SEARCH_LIMIT);
   return items.map((item) => ({
     id: item.pageId,
     ...(!!item.rowId && { rowId: item.rowId, pageTitle: item.database ?? "" }),
@@ -581,6 +680,7 @@ async function queryResults(
     snippet: "",
     ...(!!item.journalDate && { journalDate: item.journalDate }),
     ...(!!isoTime(item.updatedAt) && { updatedAt: isoTime(item.updatedAt) }),
+    ...(!!item.creatorName && { author: item.creatorName }),
   }));
 }
 

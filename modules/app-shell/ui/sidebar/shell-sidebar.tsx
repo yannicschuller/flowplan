@@ -17,16 +17,16 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { newPageFromNavigation } = addPageFlow;
   const { reorderWorkspaces, switchWorkspace } = addressNav;
   const { canAsk } = commands;
-  const { boot } = core;
-  const { setNewWorkspace } = dialogs;
+  const { act, boot } = core;
+  const { inboxPanel, setNewWorkspace } = dialogs;
   const { hydrated, phone, t, touchPhone } = env;
   const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
   const { go } = navigation;
   const { openSearch } = paletteHandle;
-  const { hiddenTools, profileSwitcher } = prefs;
+  const { profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
-  const { accountItems, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
-  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
+  const { accountItems, unreadNotifications, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
+  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, resetTab, setTabNamesHidden, tabNamesHidden, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -60,6 +60,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           newPageFromNavigation={newPageFromNavigation}
           setMobile={setMobile}
           chooseCollapsed={chooseCollapsed}
+          inbox={chipNav ? undefined : { props: { ...shell.sidebarPlaces.inboxAction, "aria-expanded": inboxPanel }, unread: unreadNotifications, selected: inboxPanel || shell.core.screen === "inbox" }}
         />
         {mainNavShown && (
           <MainNav
@@ -99,11 +100,14 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             onRenameCancel={() => setRenamingTab(null)}
             onIcon={setTabIcon}
             onRemove={removeTab}
+            onReset={resetTab}
+            namesHidden={tabNamesHidden}
+            onNamesHidden={setTabNamesHidden}
             strip={chipNav}
             // The pages filter is always shown; the magnifier is the
             // conversations filter's.
             after={
-              chipNav && chatTabShown ? (
+              chipNav && chatTabShown && !customizing ? (
                 <button
                   type="button"
                   className="icon-button sidebar-filter-toggle"
@@ -163,10 +167,12 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           reorderWorkspaces={reorderWorkspaces}
           setNewWorkspace={setNewWorkspace}
           profileSwitcher={profileSwitcher}
-          hiddenTools={hiddenTools}
           go={go}
           accountItems={accountItems}
           signOut={signOut}
+          trashOpen={trashOpen}
+          setTrashOpen={setTrashOpen}
+          act={act}
         />
         {/* Over the page (open drawer) the sidebar has a width of its own –
             on tablets; on phones it is as wide as the screen and has no

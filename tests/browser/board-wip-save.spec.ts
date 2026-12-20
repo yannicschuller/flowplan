@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openViewSettings, escapeViewSettings } from "./database-controls";
 
 // Issue #131: a WIP limit is saved on Enter, and when the "Configure view"
 // panel closes while the field still has focus.
@@ -28,8 +29,7 @@ test("board WIP limits save on Enter and when the panel closes", async ({ page }
   await command({ action: "row.create", pageId: db.id, cells: { title: "A", status: "In Arbeit" } });
   const wip = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.views[0].wip;
   await page.goto(`/#page=${db.id}`);
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
+  const settings = await openViewSettings(page, "more");
   // Enter saves.
   const open = settings.getByLabel("Limit für Offen", { exact: true });
   await open.fill("3");
@@ -39,8 +39,7 @@ test("board WIP limits save on Enter and when the panel closes", async ({ page }
   const busy = settings.getByLabel("Limit für In Arbeit", { exact: true });
   await busy.fill("2");
   await expect(busy).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await escapeViewSettings(page, settings);
   await expect.poll(wip, { timeout: 15_000 }).toEqual({ [JSON.stringify("Offen")]: { max: 3 }, [JSON.stringify("In Arbeit")]: { max: 2 } });
   await expect(page.getByRole("region", { name: "Gruppe In Arbeit" }).locator(".wip-count")).toHaveText("1/2");
   expect(errors).toEqual([]);

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { escapeViewSettings, openGroupSettings } from "./database-controls";
 
 async function setup(page: Page, title: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -88,18 +89,11 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
       "Gruppe Ohne Gruppe",
     ]);
   const board = page.locator(".board");
-  await expect(
-    board.getByRole("button", {
-      name: "Gruppe Open nach links verschieben",
-      exact: true,
-    }),
-  ).toBeDisabled();
-  await board
-    .getByRole("button", {
-      name: "Gruppe Open nach rechts verschieben",
-      exact: true,
-    })
-    .click();
+  // A column's "…" menu moves it sideways.
+  const columnMenu = (name: string) => board.getByRole("button", { name: `Menü der Gruppe ${name}`, exact: true });
+  await columnMenu("Open").click();
+  await expect(page.getByRole("menuitem", { name: "Nach links verschieben", exact: true })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Nach rechts verschieben", exact: true }).click();
   await expect
     .poll(() => boardLabels(page))
     .toEqual([
@@ -157,9 +151,8 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
 
   const doing = page.locator('.board-column[aria-label="Gruppe Doing"]');
   await expect(doing.locator(".record-card")).toHaveCount(1);
-  await doing
-    .getByRole("button", { name: "Gruppe Doing einklappen", exact: true })
-    .click();
+  await columnMenu("Doing").click();
+  await page.getByRole("menuitem", { name: "Spalte einklappen", exact: true }).click();
   await expect(doing).toHaveClass(/collapsed/);
   await expect(doing.locator(".record-card")).toHaveCount(0);
   await expect(doing.locator(".muted")).toHaveText("1");
@@ -214,11 +207,7 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
   await expect
     .poll(tableLabels)
     .toEqual(["Gruppe Doing", "Gruppe Open", "Gruppe Done"]);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Gruppierung",
-    exact: true,
-  });
+  const settings = await openGroupSettings(page);
   await expect(
     settings.getByLabel("Gruppen sortieren", { exact: true }),
   ).toContainText("Eigene Reihenfolge");
@@ -231,7 +220,7 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
   await expect
     .poll(async () => (await read()).database.views[1].groupSettings?.order)
     .toEqual([]);
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(settings).toHaveCount(0);
   await expect
     .poll(tableLabels)

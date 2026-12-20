@@ -127,6 +127,7 @@ import { TABLE_DATABASE_LIMITS } from "@/modules/database-model/table-database";
 import { flushOpenDocuments, registerDocumentFlush } from "@/modules/document-model/document-flush";
 import { subPageCreator } from "@/modules/documents/ui/sub-page-create";
 import { HeadingFolds } from "@/modules/editor-kit/heading-folds-plugin";
+import { SlashHint, showSlashHint } from "@/modules/editor-kit/slash-hint-plugin";
 import { togglesAround, withTitleFocus } from "@/modules/document-model/toggle-view";
 import { toggleDocumentKey } from "@/modules/document-model/toggle-memory";
 import { Tab, Tabs } from "@/modules/document-model/tabs-block";
@@ -323,6 +324,7 @@ import { CitationDialog } from "@/modules/documents/ui/citation-dialog";
 import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/modules/document-model/footnotes";
 import { beginUndoStep } from "@/modules/editor-kit/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/modules/documents/link-edit";
+import { LinkPopover } from "@/modules/documents/ui/link-popover";
 import { BlockDirectionExtension } from "@/modules/document-model/text-direction";
 import { BlockColorAttribute, blockColorLabels } from "@/modules/document-model/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/modules/document-model/document-blocks";
@@ -347,6 +349,15 @@ import { useDatabaseEntries } from "@/modules/database-model/ui/database-picker"
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { openFlashcardsAi } from "@/modules/ui/ui/flashcards-ai";
+// The caret's place in the window, for a popover there (the "@" picker).
+function caretAnchor(view: { dom: Element; state: { selection: { from: number } }; coordsAtPos: (pos: number) => { left: number; top: number; bottom: number } }) {
+  try {
+    const at = view.coordsAtPos(view.state.selection.from);
+    return { left: at.left, top: at.top, bottom: at.bottom, host: view.dom };
+  } catch {
+    return null;
+  }
+}
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
 // their own: they belong in the sentence.
 // Delay of a save after a change: with others in the document, and alone (#515).
@@ -477,6 +488,9 @@ type DocumentEditorProps = {
   // Why task boxes cannot be ticked while not editable (#278): "Im
   // Lesemodus nicht änderbar"; without it a general note.
   readOnlyHint?: string;
+  // Shown below the text while the document is empty (the start chips of a
+  // new page, modules/documents/ui/empty-page-start.tsx); gone with the first character.
+  emptyStart?: ReactNode;
   onSourceClose?: () => void;
   // The server turns voice notes into text (Whisper).
   transcription?: boolean;
@@ -578,6 +592,7 @@ function TiptapSession({
   source = false,
   sourceNotice,
   readOnlyHint,
+  emptyStart,
   onSourceClose,
   draft,
   captionNumbers = false,
@@ -689,6 +704,9 @@ function TiptapSession({
   const [slash, setSlash] = useState<{
       from: number;
       mode: "inline" | "button";
+      // Opened by a block's "+": no "/" stands in the text, the typed text
+      // is the query.
+      bare?: boolean;
       query: string;
       // Opened with a finger (#298): the search field waits for a tap, so
       // the list scrolls right away and no keyboard comes up.
@@ -703,6 +721,7 @@ function TiptapSession({
     // The link's text, edited together with its address (#530).
     [linkText, setLinkText] = useState(""),
     [linkEdit, setLinkEdit] = useState<LinkTarget | null>(null),
+    [linkAnchor, setLinkAnchor] = useState<{ left: number; top: number; bottom: number } | null>(null),
     [diagram, setDiagram] = useState<DiagramTarget | null>(null),
     [drawio, setDrawio] = useState<DrawioTarget | null>(null),
     [math, setMath] = useState<MathTarget | null>(null),
@@ -737,6 +756,8 @@ function TiptapSession({
   // otherwise at most once a second.
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Where the caret was when "@" opened the mention picker: a popover there.
+  const [referenceAnchor, setReferenceAnchor] = useState<{ left: number; top: number; bottom: number; host?: Element | null } | null>(null);
   const [references, setReferences] = useState(false),
     [referenceQuery, setReferenceQuery] = useState(""),
     [embed, setEmbed] = useState(false),
@@ -910,19 +931,19 @@ function TiptapSession({
   const uploadsInProgress = useRef(0);
   // Dropped or pasted files, a package zipped and a folder refused (#799).
   // Keeps the typed query in step with the text; leaving the "/…" word,
-  // a line break or a query without any match closes the menu.
+  // a line break or a space after a query without any match closes the menu.
   const slashFollow = useRef((current: TiptapEditor) => {
     const menu = slashState.current;
     if (menu?.mode !== "inline") return;
     const { selection, doc: content } = current.state;
     const close = () => setSlash(null);
-    if (!selection.empty || selection.from <= menu.from) return close();
+    if (!selection.empty || selection.from < menu.from || (!menu.bare && selection.from === menu.from)) return close();
     if (content.resolve(menu.from).parent !== selection.$from.parent)
       return close();
     const text = content.textBetween(menu.from, selection.from, "\n", "\ufffc");
-    if (!text.startsWith("/") || /[\n\ufffc]/.test(text) || text.length > 40)
+    if ((!menu.bare && !text.startsWith("/")) || /[\n\ufffc]/.test(text) || text.length > 40)
       return close();
-    const query = text.slice(1);
+    const query = menu.bare ? text : text.slice(1);
     // "/ " is a plain slash: a space right after it closes the menu.
     if (/^\s/.test(query)) return close();
     if (query !== menu.query) {
@@ -1108,6 +1129,7 @@ function TiptapSession({
         BlockColorAttribute,
         // Folding headings, per person and device (not in a synced block).
         HeadingFolds.configure({ pageId, rowId, enabled: !embedded }),
+        SlashHint.configure({ label: () => t("Tippen zum Suchen …", "Type to search …") }),
         Collaboration.configure({ document: doc }),
         RemoteSelection,
         collaborationCursors({ pageId, rowId, generation }, liveId),
@@ -1231,6 +1253,7 @@ function TiptapSession({
           } else if (menu === "mention") {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(view.state));
+            setReferenceAnchor(caretAnchor(view));
             setReferences(true);
             const drop = (attempt: number) =>
               window.setTimeout(() => {
@@ -1312,6 +1335,7 @@ function TiptapSession({
           if (event.key === "@" && editable && atOpensMention(_view.state)) {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(_view.state));
+            setReferenceAnchor(caretAnchor(_view));
             setReferences(true);
             return true;
           }
@@ -1320,10 +1344,10 @@ function TiptapSession({
           if (menu?.mode === "inline" && input) {
             const count = input.slashMatches.length;
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              if (count)
-                setSlashActive(
-                  (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + count) % count,
-                );
+              if (!count) return false;
+              setSlashActive(
+                (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + count) % count,
+              );
               return true;
             }
             if ((event.key === "Enter" || event.key === "Tab") && count) {
@@ -2609,12 +2633,14 @@ function TiptapSession({
     mention: () => {
       referenceByAt.current = false;
       setReferenceTask(false);
+      setReferenceAnchor(editor && !editor.isDestroyed ? caretAnchor(editor.view) : null);
       setReferences(true);
     },
     "page-link-card": () => {
       referenceByAt.current = false;
       setReferenceAsCard(true);
       setReferenceTask(false);
+      setReferenceAnchor(null);
       setReferences(true);
     },
     voice: () => (canRecordInApp() ? runAction(recordVoice()) : setVoice(true)),
@@ -2641,7 +2667,7 @@ function TiptapSession({
       : []),
     {
       id: "text",
-      group: "text",
+      group: "basic",
       name: t("Text", "Text"),
       keywords: ["text", "p", "absatz", "paragraph"],
       description: t("Einfach losschreiben", "Just start writing"),
@@ -2650,7 +2676,8 @@ function TiptapSession({
     },
     {
       id: "h1",
-      group: "text",
+      group: "basic",
+      shortcut: "#",
       name: t("Überschrift 1", "Heading 1"),
       keywords: ["h1", "#", "titel", "heading1"],
       description: t("Große Überschrift", "Large heading"),
@@ -2659,7 +2686,8 @@ function TiptapSession({
     },
     {
       id: "h2",
-      group: "text",
+      group: "basic",
+      shortcut: "##",
       name: t("Überschrift 2", "Heading 2"),
       keywords: ["h2", "##", "heading2"],
       description: t("Mittlere Überschrift", "Medium heading"),
@@ -2668,7 +2696,8 @@ function TiptapSession({
     },
     {
       id: "h3",
-      group: "text",
+      group: "basic",
+      shortcut: "###",
       name: t("Überschrift 3", "Heading 3"),
       keywords: ["h3", "###", "heading3"],
       description: t("Kleine Überschrift", "Small heading"),
@@ -2677,7 +2706,8 @@ function TiptapSession({
     },
     {
       id: "h4",
-      group: "text",
+      group: "basic",
+      shortcut: "####",
       name: t("Überschrift 4", "Heading 4"),
       keywords: ["h4", "####", "heading4"],
       description: t("Kleinste Überschrift", "Smallest heading"),
@@ -2686,7 +2716,8 @@ function TiptapSession({
     },
     {
       id: "todo",
-      group: "lists",
+      group: "basic",
+      shortcut: "[]",
       name: t("Aufgabenliste", "Task list"),
       keywords: ["todo", "aufgabe", "task", "checkbox", "[]"],
       description: t("Schritt für Schritt abhaken", "Tick off step by step"),
@@ -2695,7 +2726,8 @@ function TiptapSession({
     },
     {
       id: "bullets",
-      group: "lists",
+      group: "basic",
+      shortcut: "-",
       name: t("Aufzählung", "Bulleted list"),
       keywords: ["ul", "liste", "bullet", "punkte", "-"],
       description: t("Eine Liste mit Punkten", "A list with bullets"),
@@ -2704,7 +2736,8 @@ function TiptapSession({
     },
     {
       id: "numbered",
-      group: "lists",
+      group: "basic",
+      shortcut: "1.",
       name: t("Nummerierte Liste", "Numbered list"),
       keywords: ["ol", "1.", "nummer", "numbered"],
       description: t("Eine geordnete Liste", "An ordered list"),
@@ -2714,7 +2747,7 @@ function TiptapSession({
     // Before the quote block, so "/zitat" finds the citation first.
     {
       id: "citation",
-      group: "blocks",
+      group: "advanced",
       name: t("Literaturzitat", "Citation"),
       keywords: ["zitat", "cite", "citation", "doi", "bibtex", "zotero", "literatur", "quelle", "source", "reference"],
       description: t("Quelle zitieren: DOI, BibTeX oder Zotero", "Cite a source: DOI, BibTeX or Zotero"),
@@ -2723,7 +2756,7 @@ function TiptapSession({
     },
     {
       id: "bibliography",
-      group: "blocks",
+      group: "advanced",
       name: t("Literaturverzeichnis", "Bibliography"),
       keywords: ["bibliography", "literatur", "references", "quellen", "bibliographie", "literaturliste"],
       description: t("Alle zitierten Werke als Liste", "All cited works as a list"),
@@ -2737,53 +2770,64 @@ function TiptapSession({
     },
     {
       id: "quote",
-      group: "text",
+      group: "basic",
+      shortcut: "\"",
       name: t("Zitat", "Quote"),
       keywords: ["quote", ">"],
       description: t("Einen Gedanken hervorheben", "Highlight a thought"),
       icon: Quotes,
       run: () => editor?.chain().focus().toggleBlockquote().run(),
     },
-    // One callout entry; its kinds (the five GitHub alerts) are the second
-    // level. Inside a callout a kind changes the callout instead.
+    // One callout entry (Notion's): a plain box with a light bulb. The kinds
+    // (the five GitHub alerts) are found by typing their name; inside a
+    // callout a kind changes the callout instead.
     {
       id: "callout",
-      group: "blocks",
+      group: "basic",
       name: t("Callout", "Callout"),
       keywords: ["callout", "hinweis", "note", "info", "alert", "admonition", "box"],
-      description: t("Hervorgehobener Kasten: Hinweis, Tipp, Wichtig, Warnung oder Achtung", "Highlighted box: note, tip, important, warning or caution"),
+      description: t("Hervorgehobener Kasten mit einem Emoji", "Highlighted box with an emoji"),
       icon: Info,
-      run: () => {},
-      children: CALLOUT_TYPES.map((type) => ({
-        id: `callout-${type}`,
-        group: "blocks" as const,
-        name: calloutLabel[type],
-        keywords: {
-          note: ["info", "note", "hinweis"],
-          tip: ["tip", "tipp", "hint"],
-          important: ["important", "wichtig"],
-          warning: ["warning", "warnung"],
-          caution: ["caution", "danger", "achtung", "gefahr"],
-        }[type],
-        description: calloutDescription[type],
-        icon: { note: Info, tip: Lightbulb, important: ChatCenteredText, warning: Warning, caution: WarningOctagon }[type],
-        run: () => {
-          if (editor?.isActive("callout")) {
-            editor.chain().focus().updateAttributes("callout", { type }).run();
-            return;
-          }
-          // An empty paragraph (the placeholder invites typing), never sample text.
-          editor
-            ?.chain()
-            .focus()
-            .insertContent({ type: "callout", attrs: { type }, content: [{ type: "paragraph" }] })
-            .run();
-        },
-      })),
+      run: () => {
+        if (editor?.isActive("callout")) return;
+        editor
+          ?.chain()
+          .focus()
+          .insertContent({ type: "callout", attrs: { type: "note", icon: "💡" }, content: [{ type: "paragraph" }] })
+          .run();
+      },
     },
+    ...CALLOUT_TYPES.map((type) => ({
+      id: `callout-${type}`,
+      group: "basic" as const,
+      searchOnly: true,
+      name: calloutLabel[type],
+      keywords: {
+        note: ["info", "note", "hinweis"],
+        tip: ["tip", "tipp", "hint"],
+        important: ["important", "wichtig"],
+        warning: ["warning", "warnung"],
+        caution: ["caution", "danger", "achtung", "gefahr"],
+      }[type],
+      description: calloutDescription[type],
+      icon: { note: Info, tip: Lightbulb, important: ChatCenteredText, warning: Warning, caution: WarningOctagon }[type],
+      run: () => {
+        if (editor?.isActive("callout")) {
+          editor.chain().focus().updateAttributes("callout", { type, icon: null }).run();
+          return;
+        }
+        // An empty paragraph (the placeholder invites typing), never sample text.
+        editor
+          ?.chain()
+          .focus()
+          .insertContent({ type: "callout", attrs: { type }, content: [{ type: "paragraph" }] })
+          .run();
+      },
+    })),
     {
       id: "toggle",
-      group: "blocks",
+      group: "basic",
+      shortcut: ">",
       name: t("Aufklappbarer Block", "Toggle"),
       keywords: ["toggle", "details", "aufklappen"],
       description: t("Details ein- und ausblenden", "Show and hide details"),
@@ -2805,7 +2849,7 @@ function TiptapSession({
     // Knowledge-base blocks (#807, modules/documents/ui/page-blocks-node.tsx).
     {
       id: "toc",
-      group: "blocks",
+      group: "advanced",
       name: t("Inhaltsverzeichnis", "Table of contents"),
       keywords: ["toc", "inhalt", "contents", "outline", "gliederung", "headings"],
       description: t("Die Überschriften dieser Seite, zum Springen", "This page's headings, to jump to"),
@@ -2814,7 +2858,7 @@ function TiptapSession({
     },
     {
       id: "sub-pages",
-      group: "blocks",
+      group: "advanced",
       name: t("Unterseiten", "Sub-pages"),
       keywords: ["unterseiten", "subpages", "children", "seitenbaum", "pages"],
       description: t("Die Unterseiten dieser Seite, immer aktuell", "This page's sub-pages, always up to date"),
@@ -2823,7 +2867,7 @@ function TiptapSession({
     },
     {
       id: "recent-pages",
-      group: "blocks",
+      group: "advanced",
       name: t("Zuletzt geändert", "Recently updated"),
       keywords: ["recent", "zuletzt", "updated", "changes", "aenderungen"],
       description: t("Die zuletzt bearbeiteten Seiten dieses Bereichs", "The pages of this space edited last"),
@@ -2832,7 +2876,7 @@ function TiptapSession({
     },
     {
       id: "status",
-      group: "blocks",
+      group: "inline",
       name: t("Status-Badge", "Status badge"),
       keywords: ["status", "badge", "lozenge", "label", "etikett"],
       description: t("Ein farbiges Etikett im Text", "A coloured label in the text"),
@@ -2841,7 +2885,8 @@ function TiptapSession({
     },
     {
       id: "code",
-      group: "blocks",
+      group: "media",
+      shortcut: "```",
       name: "Code",
       keywords: ["codeblock", "```"],
       description: t("Codeblock einfügen", "Insert a code block"),
@@ -2850,7 +2895,7 @@ function TiptapSession({
     },
     {
       id: "table",
-      group: "blocks",
+      group: "basic",
       name: t("Tabelle", "Table"),
       keywords: ["table"],
       description: t("Zeilen und Spalten", "Rows and columns"),
@@ -2859,7 +2904,8 @@ function TiptapSession({
         editor
           ?.chain()
           .focus()
-          .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+          // A plain grid (Notion's): the header row is a switch in its menu.
+          .insertTable({ rows: 3, cols: 3, withHeaderRow: false })
           .run(),
     },
     {
@@ -2881,7 +2927,7 @@ function TiptapSession({
     },
     {
       id: "mermaid",
-      group: "media",
+      group: "advanced",
       name: t("Mermaid-Diagramm", "Mermaid diagram"),
       keywords: ["mermaid", "diagramm", "flowchart", "chart"],
       description: t("Abläufe, Sequenzen und Beziehungen", "Flows, sequences and relationships"),
@@ -2890,7 +2936,7 @@ function TiptapSession({
     },
     {
       id: "flow",
-      group: "media",
+      group: "advanced",
       name: t("Sankey-Diagramm (Flüsse)", "Sankey diagram (flows)"),
       keywords: ["sankey", "fluss", "flow", "geldfluss", "budget", "cashflow", "energiefluss", "diagramm", "diagram"],
       description: t("Beträge, die sich aufteilen – als Sankey-Diagramm", "Amounts that split up – as a Sankey diagram"),
@@ -2904,7 +2950,7 @@ function TiptapSession({
       ? [
           {
             id: "drawio",
-            group: "media" as const,
+            group: "advanced" as const,
             name: t("draw.io-Diagramm", "draw.io diagram"),
             keywords: ["drawio", "draw.io", "diagrams.net", "diagramm", "diagram", "flowchart", "uml", "visio", "schema"],
             description: t("Diagramme zeichnen mit draw.io", "Draw diagrams with draw.io"),
@@ -2915,7 +2961,7 @@ function TiptapSession({
       : []),
     {
       id: "math",
-      group: "math",
+      group: "advanced",
       name: t("Formel", "Formula"),
       keywords: ["math", "latex", "katex", "tex"],
       description: t("Mathematischer Ausdruck", "Mathematical expression"),
@@ -2924,7 +2970,7 @@ function TiptapSession({
     },
     {
       id: "inline-math",
-      group: "math",
+      group: "inline",
       name: t("Inline-Formel", "Inline formula"),
       keywords: ["inlinemath"],
       description: t("Mathematik direkt im Satz", "Math right inside a sentence"),
@@ -2933,7 +2979,7 @@ function TiptapSession({
     },
     {
       id: "plot",
-      group: "math",
+      group: "advanced",
       name: t("Funktionsgraph", "Function graph"),
       keywords: ["graph", "plot", "funktion", "function", "kurve", "diagramm"],
       description: t("Funktionen von x zeichnen, live bearbeitbar", "Draw functions of x, editable live"),
@@ -3013,7 +3059,7 @@ function TiptapSession({
     },
     {
       id: "fraction",
-      group: "math",
+      group: "inline",
       name: t("Bruch", "Fraction"),
       keywords: ["fraction", "bruch", "frac", "geteilt"],
       description: t("Zähler über Nenner, im Satz", "Numerator over denominator, inside a sentence"),
@@ -3022,7 +3068,7 @@ function TiptapSession({
     },
     {
       id: "footnote",
-      group: "blocks",
+      group: "advanced",
       name: t("Fußnote", "Footnote"),
       keywords: ["fussnote", "footnote", "fn", "anmerkung", "quelle", "note"],
       description: t("Nummerierte Anmerkung am Seitenende", "Numbered note at the end of the page"),
@@ -3033,7 +3079,7 @@ function TiptapSession({
       ? [
           {
             id: "subpage",
-            group: "blocks" as const,
+            group: "basic" as const,
             name: t("Seite", "Page"),
             keywords: SUB_PAGE_KEYWORDS,
             description: rowId
@@ -3045,7 +3091,7 @@ function TiptapSession({
       : []),
     {
       id: "mention",
-      group: "database",
+      group: "inline",
       name: t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person"),
       keywords: ["mention", "link", "@", "seite", "person", "eintrag", "record"],
       description: t("Mit @ Wissen verknüpfen", "Connect knowledge with @"),
@@ -3055,7 +3101,7 @@ function TiptapSession({
     // of a page or record, inserted as a card.
     {
       id: "page-link-card",
-      group: "database",
+      group: "basic",
       name: t("Seitenlink als Karte", "Page link as card"),
       keywords: ["page link card", "seitenlink karte", "karte", "card", "kapitel", "chapter", "link", "verlinken"],
       description: t("Eine Seite als Karte über die ganze Breite verlinken", "Link a page as a card across the full width"),
@@ -3211,7 +3257,7 @@ function TiptapSession({
     // Columns (2 or 3) side by side; the toolbar's button inserts two.
     {
       id: "columns",
-      group: "blocks",
+      group: "layout",
       name: t("Spalten", "Columns"),
       keywords: ["spalten", "columns", "cols", "nebeneinander", "side by side"],
       description: t("Inhalte nebeneinander, auf dem Handy untereinander", "Content side by side, stacked on phones"),
@@ -3219,7 +3265,7 @@ function TiptapSession({
       run: () => insertColumns(2),
       children: [2, 3].map((count) => ({
         id: `columns-${count}`,
-        group: "blocks" as const,
+        group: "layout" as const,
         name: count === 2 ? t("2 Spalten", "2 columns") : t("3 Spalten", "3 columns"),
         keywords: ["spalten", "columns", "cols", String(count)],
         description: count === 2 ? t("Zwei Spalten nebeneinander", "Two columns side by side") : t("Drei Spalten nebeneinander", "Three columns side by side"),
@@ -3229,7 +3275,7 @@ function TiptapSession({
     },
     {
       id: "tabs",
-      group: "blocks",
+      group: "layout",
       name: t("Tabs", "Tabs"),
       keywords: ["tabs", "reiter", "registerkarten"],
       description: t("Inhalte in Tabs umschalten", "Switch between content in tabs"),
@@ -3258,7 +3304,7 @@ function TiptapSession({
     },
     {
       id: "cloze",
-      group: "text",
+      group: "advanced",
       name: t("Lücke (Lernkarte)", "Cloze (flashcard)"),
       keywords: ["lücke", "lückentext", "cloze", "lernkarte", "flashcard", "karteikarte"],
       description: t("Markierten Text auf einer Lernkarte abfragen", "Ask for the selected text on a flashcard"),
@@ -3267,7 +3313,7 @@ function TiptapSession({
     },
     {
       id: "spoiler",
-      group: "text",
+      group: "advanced",
       name: t("Spoiler", "Spoiler"),
       keywords: ["verdecken", "versteckt", "hide", "geheim"],
       description: t("Text verdecken, bis jemand darauf klickt", "Hide text until someone clicks it"),
@@ -3276,7 +3322,8 @@ function TiptapSession({
     },
     {
       id: "divider",
-      group: "text",
+      group: "basic",
+      shortcut: "---",
       name: t("Trennlinie", "Divider"),
       keywords: ["hr", "divider", "linie", "---"],
       description: t("Inhalte voneinander trennen", "Separate content"),
@@ -3285,7 +3332,7 @@ function TiptapSession({
     },
     {
       id: "page-break",
-      group: "text",
+      group: "advanced",
       name: t("Seitenumbruch", "Page break"),
       keywords: ["seitenumbruch", "pagebreak", "page break", "umbruch", "newpage", "break", "drucken", "print", "pdf"],
       description: t("Beim Drucken und im PDF auf einer neuen Seite weiter", "Continue on a new page in print and PDF"),
@@ -3334,7 +3381,7 @@ function TiptapSession({
   const slashSectionList: SlashSection<SlashItem>[] = !slash
     ? []
     : slashParent
-      ? [{ group: slashParent.group || "blocks", items: slashParent.children || [] }]
+      ? [{ group: slashParent.group || "basic", items: slashParent.children || [] }]
       : slashSections(commands, slash.query, slashRecents);
   const slashMatches = slashSectionList.flatMap((section) => section.items);
   // Runs a block command; typed "/…" text is removed first. An entry with a
@@ -3372,8 +3419,10 @@ function TiptapSession({
     setSlash({ ...menu, sub: null });
     setSlashActive(Math.max(0, parentIndex));
   };
-  // A typed query that matches nothing closes the menu ("und/oder").
-  if (slash?.mode === "inline" && slash.query && !slashMatches.length)
+  // A typed query that matches nothing keeps the menu open with "No results"
+  // (as Notion does); a space after it ends the "/" word ("und/oder weiter"),
+  // as do Escape and Backspace past the "/".
+  if (slash?.mode === "inline" && /\s$/.test(slash.query) && !slashMatches.length)
     setSlash(null);
   // While the page scrolls the menu follows the "/" on its own
   // (modules/editor-kit/ui/slash-menu.tsx, #1189) – the editor does not render again.
@@ -3524,6 +3573,7 @@ function TiptapSession({
       : { ...current.attrs, src: result.original, original: null, annotations: null };
     editor.view.dispatch(editor.state.tr.setNodeMarkup(target.pos, undefined, attrs));
   }
+  const documentEmpty = useEditorState({ editor, selector: ({ editor: current }) => !!current && current.isEmpty });
   const activeFormats = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -3571,6 +3621,14 @@ function TiptapSession({
     },
   });
   const { headings, groups } = useDocumentIndex(editor?.state.doc, embedded);
+  // "Type to search …" after a "/" with nothing typed yet.
+  const slashHintAt = slash && slash.mode === "inline" && !slash.bare && !slash.query ? slash.from : null;
+  const shownSlashHint = useRef<number | null>(null);
+  useLayoutSync(() => {
+    if (!editor || editor.isDestroyed || shownSlashHint.current === slashHintAt) return;
+    shownSlashHint.current = slashHintAt;
+    showSlashHint(editor.view, slashHintAt);
+  }, [editor, slashHintAt]);
   // The mention dialog's day of the journal (modules/documents/ui/mention-picker.tsx).
   async function insertDayLink(date: string) {
     try {
@@ -3595,8 +3653,23 @@ function TiptapSession({
     setLinkEdit(target);
     setLinkText(target.text);
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
+    // Under the end of the selection (Notion's link popover).
+    const size = editor.state.doc.content.size;
+    try {
+      const start = editor.view.coordsAtPos(Math.min(target.from, size));
+      const end = editor.view.coordsAtPos(Math.min(target.to, size));
+      setLinkAnchor({ left: start.left, top: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) });
+    } catch {
+      // A position that no longer draws: under the editor's top edge.
+      const box = editor.view.dom.getBoundingClientRect();
+      setLinkAnchor({ left: box.left, top: box.top, bottom: box.top });
+    }
     setLink(true);
   };
+  const closeLinkPopover = useCallback(() => {
+    setLink(false);
+    if (editor && !editor.isDestroyed && !editor.isFocused) editor.commands.focus();
+  }, [editor]);
   // The mention dialog's hits in the order they are shown; mouse and
   // keyboard pick through the same list.
   const referenceBlockHits = useBlockReferences(workspaceId, references ? referenceQuery : "", pageId);
@@ -4480,8 +4553,27 @@ function TiptapSession({
           ) : (
             <DocumentBlockControls
               editor={editor}
+              onPickBlock={
+                editable
+                  ? (pos) => {
+                      setSlash({ from: pos, mode: "inline", bare: true, query: "" });
+                      setSlashActive(0);
+                      setSlashRecents(readSlashRecents());
+                    }
+                  : undefined
+              }
               onCopyLink={bindings.copyLink}
               onTurnIntoPage={editable && canCreatePages && !rowId ? convertBlocksToPage : undefined}
+              onTableToDatabase={
+                editable && canCreatePages && !embedded && !draft
+                  ? (pos) => {
+                      if (!editor || editor.isDestroyed) return;
+                      // The conversion takes the table around the caret.
+                      editor.commands.setTextSelection(Math.min(pos + 4, editor.state.doc.content.size));
+                      runAction(convertTableToDatabase());
+                    }
+                  : undefined
+              }
               onSheetToTable={
                 editable && canCreatePages && !rowId && !draft
                   ? (pos) => {
@@ -4512,6 +4604,7 @@ function TiptapSession({
               <EditorContent editor={editor} />
             </DocumentBlockControls>
           )}
+          {emptyStart && documentEmpty && editable && !source && !embedded && emptyStart}
         </div>
         <TaskStatusMenu editor={editor} target={statusMenu} onClose={() => setStatusMenu(null)} />
         {sheetToTable && editor && (
@@ -4885,69 +4978,45 @@ function TiptapSession({
           {!linkedShown.length && <p className="muted">{t("Keine passende Datenbank.", "No matching database.")}</p>}
         </div>
       </Modal>
-      <Modal sheet open={link} onClose={() => setLink(false)} title={linkEdit?.href ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const href = linkUrl.trim();
-            if (/^https?:\/\//.test(href) || href.startsWith("mailto:") || href.startsWith("/")) {
-              if (editor && !editor.isDestroyed) {
-                // Someone may have edited the text meanwhile: then the
-                // selection decides again.
-                const state = editor.state;
-                const target = linkEdit && targetFits(state, linkEdit) ? linkEdit : linkTarget(state);
-                const tr = applyLinkEdit(state, target, { text: linkText, href });
-                if (tr) {
-                  beginUndoStep(state);
-                  editor.view.dispatch(tr);
-                  beginUndoStep(editor.state);
-                }
-                editor.commands.focus();
-              }
-              setLink(false);
-            } else onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
+      {link && linkAnchor && editor && !editor.isDestroyed && (
+        <LinkPopover
+          anchor={linkAnchor}
+          host={editor.view.dom}
+          pages={pages}
+          initialUrl={linkUrl}
+          initialText={linkText}
+          textEditable={!!linkEdit?.textEditable}
+          editing={!!linkEdit?.href}
+          onApply={({ href, text }) => {
+            if (!(/^https?:\/\//i.test(href) || /^mailto:/i.test(href) || href.startsWith("/"))) {
+              onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
+              return false;
+            }
+            if (editor.isDestroyed) return true;
+            // Someone may have edited the text meanwhile: then the
+            // selection decides again.
+            const state = editor.state;
+            const target = linkEdit && targetFits(state, linkEdit) ? linkEdit : linkTarget(state);
+            const tr = applyLinkEdit(state, target, { text, href });
+            if (tr) {
+              beginUndoStep(state);
+              editor.view.dispatch(tr);
+              beginUndoStep(editor.state);
+            }
+            editor.commands.focus();
+            return true;
           }}
-        >
-          {linkEdit?.textEditable && (
-            <label>
-              {t("Text", "Text")}
-              <input
-                value={linkText}
-                onChange={(e) => setLinkText(e.target.value)}
-                placeholder={linkEdit.from === linkEdit.to ? t("Leer: die Adresse", "Empty: the address") : undefined}
-              />
-            </label>
-          )}
-          <label>
-            {t("Adresse", "Address")}
-            <input
-              autoFocus
-              value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
-              placeholder="https://…"
-            />
-          </label>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                if (editor && !editor.isDestroyed) {
-                  const state = editor.state;
-                  const tr = linkEdit && targetFits(state, linkEdit) ? removeLink(state, linkEdit) : null;
-                  if (tr) editor.view.dispatch(tr);
-                  else editor.chain().focus().extendMarkRange("link").unsetLink().run();
-                  editor.commands.focus();
-                }
-                setLink(false);
-              }}
-            >
-              {t("Link entfernen", "Remove link")}
-            </button>
-            <button className="button primary">{linkEdit?.href ? t("Speichern", "Save") : t("Einfügen", "Insert")}</button>
-          </div>
-        </form>
-      </Modal>
+          onRemove={() => {
+            if (editor.isDestroyed) return;
+            const state = editor.state;
+            const tr = linkEdit && targetFits(state, linkEdit) ? removeLink(state, linkEdit) : null;
+            if (tr) editor.view.dispatch(tr);
+            else editor.chain().focus().extendMarkRange("link").unsetLink().run();
+            editor.commands.focus();
+          }}
+          onClose={closeLinkPopover}
+        />
+      )}
       {diagram && (
         <DiagramEditorDialog
           editor={editor}
@@ -5000,6 +5069,17 @@ function TiptapSession({
         dates
         peopleFirst={referenceTask}
         selfId={userId}
+        anchor={referenceAnchor}
+        onCreatePage={
+          editable && canCreatePages && !embedded && !draft?.journal && subPageCreator()
+            ? () => {
+                referenceByAt.current = false;
+                setReferences(false);
+                setReferenceQuery("");
+                runAction(createSubPage());
+              }
+            : undefined
+        }
         extra={{
           items: referenceBlockItems,
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,

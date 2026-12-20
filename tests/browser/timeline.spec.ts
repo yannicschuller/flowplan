@@ -6,6 +6,12 @@ async function settings(scope: Page | Locator) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   return scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true });
 }
+// The settings are a panel over the grid: closed before the bars are used.
+async function closeSettings(scope: Page | Locator) {
+  const button = scope.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).first();
+  if ((await button.getAttribute("aria-expanded")) === "true") await button.click();
+  await expect(scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true })).toHaveCount(0);
+}
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
 // when it is left empty).
@@ -179,6 +185,7 @@ test("timeline scales persist, mouse and touch shift and resize ranges, keyboard
     await (await settings(timeline))
       .getByLabel("Timeline: Datum", { exact: true })
       .fill("2026-09-21");
+    await closeSettings(timeline);
     const row = timeline.locator(`[data-row-id="${f.a.id}"]`),
       body = row.locator(".timeline-range-body");
     await expect(body).toHaveAttribute(
@@ -343,6 +350,7 @@ test("dragging either edge of a three-day bar onto the other makes it a one-day 
     await page.goto(`/#page=${f.source.id}`);
     const timeline = page.getByRole("region", { name: "Timeline", exact: true });
     await (await settings(timeline)).getByLabel("Timeline: Datum", { exact: true }).fill("2026-09-21");
+    await closeSettings(timeline);
     const cells = async (id: string) => (await f.read()).rows.find((r: any) => r.id === id).cells;
     // The right handle two days (64 px in the month scale) to the left: the
     // bar turns into a one-day bar on its way and the drop saves one day.
@@ -467,6 +475,7 @@ test("timeline conflicts retain date drafts, remote changes cancel active gestur
     await (await settings(timeline))
       .getByLabel("Timeline: Datum", { exact: true })
       .fill("2026-09-21");
+    await closeSettings(timeline);
     const bar = timeline.locator(
         `[data-row-id="${f.a.id}"] .timeline-range-body`,
       ),
@@ -583,12 +592,10 @@ test("linked timelines keep independent zoom and update source dates while calen
       page.locator(".calendar-event").filter({ hasText: "Plan" }),
     ).toHaveCount(3, { timeout: 15000 });
     const source = page
-        .locator(".calendar-day")
-        .filter({ has: page.getByRole("button", { name: "11", exact: true }) })
+        .locator(`.calendar-day[data-day="${month}-11"]`)
         .locator(".calendar-event"),
       target = page
-        .locator(".calendar-day")
-        .filter({ has: page.getByRole("button", { name: "14", exact: true }) });
+        .locator(`.calendar-day[data-day="${month}-14"]`);
     if (info.project.name === "mobile") return;
     await source.dragTo(target);
     await expect

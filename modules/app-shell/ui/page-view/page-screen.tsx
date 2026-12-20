@@ -7,7 +7,6 @@ import { OfflineFailedUploads, OfflinePageNotice } from "@/modules/offline/ui/of
 import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
 import { BookNav, BookNext } from "@/modules/documents/ui/book-nav";
 import { contextOf } from "@/modules/document-model/page-properties";
-import { X } from "@phosphor-icons/react";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import { appCache, pageKey } from "@/modules/shared/swr-cache";
 import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
@@ -21,7 +20,9 @@ import { PageSkeleton } from "@/modules/ui/ui/ui";
 import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
 import { relativeTime } from "@/modules/ui/ui/format";
+import { useSmallTextPages } from "@/modules/document-model/small-text-client";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "@/modules/documents/ui/page-chrome";
+import { EmptyPageStart } from "@/modules/documents/ui/empty-page-start";
 import { COMPACT_HEADER_CLASS } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
 import { htmlHasContent } from "@/modules/document-model/title-hint";
@@ -36,10 +37,11 @@ import { isOpenDatabase } from "../page-data";
 import type { ShellModel } from "../shell-model";
 export function PageScreen({ shell }: { shell: ShellModel }) {
   "use no memo";
-  const { addPageFlow, atRender, core, dialogs, env, journalDay, journalOpeners, navigation, pageOpening, pageView, prefs, preload, treeDrag, treeUi, view } = shell;
-  const { addPage, dropFilesOnDatabase } = addPageFlow;
+  const { addPageFlow, atRender, core, dialogs, env, journalDay, journalOpeners, navigation, newPageFlow, pageOpening, pageView, prefs, preload, treeDrag, treeUi, view } = shell;
+  const { addPage, converting, dropFilesOnDatabase, emptyPageToDatabase } = addPageFlow;
+  const { openTemplates } = newPageFlow;
   const { act, boot, busy, currentId: currentIdRef, data, localOpen, missingPage, mutate, notify, notifyError, offlineQueue, online, pageId, pageHtml, readHtml, refresh, refreshInBackground, revalidating, screen, setData, setPageId, setPageRows, setSince, since } = core;
-  const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setInboxSort, setSourcePage } = dialogs;
+  const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setImportWizard, setInboxSort, setSourcePage } = dialogs;
   const { clock, locale, phone, setStatus, t } = env;
   const { ensureDraftDay, flushOfflineDay, rollJournal, setOfflineDayHtml } = journalDay;
   const { openJournalDate, openJournalToday } = journalOpeners;
@@ -47,7 +49,9 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { openedLocally } = atRender;
   const { kindOff, reading } = pageView;
+  const { showCommentsPanel } = shell.sidePanels;
   const { allPagesWide, commentsAbove, commentsNoted, commentsReveal, commentsShown, titleRoute, uiAi } = prefs;
+  const smallTextPages = useSmallTextPages();
   const { openingKind, openingPage } = preload;
   const { dropOnDatabase } = treeDrag;
   const { revealJournalDays, setRevealJournalDays } = treeUi;
@@ -103,6 +107,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
           <div className="page-layout">
             <div className={openingPage ? pageContentClass(openingPage, {
               fullWidth: showsFullWidth(openingPage.full_width, allPagesWide),
+              smallText: smallTextPages.has(openingPage.id),
               blockRoom: openingKind === "document" && !reading && !openingPage.locked,
             }) : "page-content"}>
               <PageSkeleton
@@ -132,7 +137,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
           <div className={`page-layout ${comments && commentsShown && !recordFull && !commentsAbove ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
             <article
               data-revalidating={revalidating ? "true" : undefined}
-              className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
+              className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), smallText: smallTextPages.has(data.page.id), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
             >
               {/* A record as a page of its own (#231): only the record. */}
               {!recordFull && (<>
@@ -187,6 +192,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 kindOff={kindOff}
                 onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
                 onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
+                onAddComment={commentsShown && !data.encrypted && !data.draft && !data.offlineNew && !recordFull ? showCommentsPanel : undefined}
                 onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
                 aiTitle={
                   data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
@@ -481,6 +487,20 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         : undefined
                   }
                   onSourceClose={() => setSourcePage(null)}
+                  emptyStart={
+                    // A plain page of its own: no day of a journal, no draft, no
+                    // sub-pages the new database would leave behind.
+                    canCreate && !data.draft && !data.journalDay && !data.templateDraft && !data.page.locked && !recordFull &&
+                    !boot.spaces.find((sp) => sp.id === data.page.space_id)?.encrypt_titles &&
+                    !activePages.some((p) => p.parent_id === data.page.id) ? (
+                      <EmptyPageStart
+                        busy={converting}
+                        onDatabase={emptyPageToDatabase && ((type, name) => runWorkspaceAction(emptyPageToDatabase(data.page, type, name)))}
+                        onTemplates={openTemplates}
+                        onImport={() => setImportWizard(true)}
+                      />
+                    ) : undefined
+                  }
                   readOnlyHint={
                     reading
                       ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")
@@ -519,17 +539,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
               <AiSummaryPanel target={aiSummary} onClose={() => setAiSummary(null)} />
             )}
             {comments && commentsShown && !recordFull && !commentsAbove && (
-              <aside className="comments-panel">
-                <header>
-                  <h3>{t("Kommentare", "Comments")}</h3>
-                  <button
-                    className="icon-button"
-                    aria-label={t("Kommentare schließen", "Close comments")}
-                    onClick={() => setComments(false)}
-                  >
-                    <X />
-                  </button>
-                </header>
+              <aside className="comments-panel" aria-label={t("Kommentare", "Comments")}>
                 <CommentHub
                   key={data.page.id}
                   pageId={data.page.id}
@@ -539,9 +549,13 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                   userId={boot.user.id}
                   act={act}
                   time={(value) => relativeTime(value, clock, locale)}
+                  onClose={() => setComments(false)}
+                  author={{ id: boot.user.id, name: boot.user.name }}
+                  following={data.following}
+                  onFollow={(follow) => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow }))}
                 />
                 {/* Formatted, with attachments and page mentions (#450). */}
-                <PageCommentField pageId={data.page.id} act={act} placeholder={t("Schreibe einen Kommentar …", "Write a comment …")} />
+                <PageCommentField pageId={data.page.id} act={act} author={{ id: boot.user.id, name: boot.user.name }} placeholder={t("Kommentar hinzufügen …", "Add a comment …")} />
               </aside>
             )}
           </div>

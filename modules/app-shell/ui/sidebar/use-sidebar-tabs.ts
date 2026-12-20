@@ -1,8 +1,10 @@
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { sidebarTabShortcut } from "@/modules/chat/sidebar-tabs";
 import { setSidebarTabsLocal, sidebarTabsPref, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
-import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, isSidebarTabIcon, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
+import { SIDEBAR_LAYOUT_MAX, SidebarTabChangedError, addRowOp, moveRowToTabOp, newDatabaseViewSection, sidebarRowTwin, isSidebarTabIcon, isStoredSidebarTab, resetTabOp, resettableSidebarTab, sidebarTabRows, setTabNamesHiddenOp, sidebarTabChangedFromStart, moveTabOp, newCustomTab, offeredSidebarPresets, presetTab, removableSidebarTab, sidebarTabRowIds, renameTabOp, resolveSidebarTabId, setTabIconOp, visibleSidebarTabs, type SidebarLayoutOp, type SidebarLayoutTab, type SidebarTabIcon, type SidebarTabPreset, type SidebarTabStep } from "@/modules/shared/sidebar-layout";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { showToast } from "@/modules/ui/ui/toast";
+import { watchSidebarViewShortcut, type SidebarViewShortcut } from "@/modules/ui/sidebar-view-shortcut";
 import { useState, useEffectEvent, useRef } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -47,7 +49,11 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     name: tabName(tab),
     icon: isSidebarTabIcon(tab.icon) ? tab.icon : undefined,
     removable: removableSidebarTab(layout, tab.id, available),
+    // "Reset tab": a built-in tab that is no longer as it started.
+    resettable: resettableSidebarTab(tab) && isStoredSidebarTab(layout, tab) && sidebarTabChangedFromStart(layout, tab.id),
   }));
+  // "Hide tab names" (the tab row's menu): icons only.
+  const tabNamesHidden = layout.hideTabNames === true;
   const tabsPossible = visibleTabs.length > 1;
   const tabsActive = sidebarTabsOn && tabsPossible;
   const sidebarTabs = tabsActive ? visibleIds : [];
@@ -74,7 +80,13 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
       stalled: (cause) => notifyError(cause),
     }).catch((e) => {
       if (e instanceof SidebarTabChangedError)
-        return notifyError(new Error(t("Der Tab hat sich inzwischen geändert. Lösche ihn noch einmal, um es zu bestätigen.", "The tab changed meanwhile. Delete it again to confirm.")));
+        return notifyError(
+          new Error(
+            e.change === "reset"
+              ? t("Der Tab hat sich inzwischen geändert. Setze ihn noch einmal zurück, um es zu bestätigen.", "The tab changed meanwhile. Reset it again to confirm.")
+              : t("Der Tab hat sich inzwischen geändert. Lösche ihn noch einmal, um es zu bestätigen.", "The tab changed meanwhile. Delete it again to confirm."),
+          ),
+        );
       if (!(e instanceof SidebarLayoutRefusedError)) return notifyError(e);
       notifyError(
         new Error(
@@ -179,6 +191,22 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     // confirmation refuse the delete.
     await removeTabAndChoose(tab, { available, seen: sidebarTabRowIds(shown), shown: visibleIds, chosen: sidebarTab, edit: settleLayout, selection });
   };
+  // "Reset tab": asked first, since the rows added to it go; rows added
+  // after the confirmation (another device) refuse it.
+  const resetTab = (tab: string) => {
+    resetTabAsked(tab).catch(notifyError);
+  };
+  const resetTabAsked = async (tab: string) => {
+    const shown = visibleTabs.find((entry) => entry.id === tab);
+    if (!shown || !resettableSidebarTab(shown) || !isStoredSidebarTab(layout, shown) || !sidebarTabChangedFromStart(layout, tab)) return;
+    const ok = await confirmDanger(
+      t(`Tab „${tabName(shown)}“ auf seine ersten Einträge zurücksetzen? Was du hinzugefügt hast, wird aus dem Tab entfernt.`, `Reset the tab “${tabName(shown)}” to its starting entries? What you added is removed from the tab.`),
+      t("Zurücksetzen", "Reset"),
+    );
+    if (!ok) return;
+    await settleLayout(resetTabOp(tab, sidebarTabRows(shown)));
+  };
+  const setTabNamesHidden = (hidden: boolean) => editLayout(setTabNamesHiddenOp(hidden));
   // Opening a conversation from anywhere (a notification, a link, the
   // quick search) shows the tab that lists the chat – only when a place
   // opens, not when the tab is changed by hand.
@@ -204,6 +232,20 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     pick(tab);
     return true;
   });
-  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, sidebarTabs, chooseStacked, editLayout, moveTab, tabPresets, addTab, renamingTab, tabRowShown, setRenamingTab, renameTab, setTabIcon, removeTab, sidebarTabsOn, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
+  // "Add view to sidebar" of a database's view menu: a section in the tab
+  // shown (one already in a tab that shows is left, one kept in a hidden tab
+  // is moved here), as the "+ Add section" dialog does.
+  const addViewShortcut = useEffectEvent((shortcut: SidebarViewShortcut) => {
+    const row = newDatabaseViewSection(shortcut.workspaceId, shortcut.pageId, shortcut.viewId);
+    const twin = sidebarRowTwin(layout, sidebarTab, "sections", row);
+    if (twin && visibleTabs.some((tab) => tab.id === twin.tab.id)) {
+      showToast({ text: t("Diese Ansicht ist schon in der Seitenleiste.", "This view is already in the sidebar.") });
+      return;
+    }
+    editLayout(twin ? moveRowToTabOp(twin.tab.id, twin.row.id, sidebarTab) : addRowOp(sidebarTab, "sections", row));
+    showToast({ text: t("Ansicht in der Seitenleiste abgelegt", "View added to the sidebar") });
+  });
+  useSubscription(() => watchSidebarViewShortcut(addViewShortcut), []);
+  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, tabNamesHidden, setTabNamesHidden, resetTab, sidebarTabs, chooseStacked, editLayout, moveTab, tabPresets, addTab, renamingTab, tabRowShown, setRenamingTab, renameTab, setTabIcon, removeTab, sidebarTabsOn, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
 }
 export type SidebarTabsState = ReturnType<typeof useSidebarTabs>;

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { addBoardGroup, escapeViewSettings } from "./database-controls";
 
 // #933: a board in a database without a select property showed one "Ohne
 // Gruppe" column and no way to add another. Now a hint says where columns
@@ -39,11 +40,11 @@ test("a board without a select property: add group creates a column", async ({ p
   const hint = page.getByRole("note").filter({ hasText: "Auswahl-, Status- oder Personen-Eigenschaft" });
   await expect(hint).toBeVisible();
   await hint.getByRole("button", { name: "Gruppieren nach" }).click();
-  const panel = page.getByRole("dialog", { name: "Gruppierung" });
+  // Larger screens: the view settings' Gruppieren page; phones: the Group chip's dialog.
+  const panel = page.getByRole("complementary", { name: "Ansichtseinstellungen", exact: true }).or(page.getByRole("dialog", { name: "Gruppierung" }));
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Automatisch", { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
+  await escapeViewSettings(page, panel);
 
   // Add group: the first column.
   await page.locator("button.board-add-group").click();
@@ -62,10 +63,8 @@ test("a board without a select property: add group creates a column", async ({ p
   expect(status).toMatchObject({ type: "select", options: ["Als Nächstes"] });
   expect(data.database.views[0].groupBy).toBe(status.id);
 
-  // Further columns go on through the usual Add group.
-  await page.locator("button.board-add-group").click();
-  await page.getByLabel("Name der neuen Gruppe").fill("Erledigt");
-  await page.getByLabel("Name der neuen Gruppe").press("Enter");
+  // Further columns go on through the Group chip's "Neue Gruppe".
+  await addBoardGroup(page, "Erledigt");
   await expect(page.getByRole("region", { name: "Gruppe Erledigt" })).toBeVisible();
   await expect
     .poll(async () => (await read()).database.fields.filter((f: { type: string }) => f.type === "select").map((f: { options: string[] }) => f.options))

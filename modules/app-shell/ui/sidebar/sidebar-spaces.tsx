@@ -3,11 +3,12 @@
 // the selection bar, a focused branch (#318), every space with its tree and
 // tools, the live region and "Bereich hinzufügen". Rendered through the
 // sections of the person's layout (sidebar-home.tsx).
+import { useContext } from "react";
 import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { libraryHash } from "@/modules/document-model/library";
-import { CaretRight, ArrowUp, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey } from "@phosphor-icons/react";
+import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal } from "@phosphor-icons/react";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -16,7 +17,10 @@ import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
 import { shownLimit } from "@/modules/shared/sidebar-layout";
 import { browseHash } from "@/modules/ui/browse-location";
-import { ViewAllRow } from "./section-parts";
+import { SectionMenuContext, ViewAllRow } from "./section-parts";
+import { openSidebarCustomize } from "./sidebar-customize";
+import { closePagesFilter, openPagesFilter, useShowPagesFilter } from "./pages-filter";
+import { deviceOffline } from "@/modules/ui/ui/ui";
 import { runWorkspaceAction } from "../background-tasks";
 import { PageSelectionBar } from "../page-selection/page-selection-bar";
 import type { ShellModel } from "../shell-model";
@@ -30,6 +34,10 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
   const { filterMatches } = spaceTree;
   const { branchPage } = treeBranchState;
   const { setTreeFilter, treeFilter } = treeUi;
+  const opened = useShowPagesFilter();
+  const phone = !!shell.sidebarModel.chipNav;
+  // Folded unless asked for (or holding text); the phone's drawer keeps it.
+  if (!phone && !opened && !treeFilter) return null;
   return (
     <>
       <div className="tree-filter position-sticky top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1*theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">
@@ -37,12 +45,21 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
         <input
           type="search"
           value={treeFilter}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- "Filter pages" opened the field to type in it
+          autoFocus={opened}
           onChange={(e) => setTreeFilter(e.target.value)}
+          onBlur={(e) => {
+            // Folding moves the rows below up: a click on one of them (View
+            // all, a page) would land on the next. Only focus leaving the
+            // sidebar folds an empty field; Escape folds it at once.
+            if (!e.currentTarget.value && !e.currentTarget.closest("aside")?.contains(nodeOf(e.relatedTarget))) closePagesFilter();
+          }}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
             e.preventDefault();
             e.stopPropagation();
             setTreeFilter("");
+            closePagesFilter();
             // Done filtering: leave the field (phones close the keyboard).
             e.currentTarget.blur();
           }}
@@ -68,8 +85,9 @@ export function SidebarPagesFilter({ shell }: { shell: ShellModel }) {
 // without the selection bar and "Bereich hinzufügen".
 export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { shell: ShellModel; only?: string; among?: ReadonlySet<string>; exclude?: ReadonlySet<string>; limit?: number; branch?: boolean }) {
   "use no memo";
+  const openSectionMenu = useContext(SectionMenuContext);
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
-  const { addPage, fileDrop, pickFilePages, setFileDrop, uploadFilePages } = addPageFlow;
+  const { addPage, createLibraryPage, fileDrop, pickFilePages, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
   const { setContentManager, setNewSpace, setSpaceExport, setSpaceKeys, setSpaceManager } = dialogs;
   const { docPlaceChosen, placeFromTree } = docListPlace;
@@ -212,7 +230,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
           </button>
           {/* The tools wrap under a long name instead of squeezing it; Export
               is in the … menu (#674), one icon fewer to wrap. */}
-          <span className="nav-section-tools">
+          <span className="nav-section-tools" data-space-tools={space.id}>
             {space.encrypted ? (
               <button
                 className="icon-button"
@@ -225,21 +243,18 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
             ) : null}
             {canCreate && (
               <button
-                className={`icon-button ${selecting ? "active" : ""}`}
-                title={t("Seiten auswählen", "Select pages")}
-                aria-pressed={selecting}
-                onClick={() =>
-                  selecting ? clearSelection() : setSelecting(true)
-                }
-              >
-                <CheckSquare size={14} />
-              </button>
-            )}
-            {canCreate && (
-              <button
                 className="icon-button"
                 title={t(`Seite in ${space.name} hinzufügen`, `Add page in ${space.name}`)}
-                onClick={() => addPage("document", null, space.id)}
+                // An untitled page at once, opened with its title focused;
+                // Alt+click asks for the kind first.
+                onClick={(e) => {
+                  if (e.altKey || deviceOffline()) return addPage("document", null, space.id);
+                  runWorkspaceAction(
+                    createLibraryPage(space.id, null, t("Ohne Titel", "Untitled")).then((id) => {
+                      if (id) subPageCreator.open(id, null);
+                    }),
+                  );
+                }}
               >
                 <Plus size={14} />
               </button>
@@ -252,7 +267,31 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                   <DotsThree size={16} />
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end">
+                  <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown sidebar-row-menu" align="end">
+                    {canCreate && (
+                      <>
+                        <Dropdown.Item className="dropdown-item" onSelect={() => (selecting ? clearSelection() : setSelecting(true))}>
+                          <CheckSquare />
+                          {selecting ? t("Auswahl beenden", "Stop selecting") : t("Seiten auswählen", "Select pages")}
+                        </Dropdown.Item>
+                      </>
+                    )}
+                    <Dropdown.Item className="dropdown-item" onSelect={openPagesFilter}>
+                      <FunnelSimple />
+                      {t("Seiten filtern", "Filter pages")}
+                    </Dropdown.Item>
+                    {/* The whole space, a level at a time (#browse/all/<space>). */}
+                    <Dropdown.Item
+                      className="dropdown-item"
+                      onSelect={() => {
+                        setMobile(false);
+                        location.hash = browseHash({ tab: "all", spaceId: space.id });
+                      }}
+                    >
+                      <ArrowUpRight />
+                      {t("Im Seitenbrowser öffnen", "Open in the page browser")}
+                    </Dropdown.Item>
+                    <Dropdown.Separator className="dropdown-separator" />
                     {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
                       <>
                         <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceManager({ space })}>
@@ -348,6 +387,27 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                         </Dropdown.Item>
                       </>
                     )}
+                    <Dropdown.Separator className="dropdown-separator" />
+                    {/* The section's own menu (Move up, Move to tab, Remove) for who
+                        has no right-click or long press at hand. */}
+                    {openSectionMenu && (
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={() =>
+                          setTimeout(() => {
+                            const tools = document.querySelector<HTMLElement>(`[data-space-tools="${CSS.escape(space.id)}"]`);
+                            if (tools) openSectionMenu(tools);
+                          })
+                        }
+                      >
+                        <DotsThree />
+                        {t("Menü des Abschnitts", "Section menu")}
+                      </Dropdown.Item>
+                    )}
+                    <Dropdown.Item className="dropdown-item" onSelect={openSidebarCustomize}>
+                      <SlidersHorizontal />
+                      {t("Seitenleiste anpassen", "Customize sidebar")}
+                    </Dropdown.Item>
                   </Dropdown.Content>
                 </Dropdown.Portal>
               </Dropdown.Root>

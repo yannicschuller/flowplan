@@ -4,17 +4,33 @@
 export type SlashGroup =
   | "recent"
   | "ai"
-  | "text"
-  | "lists"
-  | "blocks"
+  | "basic"
   | "media"
-  | "math"
   | "database"
+  | "advanced"
+  | "layout"
+  | "inline"
   | "extensions"
-  | "advanced";
-// The order of the sections when nothing is typed.
+  // Only for a typed query: one flat list of every match.
+  | "filtered";
+// The order of the sections when nothing is typed (Notion's: basic blocks, media, database, advanced, layout, inline).
 // "extensions": block types of the workspace's block extensions (modules/marketplace/plugins.ts).
-export const SLASH_GROUPS: SlashGroup[] = ["ai", "text", "lists", "blocks", "media", "math", "database", "extensions", "advanced"];
+export const SLASH_GROUPS: SlashGroup[] = ["ai", "basic", "media", "database", "advanced", "layout", "inline", "extensions"];
+
+// The order inside a group, as Notion lists its blocks; blocks not named here
+// follow in the order the editor registers them.
+const SLASH_ORDER = [
+  "text", "h1", "h2", "h3", "h4", "bullets", "numbered", "todo", "toggle", "subpage", "callout", "quote", "table", "divider", "page-link-card",
+  "file", "media-library", "embed", "code", "draw", "clip", "voice", "whiteboard", "meet", "scan",
+  "query", "task-query", "linked-database", "metric", "dashboard",
+  "toc", "math", "mermaid", "flow", "drawio", "plot", "synced", "synced-insert", "workflow-button", "sub-pages", "recent-pages", "citation", "bibliography", "footnote", "page-embed", "page-break", "cloze", "spoiler",
+  "columns", "tabs",
+  "mention", "status", "fraction", "inline-math",
+];
+const orderOf = (command: { id?: string }) => {
+  const index = command.id ? SLASH_ORDER.indexOf(command.id) : -1;
+  return index < 0 ? SLASH_ORDER.length : index;
+};
 
 export type SlashCommand = {
   // Stable identifier, remembered as recently used ("h2", "callout-tip" …).
@@ -23,6 +39,12 @@ export type SlashCommand = {
   description: string;
   keywords: string[];
   group?: SlashGroup;
+  // The markdown that makes the same block while typing ("#", "-", "1."),
+  // shown grey at the right of its row.
+  shortcut?: string;
+  // Listed only while filtering (the callout kinds: "/tip" finds the tip
+  // callout, the plain menu shows one Callout).
+  searchOnly?: boolean;
   // A second level: choosing the entry shows these instead of inserting
   // (the callout kinds). They are also found directly when typing.
   children?: SlashCommand[];
@@ -75,9 +97,11 @@ export function flattenCommands<T extends Omit<SlashCommand, "children">>(comman
 }
 
 // The sections of the menu. Without a query: the recently used blocks first,
-// then every group in its order. With a query: the matches (second-level
-// entries included, so "/tip" finds the tip callout right away) grouped, the
-// groups ordered by their best match, so the first entry is the best one.
+// then every group in its order. With a query: one flat "filtered" list of
+// the matches (second-level entries included, so "/tip" finds the tip callout
+// right away), the best match first. Matches of the name come before the
+// others and hide them ("/head" finds the headings, not the table of contents,
+// whose keyword is "headings").
 export function slashSections<T extends Omit<SlashCommand, "children">>(
   commands: (T & { children?: T[] })[],
   query: string,
@@ -92,20 +116,25 @@ export function slashSections<T extends Omit<SlashCommand, "children">>(
       .slice(0, MAX_RECENTS);
     if (recent.length) sections.push({ group: "recent", items: recent });
     for (const group of SLASH_GROUPS) {
-      const items = commands.filter((command) => (command.group || "advanced") === group);
+      const items = commands
+        .filter((command) => (command.group || "advanced") === group && !command.searchOnly)
+        .map((command, index) => ({ command, index }))
+        .sort((a, b) => orderOf(a.command) - orderOf(b.command) || a.index - b.index)
+        .map((entry) => entry.command);
       if (items.length) sections.push({ group, items });
     }
     return sections;
   }
-  const ranked = rankCommands(flattenCommands(commands), query);
-  const sections: SlashSection<T>[] = [];
-  for (const command of ranked) {
-    const group = command.group || "advanced";
-    const section = sections.find((s) => s.group === group);
-    if (section) section.items.push(command);
-    else sections.push({ group, items: [command] });
-  }
-  return sections;
+  const all = flattenCommands(commands);
+  const q = normalize(query);
+  const ranked = rankCommands(all, query);
+  // The label first: matches that start the name (or are an alias of it) hide
+  // the weaker ones; without those, matches of a name or keyword hide
+  // matches of the description.
+  const best = ranked.filter((command) => score(command, q) <= 1);
+  const named = ranked.filter((command) => score(command, q) < 5);
+  const items = best.length ? best : named.length ? named : ranked;
+  return items.length ? [{ group: "filtered", items }] : [];
 }
 
 // Recently used blocks, kept in this browser.

@@ -2,74 +2,36 @@ import { test, expect, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-// The sidebar's head at every width the sidebar can be dragged to (#1196):
-// the mark and the hide button always in full inside the sidebar and clear
-// of the resize handle, the instance's name and the word "flowplan" either
-// whole or gone (the name first), nothing sticking out – in a browser and
-// with the desktop app's traffic lights on the left (app/desktop-chrome.css).
-
-type Box = { left: number; right: number; top: number; bottom: number };
-type Head = {
-  sidebar: Box;
-  top: Box & { scrollWidth: number; clientWidth: number };
-  brand: Box;
-  mark: Box;
-  hide: Box;
-  word: (Box & { shown: boolean; scrollWidth: number; clientWidth: number }) | null;
-  name: (Box & { shown: boolean; scrollWidth: number; clientWidth: number }) | null;
-  inset: number;
-};
-
 const measure = (page: Page) =>
-  page.evaluate((): Head => {
-    const box = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-    };
-    const text = (el: Element | null) =>
-      el && {
-        ...box(el),
-        shown: getComputedStyle(el).display !== "none",
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-      };
-    const sidebar = document.querySelector("aside.sidebar")!;
-    const top = sidebar.querySelector(".sidebar-top")!;
-    const brand = top.querySelector(".brand")!;
+  page.locator("aside.sidebar").evaluate((sidebar) => {
+    const top = sidebar.querySelector(".sidebar-toolbar")!;
+    const bounds = sidebar.getBoundingClientRect();
     const inset = getComputedStyle(document.documentElement).getPropertyValue("--desktop-inset").trim();
+    const buttons = [".sidebar-hide", ".sidebar-inbox", ".sidebar-new-page"].map((selector) => {
+      const { left, right, width, height } = top.querySelector(selector)!.getBoundingClientRect();
+      return { selector, left, right, width, height };
+    });
     return {
-      sidebar: box(sidebar),
-      top: { ...box(top), scrollWidth: top.scrollWidth, clientWidth: top.clientWidth },
-      brand: box(brand),
-      mark: box(brand.querySelector(".brand-mark")!),
-      hide: box(top.querySelector(".sidebar-hide")!),
-      word: text(brand.querySelector(":scope > span")),
-      name: text(brand.querySelector(".instance-name")),
+      left: bounds.left,
+      right: bounds.right,
       inset: inset ? parseFloat(inset) : 0,
+      scrollWidth: top.scrollWidth,
+      clientWidth: top.clientWidth,
+      buttons,
     };
   });
 
-function check(head: Head, label: string) {
-  const { sidebar, top, brand, mark, hide, word, name } = head;
-  // Nothing in the head sticks out of it.
-  expect(top.scrollWidth, `${label}: the head overflows`).toBeLessThanOrEqual(top.clientWidth);
-  // The mark and the hide button in full, inside the sidebar, clear of the
-  // traffic lights and of the resize handle (4 px over the sidebar's edge).
-  for (const [what, b] of [["mark", mark], ["hide button", hide]] as const) {
-    expect(b.right - b.left, `${label}: ${what} squeezed`).toBeGreaterThanOrEqual(28);
-    expect(b.left, `${label}: ${what} left`).toBeGreaterThanOrEqual(sidebar.left + head.inset);
-    expect(b.right, `${label}: ${what} under the resize handle`).toBeLessThanOrEqual(sidebar.right - 4);
+function check(head: Awaited<ReturnType<typeof measure>>, label: string) {
+  expect(head.scrollWidth, `${label}: the toolbar overflows`).toBeLessThanOrEqual(head.clientWidth);
+  let start = head.left + head.inset;
+  for (const button of head.buttons) {
+    const name = `${label}: ${button.selector}`;
+    expect(button.width, `${name} squeezed`).toBeGreaterThanOrEqual(30);
+    expect(button.height, `${name} squeezed`).toBeGreaterThanOrEqual(30);
+    expect(button.left, `${name} overlaps the window controls or previous action`).toBeGreaterThanOrEqual(start);
+    expect(button.right, `${name} under the resize handle`).toBeLessThanOrEqual(head.right - 4);
+    start = button.right;
   }
-  // The brand ends before the button, its parts inside it.
-  expect(brand.right, `${label}: brand runs into the button`).toBeLessThanOrEqual(hide.left);
-  for (const part of [word, name]) {
-    if (!part?.shown) continue;
-    expect(part.right, `${label}: brand part past the brand`).toBeLessThanOrEqual(brand.right + 0.5);
-    // Whole or gone: never cut ("flowp…").
-    expect(part.scrollWidth, `${label}: brand part cut`).toBeLessThanOrEqual(part.clientWidth);
-  }
-  // The name goes before the word.
-  if (name?.shown) expect(word?.shown, `${label}: the name shows without the word`).toBe(true);
 }
 
 async function theme(page: Page, dark: boolean) {
@@ -83,27 +45,16 @@ test("the sidebar's head fits the sidebar at every width, with and without the d
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
-  await expect(sidebar.locator(".sidebar-top .brand")).toBeVisible();
+  await expect(sidebar.locator(".sidebar-toolbar")).toBeVisible();
   // Once the app runs (the handle answers its keys), the head is hydrated.
   const handle = sidebar.locator(".sidebar-resize");
   await expect(async () => {
     await handle.press("Shift+ArrowLeft");
+    await handle.press("Shift+ArrowLeft");
     await expect(handle).toHaveAttribute("aria-valuenow", "200", { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   await handle.press("Home");
-  await expect(handle).toHaveAttribute("aria-valuenow", "246");
-  // The hosted instance names itself ("Hosted"); the test server has no
-  // name, and setting one would change it for every spec running beside
-  // this one – so the head gets the name's element as the app renders it.
-  await page.evaluate(() => {
-    const brand = document.querySelector("aside.sidebar .sidebar-top .brand")!;
-    if (brand.querySelector(".instance-name")) return;
-    const name = document.createElement("small");
-    name.className = "instance-name";
-    name.textContent = "Hosted";
-    brand.append(name);
-  });
-
+  await expect(handle).toHaveAttribute("aria-valuenow", "270");
   // Dragged to the narrowest width, as in the report.
   const grip = (await handle.boundingBox())!;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + 300);
@@ -126,15 +77,7 @@ test("the sidebar's head fits the sidebar at every width, with and without the d
       check(await measure(page), `${where}, ${dark ? "dark" : "light"}, 200 px`);
     }
     await theme(page, false);
-    // At the narrowest width the traffic lights leave room only for the
-    // mark; in a browser the word stays.
-    const narrow = await measure(page);
-    expect(narrow.word?.shown, `${where}, 200 px: word`).toBe(!inset);
-    expect(narrow.name?.shown, `${where}, 200 px: name`).toBe(false);
-    // Every width up to the widest, in the handle's keyboard steps: the word
-    // from the default width on (with the traffic lights a smaller one up to
-    // 253 px), the name from 228 px in a browser and 297 px beside the
-    // traffic lights (the reporter's sidebar at rest, about 300 px).
+    expect((await measure(page)).inset).toBe(inset ? 88 : 0);
     await handle.focus();
     for (let width = 200; width < 480; ) {
       await page.keyboard.press("ArrowRight");
@@ -142,17 +85,11 @@ test("the sidebar's head fits the sidebar at every width, with and without the d
       await expect(handle).toHaveAttribute("aria-valuenow", String(width));
       const head = await measure(page);
       check(head, `${where}, ${width} px`);
-      if (width >= 246) expect(head.word?.shown, `${where}, ${width} px: word`).toBe(true);
-      if (width >= (inset ? 297 : 228)) expect(head.name?.shown, `${where}, ${width} px: name`).toBe(true);
     }
-    // The default width (Home): the word, and in a browser the name.
     await page.keyboard.press("Home");
-    await expect(handle).toHaveAttribute("aria-valuenow", "246");
-    const usual = await measure(page);
-    check(usual, `${where}, 246 px`);
-    expect(usual.word?.shown, `${where}, 246 px: word`).toBe(true);
-    expect(usual.name?.shown, `${where}, 246 px: name`).toBe(!inset);
-    // Back to the narrowest width.
+    await expect(handle).toHaveAttribute("aria-valuenow", "270");
+    check(await measure(page), `${where}, 270 px`);
+    await page.keyboard.press("Shift+ArrowLeft");
     await page.keyboard.press("Shift+ArrowLeft");
     await expect(handle).toHaveAttribute("aria-valuenow", "200");
   }

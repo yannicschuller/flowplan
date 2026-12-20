@@ -129,12 +129,13 @@ test("windows with a mouse keep the desktop sizes", async ({ page }, info) => {
   await expect(page.locator(".route-pending")).toHaveCount(0, { timeout: 20_000 });
   expect(await fontSize(page, ".sidebar .main-nav > button")).toBe("14px");
   expect(await fontSize(page, ".sidebar .workspace-switch > span:nth-child(2)")).toBe("14px");
-  expect(await fontSize(page, ".sidebar .nav-section-title")).toBe("14px");
+  // Section headings are small labels with a mouse, as in Notion.
+  expect(await fontSize(page, ".sidebar .nav-section-title")).toBe("12px");
 
   await page.goto("/#settings/account");
   await expect(page.locator(".settings-detail .setting-group").first()).toBeVisible({ timeout: 30_000 });
-  expect(await fontSize(page, ".setting-text > small")).toBe("14px");
-  expect(await fontSize(page, ".setting-group > header p")).toBe("14px");
+  expect(await fontSize(page, ".settings-dialog-body .setting-text > small")).toBe("13px");
+  expect(await fontSize(page, ".settings-dialog-body .setting-group > header p")).toBe("13px");
 
   // A narrow window with a mouse is not a phone in the hand either.
   await page.setViewportSize({ width: 390, height: 844 });

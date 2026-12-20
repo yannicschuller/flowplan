@@ -4,7 +4,8 @@ import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { dateOnly, isTimed, validDateValue } from "@/modules/shared/date-values";
 import { z } from "zod";
-import { one, run, id, nowText } from "@/modules/platform/db";
+import { createHash } from "node:crypto";
+import { one, run, id, nowText, sql } from "@/modules/platform/db";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { HttpError } from "@/modules/platform/http-error";
@@ -162,7 +163,14 @@ export async function bulkRows(
       .parse(input.operation),
     selected = z
       .array(
-        z.object({ id: z.string().uuid(), version: z.number().int().min(1) }),
+        z.object({
+          id: z.string().uuid(),
+          version: z.number().int().min(1),
+          // The document's fingerprint a duplicate answered with: the undo
+          // of that duplicate deletes a copy only while its text is unchanged
+          // (writing the text does not raise the version).
+          document: z.string().max(64).optional(),
+        }),
       )
       .min(1)
       .max(ROWS_BULK_MAX)
@@ -171,8 +179,15 @@ export async function bulkRows(
     throw new HttpError(400, "Doppelte Einträge in der Auswahl.");
   const access = await rowRoleResolver(user, page);
   const source = await mapAsync(selected, async (selection) => {
+    // The undo of a duplicate (a delete with the text's fingerprint) locks
+    // the record's text, then the record, until the commit: a text or cell
+    // edit committed meanwhile is either seen by the check (409) or waits
+    // until the record is in the trash, never lost from its payload. The
+    // order is that of syncRowDocument (text, then record).
+    const guarded = operation === "delete" && selection.document !== undefined;
+    const text = guarded ? await one<{ html: string }>(`SELECT html FROM row_documents WHERE row_id=?${sql.forUpdate()}`, selection.id) : null;
     const row = await one<Row & { cells: string }>(
-      "SELECT * FROM rows WHERE id=? AND page_id=?",
+      `SELECT * FROM rows WHERE id=? AND page_id=?${guarded ? sql.forUpdate() : ""}`,
       selection.id,
       pageId,
     );
@@ -183,7 +198,10 @@ export async function bulkRows(
         403,
         "Mindestens ein ausgewählter Eintrag ist für dich schreibgeschützt.",
       );
-    if (row.version !== selection.version)
+    if (
+      row.version !== selection.version ||
+      (guarded && fingerprint(text?.html ?? row.content ?? "") !== selection.document)
+    )
       throw new HttpError(
         409,
         "Mindestens ein ausgewählter Eintrag wurde geändert. Bitte Auswahl erneuern.",
@@ -208,12 +226,16 @@ export async function bulkRows(
       const cells = { ...JSON.parse(row.cells), ...patch };
       if (JSON.stringify(cells).length > 200000)
         throw new HttpError(413, "Datensatz zu groß.");
-      await run(
+      const written = await run(
         "UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=?",
         JSON.stringify(cells), nowText(),
         user.id,
         row.id,
       );
+      // Deleted while this waited for the record (PostgreSQL, e.g. the undo
+      // of a duplicate holding it): the whole batch is refused, not answered
+      // as saved.
+      if (!written.changes) throw new HttpError(404, "Datensatz fehlt.");
       await rowChanged(user, page, row.id, JSON.parse(row.cells), cells, fields);
     } else if (operation === "delete") {
       await trashRow(user, page, row.id);
@@ -260,12 +282,21 @@ export async function bulkRows(
   await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), pageId);
   if (operation !== "update")
     await maintainRowOrders(pageId, operation === "duplicate" ? mapping : undefined);
+  const copies =
+    operation === "duplicate"
+      ? await mapAsync([...mapping.values()], async (rid) => ({ id: rid, document: await documentFingerprint({ id: rid, content: "" }) }))
+      : [];
   return {
     count: source.length,
     snapshotId,
-    ...(operation === "duplicate" && { ids: [...mapping.values()] }),
+    ...(operation === "duplicate" && { ids: copies.map((copy) => copy.id), copies }),
   };
 }
+// The record's text as stored (its document, else the older column), hashed.
+async function documentFingerprint(row: { id: string; content?: string | null }) {
+  return fingerprint(String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? ""));
+}
+const fingerprint = (html: string) => createHash("sha256").update(html).digest("hex").slice(0, 32);
 import { rowChanged } from "./record-hooks";
 import { autoDatabaseSnapshot, databaseSnapshot, databaseVersionJson } from "./database-snapshot";
 

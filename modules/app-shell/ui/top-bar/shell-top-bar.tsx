@@ -1,15 +1,15 @@
 import { foldAllSections } from "@/modules/ui/heading-folds";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow } from "@/modules/ui/native-app";
 import { currentOS } from "@/modules/shared/device-os";
-import { useT } from "@/modules/i18n/ui/i18n";
+import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { OfflineStatus } from "@/modules/offline/ui/offline-status";
 import { SaveStatusBadge } from "@/modules/documents/ui/save-status-badge";
 import { isPendingPage } from "@/modules/ui/offline-pending";
 import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { pageLocationHash } from "@/modules/ui/page-location";
-import { preferredCombo } from "@/modules/ui/keymap";
+import { preferredCombo, shortcutHint, type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
-import { Bell, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
+import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
@@ -18,10 +18,16 @@ import { useCallback } from "react";
 import { useLeaving } from "@/modules/ui/ui/motion";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
 import { guardChromeTouches } from "../mobile-tab-bar";
-import { Avatar } from "@/modules/ui/ui/ui";
+import { Avatar, api } from "@/modules/ui/ui/ui";
 import { hasListedChildren } from "@/modules/app-shell/document-list";
 import { compactHeaderCommand, compactHeaderOn } from "@/modules/database-model/compact-header";
-import { FollowButton, ReadersButton } from "@/modules/documents/ui/page-activity";
+import { ReadersButton } from "@/modules/documents/ui/page-activity";
+import { DiscussionsButton } from "@/modules/comments/ui/discussions-popover";
+import { useOutlineOpen } from "@/modules/documents/ui/document-outline";
+import { countWords } from "@/modules/documents/ui/focus-bar";
+import { setSmallText, useSmallTextPages } from "@/modules/document-model/small-text-client";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { relativeTime } from "@/modules/ui/ui/format";
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
@@ -57,12 +63,40 @@ function TasksMenuItem({ readHtml, onSelect }: { readHtml: () => string; onSelec
     </PageMenu.Item>
   );
 }
+// "Edited 2 h ago" next to the actions. The shell's clock ticks every minute
+// and is null until the browser has mounted: the first render (server,
+// hydration) shows nothing.
+function EditedLabel({ updatedAt, clock }: { updatedAt: string; clock: number | null }) {
+  const t = useT();
+  const locale = useLocale();
+  if (clock === null || !updatedAt) return null;
+  return (
+    <span className="page-edited topbar-phone-hidden">
+      {t("Bearbeitet ", "Edited ")}
+      {relativeTime(updatedAt, clock, locale)}
+    </span>
+  );
+}
+// The menu's footer: when the page last changed and, for a document, how
+// long it is. Read when the menu opens, not on every render of the bar.
+function PageEdited({ updatedAt, words }: { updatedAt: string; words: (() => string) | null }) {
+  const t = useT();
+  const when = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(updatedAt) ? updatedAt : updatedAt.replace(" ", "T") + "Z");
+  const count = words ? countWords(words()) : null;
+  return (
+    <>
+      <span className="page-menu-footer-label">{t("Zuletzt bearbeitet", "Last edited")}</span>
+      {Number.isFinite(when.getTime()) && <span>{when.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}</span>}
+      {count !== null && <span>{count === 1 ? t("1 Wort", "1 word") : t(`${count.toLocaleString(LOCALE_TAG)} Wörter`, `${count.toLocaleString(LOCALE_TAG)} words`)}</span>}
+    </>
+  );
+}
 export function ShellTopBar({ shell }: { shell: ShellModel }) {
   "use no memo";
   const { atRender, addressNav, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageView, places, prefs, protectedPages, shortcutActions, shortcutState, sidePanels, spaceTree, treeBranchState, view } = shell;
   const { leaveDeleted } = addressNav;
-  const { act, boot, busy, data, localOpen, missingPage, offlineQueue, online, pageId, readHtml, screen, signedOut } = core;
-  const { comments, setAiSummary, setComments, setCoverPicker, setHistory, setIconPicker, setMove, setPageExport, setPageQr, setShare, setSourcePage, setSpaceKeys, setTasksToDatabase, setTemplateName, setToRecord } = dialogs;
+  const { act, boot, busy, data, localOpen, missingPage, notify, notifyError, offlineQueue, online, pageId, readHtml, screen, signedOut } = core;
+  const { comments, share, setAiSummary, setComments, setCoverPicker, setHistory, setIconPicker, setMove, setPageExport, setPageQr, setShare, setSourcePage, setSpaceKeys, setTasksToDatabase, setTemplateName, setToRecord } = dialogs;
   const { chooseDocPlace, docIndex, setDocListScreen, toggleDocList } = docListPlace;
   const { hydrated, phone, saveStatus, sheetMenus, t } = env;
   const { chooseCollapsed, docList, hint, keyHints, mac, setDesktopCollapsed, setDocList, setMobile, wide } = frames;
@@ -71,7 +105,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { canRead, mayEdit, openComments, openSplitSearch, reading, splitShown, startPresentation, toggleReading } = pageView;
   const { collectionId, libraryPlace, subspaceId } = places;
-  const { allPagesWide, commentsShown, summaryRoute, titleRoute } = prefs;
+  const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute } = prefs;
   const { lockProtectedNow } = protectedPages;
   const { describeStep } = shortcutActions;
   const { printOpenPage } = shortcutState;
@@ -80,6 +114,34 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { hasSubPages, setTreeBranch } = treeBranchState;
   const { branchId } = atRender;
   const { editable, librarySpace, recordFull, recordView, sourceOpen, titledPages, todayJournal } = view;
+  const [outlineOpen, setOutline] = useOutlineOpen();
+  const smallText = useSmallTextPages().has(data?.page.id ?? "");
+  const starred = !!data && boot.favorites.includes(data.page.id);
+  const shortcut = (action: ShortcutAction) => (keyHints.visible ? shortcutHint(action, mac) : "");
+  // "Link kopieren": the page's address, as in the share dialog.
+  const copyLink = async () => {
+    if (!data) return;
+    try {
+      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: data.page.id })}`);
+      notify(t("Link kopiert", "Link copied"));
+    } catch {
+      notifyError(new Error(t("Link konnte nicht kopiert werden.", "The link could not be copied.")));
+    }
+  };
+  // "Seiteninhalt kopieren": the page as Markdown, the text of "Als Markdown bearbeiten".
+  const copyContents = async () => {
+    if (!data) return;
+    try {
+      const { markdown, blocks } = await api<{ markdown: string; blocks: { html: string }[] }>("/api/command", { action: "document.markdown", pageId: data.page.id, html: readHtml() });
+      // A block Markdown cannot hold is a marker line in the source text; its content is
+      // in `blocks`. Put it back as HTML so the copy keeps it.
+      const whole = markdown.replace(/^<!-- flowplan:block (\d{1,5})(?: [^\n]*?)? -->[ \t]*$/gm, (marker, index: string) => blocks[Number(index)]?.html ?? marker);
+      await navigator.clipboard.writeText(whole);
+      notify(t("Seiteninhalt kopiert", "Page contents copied"));
+    } catch (error) {
+      notifyError(error);
+    }
+  };
   return (
     <>
       <header className="topbar relative" inert={!hydrated} ref={guardChromeTouches}>
@@ -135,20 +197,25 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 saved (nor while a page that just opened checks in). Offline
                 the icon before it is the one indicator (#332). */}
             <SaveStatusBadge store={saveStatus} online={online} />
+            {!recordFull && !data.encrypted && <EditedLabel updatedAt={data.page.updated_at} clock={env.clock} />}
             <PresenceAvatars users={data.present.filter((u) => u.id !== boot.user.id).slice(0, 3)} />
             {!recordFull && !signedOut && <CallButton pageId={data.page.id} self={{ id: boot.user.id, name: boot.user.name }} />}
             {/* A record as a page (#231) has its own actions above it;
                 these belong to the database. */}
             {!recordFull && (<>
-            {canRead && (
+            {/* Who has read the page, as a facepile; its list opens on a click. */}
+            <ReadersButton readers={data.readers || []} />
+            {/* Reading mode itself is in the menu (Appearance & layout); while it is on,
+                the way back to editing stays here. */}
+            {canRead && reading && (
               <button
-                className={`icon-button read-mode-toggle topbar-phone-hidden${reading ? " active" : ""}`}
-                title={(reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + hint("readMode")}
-                aria-label={reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
-                aria-pressed={reading}
+                className="icon-button read-mode-toggle topbar-phone-hidden active"
+                title={t("Bearbeiten", "Edit") + hint("readMode")}
+                aria-label={t("Bearbeiten", "Edit")}
+                aria-pressed
                 onClick={toggleReading}
               >
-                {reading ? <PencilSimple size={20} /> : <BookOpen size={20} />}
+                <PencilSimple size={20} />
               </button>
             )}
             {data.encrypted ? (
@@ -159,534 +226,540 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
             ) : (
               <button
                 className="button compact share-button topbar-phone-hidden"
-                onClick={() => setShare(true)}
+                aria-haspopup="dialog"
+                aria-expanded={share}
+                onClick={() => setShare(!share)}
               >
                 <ShareNetwork size={15} />
                 {t("Teilen", "Share")}
               </button>
             )}
-            {/* On phones only with open comments (and their count);
-                otherwise in the ⋯ menu. */}
-            {!data.encrypted && commentsShown && (
-              <button
-                title={t("Kommentare", "Comments")}
-                aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
-                className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
-                onClick={() => comments ? setComments(false) : showCommentsPanel()}
-              >
-                <ChatCircle size={20} />
-                {openComments > 0 && <small className="comments-count">{openComments}</small>}
-              </button>
+            <button className="icon-button copy-link-button topbar-phone-hidden" title={t("Link kopieren", "Copy link")} aria-label={t("Link kopieren", "Copy link")} onClick={() => runWorkspaceAction(copyLink())}>
+              <LinkSimple size={20} />
+            </button>
+            {/* The comments live in the ⋯ menu; the button shows while
+                there are open ones (with their count) or the panel is open.
+                Wide windows with the panel on the right: a popover first (the
+                last comments, "Alle anzeigen" opens the panel); the phone and
+                the comments above the text keep their direct button. */}
+            {!data.encrypted && commentsShown && (comments || openComments > 0) && (
+              phone || commentsAbove ? (
+                <button
+                  title={t("Kommentare", "Comments")}
+                  aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
+                  className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : ""}`}
+                  onClick={() => comments ? setComments(false) : showCommentsPanel()}
+                >
+                  <ChatCircle size={20} />
+                  {openComments > 0 && <small className="comments-count">{openComments}</small>}
+                </button>
+              ) : (
+                <DiscussionsButton
+                  pageId={data.page.id}
+                  comments={data.comments}
+                  textComments={data.page.kind === "document"}
+                  active={comments}
+                  openCount={openComments}
+                  className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : ""}`}
+                  onSeeAll={showCommentsPanel}
+                  onClosePanel={() => setComments(false)}
+                  following={data.following}
+                  onFollow={(follow) => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow }))}
+                />
+              )
             )}
             {data.encrypted && (
               <span className="e2ee-page-lock" role="img" title={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")} aria-label={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}>
                 <LockKey size={18} weight="fill" aria-hidden="true" />
               </span>
             )}
-            <ReadersButton readers={data.readers || []} />
-            {data.following !== undefined && (
-              <FollowButton
-                className="topbar-phone-hidden"
-                following={data.following}
-                followers={data.followers || 0}
-                onToggle={(follow) =>
-                  act({ action: "page.follow", pageId: data.page.id, follow })
-                }
-              />
-            )}
             <button
-              className={`icon-button topbar-phone-hidden ${boot.favorites.includes(data.page.id) ? "starred" : ""}`}
-              title={t("Favorit", "Favourite")}
-              onClick={() =>
-                act({
-                  action: "favorite",
-                  pageId: data.page.id,
-                  value: !boot.favorites.includes(data.page.id),
-                })
+              className={`icon-button topbar-phone-hidden ${starred ? "starred" : ""}`}
+              title={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
+              aria-label={starred ? t("Favorit", "Favourite") : t("Zu Favoriten", "Add to favourites")}
+              aria-pressed={starred}
+              onClick={() => act({ action: "favorite", pageId: data.page.id, value: !starred })}
+            >
+              <Star size={20} weight={starred ? "fill" : "regular"} />
+            </button>
+            <PageMenu.Root
+              label={t("Seitenaktionen", "Page actions")}
+              sheet={sheetMenus}
+              icon={<DotsThree size={24} />}
+              footer={
+                <PageMenu.Footer>
+                  <PageEdited updatedAt={data.page.updated_at} words={data.page.kind === "document" && !data.encrypted ? readHtml : null} />
+                </PageMenu.Footer>
               }
             >
-              <Star
-                size={20}
-                weight={
-                  boot.favorites.includes(data.page.id) ? "fill" : "regular"
-                }
-              />
-            </button>
-            <PageMenu.Root label={t("Seitenaktionen", "Page actions")} sheet={sheetMenus} icon={<DotsThree size={24} />}>
-                  {phone && (
-                    <>
-                      {/* Phones: what the top bar leaves out. Menu items
-                          (a menu takes no Tab stops), their state as
-                          aria-checked; follow and favourite keep the menu
-                          open so the change shows. */}
-                      <PageMenu.Group className="page-menu-quick">
-                        {data.following !== undefined && (
-                          <PageMenu.CheckboxItem
-                            className="page-menu-quick-item follow"
-                            checked={data.following}
-                            onSelect={(e) => {
-                              e.preventDefault();
-                              runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow: !data.following }));
-                            }}
-                          >
-                            <Bell size={22} weight={data.following ? "fill" : "regular"} />
-                            <span>{t("Folgen", "Follow")}</span>
-                          </PageMenu.CheckboxItem>
-                        )}
-                        <PageMenu.CheckboxItem
-                          className="page-menu-quick-item favourite"
-                          checked={boot.favorites.includes(data.page.id)}
-                          onSelect={(e) => {
-                            e.preventDefault();
-                            runWorkspaceAction(act({ action: "favorite", pageId: data.page.id, value: !boot.favorites.includes(data.page.id) }));
-                          }}
-                        >
-                          <Star size={22} weight={boot.favorites.includes(data.page.id) ? "fill" : "regular"} />
-                          <span>{t("Favorit", "Favourite")}</span>
-                        </PageMenu.CheckboxItem>
-                        {data.encrypted ? (
-                          <PageMenu.Item className="page-menu-quick-item" onSelect={() => setSpaceKeys(data.encrypted!.spaceId)}>
-                            <LockKey size={22} />
-                            <span>{t("Mitglieder", "Members")}</span>
-                          </PageMenu.Item>
-                        ) : (
-                          <PageMenu.Item className="page-menu-quick-item" onSelect={() => setShare(true)}>
-                            <ShareNetwork size={22} />
-                            <span>{t("Teilen", "Share")}</span>
-                          </PageMenu.Item>
-                        )}
-                      </PageMenu.Group>
-                      {!data.encrypted && commentsShown && !openComments && !comments && (
-                        <PageMenu.Item className="dropdown-item" onSelect={showCommentsPanel}>
-                          <ChatCircle />
-                          {t("Kommentare", "Comments")}
-                        </PageMenu.Item>
-                      )}
-                      {canRead && (
-                        <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
-                          {reading ? <PencilSimple /> : <BookOpen />}
-                          {reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
-                        </PageMenu.Item>
-                      )}
-                    </>
-                  )}
-                  {/* A journal and its days: the journal's "Heute" link as a
-                      favourite of its own (#537). */}
-                  {todayJournal && (
-                    <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(todayJournal.id))}>
-                      <CalendarDot />
-                      {boot.todayFavorites?.includes(todayJournal.id)
-                        ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
-                        : t("Heute zu Favoriten", "Add today to favourites")}
-                    </PageMenu.Item>
-                  )}
-                  {/* Grouped with labels (design review): appearance as a
-                      submenu (a section of its own in the phone sheet), then
-                      editing, sharing and export, the view, and managing. */}
-                  <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
-                    <PageMenu.Item
-                      className="dropdown-item"
-                      onSelect={() => {
-                        setIconPicker(true);
+              {phone && (
+                <>
+                  {/* Phones: what the top bar leaves out. Menu items
+                      (a menu takes no Tab stops), their state as
+                      aria-checked; follow and favourite keep the menu
+                      open so the change shows. */}
+                  <PageMenu.Group className="page-menu-quick">
+                    {data.following !== undefined && (
+                      <PageMenu.CheckboxItem
+                        className="page-menu-quick-item follow"
+                        checked={data.following}
+                        onSelect={(e) => {
+                          e.preventDefault();
+                          runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow: !data.following }));
+                        }}
+                      >
+                        <Bell size={22} weight={data.following ? "fill" : "regular"} />
+                        <span>{t("Folgen", "Follow")}</span>
+                      </PageMenu.CheckboxItem>
+                    )}
+                    <PageMenu.CheckboxItem
+                      className="page-menu-quick-item favourite"
+                      checked={starred}
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        runWorkspaceAction(act({ action: "favorite", pageId: data.page.id, value: !starred }));
                       }}
                     >
-                      <Flag />
-                      {t("Icon ändern", "Change icon")}
-                    </PageMenu.Item>
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setCoverPicker(true)}
-                      >
-                        <ImageIcon />
-                        {t("Cover ändern", "Change cover")}
+                      <Star size={22} weight={starred ? "fill" : "regular"} />
+                      <span>{t("Favorit", "Favourite")}</span>
+                    </PageMenu.CheckboxItem>
+                    {data.encrypted ? (
+                      <PageMenu.Item className="page-menu-quick-item" onSelect={() => setSpaceKeys(data.encrypted!.spaceId)}>
+                        <LockKey size={22} />
+                        <span>{t("Mitglieder", "Members")}</span>
+                      </PageMenu.Item>
+                    ) : (
+                      <PageMenu.Item className="page-menu-quick-item" onSelect={() => setShare(true)}>
+                        <ShareNetwork size={22} />
+                        <span>{t("Teilen", "Share")}</span>
                       </PageMenu.Item>
                     )}
-                    {/* With "Seiten in voller Breite anzeigen" on (#257) every
-                        page is wide for this person: the page's own switch
-                        shows as on and locked, and says why. It still
-                        applies for everyone else. */}
-                    <PageMenu.Item
-                      className="dropdown-item"
-                      disabled={allPagesWide}
-                      title={
-                        allPagesWide
-                          ? t(
-                              "Deine Einstellung „Seiten in voller Breite anzeigen“ zeigt alle Seiten in voller Breite (Einstellungen → Darstellung & Sprache).",
-                              "Your setting “Show pages at full width” shows every page at full width (Settings → Appearance & language).",
-                            )
-                          : undefined
-                      }
-                      onSelect={() =>
-                        act({
-                          action: "page.update",
-                          pageId,
-                          patch: { full_width: !data.page.full_width },
-                        })
-                      }
+                  </PageMenu.Group>
+                </>
+              )}
+              {/* A journal and its days: the journal's "Heute" link as a
+                  favourite of its own (#537). */}
+              {todayJournal && (
+                <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(todayJournal.id))}>
+                  <CalendarDot />
+                  {boot.todayFavorites?.includes(todayJournal.id)
+                    ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
+                    : t("Heute zu Favoriten", "Add today to favourites")}
+                </PageMenu.Item>
+              )}
+              {/* One flat list as in Notion: the page's own actions first, then
+                  how it looks (a submenu, a section of its own on a phone), then
+                  lock and trash, and everything else under "More". Typing in
+                  the search field filters all of it, the submenus included. */}
+              <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(copyLink())}>
+                <LinkSimple />
+                {t("Link kopieren", "Copy link")}
+              </PageMenu.Item>
+              {data.page.kind === "document" && !data.encrypted && (
+                <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(copyContents())}>
+                  <ClipboardText />
+                  {t("Seiteninhalt kopieren", "Copy page contents")}
+                </PageMenu.Item>
+              )}
+              {!data.encrypted && (
+                <PageMenu.Item
+                  className="dropdown-item"
+                  onSelect={async () => {
+                    const r = await act({
+                      action: "page.duplicate",
+                      pageId,
+                    });
+                    if (r?.id) runWorkspaceAction(openPage(String(r.id)));
+                  }}
+                >
+                  <Copy />
+                  {t("Duplizieren", "Duplicate")}
+                </PageMenu.Item>
+              )}
+              <PageMenu.Item className="dropdown-item" onSelect={() => setMove(true)}>
+                <ArrowRight />
+                {t("Verschieben", "Move")}
+              </PageMenu.Item>
+              {!data.encrypted && (
+                <PageMenu.Item className="dropdown-item" onSelect={() => setHistory(true)}>
+                  <Clock />
+                  {t("Versionsverlauf", "Version history")}
+                </PageMenu.Item>
+              )}
+              {!data.encrypted && commentsShown && (
+                <PageMenu.Item className="dropdown-item" shortcut={shortcut("comments")} onSelect={() => (comments ? setComments(false) : showCommentsPanel())}>
+                  <ChatCircle />
+                  {openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
+                </PageMenu.Item>
+              )}
+              <PageMenu.Separator className="dropdown-separator" />
+              <PageMenu.Sub label={t("Darstellung & Layout", "Appearance & layout")} icon={<PaintBrush />}>
+                <PageMenu.Heading>{t("Schriftart", "Font style")}</PageMenu.Heading>
+                <PageMenu.Group className="page-menu-tiles">
+                  {(
+                    [
+                      ["sans", t("Standard", "Default"), "page-menu-tile-sans"],
+                      ["serif", t("Serif", "Serif"), "page-menu-tile-serif"],
+                      ["mono", t("Mono", "Mono"), "page-menu-tile-mono"],
+                    ] as const
+                  ).map(([font, name, look]) => (
+                    <PageMenu.CheckboxItem
+                      key={font}
+                      className={`dropdown-item page-menu-tile ${look}`}
+                      checked={(data.page.font || "sans") === font}
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        runWorkspaceAction(act({ action: "page.update", pageId, patch: { font } }));
+                      }}
                     >
-                      <ArrowsOutLineHorizontal />
-                      {t("Volle Breite", "Full width")}{" "}{showsFullWidth(data.page.full_width, allPagesWide) ? "✓" : ""}
-                      {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
-                    </PageMenu.Item>
-                    {/* "Kompakter Kopf" (#1078, modules/database-model/compact-header.ts):
-                        stored with the database, for everyone. */}
-                    {data.page.kind === "database" && mayEdit && !data.locked && !recordFull && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => act(compactHeaderCommand(data.page.id, !compactHeaderOn(data.page, data.database?.settings)))}
-                      >
-                        <ArrowsInLineVertical />
-                        {t("Kompakter Kopf", "Compact header")}{" "}{compactHeaderOn(data.page, data.database?.settings) ? "✓" : ""}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && !data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() =>
-                          act({
-                            action: "page.update",
-                            pageId,
-                            patch: { caption_numbers: !data.page.caption_numbers },
-                          })
-                        }
-                      >
-                        <ListNumbers />
-                        {t("Beschriftungen nummerieren", "Number captions")}{" "}{data.page.caption_numbers ? "✓" : ""}
-                      </PageMenu.Item>
-                    )}
-                    <PageMenu.Item
-                      className="dropdown-item"
-                      onSelect={() =>
-                        act({
-                          action: "page.update",
-                          pageId,
-                          patch: {
-                            font: data.page.font === "serif" ? "sans" : "serif",
-                          },
-                        })
-                      }
-                    >
-                      <FileText />
-                      {t("Schrift wechseln", "Change font")}
-                    </PageMenu.Item>
-                  </PageMenu.Sub>
-                  <PageMenu.Section label={t("Bearbeiten", "Edit")}>
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={async () => {
-                          const r = await act({
-                            action: "page.duplicate",
-                            pageId,
-                          });
-                          if (r?.id) runWorkspaceAction(openPage(String(r.id)));
-                        }}
-                      >
-                        <Copy />
-                        {t("Duplizieren", "Duplicate")}
-                      </PageMenu.Item>
-                    )}
-                    <PageMenu.Item
-                      className="dropdown-item"
-                      onSelect={() => setMove(true)}
-                    >
-                      <ArrowRight />
-                      {t("Verschieben", "Move")}
-                    </PageMenu.Item>
-                    {/* The sidebar's tree shows this branch (#318); on phones the drawer opens to show it. */}
-                    {hasSubPages(data.page.id) && branchId !== data.page.id && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => {
-                          setTreeBranch(data.page.id);
-                          if (phone) setMobile(true);
-                          else setDesktopCollapsed(false);
-                        }}
-                      >
-                        <Crosshair />
-                        {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
-                      </PageMenu.Item>
-                    )}
-                    {/* Its sub-pages in the document list (#1010), which stays on that place. */}
-                    {hasListedChildren(docIndex, data.page.id) && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => {
-                          chooseDocPlace({ kind: "page", id: data.page.id });
-                          setDocList(true);
-                          if (phone) setDocListScreen(true);
-                        }}
-                      >
-                        <ListDashes />
-                        {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setToRecord({ pageId: data.page.id })}
-                      >
-                        <Table />
-                        {t("In Datenbank verschieben …", "Move into database …")}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && editable && !data.locked && !data.encrypted && !data.draft && !data.offlineNew && (
-                      <TasksMenuItem readHtml={readHtml} onSelect={() => setTasksToDatabase(true)} />
-                    )}
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setTemplateName(true)}
-                      >
-                        <SquaresFour />
-                        {t("Als Vorlage speichern", "Save as template")}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && !data.locked && !data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setSourcePage(sourceOpen ? null : data.page.id)}
-                      >
-                        <MarkdownLogo />
-                        {sourceOpen
-                          ? t("Markdown-Ansicht schließen", "Close Markdown view")
-                          : editable
-                            ? t("Als Markdown bearbeiten", "Edit as Markdown")
-                            : t("Als Markdown anzeigen", "View as Markdown")}
-                      </PageMenu.Item>
-                    )}
-                    {!data.encrypted && (
-                      <PageMenu.Item className="dropdown-item" onSelect={() => openPageAliases(data.page.id)}>
-                        <AliasIcon />
-                        {t("Aliasse …", "Aliases …")}
-                      </PageMenu.Item>
-                    )}
-                    <PageMenu.Item
-                      className="dropdown-item"
-                      onSelect={() =>
-                        act({
-                          action: "page.update",
-                          pageId,
-                          patch: { locked: !data.page.locked },
-                        })
-                      }
-                    >
-                      <Lock />
-                      {data.page.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                    </PageMenu.Item>
-                    {/* Protected pages (#950): marked by who may edit;
-                        unmarking needs the space unlocked. */}
-                    {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at }))}
-                      >
-                        <LockKey />
-                        {data.page.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
-                      </PageMenu.Item>
-                    )}
-                    {data.protection && (
-                      <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(lockProtectedNow())}>
-                        <LockKey />
-                        {t("Jetzt sperren", "Lock now")}
-                      </PageMenu.Item>
-                    )}
-                  </PageMenu.Section>
-                  <PageMenu.Section label={t("Teilen & Export", "Share & export")}>
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setPageExport(true)}
-                      >
-                        <DownloadSimple />
-                        {t("Exportieren", "Export")}
-                      </PageMenu.Item>
-                    )}
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => printOpenPage()}
-                      >
-                        <FileText />
-                        {t("Drucken / PDF", "Print / PDF")}
-                      </PageMenu.Item>
-                    )}
-                    {/* A real PDF file from the server (#1205), with the same options. */}
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => {
-                          const { id, title, kind, workspace_id } = data.page;
-                          requestPrint({
-                            kind: "page",
-                            download: true,
-                            // The PDF templates (#1206) of the workspace, of a database also its own.
-                            templates: kind === "database" ? { databaseId: id } : { workspaceId: workspace_id },
-                            run: (options, templateId) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`, templateId),
-                          });
-                        }}
-                      >
-                        <FilePdf />
-                        {t("PDF herunterladen", "Download PDF")}
-                      </PageMenu.Item>
-                    )}
-                    <PageMenu.Item className="dropdown-item" onSelect={() => setPageQr(true)}>
-                      <QrCode />
-                      {t("QR-Code", "QR code")}
-                    </PageMenu.Item>
-                    {data.page.kind === "document" && !data.locked && !data.encrypted && (
-                      <PageMenu.Item className="dropdown-item" onSelect={startPresentation}>
-                        <PresentIcon />
-                        {t("Präsentieren", "Present")}
-                      </PageMenu.Item>
-                    )}
-                    {/* The desktop app: from a browser on a computer, the page
-                        opens there (flowplan://open); inside the app, in a
-                        window of its own. */}
-                    {offerDesktopApp(currentOS(), inDesktopApp() || !!desktopApp(), nativeApp()) ? (
-                      <PageMenu.Item className="dropdown-item" onSelect={() => { location.href = desktopPageLink(location.origin, data.page.id); }}>
-                        <Desktop />
-                        {t("In Desktop-App öffnen", "Open in desktop app")}
-                      </PageMenu.Item>
-                    ) : openInWindow() ? (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => openInWindow()?.(`${location.origin}${location.pathname}${pageLocationHash({ pageId: data.page.id })}`)}
-                      >
-                        <AppWindow />
-                        {t("In neuem Fenster öffnen", "Open in new window")}
-                      </PageMenu.Item>
-                    ) : null}
-                  </PageMenu.Section>
-                  <PageMenu.Section label={t("Ansicht", "View")}>
-                    {wide && (
-                      <PageMenu.Item className="dropdown-item" onSelect={openSplitSearch}>
-                        <SquareSplitHorizontal />
-                        {splitShown ? t("Andere Seite daneben öffnen …", "Open another page beside it …") : t("Seite daneben öffnen …", "Open a page beside it …")}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && !sourceOpen && (
-                    <PageMenu.Item className="dropdown-item" onSelect={() => foldAllSections(true)}>
-                      <ArrowsInLineVertical />
-                      {t("Alle Abschnitte einklappen", "Collapse all sections")}
-                    </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && !sourceOpen && (
-                    <PageMenu.Item className="dropdown-item" onSelect={() => foldAllSections(false)}>
-                      <ArrowsOutLineVertical />
-                      {t("Alle Abschnitte ausklappen", "Expand all sections")}
-                    </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && !data.locked && summaryRoute.availability !== "hidden" && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        disabled={summaryRoute.availability === "blocked"}
-                        title={summaryRoute.availability === "blocked" ? t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page") : undefined}
-                        onSelect={() => {
-                          setComments(false);
-                          setAiSummary({ pageId: data.page.id, title: data.page.title, kind: "page", encrypted: !!data.encrypted });
-                        }}
-                      >
-                        <Sparkle />
-                        {t("Mit KI zusammenfassen", "Summarise with AI")}
-                        {summaryRoute.availability === "blocked" && (
-                          <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
-                        )}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && editable && !data.locked && !data.draft && !data.encrypted && titleRoute.availability !== "hidden" && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        disabled={titleRoute.availability === "blocked"}
-                        onSelect={() => window.dispatchEvent(new CustomEvent("flowplan:suggest-title", { detail: data.page.id }))}
-                      >
-                        <Sparkle />
-                        {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
-                        {titleRoute.availability === "blocked" && (
-                          <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
-                        )}
-                      </PageMenu.Item>
-                    )}
-                  </PageMenu.Section>
-                  <PageMenu.Section label={t("Verwaltung", "Manage")}>
-                    <PageMenu.Item className="dropdown-item" onSelect={() => openPageReview(data.page.id)}>
-                      <UserCheck />
-                      {t("Besitzer und Prüfung …", "Owner and review …")}
-                    </PageMenu.Item>
-                    <PageMenu.Item className="dropdown-item" onSelect={() => openPageReminder({ pageId: data.page.id, rowId: null, title: data.page.title })}>
-                      <BellRinging />
-                      {t("Erinnern …", "Remind me …")}
-                    </PageMenu.Item>
-                    {!data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setHistory(true)}
-                      >
-                        <Clock />
-                        {t("Versionsverlauf", "Version history")}
-                      </PageMenu.Item>
-                    )}
-                    {data.page.kind === "document" && !data.encrypted && (
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        // The open editor shows or hides who wrote what.
-                        onSelect={() =>
-                          window.dispatchEvent(new CustomEvent("flowplan:authors", { detail: data.page.id }))
-                        }
-                      >
-                        <UsersThree />
-                        {t("Autoren anzeigen", "Show authors")}
-                      </PageMenu.Item>
-                    )}
-                    {/* The page with every page below it – a database with its records – and their files on this device (#417). */}
-                    {offlineKeep.enabled && !isPendingPage(data.page.id) &&
-                      (data.encrypted ? (
-                        <PageMenu.Item className="dropdown-item" disabled>
-                          <CloudCheck />
-                          {t("Offline behalten", "Keep offline")}
-                          <small className="dropdown-hint">{t("Verschlüsselte Bereiche bleiben nur online.", "Encrypted spaces stay online-only.")}</small>
-                        </PageMenu.Item>
-                      ) : offlineKeep.kept({ kind: "space", id: data.page.space_id }) ? (
-                        <PageMenu.CheckboxItem className="dropdown-item" checked disabled>
-                          <CloudCheck />
-                          {t("Offline behalten", "Keep offline")} ✓
-                          <small className="dropdown-hint">{t("Der ganze Bereich wird offline behalten.", "The whole space is kept offline.")}</small>
-                        </PageMenu.CheckboxItem>
-                      ) : (
-                        <PageMenu.CheckboxItem
-                          className="dropdown-item"
-                          checked={offlineKeep.kept({ kind: "page", id: data.page.id })}
-                          onSelect={() => runWorkspaceAction(offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id })))}
-                        >
-                          <CloudCheck />
-                          {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "page", id: data.page.id }) ? "✓" : ""}
-                        </PageMenu.CheckboxItem>
-                      ))}
-                  </PageMenu.Section>
-                  <PageMenu.Separator className="dropdown-separator" />
-                  {/* Archive (#806): out of the tree and the search, the
-                      page stays open with its banner. */}
+                      <span className="page-menu-tile-glyph" aria-hidden="true">Ag</span>
+                      <span>{name}</span>
+                    </PageMenu.CheckboxItem>
+                  ))}
+                </PageMenu.Group>
+                <PageMenu.Separator className="dropdown-separator" />
+                {canRead && (
+                  <PageMenu.SwitchItem checked={reading} onChange={toggleReading} title={t("Lesemodus", "Reading mode") + hint("readMode")}>
+                    <BookOpen />
+                    {t("Lesemodus", "Reading mode")}
+                  </PageMenu.SwitchItem>
+                )}
+                {data.page.kind === "document" && (
+                  <PageMenu.SwitchItem checked={smallText} onChange={(on) => setSmallText(data.page.id, on)} title={t("Gilt für dieses Gerät", "Applies to this device")}>
+                    <TextAa />
+                    {t("Kleine Schrift", "Small text")}
+                  </PageMenu.SwitchItem>
+                )}
+                {/* With "Seiten in voller Breite anzeigen" on (#257) every
+                    page is wide for this person: the page's own switch
+                    shows as on and locked, and says why. It still
+                    applies for everyone else. */}
+                <PageMenu.SwitchItem
+                  checked={showsFullWidth(data.page.full_width, allPagesWide)}
+                  disabled={allPagesWide}
+                  title={
+                    allPagesWide
+                      ? t(
+                          "Deine Einstellung „Seiten in voller Breite anzeigen“ zeigt alle Seiten in voller Breite (Einstellungen → Darstellung & Sprache).",
+                          "Your setting “Show pages at full width” shows every page at full width (Settings → Appearance & language).",
+                        )
+                      : undefined
+                  }
+                  onChange={() => act({ action: "page.update", pageId, patch: { full_width: !data.page.full_width } })}
+                >
+                  <ArrowsOutLineHorizontal />
+                  {t("Volle Breite", "Full width")}
+                  {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
+                </PageMenu.SwitchItem>
+                {data.page.kind === "document" && !sourceOpen && (
+                  <PageMenu.SwitchItem checked={outlineOpen} onChange={setOutline} title={t("Gilt für dieses Gerät", "Applies to this device")}>
+                    <ListBullets />
+                    {t("Inhaltsverzeichnis", "Table of contents")}
+                  </PageMenu.SwitchItem>
+                )}
+                {data.page.kind === "document" && !data.encrypted && (
+                  <PageMenu.SwitchItem checked={!!data.page.caption_numbers} onChange={() => act({ action: "page.update", pageId, patch: { caption_numbers: !data.page.caption_numbers } })}>
+                    <ListNumbers />
+                    {t("Beschriftungen nummerieren", "Number captions")}
+                  </PageMenu.SwitchItem>
+                )}
+                {/* "Kompakter Kopf" (#1078, modules/database-model/compact-header.ts):
+                    stored with the database, for everyone. */}
+                {data.page.kind === "database" && mayEdit && !data.locked && !recordFull && (
+                  <PageMenu.SwitchItem
+                    checked={compactHeaderOn(data.page, data.database?.settings)}
+                    onChange={() => act(compactHeaderCommand(data.page.id, !compactHeaderOn(data.page, data.database?.settings)))}
+                  >
+                    <ArrowsInLineVertical />
+                    {t("Kompakter Kopf", "Compact header")}
+                  </PageMenu.SwitchItem>
+                )}
+              </PageMenu.Sub>
+              {data.following !== undefined && !phone && (
+                <PageMenu.Sub label={t("Benachrichtigen", "Notify me")} icon={<Bell />} value={data.following ? t("Änderungen", "Changes") : t("Aus", "Off")}>
+                  <PageMenu.CheckboxItem
+                    className="dropdown-item"
+                    checked={data.following}
+                    onSelect={() => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow: true }))}
+                  >
+                    <BellRinging />
+                    {t("Bei Änderungen", "On changes")}
+                  </PageMenu.CheckboxItem>
+                  <PageMenu.CheckboxItem
+                    className="dropdown-item"
+                    checked={!data.following}
+                    onSelect={() => runWorkspaceAction(act({ action: "page.follow", pageId: data.page.id, follow: false }))}
+                  >
+                    <BellSlash />
+                    {t("Aus", "Off")}
+                  </PageMenu.CheckboxItem>
+                </PageMenu.Sub>
+              )}
+              <PageMenu.SwitchItem checked={!!data.page.locked} onChange={(locked) => act({ action: "page.update", pageId, patch: { locked } })}>
+                <Lock />
+                {t("Seite sperren", "Lock page")}
+              </PageMenu.SwitchItem>
+              <PageMenu.Item
+                className="dropdown-item danger"
+                onSelect={async () => {
+                  // Gone at once; a refusal opens the page again.
+                  const deleted = pageId;
+                  const pending = act({ action: "page.delete", pageId: deleted });
+                  leaveDeleted(deleted);
+                  if (!(await pending) && deleted) runWorkspaceAction(openPage(deleted));
+                }}
+              >
+                <Trash />
+                {t("In den Papierkorb", "Move to trash")}
+              </PageMenu.Item>
+              <PageMenu.Separator className="dropdown-separator" />
+              <PageMenu.Sub label={t("Mehr", "More")} icon={<DotsThreeCircle />}>
+                {data.page.kind === "document" && !data.locked && !data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" shortcut={shortcut("present")} onSelect={startPresentation}>
+                    <PresentIcon />
+                    {t("Präsentieren", "Present")}
+                  </PageMenu.Item>
+                )}
+                {!data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => setPageExport(true)}>
+                    <DownloadSimple />
+                    {t("Exportieren", "Export")}
+                  </PageMenu.Item>
+                )}
+                {!data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => printOpenPage()}>
+                    <FileText />
+                    {t("Drucken / PDF", "Print / PDF")}
+                  </PageMenu.Item>
+                )}
+                {/* A real PDF file from the server (#1205), with the same options. */}
+                {!data.encrypted && (
                   <PageMenu.Item
                     className="dropdown-item"
-                    onSelect={() => runWorkspaceAction(act({ action: data.page.archived_at ? "page.unarchive" : "page.archive", pageId: data.page.id }))}
-                  >
-                    <Archive />
-                    {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
-                  </PageMenu.Item>
-                  <PageMenu.Item
-                    className="dropdown-item danger"
-                    onSelect={async () => {
-                      // Gone at once; a refusal opens the page again.
-                      const deleted = pageId;
-                      const pending = act({ action: "page.delete", pageId: deleted });
-                      leaveDeleted(deleted);
-                      if (!(await pending) && deleted) runWorkspaceAction(openPage(deleted));
+                    onSelect={() => {
+                      const { id, title, kind, workspace_id } = data.page;
+                      requestPrint({
+                        kind: "page",
+                        download: true,
+                        // The PDF templates (#1206) of the workspace, of a database also its own.
+                        templates: kind === "database" ? { databaseId: id } : { workspaceId: workspace_id },
+                        run: (options, templateId) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`, templateId),
+                      });
                     }}
                   >
-                    <Trash />
-                    {t("In den Papierkorb", "Move to trash")}
+                    <FilePdf />
+                    {t("PDF herunterladen", "Download PDF")}
                   </PageMenu.Item>
+                )}
+                <PageMenu.Item className="dropdown-item" onSelect={() => setPageQr(true)}>
+                  <QrCode />
+                  {t("QR-Code", "QR code")}
+                </PageMenu.Item>
+                {/* The desktop app: from a browser on a computer, the page
+                    opens there (flowplan://open); inside the app, in a
+                    window of its own. */}
+                {offerDesktopApp(currentOS(), inDesktopApp() || !!desktopApp(), nativeApp()) ? (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => { location.href = desktopPageLink(location.origin, data.page.id); }}>
+                    <Desktop />
+                    {t("In Desktop-App öffnen", "Open in desktop app")}
+                  </PageMenu.Item>
+                ) : openInWindow() ? (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => openInWindow()?.(`${location.origin}${location.pathname}${pageLocationHash({ pageId: data.page.id })}`)}
+                  >
+                    <AppWindow />
+                    {t("In neuem Fenster öffnen", "Open in new window")}
+                  </PageMenu.Item>
+                ) : null}
+                {data.page.kind === "document" && !data.locked && !data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => setSourcePage(sourceOpen ? null : data.page.id)}>
+                    <MarkdownLogo />
+                    {sourceOpen
+                      ? t("Markdown-Ansicht schließen", "Close Markdown view")
+                      : editable
+                        ? t("Als Markdown bearbeiten", "Edit as Markdown")
+                        : t("Als Markdown anzeigen", "View as Markdown")}
+                  </PageMenu.Item>
+                )}
+                {!data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => setTemplateName(true)}>
+                    <SquaresFour />
+                    {t("Als Vorlage speichern", "Save as template")}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => setToRecord({ pageId: data.page.id })}>
+                    <Table />
+                    {t("In Datenbank verschieben …", "Move into database …")}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "document" && editable && !data.locked && !data.encrypted && !data.draft && !data.offlineNew && (
+                  <TasksMenuItem readHtml={readHtml} onSelect={() => setTasksToDatabase(true)} />
+                )}
+                {!data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => openPageAliases(data.page.id)}>
+                    <AliasIcon />
+                    {t("Aliasse …", "Aliases …")}
+                  </PageMenu.Item>
+                )}
+                {/* Protected pages (#950): marked by who may edit;
+                    unmarking needs the space unlocked. */}
+                {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at }))}
+                  >
+                    <LockKey />
+                    {data.page.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                  </PageMenu.Item>
+                )}
+                {data.protection && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(lockProtectedNow())}>
+                    <LockKey />
+                    {t("Jetzt sperren", "Lock now")}
+                  </PageMenu.Item>
+                )}
+                <PageMenu.Item className="dropdown-item" onSelect={() => setIconPicker(true)}>
+                  <Flag />
+                  {t("Icon ändern", "Change icon")}
+                </PageMenu.Item>
+                {!data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => setCoverPicker(true)}>
+                    <ImageIcon />
+                    {t("Cover ändern", "Change cover")}
+                  </PageMenu.Item>
+                )}
+                {/* The sidebar's tree shows this branch (#318); on phones the drawer opens to show it. */}
+                {hasSubPages(data.page.id) && branchId !== data.page.id && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => {
+                      setTreeBranch(data.page.id);
+                      if (phone) setMobile(true);
+                      else setDesktopCollapsed(false);
+                    }}
+                  >
+                    <Crosshair />
+                    {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
+                  </PageMenu.Item>
+                )}
+                {/* Its sub-pages in the document list (#1010), which stays on that place. */}
+                {hasListedChildren(docIndex, data.page.id) && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    onSelect={() => {
+                      chooseDocPlace({ kind: "page", id: data.page.id });
+                      setDocList(true);
+                      if (phone) setDocListScreen(true);
+                    }}
+                  >
+                    <ListDashes />
+                    {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
+                  </PageMenu.Item>
+                )}
+                {wide && (
+                  <PageMenu.Item className="dropdown-item" onSelect={openSplitSearch}>
+                    <SquareSplitHorizontal />
+                    {splitShown ? t("Andere Seite daneben öffnen …", "Open another page beside it …") : t("Seite daneben öffnen …", "Open a page beside it …")}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "document" && !sourceOpen && (
+                  <PageMenu.Item className="dropdown-item" shortcut={shortcut("foldAll")} onSelect={() => foldAllSections(true)}>
+                    <ArrowsInLineVertical />
+                    {t("Alle Abschnitte einklappen", "Collapse all sections")}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "document" && !sourceOpen && (
+                  <PageMenu.Item className="dropdown-item" shortcut={shortcut("unfoldAll")} onSelect={() => foldAllSections(false)}>
+                    <ArrowsOutLineVertical />
+                    {t("Alle Abschnitte ausklappen", "Expand all sections")}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "document" && !data.locked && summaryRoute.availability !== "hidden" && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    disabled={summaryRoute.availability === "blocked"}
+                    title={summaryRoute.availability === "blocked" ? t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page") : undefined}
+                    onSelect={() => {
+                      setComments(false);
+                      setAiSummary({ pageId: data.page.id, title: data.page.title, kind: "page", encrypted: !!data.encrypted });
+                    }}
+                  >
+                    <Sparkle />
+                    {t("Mit KI zusammenfassen", "Summarise with AI")}
+                    {summaryRoute.availability === "blocked" && (
+                      <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
+                    )}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "document" && editable && !data.locked && !data.draft && !data.encrypted && titleRoute.availability !== "hidden" && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    disabled={titleRoute.availability === "blocked"}
+                    onSelect={() => window.dispatchEvent(new CustomEvent("flowplan:suggest-title", { detail: data.page.id }))}
+                  >
+                    <Sparkle />
+                    {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
+                    {titleRoute.availability === "blocked" && (
+                      <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
+                    )}
+                  </PageMenu.Item>
+                )}
+                <PageMenu.Item className="dropdown-item" onSelect={() => openPageReview(data.page.id)}>
+                  <UserCheck />
+                  {t("Besitzer und Prüfung …", "Owner and review …")}
+                </PageMenu.Item>
+                <PageMenu.Item className="dropdown-item" onSelect={() => openPageReminder({ pageId: data.page.id, rowId: null, title: data.page.title })}>
+                  <BellRinging />
+                  {t("Erinnern …", "Remind me …")}
+                </PageMenu.Item>
+                {data.page.kind === "document" && !data.encrypted && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    // The open editor shows or hides who wrote what.
+                    onSelect={() =>
+                      window.dispatchEvent(new CustomEvent("flowplan:authors", { detail: data.page.id }))
+                    }
+                  >
+                    <UsersThree />
+                    {t("Autoren anzeigen", "Show authors")}
+                  </PageMenu.Item>
+                )}
+                {/* The page with every page below it – a database with its records – and their files on this device (#417). */}
+                {offlineKeep.enabled && !isPendingPage(data.page.id) &&
+                  (data.encrypted ? (
+                    <PageMenu.Item className="dropdown-item" disabled>
+                      <CloudCheck />
+                      {t("Offline behalten", "Keep offline")}
+                      <small className="dropdown-hint">{t("Verschlüsselte Bereiche bleiben nur online.", "Encrypted spaces stay online-only.")}</small>
+                    </PageMenu.Item>
+                  ) : offlineKeep.kept({ kind: "space", id: data.page.space_id }) ? (
+                    <PageMenu.CheckboxItem className="dropdown-item" checked disabled>
+                      <CloudCheck />
+                      {t("Offline behalten", "Keep offline")} ✓
+                      <small className="dropdown-hint">{t("Der ganze Bereich wird offline behalten.", "The whole space is kept offline.")}</small>
+                    </PageMenu.CheckboxItem>
+                  ) : (
+                    <PageMenu.CheckboxItem
+                      className="dropdown-item"
+                      checked={offlineKeep.kept({ kind: "page", id: data.page.id })}
+                      onSelect={() => runWorkspaceAction(offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id })))}
+                    >
+                      <CloudCheck />
+                      {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "page", id: data.page.id }) ? "✓" : ""}
+                    </PageMenu.CheckboxItem>
+                  ))}
+                {/* Archive (#806): out of the tree and the search, the
+                    page stays open with its banner. */}
+                <PageMenu.Item
+                  className="dropdown-item"
+                  onSelect={() => runWorkspaceAction(act({ action: data.page.archived_at ? "page.unarchive" : "page.archive", pageId: data.page.id }))}
+                >
+                  <Archive />
+                  {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
+                </PageMenu.Item>
+              </PageMenu.Sub>
             </PageMenu.Root>
             </>)}
           </div>

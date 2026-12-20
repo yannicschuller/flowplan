@@ -1222,6 +1222,11 @@ export const findSection = (area: SettingsArea, id: string | null | undefined) =
 // history step). `tail` keeps what follows the anchor (an incident's own
 // page, #settings/instance/threats/incident/<id>).
 export const INSTANCE_SEGMENT = "instance";
+// #settings/overview: the personal overview (the start page's dashboard). On
+// wide screens the dialog opens on a section (modules/settings/ui/settings.tsx)
+// and this address is its nav item "Übersicht"; phones always start there.
+export const OVERVIEW_SEGMENT = "overview";
+export const OVERVIEW_HASH = `#settings/${OVERVIEW_SEGMENT}`;
 export type ParsedSettingsHash = SettingsRoute & { redirected: boolean; tail?: string };
 export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
   const parts = hash.replace(/^#/, "").split("/");
@@ -1250,6 +1255,7 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
     ...(!!tail && !!section && !!a && { tail }),
   });
   if (!raw) return route(null, null, false);
+  if (area === "settings" && raw === OVERVIEW_SEGMENT && !anchor) return route(null, OVERVIEW_SEGMENT, false);
   const moved = anchor ? ownEntry(LEGACY_ANCHORS[area], `${raw}/${anchor}`) : undefined;
   if (moved && findSection(area, moved.section)) return route(moved.section, moved.anchor, true);
   if (findSection(area, raw)) return route(raw, anchor, false);
@@ -1261,7 +1267,7 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
 // The address of a route; `tail` as parseSettingsHash returns it.
 export function settingsHash(route: { area: SettingsArea; section?: string | null; anchor?: string | null; tail?: string }) {
   const base = route.area === "admin" ? `#settings/${INSTANCE_SEGMENT}` : "#settings";
-  if (!route.section) return base;
+  if (!route.section) return route.area === "settings" && route.anchor === OVERVIEW_SEGMENT ? OVERVIEW_HASH : base;
   const anchor = route.anchor ? `/${encodeURIComponent(route.anchor)}${route.tail ? `/${route.tail}` : ""}` : "";
   return `${base}/${encodeURIComponent(route.section)}${anchor}`;
 }

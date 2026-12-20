@@ -16,6 +16,7 @@ import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-pick
 import { contextOf } from "@/modules/document-model/page-properties";
 import { AiProvider } from "@/modules/ui/ui/ai-context";
 import { useCallback, useMemo, useRef } from "react";
+import { useSettingsDialogOpen } from "@/modules/settings-kit/ui/settings-frame";
 import { StepDescribeProvider } from "@/modules/settings-kit/ui/history-buttons";
 import { e2eBuild } from "@/modules/platform/e2e-build";
 import { clearAccountData } from "@/modules/auth/ui/sign-out";
@@ -45,6 +46,7 @@ import { usePageData } from "./shell-data/use-page-data";
 import { useShortcutState } from "./shortcuts/use-shortcut-state";
 import { useNewPageDraft } from "./new-page/use-new-page-draft";
 import { useTreeUi } from "./sidebar/use-tree-ui";
+import { InboxPanel } from "./inbox-panel";
 import { useShellDialogs } from "./dialogs/use-shell-dialogs";
 import { useShellPreferences } from "./preferences/use-shell-preferences";
 import { useShellFrames } from "./frames/use-shell-frames";
@@ -179,7 +181,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const pageOpening = useOpenPage({ core, dialogs, env, frames, journalDay, newPageDraft, places });
   const { openedLocal, openPage } = pageOpening;
   openPageRef.current = openPage;
-  const navigation = useNavigation({ core, env, frames, pageOpening, places });
+  const navigation = useNavigation({ core, dialogs, env, frames, pageOpening, places });
   const { tabsRef, besideRoom, centerId, setCenterId, centerFocusBack, openPageAs, openAsMenu, setOpenAsMenu, shownLook } = navigation;
   tabsRef.current = tabs;
   const sidebarTabState = useSidebarTabs({ core, env, frames, places, prefs, treeUi });
@@ -208,7 +210,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     return out;
   }, [boot.pages, screen, pageId]);
   const treeFolds = useTreeFolds({ core, env, view, revealedRecords });
-  const sidebarPlaces = useSidebarPlaces({ core, env, frames, navigation, places, prefs, sidebarTabState, view });
+  const sidebarPlaces = useSidebarPlaces({ core, dialogs, env, frames, navigation, places, prefs, sidebarTabState, view });
   const treeBranchState = useTreeBranch({ core, env, preload, spaceOrder, treeFolds, treeUi, view });
   const { branchPage, branchRef } = treeBranchState;
   branchRef.current = branchPage ? branchPage.id : null;
@@ -260,6 +262,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
   shortcutRef.current = runShortcut;
   printOpenPageRef.current = printOpenPageNow;
+  const settingsDialog = useSettingsDialogOpen(screen === "settings");
   const atRender: RenderReads = { openedLocally: !!data && openedLocal.current.has(data.page.id), branchId: branchRef.current };
   const shell: ShellModel = { atRender, props, env, core, shortcutState, newPageDraft, treeUi, dialogs, prefs, frames, selection, treeHandle, places, paletteHandle, newPageFlow, services, startChecklist, journalDay, protectedPages, undo, taskDay, titleFocus, sidebarTabState, pageOpening, navigation, addressNav, offlineSetup, pageView, sidePanels, paneChrome, view, spaceOrder, treeFolds, sidebarPlaces, journalOpeners, preload, treeBranchState, addPageFlow, pageSelection, docListPlace, treeDrag, spaceTree, commands, sidebarModel, shortcutActions };
   return (
@@ -284,7 +287,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
             } )
           : undefined
       }
-      inert={switching || !!presenting}
+      inert={switching || !!presenting || settingsDialog}
       aria-busy={switching}
     >
       {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
@@ -349,6 +352,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
         />
       )}
       <main className="main" id="main-content" tabIndex={-1} ref={mainRef} inert={mobile || (phone && docListShown)}>
+        <InboxPanel shell={shell} />
         {boot.user.demo && (
           <div className="demo-banner flex-wrap items-center gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-14)] [background:var(--blue-light)] [border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--blue)_25%,_var(--border))] [font-size:var(--text-md)]" role="note">
             <span>
@@ -434,7 +438,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
           role={tabBars ? "tabpanel" : undefined}
           aria-labelledby={tabBars && tabs.layout ? `tab-${tabs.layout.frames[0].active}` : undefined}
         >
-          <ShellScreens shell={shell} />
+          <ShellScreens shell={shell} settingsDialog={settingsDialog} />
         </div>
           </div>
           <SplitFrames shell={shell} />

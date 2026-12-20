@@ -11,13 +11,13 @@ Relationen verbinden Datenbanken, Rollups rechnen über verknüpfte Einträge, F
 
 ## Eigenschaften bearbeiten
 
-Ein Klick auf den Spaltenkopf oder **Ansicht und Eigenschaften** öffnet den Eigenschaftsdialog: Name, Typ (einer von {{facts.fieldTypes}} Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet **+ Uhrzeit** ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); **Uhrzeit entfernen** macht wieder einen ganztägigen Termin daraus, **Datum entfernen** löscht Datum und Uhrzeit. {since=0.9.8}
+**Eigenschaft bearbeiten** im [Spaltenmenü](#menue-der-spaltenueberschrift) (ein Klick auf die Überschrift) oder **Ansicht und Eigenschaften** öffnet den Eigenschaftsdialog: Name, Typ (einer von {{facts.fieldTypes}} Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet **+ Uhrzeit** ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); **Uhrzeit entfernen** macht wieder einen ganztägigen Termin daraus, **Datum entfernen** löscht Datum und Uhrzeit. {since=0.9.8}
 
 Das **Zeitformat** einer Datumseigenschaft steht auf **Automatisch**: Uhrzeiten folgen dem [Uhrzeitformat](/languages#uhrzeit-24-oder-12-stunden) der Person, die sie liest. **24 Stunden** oder **12 Stunden** legen es für alle fest. {since=0.15.1}
 
 **Jetzt** daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}
 
-Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit **+** am Ende der Spaltenköpfe. {since=0.13.0}
+Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit **+** am Ende der Spaltenköpfe ({since=0.15.1} das **⋯** daneben zeigt die sichtbaren Eigenschaften): Es öffnet sich eine Typenliste mit Suche, und ein Klick auf einen Typ legt die Eigenschaft sofort an – benannt nach dem Typ oder nach dem Namen, den du oben getippt hast. {since=0.13.0}
 
 Eine Zahl kann eine eigene **Einheit** haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}
 
@@ -27,15 +27,14 @@ Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere
 
 ### Menü der Spaltenüberschrift {since=0.12.4}
 
-Ein Rechtsklick auf die Überschrift einer Spalte in der Tabelle (auf Touchscreens kurz halten und loslassen, mit der Tastatur ++⇧ F10++ oder die Kontextmenütaste) öffnet ihr Menü:
+Ein Klick auf die Überschrift einer Spalte in der Tabelle (oder Rechtsklick; auf Touchscreens kurz halten und loslassen; mit der Tastatur ++⇧ F10++) öffnet ihr Menü:
 
-- **Eigenschaft bearbeiten** – wie ein Klick auf die Überschrift.
-- **Aufsteigend sortieren**, **Absteigend sortieren** – die Spalte wird die erste Sortierung der Ansicht, weitere bleiben dahinter.
-- **Spalte fixieren** / **Fixierung lösen** {since=0.15.0} – hält sie links fest ([Tabelle](/views#tabelle)).
-- **Spalte ausblenden** – wie unter **Ansicht konfigurieren**; die Titelspalte bleibt immer.
-- **Breite an Inhalt anpassen** – so breit wie die Überschrift und die gerade angezeigten Zellen (zwischen 80 und 800 px). Ein Doppelklick auf den Rand der Spalte tut dasselbe. **Alle Spalten anpassen** macht es für alle sichtbaren Spalten.
+- **Eigenschaft bearbeiten**; **Typ ändern** {since=0.15.1}: alle Typen mit Symbol, bei Einträgen mit Werten nach einer Rückfrage; Typen mit Einstellungen öffnen den Dialog.
+- **Filtern**, **Sortieren** (**Aufsteigend**, **Absteigend**, **Sortierung entfernen**; die Spalte wird die erste Sortierung), **Gruppieren** und **Berechnen** (die Auswahl der Fußzeile). {since=0.15.1}
+- **Spalte fixieren** / **Fixierung lösen** {since=0.15.0} ([Tabelle](/views#tabelle)), **Spalte ausblenden** (nie den Titel), **Breite an Inhalt anpassen** (auch Doppelklick auf den Rand; 80 bis 800 px) und **Alle Spalten anpassen**.
+- **Links einfügen**, **Rechts einfügen**, **Eigenschaft duplizieren** (ohne Werte) und **Eigenschaft löschen**. {since=0.15.1}
 
-Was du nicht ändern darfst, fehlt: Sortieren, Ausblenden und Breiten nur, wer die Ansicht ändern darf; **Eigenschaft bearbeiten** nicht in verknüpften Datenbanken, deren Eigenschaften in der Quelldatenbank bearbeitet werden.
+Angeboten wird, was du ändern darfst: die Einstellungen der Ansicht, wer sie ändern darf, der Rest nicht in verknüpften Datenbanken, deren Eigenschaften in der Quelldatenbank bearbeitet werden.
 
 ### Optionen umbenennen und zusammenführen
 

@@ -634,7 +634,7 @@ a.icon-button {
 .sidebar-toolbar {
   padding: 4px 8px 2px;
 }
-.sidebar-toolbar > button {
+.sidebar-toolbar button {
   width: var(--sidebar-list-height);
   height: var(--sidebar-list-height);
   padding: 0;
@@ -670,7 +670,7 @@ a.icon-button {
   font-weight: 500;
 }
 .main-nav > button > svg,
-.sidebar-toolbar > button > svg,
+.sidebar-toolbar button > svg,
 .sidebar-account :is(.sidebar-tools, .sidebar-tools-toggle) svg {
   width: var(--sidebar-list-icon-size);
   height: var(--sidebar-list-icon-size);
@@ -685,6 +685,22 @@ a.icon-button {
   border: 1px solid color-mix(in srgb, var(--text) 13%, transparent);
   min-height: 32px;
   color: var(--muted);
+}
+/* The inbox in the top row: its unread count sits on the bell's corner. */
+.sidebar-inbox {
+  position: relative;
+}
+.sidebar-inbox .sidebar-inbox-count {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 15px;
+  line-height: 15px;
+  padding-inline: 3px;
+  font-size: 10px;
+}
+.main-nav.sidebar-search-nav > button:first-child {
+  border-radius: 8px;
 }
 .main-nav .keycap {
   flex: none;
@@ -840,6 +856,40 @@ a.icon-button {
   justify-content: center;
   border-radius: var(--sidebar-action-radius);
 }
+/* "Customize sidebar": every row shows its grip all the time, the row under
+   the pointer a rounded fill with the settings and × over it (the count
+   badges step aside). */
+.sidebar[data-customizing] [data-row-list] > [data-row-id] {
+  position: relative;
+  border-radius: var(--sidebar-list-radius);
+}
+.sidebar[data-customizing] [data-row-list] > [data-row-id]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 8px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, var(--muted) 1px, transparent 1.4px) 0 0 / 4px 4px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.sidebar[data-customizing] [data-row-list] > [data-row-active] {
+  background: var(--sidebar-list-hover);
+}
+/* Edit mode lists its rows a little apart (31 px pitch, as Notion). */
+@media (pointer: fine) {
+  .sidebar[data-customizing] [data-row-list] > [data-row-id] {
+    min-height: 31px;
+  }
+}
+.sidebar[data-customizing] [data-row-active] .notification-count {
+  visibility: hidden;
+}
+.sidebar[data-customizing] .sidebar-row-actions {
+  background: transparent;
+}
 .sidebar-section-row[data-row-active] .nav-section-title {
   padding-right: 60px;
 }
@@ -861,21 +911,59 @@ a.icon-button {
   /* The sidebar font's space is narrow: "1 more" read as "1more". */
   word-spacing: 0.2em;
 }
+.sidebar-row-menu {
+  min-width: 220px;
+}
+.sidebar-row-menu .dropdown-item {
+  min-height: 30px;
+}
 .sidebar-row-menu-value {
   margin-left: auto;
   padding-left: 12px;
   color: var(--muted);
 }
-.sidebar-row-menu-check {
-  display: inline-block;
-  width: 1em;
+/* "+ Add shortcut" / "+ Add section": a popover at the clicked row (a sheet
+   on the phone, where the same list sits in a dialog). */
+.sidebar-add-popover {
+  position: fixed;
+  z-index: 1000;
+  width: 260px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-add-popover .sidebar-add-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.sidebar-add-popover .move-target-picker {
+  min-height: 0;
+  max-height: 300px;
+}
+.sidebar-add-search {
+  width: 100%;
+  margin-bottom: 4px;
 }
 .sidebar-add-dialog .sidebar-add-search {
-  width: 100%;
   margin-bottom: 8px;
 }
-.sidebar-add-dialog .sidebar-add-choice {
+.sidebar-add-choice {
   width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.sidebar-add-group {
+  padding: 8px 8px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sidebar-add-back {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--muted);
 }
 .sidebar :is(.sidebar-toolbar, .main-nav, .sidebar-account, .sidebar-tools) button:focus-visible {
   outline-offset: -2px;
@@ -896,7 +984,7 @@ a.icon-button {
   font-weight: 600;
 }
 @media (hover: hover) {
-  .sidebar :is(.sidebar-toolbar > button, .main-nav > button, .workspace-switch, .sidebar-tools-toggle, .page-nav, .favorite-nav):hover {
+  .sidebar :is(.sidebar-toolbar button, .main-nav > button, .workspace-switch, .sidebar-tools-toggle, .page-nav, .favorite-nav):hover {
     background: var(--sidebar-list-hover);
     color: var(--text);
   }
@@ -956,6 +1044,17 @@ a.icon-button {
 /* One tab to show: only the "+", at the row's right end. */
 .sidebar-tabs-single {
   justify-content: flex-end;
+}
+/* With a mouse the "+" beside the tabs shows while the row is hovered or
+   holds the focus (and while its list is open); touch keeps it in view,
+   also on a touch screen laptop whose main pointer is a mouse. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .sidebar-tabs:not(.sidebar-tabs-single):not(:hover):not(:focus-within) .sidebar-tab-add:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+.sidebar-tab-add-list [role="listbox"]:focus {
+  outline: none;
 }
 .sidebar-tab-add-list {
   z-index: 1000;
@@ -1028,6 +1127,8 @@ a.icon-button {
   background: var(--hover);
   color: var(--text);
   font-weight: 600;
+  /* The open tab keeps its whole name; the others give way. */
+  flex-shrink: 0;
 }
 .sidebar-tab-label {
   overflow: hidden;
@@ -1469,7 +1570,7 @@ a.icon-button {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 1px var(--sidebar-list-inset);
+  margin: 0 var(--sidebar-list-inset);
   border-radius: var(--sidebar-list-radius);
   height: var(--sidebar-list-height);
   color: var(--sidebar-list-text);
@@ -1614,6 +1715,127 @@ a.icon-button {
 .sidebar-tools-popup.dropdown {
   width: 216px;
   min-width: 0;
+}
+/* The trash as a popover above the footer (modules/documents/ui/trash-popover.tsx). */
+.trash-pop-positioner {
+  z-index: 60;
+}
+.dropdown.trash-pop {
+  display: flex;
+  flex-direction: column;
+  width: min(414px, calc(100vw - 16px));
+  height: min(450px, calc(100vh - 96px));
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.trash-pop-search {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 8px 4px;
+  padding: 0 10px;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.trash-pop-search:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.trash-pop-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.trash-pop-list {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 6px;
+  overflow-y: auto;
+}
+.trash-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.trash-pop-row:hover,
+.trash-pop-row:focus-within {
+  background: var(--hover);
+}
+.trash-pop-icon {
+  display: inline-flex;
+  flex: 0 0 22px;
+  justify-content: center;
+  color: var(--secondary);
+}
+.trash-pop-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.trash-pop-text strong,
+.trash-pop-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trash-pop-text strong {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.trash-pop-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.trash-pop-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+.trash-pop-row:hover .trash-pop-actions,
+.trash-pop-row:focus-within .trash-pop-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .trash-pop-actions {
+    opacity: 1;
+  }
+}
+.trash-pop-empty {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 36px 12px;
+  text-align: center;
+}
+.trash-pop-empty small {
+  color: var(--muted);
+}
+.trash-pop-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 .sidebar-tool-list {
   display: grid;
@@ -1776,9 +1998,6 @@ a.icon-button {
   min-width: 1.25em;
   padding: 2px 1px;
   line-height: 1.15;
-}
-.breadcrumb-workspace {
-  color: var(--muted);
 }
 /* A journal day that is only a draft (#49). */
 .journal-draft-hint {
@@ -2191,6 +2410,11 @@ a.icon-button {
   margin: 0 0 var(--heading-icon-gap);
   color: #7d96b6;
 }
+/* Level with the actions beside it, also when they wrap (a phone). Next to
+   the title (icon-inline) it stays on the title's first line. */
+.document-header:not(.icon-inline) > .large-page-icon {
+  align-self: center;
+}
 .page-title {
   /* The size through --page-title-size (set below for narrower windows,
      phones, a journal day and print) and !important: the iPhone/iPad app
@@ -2241,12 +2465,43 @@ a.icon-button {
   opacity: 0;
 }
 .document-header:hover .add-cover,
-.add-cover:focus {
+.add-cover:focus-within {
   opacity: 1;
+}
+/* "Icon hinzufügen", "Cover hinzufügen" and "Kommentar hinzufügen" in a row
+   (modules/documents/ui/page-chrome.tsx, PageHeader). */
+.add-cover.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+}
+.add-cover.header-actions > .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--heading-action-height);
+  padding: 0 var(--heading-action-inset);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.add-cover.header-actions > .text-button:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--text);
+}
+.add-cover.header-actions > .text-button svg {
+  flex: none;
 }
 @media (hover: none), (pointer: coarse) {
   .add-cover {
     opacity: 1;
+  }
+  /* Wrapped onto a second line (a phone), the buttons' 44 px hit areas
+     (app/mobile-ux.css) do not overlap. */
+  .add-cover.header-actions {
+    row-gap: 12px;
   }
   /* Keep the extended hit area clear of the title below it. */
   :is(.document-header, .sk-heading) {
@@ -2266,6 +2521,10 @@ a.icon-button {
 }
 .font-mono .document-editor {
   font-family: var(--font-mono);
+}
+/* "Kleine Schrift" in the page menu (modules/document-model/small-text-client.ts). */
+.page-content.small-text .document-editor {
+  font-size: calc(14px * var(--text-scale, 1));
 }
 .locked-notice {
   display: flex;
@@ -2427,13 +2686,14 @@ a.icon-button {
   font-variant-numeric: tabular-nums;
 }
 .document-editor blockquote {
-  border-left: 3px solid #b9ccec;
-  margin: 22px 0;
+  /* A dark bar in the text colour and body text, as in Notion. */
+  border-left: 3px solid color-mix(in srgb, var(--text) 80%, transparent);
+  margin: 4px 0;
   /* Border and padding of 25 px: the handle of the paragraph inside then
      sits next to the quote's own handle, not partly on it (each a 24 px
      target, WCAG 2.5.8). */
   padding: 4px 0 4px 22px;
-  color: var(--secondary);
+  color: var(--text);
 }
 .document-editor blockquote p {
   margin: 0;
@@ -2782,7 +3042,7 @@ span.task-status-icon[data-status="done"]::after {
   background: var(--bg);
   box-shadow: 0 4px 14px -4px #1d1a1440;
   color: var(--secondary);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .image-tools > button {
   display: grid;
@@ -2851,7 +3111,8 @@ span.task-status-icon[data-status="done"]::after {
   border: 0 solid var(--border);
   border-right-width: 1px;
   border-bottom-width: 1px;
-  padding: 6px 8px;
+  /* 35 px rows, as Notion's. */
+  padding: 5px 8px;
   vertical-align: top;
   min-width: 120px;
   position: relative;
@@ -2877,7 +3138,7 @@ span.task-status-icon[data-status="done"]::after {
    and spacing a coloured paragraph gets. */
 .document-editor :is(td, th)[data-block-color] {
   border-radius: 0;
-  padding: 6px 8px;
+  padding: 5px 8px;
   margin: 0;
 }
 .document-editor .selectedCell:after {
@@ -3153,21 +3414,37 @@ aside[data-callout] p:last-child {
 [data-theme="dark"] [data-callout="true"] {
   --callout: #4493f8;
 }
-/* A callout's own symbol (an emoji or a character such as ★) in place of
-   the kind's icon, and its own colour from the text palette (issue #72). */
+/* A callout with its own symbol (an emoji or a character such as ★) is
+   Notion's plain callout: a light grey box, the symbol at the start of the
+   first line, no title. Its own colour from the text palette (issue #72)
+   tints the box. In the editor the symbol is a button
+   (modules/documents/ui/document-block-controls.tsx). */
+aside[data-callout][data-callout-icon] {
+  padding: 16px 16px 16px 48px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 4%, var(--bg));
+}
+aside[data-callout][data-callout-icon][data-callout-color] {
+  background: color-mix(in srgb, var(--callout) 10%, var(--bg));
+}
+aside[data-callout][data-callout-icon]::before {
+  content: none;
+}
 aside[data-callout][data-callout-icon]::after {
   content: attr(data-callout-icon);
-  width: 18px;
-  height: 18px;
-  top: 12px;
-  left: 17px;
+  width: 24px;
+  height: 24px;
+  top: 16px;
+  left: 14px;
+  border-radius: var(--radius-control);
   background: none;
   mask: none;
-  color: var(--callout, var(--blue));
-  font-size: 15px;
-  line-height: 18px;
+  color: var(--callout, var(--text));
+  font-size: 18px;
+  line-height: 24px;
   text-align: center;
 }
+
 aside[data-callout][data-callout-color="gray"] { --callout: #8b8a92; }
 aside[data-callout][data-callout-color="brown"] { --callout: #b5703c; }
 aside[data-callout][data-callout-color="orange"] { --callout: #ec6c0e; }
@@ -3196,7 +3473,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 .document-editor summary {
   cursor: pointer;
-  font-weight: 600;
+  /* Body weight, as a paragraph; only toggle headings are bold. */
+  font-weight: 400;
 }
 .document-editor details > div {
   padding-block: 4px 0;
@@ -3479,10 +3757,10 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   outline-offset: 4px;
 }
 .comments-panel {
-  width: 300px;
+  width: 385px;
   flex-shrink: 0;
   border-left: 1px solid var(--border);
-  padding: 20px;
+  padding: 14px 16px;
   min-height: 100%;
 }
 .comments-panel > header {
@@ -3577,6 +3855,23 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .database-tabs > button.selected {
   color: var(--text) !important;
   background: color-mix(in srgb, var(--text) 8%, var(--bg)) !important;
+}
+/* The shown tab's caret: a click opens the view's menu. It keeps its room
+   (the tab is as wide on touch screens) and appears on hover or keyboard
+   focus. */
+.view-tab-caret {
+  margin-left: -2px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.database-tabs > button:focus-visible .view-tab-caret {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .database-tabs > button:hover .view-tab-caret {
+    opacity: 1;
+  }
 }
 .database-tabs > .icon-button {
   border-radius: var(--radius-control);
@@ -3826,6 +4121,18 @@ tr:hover .row-open,
   width: 35px;
   min-width: 35px;
 }
+/* "+" and "…" (the visible properties) side by side: 68 px, the <col> in
+   modules/screens/ui/database-view.tsx. */
+.data-table .add-property:has(.add-property-more) {
+  width: 68px;
+  min-width: 68px;
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+.data-table .add-property:has(.add-property-more) > button {
+  width: 30px;
+  justify-content: center;
+}
 .data-table tfoot td {
   height: auto;
   border: 0;
@@ -3942,21 +4249,6 @@ tr:hover .row-open,
 .column-calculation strong {
   font-weight: 500;
   color: var(--secondary);
-}
-.calculation-preview {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.calculation-preview small {
-  color: var(--muted);
-}
-.modal:has(.calculation-preview) .modal-heading h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.calculation-preview output {
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .tag {
   display: inline-flex;
@@ -5431,6 +5723,15 @@ tr:hover .row-open,
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+/* A page row's menu (modules/app-shell/ui/page-context-menu.tsx): when the
+   page was last edited, as a read-only line at its foot. */
+.page-context-menu .page-menu-footer {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  cursor: default;
+  pointer-events: none;
+}
 .page-menu-sub-trigger[data-state="open"] {
   background: var(--hover);
   color: var(--text);
@@ -5442,6 +5743,160 @@ tr:hover .row-open,
   padding-left: 8px;
   box-sizing: content-box;
   color: var(--muted);
+}
+/* The page menu is one flat list with a search field on top and the page's
+   last change below (modules/documents/ui/page-menu.tsx). */
+.dropdown.page-menu {
+  min-width: min(256px, calc(100vw - 24px));
+}
+.page-menu-search {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -4px 4px;
+  padding: 8px 12px;
+  background: var(--popover-bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.page-menu-search > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.page-menu-search > input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--text-menu-row);
+  outline: none;
+}
+.page-menu-search > input::placeholder {
+  color: var(--muted);
+}
+.page-menu-shortcut {
+  margin-left: auto;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.page-menu-sub-value {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.page-menu-sub-value + svg.page-menu-sub-caret {
+  margin-left: 0;
+}
+.dropdown-item.page-menu-switch-row {
+  gap: 8px;
+}
+.page-menu-switch {
+  flex: none;
+  position: relative;
+  margin-left: auto;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.page-menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.page-menu-switch[data-on] {
+  background: var(--blue);
+}
+.page-menu-switch[data-on]::after {
+  transform: translateX(12px);
+}
+.page-menu-switch-row[data-disabled] .page-menu-switch {
+  opacity: 0.55;
+}
+.page-menu-switch-row .dropdown-hint {
+  margin-left: 0;
+}
+/* Font style: three tiles in a row, the chosen one marked. */
+.page-menu-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 2px 6px 6px;
+}
+.dropdown-item.page-menu-tile {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--border);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+.dropdown-item.page-menu-tile[data-state="checked"] {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.page-menu-tile-glyph {
+  font-size: 20px;
+  line-height: 1;
+}
+.page-menu-tile-serif .page-menu-tile-glyph {
+  font-family: var(--font-page-serif);
+}
+.page-menu-tile-mono .page-menu-tile-glyph {
+  font-family: var(--font-mono);
+}
+.page-menu-footer {
+  display: grid;
+  gap: 1px;
+  margin: 4px -4px -4px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.page-menu-footer-label {
+  font-weight: 600;
+}
+/* "Edited 2 h ago" and the readers as a facepile in the top bar. */
+.page-edited {
+  align-self: center;
+  margin: 0 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.facepile {
+  display: inline-flex;
+}
+.facepile .avatar {
+  margin-left: -6px;
+  border: 2px solid var(--bg);
+}
+.facepile .avatar:first-child {
+  margin-left: 0;
 }
 /* The workspace menu (#565): who is signed in on top, the account's entries
    below the workspaces, signing out last and apart. */
@@ -6408,26 +6863,31 @@ mark[data-color],
   width: 8px;
   cursor: ew-resize;
 }
+/* Notion's: grey pills at mid-height on the left and right edge, inside
+   the picture; no corner dots (the corners still resize). */
 .document-editor [data-resize-handle="left"]::after,
 .document-editor [data-resize-handle="right"]::after {
   content: "";
   position: absolute;
   top: 50%;
-  left: 2px;
-  width: 4px;
-  height: 36px;
-  margin-top: -18px;
+  width: 6px;
+  height: 48px;
+  max-height: 50%;
+  transform: translateY(-50%);
   border-radius: 3px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px #fff;
+  background: color-mix(in srgb, #000 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #fff 80%, transparent);
+}
+.document-editor [data-resize-handle="left"]::after {
+  left: 10px;
+}
+.document-editor [data-resize-handle="right"]::after {
+  right: 10px;
 }
 .document-editor [data-resize-handle="bottom-left"],
 .document-editor [data-resize-handle="bottom-right"] {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px #fff;
 }
 .document-editor [data-resize-handle="bottom-left"] {
   cursor: nesw-resize;
@@ -8240,7 +8700,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     font-size: var(--text-sm);
     gap: 6px;
   }
-  .breadcrumb-workspace,
   .breadcrumb-divider {
     display: none;
   }
@@ -8535,7 +8994,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 /* The content of the main area as on phones whenever it is that narrow
    (the phone shell itself stays above: drawer, top bar, docked toolbar). */
 @container main (max-width: 767.98px) {
-  .breadcrumb-workspace,
   .breadcrumb-divider {
     display: none;
   }
@@ -8792,34 +9250,23 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
    shown in the reader's own format; in the editor a click opens its dialog. */
 time.date-chip,
 :is(.document-editor, .shared-rich-editor) time[data-date-chip] {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.94em;
-  line-height: 1.5;
+  display: inline;
+  padding: 0 2px;
+  border-radius: 4px;
+  color: var(--secondary);
+  line-height: inherit;
   white-space: nowrap;
 }
+/* Shown as grey inline text with a leading "@", like a mention; the "@" is not part of the text. */
 time.date-chip::before {
-  content: "";
-  width: 0.9em;
-  height: 0.9em;
-  flex: none;
-  background: var(--secondary);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='1.5' stroke='black' stroke-width='1.4' fill='none'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='1.5' stroke='black' stroke-width='1.4' fill='none'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  content: "@";
+  opacity: 0.8;
 }
 .document-editor[contenteditable="true"] time.date-chip {
   cursor: pointer;
 }
 .document-editor[contenteditable="true"] time.date-chip:hover {
-  border-color: var(--blue);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 :is(.document-editor, .shared-rich-editor) time.date-chip.ProseMirror-selectednode {
   outline: 2px solid var(--blue);
@@ -9662,7 +10109,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table.zebra-rows :where(tbody tr[data-row-id]:nth-child(even of [data-row-id])) > td {
   background: var(--row-stripe);
 }
-.configurable-table .row-selected td {
+.configurable-table :is(.row-selected, .row-menu-target) td {
   background: var(--blue-light);
 }
 .column-resizer {
@@ -9936,6 +10383,41 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   flex-shrink: 0;
   width: 30px;
 }
+/* A table's rows: "+" (a row below) and the drag handle side by side in the
+   selection column, as wide as the column was with the handle alone. */
+.configurable-table .selection-cell {
+  padding-inline: 3px;
+}
+.configurable-table .row-order-handle,
+.configurable-table .row-order-handle-spacer,
+.configurable-table .row-insert-below,
+.configurable-table .row-insert-spacer {
+  flex-shrink: 0;
+  width: 22px;
+}
+.row-insert-below {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+  border-radius: var(--radius-control);
+}
+.row-insert-below:hover,
+.row-insert-below:focus-visible {
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.configurable-table tbody tr:not(:hover, :focus-within, .row-selected) .row-insert-below {
+  opacity: 0;
+}
+@media (pointer: coarse) {
+  .row-insert-below,
+  .row-insert-spacer {
+    display: none;
+  }
+}
 .row-order-handle {
   color: var(--muted);
   flex-shrink: 0;
@@ -10069,7 +10551,8 @@ tr.order-drop-after > td {
    take --list-title-width (less where the row is narrower) and the
    properties follow right after them. The handle sits on the titles' edge
    (--list-title-edge) over the whole list. */
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-sized .record-list-item > .record-list-body {
   justify-content: flex-start;
 }
 .record-list-sized .record-list-title {
@@ -10079,7 +10562,8 @@ tr.order-drop-after > td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child,
+.record-list-sized .record-list-item > .record-list-body > span:last-child {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -11146,23 +11630,88 @@ tr.order-drop-after > td {
 }
 
 .code-block-view {
+  /* A grey box without a frame or a header; the tools float in a small bar
+     at the top right while the block is pointed at or holds the focus. */
+  position: relative;
   margin: 18px 0;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
   overflow: hidden;
   font-family: var(--font-ui);
 }
 .code-block-toolbar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: calc(100% - 12px);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover-bg, var(--bg));
+  box-shadow: var(--shadow);
   font-size: var(--text-sm);
   color: var(--secondary);
+  /* Hidden only to the eye: a pointer over it hovers the block and shows it. */
+  opacity: 0;
+  transition: opacity 0.12s var(--ease-out);
+}
+.code-block-view:is(:focus-within, :has(.code-language-suggestion)) > .code-block-toolbar {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .code-block-view:hover > .code-block-toolbar {
+    opacity: 1;
+  }
+}
+/* Touch screens have no pointing: the bar stays, as a row above the code,
+   so it never covers the text one taps into. */
+@media (hover: none) {
+  .code-block-view > .code-block-toolbar {
+    position: static;
+    max-width: none;
+    padding: 4px 6px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-block-toolbar {
+    transition: none;
+  }
+}
+.code-block-toolbar .code-block-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+}
+.code-block-toolbar .code-block-icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.code-block-toolbar .code-block-icon.copied {
+  color: var(--ok);
+}
+.code-block-options .code-option-action {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 .code-block-toolbar label {
   display: flex;
@@ -11268,9 +11817,13 @@ tr.order-drop-after > td {
   gap: 6px;
   max-width: 220px;
   padding: 4px 8px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--bg);
+  background: none;
+  color: var(--secondary);
+}
+.code-block-toolbar .code-language-button:hover {
+  background: var(--hover);
   color: var(--text);
 }
 .code-language-button > span {
@@ -11330,7 +11883,7 @@ tr.order-drop-after > td {
 .code-block-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   margin-left: auto;
 }
 .code-view-switch {
@@ -12126,7 +12679,7 @@ details[data-heading] > summary {
 /* The block menu's parts (#238): a wrapper for the menu and its flyouts, the
    search field, headings inside a level, the shortcut of an entry. */
 .block-menu:has(> .block-menu-search) {
-  width: 290px;
+  width: 265px;
 }
 .block-menu-search {
   border: 1px solid var(--border);
@@ -12159,11 +12712,11 @@ details[data-heading] > summary {
 .block-menu-kind {
   padding-top: 0;
 }
-/* With a mouse the rows of the block menu sit a little closer (#253, about
-   28 px); touch keeps the roomier rows. */
+/* With a mouse the rows of the block menu sit closer (about 30 px, as in
+   Notion); touch keeps the roomier rows. */
 @media (hover: hover) and (pointer: fine) {
   .block-menu .block-menu-item {
-    padding-block: 6px;
+    padding-block: 3px;
   }
 }
 .block-menu-shortcut {
@@ -12175,7 +12728,7 @@ details[data-heading] > summary {
   color: var(--text);
 }
 .block-menu-flyout {
-  width: 240px;
+  width: 220px;
   overflow-y: auto;
 }
 .block-menu-item > span {
@@ -13447,7 +14000,7 @@ img.inline-comment-mark {
     0 2px 6px #1424440f;
   font-size: var(--text-md);
   transform-origin: top center;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* In a dialog: against the window, so it neither scrolls the dialog nor is
    cut off by it (#219, modules/ui/ui/select.tsx). */
@@ -13593,6 +14146,8 @@ tr.row-sliding > td {
   --motion-fast: 100ms;
   --motion-base: 150ms;
   --motion-slow: 200ms;
+  /* Menus and popovers: a little slower, from 96 % of their size. */
+  --motion-menu: 200ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* Where entering elements start: 98 % of their size, and the full
      distance of a slide (a factor). */
@@ -13605,6 +14160,7 @@ tr.row-sliding > td {
   --motion-fast: 70ms;
   --motion-base: 100ms;
   --motion-slow: 120ms;
+  --motion-menu: 70ms;
   --motion-scale: 1;
   --motion-move: 0;
 }
@@ -14497,7 +15053,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   z-index: 3;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* The rail: creation and drawing tools, the "+" panel at its end. */
 .wb-toolbar .wb-has-menu {
@@ -14574,7 +15130,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-plus-search {
   display: flex;
@@ -14754,7 +15310,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-shadow: var(--shadow);
   z-index: 4;
   font-size: var(--text-sm);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* A menu of the bar (arrange, link, tags, "Mehr") is above the text field
    being edited (.wb-editor, z-index 5): under it, the field took the clicks
@@ -14974,7 +15530,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   translate: -50% 0;
   /* Placed with translate: fades and scales, never slides (#260). */
   transform-origin: bottom center;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-present span {
   padding: 0 8px;
@@ -15173,7 +15729,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-shadow: var(--shadow);
   font-size: var(--text-md);
   user-select: text;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-comment-head {
   display: flex;
@@ -15321,7 +15877,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: var(--text-md);
   box-shadow: var(--shadow);
   transform-origin: top center;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-timer strong {
   font-variant-numeric: tabular-nums;
@@ -15368,7 +15924,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-panel p {
   margin: 0;
@@ -15557,7 +16113,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-sheet h3 {
   margin: 0 6px 4px;
@@ -15625,7 +16181,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .whiteboard.wb-layout-dock .wb-actions {
   left: auto;
@@ -18222,7 +18778,7 @@ button.task-assignee {
     0 0 0 1px var(--border),
     0 18px 40px -12px #1d1a1440;
   transform-origin: top left;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .emoji-suggest-list {
   display: flex;
@@ -19451,7 +20007,7 @@ h3 .block-reactions {
   color: var(--bg);
   font-size: var(--text-md);
   box-shadow: var(--shadow);
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .wb-presenting button {
   padding: 3px 10px;
@@ -19964,7 +20520,7 @@ h3 .block-reactions {
   border-radius: 12px;
   background: var(--bg);
   box-shadow: 0 12px 32px -8px #1d1a1440, 0 2px 6px #1d1a1418;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 /* Placed with translate (and left/top from the script); the opening
    animation scales from the anchor and never touches translate (#260):
@@ -20083,7 +20639,7 @@ h3 .block-reactions {
 /* Its lists: Turn into, colour, "…". */
 .text-menu-sub {
   z-index: 90;
-  min-width: 200px;
+  min-width: 220px;
   max-height: min(420px, calc(100dvh - 24px));
   overflow-y: auto;
 }
@@ -20095,8 +20651,9 @@ h3 .block-reactions {
 .text-menu-sub .text-menu-sub-item > span {
   flex: 1;
 }
+/* The current entry keeps the body colour; its tick marks it. */
 .text-menu-sub .text-menu-sub-item.active {
-  color: var(--blue);
+  color: var(--text);
 }
 .text-menu-sub-label {
   padding: 4px 10px 2px;
@@ -20248,20 +20805,61 @@ h3 .block-reactions {
     min-width: 0;
   }
 }
-/* The floating bar replaces a fixed toolbar for unpinned editors. The
-   actions keep their accessible names, with no second row of labels. */
-.text-menu.compact-selection {
-  width: max-content;
+/* The floating panel replaces a fixed toolbar for unpinned editors, as
+   Notion's does: below the end of the selection with its right edge there,
+   the type on its own row, then two rows of five icons, then (after a line)
+   Comment, the reaction and suggesting. */
+.text-menu.selection.compact-selection {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 2px;
+  width: 224px;
   max-width: calc(100vw - 16px);
-  padding: 4px;
+  padding: 6px;
   background: var(--popover-bg);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  translate: -100% calc(-100% - 10px);
+  transform-origin: bottom right;
+}
+.text-menu.selection.compact-selection.below {
+  transform-origin: top right;
+}
+.text-menu.compact-selection .compact-row {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.text-menu.compact-selection .compact-turn {
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.text-menu.compact-selection .text-menu-format .text-menu-turn-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0 8px;
+  box-shadow: none;
+  border-radius: var(--radius-control);
+  justify-content: flex-start;
+  text-align: left;
+}
+.text-menu.compact-selection .text-menu-turn-button span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.text-menu.compact-selection .text-menu-turn-button .text-menu-turn-caret {
+  flex: none;
 }
 .text-menu.compact-selection .text-menu-actions {
+  align-items: center;
   gap: var(--action-gap);
-  border-inline-start: 1px solid var(--border);
-  padding-inline-start: 4px;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
 }
 .text-menu.compact-selection .text-menu-actions button {
   width: 30px;
@@ -20269,41 +20867,56 @@ h3 .block-reactions {
   justify-content: center;
   padding: 0;
 }
-.text-menu.compact-selection .text-menu-turn-button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 110px;
+/* Comment keeps its word. */
+.text-menu.compact-selection .text-menu-actions button:has(> span:not(.sr-only)) {
+  width: auto;
+  margin-right: auto;
+  padding: 0 8px;
 }
+.text-menu-color-glyph {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: var(--text-fixed-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+/* The type icon only shows in the compact panel. */
 .text-menu-type-icon {
   display: none;
 }
-@media (max-width: 700px) {
-  .text-menu.compact-selection {
-    flex-direction: row;
-    align-items: center;
-  }
-  .text-menu.compact-selection .text-menu-actions {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-  }
-  .text-menu.compact-selection .text-menu-format .text-menu-turn-button {
-    width: 30px;
-    padding: 0;
-    justify-content: center;
-    margin: 0;
-  }
-  .text-menu.compact-selection .text-menu-turn-button > :not(.text-menu-type-icon) {
-    display: none;
-  }
-  .text-menu-type-icon {
-    display: block;
-  }
+.text-menu.compact-selection .text-menu-type-icon {
+  display: block;
 }
-@media (max-width: 370px) {
-  .text-menu.compact-selection .text-menu-format button,
-  .text-menu.compact-selection .text-menu-format .text-menu-turn-button {
-    width: 25px;
-  }
+/* The colour panel of the text menu: Recently used, then five to a row. */
+.text-menu-sub .color-menu {
+  min-width: 0;
+  width: 190px;
+  padding: 6px;
+}
+.text-menu-sub .color-swatches {
+  grid-template-columns: repeat(5, 30px);
+  justify-content: space-between;
+}
+.text-menu-sub .color-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: var(--text-md);
+}
+.text-menu-sub .color-swatch.background {
+  background: var(--bg);
+}
+/* Default background: an empty frame. */
+.text-menu-sub .color-swatch.background.default::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
 }
 .modal-heading:has(.modal-heading-actions) {
   column-gap: var(--action-gap);
@@ -22956,6 +23569,10 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   font-weight: 500;
 }
+.view-add-name {
+  width: calc(100% - 8px);
+  margin: 0 4px 8px;
+}
 .view-add-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -22983,6 +23600,99 @@ h3 .block-reactions {
   white-space: nowrap;
 }
 .view-add-item[data-highlighted] {
+  background: var(--hover);
+}
+
+/* "+" at the end of a table's header: name and a searchable grid of the
+   property types (modules/databases/ui/property-type-picker.tsx). */
+.property-picker {
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow: hidden;
+}
+.property-picker-name,
+.property-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.property-picker-name:focus,
+.property-picker-search:focus-within {
+  border-color: var(--accent);
+}
+.property-picker-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: inherit;
+  font: inherit;
+}
+.property-picker-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.property-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+}
+.property-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.property-picker-item > svg {
+  flex: none;
+  color: var(--muted);
+}
+.property-picker-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.property-picker-item:hover:not(:disabled),
+.property-picker-item:focus-visible {
+  background: var(--hover);
+}
+.property-picker-item:disabled {
+  opacity: 0.45;
+}
+.property-picker-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.context-submenu {
+  z-index: 81;
+}
+.record-menu .dropdown-item.open {
   background: var(--hover);
 }
 
@@ -24471,7 +25181,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .document-editor blockquote[dir="rtl"],
 .document-editor [dir="rtl"] blockquote:not([dir="ltr"]) {
   border-left: 0;
-  border-right: 3px solid #b9ccec;
+  border-right: 3px solid color-mix(in srgb, var(--text) 80%, transparent);
   padding: 4px 22px 4px 0;
 }
 :is(.editor-callout, aside[data-callout]):is([dir="rtl"], [dir="rtl"] :not([dir="ltr"])) {
@@ -24485,6 +25195,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 :is(.editor-callout, aside[data-callout]):is([dir="rtl"], [dir="rtl"] :not([dir="ltr"]))::after {
   left: auto;
   right: 18px;
+}
+aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="ltr"])) {
+  border-right: 0;
+  padding: 16px 48px 16px 16px;
+}
+aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="ltr"]))::after {
+  right: 14px;
 }
 .block-editor-surface.with-block-handles.with-rtl-blocks {
   padding-right: var(--block-editor-inset, 26px);
@@ -25326,35 +26043,13 @@ td.ai-filled {
 .command-actions.palette-group {
   display: block;
 }
-/* Quick search hits and recent visits (#243): the path under the title,
-   the last change at the end of the row; the count and order above. */
+/* Quick search hits and recent visits (#243): a grey line under the title
+   with the path, the creator and the last change; the count and order above
+   (modules/app-shell/ui/command-palette.css). */
 .palette-list .palette-path {
   color: var(--muted);
   font-size: var(--text-sm);
   max-width: none;
-}
-.palette-list .palette-option > .palette-date {
-  display: block;
-  flex-shrink: 0;
-  max-width: 40%;
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.palette-results-head :is(select, .fp-select) {
-  width: auto;
-  font-size: var(--text-field);
-}
-.palette-date-inline {
-  display: none;
-}
-@media (max-width: 767.98px) {
-  .palette-list .palette-option > .palette-date {
-    display: none;
-  }
-  .palette-date-inline {
-    display: inline;
-  }
 }
 .palette-list .empty-state.small {
   padding: 18px 10px;
@@ -25536,6 +26231,21 @@ td.ai-filled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+/* A section's heading is a small muted label; its tools ("+", "…") show only
+   while the pointer or the focus is on it (touch keeps them in view). */
+@media (hover: hover) and (pointer: fine) {
+  .sidebar .nav-section-title {
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .sidebar .nav-section-title > .nav-section-tools {
+    opacity: 0;
+  }
+  .sidebar .nav-section-title:is(:hover, :focus-within) > .nav-section-tools,
+  .sidebar .nav-section-title > .nav-section-tools:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
 }
 /* The bottom tools never cover the last entry ("Add space"). */
 .sidebar-scroll {
@@ -26026,7 +26736,7 @@ td.ai-filled {
   font-size: var(--text-md);
   text-align: left;
   transform-origin: top left;
-  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  animation: menu-in var(--motion-menu) var(--ease-standard) both;
 }
 .chip-popover:focus {
   outline: none;
@@ -26114,10 +26824,6 @@ td.ai-filled {
 .chip-panel-status {
   margin: 0;
   font-size: var(--text-sm);
-}
-.chip-property-list .checkbox-label {
-  margin: 0;
-  font-size: var(--text-md);
 }
 /* The tabs beyond the fifth fold into a menu. */
 .database-tabs > .view-tab-more {
@@ -30708,11 +31414,6 @@ html[data-route-pending] .breadcrumb-home {
   opacity: 0;
   animation: route-pending-show 0s linear 6s forwards !important;
 }
-/* A rule of its own: a browser without :has() keeps the rule above. */
-html[data-route-pending] .breadcrumb-divider:has(+ .breadcrumb-home) {
-  visibility: hidden;
-  animation: route-pending-show 0s linear 6s forwards !important;
-}
 /* Home is not where the address leads: not highlighted meanwhile. */
 html[data-route-pending] .main-nav > button.selected {
   background: transparent !important;
@@ -34047,14 +34748,6 @@ sup.meeting-cite:hover,
 
 /* The path of the open page in the top bar (#231, modules/documents/ui/page-breadcrumb.tsx):
    ancestors, database and record as links; "…" folds the middle. */
-.breadcrumb a.breadcrumb-workspace {
-  color: var(--muted);
-  text-decoration: none;
-  flex-shrink: 0;
-}
-.breadcrumb a.breadcrumb-workspace:hover {
-  color: var(--text);
-}
 .breadcrumb-path ol {
   display: flex;
   align-items: center;
@@ -34613,6 +35306,1444 @@ td > span > .required-missing:only-child {
 .sidebar-sections .sidebar-section-compact {
   display: flex;
   gap: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+   Database toolbar like Notion's: icons only (the name in a tooltip, an
+   active filter or sort in the accent colour), the view settings panel
+   docked at the right, the split "New" button and the sort property list
+   (modules/databases/ui/database-toolbar.tsx, modules/screens/ui/view-settings-panel.tsx,
+   database-view.tsx). */
+.tip {
+  position: relative;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .tip[data-tip]:is(:hover, :focus-visible):not(.open, [aria-expanded="true"])::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    z-index: 90;
+    transform: translateX(-50%);
+    max-width: 280px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--text-xs-plus);
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: tip-in var(--motion-fast) var(--ease-standard) 0.5s both;
+  }
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .database-toolbar button.toolbar-chip.active:not(.toolbar-chip-search) {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+    color: var(--blue);
+  }
+  .database-toolbar button.toolbar-chip.active:not(.toolbar-chip-search):is(:hover, .open) {
+    background: var(--hover);
+  }
+  .database-toolbar button.toolbar-chip.active:not(.toolbar-chip-search) .toolbar-chip-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .database-toolbar button.toolbar-chip.active:not(.toolbar-chip-search) .toolbar-chip-caret {
+    display: none;
+  }
+}
+/* "New" and its chevron: one button, a thin line between the two halves. */
+.new-split {
+  display: inline-flex;
+  margin-left: 4px;
+}
+.new-split > .button.primary {
+  min-height: 28px;
+  margin: 0;
+  gap: 4px;
+}
+.new-split-main {
+  padding: 3px 9px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.new-split-more {
+  min-width: 24px;
+  padding: 3px 5px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: inset 1px 0 0 color-mix(in srgb, white 35%, transparent);
+}
+.new-templates-menu {
+  width: 290px;
+  padding: 6px;
+}
+.new-templates-hint {
+  margin: 0;
+  padding: 2px 8px 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+/* Sort: "Sort by …" and the properties to pick from. */
+.chip-popover.chip-popover-sort {
+  min-width: 290px;
+  width: 290px;
+}
+.property-picker {
+  display: grid;
+  gap: 6px;
+}
+.property-picker-search {
+  width: 100%;
+}
+.property-picker-list {
+  display: grid;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.property-picker-list > p {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: var(--text-sm);
+}
+.property-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.property-picker-item:hover,
+.property-picker-item:focus-visible {
+  background: var(--hover);
+}
+.property-picker-item > svg {
+  flex: none;
+  color: var(--muted);
+}
+/* The view settings panel: docked at the right edge, below the toolbar
+   (its top follows the toolbar, set by view-settings-panel.tsx). */
+.view-settings-panel {
+  position: fixed;
+  top: var(--view-settings-top, 96px);
+  right: 12px;
+  bottom: 12px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100vw - 24px));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: var(--text-md);
+  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  transform-origin: top right;
+}
+.view-settings-panel:focus {
+  outline: none;
+}
+.view-settings-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 6px 14px;
+}
+.view-settings-panel-head h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-settings-panel-head h3:focus {
+  outline: none;
+}
+.view-settings-panel-head > button:first-child:not(:last-child) {
+  margin-left: -6px;
+}
+.view-settings-panel-head .icon-button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+}
+.view-settings-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.view-settings-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-left: 6px;
+  color: var(--muted);
+}
+.view-settings-name input {
+  color: var(--text);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.panel-section + .panel-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.panel-section > h4 {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
+  font-weight: 500;
+}
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.panel-row:hover,
+.panel-row:focus-visible {
+  background: var(--hover);
+}
+.panel-row > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.panel-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-row-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-row > .panel-row-caret {
+  color: var(--muted);
+}
+/* The existing settings groups and chip panels inside the narrow panel. */
+.view-settings-panel .sd-section {
+  gap: 12px;
+}
+.view-settings-panel .sd-head {
+  display: none;
+}
+.view-settings-panel .sd-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 12px;
+}
+.view-settings-panel .sd-row.inline {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.view-settings-panel .sd-row-control {
+  justify-content: stretch;
+}
+.view-settings-panel .sd-row.inline .sd-row-control {
+  justify-content: flex-end;
+}
+.view-settings-panel .sd-row-control > :is(.fp-select, input:not([type="checkbox"])) {
+  width: 100%;
+}
+.view-settings-panel .chip-condition {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
+}
+.view-settings-panel .chip-condition .filter-field:nth-child(3),
+.view-settings-panel .chip-condition.sort-by-choice > :nth-child(3) {
+  grid-column: 1 / 3;
+}
+.view-settings-panel .chip-panel .fp-select,
+.view-settings-panel .chip-panel input:not([type="checkbox"], [type="radio"]) {
+  width: 100%;
+}
+.layout-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.layout-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 64px;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.layout-tile > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layout-tile:hover:not(:disabled) {
+  background: var(--hover);
+}
+.layout-tile[aria-checked="true"] {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+/* Property visibility: shown above hidden, an eye each. */
+.property-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 2px;
+}
+.property-section-head h4 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
+  font-weight: 500;
+}
+.property-section-head .text-button {
+  padding: 2px 4px;
+  font-size: var(--text-sm);
+}
+.property-list {
+  display: grid;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.property-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.property-row:hover {
+  background: var(--hover);
+}
+.property-row.dragging {
+  opacity: 0.45;
+}
+.property-row.drop-before {
+  box-shadow: 0 -2px 0 var(--blue);
+}
+.property-row.drop-after {
+  box-shadow: 0 2px 0 var(--blue);
+}
+.property-row > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.property-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0.55;
+}
+.property-row:hover .property-handle,
+.property-handle:focus-visible {
+  opacity: 1;
+}
+.property-name {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.property-name small {
+  white-space: normal;
+  font-size: var(--text-xs-plus);
+}
+.property-row .icon-button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--muted);
+}
+.property-row .property-edit {
+  opacity: 0;
+}
+.property-row:hover .property-edit,
+.property-row .property-edit:focus-visible {
+  opacity: 1;
+}
+.record-menu.view-menu {
+  min-width: 220px;
+}
+
+/* The filters of a database view as chips under its tabs
+   (modules/databases/ui/database-toolbar.tsx FilterChipRow). */
+.filter-row {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 8px;
+}
+.filter-row .toolbar-chip.active {
+  color: var(--blue);
+  background: var(--blue-light);
+  border-color: transparent;
+}
+.filter-row .toolbar-chip:not(.active) {
+  color: var(--muted);
+  border-style: dashed;
+  background: transparent;
+}
+.filter-row .toolbar-chip:not(.active):is(:hover, .open) {
+  color: var(--text);
+}
+.filter-row .toolbar-chip.active:is(:hover, .open) {
+  background: var(--blue-light);
+  filter: brightness(1.08);
+}
+.filter-row .toolbar-chip-text {
+  max-width: 220px;
+}
+.filter-row-clear {
+  margin-left: 4px;
+}
+.filter-row-panel .chip-panel-actions {
+  justify-content: space-between;
+}
+
+/* The start chips of an empty page (modules/documents/ui/empty-page-start.tsx). */
+.empty-start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 48px;
+  padding-inline-start: 26px;
+}
+.empty-start-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.empty-start-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.empty-start-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hover);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+.empty-start-chip:hover:not(:disabled),
+.empty-start-chip[aria-expanded="true"] {
+  background: var(--sidebar-list-active);
+}
+.empty-start-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.empty-start-more {
+  padding: 0 8px;
+}
+.dropdown.empty-start-menu {
+  min-width: 200px;
+}
+/* ---------- Board and gallery as in Notion: a quiet column header, a coloured
+   "+ New" row, cards with a pencil and "…" on hover, the group list in the
+   Group chip (modules/screens/ui/database-view.tsx) ---------- */
+/* The column's colour as text: the option's own colour in light, a brighter
+   one on the dark tints (cards and chips keep theirs). */
+.column-tinted {
+  --opt-accent: var(--opt-fg);
+}
+[data-theme="dark"] .opt-gray { --opt-accent: #b4b8c4; }
+[data-theme="dark"] .opt-blue { --opt-accent: #6fa8ff; }
+[data-theme="dark"] .opt-green { --opt-accent: #5fcf8e; }
+[data-theme="dark"] .opt-red { --opt-accent: #ff8a84; }
+[data-theme="dark"] .opt-yellow { --opt-accent: #e8bb3c; }
+[data-theme="dark"] .opt-orange { --opt-accent: #ff9d5c; }
+[data-theme="dark"] .opt-purple { --opt-accent: #b890ff; }
+[data-theme="dark"] .opt-pink { --opt-accent: #f58abb; }
+[data-theme="dark"] .opt-teal { --opt-accent: #4fd1c0; }
+.board-column.column-tinted > header .muted {
+  color: var(--opt-accent);
+  font-weight: 500;
+}
+/* The header's "…" shows on hover or focus (always where there is no hover). */
+@media (hover: hover) {
+  .board-column > header .column-menu {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .board-column > header:hover .column-menu,
+  .board-column > header:focus-within .column-menu,
+  .board-column > header .column-menu[data-state="open"] {
+    opacity: 1;
+  }
+}
+/* "+ New" at the foot of a column: a bordered row, in the column's colour. */
+.board-column > .new-record {
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+}
+.board-column.column-tinted > .new-record {
+  color: var(--opt-accent);
+  border-color: color-mix(in srgb, var(--opt-accent) 38%, transparent);
+}
+.board-column.column-tinted > .new-record:hover {
+  background: color-mix(in srgb, var(--opt-accent) 12%, transparent);
+}
+/* Cards take a light tint of their column. */
+.board-column.column-tinted > .record-card-wrap > .record-card {
+  background: color-mix(in srgb, var(--opt-bg) 30%, var(--bg));
+  border-color: color-mix(in srgb, var(--opt-bg) 70%, var(--border));
+}
+[data-theme="dark"] .board-column.column-tinted > .record-card-wrap > .record-card {
+  background: color-mix(in srgb, var(--opt-bg) 55%, var(--hover));
+  border-color: color-mix(in srgb, var(--opt-bg) 80%, var(--border));
+}
+@media (hover: hover) {
+  .board-column.column-tinted > .record-card-wrap > .record-card:hover {
+    background: color-mix(in srgb, var(--opt-bg) 42%, var(--bg));
+  }
+  [data-theme="dark"] .board-column.column-tinted > .record-card-wrap > .record-card:hover {
+    background: color-mix(in srgb, var(--opt-bg) 70%, var(--hover));
+  }
+}
+/* A card's comments: the count at its foot. */
+.card-row-comments > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.card-title-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.record-card-wrap > .card-actions {
+  display: none;
+}
+/* Pencil and "…" in the title row on hover or focus (a mouse); the drag
+   handle moves to the bottom right, where the "open" mark was. Fingers keep
+   the handle at the top and the record's long-press menu. */
+@media (hover: hover) and (min-width: 601px) {
+  .record-card-wrap > .card-actions {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    display: inline-flex;
+    gap: 1px;
+    padding: 1px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .record-card-wrap:hover > .card-actions,
+  .record-card-wrap:focus-within > .card-actions {
+    opacity: 1;
+  }
+  .record-card-wrap > .card-actions .icon-button {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+  }
+  .record-card-wrap > .row-order-handle {
+    top: auto;
+    bottom: 5px;
+  }
+  /* The time tracking button (#963) has the bottom right: the handle sits
+     above it instead of covering it. */
+  .record-card-wrap:has(> .row-timer) > .row-order-handle {
+    bottom: 38px;
+  }
+  .record-card .card-properties > .card-row:last-child {
+    padding-right: 24px;
+  }
+}
+/* The Group chip's list of columns. */
+.board-group-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.board-group-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.board-group-items {
+  display: grid;
+  gap: 2px;
+  max-height: 224px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.board-group-items > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.board-group-items > li[data-hidden] .tag {
+  opacity: 0.5;
+}
+.board-group-items .board-group-eye {
+  margin-left: auto;
+}
+.board-group-move {
+  display: inline-flex;
+  flex-direction: column;
+}
+.board-group-move .icon-button {
+  width: 18px;
+  height: 12px;
+  padding: 0;
+}
+.board-add-group.board-add-group-row {
+  flex: none;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-sm);
+}
+.board-add-group.board-add-group-row.open {
+  padding: 6px 0;
+}
+
+/* "Configure view" as a panel docked on the right, beside the view (as
+   Notion's view settings): no backdrop, the sections as tabs on top, every
+   row stacked. Phones keep the bottom sheet. */
+.modal-overlay:has(~ .modal.view-settings.modal-side) {
+  background: transparent;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.modal.modal-side.view-settings.sd-dialog {
+  width: min(340px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  box-shadow: -8px 0 24px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.modal.modal-side.view-settings .sd-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.modal.modal-side.view-settings .sd-nav {
+  position: static;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.modal.modal-side.view-settings .sd-tab {
+  flex: none;
+  width: auto;
+  gap: 6px;
+  padding: 5px 10px;
+}
+.modal.modal-side.view-settings .sd-row:not(.inline) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.modal.modal-side.view-settings .sd-row-control {
+  justify-content: flex-start;
+}
+.modal.modal-side.view-settings .sd-choices,
+.modal.modal-side.view-settings .sd-choices.compact {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Calendar and timeline settings in a popover at the settings button. */
+.calendar-settings .calendar-options {
+  display: grid;
+  gap: 10px;
+  min-width: 264px;
+}
+.calendar-settings .calendar-setting {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.calendar-settings :is(select, .fp-select, input:not([type="checkbox"])) {
+  width: 100%;
+}
+.calendar-zone-field {
+  display: flex;
+  gap: 6px;
+}
+.calendar-zone-field input {
+  flex: 1;
+  min-width: 0;
+}
+.calendar-options-actions {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+}
+.calendar-options-actions .button {
+  justify-content: flex-start;
+}
+
+/* Timeline header as in Notion: the month in bold at the left, the scale and
+   ‹ Today › at the right, the rest behind the settings button; today is a
+   red circle on its day number with a red line down the lanes. */
+.timeline-controls strong.timeline-visible {
+  margin-right: auto;
+  font-size: var(--text-section-title);
+}
+.timeline-axis-bottom.is-day {
+  padding-inline: 0;
+  text-align: center;
+}
+.timeline-axis-bottom.is-today {
+  isolation: isolate;
+  color: #fff;
+}
+.timeline-axis-bottom.is-today::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: #eb5757;
+}
+.timeline-view {
+  --timeline-today: #eb5757;
+}
+.timeline-settings-popover .timeline-settings {
+  min-width: 264px;
+  border: 0;
+}
+.timeline-settings-popover .timeline-settings > .button {
+  justify-self: start;
+}
+.timeline-settings-popover .timeline-zoom {
+  justify-self: start;
+}
+
+/* A gallery without pictures: wider cards, two or three to a row (as
+   Notion's), the title and the property lines as on a board card. */
+.gallery.gallery-plain.gallery-size-medium {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+.gallery.gallery-plain.gallery-size-large {
+  grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr));
+}
+.gallery.gallery-plain .record-card {
+  min-height: 0;
+  padding: 14px 16px;
+  gap: 8px;
+}
+
+/* Views, round 3: calendar, board, gallery and list closer to Notion. */
+:root {
+  /* Today in the calendar and the timeline: a filled circle on the day
+     number (white digits, 4.5:1) and, as text, the darker ink. */
+  --today: #d1453b;
+  --today-ink: #b83228;
+}
+[data-theme="dark"] {
+  --today: #d1453b;
+  --today-ink: #ff8a80;
+}
+.timeline-view {
+  --timeline-today: var(--today);
+}
+.timeline-axis-bottom.is-today::before {
+  background: var(--today);
+}
+/* The calendar's head: the month at the left; subscribing, ‹ Today › and
+   the options at the right. */
+.calendar-controls {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.calendar-controls h3.calendar-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calendar-controls [data-calendar-subscribe],
+.timeline-controls [data-calendar-subscribe] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .calendar-controls [data-calendar-subscribe]:hover,
+  .timeline-controls [data-calendar-subscribe]:hover {
+    background: var(--hover);
+  }
+}
+.calendar-today-button {
+  border-color: transparent;
+  background: transparent;
+}
+/* A month's day: the number at the right (today in a filled circle), a
+   "+" at the left on hover or keyboard focus; weekends lightly tinted. */
+.calendar-grid:not(.compact) .calendar-day {
+  padding: 3px 6px 6px;
+}
+.calendar-day.other-month {
+  background: var(--bg);
+}
+.calendar-day.weekend {
+  background: var(--surface);
+}
+.calendar-day-head {
+  min-height: 24px;
+  margin-bottom: 4px;
+}
+.calendar-day-number {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 4px;
+  border-radius: 12px;
+  color: var(--secondary);
+  font-size: var(--text-fixed-md);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.calendar-day.other-month .calendar-day-number {
+  color: var(--muted);
+}
+.calendar-day .calendar-day-number.today,
+.calendar-day .today {
+  background: var(--today);
+  color: #fff !important;
+}
+.calendar-day-add.icon-button {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--secondary);
+  opacity: 0;
+}
+.calendar-day:hover .calendar-day-add,
+.calendar-day-add:focus-visible {
+  opacity: 1;
+}
+/* No hover on touch screens: the "+" stays in view. */
+@media (hover: none) {
+  .calendar-day-add.icon-button {
+    opacity: 1;
+  }
+}
+/* Entries as white cards with a hairline ring; the date button only on
+   hover or focus (touch screens keep it). */
+.calendar-grid:not(.compact) .calendar-chip,
+.calendar-all-day .calendar-chip {
+  position: relative;
+  min-height: 28px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 4px rgb(0 0 0 / 4%);
+}
+@media (hover: hover) {
+  .calendar-grid:not(.compact) .calendar-chip:hover,
+  .calendar-all-day .calendar-chip:hover {
+    background: var(--hover);
+  }
+}
+.calendar-grid:not(.compact) .calendar-chip .calendar-event,
+.calendar-all-day .calendar-chip .calendar-event {
+  margin: 0;
+  padding: 3px 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-fixed-md);
+  font-weight: 600;
+  line-height: 22px;
+}
+.calendar-event .calendar-event-icon {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.calendar-chip .calendar-event-time {
+  color: var(--secondary);
+  font-weight: 500;
+}
+.calendar-chip.wrap .calendar-event {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) and (pointer: fine) {
+  .calendar-grid:not(.compact) .calendar-chip .calendar-edit,
+  .calendar-all-day .calendar-chip .calendar-edit {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    height: 24px;
+    border-radius: 4px;
+    background: var(--hover);
+    opacity: 0;
+  }
+  .calendar-chip:hover .calendar-edit,
+  .calendar-chip:focus-within .calendar-edit {
+    opacity: 1;
+  }
+}
+/* An entry of several days: one bar across its days in each week row,
+   joined over the day lines, its title only where the bar starts. */
+.calendar-chip-slot {
+  height: 28px;
+  margin-bottom: 4px;
+}
+.calendar-grid:not(.compact) .calendar-chip.joins-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.calendar-grid:not(.compact) .calendar-chip.joins-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.calendar-grid:not(.compact) .calendar-chip.continues {
+  margin-left: -6px;
+}
+.calendar-grid:not(.compact) .calendar-chip.goes-on {
+  margin-right: -7px;
+}
+.calendar-chip.continues :is(.calendar-event-title, .calendar-event-time, .calendar-event-icon) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.calendar-grid:not(.compact) .calendar-chip.calendar-span.goes-on:not(.continues) .calendar-event {
+  overflow: visible;
+}
+.calendar-grid:not(.compact) .calendar-chip.calendar-span.goes-on:not(.continues) .calendar-event-title {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  max-width: calc(var(--calendar-span, 1) * (100% + 13px) - 13px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  pointer-events: none;
+}
+/* A new month slides in from the side it comes from. */
+.calendar-grid.calendar-slide-next {
+  animation: calendar-from-right var(--motion-slow) var(--ease-standard) backwards;
+}
+.calendar-grid.calendar-slide-previous {
+  animation: calendar-from-left var(--motion-slow) var(--ease-standard) backwards;
+}
+@keyframes calendar-from-right {
+  from {
+    opacity: 0;
+    translate: calc(16px * var(--motion-move)) 0;
+  }
+}
+@keyframes calendar-from-left {
+  from {
+    opacity: 0;
+    translate: calc(-16px * var(--motion-move)) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-grid:is(.calendar-slide-next, .calendar-slide-previous) {
+    animation: none;
+  }
+}
+[data-motion="off"] .calendar-grid:is(.calendar-slide-next, .calendar-slide-previous) {
+  animation: none;
+}
+/* Today's column in the week and day view: its date in the today ink. */
+.calendar-hours-heading.calendar-today {
+  box-shadow: inset 0 3px 0 var(--today);
+}
+.calendar-hours-heading.calendar-today > strong {
+  color: var(--today-ink);
+}
+
+/* Board columns 276 px apart by 12 px; a quiet "+ New group" after them. */
+.board:not(.board-swimlanes) {
+  gap: 12px;
+}
+.board-column:not(.collapsed) {
+  width: 276px;
+}
+.board-add-group.board-add-group-ghost:not(.open) {
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .board-add-group.board-add-group-ghost:not(.open):hover {
+    background: var(--hover);
+    color: var(--secondary);
+  }
+}
+/* The colours of a group's "…" menu. */
+.group-menu .dropdown-label {
+  padding: 6px 10px 2px;
+  color: var(--muted);
+  font-size: var(--text-fixed-sm);
+}
+.group-menu .dropdown-check {
+  margin-left: auto;
+}
+
+/* A gallery grouped into sections: header with chip, count, "…" and "+". */
+.gallery-groups {
+  display: grid;
+  gap: 18px;
+  padding-top: 6px;
+}
+.gallery-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.gallery-group-header > .group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.gallery-group-header > .icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gallery-group-header > .icon-button {
+    opacity: 0;
+  }
+  .gallery-group-header:hover > .icon-button,
+  .gallery-group-header:focus-within > .icon-button,
+  .gallery-group-header > .icon-button[data-state="open"] {
+    opacity: 1;
+  }
+}
+.gallery-group > .gallery {
+  padding-top: 8px;
+}
+/* A gallery card without pictures: a quiet area above the title. */
+.gallery.gallery-plain .record-card {
+  overflow: hidden;
+  padding-top: 0;
+}
+.gallery.gallery-plain .gallery-preview {
+  display: block;
+  height: 96px;
+  margin: 0 -16px 4px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+  .gallery.gallery-plain .record-card:hover .gallery-preview {
+    background: var(--hover);
+  }
+}
+/* The "+ New" card at the end of a gallery or section. */
+.gallery-new-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-fixed-md);
+}
+@media (hover: hover) {
+  .gallery-new-card:hover {
+    background: var(--hover);
+    color: var(--secondary);
+  }
+}
+
+/* List rows: 34 px, the title in 14 px semibold, a grey hover and the
+   pencil for renaming on hover or focus (a mouse). */
+.record-list-item {
+  border-bottom: 0;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .record-list-item:hover {
+    background: var(--hover);
+  }
+}
+.record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-item > .record-list-body {
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 8px;
+}
+.record-list-item > .record-list-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+}
+.record-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-fixed-md);
+  font-weight: 600;
+}
+.record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
+  font-size: var(--text-fixed-md);
+}
+.record-list-item > button.list-rename.icon-button:not(.row-timer) {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .record-list-item > button.list-rename {
+    opacity: 0;
+  }
+  .record-list-item:hover > button.list-rename,
+  .record-list-item > button.list-rename:focus-visible {
+    opacity: 1;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .record-list-item > button.list-rename {
+    display: none;
+  }
+}
+.record-list-item .card-title-input {
+  min-width: 0;
+}
+
+/* The hidden copy of the view tabs that measures how many fit
+   (modules/databases/ui/view-tab-fit.ts): like .database-tabs > button. */
+.database-tabs-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 2px;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.database-tabs-measure > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: var(--text-base);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The editor's link popover (modules/documents/ui/link-popover.tsx):
+   Notion's, one field under the selection and the pages below it. */
+.link-popover {
+  z-index: 420;
+  display: grid;
+  gap: 4px;
+  width: min(330px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 16px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover-bg);
+  box-shadow: var(--shadow);
+  font-family: var(--font-ui);
+  color: var(--text);
+  overflow: hidden;
+}
+.link-popover.sheet {
+  width: auto;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.link-popover-input,
+.link-popover-text input {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-field);
+}
+.link-popover-text {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-weight: 400;
+}
+.link-popover-text span,
+.link-popover-heading {
+  padding: 4px 4px 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.link-popover-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.link-popover-row,
+.link-popover-remove {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.link-popover-row.active {
+  background: var(--hover);
+}
+.link-popover-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-popover-remove {
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .link-popover-remove:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.link-popover-empty,
+.link-popover-error {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.link-popover-error {
+  color: var(--danger);
+}
+@media (pointer: coarse) {
+  .link-popover-row,
+  .link-popover-remove {
+    min-height: 44px;
+  }
+}
+/* The "@" picker at the caret (modules/editor-kit/ui/mention-picker.tsx,
+   anchor): Notion's small popover, not a dialog. */
+.mention-popover {
+  z-index: 420;
+  display: flex;
+  flex-direction: column;
+  width: min(330px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 16px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover-bg);
+  box-shadow: var(--shadow);
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+.reference-popover-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.reference-popover-list > .input {
+  flex: none;
+  padding: 5px 8px;
+  font-size: var(--text-field);
+}
+.reference-popover-list > [role="listbox"] {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reference-popover-list h3 {
+  margin: 8px 6px 2px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.reference-popover-list button {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-md);
+}
+.reference-popover-list .reference-new {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+@media (pointer: coarse) {
+  .reference-popover-list button {
+    min-height: 44px;
+  }
+}
+/* The tooltip of "+" and the block handle (document-block-controls.tsx):
+   dark, the action in bold white, the other way lighter (Notion's). */
+.document-block-tip {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+}
+[data-theme="dark"] .document-block-tip {
+  background: color-mix(in srgb, var(--text) 18%, var(--bg));
+  color: var(--text);
+}
+.document-block-tip > :is(strong, span) {
+  color: inherit;
+}
+.document-block-tip > span {
+  opacity: 0.75;
+}
+/* "Type to search …" after a typed "/" (modules/editor-kit/slash-hint-plugin.ts). */
+.ProseMirror .slash-hint {
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
 }
 
 /* ---------- An open record, laid out like a page of its own ----------

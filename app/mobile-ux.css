@@ -299,6 +299,14 @@ label.hit-check {
     min-height: 44px;
     justify-content: center;
   }
+  /* The "…" (visible properties) would be narrower than a finger: touch
+     screens keep the toolbar's Properties chip, the "+" takes the cell. */
+  .data-table .add-property > .add-property-more {
+    display: none;
+  }
+  .data-table .add-property:has(.add-property-more) > button {
+    width: 100%;
+  }
   .heading-fold::after {
     content: "";
     position: absolute;
@@ -352,6 +360,16 @@ label.hit-check {
       .row-document-heading
     ) {
     isolation: isolate;
+  }
+  /* The "+" after the sidebar's tabs and "Customize sidebar" at the list's
+     end: 44 px, the link drawn over the area of "+ Add space" above it. */
+  .sidebar-tab-add {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sidebar-customize-link {
+    position: relative;
+    min-height: 44px;
   }
   /* (Without specificity: a control placed absolutely, like the caret that
      folds the navigation, stays where it is.) */
@@ -512,6 +530,12 @@ label.hit-check {
   }
   .toolbar-chip.toolbar-chip-icon::after {
     inset: -8px -9px -10px -3px;
+  }
+  .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child {
+    margin-inline-start: 6px;
+  }
+  .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child::after {
+    inset-inline-start: -9px;
   }
   /* A row's title from the left edge of its cell, beside the checkbox. */
   .title-cell .row-title-link::after {
@@ -827,12 +851,15 @@ label.hit-check {
   .row-selection-controls {
     gap: var(--action-gap);
   }
-  .row-order-handle {
+  /* Also in a table, whose handle is 22 px wide beside "+" (globals.css). */
+  .row-order-handle,
+  .configurable-table .row-order-handle {
     width: 44px;
     min-height: 44px;
   }
   /* "Select all" keeps the handle's room too (#676). */
-  .row-order-handle-spacer {
+  .row-order-handle-spacer,
+  .configurable-table .row-order-handle-spacer {
     width: 44px;
   }
   .row-selection-controls .hit-check {
@@ -944,7 +971,7 @@ label.hit-check {
     padding: 0 8px;
     container-type: inline-size;
   }
-  .sidebar-toolbar > button {
+  .sidebar-toolbar button {
     width: 44px;
     height: 44px;
   }

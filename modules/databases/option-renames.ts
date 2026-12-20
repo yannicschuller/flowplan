@@ -185,6 +185,7 @@ export function renameInViews(views: View[], maps: RenameMaps) {
         ...v.groupSettings,
         collapsed: [...new Set(v.groupSettings.collapsed.map((k) => renamePathKey(map ? renameKey(k, map) : k, levels)))],
         ...(!!map && !!v.groupSettings.order && { order: renameKeys(v.groupSettings.order, map) }),
+        ...(!!map && !!v.groupSettings.hidden && { hidden: renameKeys(v.groupSettings.hidden, map) }),
       };
     if (!map) continue;
     if (v.wip) v.wip = renameRecord(v.wip, map);

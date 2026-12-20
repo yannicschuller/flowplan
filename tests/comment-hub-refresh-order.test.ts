@@ -58,7 +58,8 @@ test("the comment hub keeps the newest thread list when an older refresh answers
   }];
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  const passages = () => host.querySelectorAll("[role=group] button")[2]?.textContent ?? "";
+  // The open text comments in the list (the filter hides resolved ones).
+  const passages = () => host.querySelectorAll("[role=group]").length;
   try {
     await act(async () => root.render(h(CommentHub, {
       pageId: "p", comments: [], textComments: true, canResolve: true, userId: "u", time: (value: string) => value,
@@ -68,32 +69,32 @@ test("the comment hub keeps the newest thread list when an older refresh answers
       },
     })));
     await act(async () => answers[0].resolve(win.Response.json(thread(0))));
-    assert.match(passages(), /[(（]1[)）]/);
+    assert.equal(passages(), 1);
     await act(async () => window.dispatchEvent(new CustomEvent(THREADS_EVENT, { detail: threadsKey("p") })));
-    const resolve = [...host.querySelectorAll<HTMLButtonElement>("button.text-button")].at(-1);
+    const resolve = [...host.querySelectorAll<HTMLButtonElement>("[role=group] button[aria-pressed]")].at(-1);
     assert.ok(resolve);
     await act(async () => resolve.click());
     assert.deepEqual(commands, ["thread.resolve"]);
     assert.equal(requests.length, 3);
     await act(async () => answers[2].resolve(win.Response.json(thread(1))));
-    assert.match(passages(), /[(（]0[)）]/);
+    assert.equal(passages(), 0);
     await act(async () => answers[1].resolve(win.Response.json(thread(0))));
-    assert.match(passages(), /[(（]0[)）]/);
+    assert.equal(passages(), 0);
     assert.equal(host.querySelector("[role=alert]"), null);
     const refresh = () => act(async () => window.dispatchEvent(new CustomEvent(THREADS_EVENT, { detail: threadsKey("p") })));
     await refresh();
     await refresh();
     assert.equal(requests.length, 5);
     await act(async () => answers[3].resolve(win.Response.json(thread(0))));
-    assert.match(passages(), /[(（]1[)）]/);
+    assert.equal(passages(), 1);
     await act(async () => answers[4].resolve(win.Response.json(thread(1))));
-    assert.match(passages(), /[(（]0[)）]/);
+    assert.equal(passages(), 0);
     await refresh();
     await refresh();
     await act(async () => answers[6].resolve(win.Response.json(thread(0))));
-    assert.match(passages(), /[(（]1[)）]/);
+    assert.equal(passages(), 1);
     await act(async () => answers[5].resolve(win.Response.json({ error: "Conflict" }, { status: 409 })));
-    assert.match(passages(), /[(（]1[)）]/);
+    assert.equal(passages(), 1);
     assert.equal(host.querySelector("[role=alert]"), null);
   } finally {
     await act(async () => root.unmount());

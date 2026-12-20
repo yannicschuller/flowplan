@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { searchPageMenu } from "./page-top-bar";
 
 // Footnotes, right-to-left text and the Markdown source view in the editor.
 async function newPage(page: Page, title: string) {
@@ -90,6 +91,7 @@ test("right-to-left paragraphs turn by themselves and on request; handles go rig
   expect(handleBox.x).toBeGreaterThan(box.x + box.width - 5);
   // Manual override in the block menu.
   await page.locator(".document-block-handle").first().click();
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page.getByRole("menuitem", { name: "Textrichtung" }).click();
   await page.getByRole("menuitemradio", { name: "Rechts nach links" }).click();
   await expect(paragraphs.nth(0)).toHaveAttribute("dir", "rtl");
@@ -108,6 +110,7 @@ test("Markdown source view: edit, apply as one undoable change, kept blocks", as
   await page.keyboard.type("Ein **fetter** Absatz");
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Als Markdown bearbeiten");
   await page.getByRole("menuitem", { name: "Als Markdown bearbeiten" }).click();
   const source = page.getByRole("textbox", { name: "Markdown" });
   await expect(source).toHaveValue(/^## Titel\n\nEin \*\*fetter\*\* Absatz\n$/);

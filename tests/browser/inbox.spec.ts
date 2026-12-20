@@ -13,6 +13,12 @@ async function demo(page: Page) {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "notification.read" } });
   return z.looseObject({ user: z.looseObject({ id: z.string() }) }).parse(boot);
 }
+// The head's filter: Status (Ungelesen und gelesen, Ungelesen) and Art, in a menu.
+async function status(page: Page, inbox: Locator, name: string | RegExp) {
+  await inbox.getByRole("button", { name: "Benachrichtigungen filtern" }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+  await page.keyboard.press("Escape");
+}
 // A notification's own tools: on hover with a mouse, in its ⋯ menu by touch.
 async function tool(page: Page, item: Locator, name: string | RegExp, mobile: boolean) {
   if (mobile) {
@@ -38,20 +44,27 @@ test("the inbox filters unread items and marks or removes single ones", async ({
   const inbox = page.locator(".inbox");
   const item = (text: string) => inbox.locator(".notification-item").filter({ hasText: text });
   await expect(item(`Erste ${tag}`)).toHaveClass(/unread/);
-  // Opening the inbox no longer marks everything as read.
-  await page.reload();
+  // Opening the inbox no longer marks everything as read. (Wide screens:
+  // the inbox is a panel the address does not keep, so it opens again.)
+  await page.goto("about:blank");
+  await page.goto("/#inbox");
   await expect(item(`Zweite ${tag}`)).toHaveClass(/unread/);
   await tool(page, item(`Erste ${tag}`), "Als gelesen markieren", mobile);
   await expect(item(`Erste ${tag}`)).not.toHaveClass(/unread/);
-  await inbox.getByRole("radio", { name: /Ungelesen/ }).click();
+  await status(page, inbox, /^Ungelesen \(/);
   await expect(item(`Erste ${tag}`)).toHaveCount(0);
   await expect(item(`Zweite ${tag}`)).toBeVisible();
+  // Under "Ungelesen" no read one is shown: "Gelesene entfernen" has nothing to remove.
+  await inbox.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Gelesene entfernen" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await tool(page, item(`Zweite ${tag}`), mobile ? "Entfernen" : `Benachrichtigung entfernen: Zweite ${tag}`, mobile);
   await expect(item(`Zweite ${tag}`)).toHaveCount(0);
-  await inbox.getByRole("radio", { name: "Alle" }).click();
+  await status(page, inbox, "Ungelesen und gelesen");
   await tool(page, item(`Erste ${tag}`), "Als ungelesen markieren", mobile);
   await expect(item(`Erste ${tag}`)).toHaveClass(/unread/);
-  await inbox.getByRole("button", { name: "Alle als gelesen markieren" }).click();
+  await inbox.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Alle als gelesen markieren" }).click();
   await expect(item(`Erste ${tag}`)).not.toHaveClass(/unread/);
   expect(errors).toEqual([]);
 });
@@ -112,7 +125,11 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await expect(inbox.getByText(`Alt 119 ${tag}`)).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Ältere laden" })).toHaveCount(0);
   // The badge counts every unread one, also beyond the first page.
-  if (testInfo.project.name === "desktop") await expect(page.locator(".notification-count").first()).toHaveText("121");
+  if (testInfo.project.name === "desktop") {
+    // The top row's badge stops at 99+; its name has the whole count.
+    await expect(page.locator(".sidebar-inbox .notification-count")).toHaveText("99+");
+    await expect(page.locator(".sidebar-inbox")).toHaveAttribute("aria-label", "Posteingang, 121 ungelesen");
+  }
   expect(errors).toEqual([]);
 });
 
@@ -181,8 +198,8 @@ test("a notification's ⋯ menu works with the keyboard and lies above the rows"
   expect(errors).toEqual([]);
 });
 
-// #1164: "Turn off notifications for due tasks" is a link, the tools beside it
-// are buttons – all three icons sit on one line, centred in the same box.
+// #1164: "Turn off notifications for due tasks" is a link, the tools are
+// buttons – all four icons centred in boxes of the same size.
 test("the switch-off link lines up with the row's tools", async ({ page }, testInfo) => {
   // By touch the row has no tools and its ⋯ menu holds the switch.
   test.skip(testInfo.project.name !== "desktop", "the tools show on hover with a mouse");
@@ -204,6 +221,7 @@ test("the switch-off link lines up with the row's tools", async ({ page }, testI
   const icons = [
     item.locator("[data-notification-switch-off]"),
     item.getByRole("button", { name: "Als gelesen markieren" }),
+    item.locator("[data-notification-settings]"),
     item.getByRole("button", { name: /^Benachrichtigung entfernen: / }),
   ];
   const boxes = [];
@@ -216,10 +234,14 @@ test("the switch-off link lines up with the row's tools", async ({ page }, testI
     });
     boxes.push(box);
   }
-  for (const box of boxes) {
+  // The switch-off link stands in the action row below the text; the three
+  // tools on one line at the row's top. All four in boxes of one size.
+  for (const [n, box] of boxes.entries()) {
     expect(box.height).toBe(boxes[0].height);
-    expect(Math.abs(box.buttonMiddle - boxes[0].buttonMiddle)).toBeLessThanOrEqual(1);
-    expect(Math.abs(box.iconMiddle - boxes[0].iconMiddle)).toBeLessThanOrEqual(1);
+    if (n > 0) {
+      expect(Math.abs(box.buttonMiddle - boxes[1].buttonMiddle)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.iconMiddle - boxes[1].iconMiddle)).toBeLessThanOrEqual(1);
+    }
     // The icon in the middle of its own box, too.
     expect(Math.abs(box.iconMiddle - box.buttonMiddle)).toBeLessThanOrEqual(1);
   }

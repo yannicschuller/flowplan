@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openExportMenu } from "./database-controls";
 
 // PDF templates (#1206): the editor from the database's export menu (a
 // template saved, its preview drawn, a mistake shown with its line), then
@@ -23,7 +24,7 @@ test("a database's PDF template: edit with preview and errors, then download a P
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   await expect(page.getByText("Wartung Süd").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "PDF-Vorlagen …" }).click();
   const editor = page.getByRole("dialog", { name: "PDF-Vorlagen" });
   await expect(editor).toBeVisible();
@@ -60,7 +61,7 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await editor.locator(".modal-actions").getByRole("button", { name: "Schließen" }).click();
 
   // The dialog offers it as the database's default.
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "PDF (aktuelle Ansicht)" }).click();
   const dialog = page.getByRole("dialog", { name: "PDF herunterladen" });
   await expect(dialog.getByLabel("PDF-Vorlage")).toHaveValue(/[0-9a-f-]{36}/);

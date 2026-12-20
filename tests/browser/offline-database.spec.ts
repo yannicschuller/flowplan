@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { endInlineTitle } from "./database-controls";
 
 test("database records are edited offline and conflicts are resolved on reconnect", async ({
   page,
@@ -69,6 +70,8 @@ test("database records are edited offline and conflicts are resolved on reconnec
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   if (await entry.isVisible())
     await entry.getByRole("button", { name: "Schließen", exact: true }).click();
+  // In a table the new row's title is typed in place: Escape keeps it.
+  else await endInlineTitle(page);
   await expect(page.locator(".title-cell")).toHaveText([
     "Alpha",
     "Neuer Eintrag",

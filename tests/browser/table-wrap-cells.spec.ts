@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openViewSettings, escapeViewSettings } from "./database-controls";
 
 // #638: "Zellen umbrechen" in "Configure view" of a table. Off, a long note
 // is one line with "…"; on, the row grows and the note shows in full, top
@@ -51,15 +52,12 @@ test("#638: wrap cells shows the whole note and stays after a reload", async ({ 
   expect(await hugeCell.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 
   // Switched on in "Configure view".
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  await expect(settings).toBeVisible();
+  let settings = await openViewSettings(page, "more");
   const wrap = settings.getByRole("checkbox", { name: "Zellen umbrechen", exact: true });
   await expect(wrap).not.toBeChecked();
   await wrap.check();
   await expect.poll(async () => (await stored()).wrapCells, { timeout: 15_000 }).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await escapeViewSettings(page, settings);
 
   const wrapped = async () => {
     await expect(table).toHaveClass(/wrap-cells/);
@@ -103,10 +101,10 @@ test("#638: wrap cells shows the whole note and stays after a reload", async ({ 
   await wrapped();
 
   // Off again: one line as before, and the view forgets the setting.
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
+  settings = await openViewSettings(page, "more");
   await settings.getByRole("checkbox", { name: "Zellen umbrechen", exact: true }).uncheck();
   await expect.poll(async () => (await stored()).wrapCells, { timeout: 15_000 }).toBeUndefined();
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(table).not.toHaveClass(/wrap-cells/);
   await expect.poll(async () => (await hugeRow.boundingBox())!.height).toBeLessThan(60);
   expect(errors).toEqual([]);

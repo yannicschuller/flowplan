@@ -9,6 +9,8 @@ import type { PageData } from "./page-data";
 import type { useDecryptedTitles } from "@/modules/auth/ui/e2ee";
 import { parseLibraryHash, LIBRARY_HOME, libraryHash } from "@/modules/document-model/library";
 import { isPhoneLayout } from "@/modules/ui/phone-media";
+import { SETTINGS_DIALOG_MEDIA } from "@/modules/settings-kit/ui/settings-frame";
+import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { SidebarSimple, ListDashes } from "@phosphor-icons/react";
 import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
 import { structuralPath } from "@/modules/document-model/page-path";
@@ -63,6 +65,9 @@ export function BreadcrumbBar({
   pageId: string | null;
   busy: boolean;
 }) {
+  // The settings are a dialog on wide screens: no breadcrumb or history
+  // arrows for them in the bar behind it.
+  const settingsDialog = useMediaQuery(SETTINGS_DIALOG_MEDIA, "immediate") && screen === "settings";
   return (
     <>
     <div className="breadcrumb">
@@ -76,6 +81,13 @@ export function BreadcrumbBar({
       >
         <SidebarSimple size={21} />
       </button>
+      {!settingsDialog && (
+        <HistoryButtons
+          backHint={backHint}
+          forwardHint={forwardHint}
+          describe={describeStep}
+        />
+      )}
       {/* The document list (#1010): on or off; on phones, where it is a
           screen of its own, the way back to it. */}
       <button
@@ -92,14 +104,9 @@ export function BreadcrumbBar({
       >
         <ListDashes size={20} />
       </button>
-      <HistoryButtons
-        backHint={backHint}
-        forwardHint={forwardHint}
-        describe={describeStep}
-      />
-      <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
-      <span className="breadcrumb-divider text-muted-foreground">/</span>
-      {screen === "page" && data ? (
+      {/* The path of the page only, as in Notion: the workspace is in the
+          sidebar; a page at the top shows just its icon and title. */}
+      {settingsDialog ? null : screen === "page" && data ? (
         <PageBreadcrumb
           segments={[
             // A page in a sub-space (#818): its spaces first.

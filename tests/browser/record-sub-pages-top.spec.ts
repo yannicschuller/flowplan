@@ -72,9 +72,9 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   // Directly below the properties.
   expect(await above(entry.locator(".row-properties"), subPages)).toBe(true);
 
-  // The side panel.
+  // A side peek opens as a full page on phones.
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  const dock = page.locator(".side-panel.record-dock");
+  const dock = info.project.name === "mobile" ? recordPage : page.locator(".side-panel.record-dock");
   await expect(dock).toBeVisible();
   await expect(dock.locator(".record-subpages .record-subpage")).toHaveCount(1);
   expect(await above(dock.locator(".record-subpages"), dock.locator(".row-document"))).toBe(true);

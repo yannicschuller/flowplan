@@ -16,18 +16,18 @@ The **Inbox** collects:
 - comments and records from guests via share links,
 - pages and workspaces shared with you,
 - requests to give someone access to a page you may share, and how your own were decided, {since=0.12.5}
-- changes on pages you follow (you follow your own pages when creating them; the bell at the top right toggles following, on a phone **Follow** in the `⋯` menu),
+- changes on pages you follow (you follow your own pages when creating them; **Notify me** in the page's `⋯` menu toggles following, on a phone **Follow**),
 - messages from automations.
 
 ### How the inbox is laid out {since=0.11.6}
 
-Notifications are listed by day – **Today**, **Yesterday**, **This week**, **Older** – and within a day by type: first **Shares and approvals** (pages shared with you and approvals in workflows) and **Tasks**, then **Mentions**, **Comments**, **Security** and **System**. Each row shows who did what and where, and below it the first words of the comment, the task or the date. Unread ones have a blue dot. The texts appear in your language; notifications from before the update keep their previous text.
+The bell in the sidebar's head (on a phone the **Inbox** entry) opens the inbox as a 390-pixel panel over the open page; ++Esc++ or the close button closes it, and `#inbox` opens it over the last place. Notifications are listed by day – **Today**, **Last week**, **Older**. The funnel in the head filters by **Status** (**Unread & read**, **Unread**) and **Type**; a dot marks an active filter. The `⋯` menu beside it has **Mark all as read** and **Remove read**. {since=0.15.1} Each row shows who did what and where, and below it the first words of the comment, the task or the date. Unread ones are bold. The texts appear in your language; notifications from before the update keep their previous text.
 
 Where there is something to do, a button sits beside the row: **Reply** for comments, **Open task**, **Open record** for reminders, **Review** for a workflow approval and **View incident** for security incidents, which are marked **Warning** or **Critical**. Clicking the row also opens where it leads and marks it as read.
 
 Similar notifications from the same day are collapsed into one row – several incidents of the same rule (“2 security incidents: Probing of addresses and IDs”) or several comments by one person on the same page. Click to expand; **Mark all of these as read** and **Remove all of these** act on all of them.
 
-With a mouse, **Mark as read** / **Mark as unread** and **Remove** appear on hover; on phones and tablets they are in each row's `⋯` menu together with opening it. **Unread** shows only unread ones, **Mark all as read** reads everything. The number on the bell counts all unread notifications.
+With a mouse, **Mark as read** / **Mark as unread**, **Notification settings** and **Remove** appear on hover; on phones and tablets they are in each row's `⋯` menu. The number on the bell counts all unread notifications.
 
 ### Who hears about comments
 
@@ -39,11 +39,11 @@ A new comment – on a page, on a database record or as a new text comment – d
 - who already commented on the same page or record,
 - who is mentioned in the comment with `@` – in page and record comments by full name or e-mail address (`@Anna Berg`). Someone mentioned who would be notified anyway gets a single notification, the mention.
 
-Replies in a text comment reach everyone who has written in that thread and the people mentioned in it. The author and anyone who may not see the page or the record are never notified. To keep up with a page, follow it with the bell.
+Replies in a text comment reach everyone who has written in that thread and the people mentioned in it. The author and anyone who may not see the page or the record are never notified.
 
 **By default** what concerns you directly – mentions, shared pages, comments, reminders – arrives in the inbox, as push, by e-mail and in connected [chat apps](#chat-apps). Guest comments come without e-mail and chat app. **Due tasks** {since=0.14.1}, **changes on pages you follow and automations only land in the inbox**, so that not every small edit triggers a notification or mail. Under **Settings → Notifications** this can be changed per kind and channel; **Reset to defaults** restores the initial state.
 
-**Due today** {since=0.14.1} is no reminder: from 8 am, each open task from a document that is assigned to you and due today comes once, even without a reminder set. Its own setting **Due tasks** (the crossed-out bell next to it leads there) switches it off; by default it only goes to the inbox.
+**Due today** {since=0.14.1} is no reminder: from 8 am, each open task from a document that is assigned to you and due today comes once, even without a reminder set. Its own setting **Due tasks** switches it off; by default it only goes to the inbox.
 
 **Retention:** read notifications are deleted after 90 days, unread ones after a year; at most the newest 1,000 per person are kept. The inbox shows the newest 100 first; **Load older** fetches 50 more at a time.
 
@@ -51,7 +51,7 @@ Replies in a text comment reach everyone who has written in that thread and the 
 
 **For administrators: reports of public content.** {since=0.12.4} When someone reports public content through **Report content**, all admins get a notification of this kind (inbox, push and e-mail by default); a click opens the report ([Reports of public content](/content-reports)). Other people don't see the row. When your own content is restricted after a report, the reasons arrive as a **security notice**, by e-mail even if those e-mails are off.
 
-Unread items are marked and can be filtered. A click opens the spot, for text comments the thread directly. Notifications without a page lead to their place in the app: a security incident to its page under **Settings → Instance → Threats & incidents**, a new sign-in to the signed-in devices, a chat app switched off to its connections – also when tapping the push notification and through the link in e-mails and chat apps.
+A click opens the spot, for text comments the thread directly. Notifications without a page lead to their place in the app: a security incident to its page under **Settings → Instance → Threats & incidents**, a new sign-in to the signed-in devices, a chat app switched off to its connections – also when tapping the push notification and through the link in e-mails and chat apps.
 
 ### Notifications from workflows
 
@@ -91,7 +91,7 @@ Under **Settings → Notifications**:
 ::: steps
 
 1. **Enable push** – the browser asks for permission. This applies per device.
-2. In the card **Notification kinds**, set the switches **Inbox**, **Push** and **E-mail** per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.
+2. In **Notification kinds** (wide screens: **Customize by type** {since=0.15.1}), set the switches **Inbox**, **Push** and **E-mail** per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.
 3. Use **Send test notification** to check that everything arrives (see [below](#test-notification)).
 
 :::
@@ -107,7 +107,7 @@ In the [apps for iPhone, iPad and Android](/mobile-apps), notifications come thr
 
 ### Test notification
 
-**Settings → Notifications → Channels → Send test notification** {since=0.14.1} immediately sends a notification "Test notification – everything works." to all your push targets: every browser with push enabled and every [app](/mobile-apps) with notifications allowed. It takes the same way as every notification – Web Push, the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption) or Expo – but leaves nothing in the inbox. Tapping it opens these settings.
+**Settings → Notifications → Send test notification** (phone: **Channels**) {since=0.14.1} immediately sends a notification "Test notification – everything works." to all your push targets: every browser with push enabled and every [app](/mobile-apps) with notifications allowed. It takes the same way as every notification – Web Push, the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption) or Expo – but leaves nothing in the inbox. Tapping it opens these settings.
 
 After at most ten seconds, each device is listed with the channel it went through (**Relay · end-to-end encrypted**, **Expo** or **Web Push**) and what happened:
 
@@ -127,7 +127,7 @@ The test only goes to your own devices, regardless of **Notification kinds** and
 
 ## Chat apps
 
-Instead of (or besides) push and e-mail, notifications arrive right away in a chat app: **Telegram**, **Gotify**, **ntfy** or **Matrix**. Under **Settings → Notifications → Channels → Chat apps** you connect one target per service; which kinds arrive there you choose in the **Notification kinds** card, column **Chat apps**. By default these are mentions, shared pages, comments, reminders and security notices – not guest comments, changes on pages you follow or automations. What is switched off for the inbox does not reach the chat app either.
+Instead of (or besides) push and e-mail, notifications arrive right away in a chat app: **Telegram**, **Gotify**, **ntfy** or **Matrix**. Under **Settings → Notifications → Chat apps** (phone: **Channels**) you connect one target per service; which kinds arrive there you choose in **Notification kinds**, column **Chat apps**. By default these are mentions, shared pages, comments, reminders and security notices – not guest comments, changes on pages you follow or automations. What is switched off for the inbox does not reach the chat app either.
 
 | Service | What you enter |
 | --- | --- |

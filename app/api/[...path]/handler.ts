@@ -1332,6 +1332,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         sort: z.enum(["relevance", "edited", "created"]).catch("relevance").parse(url.searchParams.get("sort") || "relevance"),
         // Archived pages too (#806); left out by default.
         archived: url.searchParams.get("archived") === "1",
+        // The quick search's filters: creator, page, last edit, title only.
+        createdBy: z.string().min(1).max(64).optional().catch(undefined).parse(url.searchParams.get("by") || undefined),
+        inPage: z.uuid().optional().catch(undefined).parse(url.searchParams.get("inpage") || undefined),
+        edited: z.string().regex(/^[a-z0-9-]{1,20}$/).optional().catch(undefined).parse(url.searchParams.get("edited") || undefined),
+        titleOnly: url.searchParams.get("title") === "1",
         refresh: false,
       };
       // The index brought up to date here (it writes), the search itself

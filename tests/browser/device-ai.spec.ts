@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createdResult } from "../helpers/created-result";
+import { searchPageMenu } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -99,8 +100,9 @@ const deviceCalls = (page: Page) => page.evaluate(() => {
 async function selectParagraph(page: Page) {
   await page.locator(".ProseMirror p").first().click({ clickCount: 3 });
 }
-async function openPageMenu(page: Page) {
+async function openPageMenu(page: Page, search: string) {
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, search);
 }
 
 test("writing assistant runs on the device: streamed, with the chip, nothing to the server", async ({ page }, info) => {
@@ -150,7 +152,7 @@ test("stopping cancels the request on the device", async ({ page }) => {
 
 test("the page summary with open tasks runs on the device (guided generation)", async ({ page }, info) => {
   const { aiRequests } = await setup(page, "ok");
-  await openPageMenu(page);
+  await openPageMenu(page, "Mit KI zusammenfassen");
   await page.getByRole("menuitem", { name: "Mit KI zusammenfassen" }).click();
   const panel = page.getByRole("complementary", { name: "KI-Zusammenfassung" });
   await expect(panel).toContainText("Das Team plant die Woche auf diesem Gerät.");
@@ -172,7 +174,7 @@ test("where the device cannot and the server has no AI, AI stays hidden; the set
   await selectParagraph(page);
   await page.keyboard.press("Control+j");
   await expect(page.getByRole("dialog", { name: "KI-Schreibassistent" })).toHaveCount(0);
-  await openPageMenu(page);
+  await openPageMenu(page, "Exportieren");
   await expect(page.getByRole("menuitem", { name: "Exportieren" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Mit KI zusammenfassen" })).toHaveCount(0);
   await page.keyboard.press("Escape");

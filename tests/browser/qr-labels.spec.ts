@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { openExportMenu } from "./database-controls";
 import { test, expect, type Page } from "@playwright/test";
+import { searchPageMenu } from "./page-top-bar";
 
 // QR codes for every page and record and QR label sheets of a database
 // (#448): the page's ⋯ menu and a record's menu open the form's QR dialog
@@ -58,6 +60,7 @@ test("a page's QR code: from the ⋯ menu, its own address, SVG download and a p
   await stubPrint(page);
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "QR-Code");
   await page.getByRole("menuitem", { name: "QR-Code", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "QR-Code der Seite" });
   await expect(dialog).toBeVisible();
@@ -123,7 +126,7 @@ test("QR labels of a database: preset, skipped places, properties, preview and t
   await expect(page.getByText("Kiste 0005")).toBeVisible();
   await stubPrint(page);
 
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "QR-Etiketten drucken …" }).click();
   const dialog = page.getByRole("dialog", { name: "QR-Etiketten drucken" });
   await expect(dialog).toBeVisible();
@@ -178,7 +181,7 @@ test("QR labels of a database: preset, skipped places, properties, preview and t
   // The choice stays for this database.
   await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await openExportMenu(page);
   await page.getByRole("menuitem", { name: "QR-Etiketten drucken …" }).click();
   await expect(dialog.getByRole("combobox", { name: "Etikettenbogen" })).toHaveValue("a4-2x7");
   await page.keyboard.press("Escape");
