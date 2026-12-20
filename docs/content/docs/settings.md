@@ -61,7 +61,7 @@ Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispi
 
 ### Auf dem Telefon {since=0.11.6}
 
-Auf dem Telefon steht die Startseite untereinander: Suche, **Konto & Sicherheit**, **Dein Setup**, die Ringe, die Kacheln des Arbeitsbereichs – zwei nebeneinander – und für Admins die Karte der Instanz, dann der Schalter für die Stufe und **Alle Bereiche**. Darunter folgt die Liste aller Abschnitte nach Gruppen, mit einer Zeile Fakten je Abschnitt und einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; oben bleibt **← Einstellungen** stehen und führt zurück.
+Auf dem Telefon steht die Startseite untereinander, darunter alle Abschnitte nach Gruppen mit einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; **← Einstellungen** führt zurück.
 
 ## Einstellungsstufen {since=0.9.7}
 

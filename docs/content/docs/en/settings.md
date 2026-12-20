@@ -61,7 +61,7 @@ What you set, you see at once: **Appearance & language** shows a sample page, **
 
 ### On a phone {since=0.11.6}
 
-On a phone the start page is stacked: search, **Account & security**, **Your setup**, the rings, the workspace's tiles – two to a row – and for admins the instance's card, then the level switch and **All sections**. Below follows the list of all sections by group, with one line of facts per section and a dot for warnings. A section opens full screen; **← Settings** stays at the top and takes you back.
+On a phone the start page is stacked, followed by all sections by group with a dot for warnings. A section opens full screen; **← Settings** takes you back.
 
 ## Settings levels {since=0.9.7}
 
