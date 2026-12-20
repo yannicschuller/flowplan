@@ -460,7 +460,14 @@ export function PhoneCard({
           <Dropdown.Portal>
             <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
               {primary && (
-                <Dropdown.Item className="dropdown-item" onSelect={() => primary.run()}>
+                <Dropdown.Item
+                  className="dropdown-item"
+                  onSelect={() => {
+                    // The same tick as the swipe that does it.
+                    haptic("success");
+                    primary.run();
+                  }}
+                >
                   <CheckCircle size={16} /> {primary.label}
                 </Dropdown.Item>
               )}
@@ -488,7 +495,20 @@ export function cardActions(
   const list: CardAction[] = [];
   if (run.move) list.push({ id: "move", label: t("Verschieben", "Move"), icon: <ArrowRight size={16} />, run: run.move });
   if (run.duplicate) list.push({ id: "duplicate", label: t("Duplizieren", "Duplicate"), icon: <Copy size={16} />, run: run.duplicate });
-  if (run.remove) list.push({ id: "delete", label: t("Löschen", "Delete"), icon: <Trash size={16} />, danger: true, run: run.remove });
+  const remove = run.remove;
+  // Deleting ticks in the hand (lib/haptics.ts), from the swipe's button and
+  // the ⋯ menu alike.
+  if (remove)
+    list.push({
+      id: "delete",
+      label: t("Löschen", "Delete"),
+      icon: <Trash size={16} />,
+      danger: true,
+      run: () => {
+        haptic("warning");
+        remove();
+      },
+    });
   return list;
 }
 
@@ -901,6 +921,8 @@ export function PhoneQuickAdd({
     const result = await onSave(title, values).catch(() => null);
     setBusy(false);
     if (!result) return;
+    // A record made: the tick a completed one gets.
+    haptic("success");
     setSaved((n) => n + 1);
     reset();
     if (next) requestAnimationFrame(() => input.current?.focus());

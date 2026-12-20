@@ -71,5 +71,7 @@ Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einem Kontr
 
 - Ganz oben die Karten, die Tabelle oder die Liste nach unten ziehen: Ein runder Pfeil kommt mit, und lässt du hinter der Schwelle los, lädt die Datenbank neu. Posteingang und **Meine Aufgaben** gehen genauso. Bei reduzierten Bewegungen folgt der Pfeil dem Finger nicht.
 - Das **⋯** einer Karte und das Menü nach langem Drücken öffnen als Blatt von unten mit Griff, Titel und **Schließen**; nach unten wischen schließt es.
+- In der Tabelle öffnet ein Datum seinen Editor als Bereich vom unteren Rand mit dem Namen der Eigenschaft, nicht mehr als kleines Feld neben der Zelle. Die Tabelle endet über dem runden **+**, das die letzte Zeile nicht mehr verdeckt.
+- **Speichern** beim Schnell hinzufügen sowie **Erledigt** und **Löschen** im **⋯** einer Karte geben dieselbe kurze Vibration wie das Wischen.
 
 Mehr zu den Ansichten: [Ansichten](/views). Zu den Apps: [Apps für iPhone, iPad und Android](/mobile-apps).

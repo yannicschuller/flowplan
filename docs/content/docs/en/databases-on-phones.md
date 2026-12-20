@@ -71,5 +71,7 @@ The **Checklist** view turns a task database – one with a done checkbox or a s
 
 - Pull the cards, the table or the list down at the very top: a round arrow comes along, and if you let go past the threshold the database reloads. The inbox and **My tasks** work the same way. With reduced motion the arrow does not follow the finger.
 - A card's **⋯** and the menu after a long press open as a sheet from the bottom with a handle, title and **Close**; swipe down to close it.
+- In the table a date opens its editor as a sheet from the bottom with the property's name, no longer as a small box beside the cell. The table ends above the round **+**, which no longer covers the last row.
+- **Save** in quick add and **Done** and **Delete** in a card's **⋯** give the same short vibration as swiping.
 
 More about views: [Views](/views). About the apps: [Apps for iPhone, iPad and Android](/mobile-apps).
