@@ -63,7 +63,7 @@ async function ownedGroup(user: Identity, raw: unknown): Promise<GroupRow> {
   const key = z.string().min(1).max(300).parse(raw);
   const scim = await scimGroup(key);
   if (scim)
-    throw new HttpError(409, `Die Gruppe „${scim.display_name}“ wird von SCIM verwaltet (zum Beispiel vom Abrechnungsdienst). Ändere oder lösche sie dort – sonst legt SCIM sie gleich wieder an.`);
+    throw new HttpError(409, `Die Gruppe „${scim.display_name}“ wird von SCIM verwaltet (zum Beispiel vom Abrechnungsdienst). Ändere oder lösche sie dort – sonst erstellt SCIM sie gleich wieder.`);
   if (isDirectoryKey(key))
     throw new HttpError(409, `Die Gruppe „${directoryName(key)}“ kommt aus dem Verzeichnis (LDAP oder SSO). Ändere sie dort.`);
   const gid = z.uuid().parse(key);

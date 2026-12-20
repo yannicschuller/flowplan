@@ -155,7 +155,7 @@ test("a pg_dump with a function Flowplan does not make is refused, nothing is st
   const file = join(keep, result.name);
   copyFileSync(join(old, "backups", result.name), file);
   const dir = await freshInstance();
-  await assert.rejects(restore.restoreUpload(file, ""), /Datenbankobjekte, die Flowplan nicht selbst anlegt/);
+  await assert.rejects(restore.restoreUpload(file, ""), /Datenbankobjekte, die Flowplan nicht selbst erstellt/);
   assert.equal(await firstAccount(), true, "nothing was replaced");
   assert.ok(!existsSync(join(dir, "restore-pending")));
   await backOnOld();

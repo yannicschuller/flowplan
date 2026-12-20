@@ -12,7 +12,7 @@
 //
 // Which board:
 //   "context"  the call runs on a whiteboard page: that page.
-//   "new"      "Whiteboard für die Räume anlegen": a new whiteboard with the
+//   "new"      "Whiteboard für die Räume erstellen": a new whiteboard with the
 //              rights of the call's context – below the context page (it
 //              inherits that page's rights), or in the space of a channel
 //              that is open to its space. Elsewhere (private channels,
@@ -35,7 +35,7 @@ export type BoardOptions = { context: boolean; create: boolean };
 export const BREAKOUT_BOARD_TEXTS = {
   noBoard: "Für diesen Anruf gibt es kein Whiteboard mit denselben Rechten.",
   notBoard: "Der Anruf läuft nicht auf einem Whiteboard.",
-  mayNotEdit: "Rahmen für die Räume legt an, wer moderiert und das Whiteboard bearbeiten darf.",
+  mayNotEdit: "Rahmen für die Räume erstellt, wer moderiert und das Whiteboard bearbeiten darf.",
 } as const;
 
 // The frames' size and the space between them (board pixels).

@@ -34,7 +34,7 @@ Ein Journal ist eine Seite mit einer Unterseite pro Tag. Morgens liegt die heuti
 Unter **Journal einrichten → Tage** legst du fest, wann die heutige Seite entsteht:
 
 - **Automatisch** (Standard): wie oben beschrieben, sobald der Tag beginnt und das Journal oder die App geöffnet wird.
-- **Beim ersten Schreiben**: **Heute** zeigt zuerst einen **Entwurf** mit der Vorlage und den Aufgaben, die vom letzten Tag übernommen würden. Gespeichert ist noch nichts – oben steht „Entwurf – wird beim ersten Schreiben angelegt“. Erst der erste Tastendruck, eine abgehakte Aufgabe, ein Tracker-Wert, ein Ort oder eine Datei legt die Seite an. Bis dahin bleiben übernommene Aufgaben auf ihrem Tag, und der Entwurf erscheint weder in der Seitenleiste noch in Suche, Graph oder Export.
+- **Beim ersten Schreiben**: **Heute** zeigt zuerst einen **Entwurf** mit der Vorlage und den Aufgaben, die vom letzten Tag übernommen würden. Gespeichert ist noch nichts – oben steht „Entwurf – wird beim ersten Schreiben erstellt“. Erst der erste Tastendruck, eine abgehakte Aufgabe, ein Tracker-Wert, ein Ort oder eine Datei legt die Seite an. Bis dahin bleiben übernommene Aufgaben auf ihrem Tag, und der Entwurf erscheint weder in der Seitenleiste noch in Suche, Graph oder Export.
 
 Der Entwurf ist auf allen Geräten derselbe: Beginnen zwei Geräte gleichzeitig zu schreiben, entsteht trotzdem genau eine Seite, und beide Texte landen darin. Hat sich inzwischen geändert, womit der Tag beginnt (etwa weil gestern auf einem anderen Gerät eine Aufgabe abgehakt wurde), öffnet Flowplan die gespeicherte Seite und sagt das.
 

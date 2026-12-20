@@ -186,7 +186,7 @@ export async function savePdfTemplate(user: Identity, input: unknown): Promise<P
   const database = o.databaseId ? await databaseOf(user, o.databaseId) : null;
   const workspaceId = database ? database.workspace_id : z.uuid().parse(o.workspaceId);
   if (o.workspaceId && o.workspaceId !== workspaceId) throw new HttpError(400, "Die Datenbank gehört zu einem anderen Arbeitsbereich.");
-  if (!(await mayEdit(user, workspaceId, database))) throw new HttpError(403, "Keine Berechtigung, hier PDF-Vorlagen anzulegen.");
+  if (!(await mayEdit(user, workspaceId, database))) throw new HttpError(403, "Keine Berechtigung, hier PDF-Vorlagen zu erstellen.");
   const count = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM pdf_templates WHERE workspace_id=?", workspaceId))?.n ?? 0;
   if (Number(count) >= PDF_TEMPLATE_LIMITS.perWorkspace) throw new HttpError(400, `Höchstens ${PDF_TEMPLATE_LIMITS.perWorkspace} PDF-Vorlagen je Arbeitsbereich.`);
   const tid = id();
@@ -225,6 +225,6 @@ export async function deletePdfTemplate(user: Identity, input: { id?: unknown })
 export async function requireTemplateEditor(user: Identity, input: { workspaceId?: string | null; databaseId?: string | null }) {
   const database = input.databaseId ? await databaseOf(user, input.databaseId) : null;
   const workspaceId = database ? database.workspace_id : z.uuid().parse(input.workspaceId);
-  if (!(await mayEdit(user, workspaceId, database))) throw new HttpError(403, "Keine Berechtigung, hier PDF-Vorlagen anzulegen.");
+  if (!(await mayEdit(user, workspaceId, database))) throw new HttpError(403, "Keine Berechtigung, hier PDF-Vorlagen zu erstellen.");
   return { workspaceId, database };
 }

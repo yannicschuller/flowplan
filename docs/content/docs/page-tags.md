@@ -36,7 +36,7 @@ Jede Seite – Dokument, Datenbank, Whiteboard, Notizbuch, Dashboard, Journaltag
 
 Unter dem Seitentitel steht dafür eine schmale Leiste:
 
-- **+ Tag** öffnet ein Eingabefeld, das die Tags vorschlägt, die für die Seite gelten (die des Arbeitsbereichs und die ihres Bereichs; Tags des Bereichs mit einem kleinen Ordner-Symbol). <kbd>↑</kbd>/<kbd>↓</kbd> wählen, <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> schließt. Gibt es den Namen noch nicht, legt **„Name“ in diesem Bereich anlegen** (<kbd>Enter</kbd>) den Tag für den Bereich der Seite an; Eigentümer können ihn stattdessen **im ganzen Arbeitsbereich anlegen**. Das Feld bleibt offen, sodass du mehrere Tags nacheinander vergibst. Das ✕ am Tag nimmt ihn von der Seite.
+- **+ Tag** öffnet ein Eingabefeld, das die Tags vorschlägt, die für die Seite gelten (die des Arbeitsbereichs und die ihres Bereichs; Tags des Bereichs mit einem kleinen Ordner-Symbol). <kbd>↑</kbd>/<kbd>↓</kbd> wählen, <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> schließt. Gibt es den Namen noch nicht, legt **„Name“ in diesem Bereich erstellen** (<kbd>Enter</kbd>) den Tag für den Bereich der Seite an; Eigentümer können ihn stattdessen **im ganzen Arbeitsbereich erstellen**. Das Feld bleibt offen, sodass du mehrere Tags nacheinander vergibst. Das ✕ am Tag nimmt ihn von der Seite.
 - Ein Klick auf einen Tag öffnet die [Tag-Ansicht](#tag-ansicht) mit allen Seiten, die ihn tragen.
 - **+ Eigenschaft** zeigt die Eigenschaften, die für die Seite gelten und die sie noch nicht hat; Eigentümer des Arbeitsbereichs und des Bereichs können dort auch **Neue Eigenschaft …** anlegen – mit der Wahl **Nur in diesem Bereich** (Voreinstellung) oder **Im ganzen Arbeitsbereich** (nur Eigentümer des Arbeitsbereichs). Werte bearbeitest du direkt in der Leiste – mit denselben Feldern wie in Datenbanken. Das ✕ neben einem Wert entfernt ihn.
 
@@ -68,7 +68,7 @@ Formeln, Relationen und Rollups sind Eigenschaften von [Datenbanken](/properties
 **Wer was darf:**
 
 - **Tags und Werte einer Seite** setzt, wer die Seite bearbeiten darf – auch Gäste mit Bearbeitungsrecht auf der Seite.
-- **Neue Tags** legen Mitglieder mit Bearbeitungsrecht beim Vergeben an – für den Bereich der Seite. Tags für den ganzen Arbeitsbereich legen nur Eigentümer an. Gäste und Leser wählen nur vorhandene.
+- **Neue Tags** legen Mitglieder mit Bearbeitungsrecht beim Vergeben an – für den Bereich der Seite. Tags für den ganzen Arbeitsbereich erstellen nur Eigentümer. Gäste und Leser wählen nur vorhandene.
 - **Einstellungen → Tags & Eigenschaften** ändern Eigentümer des Arbeitsbereichs (alles) und Eigentümer eines Bereichs (die Tags und Eigenschaften ihres Bereichs); andere sehen die Listen. Dort werden Tags umbenannt, eingefärbt (neun Farben), sortiert, zusammengeführt und gelöscht, Eigenschaften angelegt, in Typ und Optionen geändert, sortiert und gelöscht. Ein geänderter Typ oder eine entfernte Option wandelt Werte um, wo es geht, und entfernt die übrigen; eine gelöschte Eigenschaft verschwindet samt ihren Werten von allen Seiten. Umbenennen, Zusammenführen und Löschen ändert auch die Einträge von Datenbank-Eigenschaften, die die Tags als Optionen haben (siehe [Mehrfachauswahl mit den Tags des Arbeitsbereichs](/database-properties#mehrfachauswahl-mit-den-tags-des-arbeitsbereichs)).
 - Werte liest, wer die Seite lesen darf. Tag-Ansicht, Suche und Zähler zeigen nur Seiten, die du lesen darfst; Gäste sehen nur die Tags und Eigenschaften der Seiten und Einträge, die für sie freigegeben sind.
 
@@ -115,7 +115,7 @@ Der Markdown-Export schreibt Tags weiter als `#Tag`, ohne Farbe und Symbol; Rest
 
 Einen Tag kannst du auch mitten im Text erwähnen: Tipp im Editor `#` und die ersten Buchstaben – eine Liste zeigt die passenden Tags der Seite (die des Arbeitsbereichs und ihres Bereichs), der beste zuerst. <kbd>↑</kbd>/<kbd>↓</kbd> wählen, <kbd>Enter</kbd>, <kbd>Tab</kbd> oder ein Klick setzen den Tag ein, <kbd>Esc</kbd> lässt den Text stehen. Der Tag steht dann als Chip in seiner Farbe und mit seinem Symbol im Text; ein Klick darauf öffnet die [Tag-Ansicht](#tag-ansicht) mit allen Seiten, die ihn tragen. Ein umbenannter Tag zeigt im Text gleich den neuen Namen.
 
-- **Neuer Name:** Gibt es den Tag noch nicht, legt **Tag „Name“ anlegen** ihn für den Bereich der Seite an – mit denselben Rechten wie unter **+ Tag**. Namen mit Leerzeichen tippst du in Anführungszeichen: `#"Kunde A`. Reine Zahlen wie `#42` werden nie zu neuen Tags.
+- **Neuer Name:** Gibt es den Tag noch nicht, legt **Tag „Name“ erstellen** ihn für den Bereich der Seite an – mit denselben Rechten wie unter **+ Tag**. Namen mit Leerzeichen tippst du in Anführungszeichen: `#"Kunde A`. Reine Zahlen wie `#42` werden nie zu neuen Tags.
 - **Der Chip ist kein Tag der Seite:** Er erwähnt den Tag nur; die Tags der Seite bleiben die in der Leiste unter dem Titel.
 - **Wo `#` bleibt, was es war:** `# ` am Zeilenanfang macht weiter eine Überschrift, in Code, Links und Adressen öffnet sich keine Liste, und `#` gefolgt von <kbd>Enter</kbd> ist ein Zeilenumbruch.
 - **Überall lesbar:** Die Suche findet den Namen, Kopieren und Einfügen nimmt den Chip mit. Der Markdown-Export schreibt `#Tag` (`#"Zwei Wörter"`), Word, Confluence und Jira ebenso; über MCP wird daraus `:mention[Tag]{tag=<id>}`. Auf öffentlichen Seiten steht der Name grau und ohne Link.

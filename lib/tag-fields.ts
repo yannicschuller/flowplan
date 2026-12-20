@@ -35,7 +35,7 @@ import { tagPath } from "./tag-paths";
 
 export { isTagField };
 export const TAG_FIELD_LIMIT = 100;
-const NEW_TAG_REFUSED = "Neue Tags legen nur Mitglieder mit Bearbeitungsrechten an.";
+const NEW_TAG_REFUSED = "Neue Tags erstellen nur Mitglieder mit Bearbeitungsrechten.";
 
 type TagDatabase = { page: Page; fields: Field[]; views: View[] };
 

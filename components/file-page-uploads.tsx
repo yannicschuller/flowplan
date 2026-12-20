@@ -79,7 +79,7 @@ export function useFilePageUploads({
         onIdle: (done) => {
           const made = done.filter((i) => i.state === "done" && !i.record).length;
           const tr = texts.current;
-          setNote(made === 1 ? tr("1 Seite aus einer Datei angelegt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien angelegt`, `${made} pages created from files`) : "");
+          setNote(made === 1 ? tr("1 Seite aus einer Datei erstellt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien erstellt`, `${made} pages created from files`) : "");
           const records = done.filter((i) => i.state === "done" && i.record && !reported.current.has(i.key));
           for (const i of records) reported.current.add(i.key);
           if (records.length) recordsMade.current?.(records.map((i) => i.record!));
@@ -164,11 +164,11 @@ export function useFilePageUploads({
                 ? t(`Hochladen … ${done} von ${items.length}`, `Uploading … ${done} of ${items.length}`)
                 : asRecords
                   ? done === 1
-                    ? t("1 Eintrag angelegt", "1 record created")
-                    : t(`${done} Einträge angelegt`, `${done} records created`)
+                    ? t("1 Eintrag erstellt", "1 record created")
+                    : t(`${done} Einträge erstellt`, `${done} records created`)
                   : done === 1
-                  ? t("1 Seite angelegt", "1 page created")
-                  : t(`${done} Seiten angelegt`, `${done} pages created`)}
+                  ? t("1 Seite erstellt", "1 page created")
+                  : t(`${done} Seiten erstellt`, `${done} pages created`)}
             </strong>
             {active > 1 && (
               <button type="button" className="text-button" onClick={() => uploader.cancelAll()}>
@@ -204,8 +204,8 @@ export function useFilePageUploads({
                         ? `${percent(share)} · ${of(item.loaded, item.size)}`
                         : item.state === "done"
                           ? item.record
-                            ? t("Eintrag angelegt", "Record created")
-                            : t("Seite angelegt", "Page created")
+                            ? t("Eintrag erstellt", "Record created")
+                            : t("Seite erstellt", "Page created")
                           : item.state === "cancelled"
                             ? t("Abgebrochen", "Cancelled")
                             : ""}

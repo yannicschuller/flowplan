@@ -358,7 +358,7 @@ export function useBoardAi(ctl: BoardAiControl) {
             <Database size={20} aria-hidden />
             <span>
               <strong>{t("Als Einträge in Datenbank …", "As records in database …")}</strong>
-              <small>{t("Zettel als Datenbankeinträge anlegen und als Karten aufs Board legen.", "Create records from notes and show them as cards on the board.")}</small>
+              <small>{t("Zettel als Datenbankeinträge erstellen und als Karten aufs Board legen.", "Create records from notes and show them as cards on the board.")}</small>
             </span>
           </button>
           <AiProviderFooter />
@@ -376,7 +376,7 @@ export function useBoardAi(ctl: BoardAiControl) {
         <div className="wb-ai-body">
           {summaryDone ? (
             <>
-              <p role="status">{t(`Die Seite „${summaryDone.title}“ wurde neben dem Board angelegt.`, `The page “${summaryDone.title}” was created next to the board.`)}</p>
+              <p role="status">{t(`Die Seite „${summaryDone.title}“ wurde neben dem Board erstellt.`, `The page “${summaryDone.title}” was created next to the board.`)}</p>
               <p className="muted small">
                 {t(
                   `${summaryDone.counts.themes} Themen · ${summaryDone.counts.decisions} Entscheidungen · ${summaryDone.counts.questions} offene Fragen · ${summaryDone.counts.actions} Aufgaben`,
@@ -630,7 +630,7 @@ function RecordsForm({
     });
     const done: { itemId: string; rowId: string }[] = [];
     const result = await task(
-      t(`Einträge werden angelegt … 0 von ${rows.length}`, `Creating records … 0 of ${rows.length}`),
+      t(`Einträge werden erstellt … 0 von ${rows.length}`, `Creating records … 0 of ${rows.length}`),
       async (signal, report) => {
         for (let i = 0; i < rows.length; i += WB_AI_LIMITS.batch) {
           if (signal.aborted) break;
@@ -643,7 +643,7 @@ function RecordsForm({
             records: rows.slice(i, i + WB_AI_LIMITS.batch),
           });
           done.push(...answer.records);
-          report(t(`Einträge werden angelegt … ${done.length} von ${rows.length}`, `Creating records … ${done.length} of ${rows.length}`));
+          report(t(`Einträge werden erstellt … ${done.length} von ${rows.length}`, `Creating records … ${done.length} of ${rows.length}`));
         }
         return done;
       },
@@ -684,7 +684,7 @@ function RecordsForm({
     ctl.setSelection(new Set(created));
     if (result)
       onDone(
-        done.length === 1 ? t(`1 Eintrag in „${databaseName}“ angelegt.`, `1 record created in “${databaseName}”.`) : t(`${done.length} Einträge in „${databaseName}“ angelegt.`, `${done.length} records created in “${databaseName}”.`),
+        done.length === 1 ? t(`1 Eintrag in „${databaseName}“ erstellt.`, `1 record created in “${databaseName}”.`) : t(`${done.length} Einträge in „${databaseName}“ erstellt.`, `${done.length} records created in “${databaseName}”.`),
         target,
       );
   }
@@ -833,8 +833,8 @@ function RecordsForm({
             {split && splitAllowed && !preview
               ? t("Vorschau mit KI", "Preview with AI")
               : list.length === 1
-                ? t("1 Eintrag anlegen", "Create 1 record")
-                : t(`${list.length} Einträge anlegen`, `Create ${list.length} records`)}
+                ? t("1 Eintrag erstellen", "Create 1 record")
+                : t(`${list.length} Einträge erstellen`, `Create ${list.length} records`)}
           </button>
         </div>
       )}

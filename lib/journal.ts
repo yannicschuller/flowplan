@@ -470,7 +470,7 @@ export async function ensureJournalDay(user: Identity, journal: Page, date: stri
   if (await restoreAutoTrashed(existing)) return { dayId: existing!.id, created: true };
   if (existing?.deleted_at) throw new HttpError(409, "Dieser Tag liegt im Papierkorb.");
   if (existing) return { dayId: existing.id, created: false };
-  if (date > today) throw new HttpError(400, "Ein künftiger Tag lässt sich noch nicht anlegen.");
+  if (date > today) throw new HttpError(400, "Ein künftiger Tag lässt sich noch nicht erstellen.");
   const later = await one("SELECT 1 FROM pages WHERE parent_id=? AND journal_date>? AND deleted_at IS NULL LIMIT 1", journal.id, date);
   if (!later) {
     const rolled = await rollJournal(user, journal, date, date, false, { write: true, keep: true });
@@ -498,7 +498,7 @@ export async function openJournalDay(
   journalDate.parse(date);
   if (today < shiftDay(now, -1) || today > shiftDay(now, 1))
     throw new HttpError(400, "Das Datum passt nicht zur Serverzeit.");
-  if (date > today) throw new HttpError(400, "Ein künftiger Tag lässt sich noch nicht anlegen.");
+  if (date > today) throw new HttpError(400, "Ein künftiger Tag lässt sich noch nicht erstellen.");
   if (date === today) return await rollJournal(user, journal, today, now, false, { zone });
   const existing = await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=?", journal.id, date);
   if (await restoreAutoTrashed(existing)) return { dayId: existing!.id, changed: true };
