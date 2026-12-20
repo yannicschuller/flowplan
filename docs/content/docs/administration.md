@@ -41,9 +41,10 @@ Alle Arbeitsbereiche mit Mitgliedern, Seiten, Belegung (Balken bei einem Konting
 
 ## Speicher & Sicherung
 
-Der eine Ort für Sicherungen, in drei Tabs: **Sicherung** (Sicherungen, SFTP-Ziel, gesamte Instanz), **Belegung** (Auf einen Blick, Belegung, Inhalte) und **Umzug & Wiederherstellen**. {since=0.14.1}
+Der eine Ort für Sicherungen, in drei Tabs: **Sicherung** (Überblick, vorhandene Sicherungen, Einstellungen, SFTP-Ziel, gesamte Instanz), **Belegung** (Auf einen Blick, Belegung, Inhalte) und **Umzug & Wiederherstellen**. {since=0.14.1}
 
-- **Sicherungen**: **S3-Spiegel** und **Litestream** mit ihrem Zustand, die geplante **Tägliche Datenbanksicherung** – eine konsistente Kopie der Datenbank pro Tag, mit S3 in den Bucket unter `backups/`, sonst in den Datenordner –, **Stündlich statt täglich** (gedacht für verschlüsselte Sicherungen anstelle von Litestream, siehe [Verschlüsselung](/storage-encryption#verschluesselung); dann mehr Kopien aufbewahren, etwa 72 für drei Tage), **Aufbewahrte Sicherungen**, die letzte Sicherung und **Jetzt sichern**. Der Markdown-Export läuft weiterhin einmal am Tag.
+- **Überblick** (Ziel, Zeitplan, letzter Lauf) und **Vorhandene Sicherungen** mit **Prüfen** und **Wiederherstellen**: [Aus der Liste wiederherstellen](/restore#aus-der-liste-wiederherstellen). {since=0.15.1}
+- **Einstellungen der Sicherung**: **S3-Spiegel** und **Litestream** mit ihrem Zustand, die geplante **Tägliche Datenbanksicherung** – eine konsistente Kopie der Datenbank pro Tag, mit S3 in den Bucket unter `backups/`, sonst in den Datenordner –, **Stündlich statt täglich** (gedacht für verschlüsselte Sicherungen anstelle von Litestream, siehe [Verschlüsselung](/storage-encryption#verschluesselung); dann mehr Kopien aufbewahren, etwa 72 für drei Tage), **Aufbewahrte Sicherungen** und **Jetzt sichern**. Der Markdown-Export läuft weiterhin einmal am Tag.
 - **Belegung**: was lokal und was im Bucket liegt, nach Art, und die Aufteilung der Datenbank. Darüber zeigt ein Balken live, wie viel auf Datenbank und Dateien entfällt, daneben die fünf Konten mit den meisten Dateien. {since=0.11.6}
 - **Gesamte Instanz → Herunterladen** erzeugt im laufenden Betrieb eine geprüfte Kopie von Datenbank und Dateien. Mit `FLOWPLAN_ENCRYPTION_KEY` ist die Datei verschlüsselt (`.zip.enc`).
 - **Inhalte**: wie viele Arbeitsbereiche, Seiten, Datenbanken, Einträge, Dateien, Konten und Kommentare es gibt.

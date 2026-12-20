@@ -24,6 +24,7 @@ import { apiRoutes, matchApiRoute, routeMethod, type RouteModule } from "@/lib/a
 import { blockedRequest } from "@/lib/security-events";
 import { isBrandingAssetRead, isPublicApiPath, publicPagesHost, requestHost } from "@/lib/public-pages";
 import * as general from "./handler";
+import * as adminBackups from "../admin/backups/handler";
 import * as adminDirectory from "../admin/directory/handler";
 import * as adminInstanceBackup from "../admin/instance-backup/handler";
 import * as adminInstanceMove from "../admin/instance-move/handler";
@@ -140,6 +141,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const routes = apiRoutes([
+  ["admin/backups", adminBackups],
   ["admin/directory", adminDirectory],
   ["admin/instance-backup", adminInstanceBackup],
   ["admin/instance-move", adminInstanceMove],

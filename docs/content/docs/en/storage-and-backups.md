@@ -87,6 +87,8 @@ sqlite3 /app/data/flowplan.sqlite "VACUUM INTO '/backup/flowplan.sqlite'"
 
 Back up `uploads/` and `web-push-keys.json` as well.
 
+**Settings → Instance → Storage & backup → Backup** shows an overview of the scheduled backup and lists the existing backups of each target with **Verify** and **Restore** – see [Restore from the list](/restore#restore-from-the-list). {since=0.15.1}
+
 With **PostgreSQL**, scheduled backups and **Back up now** become `pg_dump` archives (`flowplan-….dump`) and Litestream is not used; targets, encryption and retention stay the same. See [Backups with pg_dump](/postgresql#backups-with-pg-dump).
 
 The content archive under **Settings → Import & export → Export → Workspace as ZIP** backs up a workspace but does not replace an instance backup with accounts and permissions.
