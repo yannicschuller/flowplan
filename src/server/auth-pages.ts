@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair"
 import { redirect } from "@tanstack/react-router"
 import { getRequest } from "@tanstack/react-start/server"
 import { authFrame } from "@/modules/auth/auth-frame"
@@ -31,9 +32,12 @@ export async function loginData(mode: "login" | "register") {
   const t = await serverT()
   const get = search()
   const register = mode === "register"
-  const options = register ? await loginOptions(get("setup"), get("invite"), get("join"), clientAddress(await headers())) : await loginOptions()
+  const [options, brand] = await readPair(
+    async () => register ? loginOptions(get("setup"), get("invite"), get("join"), clientAddress(await headers())) : loginOptions(),
+    requestBrand,
+  )
   // The host's or the instance's own app name (#1127).
-  const app = (await requestBrand())?.appName || "K-Note"
+  const app = brand?.appName || "K-Note"
   const title = register ? t("Konto erstellen · K-Note", "Create account · K-Note") : t(`Anmelden · ${app}`, `Sign in · ${app}`)
   const description = register
     ? t(

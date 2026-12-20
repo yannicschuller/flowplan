@@ -4,6 +4,7 @@
 //           unfreeze, redirect
 //   target: start { url, token, confirm }, resume, preflight, final,
 //           apply, cancel
+import { readPair } from "@/modules/platform/read-pair";
 import { storedObject } from "@/modules/shared/stored-object";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
@@ -40,7 +41,9 @@ export async function GET() {
   try {
     const user = await requireUser();
     requireAdmin(user);
-    return Response.json({ source: await moveSourceStatus(), target: await moveTargetStatus(), stepUp: await stepUpKind(user) }, { headers });
+    const source = await moveSourceStatus();
+    const [target, stepUp] = await readPair(moveTargetStatus, () => stepUpKind(user));
+    return Response.json({ source, target, stepUp }, { headers });
   } catch (e) {
     return failure(e);
   }

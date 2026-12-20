@@ -1,6 +1,7 @@
 // Administration → Users → User provisioning (SCIM/LDAP): the SCIM base
 // address, its tokens and last requests, and the LDAP status with a
 // connection test and a sync on demand. Administrators only.
+import { readPair } from "@/modules/platform/read-pair";
 import { storedObject } from "@/modules/shared/stored-object";
 import { serverError } from "@/modules/platform/request-context";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -30,7 +31,9 @@ const overview = async () => ({ scim: await scimOverview(), ldap: await ldapStat
 export const GET = withRequestLocale(async () => {
   try {
     await admin();
-    return Response.json(await overview(), { headers: { "Cache-Control": "no-store" } });
+    const [scim, ldap] = await readPair(scimOverview, ldapStatus);
+    const [contacts, proxy] = await readPair(contactsLdapStatus, proxyAuthStatus);
+    return Response.json({ scim, ldap, contacts, proxy }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return failure(e);
   }

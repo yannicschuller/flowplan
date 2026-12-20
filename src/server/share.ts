@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair"
 import { Fragment, isValidElement, type ReactElement, type ReactNode } from "react"
 import { getRequest } from "@tanstack/react-start/server"
 import { PublishedPage } from "@/modules/publishing/ui/public-page"
@@ -71,6 +72,9 @@ export async function shareData({ token, pageId }: { token: string; pageId?: str
   const customHost = await requestCustomHost(token)
   const { row, view, month, cards } = query
   const page = await PublishedPage({ token, customHost, pageId, rowId: row, viewId: view, month, cards, query })
-  const footer = await PublicLegalFooter({ report: { share: token, page: pageId, row }, customHost, userContent: true })
-  return { view: shareNode([page, footer]), head: shareHead(await publicationMetadata(token, pageId)) }
+  const [footer, metadata] = await readPair(
+    () => PublicLegalFooter({ report: { share: token, page: pageId, row }, customHost, userContent: true }),
+    () => publicationMetadata(token, pageId),
+  )
+  return { view: shareNode([page, footer]), head: shareHead(metadata) }
 }

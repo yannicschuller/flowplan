@@ -1,11 +1,12 @@
-import { serverT, requestLocale } from "@/modules/auth/i18n-server"
+import { translatorFor } from "@/modules/i18n/i18n-labels"
+import { requestLocale } from "@/modules/auth/i18n-server"
 import { HttpError } from "@/modules/platform/http-error"
 import { withContentLocale } from "@/modules/platform/content-locale"
 import { customerTicket } from "@/modules/forms/service-desk"
 
 export async function ticketData(token: string) {
-  const t = await serverT()
   const locale = await requestLocale()
+  const t = translatorFor(locale)
   try {
     const ticket = await withContentLocale(locale, () => customerTicket(token))
     return { kind: "ticket" as const, token, ticket }

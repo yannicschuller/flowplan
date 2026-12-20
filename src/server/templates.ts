@@ -1,3 +1,5 @@
+import { readPair } from "@/modules/platform/read-pair"
+import { translatorFor } from "@/modules/i18n/i18n-labels"
 import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server"
 import { notFound } from "@tanstack/react-router"
 import { publicTemplate, publicTemplates } from "@/modules/templates/public-templates"
@@ -44,10 +46,8 @@ export async function loadGallery() {
   return { head, list, active, builtIn }
 }
 export async function loadTemplate(id: string) {
-  const t = await serverT()
   const locale = await requestLocale()
-  // Times of date properties without their own format (#1276).
-  const hours = await requestClockHours(locale)
+  const t = translatorFor(locale)
   const preview = (name: string, description?: string) =>
     metadata(
       `${name} · ${t("Vorlage", "Template")} · K-Note`,
@@ -61,15 +61,15 @@ export async function loadTemplate(id: string) {
     const builtIn = catalog[key]
     const fields = builtIn.fields || []
     const rows = catalogRows(key, builtIn, locale).map((r) => computedCells({ cells: resolveCatalogDates(r.cells) }, fields))
-    return { head: preview(builtIn.name, builtIn.description), builtIn, rows, hours }
+    return { head: preview(builtIn.name, builtIn.description), builtIn, rows, hours: await requestClockHours(locale) }
   }
-  let template
-  try {
-    template = await publicTemplate(id)
-  } catch (e) {
-    if (e instanceof HttpError && e.status === 404) throw notFound()
-    throw e
-  }
+  const [hours, template] = await readPair(
+    () => requestClockHours(locale),
+    () => publicTemplate(id).catch((e) => {
+      if (e instanceof HttpError && e.status === 404) throw notFound()
+      throw e
+    }),
+  )
   const fields = template.fields.filter(publicField)
   const { name, kind, categoryLabel, html } = template
   // Serialize only the text of displayed cells. The stored payload can include private fields.

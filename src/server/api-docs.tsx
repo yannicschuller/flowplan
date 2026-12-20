@@ -13,8 +13,10 @@ function objectSchema(value: Json["items"]) {
   if (value && value !== true && !Array.isArray(value)) return value
 }
 
-export async function generateMetadata() {
-  const t = await serverT()
+type Translator = Awaited<ReturnType<typeof serverT>>
+
+export async function generateMetadata(translator?: Translator) {
+  const t = translator ?? await serverT()
   return {
     title: t("API-Dokumentation · K-Note", "API documentation · K-Note"),
     description: t(
@@ -116,8 +118,7 @@ function SchemaView({ schema, depth = 0 }: { schema: Json | undefined; depth?: n
 }
 const SchemaLink = ({ name }: { name: string }) => <a href={`#schema-${name}`}>{name}</a>
 
-async function ApiDocs() {
-  const t = await serverT()
+async function ApiDocs(t: Translator) {
   // Only for signed-in people unless FLOWPLAN_PUBLIC_API_DOCS=true (#41);
   // visitors get a sign-in hint that tells nothing about the instance.
   const user = await currentUser()
@@ -283,7 +284,7 @@ const css = `
 `
 
 export async function loadDocs() {
-  const { renderToStaticMarkup } = await import("react-dom/server")
-  const { title, description } = await generateMetadata()
-  return { title, description, html: renderToStaticMarkup(await ApiDocs()) }
+  const [{ renderToStaticMarkup }, t] = await Promise.all([import("react-dom/server"), serverT()])
+  const { title, description } = await generateMetadata(t)
+  return { title, description, html: renderToStaticMarkup(await ApiDocs(t)) }
 }

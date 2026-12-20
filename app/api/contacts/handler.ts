@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair";
 import { storedObject } from "@/modules/shared/stored-object";
 import { errorMessage } from "@/modules/platform/error-message";
 import { readTextLimited } from "@/modules/platform/request-body";
@@ -60,7 +61,8 @@ async function handleGET(req: Request) {
     switch (params.get("view")) {
       case "status": {
         const page = await requireContactsPage(user, pageId);
-        return Response.json({ ...(await contactsSourceStatus(page.id, user)), carddav: await hasCardDavAccess(user, page.id) }, { headers });
+        const [source, carddav] = await readPair(() => contactsSourceStatus(page.id, user), () => hasCardDavAccess(user, page.id));
+        return Response.json({ ...source, carddav }, { headers });
       }
       case "units":
         return Response.json(await browseUnits(user, pageId, params.get("parent") || undefined), { headers });

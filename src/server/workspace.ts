@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair"
 import { redirect } from "@tanstack/react-router"
 import { getRequest } from "@tanstack/react-start/server"
 import { acceptInviteToken, currentUser } from "@/modules/auth/auth"
@@ -34,12 +35,13 @@ export async function workspaceData() {
   const join = speculative ? undefined : (search.get("join") ?? undefined)
   const useTemplate = search.get("useTemplate")
   if (!user) {
+    const [config, frame] = await readPair(marketplaceConfig, authFrame)
     return {
       kind: "login" as const,
       move,
-      config: await marketplaceConfig(),
+      config,
       login: {
-        ...(await authFrame()),
+        ...frame,
         ...(await loginOptions(search.get("setup") ?? undefined, invite, join, clientAddress(head))),
         error: search.get("authError") ?? undefined,
         notice: search.get("confirmed") ? ("confirmed" as const) : undefined,

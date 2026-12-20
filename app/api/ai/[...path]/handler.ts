@@ -6,6 +6,7 @@
 // only with the permission "KI und Transkription" (#199,
 // modules/ai/token-access.ts); settings and everything that changes content
 // stay with the browser.
+import { readPair } from "@/modules/platform/read-pair";
 import { errorMessage } from "@/modules/platform/error-message";
 import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { serverError } from "@/modules/platform/request-context";
@@ -107,11 +108,12 @@ async function modelsConfig(req: Request, user: Identity, scope: "instance" | "u
 // What the settings page shows: the person's choices, their own provider
 // without its key (only "stored · …abcd"), their rules and the status.
 async function settingsView(user: Identity, workspaceId: string | null) {
-  const instance = await instanceAiSettings();
+  const [instance, settings] = await readPair(instanceAiSettings, () => userAiSettings(user.id));
+  const [key, rules] = await readPair(() => userKeyInfo(user.id), () => aiRules(user, workspaceId || undefined));
   return {
-    settings: await userAiSettings(user.id),
-    key: await userKeyInfo(user.id),
-    rules: await aiRules(user, workspaceId || undefined),
+    settings,
+    key,
+    rules,
     status: await aiStatus(user, workspaceId || undefined),
     instance: {
       enabled: instance.enabled,

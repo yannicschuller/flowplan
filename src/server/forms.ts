@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair"
 import { requestLocale } from "@/modules/auth/i18n-server"
 import { translatorFor } from "@/modules/i18n/i18n-labels"
 import { localizedMessage } from "@/modules/i18n/i18n-errors"
@@ -43,13 +44,17 @@ export async function loadForm(token: string) {
     const state = survey
       ? surveyClosed(survey, (await one<{ n: number }>("SELECT count(*) n FROM form_submissions WHERE form_token=?", token))?.n || 0)
       : null
+    const [look, canReport] = await readPair(
+      () => workspaceLook(form.workspace_id),
+      async () => !form.internal && reportsEnabled(),
+    )
 
     return {
-      look: await workspaceLook(form.workspace_id),
+      look,
       footer: {
         links: legalLinks(),
         locale,
-        report: !form.internal && (await reportsEnabled()) ? reportHref({ form: token }, false) : undefined,
+        report: canReport ? reportHref({ form: token }, false) : undefined,
         userContent: !form.internal,
       },
       props: {

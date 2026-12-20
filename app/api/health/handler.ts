@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair";
 import { buildInfo } from "@/modules/platform/build-info";
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -58,12 +59,10 @@ export async function GET(request: Request) {
   const verdict = { service: "flowplan", status: healthy ? "ok" : "error" } as const;
   if (!(await detailsAllowed(request))) return Response.json(verdict, init);
   const build = buildInfo();
-  let mirror: Awaited<ReturnType<typeof storageStatus>> = { enabled: false };
-  let cache: Awaited<ReturnType<typeof uploadCacheStatus>> = null;
-  try {
-    mirror = await storageStatus();
-    cache = await uploadCacheStatus();
-  } catch {}
+  const [mirror, cache] = await readPair(
+    () => storageStatus().catch(() => ({ enabled: false as const })),
+    () => uploadCacheStatus().catch(() => null),
+  );
   return Response.json(
     {
       ...verdict,

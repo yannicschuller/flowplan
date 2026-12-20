@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair";
 import { storedObject } from "@/modules/shared/stored-object";
 import { after, cookies } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
@@ -826,11 +827,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 1 && path[0] === "app-usage")
       return Response.json(await appUsage(user), { headers: { "Cache-Control": "no-store" } });
     // The person's own sessions (devices).
-    if (path.length === 1 && path[0] === "sessions")
-      return Response.json(
-        { sessions: await mySessions(user, (await cookies()).get(cookieName)?.value), rememberAvailable: !!(await rememberPolicy()) },
-        { headers: { "Cache-Control": "no-store" } },
-      );
+    if (path.length === 1 && path[0] === "sessions") {
+      const token = (await cookies()).get(cookieName)?.value;
+      const [sessions, policy] = await readPair(() => mySessions(user, token), rememberPolicy);
+      return Response.json({ sessions, rememberAvailable: !!policy }, { headers: { "Cache-Control": "no-store" } });
+    }
     // Settings → Sicherheitscheck: one's own account, shares and sign-ins.
     if (path.length === 1 && path[0] === "security")
       return Response.json({ ...(await mySecurity(user, (await cookies()).get(cookieName)?.value)), htmlScripts: await htmlScriptsList(user) } satisfies MySecurity, {
@@ -958,8 +959,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "tasks" && path[1] === "targets") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid, "editor");
+      const databases = await taskTargetDatabases(user, wid);
+      const [journals, target] = await readPair(() => taskTargetJournals(user, wid), () => myTaskTarget(user, wid));
       return Response.json(
-        { databases: await taskTargetDatabases(user, wid), journals: await taskTargetJournals(user, wid), target: await myTaskTarget(user, wid) },
+        { databases, journals, target },
         { headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -972,15 +975,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const to = journalDate.parse(url.searchParams.get("to"));
       // A whole month: its summary page, when there is one (modules/journal/journal-summary.ts).
       const month = wholeMonth(from, to);
-      return Response.json(
-        {
-          ...(await journalReview(journal, from, to)),
-          ...(!!month && { summaryId: await existingSummary(user, journal, month) }),
-          // The period's AI summary page, when one was saved (#170).
-          aiSummaryId: await existingAiSummary(user, journal, from, to),
-        },
-        { headers: { "Cache-Control": "no-store" } },
+      const review = await journalReview(journal, from, to);
+      const [summaryId, aiSummaryId] = await readPair(
+        async () => month ? existingSummary(user, journal, month) : null,
+        () => existingAiSummary(user, journal, from, to),
       );
+      return Response.json({ ...review, ...(month && { summaryId }), aiSummaryId }, { headers: { "Cache-Control": "no-store" } });
     }
     // "Leere Tage entfernen": the preview of what would go to the trash.
     if (path.length === 3 && path[0] === "journals" && path[2] === "empty") {
@@ -1031,16 +1031,24 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         return Response.json({ events, calendarError }, { headers: { "Cache-Control": "no-store" } });
       }
       const day = await requirePage(user, z.uuid().parse(path[1]));
-      if (!day.journal_date || !day.parent_id) throw new HttpError(400, "Kein Journaltag.");
+      const { journal_date: date, parent_id: journalId } = day;
+      if (!date || !journalId) throw new HttpError(400, "Kein Journaltag.");
       await requireUnlocked(user, day);
       const zone = z.string().max(100).catch("UTC").parse(url.searchParams.get("zone") || "UTC");
-      const events = await databaseEvents(user, day.workspace_id, day.journal_date, zone, await journalEventChoice(day.parent_id));
       let calendarError = "";
-      try {
-        if (!user.demo) events.push(...await calendarEvents(day.parent_id, day.journal_date, zone));
-      } catch (e) {
-        calendarError = e instanceof HttpError ? e.message : "Der Kalender konnte nicht geladen werden.";
-      }
+      const [events, external] = await readPair(
+        async () => databaseEvents(user, day.workspace_id, date, zone, await journalEventChoice(journalId)),
+        async () => {
+          if (user.demo) return [];
+          try {
+            return await calendarEvents(journalId, date, zone);
+          } catch (e) {
+            calendarError = e instanceof HttpError ? e.message : "Der Kalender konnte nicht geladen werden.";
+            return [];
+          }
+        },
+      );
+      events.push(...external);
       events.sort((a, b) => Number(a.timed) - Number(b.timed) || a.start.localeCompare(b.start));
       return Response.json({ events: await withMeetingNotes(user, day, events), calendarError }, { headers: { "Cache-Control": "no-store" } });
     }

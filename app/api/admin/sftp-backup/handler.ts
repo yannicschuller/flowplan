@@ -4,6 +4,7 @@
 // while a run is going on. POST { action }: save, remove, test,
 // trust { fingerprint }, space (read it now), run – which starts the backup
 // in the background and answers 202 at once (409 while one is going on).
+import { readPair } from "@/modules/platform/read-pair";
 import { storedObject } from "@/modules/shared/stored-object";
 import { errorMessage } from "@/modules/platform/error-message";
 import { serverError } from "@/modules/platform/request-context";
@@ -35,7 +36,8 @@ export async function GET() {
   try {
     const user = await requireUser();
     requireAdmin(user);
-    return Response.json(await state(), { headers });
+    const [settings, status] = await readPair(sftpBackupSettings, sftpBackupStatus);
+    return Response.json({ settings, status }, { headers });
   } catch (e) {
     return failure(e);
   }

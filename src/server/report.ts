@@ -3,25 +3,27 @@
 // is about comes from the address (share, page, row or form) and is shown,
 // not editable. Without the instance setting, or for an address that is
 // not public, the page does not exist (404). No cookies, no tracking.
+import { translatorFor } from "@/modules/i18n/i18n-labels"
 import { notFound } from "@tanstack/react-router"
-import { requestLocale, serverT } from "@/modules/auth/i18n-server"
-import { reportsEnabled, resolveReportTarget } from "@/modules/publishing/content-reports"
+import { requestLocale } from "@/modules/auth/i18n-server"
+import { resolveReportTarget } from "@/modules/publishing/content-reports"
 import { instanceSettings } from "@/modules/instance/instance-settings"
 import { legalLinks } from "@/modules/platform/legal-links"
 import { getRequest } from "@tanstack/react-start/server"
 export async function loadReport() {
-  if (!(await reportsEnabled())) throw notFound()
+  const settings = await instanceSettings()
+  if (!settings.contentReports) throw notFound()
   const search = new URL(getRequest().url).searchParams
   const single = (key: string) => (search.getAll(key).length === 1 ? search.get(key)! : undefined)
-  const t = await serverT()
-  const base = { footer: { links: legalLinks(), locale: await requestLocale() }, title: t("Inhalt melden", "Report content") }
+  const locale = await requestLocale()
+  const t = translatorFor(locale)
+  const base = { footer: { links: legalLinks(), locale }, title: t("Inhalt melden", "Report content") }
   const done = single("done")
   if (done) {
     if (!/^R-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(done)) throw notFound()
     return { ...base, done, mailed: single("mailed") === "1" }
   }
   const target = { share: single("share"), page: single("page"), row: single("row"), form: single("form") }
-  const settings = await instanceSettings()
   const q = { error: single("error") }
   let resolved
   try {

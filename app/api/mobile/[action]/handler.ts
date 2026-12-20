@@ -1,3 +1,4 @@
+import { readPair } from "@/modules/platform/read-pair";
 import { errorMessage } from "@/modules/platform/error-message";
 import { cookies } from "@/modules/platform/http-context";
 import { readTextLimited } from "@/modules/platform/request-body";
@@ -61,10 +62,12 @@ async function handleGET(req: Request, { params }: { params: Promise<{ action: s
       // Checked on every call: the admin group of the device's session now.
       if (!isInstanceAdmin(user)) throw new HttpError(403, "Administrator-Gruppe erforderlich.");
       // The stored result of the update check: GitHub is asked in the background (#1055).
-      return Response.json({ ...(await mobileAdminSummary(Date.now(), await widgetUpdate())), theme: await theme() }, { headers: { "Cache-Control": "no-store" } });
+      const [summary, colors] = await readPair(async () => mobileAdminSummary(Date.now(), await widgetUpdate()), theme);
+      return Response.json({ ...summary, theme: colors }, { headers: { "Cache-Control": "no-store" } });
     }
     const query = new URL(req.url).searchParams;
-    return Response.json({ ...(await mobileSummary(user, query.get("today"), query.get("zone"))), theme: await theme() }, {
+    const [summary, colors] = await readPair(() => mobileSummary(user, query.get("today"), query.get("zone")), theme);
+    return Response.json({ ...summary, theme: colors }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {
