@@ -51,11 +51,13 @@ export async function requireMarketplace() {
 
 // The minVersion a package built here needs: this version, at least the
 // first one that imports packages.
-export function packageMinVersion(version: string = buildInfo().version) {
+export function packageMinVersion(version: string = buildInfo().version, first: string = MARKETPLACE_SINCE) {
   const m = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})/.exec(version || "");
   const own = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-  const since = MARKETPLACE_SINCE.split(".").map(Number);
-  if (!own) return MARKETPLACE_SINCE;
-  for (let i = 0; i < 3; i++) if (own[i] !== since[i]) return own[i] > since[i] ? own.join(".") : MARKETPLACE_SINCE;
-  return MARKETPLACE_SINCE;
+  const since = first.split(".").map(Number);
+  if (!own) return first;
+  for (let i = 0; i < 3; i++) if (own[i] !== since[i]) return own[i] > since[i] ? own.join(".") : first;
+  return first;
 }
+// The first version that knows the package kind "theme" (docs/specs/themes.md).
+export const THEME_SINCE = "0.15.1";
