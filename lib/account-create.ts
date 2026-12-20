@@ -1,4 +1,4 @@
-// Administration → Benutzer → "Konto anlegen" (#433): an administrator
+// Administration → Benutzer → "Konto erstellen" (#433): an administrator
 // creates an account with e-mail and password for someone else.
 //
 // - Only instance administrators, only while password sign-in is on

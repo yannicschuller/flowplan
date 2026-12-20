@@ -225,7 +225,7 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     await expect(summary.getByLabel(/Aufgaben übernehmen/)).toBeChecked();
     if (shots) await ada.page.screenshot({ path: `${shots}/summary-dialog-desktop-light.png` });
     await summary.getByRole("button", { name: "Seite erstellen" }).click();
-    await expect(summary.getByText(/wurde neben dem Board angelegt/)).toBeVisible({ timeout: 20_000 });
+    await expect(summary.getByText(/wurde neben dem Board erstellt/)).toBeVisible({ timeout: 20_000 });
     await expect(summary.getByText("1 Themen · 1 Entscheidungen · 1 offene Fragen · 1 Aufgaben")).toBeVisible();
     await summary.getByRole("button", { name: "Seite öffnen" }).click();
     const editor = ada.page.locator(".ProseMirror").first();
@@ -255,8 +255,8 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     await records.getByRole("button", { name: "Vorschau mit KI" }).click();
     await expect(records.getByRole("list", { name: "Vorschau" })).toContainText("Priorität: Hoch");
     if (shots) await ada.page.screenshot({ path: `${shots}/records-desktop-light.png` });
-    await records.getByRole("button", { name: "2 Einträge anlegen" }).click();
-    await expect(ada.page.locator(".toast")).toContainText(`2 Einträge in „Backlog ${tag}“ angelegt.`);
+    await records.getByRole("button", { name: "2 Einträge erstellen" }).click();
+    await expect(ada.page.locator(".toast")).toContainText(`2 Einträge in „Backlog ${tag}“ erstellt.`);
     await expect(wb.locator(".wb-row-card")).toHaveCount(2);
     await expect(wb.locator(".wb-sticky")).toHaveCount(4);
     await expect(demoBoard.locator(".wb-row-card")).toHaveCount(2, { timeout: 15_000 });
@@ -274,7 +274,7 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     await demoRecords.getByRole("radio", { name: `Backlog ${tag}` }).check();
     await expect(demoRecords.getByLabel(/Mit KI aufteilen/)).toHaveCount(0);
     await demoRecords.getByRole("radio", { name: "Behalten und verknüpfen" }).check();
-    await demoRecords.getByRole("button", { name: "1 Eintrag anlegen" }).click();
+    await demoRecords.getByRole("button", { name: "1 Eintrag erstellen" }).click();
     await expect(demoBoard.locator(".wb-row-card")).toHaveCount(3, { timeout: 15_000 });
     await expect(demoBoard.locator(".wb-sticky", { hasText: "Mehr Pairing" })).toBeVisible();
 

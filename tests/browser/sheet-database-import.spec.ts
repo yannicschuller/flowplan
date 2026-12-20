@@ -137,7 +137,7 @@ test("Neue Seite, kind Datenbank: a CSV becomes a database at once; other kinds 
   await dialog.getByRole("button", { name: "Datei hochladen …" }).click();
   await (await second).setFiles({ name: `Liste ${stamp}.csv`, mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") });
   const panel = page.getByRole("region", { name: "Dateien als Seiten hochladen" });
-  await expect(panel.getByText("1 Seite angelegt")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("1 Seite erstellt")).toBeVisible({ timeout: 20_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const made = (boot.pages as { title: string; kind: string }[]).find((p) => p.title === `Liste ${stamp}`);
   expect(made?.kind).toBe("document");

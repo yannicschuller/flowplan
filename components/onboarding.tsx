@@ -525,7 +525,7 @@ export function Onboarding({
                   </p>
                 )}
                 <p className="muted">
-                  {t(`Wir legen die gewählten Seiten im Bereich „${space.name}“ an. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
+                  {t(`Wir erstellen die gewählten Seiten im Bereich „${space.name}“. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
                 </p>
                 <div className="onboarding-starters" role="group" aria-label={t("Seiten zum Start", "Pages to start with")}>
                   {offered.map((kind) => {

@@ -12,7 +12,7 @@ Aus einer Antwort von **KI fragen**, aus dem Schreibassistenten (**Aktionen vors
 
 | Aktion | Was passiert |
 | --- | --- |
-| **Seite erstellen** | Neue Seite mit Titel und Inhalt in einem Bereich, in dem du Seiten anlegen darfst. |
+| **Seite erstellen** | Neue Seite mit Titel und Inhalt in einem Bereich, in dem du Seiten erstellen darfst. |
 | **Aufgaben erstellen** | Aufgaben am Ende eines Dokuments, auf Wunsch mit verantwortlicher Person (@Erwähnung) und Fälligkeitsdatum – sie erscheinen in **Meine Aufgaben** wie selbst geschriebene. |
 | **Text anfügen** | Etwa eine Zusammenfassung am Ende eines Dokuments. |
 | **Eintrag erstellen** / **Eintrag ändern** | In einer Datenbank, nur in Eigenschaften, die du ändern darfst, und nur mit gültigen Werten (vorhandene Auswahloptionen, Mitglieder, Datumsangaben). |

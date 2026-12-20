@@ -23,7 +23,7 @@ curl -H "Authorization: Bearer fp_…" https://flowplan.example.com/api/bootstra
 
 - **Lesen**: alle `GET`-Endpunkte, etwa `/api/bootstrap` (Arbeitsbereich, Seiten), `/api/pages/<id>` (Dokument oder Datenbank mit Einträgen).
   In der Antwort einer Datenbank stehen die Einträge unter `rows` (mit `preview` statt des vollständigen Dokuments); `related` enthält verknüpfte Datenbanken, die eigenen Einträge nur unter `rows`.
-- **Schreiben**: `POST /api/command` mit derselben Aktion wie die Oberfläche, z. B. einen Eintrag anlegen:
+- **Schreiben**: `POST /api/command` mit derselben Aktion wie die Oberfläche, z. B. einen Eintrag erstellen:
 
 ```bash
 curl -X POST https://flowplan.example.com/api/command \
@@ -45,7 +45,7 @@ Statt `pageId` exportiert `spaceId` einen ganzen [Bereich](/export#einen-ganzen-
 
 {since=0.14.1} **Große Datenbanken:** `GET /api/pages/{pageId}?rows=slim` schickt die Einträge einer Datenbank ohne das, was jeder wiederholt oder leer lässt (kein `page_id`, keine leeren Texte, `access` nur, wenn nicht `inherit` …), dazu `rowsCursor`; mit `&rowsSince=<cursor>` enthält die Antwort nur, was sich seither geändert hat (`rowsDelta`: geänderte Einträge und die Kennungen entfernter), oder wieder alle Einträge, wenn der Cursor zu alt ist. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` liefert die Einträge einer Ansicht in Ausschnitten, mit ihren Filtern, Sortierungen und der Suche `q` auf dem Server; `select=ids`, `all=1` und `format=csv` umfassen alle Einträge. Ohne `rows` behält `GET /api/pages/{pageId}` seine volle Form.
 
-Tokens bekommen nie Administratorrechte und können keine weiteren Tokens anlegen. Widerrufen geht jederzeit in derselben Liste; gesperrte Konten verlieren ihre Tokens automatisch.
+Tokens bekommen nie Administratorrechte und können keine weiteren Tokens erstellen. Widerrufen geht jederzeit in derselben Liste; gesperrte Konten verlieren ihre Tokens automatisch.
 
 Um Claude, ChatGPT oder andere KI-Assistenten anzubinden, nutzt du den [MCP-Server](/mcp) mit einem solchen Token.
 

@@ -178,7 +178,7 @@ export function MeetingWizard({
       note={
         failed ? (
           <p className="step-dialog-failed" role="alert">
-            {failed} {t("Das Meeting wurde nicht angelegt – nichts davon ist gespeichert.", "The meeting was not created – none of it was saved.")}
+            {failed} {t("Das Meeting wurde nicht erstellt – nichts davon ist gespeichert.", "The meeting was not created – none of it was saved.")}
           </p>
         ) : missing.length ? (
           <p className="step-dialog-failed" role="alert">
@@ -245,7 +245,7 @@ function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: 
               "“Start the poll” proposes three times on the next working days right away – “Continue setting up” takes you through times, invitees and extras.",
             )
           : t(
-              "„Planen“ legt das Meeting gleich an – zur nächsten halben Stunde, 30 Minuten lang. „Weiter einrichten“ führt dich durch Zeit, Eingeladene und Extras.",
+              "„Planen“ erstellt das Meeting gleich – zur nächsten halben Stunde, 30 Minuten lang. „Weiter einrichten“ führt dich durch Zeit, Eingeladene und Extras.",
               "“Plan” creates the meeting right away – at the next half hour, 30 minutes long. “Continue setting up” takes you through time, invitees and extras.",
             )}
       </p>
@@ -542,7 +542,7 @@ function ExtrasStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogCont
       <label className="mp-field">
         <span>{t("Agenda- und Protokollseite in", "Agenda and minutes page in")}</span>
         <Select value={draft.spaceId} onChange={(e) => change({ spaceId: e.target.value })}>
-          <option value="">{t("Keine Seite anlegen", "Don't create a page")}</option>
+          <option value="">{t("Keine Seite erstellen", "Don't create a page")}</option>
           {ctx.spaces.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}

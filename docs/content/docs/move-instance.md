@@ -31,7 +31,7 @@ Das gilt für jede Art des Betriebs: `docker run`, Docker Compose, Kubernetes mi
 3. **Die Domain behalten.** Gleiche `APP_URL` heißt: Passkeys, die OIDC-Weiterleitung, CalDAV- und CardDAV-Konten, die Apps, eingehende Webhooks (Git, Tickets, E-Mail-Eingang) und Freigabelinks funktionieren nach dem DNS-Wechsel einfach weiter. Mit einer neuen Domain muss all das neu eingerichtet werden (siehe [Andere Domain](#andere-domain)).
 4. **Die TTL des DNS-Eintrags senken**, mindestens so lange vorher, wie die bisherige TTL beträgt (oft 1 bis 24 Stunden), z. B. auf 300 Sekunden. Dann greift die Umstellung später in Minuten.
 5. **Den neuen Server einrichten** (Beispiel: [Hetzner Cloud](#beispiel-hetzner-cloud)) mit **derselben oder einer neueren** Flowplan-Version – eine ältere kann eine neuere Datenbank nicht öffnen – und mit denselben Umgebungsvariablen. Ein eigenes S3-Bucket für die neue Instanz ist am einfachsten; mit demselben Bucket siehe [Weg C](#weg-c-s3-und-litestream).
-6. **Eine Sicherung anlegen**: **Einstellungen → Instanz → Speicher & Sicherung → Gesamte Instanz → Herunterladen**. Sie schadet nie.
+6. **Eine Sicherung erstellen**: **Einstellungen → Instanz → Speicher & Sicherung → Gesamte Instanz → Herunterladen**. Sie schadet nie.
 7. **Die Nutzer vorwarnen**: **Einstellungen → Instanz → Wartung & Hinweise** zeigt allen ein Wartungsfenster an.
 
 :::
