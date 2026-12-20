@@ -4131,6 +4131,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/admin/instance-backup/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/instance-move/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/sftp-backup/handler.ts": "Administration only; tokens never administer",
+  "app/api/admin/backups/handler.ts": "Administration only; tokens never administer",
   "app/api/setup/restore/handler.ts": "Restore on a new instance before its first account, only with the setup link; never API tokens",
   "app/api/move/[...path]/handler.ts": "Instance move between two servers: only the one-time move token of the old instance (fpmove_…), never API tokens",
   "app/api/admin/directory/handler.ts": "Administration only; tokens never administer",

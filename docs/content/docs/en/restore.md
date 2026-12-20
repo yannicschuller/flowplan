@@ -8,6 +8,7 @@ Bringing an instance back from a backup, from the S3 bucket or to an earlier poi
 
 ## Ways to restore
 
+- **From a scheduled backup in the data folder, the bucket or on the SFTP server**: pick it in the list under **Settings → Instance → Storage & backup → Backup → Existing backups** and choose **Restore** – no download and upload needed. See [Restore from the list](#restore-from-the-list). {since=0.15.1}
 - **From an instance backup**: upload it under **Settings → Instance → Storage & backup → Move & restore → Restore from backup** {since=0.14.1} (at the very end). Flowplan checks it and applies it on the next restart; the previous state stays as `pre-restore-…` in the data directory.
 - **From a scheduled backup**, with the app stopped: [decrypt](/storage-encryption#emergency-decrypt-without-a-running-instance) an encrypted one first, then move the existing `flowplan.sqlite` with `-wal` and `-shm` aside and put the backup in place as `/app/data/flowplan.sqlite`. With S3, the files follow from the bucket.
 - **On a new host with S3**: start a new installation with **the same** `S3_*` variables and an empty volume. Litestream restores the database, the files follow in the background. Stop the old instance first; `secrets.key` and `web-push-keys.json` are not in the bucket (see [Moving an instance, way C](/move-instance#way-c-s3-and-litestream)).
@@ -21,6 +22,17 @@ litestream restore -config /etc/litestream.yml \
 ```
 
 Move the existing `flowplan.sqlite` with `-wal` and `-shm` aside first.
+
+## Restore from the list {since=0.15.1}
+
+**Settings → Instance → Storage & backup → Backup** starts with an **Overview**: where the scheduled backup goes (data folder, also when it is a mounted SMB or NFS share; S3 bucket and folder; SFTP server and folder), the schedule, the last run with time, size, duration and the concrete error if it failed, what is included (the database; files only through the S3 or SFTP mirror; encrypted or not) and how many are kept. Not in any backup: `FLOWPLAN_ENCRYPTION_KEY`, `secrets.key` and `web-push-keys.json` – keep them separately.
+
+Below it, **Existing backups** lists the latest 30 scheduled backups of each target with date, size, kind (SQLite or `pg_dump`) and whether they are encrypted.
+
+- **Verify** fetches the backup (from the bucket or SFTP server into `tmp/` of the data folder), decrypts it with the configured key and runs the checks of a restore: on SQLite copies an integrity check, whether it is a Flowplan database and not from a newer version; on `pg_dump` archives the archive check. Nothing is changed; the temporary copy is removed afterwards. The check runs in the background; the page shows its progress and the result.
+- **Restore** asks you to type the instance's name (or `WIEDERHERSTELLEN` / `RESTORE` when it has none). Then the backup is fetched, checked and staged like an uploaded one: everything changed in the database since that backup is lost, the files in the data folder stay. It is applied on the **next restart**; the current database stays as `pre-restore-…`. Until then **Cancel restore** takes it back. In a container (Docker, Podman, Kubernetes) with a single process, **Restart now** ends the server so that its restart policy starts it again.
+
+An encrypted backup needs the key it was made with as `FLOWPLAN_ENCRYPTION_KEY` or `FLOWPLAN_ENCRYPTION_KEY_PREVIOUS`. A `pg_dump` archive restores only into PostgreSQL. Only administrators can verify and restore, each step is in the activity log.
 
 ## Repair the Litestream state {since=0.10.0}
 

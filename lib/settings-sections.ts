@@ -883,6 +883,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Belegung, S3, Litestream, geplante Sicherung und die Sicherung der gesamten Instanz.", en: "Usage, S3, Litestream, scheduled backup and the backup of the whole instance." },
     keywords: { de: "speicher s3 bucket litestream sicherung backup stündlich aufbewahren wiederherstellen restore herunterladen sftp", en: "storage s3 bucket litestream backup hourly keep restore download sftp" },
     entries: [
+      { title: { de: "Überblick der Sicherung", en: "Backup overview" }, keywords: { de: "ziel zeitplan letzte sicherung enthalten aufbewahrung schlüssel", en: "target schedule last backup included retention keys" }, anchor: "backup-overview" },
+      { title: { de: "Vorhandene Sicherungen", en: "Existing backups" }, keywords: { de: "liste prüfen wiederherstellen lokal datenordner sftp s3", en: "list verify restore local data folder sftp s3" }, anchor: "backup-list" },
       { title: { de: "Geplante Sicherung", en: "Scheduled backup" }, keywords: { de: "täglich stündlich jetzt sichern", en: "daily hourly back up now" }, anchor: "backup" },
       { title: { de: "SFTP-Ziel", en: "SFTP target" }, keywords: { de: "sftp ssh server hostschlüssel nas smb nfs", en: "sftp ssh server host key nas smb nfs" }, anchor: "sftp-backup" },
       { title: { de: "Sicherung der gesamten Instanz", en: "Backup of the whole instance" }, anchor: "instance-backup" },

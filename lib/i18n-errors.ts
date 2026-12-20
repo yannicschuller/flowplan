@@ -6,6 +6,19 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // The kept scheduled backups: check and restore (#1390, lib/backup-catalog.ts).
+  "Ungültiger Name einer Sicherung.": "Invalid backup name.",
+  "Diese Sicherung gibt es am Ziel nicht (mehr).": "This backup is not (or no longer) on the target.",
+  "Zu wenig Speicherplatz im Datenordner für die Kopie der Sicherung.": "Not enough space in the data folder for the copy of the backup.",
+  "Die Sicherung ist verschlüsselt, aber ihr Schlüssel ist hier nicht eingerichtet. Den Schlüssel, mit dem sie erstellt wurde, als FLOWPLAN_ENCRYPTION_KEY (oder FLOWPLAN_ENCRYPTION_KEY_PREVIOUS) setzen.":
+    "The backup is encrypted, but its key is not set up here. Set the key it was made with as FLOWPLAN_ENCRYPTION_KEY (or FLOWPLAN_ENCRYPTION_KEY_PREVIOUS).",
+  "Das ist keine Flowplan-Sicherung (weder SQLite-Datenbank noch PostgreSQL-Dump).": "This is not a Flowplan backup (neither a SQLite database nor a PostgreSQL dump).",
+  "Die Sicherung ließ sich nicht prüfen.": "The backup could not be checked.",
+  "Es wird schon eine Sicherung geprüft oder wiederhergestellt.": "A backup is already being checked or restored.",
+  "Zur Bestätigung den Namen der Instanz oder WIEDERHERSTELLEN eingeben.": "Type the instance's name or RESTORE to confirm.",
+  "Es ist schon eine Wiederherstellung vorgemerkt. Erst neu starten oder sie abbrechen.": "A restore is already staged. Restart first or cancel it.",
+  "Es ist keine Wiederherstellung vorgemerkt.": "No restore is staged.",
+  "Der Server kann sich hier nicht selbst neu starten. Bitte den Container oder Dienst neu starten.": "The server cannot restart itself here. Please restart the container or service.",
   // The mail client (docs/specs/mail.md, lib/mail-client-config.ts, lib/mail-vault-server.ts).
   "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
@@ -2518,6 +2531,11 @@ const patterns: [RegExp, string][] = [
   [/^Unbekannter Name „(.+)“\.$/, "Unknown name “$1”."],
   // Scheduled backups and the restore while setting up (lib/scheduled-backup.ts, lib/setup-restore.ts).
   [/^Liste der Sicherungen: HTTP (\d+)$/, "List of backups: HTTP $1"],
+  [/^Liste der Sicherungen im Bucket: HTTP (\d+)$/, "List of backups in the bucket: HTTP $1"],
+  [/^Herunterladen aus dem Bucket: HTTP (\d+)$/, "Download from the bucket: HTTP $1"],
+  [/^Herunterladen aus dem Bucket abgebrochen: (.+)$/s, "Download from the bucket interrupted: $1"],
+  [/^Herunterladen vom SFTP-Server abgebrochen: (.+)$/s, "Download from the SFTP server interrupted: $1"],
+  [/^Der S3-Speicher ist nicht erreichbar: (.+)$/s, "The S3 storage is not reachable: $1"],
   [/^Zu wenig Speicherplatz für die Kopie: (.+) frei, nötig sind etwa (.+)\.$/, "Not enough disk space for the copy: $1 free, about $2 needed."],
   [/^Herunterladen: HTTP (\d+)$/, "Download: HTTP $1"],
   // Scopes (#136).

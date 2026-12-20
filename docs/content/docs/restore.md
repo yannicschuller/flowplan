@@ -8,6 +8,7 @@ Eine Instanz aus einer Sicherung, aus dem S3-Bucket oder zu einem früheren Zeit
 
 ## Wege zur Wiederherstellung
 
+- **Aus einer geplanten Sicherung im Datenordner, im Bucket oder auf dem SFTP-Server**: in der Liste unter **Einstellungen → Instanz → Speicher & Sicherung → Sicherung → Vorhandene Sicherungen** auswählen und **Wiederherstellen** wählen – ohne Herunter- und Hochladen. Siehe [Aus der Liste wiederherstellen](#aus-der-liste-wiederherstellen). {since=0.15.1}
 - **Aus einer Instanzsicherung**: unter **Einstellungen → Instanz → Speicher & Sicherung → Umzug & Wiederherstellen → Aus Sicherung wiederherstellen** {since=0.14.1} (ganz unten) hochladen. Flowplan prüft sie und übernimmt sie beim nächsten Neustart; der vorherige Stand bleibt unter `pre-restore-…` im Datenverzeichnis.
 - **Aus einer geplanten Sicherung** bei gestoppter App: eine verschlüsselte erst [entschlüsseln](/storage-encryption#notfall-ohne-laufende-instanz-entschluesseln), dann die bestehende `flowplan.sqlite` samt `-wal` und `-shm` beiseitelegen und die Sicherung als `/app/data/flowplan.sqlite` einsetzen. Mit S3 kommen die Dateien aus dem Bucket nach.
 - **Auf einem neuen Host mit S3**: neue Installation mit **denselben** `S3_*`-Variablen und leerem Volume starten. Litestream stellt die Datenbank her, die Dateien folgen im Hintergrund. Die alte Instanz vorher stoppen; `secrets.key` und `web-push-keys.json` liegen nicht im Bucket (siehe [Instanz umziehen, Weg C](/move-instance#weg-c-s3-und-litestream)).
@@ -21,6 +22,17 @@ litestream restore -config /etc/litestream.yml \
 ```
 
 Vorher die bestehende `flowplan.sqlite` samt `-wal` und `-shm` beiseitelegen.
+
+## Aus der Liste wiederherstellen {since=0.15.1}
+
+**Einstellungen → Instanz → Speicher & Sicherung → Sicherung** beginnt mit einem **Überblick**: wohin die geplante Sicherung geht (Datenordner, auch als eingehängte SMB- oder NFS-Freigabe; S3-Bucket und Ordner; SFTP-Server und Ordner), der Zeitplan, der letzte Lauf mit Zeit, Größe, Dauer und dem genauen Fehler, falls er fehlschlug, was enthalten ist (die Datenbank; Dateien nur über den Spiegel in S3 oder per SFTP; verschlüsselt oder nicht) und wie viele aufbewahrt werden. In keiner Sicherung: `FLOWPLAN_ENCRYPTION_KEY`, `secrets.key` und `web-push-keys.json` – getrennt aufbewahren.
+
+Darunter zeigt **Vorhandene Sicherungen** je Ziel die neuesten 30 geplanten Sicherungen mit Datum, Größe, Art (SQLite oder `pg_dump`) und ob sie verschlüsselt sind.
+
+- **Prüfen** holt die Sicherung (aus dem Bucket oder vom SFTP-Server nach `tmp/` im Datenordner), entschlüsselt sie mit dem eingerichteten Schlüssel und führt die Prüfungen einer Wiederherstellung aus: bei SQLite-Kopien eine Integritätsprüfung, ob es eine Flowplan-Datenbank ist und nicht aus einer neueren Version stammt; bei `pg_dump`-Archiven die Prüfung des Archivs. Nichts wird geändert; die temporäre Kopie wird danach gelöscht. Die Prüfung läuft im Hintergrund; die Seite zeigt Fortschritt und Ergebnis.
+- **Wiederherstellen** verlangt zur Bestätigung den Namen der Instanz (oder `WIEDERHERSTELLEN`, wenn sie keinen hat). Dann wird die Sicherung geholt, geprüft und wie eine hochgeladene vorgemerkt: Alles, was seit dieser Sicherung in der Datenbank geändert wurde, geht verloren, die Dateien im Datenordner bleiben. Übernommen wird sie beim **nächsten Neustart**; die jetzige Datenbank bleibt als `pre-restore-…`. Bis dahin nimmt **Wiederherstellung abbrechen** sie zurück. In einem Container (Docker, Podman, Kubernetes) mit einem Prozess beendet **Jetzt neu starten** den Server, damit seine Neustart-Richtlinie ihn wieder startet.
+
+Eine verschlüsselte Sicherung braucht den Schlüssel, mit dem sie erstellt wurde, als `FLOWPLAN_ENCRYPTION_KEY` oder `FLOWPLAN_ENCRYPTION_KEY_PREVIOUS`. Ein `pg_dump`-Archiv lässt sich nur in PostgreSQL wiederherstellen. Prüfen und Wiederherstellen dürfen nur Administratoren, jeder Schritt steht im Aktivitätsprotokoll.
 
 ## Litestream-Zustand reparieren {since=0.10.0}
 
