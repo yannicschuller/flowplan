@@ -87,7 +87,6 @@
     "components/whiteboard/timeline-item.tsx",
     "components/workflow/chips.tsx",
     "components/workflow/config-form.tsx",
-    "components/workflow/start.tsx",
     "components/workspace-lifecycle.tsx"
   ]
 }

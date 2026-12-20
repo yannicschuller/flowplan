@@ -42,6 +42,8 @@ test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, sett
 
   // The page filter keeps its text while another tab shows (kept mounted).
   const filter = pagesPanel.getByRole("searchbox", { name: "Seiten filtern" });
+  await expect(filter).toHaveCount(0);
+  await sidebar.getByRole("button", { name: "Seiten filtern" }).click();
   await filter.fill("zzz");
 
   // Click: Chat, with the conversations.

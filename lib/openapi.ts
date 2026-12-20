@@ -883,8 +883,8 @@ export const commandActions: ActionDoc[] = [
   },
   {
     action: "profile.whiteboardCanvas",
-    summary: "Show the whiteboard canvas dark in dark mode or always light",
-    description: "For the caller, on all devices: \"theme\" (the default) shows whiteboards on a dark canvas while the dark colour scheme is used – very dark strokes and text shown light, light fills toned down; \"light\" keeps the canvas light. Display only: the boards' colours are stored unchanged, others see their own choice and exports stay light.",
+    summary: "Show the whiteboard canvas dark in dark mode, always light or always dark",
+    description: "For the caller, on all devices: \"theme\" (the default) shows whiteboards on a dark canvas while the dark colour scheme is used – very dark strokes and text shown light, light fills toned down; \"light\" keeps the canvas light, \"dark\" keeps it dark in the light colour scheme too. Display only: the boards' colours are stored unchanged, others see their own choice and exports stay light.",
     input: z.object({ action: z.literal("profile.whiteboardCanvas"), whiteboardCanvas: whiteboardCanvasSchema }),
     result: z.object({ whiteboardCanvas: whiteboardCanvasSchema }),
   },

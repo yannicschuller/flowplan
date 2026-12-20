@@ -38,7 +38,8 @@ type Props = {
   timeZone: string;
   onBlank: () => void;
   onApply: (graph: WorkflowGraph) => void;
-  onAi: () => void;
+  // Without: no "Mit KI entwerfen" (the AI not usable or switched off, #1374).
+  onAi?: () => void;
   onError: (e: unknown) => void;
 };
 
@@ -67,9 +68,11 @@ export function StartScreen(props: Props) {
           <button type="button" className="button" onClick={props.onBlank}>
             <Plus aria-hidden /> {t("Leer beginnen", "Start blank")}
           </button>
-          <button type="button" className="button" onClick={props.onAi}>
-            <Sparkle aria-hidden /> {t("Mit KI entwerfen", "Draft with AI")}
-          </button>
+          {props.onAi && (
+            <button type="button" className="button" onClick={props.onAi}>
+              <Sparkle aria-hidden /> {t("Mit KI entwerfen", "Draft with AI")}
+            </button>
+          )}
           <button type="button" className="button" onClick={() => file.current?.click()}>
             <FileArrowUp aria-hidden /> {t("Aus Datei importieren", "Import from a file")}
           </button>

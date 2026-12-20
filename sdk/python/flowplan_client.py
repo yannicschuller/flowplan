@@ -1662,14 +1662,14 @@ CommandProfileStrikeDoneTasksResult = TypedDict("CommandProfileStrikeDoneTasksRe
     "strikeDoneTasks": Required[bool],
 }, total=False)
 
-# Show the whiteboard canvas dark in dark mode or always light. For the caller, on all devices: "theme" (the default) shows whiteboards on a dark canvas while the dark colour scheme is used – very dark strokes and text shown light, light fills toned down; "light" keeps the canvas light. Display only: the boards' colours are stored unchanged, others see their own choice and exports stay light.
+# Show the whiteboard canvas dark in dark mode, always light or always dark. For the caller, on all devices: "theme" (the default) shows whiteboards on a dark canvas while the dark colour scheme is used – very dark strokes and text shown light, light fills toned down; "light" keeps the canvas light, "dark" keeps it dark in the light colour scheme too. Display only: the boards' colours are stored unchanged, others see their own choice and exports stay light.
 CommandProfileWhiteboardCanvas = TypedDict("CommandProfileWhiteboardCanvas", {
     "action": Required[Literal["profile.whiteboardCanvas"]],
-    "whiteboardCanvas": Required[Literal["theme", "light"]],
+    "whiteboardCanvas": Required[Literal["theme", "light", "dark"]],
 }, total=False)
 
 CommandProfileWhiteboardCanvasResult = TypedDict("CommandProfileWhiteboardCanvasResult", {
-    "whiteboardCanvas": Required[Literal["theme", "light"]],
+    "whiteboardCanvas": Required[Literal["theme", "light", "dark"]],
 }, total=False)
 
 # Choose how clicks open pages: full, centred or beside. For the caller, on all devices: how a click in an overview (a sub-space's wiki, cards or list), a database view or the search results opens a page or record in the web app – "full" (the default: the page itself; records as their view says), "center" (a large window over the current page, with buttons to open it full or beside) or "side" (pages in the split view's other frame, records in the side panel). The page tree in the sidebar always opens pages full. Delivered with the bootstrap as `pageOpen`.

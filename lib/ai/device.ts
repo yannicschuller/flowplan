@@ -21,6 +21,7 @@
 //
 // Browser only, no server imports.
 import { aiPageReadable, aiUsable } from "./client";
+import { moduleShown } from "../feature-modules-client";
 import { DEVICE_LIMITS, devicePartPrompt, deviceSummaryLanguage, deviceSummaryMarkdown, deviceSummaryPrompt, type DevicePrompt } from "./device-prompts";
 import type { AiFeature, AiStatus } from "./features";
 import { chunkText, type AiLocale } from "./prompts";
@@ -193,7 +194,8 @@ export type AiRouteInput = {
 export function aiRoute({ status, feature, pageId, encrypted, device, locale }: AiRouteInput): AiRoute {
   const serverFeature = !encrypted && aiUsable(status, feature);
   const serverPage = serverFeature && (!pageId || aiPageReadable(status, pageId));
-  const allowed = status?.device;
+  // Switched off in Funktionen (#1374): not on the device either.
+  const allowed = moduleShown("ai") ? status?.device : undefined;
   const deviceFeature = !!allowed?.features[feature] && !!device?.available && deviceSpeaks(device, locale);
   const devicePage = deviceFeature && (!pageId || !allowed!.excludedPages.includes(pageId));
   if (!serverFeature && !deviceFeature) return { availability: "hidden", primary: null, fallback: null };

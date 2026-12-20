@@ -28,6 +28,7 @@ test("chrome, fields, page rows and the editor show the right cursor", async ({ 
   const sidebar = page.locator(".sidebar");
   expect(await cursor(sidebar)).toBe("default");
   expect(await cursor(page.locator(".topbar").first())).toBe("default");
+  await sidebar.getByRole("button", { name: "Seiten filtern" }).click();
   expect(await cursor(sidebar.locator(".tree-filter input"))).toBe("text");
   expect(await cursor(sidebar.locator(".page-nav").first())).toBe("pointer");
   expect(await cursor(sidebar.locator(".page-nav-title").first())).toBe("pointer");

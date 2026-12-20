@@ -39,6 +39,7 @@ import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-p
 import { rememberMoveTarget, type MoveTarget } from "@/lib/move-targets";
 import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier } from "@/lib/inbox-sort-match";
 import type { UndoState } from "@/lib/undo";
+import { moduleShown } from "@/lib/feature-modules-client";
 import type { Command } from "@/lib/optimistic-commands";
 
 type SortFile = { id: string; name: string; kind: "audio" | "image" | "file" };
@@ -96,7 +97,8 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     async (keep?: string) => {
       try {
         const next = await api<Queue>(`/api/capture/sort?page=${pageId}`);
-        setQueue(next);
+        // The AI switched off in Funktionen (#1374): no AI suggestion.
+        setQueue(moduleShown("ai") ? next : { ...next, ai: false });
         setItems(next.items);
         // Stays on the same item when it is still there (after saving rules).
         setIndex(Math.max(0, keep ? next.items.findIndex((i) => i.rowId === keep) : 0));
