@@ -25,10 +25,10 @@ import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { useCallback, useRef, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { usePageIconPref } from "@/modules/documents/page-icon-pref-client";
-import { api, ApiError, isTransient, PageSkeleton, reportError } from "@/modules/ui/ui/ui";
+import { api, ApiError, isTransient, reportError } from "@/modules/ui/ui/ui";
 import type { DatabaseData } from "@/modules/database-model/database-data";
-import { ViewSkeleton } from "@/modules/ui/ui/skeleton";
+import { PageBodyLoading, PageLoadingContent, pageLoadingLayoutClass } from "./page-skeleton";
+import { pageSkeletonVariant } from "@/modules/app-shell/page-skeleton";
 import { useOpenMode } from "@/modules/document-model/page-mode-client";
 import { featureModules } from "@/modules/feature-modules/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/modules/instance/feature-modules";
@@ -50,12 +50,12 @@ import type { AiStatus } from "@/modules/shared/features";
 import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirection, type SplitLimits } from "@/modules/app-shell/split-layout";
 import type { z } from "zod";
 
-const DocumentEditor = dynamic(() => loadView(() => import("@/modules/screens/ui/editor")), { ssr: false, loading: () => <PageSkeleton compact /> });
-const DatabaseView = dynamic(() => loadView(() => import("@/modules/screens/ui/database-view")), { ssr: false, loading: () => <ViewSkeleton /> });
+const DocumentEditor = dynamic(() => loadView(() => import("@/modules/screens/ui/editor")), { ssr: false, loading: () => <PageBodyLoading variant="document" /> });
+const DatabaseView = dynamic(() => loadView(() => import("@/modules/screens/ui/database-view")), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
 const DashboardView = dynamic(() => loadView(() => import("@/modules/home/ui/dashboard-view")), { ssr: false });
-const NotebookView = dynamic(() => loadView(() => import("@/modules/notebooks/ui/notebook-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const NotebookView = dynamic(() => loadView(() => import("@/modules/notebooks/ui/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("@/modules/documents/ui/cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
-const Whiteboard = dynamic(() => loadView(() => import("@/modules/whiteboards/ui/whiteboard")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const Whiteboard = dynamic(() => loadView(() => import("@/modules/whiteboards/ui/whiteboard")), { ssr: false, loading: () => <PageBodyLoading variant="whiteboard" /> });
 const ProtectedLockScreen = dynamic(() => import("@/modules/page-locks/ui/protected-lock"), { ssr: false });
 const JournalLockScreen = dynamic(() => import("@/modules/journal/ui/journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
 
@@ -339,7 +339,6 @@ export function SplitPane({
       return null;
     }
   };
-  const iconPlace = usePageIconPref();
   const page = data?.page || pages.find((p) => p.id === pageId);
   // Read-only while its kind is switched off for the instance (#386).
   const kindOff = !!data && featureModules().off.some((m) => m === (data.page.journal_date ? "journal" : PAGE_KIND_MODULE[data.page.kind]));
@@ -412,8 +411,9 @@ export function SplitPane({
     </>
   );
   let body: React.ReactNode;
-  if (failed) body = <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
-  else if (!data) body = <PageSkeleton knownTitle={page?.title} inlineIcon={iconPlace === "inline"} cover={!!page?.cover} kind={page?.kind === "database" ? "database" : "document"} />;
+  if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
+  // While it loads: the page's layout in its kind's shape (#1354).
+  else if (!data) body = null;
   // Locked (#950, a journal PIN): the lock screen, whatever the kind – a
   // locked database comes without its rows.
   else if (data.locked?.protected) body = <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />;
@@ -433,6 +433,7 @@ export function SplitPane({
           members={members}
           pages={pages}
           editable={editable}
+          personalTarget={{ pageId: data.page.id }}
           ai={ai}
           mutate={mutate}
           onError={reportPaneError}
@@ -527,9 +528,15 @@ export function SplitPane({
       {tabBar}
       <div className={center ? "center-pane-scroll" : "split-pane-scroll"} {...(center ? {} : { id: panelId, role: "tabpanel" })}>
         {/* The same layout and classes as the main frame's page (#652). */}
-        <div className={`page-layout${boardFull ? " board-full" : ""}`}>
-          {!data ? (
-            <article className={page ? pageContentClass(page, { fullWidth: showsFullWidth(page.full_width, allPagesWide), smallText: smallTextPages.has(page.id), blockRoom: page.kind === "document" && !page.locked }) : "page-content"}>
+        <div className={!data && !failed ? pageLoadingLayoutClass(pageSkeletonVariant(page?.kind)) : `page-layout${boardFull ? " board-full" : ""}`}>
+          {!data && !failed ? (
+            <PageLoadingContent
+              page={page}
+              fullWidth={showsFullWidth(page?.full_width, allPagesWide)}
+              editable={!page || openMode({ id: page.id, spaceId: page.space_id, offline: page.offline }) !== "read"}
+            />
+          ) : !data ? (
+            <article className="page-content">
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
             </article>
           ) : (

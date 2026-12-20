@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Kommentare über dem Text: nur die der Seite, Textkommentare am Rand. Du schreibst in einer Zeile (Enter sendet), auch bei Antworten am Rand nach „Antworten“; ohne Kommentare steht „Kommentar hinzufügen“ neben „Cover hinzufügen“. Die Sprechblase zeigt alle Threads mit Filtern.",
+  "en": "Comments above the text: only the page's own, text comments in the margin. You write in one line (Enter sends), also replies in the margin after “Reply”; without comments, “Add a comment” sits beside “Add cover”. The speech bubble shows all threads with filters.",
+  "issues": [1332]
+}

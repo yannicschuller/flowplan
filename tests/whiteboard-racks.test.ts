@@ -45,11 +45,13 @@ import { netboxCableType, netboxKind, netboxPortType, netboxToRacks } from "../m
 import { deviceSvg, rackContext, rackSvg } from "../modules/whiteboards/whiteboard-rack-svg";
 import { whiteboardSvg } from "../modules/whiteboards/whiteboard-svg";
 import { placeDrafts } from "../modules/whiteboards/whiteboard-import";
+import { englishText } from "../modules/i18n/i18n";
 import { cleanTemplateItems } from "../modules/whiteboards/whiteboard-user-templates";
 import { templateDrafts } from "../modules/whiteboards/whiteboard-template-save";
 
 const t = (de: string) => de;
-const en = (_de: string, en: string) => en;
+// Like the real translator: English drops the context after "||".
+const en = (_de: string, en: string) => englishText(en);
 const template = (key: string) => templateDevice(deviceTemplates.find((d) => d.key === key)!);
 let n = 0;
 const rack = (id: string, u = 42, extra: Partial<WhiteboardItem> = {}): WhiteboardItem =>

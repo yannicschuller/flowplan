@@ -13,6 +13,7 @@ import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThr
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
+import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { meetingListed, meetingLive } from "@/modules/scheduling/sidebar-month";
@@ -230,6 +231,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           )}
           data-split={split ? "true" : "false"}
         >
+          {items === null && !selected && <ListSkeleton rows={4} />}
           {any && (
             <nav className={cn("meetings-list flex min-w-0 flex-col gap-5", split && "meetings-narrow:hidden")} aria-label={t("Meetings", "Meetings")}>
               {polls.length > 0 && (
@@ -441,7 +443,7 @@ function MeetingDetailView({
             )}
             {m.pageId && (
               <button type="button" className="button at-sheet:flex-[1_1_0rem] at-sheet:justify-center" onClick={() => { minutes().catch(reportError); }}>
-                <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes")}
+                <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes||meeting")}
               </button>
             )}
           </div>

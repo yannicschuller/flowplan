@@ -22,6 +22,7 @@ import { MODEL_FORMAT_LABELS, isDrawingFormat, modelFormatOf } from "@/modules/f
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ClipPlayer } from "@/modules/files/ui/clip-player";
 import { ConsentEmbedView } from "@/modules/editor-kit/ui/consent-embed";
+import { nextcloudEmbedView, type NextcloudContext } from "@/modules/nextcloud/ui/nextcloud-embed-lazy";
 import { embedProvider } from "@/modules/document-model/embed-providers";
 import { useLiveFileName } from "@/modules/files/ui/file-live-names";
 
@@ -126,7 +127,7 @@ function ClipBlock({ node, selected }: NodeViewProps) {
   );
 }
 
-export function withPdfView<Options, Storage>(media: TiptapNode<Options, Storage>) {
+export function withPdfView<Options, Storage>(media: TiptapNode<Options, Storage>, nextcloud: NextcloudContext = {}) {
   return media.extend({
     addNodeView() {
       const pdf = ReactNodeViewRenderer(PdfCard);
@@ -136,6 +137,7 @@ export function withPdfView<Options, Storage>(media: TiptapNode<Options, Storage
       const office = ReactNodeViewRenderer(OfficeCard);
       const clip = ReactNodeViewRenderer(ClipBlock);
       const consent = ReactNodeViewRenderer(ConsentEmbedView);
+      const cloud = ReactNodeViewRenderer(nextcloudEmbedView(nextcloud));
       return (props) => {
         if (props.node.attrs.kind === "pdf") return pdf(props);
         if (props.node.attrs.kind === "model") return model(props);
@@ -144,6 +146,8 @@ export function withPdfView<Options, Storage>(media: TiptapNode<Options, Storage
         if (props.node.attrs.kind === "office") return office(props);
         // Click-to-load embeds (#1095, modules/editor-kit/ui/consent-embed.tsx).
         if (props.node.attrs.kind === "embed" && embedProvider(String(props.node.attrs.src || ""))?.consent) return consent(props);
+        // Nextcloud embeds (#1274, modules/nextcloud/ui/nextcloud-embed.tsx).
+        if (props.node.attrs.kind === "nextcloud") return cloud(props);
         if (props.node.attrs.kind === "clip" && /^\/api\/files\/[a-f0-9-]+$/.test(String(props.node.attrs.src))) return clip(props);
         // Everything else exactly as the schema renders it.
         const spec = props.node.type.spec.toDOM!(props.node);

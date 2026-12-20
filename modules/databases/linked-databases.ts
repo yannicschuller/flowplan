@@ -21,6 +21,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import type { Identity, Filter, View } from "@/modules/shared/types";
 import { documentChanged } from "@/modules/document-model/document-live";
+import { personalFilters } from "./personal-filters-server";
 import type { ThisRecord } from "@/modules/database-model/this-record";
 // The host is a page document or, with `rowId`, a record document.
 async function hostDocument(
@@ -112,6 +113,9 @@ export async function linkedDatabaseData(
       sourceVersion: source.database.version,
       hostRole: await pageRole(user, context.host),
       hostLocked: !!context.host.locked,
+      // This person's own filters on the embed's views (#1347), kept with
+      // the host – not those of the source's own views.
+      personalFilters: await personalFilters(user, context.host.id, context.attrs.views.map((v) => v.id)),
       // "Relation = this record" (#649, modules/database-model/this-record.ts): the record
       // whose content holds the view, read above with the reader's rights.
       ...(!!context.rowId &&
@@ -126,6 +130,16 @@ export async function linkedDatabaseData(
         ),
       },
     };
+  } finally {
+    context.doc.destroy();
+  }
+}
+// The views of a linked database and the fields of its source, read with the
+// reader's rights (personal filters, #1347: modules/databases/personal-filters-server.ts).
+export async function linkedViewsFor(user: Identity, hostId: string, blockId: string, rowId?: string) {
+  const context = await open(user, hostId, blockId, false, rowId);
+  try {
+    return { host: context.host, views: context.attrs.views, fields: (await database(context.source.id)).fields };
   } finally {
     context.doc.destroy();
   }

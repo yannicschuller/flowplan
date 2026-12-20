@@ -26,7 +26,7 @@ type SettingChange = Exclude<SettingsChange, { section: "limits" }>;
 // A value of the file in plain words.
 function valueText(t: T, v: SettingChange["before"]): string {
   if (v === null || v === undefined) return t("nicht festgelegt", "not set");
-  if (v === true || v === false) return v ? t("an", "on") : t("aus", "off");
+  if (v === true || v === false) return v ? t("an", "on||switch") : t("aus", "off");
   if (Number.isFinite(v) || Number.isNaN(v) || v === Infinity || v === -Infinity) return Number(v).toLocaleString(LOCALE_TAG);
   const text = textValue.safeParse(v);
   if (text.success) return text.data === "" ? t("leer", "empty") : t(`„${text.data}“`, `“${text.data}”`);

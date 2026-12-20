@@ -50,6 +50,7 @@ import {
   ListNumbers,
   MagnifyingGlass,
   Rows,
+  Selection as SelectionIcon,
   Quotes,
   TextHFour,
   TextHOne,
@@ -66,11 +67,16 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { frameBatch, touchHold } from "@/modules/ui/ui/pointer-drag";
+import { autoScroll, bandOf, scrollParent } from "./block-autoscroll";
+import { handleReaches } from "@/modules/documents/block-handle-reach";
+import { BlockArrange } from "./block-arrange";
+import { ARRANGE_BLOCKS_EVENT, blockPreview, isBlankParagraph } from "@/modules/documents/block-arrange";
 import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/modules/ui/drag-feedback";
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/modules/documents/block-turn";
 import { blocksToTabs, tabsToBlocks } from "@/modules/document-model/tabs-commands";
@@ -385,6 +391,9 @@ export function DocumentBlockControls({
   const headRef = useRef<number | null>(null);
   const focusTarget = useRef<HTMLDivElement>(null);
   const [band, setBand] = useState<{ host: HTMLElement; box: Box } | null>(null);
+  // "Blöcke anordnen" (#1315): the rows of the page's blocks in a sheet.
+  const [arranging, setArranging] = useState(false);
+  const arrangingRef = useRef(false);
   // The callout whose own symbol is being chosen (block menu → Symbol).
   const [symbolFor, setSymbolFor] = useState<number | null>(null),
     [ownSymbol, setOwnSymbol] = useState("");
@@ -626,7 +635,7 @@ export function DocumentBlockControls({
   // Not on touch screens: the keyboard would cover the page.
   function focusEditor() {
     // Neither in the selection modes: the keys stay with the chosen blocks.
-    if (!editor || pickingRef.current || selectingRef.current) return;
+    if (!editor || pickingRef.current || selectingRef.current || arrangingRef.current) return;
     if (window.matchMedia("(pointer: coarse)").matches) return;
     editor.commands.focus();
   }
@@ -684,10 +693,40 @@ export function DocumentBlockControls({
         selected.current,
         direction,
       );
-      if (target !== undefined) perform("move", target);
+      if (target !== undefined && perform("move", target)) {
+        // The moved blocks stay in view (#1315), once laid out.
+        const moved = [...selected.current];
+        requestAnimationFrame(() => reveal(moved));
+      }
     } catch (e) {
       setError(e instanceof Error && e.constructor === Error && e.message ? serverMessage(e.message) : documentError(e));
     }
+  }
+  // Blocks moved with ↑/↓ stay in view (#1315): above the phone's menu
+  // sheet, the tab bar and the keyboard. Measured at their new place, not
+  // where their glide from the old one has got to.
+  function reveal(positions: number[]) {
+    if (!editor || editor.isDestroyed || !positions.length) return;
+    const first = editor.view.nodeDOM(Math.min(...positions));
+    if (!(first instanceof HTMLElement)) return;
+    const scroller = scrollParent(surface.current?.parentElement ?? null);
+    const band = bandOf(scroller);
+    const sheet = document.querySelector(".block-menu-sheet")?.getBoundingClientRect();
+    const bottom = sheet?.height ? Math.min(band.bottom, sheet.top) : band.bottom;
+    const rect = first.getBoundingClientRect();
+    const glide = new DOMMatrixReadOnly(getComputedStyle(first).transform).m42 || 0;
+    const top = rect.top - glide,
+      end = rect.bottom - glide;
+    const margin = 12;
+    const delta =
+      top < band.top + margin
+        ? top - band.top - margin
+        : end > bottom - margin
+          ? Math.min(end - bottom + margin, top - band.top - margin)
+          : 0;
+    if (!delta) return;
+    if (scroller) scroller.scrollTop += delta;
+    else window.scrollBy(0, delta);
   }
   // Where the receiving block of a drop is on the surface (#255).
   function containerBox(target: number): Box | null {
@@ -967,36 +1006,19 @@ export function DocumentBlockControls({
       document.documentElement.classList.remove("dragging-blocks-copy");
     };
   }, [pointerActive]);
+  // The page scrolls while a block is dragged near the top or bottom of
+  // what shows of it (#1315: the visual viewport without the tab bar and
+  // the keyboard, at a speed per millisecond; modules/documents/ui/block-autoscroll.ts).
   useSubscription(() => {
     if (!pointerActive || !editor) return () => {};
-    let frame = 0;
-    const scroll = () => {
-      const drag = dragging.current;
-      if (drag?.active && surface.current) {
-        let element: HTMLElement | null = surface.current.parentElement;
-        while (
-          element &&
-          !(
-            element.scrollHeight > element.clientHeight + 1 &&
-            /(auto|scroll)/.test(getComputedStyle(element).overflowY)
-          )
-        )
-          element = element.parentElement;
-        const rect = element?.getBoundingClientRect(),
-          top = rect?.top || 0,
-          bottom = rect?.bottom || innerHeight;
-        const delta =
-          drag.clientY < top + 55 ? -12 : drag.clientY > bottom - 55 ? 12 : 0;
-        if (delta) {
-          if (element) element.scrollTop += delta;
-          else window.scrollBy(0, delta);
-          locateAfterScroll(drag.clientX, drag.clientY);
-        }
-      }
-      frame = requestAnimationFrame(scroll);
-    };
-    frame = requestAnimationFrame(scroll);
-    return () => cancelAnimationFrame(frame);
+    return autoScroll({
+      pointer: () => (dragging.current?.active ? dragging.current.clientY : null),
+      scroller: () => scrollParent(surface.current?.parentElement ?? null),
+      scrolled: () => {
+        const drag = dragging.current;
+        if (drag) locateAfterScroll(drag.clientX, drag.clientY);
+      },
+    });
   }, [editor, pointerActive]);
   useLayoutSync(() => {
     const layer = surface.current?.querySelector(".block-handle-layer");
@@ -1229,6 +1251,35 @@ export function DocumentBlockControls({
     setMenu(null);
     select([]);
   }
+  function startArranging() {
+    if (!editor?.isEditable || editor.isDestroyed) return;
+    if (pickingRef.current) stopPicking();
+    if (selectingRef.current) endSelection(false);
+    setMenu(null);
+    // No keyboard: the rows are moved by touch.
+    if (editor.view.hasFocus()) (editor.view.dom as HTMLElement).blur();
+    arrangingRef.current = true;
+    setArranging(true);
+    setError("");
+  }
+  // One block of the arrangement to another place: one transaction, one
+  // undo step, like a drop (perform).
+  function arrangeMove(pos: number, target: number) {
+    remember([pos]);
+    const done = perform("move", target);
+    remember([]);
+    setTick((n) => n + 1);
+    return done;
+  }
+  // "Blöcke anordnen" from the page's menu (modules/app-shell/ui/workspace-app.tsx).
+  const openArrange = useEffectEvent(startArranging);
+  useSubscription(() => {
+    if (!editor) return () => {};
+    const dom = editor.view.dom;
+    const open = () => openArrange();
+    dom.addEventListener(ARRANGE_BLOCKS_EVENT, open);
+    return () => dom.removeEventListener(ARRANGE_BLOCKS_EVENT, open);
+  }, [editor]);
   useEventListener(picking ? globalThis.window : null, "keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented) stopPicking();
   });
@@ -2063,7 +2114,10 @@ export function DocumentBlockControls({
       ...BLOCK_COLOR_NAMES.map((name) => entry(`${name}-background`, true)),
     ];
   }
-  // "Move below …": the headings of the page (and its start and end).
+  // "Verschieben nach …" (#1315; before only below the headings, #238):
+  // the top and the end of the page and below every block on its top
+  // level – headings stand out with their level, the rest shows a line of
+  // its text. Every place one tap away, without dragging.
   function moveItems(): BlockMenuItem[] {
     if (!editor || !rangeValid) return [];
     const range = blockRange(editor.state.doc, selectionPositions);
@@ -2078,22 +2132,25 @@ export function DocumentBlockControls({
     };
     const items: SelectionItem[] = [];
     if (fits(0))
-      items.push({ icon: <ArrowLineUp />, label: t("An den Anfang", "To the top"), onSelect: (actions) => actions.perform("move", 0) });
-    for (const b of all) {
-      if (b.parentPos !== -1 || b.node.type.name !== "heading") continue;
-      if (b.pos >= range.from && b.end <= range.to) continue;
-      const level = Number(b.node.attrs.level) || 1;
-      if (fits(b.end))
-        items.push({
-          icon: level === 1 ? <TextHOne /> : level === 2 ? <TextHTwo /> : <TextHThree />,
-          label: b.node.textContent.trim().slice(0, 60) || t("Überschrift ohne Text", "Empty heading"),
-          indent: Math.min(level, 3) - 1,
-          onSelect: (actions) => actions.perform("move", b.end),
-        });
-    }
+      items.push({ icon: <ArrowLineUp />, label: t("An den Anfang", "To the top"), keywords: "top start anfang", onSelect: (actions) => actions.perform("move", 0) });
     const end = editor.state.doc.content.size;
+    for (const b of all) {
+      if (b.parentPos !== -1 || (b.pos >= range.from && b.end <= range.to)) continue;
+      // Below the last block is the end (its own entry).
+      if (b.end === end || isBlankParagraph(b.node) || !fits(b.end)) continue;
+      const heading = b.node.type.name === "heading";
+      const level = Number(b.node.attrs.level) || 1;
+      const text = blockPreview(b.node, 50) || blockTypeName(b.node, editor.state.doc);
+      items.push({
+        icon: heading ? (level === 1 ? <TextHOne /> : level === 2 ? <TextHTwo /> : <TextHThree />) : <ArrowBendDownRight />,
+        label: t(`Unter „${text}“`, `Below “${text}”`),
+        keywords: `${b.node.textContent.slice(0, 200)} below unter`,
+        indent: heading ? Math.min(level, 3) - 1 : undefined,
+        onSelect: (actions) => actions.perform("move", b.end),
+      });
+    }
     if (fits(end))
-      items.push({ icon: <ArrowLineDown />, label: t("Ans Ende", "To the end"), onSelect: (actions) => actions.perform("move", end) });
+      items.push({ icon: <ArrowLineDown />, label: t("Ans Ende", "To the end"), keywords: "end bottom ende", onSelect: (actions) => actions.perform("move", end) });
     return bindSelectionActions(items);
   }
   function menuViews() {
@@ -2316,8 +2373,8 @@ export function DocumentBlockControls({
       };
     }
     // A linked database's block options (#852): compact (no header and no
-    // toolbar for everyone reading the page) and full width; a compact one
-    // keeps its search here.
+    // toolbar for everyone reading the page), without a frame (#1347) and
+    // full width; a compact one keeps its search here.
     if (only?.node.type.name === "linkedDatabase" && editor.isEditable) {
       const options = linkedBlockOptions(only.node.attrs);
       items.push({
@@ -2328,6 +2385,17 @@ export function DocumentBlockControls({
         stay: true,
         run: () => setAttribute(only, { compact: !options.compact }),
       });
+      // Only the frame (#1347): header, tabs and toolbar stay. A compact
+      // block has no frame anyway.
+      if (!options.compact)
+        items.push({
+          icon: <SelectionIcon />,
+          label: t("Ohne Rahmen", "No border"),
+          keywords: "border frame borderless outline rahmen ohne rand",
+          checked: options.borderless,
+          stay: true,
+          run: () => setAttribute(only, { borderless: !options.borderless }),
+        });
       items.push({
         icon: <ArrowsOutLineHorizontal />,
         label: t("Volle Breite", "Full width"),
@@ -2417,15 +2485,16 @@ export function DocumentBlockControls({
     // Moving: on phones on this level (no shortcuts there, dragging needs
     // a hold); with a mouse in a flyout, next to their shortcuts (#238).
     const moves: SelectionItem[] = [
-      { icon: <ArrowUp />, label: t("Nach oben", "Move up"), keywords: "move up", disabled: !up, onSelect: (actions) => actions.shift(-1), shortcut: "Mod+Shift+ArrowUp" },
-      { icon: <ArrowDown />, label: t("Nach unten", "Move down"), keywords: "move down", disabled: !down, onSelect: (actions) => actions.shift(1), shortcut: "Mod+Shift+ArrowDown" },
-      { icon: <ArrowBendDownRight />, label: t("Verschieben unter …", "Move below …"), keywords: "move below", disabled: !rangeValid, view: "move" },
+      // On phones the sheet stays open for the next step (#1315).
+      { icon: <ArrowUp />, label: t("Nach oben", "Move up"), keywords: "move up", disabled: !up, onSelect: (actions) => actions.shift(-1), shortcut: "Mod+Shift+ArrowUp", stay: phone },
+      { icon: <ArrowDown />, label: t("Nach unten", "Move down"), keywords: "move down", disabled: !down, onSelect: (actions) => actions.shift(1), shortcut: "Mod+Shift+ArrowDown", stay: phone },
+      { icon: <ArrowBendDownRight />, label: t("Verschieben nach …", "Move to …"), keywords: "move to below unter nach", disabled: !rangeValid, view: "move" },
     ];
     const destinations = moveItems();
     views.move = {
-      title: t("Verschieben unter …", "Move below …"),
+      title: t("Verschieben nach …", "Move to …"),
       items: destinations,
-      note: destinations.length ? t("Überschriften der Seite", "Headings of the page") : t("Keine andere Stelle möglich.", "No other place available."),
+      note: destinations.length ? undefined : t("Keine andere Stelle möglich.", "No other place available."),
     };
     // Copy and cut (#263): as ⌘C and ⌘X on chosen blocks.
     more.push({
@@ -2475,7 +2544,16 @@ export function DocumentBlockControls({
       onSelect: (actions) => actions.perform("duplicate"),
       shortcut: "Mod+D",
     });
-    if (phone) items.push(...moves);
+    if (phone) {
+      items.push(...moves);
+      if (editor.isEditable)
+        items.push({
+          icon: <ArrowsDownUp />,
+          label: t("Blöcke anordnen", "Arrange blocks"),
+          keywords: "arrange reorder blocks anordnen sortieren reihenfolge",
+          run: () => setTimeout(() => startArranging(), 60),
+        });
+    }
     else {
       items.push({ icon: <ArrowsDownUp />, label: t("Verschieben", "Move"), keywords: "move", view: "moveTo" });
       views.moveTo = { title: t("Verschieben", "Move"), items: bindSelectionActions(moves) };
@@ -2665,6 +2743,13 @@ export function DocumentBlockControls({
     : visible.filter((block) => !isEmptyParagraph(block) || block.pos === caret || block.pos === hovered || selectionPositions.includes(block.pos));
   const visibleKeys = blockKeys(visible),
     handleKeys = blockKeys(handles);
+  // On touch screens every block has a handle (#1315): close ones (list
+  // items, a nested item below its parent) share the room between them
+  // instead of lying over each other (modules/documents/block-handle-reach.ts; read by
+  // app/globals.css only for coarse pointers).
+  const reaches = handleReaches(
+    handles.map((block) => ({ x: block.rtl ? block.right - block.indent + 1 : block.left + block.indent - 25, center: block.handleTop + 14 })),
+  );
   // The block under the mouse (#236): anywhere on its row, the page margin
   // left of it included. The innermost block at the pointer's height wins;
   // inside a callout or quote only right of its handle, so the box's own
@@ -2854,15 +2939,24 @@ export function DocumentBlockControls({
                 type="button"
                 data-block-pos={block.pos}
                 // Near the left edge on phones: dragging a block is not the
-                // swipe that opens the sidebar (modules/app-shell/ui/drawer-swipe.ts).
-                data-no-edge-swipe=""
-                className={`document-block-handle${block.rtl ? " rtl" : ""}${block.boxed ? " boxed" : ""}${selectionPositions.includes(block.pos) ? " selected" : ""}${block.pos === caret ? " active" : ""}${block.pos === hovered ? " hovered" : ""}`}
+                // swipe that opens the sidebar (modules/app-shell/ui/drawer-swipe.ts),
+                // nor the app's back swipe (#1315, modules/ui/ui/pointer-drag.ts
+                // liftFeedback) – once held: every block has a faint handle
+                // on touch screens, a quick swipe from one still opens it.
+                data-no-edge-swipe="held"
+                className={`document-block-handle${block.rtl ? " rtl" : ""}${block.boxed ? " boxed" : ""}${block.node.type.name === "taskItem" ? " task" : ""}${selectionPositions.includes(block.pos) ? " selected" : ""}${block.pos === caret ? " active" : ""}${block.pos === hovered ? " hovered" : ""}`}
                 // Placed at the edge of the text; the gap to it is the
                 // stylesheet's (wider with a mouse than on touch screens).
-                style={{
-                  left: block.rtl ? block.right - block.indent : block.left + block.indent,
-                  top: block.handleTop,
-                }}
+                style={
+                  {
+                    left: block.rtl ? block.right - block.indent : block.left + block.indent,
+                    top: block.handleTop,
+                    "--handle-box-up": `${reaches[index].boxUp}px`,
+                    "--handle-box-down": `${reaches[index].boxDown}px`,
+                    "--handle-area-up": `${reaches[index].areaUp}px`,
+                    "--handle-area-down": `${reaches[index].areaDown}px`,
+                  } as CSSProperties
+                }
                 aria-label={t(`Blockaktionen: ${block.label}`, `Block actions: ${block.label}`)}
                 aria-haspopup="menu"
                 aria-expanded={!!menu && selectionPositions.includes(block.pos)}
@@ -3015,6 +3109,17 @@ export function DocumentBlockControls({
           onClose={(reason) => closeMenu(reason)}
         />
       )}
+      {arranging && editor?.isEditable && (
+        <BlockArrange
+          editor={editor}
+          move={arrangeMove}
+          onClose={() => {
+            arrangingRef.current = false;
+            setArranging(false);
+            setError("");
+          }}
+        />
+      )}
       {symbolFor !== null && editor && (
         <Modal
           open
@@ -3098,7 +3203,7 @@ export function DocumentBlockControls({
               <button type="button" className="icon-button" disabled={!rangeValid || !copyAllowed} aria-label={t("Duplizieren", "Duplicate")} title={t("Duplizieren", "Duplicate")} onClick={() => perform("duplicate")}>
                 <Copy size={18} />
               </button>
-              <button type="button" className="icon-button" disabled={!rangeValid} aria-label={t("Verschieben unter …", "Move below …")} title={t("Verschieben unter …", "Move below …")} aria-haspopup="menu" onClick={(e) => openMenu(e.currentTarget, undefined, "move")}>
+              <button type="button" className="icon-button" disabled={!rangeValid} aria-label={t("Verschieben nach …", "Move to …")} title={t("Verschieben nach …", "Move to …")} aria-haspopup="menu" onClick={(e) => openMenu(e.currentTarget, undefined, "move")}>
                 <ArrowBendDownRight size={18} />
               </button>
               <button type="button" className="icon-button danger" disabled={!rangeValid} aria-label={t("Löschen", "Delete")} title={t("Löschen", "Delete")} onClick={() => perform("delete")}>

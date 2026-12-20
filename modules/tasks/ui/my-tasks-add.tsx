@@ -541,7 +541,7 @@ export function MyTasksAdd({
                 </span>
               )}
               {draftRepeat && (
-                <span className={`my-tasks-repeat-chip ${DRAFT_CHIP}`} title={t("Wiederholung", "Repeat")}>
+                <span className={`my-tasks-repeat-chip ${DRAFT_CHIP}`} title={t("Wiederholung", "Repeat||noun")}>
                   <PropertyChipIcon icon={REPEAT_ICON} />
                   {draftRepeat}
                 </span>

@@ -2,6 +2,106 @@
   "$comment": "Upstream declarations the fork re-implemented instead of moving. Read by port-list.mjs: an upstream change to one of them is reported as `rewritten` with its diff, to be ported by hand. `from` is the fork path of the upstream file (after move.mjs), `names` the top-level declarations (exported or not; \"(module scope)\" for top-level statements such as a loop), `to` the fork file or files that hold the fork's version, `note` what the fork did, in one sentence. Moved code (same text, other file) goes to redirects.json instead. Styles the fork re-implemented (a module converted to Tailwind) are CSS entries: `from` the fork path of the style sheet, and `names: [\"*\"]` (every rule), `selectors` (rules with one of these selectors) and/or `prefixes` (rules using a class with one of these prefixes, in any style sheet), `to` what holds the styles now; see css-rules.mjs.",
   "rewrites": [
     {
+      "from": "app/sidebar.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "K-Note keeps its compact Notion-style header, separate tabs, tree and customization menu instead of Quire (#1354)."
+    },
+    {
+      "from": "tests/css-scale.test.ts",
+      "names": [],
+      "to": [
+        "tests/css-scale.test.ts"
+      ],
+      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks."
+    },
+    {
+      "from": "tests/browser/ai-results.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-results.spec.ts"
+      ],
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+    },
+    {
+      "from": "tests/browser/ipad-touch-tools.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ipad-touch-tools.spec.ts"
+      ],
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+    },
+    {
+      "from": "tests/browser/nextcloud-embeds.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/nextcloud-embeds.spec.ts"
+      ],
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+    },
+    {
+      "from": "tests/browser/reading-mode-records.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/reading-mode-records.spec.ts"
+      ],
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+    },
+    {
+      "from": "tests/browser/table-style.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-style.spec.ts"
+      ],
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete."
+    },
+    {
+      "from": "tests/browser/sidebar-head.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-head.spec.ts"
+      ],
+      "note": "Exercise the K-Note toolbar, Search row, Shift-click page chooser, hover tools and tree depth via the fork’s CSS level and aria-level instead of Quire controls and guide lines."
+    },
+    {
+      "from": "scripts/gallery/uncovered.json",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/gallery/uncovered.json"
+      ],
+      "note": "Retain the fork’s document-model dialogs without a scene and drop entries now covered by upstream gallery scenes."
+    },
+    {
+      "from": "tests/table-style.test.ts",
+      "names": [],
+      "to": [
+        "tests/table-style.test.ts"
+      ],
+      "note": "Parse the generated View schema with Zod before checking its tableStyle enum because the generator exposes a generic JSON schema."
+    },
+    {
+      "from": "tests/ai-results.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-results.test.ts"
+      ],
+      "note": "Run the German meeting fixtures and their localized result assertions in German, since the fork defaults to Japanese."
+    },
+    {
+      "from": "tests/flowlets.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlets.test.ts"
+      ],
+      "note": "Read publicPluginIds from document-model/public-plugins, where the fork checks which block extensions can appear on public pages."
+    },
+    {
       "from": "tests/ai-markdown.test.ts",
       "names": [],
       "to": [
@@ -1444,7 +1544,7 @@
       "to": [
         "tests/mcp-structure.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers). Parse the duplicate_space fixtures and results with the same space and id schemas."
     },
     {
       "from": "tests/mcp-whiteboard.test.ts",
@@ -1460,7 +1560,7 @@
       "to": [
         "tests/mcp-write-tools.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Editor-kit untangle: import the tested symbol from its owning module. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP write tool responses, refusals, annotations, document facts, task references and query fields."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Editor-kit untangle: import the tested symbol from its owning module. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP write tool responses, refusals, annotations, document facts, task references and query fields. Check duplicate_page annotations through the typed MCP client list helper."
     },
     {
       "from": "tests/mcp.test.ts",
@@ -35575,6 +35675,19 @@
         "src/server/auth-pages.ts"
       ],
       "note": "Render the share-target page and its metadata with TanStack Start, preserving redirects, token handling and localized content."
+    },
+    {
+      "from": "app/ui-kit/page.tsx",
+      "names": [
+        "dynamic",
+        "UiKitPage",
+        "(module scope)"
+      ],
+      "to": [
+        "src/routes/ui-kit.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Render the UI kit gallery with TanStack Start and redirect signed-out visitors to the home page in the server loader."
     },
     {
       "from": "app/presenter/page.tsx",

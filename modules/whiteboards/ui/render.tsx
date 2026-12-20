@@ -38,6 +38,7 @@ import { RACK_DEFS, deviceSvg, rackContext, rackSvg } from "@/modules/whiteboard
 import { CaretDown, CaretRight } from "@phosphor-icons/react";
 import { strokeLook } from "@/modules/whiteboards/whiteboard-pen";
 import { foldView, isCollapsed } from "@/modules/whiteboards/whiteboard-collapse";
+import { applyMindLayout, isMindLine, isMindTopic } from "@/modules/whiteboards/whiteboard-mindmap";
 import { ownColorSet, withOwnColors } from "@/modules/whiteboards/whiteboard-own-colors";
 // Text that fits its element (#1017).
 import { hasTextFit, shownFontSize, textFitOf } from "@/modules/whiteboards/whiteboard-text-fit";
@@ -761,8 +762,10 @@ export function WhiteboardStatic({
   const dark = useDarkCanvas();
   // Racks and devices get their size and place from the rack layout, as on
   // the board and in the exports: never from the stored w/h (#477).
-  // Collapsed frames show their bar only, as on the board (#455).
-  items = foldView(applyRackLayout(items)).items;
+  // Collapsed frames show their bar only, as on the board (#455). Mind maps
+  // with their lines, folded branches hidden (unless already the board's view).
+  items = applyRackLayout(items);
+  items = foldView(!items.some(isMindTopic) || items.some(isMindLine) ? items : applyMindLayout(items)).items;
   const map = new Map(items.map((i) => [i.id, i]));
   const box = contentBounds(items, map);
   const pad = 40;

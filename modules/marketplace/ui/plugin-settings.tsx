@@ -52,8 +52,8 @@ export function PluginSettings({
   const databases = pages.filter((p) => p.kind === "database");
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const r = await api<{ plugins: Plugin[] }>(`/api/plugins?workspace=${workspaceId}`, undefined, {}, signal);
-      if (!signal?.aborted) setPlugins(r.plugins);
+      const r = await api<{ plugins: (Plugin & { kind?: string })[] }>(`/api/plugins?workspace=${workspaceId}`, undefined, {}, signal);
+      if (!signal?.aborted) setPlugins(r.plugins.filter((p) => p.kind !== "bundle"));
     } catch (e) {
       if (!signal?.aborted) onError(errorMessage(e) ?? "");
     }

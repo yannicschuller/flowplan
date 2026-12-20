@@ -352,7 +352,7 @@ export default function StudyOptimize({
                 />
                 <ChartTable
                   caption={t("Karten und Minuten pro Tag je Behaltensrate", "Cards and minutes per day by retention")}
-                  head={[t("Behaltensrate", "Retention"), t("Karten pro Tag", "Cards per day"), t("Minuten pro Tag", "Minutes per day")]}
+                  head={[t("Behaltensrate", "Retention||study"), t("Karten pro Tag", "Cards per day"), t("Minuten pro Tag", "Minutes per day")]}
                   rows={work.curve.map((p) => [`${Math.round(p.retention * 100)} %`, formatNumber(p.cardsPerDay, "", 1), formatNumber(p.minutesPerDay, "", 1)])}
                 />
               </div>

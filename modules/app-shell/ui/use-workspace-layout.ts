@@ -1,13 +1,20 @@
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { useEffectEvent, useRef, useState } from "react";
+import { navDrawerShown, showNavDrawer } from "../nav-drawer";
+import { useCallback, startTransition, useEffectEvent, useRef, useState } from "react";
 import { writeAskPinned, writeAskWidth } from "@/modules/ai/ask-panel";
 import { readOverlayWidth, writeOverlayWidth } from "@/modules/ui/edge-swipe";
 import { SIDEBAR_WIDTH_KEY, deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/modules/app-shell/layout-cookie";
 import { TABLET_UP_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
 
 export function useWorkspaceLayout(layout?: StoredLayout | null) {
-  const [mobile, setMobile] = useState(false);
+  const [mobile, renderMobile] = useState(false);
+  const setMobile = useCallback((next: boolean | ((open: boolean) => boolean)) => {
+    const open = typeof next === "function" ? next(navDrawerShown()) : next;
+    showNavDrawer(open);
+    if (typeof next === "function" || open) startTransition(() => renderMobile(open));
+    else renderMobile(false);
+  }, []);
   // The sidebar hidden on wide screens. It starts as the person left it on
   // this device (#331; the cookie below, so the server's first paint already
   // has it hidden), and the app collapses or reveals it for a moment on its

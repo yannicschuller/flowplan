@@ -1,7 +1,8 @@
 // View transitions of the app shell (View Transitions API): opening a page
 // or another screen. The old view is captured, React draws the new one at
-// once (flushSync) and the browser cross-fades the main pane – opacity
-// only, about 100 ms (app/globals.css). Nothing travels: no title, icon or
+// once (flushSync) and the browser fades the new main pane in – opacity
+// only, about 100 ms; the old one goes at once, so two pages never show
+// through each other (#1354, app/globals.css). Nothing travels: no title, icon or
 // card flies to its place, everything appears where it ends (#260). Off
 // when the browser cannot, with "Animationen: Aus" or the system's reduced
 // motion (modules/ui/motion.ts), or when the tab is hidden.

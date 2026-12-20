@@ -21,6 +21,8 @@ export const GROUPS = [
   "Public",
   "Errors",
   "Mobile-only",
+  // The shared building blocks of modules/ui/ui/ui-kit (#1354) on their page.
+  "Design system",
 ] as const;
 export type Group = (typeof GROUPS)[number];
 

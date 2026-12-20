@@ -210,9 +210,10 @@ export default function CommentPopover({
       aria-modal={false}
       aria-label={label}
       // Before the comment fields see it (their editor takes Escape); an
-      // open list of people to mention closes first.
+      // open list of people to mention closes first, and an open reply
+      // field (data-own-escape, #1332) before the popover.
       onKeyDownCapture={(e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || e.target instanceof Element && e.target.closest('[aria-expanded="true"]')) return;
+        if (e.key !== "Escape" || e.defaultPrevented || e.target instanceof Element && e.target.closest('[aria-expanded="true"], [data-own-escape]')) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();

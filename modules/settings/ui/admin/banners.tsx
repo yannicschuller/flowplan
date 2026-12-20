@@ -228,7 +228,7 @@ export function BannersSection() {
               <option value="browser">{t("Nur im Browser", "Browser only")}</option>
             </Select>
           </SettingRow>
-          <SettingRow id="banner-start" label={t("Ab", "From")} description={t("Optional, in deiner Zeitzone. Leer = sofort.", "Optional, in your time zone. Empty = right away.")}>
+          <SettingRow id="banner-start" label={t("Ab", "From||range")} description={t("Optional, in deiner Zeitzone. Leer = sofort.", "Optional, in your time zone. Empty = right away.")}>
             <DatePart id="banner-start" className="control-md" type="datetime-local" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
           </SettingRow>
           <SettingRow id="banner-end" label={t("Bis", "Until")} description={t("Optional. Leer = bis du ihn beendest.", "Optional. Empty = until you end it.")}>
@@ -286,7 +286,7 @@ export function BannersSection() {
                 {b.linkUrl && ` · ${t(`${b.clicked} dem Link gefolgt`, `${b.clicked} followed the link`)}`}
                 {b.audience === "admins" && ` · ${t("nur Admins", "admins only")}`}
                 {b.surface === "browser" && ` · ${t("nur im Browser", "browser only")}`}
-                {b.startsAt && ` · ${t("ab", "from")} ${when(b.startsAt)}`}
+                {b.startsAt && ` · ${t("ab", "from||since")} ${when(b.startsAt)}`}
                 {b.endsAt && ` · ${t("bis", "until")} ${when(b.endsAt)}`}
               </small>
               <div className="admin-banner-actions flex flex-wrap gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-14)] mt-fixed-2">

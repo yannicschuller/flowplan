@@ -1,5 +1,6 @@
 import { Node } from "@tiptap/core";
 import { blockText, storedBlockData } from "./plugin-protocol";
+import { storedBindings } from "@/modules/flowlets/flowlet-manifest";
 // A block of a block extension (modules/marketplace/plugins.ts). The stored HTML names the
 // plugin and block type, keeps the plugin's data (JSON, at most 64 KB) and
 // the plain text it handed over for search and exports; the frame is drawn
@@ -17,6 +18,9 @@ export const PluginBlock = Node.create({
       label: { default: "" },
       data: { default: "null" },
       text: { default: "" },
+      // A Flowlet's bindings (#1318, modules/flowlets/flowlet-manifest.ts): per data
+      // source the database, its view and the mapped properties.
+      bindings: { default: "" },
     };
   },
   parseHTML: () => [
@@ -33,6 +37,7 @@ export const PluginBlock = Node.create({
           blockType: (el.getAttribute("data-plugin-type") || "").slice(0, 40),
           label,
           data: storedBlockData(el.getAttribute("data-plugin-data")),
+          bindings: storedBindings(el.getAttribute("data-plugin-bindings")),
           // Without text of its own the label stands in (see renderHTML).
           text: text === label || text === PLACEHOLDER ? "" : text,
         };
@@ -46,6 +51,7 @@ export const PluginBlock = Node.create({
       "data-plugin-type": node.attrs.blockType,
       "data-plugin-label": node.attrs.label,
       "data-plugin-data": storedBlockData(node.attrs.data),
+      ...(storedBindings(node.attrs.bindings) ? { "data-plugin-bindings": storedBindings(node.attrs.bindings) } : {}),
       class: "plugin-block",
     },
     // The searchable text (modules/search/search-index.ts reads the document's text).

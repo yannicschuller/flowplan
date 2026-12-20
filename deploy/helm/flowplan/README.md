@@ -226,6 +226,7 @@ put `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` (32+ characters) into
 | `calls.egress.enabled`, `.existingClaim`, `.path` | `false`, `""`, `/out` | Recordings: a ReadWriteMany claim the egress pods write into (at `path`), mounted into Flowplan at `/app/call-recordings` |
 | `calls.whisper.enabled` | `false` | Local speech recognition for transcripts (faster-whisper, speaches), run by this chart |
 | `calls.whisper.model`, `.image`, `.persistence`, `.resources` | `Systran/faster-whisper-small`, speaches `0.8.3-cpu`, 5 Gi, 2 CPU / 2–4 Gi | Its model, image, model cache and size |
+| `calls.whisper.captionModel`, `.computeType` | `Systran/faster-whisper-base`, `int8` | The live captions' model (`CALLS_CAPTION_MODEL`) and the quantisation; both models are downloaded and loaded at start |
 | `calls.transcribe.url`, `.model` | `""` | An external OpenAI-compatible transcription service instead (key in `existingSecret` as `CALLS_TRANSCRIBE_API_KEY`) |
 
 With `networkPolicy.restrictEgress`, allow Flowplan to reach LiveKit's API,

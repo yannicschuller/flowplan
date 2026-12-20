@@ -376,7 +376,7 @@ export function sampleData(input: { author: string; workspace: string; logo: str
     ? input.database.fields
     : ([
         { id: "title", name: ct("Name", "Name"), type: "text" },
-        { id: "status", name: ct("Status", "Status"), type: "select", options: [ct("Offen", "Open")] },
+        { id: "status", name: ct("Status", "Status"), type: "select", options: [ct("Offen", "Open||task status")] },
         { id: "amount", name: ct("Betrag", "Amount"), type: "number" },
         { id: "due", name: ct("Fällig am", "Due"), type: "date" },
       ] satisfies Field[]);

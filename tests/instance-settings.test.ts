@@ -81,6 +81,7 @@ test("admins configure the instance; stored values override the environment", as
     // Invitation links (modules/workspaces/invite-links.ts), for the configurator of a new workspace.
     inviteLinks: true,
     googleEmbeds: true,
+    nextcloudServers: [],
     // No IMPRINT_URL or PRIVACY_URL set.
     legal: {},
     // No FLOWPLAN_MARKETPLACE_URL: the public marketplace (modules/marketplace/marketplace-config.ts).

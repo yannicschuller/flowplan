@@ -56,10 +56,13 @@ import { DATABASE_CONTEXT_LIMITS, databaseContext, databaseNotes } from "./datab
 import type { DatabaseNote } from "./database-note";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { fence } from "./prompts";
+import { normalizeProposal } from "./database-fields";
+import { isEncryptedPage } from "@/modules/auth/e2ee-server";
+import { moduleOffIn } from "@/modules/feature-modules/workspace-modules";
 
 export { ACTION_LIMITS, actionSchema, type AiAction } from "./action-schema";
 
-export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record"] as const;
+export const ACTION_TOOLS = ["create_page", "create_tasks", "append_text", "create_record", "update_record", "create_database", "schedule_meeting"] as const;
 
 export const createdResult = z.object({ id: z.string().min(1) });
 const toolLabel = z.object({ tool: z.string() });
@@ -90,8 +93,10 @@ export type ActionResult = {
   pageId?: string;
   rowId?: string;
   title?: string;
+  // A follow-up meeting that was scheduled (schedule_meeting).
+  meetingId?: string;
   // How to take it back: created pages and records go to the trash.
-  undo?: { action: "page.delete"; pageId: string } | { action: "row.delete"; pageId: string; rowId: string };
+  undo?: { action: "page.delete"; pageId: string } | { action: "row.delete"; pageId: string; rowId: string } | { action: "scheduling.cancel"; meetingId: string };
 };
 
 // ---- Context for the model ----
@@ -416,6 +421,35 @@ async function checkAction(user: Identity, workspaceId: string, action: AiAction
         view: { target: `${page.title} / ${recordTitle(fields, storedCells(row.cells))}`, cells: await display(fields, cells) },
       };
     }
+    case "create_database": {
+      const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=? AND deleted_at IS NULL", action.spaceId, workspaceId);
+      if (!space || !editable(await spaceRole(user, space))) throw new HttpError(403, "Kein Zugriff auf Bereich.");
+      if (await isEncryptedPage({ space_id: space.id })) throw new HttpError(409, "In verschlüsselten Bereichen ändert die KI nichts.");
+      if (action.parentId) {
+        const parent = await requirePage(user, action.parentId, true);
+        if (parent.space_id !== space.id) throw new HttpError(400, "Übergeordnete Seite liegt in anderem Bereich.");
+      }
+      // The same checks the page dialog's AI proposal gets.
+      const proposal = normalizeProposal({ fields: action.proposal.fields, rows: action.proposal.rows });
+      return {
+        action: { ...action, parentId: action.parentId || null, proposal },
+        view: { target: space.name, title: action.title, cells: proposal.fields.map((f) => ({ name: f.name, value: f.type })) },
+      };
+    }
+    case "schedule_meeting": {
+      if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+      if (await moduleOffIn("scheduling", workspaceId)) throw new HttpError(403, "Meetings sind in diesem Arbeitsbereich ausgeschaltet.");
+      const people = await members(workspaceId);
+      const invited = [...new Set(action.members.map((m) => memberBy(people, m)?.id).filter((id): id is string => !!id && id !== user.id))];
+      return {
+        action: { ...action, members: invited },
+        view: {
+          target: action.start.replace("T", " "),
+          title: action.title,
+          ...(!!invited.length && { cells: [{ name: "members", value: invited.map((id) => people.find((p) => p.id === id)!.name).join(", ") }] }),
+        },
+      };
+    }
   }
 }
 function actionFailure(error: Parameters<typeof errorMessage>[0], log: string) {
@@ -484,6 +518,76 @@ export async function appendHtml(user: Identity, pageId: string, html: string, o
   });
 }
 
+// Checks one action again from scratch and runs it as the person (also
+// for results, modules/ai/results.ts). Throws why it cannot run.
+export async function executeAction(user: Identity, workspaceId: string, raw: AiAction, names = nameLookup()): Promise<Omit<ActionResult, "index">> {
+  const { action } = await checkAction(user, workspaceId, raw);
+  const tool = action.tool;
+  switch (action.tool) {
+    case "create_page": {
+      const { id } = createdResult.parse(await registeredCommandRunner()(user, {
+        action: "page.create",
+        workspaceId: workspaceId,
+        spaceId: action.spaceId,
+        ...(!!action.parentId && { parentId: action.parentId }),
+        title: action.title,
+        kind: "document",
+      }));
+      if (action.markdown.trim()) await appendHtml(user, id, markdownToHtml(action.markdown, aiAnswerHref));
+      await audit(user.id, "ai.action", id, "create_page");
+      return { tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
+    }
+    case "create_tasks": {
+      await appendHtml(user, action.pageId, await tasksHtml(action.tasks, names));
+      await audit(user.id, "ai.action", action.pageId, `create_tasks:${action.tasks.length}`);
+      return { tool, ok: true, pageId: action.pageId };
+    }
+    case "append_text": {
+      await appendHtml(user, action.pageId, markdownToHtml(action.markdown, aiAnswerHref));
+      await audit(user.id, "ai.action", action.pageId, "append_text");
+      return { tool, ok: true, pageId: action.pageId };
+    }
+    case "create_record": {
+      const { id } = createdResult.parse(await registeredCommandRunner()(user, { action: "row.create", pageId: action.databaseId, cells: action.cells }));
+      await audit(user.id, "ai.action", id, "create_record");
+      return { tool, ok: true, pageId: action.databaseId, rowId: id, undo: { action: "row.delete", pageId: action.databaseId, rowId: id } };
+    }
+    case "update_record": {
+      const { row } = await requireRow(user, action.databaseId, action.recordId, true);
+      await registeredCommandRunner()(user, { action: "row.update", pageId: action.databaseId, rowId: row.id, version: row.version, cells: action.cells });
+      await audit(user.id, "ai.action", row.id, "update_record");
+      return { tool, ok: true, pageId: action.databaseId, rowId: row.id };
+    }
+    case "create_database": {
+      const { id } = createdResult.parse(await registeredCommandRunner()(user, {
+        action: "page.create",
+        workspaceId,
+        spaceId: action.spaceId,
+        ...(!!action.parentId && { parentId: action.parentId }),
+        title: action.title,
+        kind: "database",
+        aiDatabase: action.proposal,
+      }));
+      await audit(user.id, "ai.action", id, "create_database");
+      return { tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
+    }
+    case "schedule_meeting": {
+      const view = createdResult.parse(await registeredCommandRunner()(user, {
+        action: "scheduling.create",
+        workspaceId,
+        title: action.title,
+        agenda: action.agenda,
+        start: action.start,
+        timeZone: action.timeZone,
+        duration: action.duration,
+        members: action.members,
+      }));
+      await audit(user.id, "ai.action", view.id, "schedule_meeting");
+      return { tool, ok: true, title: action.title, meetingId: view.id, undo: { action: "scheduling.cancel", meetingId: view.id } };
+    }
+  }
+}
+
 export const runInput = z.object({
   workspaceId: z.uuid(),
   actions: z.array(z.unknown()).min(1).max(ACTION_LIMITS.actions),
@@ -501,43 +605,7 @@ export async function runActions(user: Identity, raw: Parameters<typeof runInput
     const tool = parsed.success ? parsed.data.tool : "";
     if (!parsed.success) return { index, tool, ok: false, error: "Ungültige Eingabe." };
     try {
-      const { action } = await checkAction(user, input.workspaceId, parsed.data);
-      switch (action.tool) {
-        case "create_page": {
-          const { id } = createdResult.parse(await registeredCommandRunner()(user, {
-            action: "page.create",
-            workspaceId: input.workspaceId,
-            spaceId: action.spaceId,
-            ...(!!action.parentId && { parentId: action.parentId }),
-            title: action.title,
-            kind: "document",
-          }));
-          if (action.markdown.trim()) await appendHtml(user, id, markdownToHtml(action.markdown, aiAnswerHref));
-          await audit(user.id, "ai.action", id, "create_page");
-          return { index, tool, ok: true, pageId: id, title: action.title, undo: { action: "page.delete", pageId: id } };
-        }
-        case "create_tasks": {
-          await appendHtml(user, action.pageId, await tasksHtml(action.tasks, names));
-          await audit(user.id, "ai.action", action.pageId, `create_tasks:${action.tasks.length}`);
-          return { index, tool, ok: true, pageId: action.pageId };
-        }
-        case "append_text": {
-          await appendHtml(user, action.pageId, markdownToHtml(action.markdown, aiAnswerHref));
-          await audit(user.id, "ai.action", action.pageId, "append_text");
-          return { index, tool, ok: true, pageId: action.pageId };
-        }
-        case "create_record": {
-          const { id } = createdResult.parse(await registeredCommandRunner()(user, { action: "row.create", pageId: action.databaseId, cells: action.cells }));
-          await audit(user.id, "ai.action", id, "create_record");
-          return { index, tool, ok: true, pageId: action.databaseId, rowId: id, undo: { action: "row.delete", pageId: action.databaseId, rowId: id } };
-        }
-        case "update_record": {
-          const { row } = await requireRow(user, action.databaseId, action.recordId, true);
-          await registeredCommandRunner()(user, { action: "row.update", pageId: action.databaseId, rowId: row.id, version: row.version, cells: action.cells });
-          await audit(user.id, "ai.action", row.id, "update_record");
-          return { index, tool, ok: true, pageId: action.databaseId, rowId: row.id };
-        }
-      }
+      return { index, ...(await executeAction(user, input.workspaceId, parsed.data, names)) };
     } catch (error) {
       return { index, tool, ok: false, error: actionFailure(error, "KI-Aktion fehlgeschlagen:") };
     }

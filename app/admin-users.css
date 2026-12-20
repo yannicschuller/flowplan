@@ -223,7 +223,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .ux-name {
   border: 0;
@@ -244,7 +244,7 @@
   text-underline-offset: 2px;
 }
 .ux-name:focus-visible {
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -302,7 +302,7 @@
   display: block;
   width: 120px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 .ux-bar.wide {
   width: 100%;
@@ -690,7 +690,7 @@
   color: var(--text);
 }
 .ux-more > summary:focus-visible {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }

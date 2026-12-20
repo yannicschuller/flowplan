@@ -177,7 +177,7 @@ export function StudyAnkiImport({
   const busy = !!progress;
   const roleNames = {
     front: t("Vorderseite", "Front"),
-    back: t("Rückseite", "Back"),
+    back: t("Rückseite", "Back||card"),
     hint: t("Hinweis", "Hint"),
     extra: t("Zusatz (nach dem Aufdecken)", "Extra (after revealing)"),
     skip: t("— nicht übernehmen —", "— skip —"),

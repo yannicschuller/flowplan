@@ -602,7 +602,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
       line: [
         t("letzte 24 Stunden", "last 24 hours"),
         s.securityCenter.open > 0 && (s.securityCenter.open === 1 ? t("1 offener Vorfall", "1 open incident") : t(`${s.securityCenter.open} offene Vorfälle`, `${s.securityCenter.open} open incidents`)),
-        s.securityCenter.blocks > 0 && (s.securityCenter.blocks === 1 ? t("1 Sperre", "1 block") : t(`${s.securityCenter.blocks} Sperren`, `${s.securityCenter.blocks} blocks`)),
+        s.securityCenter.blocks > 0 && (s.securityCenter.blocks === 1 ? t("1 Sperre", "1 block||ip") : t(`${s.securityCenter.blocks} Sperren`, `${s.securityCenter.blocks} blocks||ip`)),
       ]
         .filter(Boolean)
         .join(" · "),

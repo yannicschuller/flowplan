@@ -8,7 +8,7 @@
 // On the Flowplan apps for iPhone, iPad and Mac some features also run on
 // the device (Apple's model, modules/ui/device.ts): entry points that pass
 // { device: true } appear there even without the server's AI.
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useSubscription } from "./effects";
 import { Cloud, DeviceMobile, HardDrives } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
@@ -23,7 +23,11 @@ type AiContextValue = { status: AiStatus | null; workspaceId: string | null };
 const AiContext = createContext<AiContextValue>({ status: null, workspaceId: null });
 
 export function AiProvider({ status, workspaceId, children }: AiContextValue & { children: ReactNode }) {
-  return <AiContext.Provider value={{ status, workspaceId }}>{children}</AiContext.Provider>;
+  // The same value while the status is: every render of the app (opening
+  // the navigation, #1314) otherwise rendered every reader again, the open
+  // document's editor among them.
+  const value = useMemo(() => ({ status, workspaceId }), [status, workspaceId]);
+  return <AiContext.Provider value={value}>{children}</AiContext.Provider>;
 }
 export function useAi() {
   return useContext(AiContext);

@@ -13,13 +13,25 @@ import { showToast } from "@/modules/ui/ui/toast";
 import { CONTROL } from "@/modules/ui/ui/form-primitives";
 import { settingsHandler, useUserSettings } from "../user-context";
 
-export default function GroupEdit({ group, onDeleted }: { group: { id: string; name: string }; onDeleted: () => void }) {
+// Group permissions (#1318, modules/flowlets/flowlets.ts): what members of the group
+// may do beyond their role – for now "Flowlets erstellen".
+const rightsOf = (raw: string | undefined) => {
+  try {
+    const list = JSON.parse(raw || "[]");
+    return Array.isArray(list) ? list.filter((r): r is string => typeof r === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+export default function GroupEdit({ group, onDeleted }: { group: { id: string; name: string; rights?: string }; onDeleted: () => void }) {
   const t = useT();
   const { boot, mutate, reload, onError } = useUserSettings();
   const [name, setName] = useState(group.name),
     [busy, setBusy] = useState(false),
     [usage, setUsage] = useState<GroupUsage | null>(null);
   const changed = !!name.trim() && name.trim() !== group.name;
+  const [rights, setRights] = useState(() => rightsOf(group.rights));
   const run = settingsHandler(async (fn: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -88,6 +100,26 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
           </button>
         </div>
       </form>
+      <fieldset className="group-edit-rights">
+        <legend>{t("Rechte der Gruppe", "Group permissions")}</legend>
+        <label className="ws-check">
+          <input
+            type="checkbox"
+            disabled={busy}
+            checked={rights.includes("flowlets.create")}
+            onChange={(e) => {
+              const next = e.target.checked ? [...rights, "flowlets.create"] : rights.filter((r) => r !== "flowlets.create");
+              void run(async () => {
+                await mutate({ workspaceId: boot.workspace.id, action: "group.rights", groupId: group.id, rights: next });
+                setRights(next);
+                await reload();
+              });
+            }}
+          />
+          <span>{t("Flowlets erstellen", "Create Flowlets")}</span>
+        </label>
+        <small className="muted">{t("Mitglieder der Gruppe dürfen Flowlets hochladen und ihre eigenen verwalten.", "Members of the group may upload Flowlets and manage their own.")}</small>
+      </fieldset>
       <Modal sheet open={!!usage} onClose={() => !busy && setUsage(null)} title={t(`Gruppe „${group.name}“ löschen?`, `Delete group “${group.name}”?`)}>
         <p>
           {t(

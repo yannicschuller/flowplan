@@ -234,3 +234,41 @@ test("rights like the board: viewers, read tokens, other kinds, locked pages", a
   assert.equal((await call(benWrite, "add_whiteboard_items", { pageId, items: [{ type: "sticky", text: "x" }] })).error, true);
   assert.equal((await items(pageId)).length, 0);
 });
+
+test("mind maps: topics listed with their tree, lines never listed, a topic removed with its branch", async () => {
+  const pageId = await createPage(wid, team, ana.id, "Karte", "whiteboard");
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
+  const { changeBoard, setItem } = await import("../modules/whiteboards/whiteboard-change");
+  const topic = (id: string, props: Partial<WhiteboardItem>) => ({ id, type: "shape", shape: "rounded", x: 0, y: 0, w: 150, h: 40, z: 1, mindMap: "r", ...props }) as WhiteboardItem;
+  await changeBoard(ben, page, (map) => {
+    setItem(map, topic("r", { text: "Root", mindLayout: "both", w: 220, h: 60 }));
+    setItem(map, topic("a", { text: "Alpha", mindParent: "r", mindOrder: 1, mindSide: "right" }));
+    setItem(map, topic("b", { text: "Beta", mindParent: "r", mindOrder: 2, mindSide: "left", mindFolded: true }));
+    setItem(map, topic("c", { text: "Gamma", mindParent: "b", mindOrder: 1 }));
+    setItem(map, topic("d", { text: "Delta", mindParent: "a", mindOrder: 1 }));
+    setItem(map, { id: "n", type: "sticky", text: "Notiz", x: 900, y: 0, w: 200, h: 200, z: 2 } as WhiteboardItem);
+    setItem(map, { id: "k", type: "connector", from: { id: "d", x: 0, y: 0 }, to: { id: "n", x: 0, y: 0 }, x: 0, y: 0, w: 0, h: 0, z: 3 } as WhiteboardItem);
+  });
+  const read = await ok(benRead, "read_whiteboard", { pageId });
+  const byId = new Map<string, Record<string, unknown>>(read.items.map((i: { id: string }) => [i.id, i]));
+  assert.equal(read.count, 7, "no virtual lines");
+  assert.ok(!read.items.some((i: { id: string }) => i.id.startsWith("mind-line:")));
+  assert.deepEqual([byId.get("r")!.level, byId.get("r")!.mindMap, byId.get("r")!.mindParent], [0, "r", undefined]);
+  assert.deepEqual([byId.get("d")!.level, byId.get("d")!.mindParent], [2, "a"]);
+  assert.equal(byId.get("b")!.folded, true);
+  assert.equal(byId.get("c")!.hidden, true);
+  assert.equal(byId.get("a")!.hidden, undefined);
+  assert.equal(byId.get("n")!.mindMap, undefined);
+  // Laid out: Alpha right of the central topic, Beta left of it.
+  assert.ok((byId.get("a")!.x as number) > 220 && (byId.get("b")!.x as number) < 0);
+
+  // Removing Alpha takes Delta and the connector on Delta with it.
+  const removed = await ok(benWrite, "remove_whiteboard_items", { pageId, ids: ["a"] });
+  assert.deepEqual([...removed.removed].sort(), ["a", "d", "k"]);
+  // A locked topic in the branch keeps it.
+  await changeBoard(ben, page, (map) => map.get("c")!.set("locked", true));
+  assert.equal((await call(benWrite, "remove_whiteboard_items", { pageId, ids: ["b"] })).error, true);
+  const left = (await items(pageId)).map((i) => i.id).sort();
+  assert.deepEqual(left, ["b", "c", "n", "r"]);
+  assert.ok(!(await items(pageId)).some((i) => i.mindLine));
+});

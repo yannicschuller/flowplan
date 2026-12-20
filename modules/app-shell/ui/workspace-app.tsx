@@ -15,6 +15,8 @@ import { TagOptionsContext } from "@/modules/document-model/ui/tag-options-conte
 import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-picker";
 import { contextOf } from "@/modules/document-model/page-properties";
 import { AiProvider } from "@/modules/ui/ui/ai-context";
+import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "../nav-drawer";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useCallback, useMemo, useRef } from "react";
 import { useSettingsDialogOpen } from "@/modules/settings-kit/ui/settings-frame";
 import { StepDescribeProvider } from "@/modules/settings-kit/ui/history-buttons";
@@ -106,7 +108,23 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   // The browser specs' build only (modules/platform/e2e-build.ts): how often the
   // workspace rendered, so tests/browser/search.spec.ts can assert that the
   // quick search opens and filters without it (#610).
+  const shellRef = useRef<HTMLDivElement>(null);
+  useLayoutSync(() => {
+    const shell = shellRef.current;
+    const apply = () => {
+      if (!shell) return;
+      if (navDrawerShown()) shell.dataset.nav = "open";
+      else delete shell.dataset.nav;
+    };
+    apply();
+    const unsubscribe = subscribeNavDrawer(apply);
+    return () => {
+      unsubscribe();
+      showNavDrawer(false);
+    };
+  }, []);
   const countWorkspaceRender = (node: HTMLDivElement | null) => {
+    shellRef.current = node;
     if (!node) return;
     window.__flowplanWorkspaceRenders = (window.__flowplanWorkspaceRenders ?? 0) + 1;
   };
@@ -273,7 +291,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     <StepDescribeProvider value={describePlace}>
     {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
-      ref={e2eBuild ? countWorkspaceRender : undefined}
+      ref={e2eBuild ? countWorkspaceRender : shellRef}
       data-motion={motionAttribute(motion)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
       style={

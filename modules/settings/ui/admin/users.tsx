@@ -270,7 +270,7 @@ export default function UsersSection() {
     }
   };
   const block = async (u: User) => {
-    if (await confirmDanger(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block")))
+    if (await confirmDanger(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block||account")))
       await act({ action: "admin.user", userId: u.id, disabled: true });
   };
   const signOut = async (u: User) => {
@@ -457,7 +457,7 @@ export default function UsersSection() {
                 disabled={bulk}
                 onClick={async () => {
                   const n = chosen.filter((u) => !u.disabled).length;
-                  if (await confirmDanger(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block")))
+                  if (await confirmDanger(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block||account")))
                     await runBulk((u) =>
                       u.disabled
                         ? null
@@ -1278,9 +1278,9 @@ function UserDrawer({
     // Transcription (#817): the instance's defaults from the environment.
     transcription: td?.transcriptionMinutes ? t(`${td.transcriptionMinutes} Min.`, `${td.transcriptionMinutes} min`) : t("unbegrenzt", "unlimited"),
     recording: t(`${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} Min.`, `${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} min`),
-    live: td?.liveTranscription === false ? t("aus", "off") : t("an", "on"),
+    live: td?.liveTranscription === false ? t("aus", "off") : t("an", "on||switch"),
     // The media server for calls (modules/calls/route.ts): CALLS_DEFAULT_MEDIA_SERVER.
-    mediaServer: data.groupLimits?.mediaServerDefault === false ? t("aus", "off") : t("an", "on"),
+    mediaServer: data.groupLimits?.mediaServerDefault === false ? t("aus", "off") : t("an", "on||switch"),
     // Public sharing (#819).
     publicAge: data.settings.publicMinAgeDays ? t(`${data.settings.publicMinAgeDays} Tage`, `${data.settings.publicMinAgeDays} days`) : t("sofort", "right away"),
     publicDaily: data.settings.publicDailyLimit ? String(data.settings.publicDailyLimit) : t("unbegrenzt", "unlimited"),
@@ -1295,7 +1295,7 @@ function UserDrawer({
   const fieldText = (field: Field, value: number | boolean | undefined) =>
     value === true || value === false || value === undefined
       ? value
-        ? t("an", "on")
+        ? t("an", "on||switch")
         : t("aus", "off")
       : field === "uploadMb"
         ? `${value} MB`

@@ -64,7 +64,8 @@ export type WorkspaceSettingsData = {
   // Invitation links for several people (#320, modules/workspaces/invite-links.ts).
   inviteLinks?: InviteLinkRow[];
   inviteLinksEnabled?: boolean;
-  groups: { id: string; name: string }[];
+  // rights: the group permissions as JSON (#1318, "flowlets.create").
+  groups: { id: string; name: string; rights?: string }[];
   groupMembers: { group_id: string; user_id: string }[];
   grants: { resource_id: string; user_id: string; group_id: string; role: string }[];
   // SSO groups mapped to membership and groups (modules/auth/sso-mappings.ts).

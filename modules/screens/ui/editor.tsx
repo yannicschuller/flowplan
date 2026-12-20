@@ -61,7 +61,7 @@ import { ImageTools } from "@/modules/documents/ui/image-tools";
 import { TableShortcuts } from "@/modules/documents/table-commands";
 import { AiWriter, blocksFromHtml, type AiWriterRequest } from "@/modules/ai/ui/ai-writer";
 import { useAi, useAiAvailability, useAiBlockedHint } from "@/modules/ui/ui/ai-context";
-import { AiActionsPanel, type AiActionsRequest } from "@/modules/ai/ui/ai-actions";
+import { AiResultsPanel, type AiResultsRequest } from "@/modules/ai/ui/ai-results";
 import { transcribeRecording } from "@/modules/transcription/transcribe-client";
 import { transcriptHtml, transcriptText } from "@/modules/transcription/transcript";
 import { canRecordInApp, recordInApp } from "@/modules/mobile/native-voice";
@@ -103,6 +103,8 @@ import {
   textColors,
 } from "@/modules/document-model/text-marks";
 import { embedFromUrl } from "@/modules/document-model/embed-providers";
+import { nextcloudShareOf } from "@/modules/nextcloud/nextcloud-links";
+import { nextcloudConsentState } from "@/modules/nextcloud/nextcloud-consent";
 import {
   mermaidNodeView,
   DiagramEditorDialog,
@@ -189,7 +191,7 @@ import { useTagOptions } from "@/modules/document-model/ui/tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
-import { Fragment, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type SyntheticEvent, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import * as Y from "yjs";
@@ -283,7 +285,7 @@ import { api, ApiError, avatarPicture, conditionalGet, deviceOffline, endedSessi
 const apiIfChanged = conditionalGet<{ state: string | null; generation: string }>();
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange as subscribePendingChange } from "@/modules/ui/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/modules/document-model/callout-types";
-import { pageLocationHash } from "@/modules/ui/page-location";
+import { pageLocationHash, parsePageLocation } from "@/modules/ui/page-location";
 import { withPdfView } from "@/modules/documents/ui/pdf-node";
 import { LiveFileNames } from "@/modules/files/ui/file-live-names";
 import type { Page, MemberProfile } from "@/modules/shared/types";
@@ -519,7 +521,8 @@ function caretCoordinates(editor: TiptapEditor, from: number, _tick: number) {
   return editor.view.coordsAtPos(Math.min(from, editor.state.doc.content.size));
 }
 
-export default function DocumentEditor(props: DocumentEditorProps) {
+export default memo(DocumentEditor);
+function DocumentEditor(props: DocumentEditorProps) {
   const { pageId, rowId, generation, pages, members } = props;
   const liveKey = documentKey(pageId, rowId, generation);
   const host = pages.find((p) => p.id === pageId);
@@ -632,6 +635,23 @@ function TiptapSession({
   // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts): hidden, the text
   // menu offers the whole set; the row docked on a phone's keyboard stays.
   const toolbarShown = showsFormattingToolbar(useFormattingToolbar(), touchPhone);
+  // While one works in a linked database of the page (a click or the focus
+  // inside it), the toolbar has nothing to format and rests – out of sight
+  // but keeping its place, so nothing moves (#1347). Back with the next
+  // click or focus in the text. Not on a touch phone: there it is the
+  // keyboard's row (with "hide keyboard").
+  const [toolbarResting, setToolbarResting] = useState(false);
+  const lastPointer = useRef(0);
+  const noteInteraction = (event: SyntheticEvent) => {
+    const target = event.target;
+    // Menus and dialogs in portals are not inside the wrapper: no change.
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+    if (event.type === "pointerdown") lastPointer.current = performance.now();
+    // A click on a part of the view that takes no focus focuses the text
+    // around it: the click decides, not that focus.
+    else if ((event.type === "focus" || event.type === "focusin") && performance.now() - lastPointer.current < 600) return;
+    setToolbarResting(!!target.closest(".linked-database"));
+  };
   // Its buttons as the person chose them (#292, modules/shared/toolbar-layout.ts).
   const layout = useToolbarLayout();
   // With the keyboard open a record's toolbar docks above it (and offers the
@@ -794,14 +814,30 @@ function TiptapSession({
   // "Lernkarten erstellen" from a selection (modules/study/ui/ai-cards.tsx).
   const aiCards = useAiAvailability("flashcards", pageId);
   const aiSummarize = useAiAvailability("summarize", pageId, { device: true });
-  // Tasks and summary from a meeting transcript (modules/ai/ui/ai-actions.tsx).
+  // Results of a voice note's transcript, the page or a selection
+  // (modules/ai/ui/ai-results.tsx, #1317).
   const aiActions = useAiAvailability("actions", pageId);
   const aiWorkspace = useAi().workspaceId;
   const hiddenModules = useHiddenModules();
   // Comments hidden (#794, by the person or for the instance): no comment
   // bar, margin or highlights and no way to comment.
   const commentsShown = !hiddenModules.includes("comments");
-  const [transcriptActions, setTranscriptActions] = useState<AiActionsRequest | null>(null);
+  const [transcriptActions, setTranscriptActions] = useState<AiResultsRequest | null>(null);
+  // "Ergebnisse ableiten" from the page menu (modules/app-shell/ui/workspace-app.tsx)
+  // and the inbox notice of results prepared after a recording
+  // ("&results=1", modules/ui/page-location.ts).
+  useSubscription(() => {
+    if (embedded || rowId || !aiWorkspace) return () => {};
+    const ask = (event: Event) => {
+      if ((event as CustomEvent<{ pageId?: string }>).detail?.pageId === pageId) setTranscriptActions({ source: { kind: "page", pageId } });
+    };
+    window.addEventListener("flowplan:extract-results", ask);
+    if (parsePageLocation(location.hash)?.results && parsePageLocation(location.hash)?.pageId === pageId) {
+      setTranscriptActions({ source: { kind: "page", pageId } });
+      history.replaceState(history.state, "", pageLocationHash({ pageId }));
+    }
+    return () => window.removeEventListener("flowplan:extract-results", ask);
+  }, [embedded, rowId, pageId, aiWorkspace]);
   const aiBlockedHint = useAiBlockedHint();
   // ⌘J, the text menu and /ki: the selection, else the current line, else
   // (an empty line) a free prompt.
@@ -1109,7 +1145,7 @@ function TiptapSession({
           onTabDeleted: (title, undo) => showUndo(t(`Tab „${title}“ gelöscht`, `Tab “${title}” deleted`), undo),
         }),
         Tab,
-        withPdfView(Media),
+        withPdfView(Media, { pageId, rowId }),
         // Images and links that name a renamed file show its current name (#1143).
         LiveFileNames,
         LinkCard,
@@ -1182,6 +1218,16 @@ function TiptapSession({
           if (blockLink && input && _view.state.selection.$from.parent.type.name !== "codeBlock") {
             event.preventDefault();
             runAction(input.pasteLink(blockLink));
+            return true;
+          }
+          // A Nextcloud share link (#1274) of a listed server, pasted alone
+          // into an empty paragraph: its embed card.
+          const cloudShare = editable && !files.length && /^\S+$/.test(plain.trim()) ? nextcloudShareOf(plain, nextcloudConsentState().servers ?? []) : null;
+          const pasteParent = _view.state.selection.$from.parent;
+          if (cloudShare && pasteParent.type.name === "paragraph" && pasteParent.content.size === 0 && _view.state.selection.empty) {
+            event.preventDefault();
+            const media = _view.state.schema.nodes.media.create({ src: cloudShare.url, kind: "nextcloud", title: cloudShare.file });
+            _view.dispatch(_view.state.tr.replaceSelectionWith(media).scrollIntoView().setMeta("uiEvent", "paste"));
             return true;
           }
           if (
@@ -2576,7 +2622,7 @@ function TiptapSession({
         const at = editor.state.selection.from;
         if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
         if (actions && aiWorkspace)
-          setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: transcriptText(data, speaker), pageId, mode: "transcript" });
+          setTranscriptActions({ source: { kind: "page", pageId, text: transcriptText(data, speaker).slice(0, 120_000), date: todayLocal() } });
         return;
       }
       const paragraphs = String(data.text || "")
@@ -2595,7 +2641,7 @@ function TiptapSession({
           setAiRequest({ kind: "transcript", from: at, to: at, text: paragraphs.join("\n\n") });
         }
         if (actions && aiWorkspace)
-          setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: paragraphs.join("\n\n"), pageId, mode: "transcript" });
+          setTranscriptActions({ source: { kind: "page", pageId, text: paragraphs.join("\n\n").slice(0, 120_000), date: todayLocal() } });
       } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
     };
     await transcribe().catch(actionFailed).finally(() => onStatus("saved"));
@@ -2651,6 +2697,25 @@ function TiptapSession({
   // by choosing the entry or found directly when typing. Entries of a
   // switched-off feature (#378, modules/instance/feature-modules.ts) are left out – and
   // with them their toolbar buttons; blocks already in the page stay.
+  // Flowlets (#1318): below one "Flowlet" entry of the block menu.
+  const flowletCommands = pluginCommands.filter(({ plugin }) => plugin.kind === "bundle");
+  const pluginSlashItem = (plugin: PluginInfo, block: PluginInfo["blocks"][number], icon: SlashItem["icon"]): SlashItem => ({
+    id: `plugin-${plugin.id}-${block.type}`,
+    group: "extensions",
+    name: block.label,
+    keywords: [plugin.name, block.type, "plugin", "erweiterung", "extension", ...(plugin.kind === "bundle" ? ["flowlet"] : [])],
+    description: block.description || `${plugin.name} ${plugin.version}`,
+    icon,
+    run: () =>
+      editor
+        ?.chain()
+        .focus()
+        .insertContent({
+          type: "pluginBlock",
+          attrs: { pluginId: plugin.id, blockType: block.type, label: block.label, data: "null", text: "", bindings: "" },
+        })
+        .run(),
+  });
   const allCommands: (SlashItem | SlashActionItem)[] = [
     ...(aiWrite !== "hidden" && !embedded
       ? [
@@ -3354,23 +3419,25 @@ function TiptapSession({
           } satisfies SlashItem,
         ]
       : []),
-    ...pluginCommands.map(({ plugin, block, icon }): SlashItem => ({
-      id: `plugin-${plugin.id}-${block.type}`,
-      group: "extensions",
-      name: block.label,
-      keywords: [plugin.name, block.type, "plugin", "erweiterung", "extension"],
-      description: block.description || `${plugin.name} ${plugin.version}`,
-      icon,
-      run: () =>
-        editor
-          ?.chain()
-          .focus()
-          .insertContent({
-            type: "pluginBlock",
-            attrs: { pluginId: plugin.id, blockType: block.type, label: block.label, data: "null", text: "" },
-          })
-          .run(),
-    })),
+    ...pluginCommands
+      .filter(({ plugin }) => plugin.kind !== "bundle")
+      .map(({ plugin, block, icon }): SlashItem => pluginSlashItem(plugin, block, icon)),
+    // Flowlets (#1318): one entry "Flowlet" with the blocks of every Flowlet
+    // of the workspace below it.
+    ...(flowletCommands.length
+      ? [
+          {
+            id: "flowlet",
+            group: "extensions" as const,
+            name: "Flowlet",
+            keywords: ["flowlet", "flowlets", "custom block", "eigener block", "erweiterung", "extension", ...flowletCommands.map(({ block }) => block.label)],
+            description: t("Eigene Blöcke des Arbeitsbereichs", "The workspace's own blocks"),
+            icon: PuzzlePiece,
+            run: () => {},
+            children: flowletCommands.map(({ plugin, block, icon }) => pluginSlashItem(plugin, block, icon)),
+          } satisfies SlashItem,
+        ]
+      : []),
   ];
   const commands = allCommands
     .filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]))
@@ -3859,6 +3926,9 @@ function TiptapSession({
     <div
       ref={embedded ? undefined : outline.anchorRef}
       className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}`}
+      onPointerDownCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
+      onFocusCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
+      onKeyDownCapture={editable && !embedded && !touchPhone && toolbarResting ? noteInteraction : undefined}
       onFocus={rowId ? () => setFocusInside(true) : undefined}
       onBlur={
         rowId
@@ -3873,7 +3943,7 @@ function TiptapSession({
           <div
             // An opened record's toolbar docks at the bottom edge on a
             // phone like a document's (app/globals.css, #648).
-            className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}`}
+            className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}${toolbarResting && !touchPhone ? " editor-toolbar-resting" : ""}`}
             role="toolbar"
             aria-label={t("Textformatierung", "Text formatting")}
             // Buttons keep the caret and selection in the text; fields and
@@ -4718,6 +4788,8 @@ function TiptapSession({
           cards={aiCards}
           comments={commentsShown}
           onCards={(text) => openFlashcardsAi({ pageId, rowId: rowId || null, text })}
+          results={embedded || rowId || !aiWorkspace ? "hidden" : aiActions}
+          onResults={(text) => setTranscriptActions({ source: { kind: "page", pageId, text: text.slice(0, 120_000) } })}
           tools={{
             inlineMath: openInlineMath,
             suggesting,
@@ -4772,7 +4844,7 @@ function TiptapSession({
           runAction(insertVoice(file, toText, summarize, actions, null, seconds));
         }}
       />
-      {aiWorkspace && <AiActionsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
+      {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
       <Modal sheet
         open={!!syncedPicker}
         title={t("Synchronisierten Block einfügen", "Insert synced block")}
@@ -5116,6 +5188,16 @@ function TiptapSession({
           onSubmit={async (e) => {
             e.preventDefault();
             try {
+              // A Nextcloud share link of a listed server (#1274): its card.
+              const cloud = nextcloudShareOf(embedUrl, nextcloudConsentState().servers ?? []);
+              if (cloud) {
+                const node = { type: "media", attrs: { src: cloud.url, kind: "nextcloud", title: cloud.file } };
+                const selection = editor?.state.selection;
+                if (selection instanceof NodeSelection) editor?.chain().focus().insertContentAt(selection.to, node).run();
+                else editor?.chain().focus().insertContent(node).run();
+                setEmbed(false);
+                return;
+              }
               const known = embedFromUrl(embedUrl);
               // Other pages are resolved on the server: player or link card.
               const resolved = known

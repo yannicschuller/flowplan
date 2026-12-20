@@ -48,7 +48,7 @@
 .library-rename:focus-visible {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .library-rename {
     opacity: 1;
   }
@@ -123,7 +123,7 @@
 }
 .library-book {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
@@ -153,7 +153,7 @@
 .library-book-icon {
   margin: -24px 0 0 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .library-book-title {
   margin: 10px 14px 4px;
@@ -166,7 +166,7 @@
 /* A book's table of contents. */
 .library-contents {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .library-chapter + .library-chapter {
   border-top: 1px solid var(--border);
@@ -212,7 +212,7 @@
 .library-results a:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .library-add {
   flex: none;
@@ -251,7 +251,7 @@
 }
 .library-results li {
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .library-results li:hover {
   background: var(--hover);
@@ -411,7 +411,7 @@ span.book-nav-step {
 .library-shelf {
   padding: 14px 14px 6px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .library-shelf-name {
   color: var(--text);
@@ -428,7 +428,7 @@ span.book-nav-step {
 .library-shelf-name:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .library-shelf-head .library-who {
   margin-left: auto;
@@ -467,7 +467,7 @@ span.book-nav-step {
   height: 100%;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -556,7 +556,7 @@ span.book-nav-step {
   height: 120px;
   margin: 0 0 -24px;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--hover);
 }
 .library-overview-cover img {
@@ -568,13 +568,13 @@ span.book-nav-step {
   position: relative;
   margin-left: 16px;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 /* Its own text, read-only, above the contents. */
 .library-intro {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .document-editor.library-intro-text {
   min-height: 0;
@@ -609,7 +609,7 @@ span.book-nav-step {
   margin: 0;
   padding: 6px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 

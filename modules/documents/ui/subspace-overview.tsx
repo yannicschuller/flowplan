@@ -355,7 +355,7 @@ function Cards({
   return (
     <>
       <div className="subspace-cards-bar flex items-center justify-between gap-fixed-10 flex-wrap mt-fixed-22">
-        <div className="subspace-filter" role="group" aria-label={t("Filter", "Filter")}>
+        <div className="subspace-filter" role="group" aria-label={t("Filter", "Filter||noun")}>
           {(
             [
               ["all", t("Alle", "All")],

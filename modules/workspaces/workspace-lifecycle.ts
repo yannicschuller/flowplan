@@ -265,7 +265,7 @@ export async function removeFromWorkspace(userId: string, wid: string, spacesTo?
     .delete(schedAttendeesTable)
     .where(and(eq(schedAttendeesTable.user_id, userId), inArray(schedAttendeesTable.meeting_id, orm.select({ id: schedMeetingsTable.id }).from(schedMeetingsTable).where(eq(schedMeetingsTable.workspace_id, wid)))));
   // Raw: table names from a list.
-  for (const table of ["favorites", "today_favorites", "date_reminders", "page_reminders", "notifications", "presence", "page_follows", "page_view_prefs", "search_visits", "study_prefs"])
+  for (const table of ["favorites", "today_favorites", "date_reminders", "page_reminders", "notifications", "presence", "page_follows", "page_view_prefs", "view_personal_filters", "search_visits", "study_prefs"])
     await run(`DELETE FROM ${table} WHERE user_id=? AND page_id IN (SELECT id FROM pages WHERE workspace_id=?)`, userId, wid);
   const email = (await orm.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, userId)).limit(1))[0]?.email || "";
   await orm.delete(invitesTable).where(and(eq(invitesTable.workspace_id, wid), sql`lower(${invitesTable.email}) = lower(${email})`));

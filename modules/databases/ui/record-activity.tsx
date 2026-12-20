@@ -174,7 +174,7 @@ function ActivityValueView({ value }: { value?: ActivityValue }) {
     case "bool":
       return value.value ? (
         <span className="activity-text">
-          <CheckSquare size={14} aria-hidden /> {t("an", "on")}
+          <CheckSquare size={14} aria-hidden /> {t("an", "on||switch")}
         </span>
       ) : (
         <span className="activity-text">

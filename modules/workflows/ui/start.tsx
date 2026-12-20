@@ -474,7 +474,7 @@ export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onEr
               setBusy(false);
             }}
           >
-            <Sparkle aria-hidden /> {busy ? t("Entwirft …", "Drafting …") : result ? t("Neu entwerfen", "Draft again") : t("Entwerfen", "Draft")}
+            <Sparkle aria-hidden /> {busy ? t("Entwirft …", "Drafting …") : result ? t("Neu entwerfen", "Draft again") : t("Entwerfen", "Draft||action")}
           </button>
           {result && (
             <button type="button" className="button primary" onClick={() => onApply(result.graph)}>

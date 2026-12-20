@@ -17,6 +17,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec, Node as PMNode } from "@tiptap/pm/model";
 import { embedOpenUrl, embedProvider } from "./embed-providers";
+import { storedNextcloudShare } from "@/modules/nextcloud/nextcloud-links";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -375,9 +376,11 @@ export const LinkedDatabase = Node.create({
       // Block options (#852): "Kompakt" hides the block's header and the
       // view's toolbar for everyone reading the page; "Volle Breite" lets
       // the block span the window. Stored as data-linked-compact="true" /
-      // data-linked-width="full", absent when off.
+      // data-linked-width="full", absent when off. "Ohne Rahmen" (#1347)
+      // hides only the frame: data-linked-border="none".
       compact: { default: false },
       fullWidth: { default: false },
+      borderless: { default: false },
     };
   },
   parseHTML: () => [
@@ -392,6 +395,7 @@ export const LinkedDatabase = Node.create({
           version: el.getAttribute("data-linked-version") || "1",
           compact: el.getAttribute("data-linked-compact") === "true",
           fullWidth: el.getAttribute("data-linked-width") === "full",
+          borderless: el.getAttribute("data-linked-border") === "none",
         };
       },
     },
@@ -405,6 +409,7 @@ export const LinkedDatabase = Node.create({
       "data-linked-version": node.attrs.version,
       ...(node.attrs.compact === true && { "data-linked-compact": "true" }),
       ...(node.attrs.fullWidth === true && { "data-linked-width": "full" }),
+      ...(node.attrs.borderless === true && { "data-linked-border": "none" }),
       class: "linked-database-placeholder",
     },
     "Verknüpfte Datenbank · Zugriff im Arbeitsbereich erforderlich",
@@ -1312,6 +1317,17 @@ export const Media = Node.create({
         return embedProvider(src)?.consent ? { src, kind: "embed", title: (el).getAttribute("data-title") || "" } : false;
       },
     },
+    // A Nextcloud share link (#1274, modules/nextcloud/nextcloud-links.ts): a card with
+    // the link; the file is loaded through the server only on request
+    // (modules/nextcloud/ui/nextcloud-embed.tsx).
+    {
+      tag: "div[data-nextcloud-embed]",
+      priority: 60,
+      getAttrs: (el) => {
+        const src = (el as HTMLElement).getAttribute("data-nextcloud-embed") || "";
+        return storedNextcloudShare(src) ? { src, kind: "nextcloud", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
+      },
+    },
     // PDF with a preview of its first page (modules/pdf/ui/pdf-viewer.tsx).
     {
       tag: "div[data-pdf]",
@@ -1388,6 +1404,19 @@ export const Media = Node.create({
           ...widthStyle(node.attrs.width),
         },
         ["a", { href: embedOpenUrl(src), rel: "noopener noreferrer" }, title || provider.name],
+      ];
+    // A Nextcloud embed (#1274): the card with the share link; nothing loads
+    // on its own (modules/nextcloud/ui/nextcloud-embed.tsx).
+    if (kind === "nextcloud" && storedNextcloudShare(src || ""))
+      return [
+        "div",
+        {
+          "data-nextcloud-embed": src,
+          "data-title": title || "",
+          class: "nextcloud-embed",
+          ...widthStyle(node.attrs.width),
+        },
+        ["a", { href: src, rel: "noopener noreferrer" }, title || "Nextcloud"],
       ];
     if (provider)
       return [

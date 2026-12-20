@@ -101,6 +101,7 @@
   --text-md-plus: 14px;
   --text-base: 16px;
   --text-lg: 18px;
+  --text-xl: 20px;
   /* Fixed-size controls do not inherit responsive scaling. */
   --text-fixed-2xs: 12px;
   --text-fixed-xs: 12px;
@@ -166,6 +167,33 @@
   --chip-red-fg: #a64f52;
   --chip-yellow-bg: #fbf1dc;
   --chip-yellow-fg: #7d6a35;
+  /* The scale (#1354): same elements look the same. Every corner, text
+     size, control height and gap in app/*.css takes one of these steps;
+     tests/css-scale.test.ts keeps raw values from growing back. Corners:
+     xs for tags and inline code, sm for chips and small controls, md for
+     buttons, fields and cards, lg for dialogs, popovers and large cards,
+     full for pills and round buttons. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+  /* Control heights: compact toolbars, the default, prominent actions;
+     touch targets stay 44 px (the phone rules below and in
+     app/mobile-ux.css). */
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 36px;
+  --control-touch: 44px;
+  /* Gaps and padding on a 4 px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
   font-family: var(--font-ui);
   font-feature-settings: "ss01", "cv05";
   color-scheme: light;
@@ -181,7 +209,6 @@
   :root {
     --text-2xs: 12px;
     --text-xs: 14px;
-    --text-xs-plus: 14px;
     --text-sm: 14px;
     --text-sm-plus: 14px;
     --text-md: 16px;
@@ -429,7 +456,7 @@ kbd,
   font-size: var(--text-sm);
   color: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 1px 5px;
   font-family: inherit;
   white-space: nowrap;
@@ -507,7 +534,7 @@ a.icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 @media (hover: hover) {
   a.icon-button:hover {
@@ -521,7 +548,7 @@ a.icon-button {
 .logo {
   width: 31px;
   height: 31px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--blue);
   display: flex;
   align-items: center;
@@ -615,7 +642,7 @@ a.icon-button {
   background: var(--accent-soft, #ece9f5);
   color: var(--accent, #797198);
   border: 1px solid var(--accent-soft, #e0dbea);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   width: 32px;
   height: 32px;
   display: inline-flex;
@@ -767,7 +794,7 @@ a.icon-button {
   gap: 12px;
   min-height: 30px;
   padding: 4px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 14px;
   outline: none;
@@ -1026,7 +1053,7 @@ a.icon-button {
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -1110,7 +1137,7 @@ a.icon-button {
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   font: inherit;
@@ -1178,7 +1205,7 @@ a.icon-button {
   bottom: 0;
   min-width: 13px;
   height: 13px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: 9px;
   font-weight: 700;
   line-height: 13px;
@@ -1638,6 +1665,13 @@ a.icon-button {
     opacity: 1;
   }
 }
+/* Touch screens show it, quieter – an iPad with a trackpad too, which
+   reports hover but is still touched (#1354). */
+@media (hover: none), (any-pointer: coarse) {
+  .nav-add {
+    opacity: 0.7;
+  }
+}
 /* Touch devices drag pages with this handle; mouse users drag the row.
    Held to lift (#166): a swipe over it scrolls, no callout or selection. */
 .group-drag,
@@ -1697,7 +1731,7 @@ a.icon-button {
   color: var(--muted);
 }
 .favorite-nav.today-favorite.selected > svg {
-  color: var(--blue);
+  color: inherit;
 }
 .add-space {
   justify-content: flex-start;
@@ -2166,7 +2200,7 @@ a.icon-button {
   top: 22px;
   background: #ffffffb0;
   border: 1px solid #ffffffd0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   transform: rotate(12deg);
 }
 .mini-document i {
@@ -2190,7 +2224,7 @@ a.icon-button {
   width: 26px;
   background: #ffffffa0;
   border: 1px solid white;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .mini-board i:nth-child(2) {
   height: 56px;
@@ -2400,6 +2434,7 @@ a.icon-button {
 .document-header:not(.icon-inline) > :not(.large-page-icon, .add-cover) {
   grid-column: 1 / -1;
 }
+.sk-icon-box,
 .large-page-icon {
   display: flex;
   align-items: center;
@@ -2447,6 +2482,7 @@ a.icon-button {
    not – the same breakpoint as the icon next to the title
    (app/page-icon-inline.css). */
 @media (max-width: 1200px) {
+  .sk-title-box,
   .page-title {
     --page-title-size: var(--text-page-title-compact);
   }
@@ -2512,10 +2548,11 @@ a.icon-button {
   height: 180px;
   background-size: cover;
   background-position: center;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin: -10px 0 28px;
 }
 .font-serif .document-editor,
+.font-serif .sk-title-box,
 .font-serif .page-title {
   font-family: var(--font-page-serif);
 }
@@ -2531,13 +2568,14 @@ a.icon-button {
   font-size: var(--text-sm);
   margin: -8px 0 15px;
 }
+.sk-toolbar,
 .editor-toolbar {
   display: flex;
   gap: var(--action-gap);
   align-items: center;
   flex-wrap: wrap;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 4px;
   margin-bottom: 24px;
   width: fit-content;
@@ -2546,6 +2584,12 @@ a.icon-button {
   background: var(--bg);
   z-index: 4;
   box-shadow: 0 2px 5px #25345404;
+}
+/* Resting while one works in a linked database of the page (#1347,
+   modules/screens/ui/editor.tsx): out of sight, its place kept. */
+.editor-toolbar.editor-toolbar-resting {
+  visibility: hidden;
+  opacity: 0;
 }
 .editor-toolbar button {
   width: 28px;
@@ -2592,6 +2636,7 @@ a.icon-button {
    today's sizes exactly) by default and on shared and published pages.
    Line heights are relative and follow; em and % sizes inside follow too.
    Menus, the sidebar and toolbars keep their sizes. */
+.sk-paragraphs,
 .document-editor {
   font-size: calc(16px * var(--text-scale, 1));
   line-height: 1.5;
@@ -2599,6 +2644,7 @@ a.icon-button {
   min-height: 230px;
   overflow-wrap: anywhere;
 }
+.sk-paragraphs p,
 .document-editor p {
   margin: 0 0 8px;
 }
@@ -2702,7 +2748,7 @@ a.icon-button {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 15px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   overflow: auto;
   font-size: calc(13px * var(--text-scale, 1));
 }
@@ -2712,7 +2758,7 @@ a.icon-button {
   color: var(--code-inline-fg);
   background: var(--code-inline-bg);
   padding: 0.2em 0.4em;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 85%;
 }
 .document-editor hr {
@@ -2724,7 +2770,7 @@ a.icon-button {
   max-width: 100%;
   height: auto;
   /* As file blocks (#1000). */
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .document-editor .is-editor-empty:first-child:before {
   content: attr(data-placeholder);
@@ -2815,7 +2861,7 @@ a.icon-button {
   margin: 0;
   padding: 0;
   border: 1.5px solid var(--blue);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -3038,7 +3084,7 @@ span.task-status-icon[data-status="done"]::after {
   gap: var(--action-gap);
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: 0 4px 14px -4px #1d1a1440;
   color: var(--secondary);
@@ -3334,7 +3380,7 @@ aside[data-callout] {
   padding: 12px 18px 14px;
   /* A calm tinted box without a bar at the side (#601); the kind keeps its
      colour, a box without one follows the accent (--blue). */
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--callout, var(--blue)) 8%, var(--bg));
   margin: 18px 0;
 }
@@ -3466,7 +3512,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .document-editor details {
   --toggle-indent: 1.75em;
   margin: 0 0 12px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   transition:
     background-color 0.12s ease,
     box-shadow 0.12s ease;
@@ -3584,7 +3630,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   padding: 20px;
   text-align: center;
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin: 15px 0;
 }
 /* The controls of tables (#240, modules/documents/ui/table-controls.tsx): a layer
@@ -3809,7 +3855,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   gap: 6px 12px;
   padding: 4px 0 8px;
 }
-.database-view-head > .scroll-fade {
+.database-view-head > .database-tab-row {
+  min-width: 0;
   flex: 1 1 230px;
 }
 @container main (max-width: 767.98px) {
@@ -3824,6 +3871,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
     padding: 0;
   }
 }
+.sk-tabs,
 .database-tabs {
   display: flex;
   align-items: center;
@@ -3903,6 +3951,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   padding: 2px 8px;
   font-size: var(--text-base);
 }
+.sk-db-toolbar,
 .database-toolbar {
   display: flex;
   justify-content: flex-end;
@@ -4028,6 +4077,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
     max-width: none;
   }
   .database-compact-head > .scroll-fade,
+  .database-compact-head > .database-tab-row,
   .database-compact-head > .database-toolbar {
     flex-basis: 100%;
   }
@@ -4217,7 +4267,7 @@ tr:hover .row-open,
 }
 /* "Berechnen" where nothing is calculated: on pointing at the footer (or
    with the keyboard); touch screens show it all the time. */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .column-calculation-empty:not(:focus-visible) {
     opacity: 0;
   }
@@ -4367,7 +4417,7 @@ tr:hover .row-open,
 .board-column.group-drop {
   outline: 2px dashed var(--blue);
   outline-offset: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .board-column.collapsed {
   width: 56px;
@@ -4399,7 +4449,7 @@ tr:hover .row-open,
 .board-column > header .group-move + .icon-button {
   margin-left: 0;
 }
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .board-column > header .group-move,
   .database-group-header .group-move {
     opacity: 0;
@@ -4461,7 +4511,7 @@ tr:hover .row-open,
   align-items: stretch;
   text-align: left;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   box-shadow: 0 2px 3px #17233904;
   padding: 14px;
@@ -4933,7 +4983,7 @@ tr:hover .row-open,
   gap: 2px;
   min-height: 44px;
   padding-right: 4px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--blue-light);
 }
 .calendar-agenda-item.occurrence {
@@ -5035,7 +5085,7 @@ tr:hover .row-open,
    the header line, in the flow. */
 .timeline-settings {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .timeline-settings > :is(.button, .timeline-label-fields) {
   justify-self: start;
@@ -5074,7 +5124,7 @@ tr:hover .row-open,
   font-size: var(--text-md);
 }
 .timeline-controls > .icon-button > span {
-  font-size: 20px;
+  font-size: var(--text-xl);
   line-height: 1;
 }
 /* Zoom (modules/databases/ui/timeline-frame.tsx, #390): − slider + Einpassen. */
@@ -5104,7 +5154,7 @@ tr:hover .row-open,
   overflow: auto;
   max-width: 100%;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   /* Two fingers zoom the timeline, not the page (timeline-frame.tsx). */
   touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
@@ -5172,7 +5222,7 @@ tr:hover .row-open,
 .timeline-link-handle:active {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .timeline-link-handle {
     opacity: 1;
   }
@@ -5275,7 +5325,7 @@ tr:hover .row-open,
   height: 28px;
   background: var(--blue-light);
   border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .timeline-range-detail {
   color: var(--secondary);
@@ -5368,7 +5418,7 @@ tr:hover .row-open,
   right: calc(100% + var(--timeline-label-gap));
 }
 /* The hint on holding a bar is for touch screens. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .timeline-touch-help {
     display: none;
   }
@@ -5573,7 +5623,7 @@ tr:hover .row-open,
 }
 .admin-build code {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--secondary);
   font: var(--text-sm) var(--font-mono);
@@ -5605,7 +5655,7 @@ tr:hover .row-open,
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--blue);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--blue-light);
   color: var(--text);
   font-size: var(--text-md);
@@ -5633,7 +5683,7 @@ tr:hover .row-open,
 }
 .update-hint-command {
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* "Jetzt prüfen" next to the version's state (modules/settings/ui/admin/update-check-now.tsx). */
 .update-check-now {
@@ -6034,13 +6084,13 @@ kbd.shortcut-badge {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .page-image-icon {
   display: inline-block;
   flex-shrink: 0;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   vertical-align: middle;
 }
 .publication-meta {
@@ -6233,7 +6283,7 @@ td:hover .link-cell-edit,
 :is(.link-cell, .link-field):focus-within .link-cell-edit {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .link-cell-edit {
     opacity: 1;
     width: 32px;
@@ -6274,7 +6324,7 @@ td:hover .link-cell-edit,
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
   pointer-events: none;
@@ -6317,7 +6367,7 @@ td:hover .link-cell-edit,
   margin: 16px 0;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
 }
 .public-embed-title {
@@ -6351,7 +6401,7 @@ td:hover .link-cell-edit,
 }
 .public-calendar-dialog {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .public-embed-search {
   width: 100%;
@@ -6519,7 +6569,7 @@ td:hover .link-cell-edit,
 .version-diff p:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .diff-nav {
   display: flex;
@@ -6609,7 +6659,7 @@ td:hover .link-cell-edit,
   justify-content: center;
   aspect-ratio: 4 / 3;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
   overflow: hidden;
@@ -6683,7 +6733,7 @@ td:hover .link-cell-edit,
 .media-library:has(.media-selection-bar) .media-select {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .media-select {
     opacity: 1;
   }
@@ -6935,7 +6985,7 @@ mark[data-color],
   gap: 12px;
   align-items: stretch;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   color: var(--text);
   text-decoration: none;
@@ -6970,7 +7020,7 @@ mark[data-color],
 }
 .template-card {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
 }
 .template-card:hover {
@@ -7179,7 +7229,7 @@ mark[data-color],
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-md);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow);
   max-width: calc(100% - 32px);
 }
@@ -7201,7 +7251,7 @@ mark[data-color],
   gap: 10px;
   background: var(--blue-light);
   padding: 14px 16px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-md);
   color: var(--secondary);
 }
@@ -7230,7 +7280,7 @@ mark[data-color],
 }
 .checkbox-label > span > small {
   display: block;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 
 /* Settings pages: groups of rows (modules/settings-kit/ui/settings-ui.tsx). */
@@ -7261,12 +7311,14 @@ mark[data-color],
   }
 }
 
+.sk-settings-card,
 .setting-group {
   margin-bottom: 22px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
+.sk-settings-card > header,
 .setting-group > header {
   display: flex;
   align-items: flex-start;
@@ -7274,6 +7326,7 @@ mark[data-color],
   gap: 16px;
   padding: 18px 22px 14px;
 }
+.sk-settings-card > header h2,
 .setting-group > header h2 {
   margin: 0;
   font-size: var(--text-base);
@@ -7295,6 +7348,7 @@ mark[data-color],
 .setting-rows {
   display: grid;
 }
+.sk-setting-row,
 .setting-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -7316,13 +7370,13 @@ mark[data-color],
   display: block;
   margin: 0;
   color: var(--text);
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 500;
 }
 .setting-text > small {
   max-width: 60ch;
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 .setting-control {
@@ -7347,23 +7401,27 @@ mark[data-color],
   width: min(320px, 100%);
 }
 @media (max-width: 700px) {
+  .sk-setting-row,
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .setting-control {
     justify-content: flex-start;
   }
+  .sk-settings-card > header,
   .setting-group > header {
     flex-direction: column;
   }
 }
 @container main (max-width: 700px) {
+  .sk-setting-row,
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .setting-control {
     justify-content: flex-start;
   }
+  .sk-settings-card > header,
   .setting-group > header {
     flex-direction: column;
   }
@@ -7377,7 +7435,7 @@ mark[data-color],
 }
 .about-version code {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--secondary);
   font: var(--text-sm) var(--font-mono);
@@ -7427,7 +7485,7 @@ mark[data-color],
   width: 38px;
   height: 22px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   box-shadow: inset 0 0 0 1px var(--border);
   transition: background 0.18s var(--ease-out);
@@ -7645,7 +7703,7 @@ mark[data-color],
 .row-cover {
   height: 140px;
   margin: -6px 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface);
 }
@@ -7795,7 +7853,7 @@ h2:has(> .row-title-editor) .row-title-icon {
   display: flex;
   align-items: center;
   min-width: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .record-value {
   display: flex;
@@ -7808,7 +7866,7 @@ h2:has(> .row-title-editor) .row-title-icon {
   min-height: 32px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -7874,7 +7932,7 @@ button.record-value:focus-visible {
   width: auto;
   color: var(--muted);
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .record-value.record-value-pencil > svg {
     opacity: 0;
   }
@@ -8536,6 +8594,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .with-comments .page-content {
     padding: 30px 22px;
   }
+  .page-content .sk-title-box,
   .page-content .page-title {
     --page-title-size: var(--text-page-title-compact);
   }
@@ -8561,6 +8620,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .app-shell {
     display: block;
+    /* The drawer's slide and the scrim's fade (#1314): iOS's own curve for
+       sheets – quick off the mark, settling softly. The swipe's release
+       (modules/app-shell/ui/drawer-swipe.css) uses the same. "Reduce motion" ends both at
+       once (below). */
+    --drawer-duration: 280ms;
+    --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
   }
   .sidebar {
     position: fixed;
@@ -8587,7 +8652,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
        field in it is focused from elsewhere), only the pointer goes
        through. */
     pointer-events: none;
-    transition: transform 0.18s ease;
+    transition: transform var(--drawer-duration) var(--drawer-ease);
     /* Its own layer for good: WebKit (iOS, the app's web view) otherwise
        drops the layer when the slide ends and stops painting the open
        drawer – the page stays dimmed with nothing beside it. */
@@ -8601,20 +8666,35 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .sidebar .sidebar-scroll {
     touch-action: pan-y;
   }
-  .nav-open .sidebar {
+  /* Open: data-nav on the shell, set with the tap itself
+     (modules/app-shell/nav-drawer.ts) – not the class nav-open, which comes once the
+     whole app has rendered the open drawer. */
+  .app-shell[data-nav="open"] > .sidebar {
     transform: translate3d(0, 0, 0);
     pointer-events: auto;
   }
+  /* The dimmed page fades in and out with every opening and closing; closed
+     it waits transparent, hidden and without taps. */
   .mobile-scrim,
   .mobile-scrim:hover {
+    display: block;
     position: fixed;
     inset: 0;
     background: #17243850;
     z-index: 41;
     border-radius: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--drawer-duration) var(--drawer-ease),
+      visibility 0s linear var(--drawer-duration);
   }
-  .nav-open .mobile-scrim {
-    display: block;
+  .app-shell[data-nav="open"] > .mobile-scrim {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity var(--drawer-duration) var(--drawer-ease);
   }
   .main {
     height: var(--shell-height, 100dvh);
@@ -8626,6 +8706,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
      text). Records written inline in a feed keep theirs in place (one
      toolbar per record, modules/screens/ui/database-feed.tsx). A sheet that is
      dragged takes the toolbar along (app/mobile-ux.css). */
+  .page-layout .sk-toolbar,
   .page-layout .editor-toolbar,
   :is(.record-dialog, .record-page) .editor-toolbar.record-toolbar {
     position: fixed;
@@ -8788,6 +8869,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-left: 16px;
     padding-right: 16px;
   }
+  .sk-title-box,
   .page-title {
     --page-title-size: var(--text-page-title-compact) !important;
     margin-bottom: 23px;
@@ -8804,6 +8886,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .document-editor h2 {
     font-size: calc(23px * var(--text-scale, 1));
   }
+  .sk-toolbar,
   .editor-toolbar {
     padding: 3px;
     gap: var(--action-gap);
@@ -8816,7 +8899,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .toolbar-separator {
     margin: 0 2px;
   }
-  .add-cover {
+  .page-header-actions > .text-button {
     opacity: 1;
     font-size: var(--text-sm);
   }
@@ -8839,6 +8922,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     box-shadow: -5px 0 25px #0001;
     padding: 20px;
   }
+  .sk-tabs,
   .database-tabs {
     margin-left: -1px;
   }
@@ -8846,6 +8930,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding: 10px;
     font-size: var(--text-sm);
   }
+  .sk-db-toolbar,
   .database-toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -9082,6 +9167,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-left: 16px;
     padding-right: 16px;
   }
+  .sk-title-box,
   .page-title {
     --page-title-size: var(--text-page-title-compact) !important;
     margin-bottom: 23px;
@@ -9098,13 +9184,14 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .toolbar-separator {
     margin: 0 2px;
   }
-  .add-cover {
+  .page-header-actions > .text-button {
     opacity: 1;
     font-size: var(--text-sm);
   }
   .page-cover {
     height: 130px;
   }
+  .sk-tabs,
   .database-tabs {
     margin-left: -1px;
   }
@@ -9112,6 +9199,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding: 10px;
     font-size: var(--text-sm);
   }
+  .sk-db-toolbar,
   .database-toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -9188,6 +9276,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .editor-toolbar,
   .comments-panel,
   .database-toolbar,
+  .database-tab-tools,
   .subpages > .text-button,
   .toast {
     display: none !important;
@@ -9298,7 +9387,7 @@ time.date-chip::before {
   overscroll-behavior: contain;
   padding: 12px 10px 12px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
@@ -9359,7 +9448,7 @@ time.date-chip::before {
       100dvh - var(--dialog-top, 0px) - var(--dialog-bottom, 0px) + 2 * var(--modal-edge, 0px) - 130px
     );
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: var(--bg);
     box-shadow: var(--shadow);
   }
@@ -9422,7 +9511,7 @@ time.date-chip::before {
 }
 .document-outline li button[aria-current="location"] {
   border-left-color: var(--blue);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--blue-light);
   color: var(--accent-strong);
 }
@@ -9453,7 +9542,7 @@ time.date-chip::before {
 .document-outline li button.document-outline-link:focus-visible {
   opacity: 1;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .document-outline li button.document-outline-link {
     width: 32px;
     height: 32px;
@@ -9582,7 +9671,7 @@ time.date-chip::before {
   width: 100%;
   aspect-ratio: 16/9;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   margin: 16px 0;
 }
 .media-block {
@@ -9731,7 +9820,7 @@ time.date-chip::before {
 .rich-text-input .ProseMirror-selectednode {
   outline: 2px solid var(--focus-border);
   outline-offset: 1px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .rich-text-mentions {
   border: 1px solid var(--border);
@@ -10112,6 +10201,99 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table :is(.row-selected, .row-menu-target) td {
   background: var(--blue-light);
 }
+/* "Tabellenstil: Minimal" (view.tableStyle, #1347): no frame, no lines
+   between the columns, no shaded header or group rows – only a light line
+   below the header and between the rows. Classic (unset) keeps the rules
+   above. The header stays opaque: stuck (#287) it lies over the rows. */
+.configurable-table.table-minimal {
+  --table-row-line: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.configurable-table.table-minimal thead th {
+  border-top: 0;
+  background: var(--bg);
+}
+.configurable-table.table-minimal tbody td {
+  border-right: 0;
+  border-bottom-color: var(--table-row-line);
+}
+.configurable-table.table-minimal tbody td:is(.sticky-col-lead, .sticky-col-more):not(.sticky-col-end) {
+  box-shadow: none;
+}
+.configurable-table.table-minimal .database-group-row > th {
+  border-top: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+/* A little air above every group but the first instead of a line. */
+.configurable-table.table-minimal tbody + tbody > .database-group-row > th > .database-group-header {
+  padding-top: 12px;
+}
+.configurable-table.table-minimal thead[data-stuck] th {
+  box-shadow:
+    inset 0 -1px 0 var(--border),
+    0 6px 8px -6px #00000030;
+}
+/* The style's cards in "Ansicht konfigurieren": a sketch of each (a header,
+   a group, two rows), CSS only. */
+.sd-choice-preview {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+}
+.table-style-sketch {
+  display: grid;
+  grid-template-rows: 10px 10px 9px 9px;
+  box-sizing: border-box;
+  width: 68px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background: var(--bg);
+}
+.table-style-sketch > span {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+.table-style-sketch > span:last-child {
+  border-bottom: 0;
+}
+/* The text of each line; the group's name darker. */
+.table-style-sketch > span::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 36%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+.table-style-sketch > .tss-group::before {
+  width: 30%;
+  height: 3px;
+  background: var(--text);
+}
+.table-style-sketch.classic {
+  border: 1px solid var(--border);
+}
+.table-style-sketch.classic > :is(.tss-head, .tss-group) {
+  background: var(--surface);
+}
+.table-style-sketch.classic > :is(.tss-head, .tss-row)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 55%;
+  width: 1px;
+  background: var(--border);
+}
+.table-style-sketch.minimal > :is(.tss-group, .tss-row) {
+  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.table-style-sketch.minimal > .tss-group {
+  border-bottom: 0;
+}
 .column-resizer {
   border-right: 2px solid transparent;
 }
@@ -10272,7 +10454,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin-top: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .shared-new-record > .button {
   margin-top: 12px;
@@ -10334,7 +10516,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .rollup-bar [role="progressbar"] {
   width: 72px;
   height: 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--border);
   overflow: hidden;
   flex-shrink: 0;
@@ -10457,7 +10639,7 @@ tr.order-drop-after > td {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .row-property-sortable > :not(.record-property-handle) {
   grid-column: 2;
@@ -10485,7 +10667,7 @@ tr.order-drop-after > td {
   color: var(--blue);
   background: var(--blue-light);
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .row-property-sortable > .record-property-handle {
     opacity: 0.35;
   }
@@ -10635,7 +10817,7 @@ tr.order-drop-after > td {
 }
 .advanced-filter-group {
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   margin: 10px 0;
 }
@@ -11089,6 +11271,10 @@ tr.order-drop-after > td {
 .group-view-toolbar > span {
   margin-right: auto;
 }
+/* A table's counts are in its footer (#1347): the buttons stay at the right. */
+.group-view-toolbar {
+  justify-content: flex-end;
+}
 .data-table .database-group-row th {
   padding: 0;
   background: var(--surface);
@@ -11129,8 +11315,23 @@ tr.order-drop-after > td {
   width: var(--table-scroll-width, 100%);
   max-width: 100%;
 }
+/* A table group's checkbox in the selection column (#1347): as wide as
+   that column (76 px, 92 px on touch screens), from the cell's left edge,
+   its content centred like the rows' – so it stands right above theirs. */
+.database-group-header > .group-selection-controls {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--selection-column, 76px);
+  margin-left: -12px;
+}
+.group-selection-controls input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
 .database-group-header .group-toggle {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -11140,7 +11341,11 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  max-width: 250px;
+  /* The name keeps its width on narrow screens, where the group's
+     checkbox now takes the selection column (#1347); the totals shorten
+     instead. */
+  flex-shrink: 0;
+  max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -11150,6 +11355,7 @@ tr.order-drop-after > td {
 }
 .group-summary {
   flex-wrap: wrap;
+  min-width: 0;
   margin-left: auto;
   color: var(--secondary);
 }
@@ -11255,7 +11461,7 @@ tr.order-drop-after > td {
   max-width: calc(100% - 180px);
   margin: 0;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: rgb(0 0 0 / 55%);
   color: #ffffff;
   font-size: var(--text-sm);
@@ -11277,7 +11483,7 @@ tr.order-drop-after > td {
 .cover-preview .cover-credit {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .cover-credit {
     opacity: 1;
   }
@@ -11366,7 +11572,7 @@ tr.order-drop-after > td {
 .cover-tabs .cover-tab {
   padding: 5px 14px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--secondary);
   font-weight: 600;
@@ -11380,7 +11586,7 @@ tr.order-drop-after > td {
 .cover-image-list:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .cover-image {
   display: flex;
@@ -11393,7 +11599,7 @@ tr.order-drop-after > td {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
 }
@@ -11452,7 +11658,7 @@ tr.order-drop-after > td {
   display: grid;
   place-items: center;
   background: var(--surface);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .gallery-cover > img {
@@ -11492,7 +11698,7 @@ tr.order-drop-after > td {
 
 .linked-database {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin: 24px 0;
   padding: 14px;
   min-width: 0;
@@ -11521,7 +11727,7 @@ tr.order-drop-after > td {
 .linked-database-placeholder {
   border: 1px solid var(--border);
   padding: 16px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 .document-editor .linked-database .data-table {
@@ -11547,6 +11753,12 @@ tr.order-drop-after > td {
     margin: 18px 0;
   }
 }
+/* "Ohne Rahmen" (#1347): the header, tabs and toolbar stay, only the
+   frame goes – the view lines up with the text around it. */
+.linked-database.borderless {
+  border-color: transparent;
+  padding-inline: 0;
+}
 /* "Kompakt" (#852): no header, no view tabs, no toolbar and no frame – the
    view alone, as a clean list for everyone reading the page. Editors get a
    small handle in the corner on hover and on keyboard focus (it stays in
@@ -11571,7 +11783,7 @@ tr.order-drop-after > td {
   opacity: 1;
 }
 /* Touch screens have no hover: the handle stays visible there. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .linked-database-handle {
     opacity: 1;
   }
@@ -12088,7 +12300,7 @@ tr.order-drop-after > td {
   width: min(280px, calc(100vw - 24px));
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow:
     0 10px 30px #14244426,
@@ -12144,7 +12356,7 @@ tr.order-drop-after > td {
 .mermaid-block,
 .mermaid-preview {
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   margin: 14px 0;
   padding: 16px;
   min-width: 0;
@@ -12175,7 +12387,7 @@ tr.order-drop-after > td {
 .mermaid-block:not([data-diagram-state="ready"]) > .diagram-tools {
   display: none;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .diagram-tools {
     opacity: 1;
   }
@@ -12243,7 +12455,7 @@ tr.order-drop-after > td {
   padding: 12px;
   min-height: 72px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: #fff;
   color: #273449;
   color-scheme: light;
@@ -12448,7 +12660,7 @@ tr.order-drop-after > td {
    the keyboard: a light tint over the whole block, nothing moves. */
 .document-block-marked {
   position: absolute;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--blue) 12%, transparent);
   pointer-events: none;
   z-index: 1;
@@ -12618,7 +12830,7 @@ tr.order-drop-after > td {
 }
 /* A background reaches a little beyond the text, without moving it. */
 [data-block-color$="-background"] {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 p[data-block-color$="-background"],
 :is(h1, h2, h3, h4, h5, h6)[data-block-color$="-background"] {
@@ -12664,7 +12876,7 @@ li[data-block-color]:not([data-block-color$="-background"]) li:not([data-block-c
   margin-top: 14px;
 }
 .toggle-block[data-heading="4"] > summary {
-  font-size: 16px;
+  font-size: var(--text-lg);
   margin-top: 10px;
 }
 details[data-heading] > summary {
@@ -12834,7 +13046,7 @@ details[data-heading] > summary {
 }
 .document-block-picked {
   position: absolute;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--blue) 9%, transparent);
   pointer-events: none;
   z-index: 1;
@@ -12895,25 +13107,25 @@ details[data-heading] > summary {
    enough to tap – 44 × 44 px, reaching out into the margin. */
 @media (pointer: coarse) {
   .document-block-handle {
-    height: 44px;
-    margin-top: -8px;
+    height: calc(28px + var(--handle-box-up, 8px) + var(--handle-box-down, 8px));
+    margin-top: calc(-1 * var(--handle-box-up, 8px));
+    /* The dots stay on the line's middle, however far the box grows. */
+    padding: var(--handle-box-up, 8px) 0 var(--handle-box-down, 8px);
     /* Right next to the text: phones have no margin to spare. */
     margin-left: -25px;
   }
   .document-block-handle.rtl {
     margin-left: 1px;
   }
+  /* The one with the caret or chosen wins where two still touch. */
+  .document-block-handle:is(.active, .selected) {
+    z-index: 3;
+  }
   .document-block-add {
     display: none;
   }
-  .document-block-handle::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 -20px;
-  }
   .block-handle-layer:not(.always-handles) .document-block-handle:not(.active, .selected, :focus-visible) {
-    opacity: 0;
-    pointer-events: none;
+    opacity: 0.3;
   }
   .document-block-handle.active,
   .always-handles .document-block-handle {
@@ -13010,7 +13222,7 @@ details[data-heading] > summary {
   justify-content: center;
   width: 27px;
   height: 27px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
   color: var(--text);
 }
@@ -13112,7 +13324,7 @@ details[data-heading] > summary {
   max-height: 220px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   margin: 5px 0;
 }
 .formula-suggestions button {
@@ -13191,7 +13403,7 @@ details[data-heading] > summary {
 }
 .formula-catalog-items {
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .formula-catalog-items article + article {
   border-top: 1px solid var(--border);
@@ -13264,7 +13476,7 @@ details[data-heading] > summary {
   white-space: nowrap;
   color: white;
   background: var(--cursor-color);
-  border-radius: 4px 4px 4px 0;
+  border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0;
   padding: 2px 5px;
   font: 600 var(--text-fixed-sm)/16px var(--font-ui);
   user-select: none;
@@ -13394,7 +13606,7 @@ img.inline-comment-mark {
 .comment-composer {
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   margin: 12px 0;
   min-width: 0;
@@ -13553,7 +13765,7 @@ img.inline-comment-mark {
 .row-access-panel {
   margin-top: 6px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .row-access-panel label {
   display: grid;
@@ -13576,7 +13788,7 @@ img.inline-comment-mark {
   padding: 12px;
   margin: 6px 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .record-layout label:not(.checkbox-label) {
   display: grid;
@@ -13588,7 +13800,7 @@ img.inline-comment-mark {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 /* The properties right of the text (#1070, "Rechts neben dem Text"): a
    column of fixed width that stays in view while the text scrolls, with a
@@ -13699,6 +13911,20 @@ img.inline-comment-mark {
 }
 .database-group-level-5 {
   padding-left: 80px;
+}
+/* A selectable table: the groups' checkboxes take the selection column
+   (#1347), the deeper levels keep their indent after it. */
+.configurable-table.with-selection .database-subgroup-header {
+  padding-left: calc(var(--selection-column, 76px) + 20px);
+}
+.configurable-table.with-selection .database-subgroup-header.database-group-level-3 {
+  padding-left: calc(var(--selection-column, 76px) + 42px);
+}
+.configurable-table.with-selection .database-subgroup-header.database-group-level-4 {
+  padding-left: calc(var(--selection-column, 76px) + 60px);
+}
+.configurable-table.with-selection .database-subgroup-header.database-group-level-5 {
+  padding-left: calc(var(--selection-column, 76px) + 78px);
 }
 .board-card-section {
   display: grid;
@@ -13993,7 +14219,7 @@ img.inline-comment-mark {
   overflow: auto;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow:
     0 10px 30px #14244426,
@@ -14075,7 +14301,7 @@ tr.row-sliding > td {
   width: 56px;
   height: 56px;
   font-size: 26px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .workspace-icon-preview .workspace-letter.has-symbol svg {
   width: 30px;
@@ -14125,8 +14351,8 @@ tr.row-sliding > td {
 
 /* ---------- Motion (#260) ----------
    One standard for the whole app:
-   - Opening a page, a record or another screen: a short cross-fade of the
-     main pane only (modules/app-shell/view-transition.ts) – nothing travels.
+   - Opening a page, a record or another screen: a short fade-in of the
+     new main pane only (modules/app-shell/view-transition.ts) – nothing travels.
    - Menus, popovers, the text menu, tooltips: opacity and a scale from
      98 % at their anchor (transform-origin), --motion-fast in, closing at
      once.
@@ -14353,7 +14579,7 @@ textarea {
   top: 0;
   z-index: 49;
   pointer-events: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--blue) 16%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 30%, transparent);
   animation: jump-flash 1.2s ease-out both;
@@ -14451,7 +14677,7 @@ textarea {
   }
 }
 .document-editor [data-resize-wrapper] {
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 /* A file on its way to the server (#561): a widget where it will go, never
    part of the document – name, bar, "37 % · 12 MB of 48 MB", cancel. The
@@ -14465,7 +14691,7 @@ textarea {
   padding: 6px;
   padding-inline-start: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-ui);
@@ -14566,7 +14792,7 @@ textarea {
 .fp-image-missing {
   position: relative;
   border: 1px dashed var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 .fp-image-missing::after {
@@ -14589,7 +14815,7 @@ textarea {
   width: fit-content;
   max-width: 100%;
   line-height: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 /* A cropped, turned or mirrored picture (#804, modules/files/image-view-dom.ts): a
    box with the shown aspect; the image inside is placed by the custom
@@ -14604,7 +14830,7 @@ textarea {
   height: auto !important;
   aspect-ratio: var(--fp-view-aspect, auto);
   line-height: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .fp-view[data-align="center"] {
   margin-inline: auto;
@@ -14652,8 +14878,8 @@ textarea {
 ::view-transition-old(.db-view-out) {
   animation: fade-out var(--motion-fast) ease both;
 }
-/* Opening a page or another screen (modules/app-shell/view-transition.ts): the main
-   pane cross-fades – opacity only, about 100 ms. Nothing travels: the
+/* Opening a page or another screen (modules/app-shell/view-transition.ts): the new main
+   pane fades in – opacity only, about 100 ms. Nothing travels: the
    title and icon appear where they end (#260). The page below stays
    usable – a tap ends the transition. */
 ::view-transition {
@@ -14665,8 +14891,11 @@ html[data-view-transition="page"] .split-primary > .main-scroll {
 ::view-transition-group(fp-main) {
   animation-duration: var(--motion-fast);
 }
+/* The page before goes at once: only the new one fades in, never two
+   pages' content through each other (#1354). */
 ::view-transition-old(fp-main) {
-  animation: fade-out var(--motion-fast) ease both;
+  animation: none;
+  opacity: 0;
 }
 ::view-transition-new(fp-main) {
   animation: fade-in var(--motion-fast) var(--ease-standard) both;
@@ -14820,6 +15049,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   cursor: default;
 }
 /* ---------- Whiteboard ---------- */
+.sk-board-canvas,
 .whiteboard {
   position: relative;
   height: calc(100dvh - 190px);
@@ -14999,6 +15229,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-rotate {
   cursor: url("/cursors/rotate.svg") 12 12, grab;
 }
+.sk-board-rail,
 .wb-toolbar {
   position: absolute;
   left: 12px;
@@ -15443,6 +15674,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
    the board never scrolls the page, so a 48px strip of page always stays in
    view to scroll with. */
 @media (max-width: 760px) {
+  .sk-board-canvas,
   .whiteboard {
     height: calc(
       100dvh - 57px - var(--safe-top, 0px) -
@@ -15456,6 +15688,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* Phones turned sideways and other short screens. */
 @media (max-height: 500px) and (min-width: 761px) {
+  .sk-board-canvas,
   .whiteboard {
     height: calc(100dvh - 57px - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 40px);
     min-height: 220px;
@@ -15772,7 +16005,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-comment-message:focus-within .wb-comment-message-actions {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .wb-comment-message > span > .wb-comment-message-actions {
     opacity: 1;
   }
@@ -15989,6 +16222,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* The tool bar never grows beyond the board: two columns when space is
    short, scrolling as a last resort. */
+.sk-board-rail,
 .wb-toolbar {
   max-height: calc(100% - 136px);
   overflow-y: auto;
@@ -16350,7 +16584,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   margin: 0;
   padding: 22px 24px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: 0 1px 2px #1724390a;
 }
@@ -16422,7 +16656,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   .settings-body > section,
   .settings-body > div > .settings-section {
     padding: 18px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
   }
   .settings-body .data-table-scroll {
     margin: 0 -16px -18px;
@@ -16434,6 +16668,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* Setting groups bring their own card; the general section card does not
    apply to them. */
+.settings-body > section.sk-settings-card,
+.settings-body .sk-settings-card,
 .settings-body > section.setting-group,
 .settings-body .setting-group {
   margin: 0 0 16px;
@@ -16855,7 +17091,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border-radius: var(--radius-control);
   background: none;
   color: inherit;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   text-align: left;
 }
 .vz-legend.vertical button:hover,
@@ -16884,7 +17120,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   overflow: auto;
   margin: 4px 0 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .vz-table .data-table th,
 .vz-table .data-table td {
@@ -16931,7 +17167,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .vz-placeholder {
   height: 170px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 /* "Live": a dot that breathes while data arrives. */
@@ -17007,14 +17243,14 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: block;
   height: 8px;
   margin-bottom: 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--chart-accent) 16%, transparent);
   overflow: hidden;
 }
 .settings-tile-meter > span {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--chart-accent);
 }
 .settings-tile-meter.high > span {
@@ -17169,7 +17405,7 @@ pre,
    it. The column the dragged card would land in is tinted blue, the tint
    reaching a little past the cards without moving them. */
 .board-column:not(.collapsed) {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   transition:
     background-color 0.16s ease,
     box-shadow 0.16s ease;
@@ -17286,13 +17522,13 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 .board-tinted .board-cell:not(.collapsed) {
   box-sizing: content-box;
   padding: 8px 8px 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .board-tinted > .board-column.collapsed,
 .board-tinted .board-cell.collapsed {
   box-sizing: content-box;
   padding: 8px 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .board-swimlanes.board-tinted .board-lane-head,
 .board-swimlanes.board-tinted .board-lane-cells {
@@ -17404,7 +17640,7 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 /* Drag handle and "open" mark only on hover or keyboard focus with a
    mouse; on touch screens and phones they stay. They fade in where they
    always are, so nothing moves. */
-@media (hover: hover) and (min-width: 601px) {
+@media (hover: hover) and (min-width: 601px) and (not (any-pointer: coarse)) {
   .record-card-wrap > .row-order-handle,
   .record-card-wrap .card-open {
     opacity: 0;
@@ -17441,7 +17677,7 @@ html.pointer-dragging * {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow:
     0 0 0 1px #1d1a1414,
@@ -17541,7 +17777,7 @@ tr.row-lifted > td {
 [data-zone-hint] {
   outline: 2px dashed var(--blue);
   outline-offset: -2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 /* A table column dropped here lands before it. */
 th[data-field-drop] {
@@ -17684,7 +17920,7 @@ th[data-field-drop] {
   height: 16px;
   display: grid;
   place-items: center;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   color: var(--blue);
@@ -17721,7 +17957,7 @@ th[data-field-drop] {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .journal-layout button {
@@ -17814,7 +18050,7 @@ th[data-field-drop] {
 }
 .journal-memory {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   transition: border-color 0.15s ease;
 }
@@ -17825,7 +18061,7 @@ th[data-field-drop] {
   width: 56px;
   height: 56px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .journal-memory span {
   display: grid;
@@ -17896,7 +18132,7 @@ th[data-field-drop] {
   flex-direction: column;
   justify-content: space-between;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   font-variant-numeric: tabular-nums;
   background-size: cover;
@@ -18064,7 +18300,7 @@ th[data-field-drop] {
   margin: 26px 0 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   font-size: var(--text-md);
   color: var(--secondary);
@@ -18211,7 +18447,7 @@ th[data-field-drop] {
 .journal-review-trackers div {
   display: grid;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -18436,7 +18672,7 @@ button.task-assignee {
   gap: 6px;
   padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
 }
@@ -18500,7 +18736,7 @@ button.task-assignee {
 .task-due-picker {
   padding: 4px 6px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .task-due-remove,
@@ -18579,7 +18815,7 @@ button.task-assignee {
   display: block;
   margin-top: 1px;
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 400;
 }
 .chip-options > label[data-active="true"] small {
@@ -18589,7 +18825,7 @@ button.task-assignee {
   margin: 0;
   padding: 4px 10px 2px;
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 /* "Gruppieren": the properties as choices, the options of a grouping
@@ -18772,7 +19008,7 @@ button.task-assignee {
   position: fixed;
   z-index: 400;
   max-width: min(420px, calc(100vw - 16px));
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow:
     0 0 0 1px var(--border),
@@ -18824,7 +19060,7 @@ button.task-assignee {
 
 /* Spoiler text: covered for readers until clicked; hatched while writing. */
 [data-spoiler] {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   padding: 0 2px;
@@ -19011,7 +19247,7 @@ button.task-assignee {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--blue-light);
   font-size: var(--text-md);
 }
@@ -19022,7 +19258,7 @@ button.task-assignee {
 .mcp-config {
   margin: 0 0 8px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -19222,7 +19458,7 @@ h3 .block-reactions {
   margin: 10px 0;
   padding: 4px 12px 6px;
   border: 1.5px solid color-mix(in srgb, #e0782c 45%, var(--border));
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, #e0782c 4%, var(--bg));
 }
 .synced-block.selected {
@@ -19297,7 +19533,7 @@ h3 .block-reactions {
 .synced-block-placeholder {
   padding: 8px 12px;
   border: 1px dashed var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--muted);
   font-size: var(--text-md);
 }
@@ -19486,7 +19722,7 @@ h3 .block-reactions {
 .graph-days select {
   padding: 3px 6px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   font-size: var(--text-field);
@@ -19543,7 +19779,7 @@ h3 .block-reactions {
   align-items: center;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .unlinked-snippet {
   color: var(--muted);
@@ -19798,7 +20034,7 @@ h3 .block-reactions {
   .code-block-note,
   .inline-comment-tools,
   .inline-comment-panel,
-  .add-cover,
+  .page-header-actions,
   .page-top-actions,
   .since-visit,
   .focus-bar,
@@ -20259,7 +20495,7 @@ h3 .block-reactions {
   margin: 8px 0 12px;
   padding: 6px 10px;
   border: 1px solid color-mix(in srgb, #2f9e62 30%, var(--border));
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, #2f9e62 5%, var(--bg));
   font-size: var(--text-md);
 }
@@ -20366,7 +20602,7 @@ h3 .block-reactions {
   align-items: center;
   padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .js-trackers input,
@@ -20452,7 +20688,7 @@ h3 .block-reactions {
   gap: 2px;
   max-height: 240px;
   overflow: auto;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--border);
 }
@@ -20517,7 +20753,7 @@ h3 .block-reactions {
   gap: 4px;
   padding: 5px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: 0 12px 32px -8px #1d1a1440, 0 2px 6px #1d1a1418;
   animation: menu-in var(--motion-menu) var(--ease-standard) both;
@@ -20627,7 +20863,7 @@ h3 .block-reactions {
   white-space: nowrap;
   color: var(--text);
   box-shadow: 1px 0 0 var(--border);
-  border-radius: 7px 0 0 7px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 .text-menu-format .text-menu-turn-button svg {
   color: var(--muted);
@@ -20960,7 +21196,7 @@ h3 .block-reactions {
   padding: 2px 6px 2px 4px;
   margin-left: -4px;
   color: var(--secondary);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   text-decoration: none;
 }
 .record-came-from > a > span {
@@ -21022,7 +21258,7 @@ h3 .block-reactions {
 .row-title-tools:focus-within {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .row-title-tools {
     opacity: 1;
   }
@@ -21038,7 +21274,7 @@ h3 .block-reactions {
 .row-cover .cover-change:focus-visible {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .row-cover .cover-change {
     opacity: 1;
   }
@@ -21091,7 +21327,7 @@ h3 .block-reactions {
 .not-found-reasons li {
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
   line-height: 1.45;
@@ -21120,7 +21356,7 @@ h3 .block-reactions {
 .page-missing-reasons li {
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--secondary);
   font-size: var(--text-md);
@@ -21180,7 +21416,7 @@ h3 .block-reactions {
   color: var(--text);
 }
 .language-flag {
-  font-size: 16px;
+  font-size: var(--text-lg);
   line-height: 1;
 }
 .language-check {
@@ -21342,7 +21578,7 @@ h3 .block-reactions {
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .passkey-list li span {
   display: grid;
@@ -21396,7 +21632,7 @@ h3 .block-reactions {
   width: 260px;
   max-width: 100%;
   height: auto;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #fff;
   box-shadow: 0 1px 3px #0000001f;
 }
@@ -21425,7 +21661,7 @@ h3 .block-reactions {
   max-width: 100%;
   padding: 10px 14px 10px 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -21483,7 +21719,7 @@ h3 .block-reactions {
   max-width: 100%;
   padding: 10px 14px 10px 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -21520,7 +21756,7 @@ h3 .block-reactions {
   max-width: 100%;
   padding: 10px 14px 10px 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -21562,7 +21798,7 @@ h3 .block-reactions {
   max-width: 100%;
   padding: 10px 14px 10px 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -21620,7 +21856,7 @@ h3 .block-reactions {
   width: min(420px, calc(100vw - 32px));
   padding: 22px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
@@ -21667,7 +21903,7 @@ h3 .block-reactions {
   max-width: 760px;
   margin: 16px auto 0;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--blue-light);
   color: var(--secondary);
   font-size: 14px;
@@ -21800,7 +22036,7 @@ h3 .block-reactions {
 }
 .annotator-text {
   border: 1px dashed var(--blue);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(255, 255, 255, 0.85);
   font: 600 16px system-ui, sans-serif;
 }
@@ -22385,7 +22621,7 @@ h3 .block-reactions {
   margin: 12px 0;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .plot-stage {
@@ -22480,7 +22716,7 @@ h3 .block-reactions {
 }
 .plot-legend text {
   fill: var(--text);
-  font: 600 12.5px var(--font-ui);
+  font: 600 12px var(--font-ui);
   paint-order: stroke;
   stroke: var(--surface);
   stroke-width: 4px;
@@ -22497,14 +22733,14 @@ h3 .block-reactions {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .plot-zoom button {
   width: 28px;
   height: 28px;
   padding: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
   color: var(--secondary);
 }
 .plot-zoom button:hover {
@@ -22531,12 +22767,12 @@ h3 .block-reactions {
   width: 26px;
   height: 26px;
   padding: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 .plot-swatch {
   width: 12px;
   height: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   flex: none;
 }
 .plot-name {
@@ -22636,7 +22872,7 @@ h3 .block-reactions {
   width: 64px;
   padding: 3px 6px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   font: var(--text-md) var(--font-mono);
 }
@@ -22659,7 +22895,7 @@ h3 .block-reactions {
   margin: 12px 0;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .flow-svg {
@@ -22698,7 +22934,7 @@ h3 .block-reactions {
 .metric-block {
   margin: 8px 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .ProseMirror-selectednode > .metric-block,
@@ -22771,7 +23007,7 @@ h3 .block-reactions {
 }
 .citation-results {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .citation-results li {
   border-bottom: 1px solid var(--border);
@@ -22879,7 +23115,7 @@ h3 .block-reactions {
   margin: 0;
   padding: 12px 16px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .workflow-settings legend {
@@ -22888,7 +23124,7 @@ h3 .block-reactions {
   margin: 0;
   padding: 0;
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -22970,7 +23206,7 @@ h3 .block-reactions {
   gap: 10px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .record-subtasks li[data-done="true"] a {
   color: var(--muted);
@@ -23014,7 +23250,7 @@ h3 .block-reactions {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .board-wip legend {
   padding: 0 4px;
@@ -23188,7 +23424,7 @@ h3 .block-reactions {
   margin: 24px 0;
   padding: 24px;
   border: 1px dashed var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .sprint-setup svg {
   color: var(--blue);
@@ -23211,7 +23447,7 @@ h3 .block-reactions {
 .sprint-section {
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   transition: border-color 0.15s, background 0.15s;
 }
@@ -23279,7 +23515,7 @@ h3 .block-reactions {
   gap: 10px;
   padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   cursor: grab;
 }
@@ -23347,7 +23583,7 @@ h3 .block-reactions {
 .sprint-row-points {
   min-width: 24px;
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--hover);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -23431,7 +23667,7 @@ h3 .block-reactions {
   position: absolute;
   bottom: 0;
   width: 70%;
-  border-radius: 5px 5px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 .velocity-completed {
   width: 44% !important;
@@ -23467,7 +23703,7 @@ h3 .block-reactions {
 .callout-inline {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--blue-light);
   color: var(--accent-strong);
   font-size: var(--text-md);
@@ -23522,7 +23758,7 @@ h3 .block-reactions {
 }
 .view-type-card {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
@@ -23722,7 +23958,7 @@ h3 .block-reactions {
   justify-self: start;
   width: max-content;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--hover);
 }
 .segmented label,
@@ -23954,7 +24190,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   right: calc(300px + 20px + var(--safe-right));
   /* Less room beside the text: a card over it, as on narrower screens. */
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
 }
@@ -24077,7 +24313,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0 0 12px;
   padding: 8px 12px 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .import-mode legend {
   padding: 0 4px;
@@ -24120,7 +24356,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0 0 12px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .ticket-takeover legend {
   padding: 0 4px;
@@ -24173,7 +24409,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0 0 12px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -24263,7 +24499,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .my-sessions li > span {
   display: grid;
@@ -24356,7 +24592,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .account-identity-text small {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 /* Upload and remove one's own profile picture (#559), under the address. */
@@ -24411,7 +24647,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   overflow-wrap: anywhere;
 }
 .my-sessions small {
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* The danger zone's buttons: red text that keeps 4.5:1 on the card. */
 .settings-body .danger-zone .button.danger,
@@ -24598,7 +24834,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .markdown-export-choices {
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 .markdown-export-choices span {
   display: grid;
@@ -24806,7 +25042,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   align-items: center;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   text-align: left;
@@ -24863,7 +25099,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-feature {
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .onboarding-feature > svg {
   color: var(--blue);
@@ -25075,7 +25311,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .document-editor .footnotes li {
   margin: 3px 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 /* The footnote dialog's hints (modules/screens/ui/editor.tsx). */
 .footnote-format-hint {
@@ -25088,7 +25324,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 /* Formatting inside a note (modules/document-model/footnote-format.ts). */
 .footnotes .footnote-text code {
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--hover);
   font-size: 0.92em;
 }
@@ -25246,7 +25482,7 @@ aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="lt
   max-height: 46vh;
   overflow-y: auto;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: 14px;
   line-height: 1.55;
@@ -25297,10 +25533,10 @@ aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="lt
 }
 .ai-preview pre {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   overflow-x: auto;
 }
 .ai-preview code {
@@ -25313,7 +25549,7 @@ aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="lt
   padding: 4px 10px;
   border-left: 3px solid var(--blue);
   background: var(--bg);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 /* While the answer streams: a pulsing caret after the last text, so it is
    clear more is coming. */
@@ -25402,7 +25638,7 @@ aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="lt
   box-shadow: inset 2px 0 0 var(--blue);
 }
 .ProseMirror .ai-inserted {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   animation: ai-inserted 1.2s ease-out both;
 }
 @keyframes ai-inserted {
@@ -25685,7 +25921,7 @@ aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="lt
 }
 .ai-md code {
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.9em;
@@ -25693,7 +25929,7 @@ aside[data-callout][data-callout-icon]:is([dir="rtl"], [dir="rtl"] :not([dir="lt
 .ai-md pre {
   margin: 0 0 8px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   overflow-x: auto;
 }
@@ -26234,7 +26470,7 @@ td.ai-filled {
 }
 /* A section's heading is a small muted label; its tools ("+", "…") show only
    while the pointer or the focus is on it (touch keeps them in view). */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .sidebar .nav-section-title {
     font-size: 12px;
     font-weight: 500;
@@ -26320,7 +26556,7 @@ td.ai-filled {
       visibility 0s linear 0.18s;
     will-change: transform;
   }
-  .app-shell.desktop-collapsed.nav-open > .sidebar {
+  .app-shell.desktop-collapsed[data-nav="open"] > .sidebar {
     visibility: visible;
     transform: translate3d(0, 0, 0);
     transition: transform 0.18s ease;
@@ -26334,7 +26570,7 @@ td.ai-filled {
     z-index: 41;
     border-radius: 0;
   }
-  .app-shell.desktop-collapsed.nav-open > .mobile-scrim {
+  .app-shell.desktop-collapsed[data-nav="open"] > .mobile-scrim {
     display: block;
   }
 }
@@ -26434,7 +26670,7 @@ td.ai-filled {
   width: 14px;
   height: 14px;
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .sidebar .page-nav > :is(button.tree-toggle, .nav-more, .nav-add) {
     opacity: 0;
   }
@@ -26646,12 +26882,134 @@ td.ai-filled {
   border-color: var(--border);
 }
 .database-toolbar .toolbar-chip.active:hover,
-.database-toolbar .toolbar-chip.active.open {
+.database-toolbar .toolbar-chip.active.open,
+.database-tab-tools .toolbar-chip.active:hover {
   background: var(--hover);
 }
 .toolbar-chip-icon {
   width: 28px;
   padding: 0;
+}
+/* "Alle Gruppen ein-/ausklappen" of a grouped table on the tab row
+   (#1347): shown while the pointer is over the database or a button has
+   the keyboard's focus; always on touch screens. */
+.group-fold-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+@media (hover: hover) and (not (any-pointer: coarse)) {
+  .group-fold-tools {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .database:hover .group-fold-tools,
+  .group-fold-tools:focus-within {
+    opacity: 1;
+  }
+}
+/* The view tabs with the search at the row's end (#1347); where the view
+   may not be changed (reading mode, read-only rights) filter and sort sit
+   there too, as plain icons. The row carries the tabs' line. */
+.database-tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.database-tab-row > .scroll-fade {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.database-tab-row .sk-tabs,
+.database-tab-row .database-tabs {
+  border-bottom: 0;
+}
+.database-tab-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 3px 0;
+}
+.database-tab-tools > .toolbar-right {
+  width: auto;
+  gap: 2px;
+  margin: 0 2px;
+}
+.quiet-tool {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+}
+/* Highlighted only while the person's own filters narrow the view. */
+.quiet-tool.active {
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.quiet-tool[aria-expanded="true"]:not(.active) {
+  color: var(--text);
+  background: var(--hover);
+}
+/* Edit mode: Sort | Filters | Group, Properties, view settings. */
+.toolbar-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+/* Phones: the chips wrap onto several lines, where a divider would dangle
+   at a line's end; the gaps are enough there. */
+@media (max-width: 767.98px) {
+  .toolbar-divider {
+    display: none;
+  }
+}
+/* Below the tabs: the view's own filters, the person's badges and "Filter
+   hinzufügen"; or the view's ordering. */
+.personal-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 4px;
+  font-size: 12px;
+}
+.personal-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+}
+.personal-filter-remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--muted);
+}
+.personal-filter-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.personal-filter-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.personal-filter-menu {
+  max-height: min(360px, 60dvh);
+  overflow-y: auto;
 }
 /* The open search is a <div>, not a <button>: without flex of its own its
    icon, field and ✕ sat on a line at the top of the chip – the text above
@@ -26700,7 +27058,7 @@ td.ai-filled {
   margin: 0 4px 0 2px;
   padding: 1px 4px 1px 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   box-shadow: none;
   font-size: 12px;
@@ -26775,7 +27133,7 @@ td.ai-filled {
 }
 .chip-panel > p {
   margin: 0;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* Text fields and selects fill the panel; checkboxes and radios keep
    their own size (a radio at 100 % stretched into a bar, design review). */
@@ -27258,6 +27616,57 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells .tag {
   max-width: 100%;
 }
+/* Files cells with "Zellen umbrechen" (#1311, modules/files/ui/file-thumbnails.tsx):
+   the images as square thumbnails, side by side and wrapping, as big as
+   modules/files/file-thumbnails.ts works out for the column (--file-thumb, 48–160 px);
+   other files stay chips after them. Not clamped to 10 lines like text: the
+   cell shows at most 12 thumbnails and "+N". Each box has its size before
+   its image loads, so the rows do not move. */
+.data-table.wrap-cells .cell-wrap.cell-files {
+  display: block;
+  max-height: none;
+}
+.file-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+/* The published table sizes its columns by their content: the thumbnails
+   stay within the column's width as the view stores it. */
+.data-table:not(.configurable-table) .file-thumbs {
+  max-width: var(--file-thumbs-width, 100%);
+}
+/* Scoped to the cell's thumbnails: .file-thumb alone is also the 32 px
+   image of a file in the Files editor (.files-input, modules/databases/ui/
+   cell-input.tsx), which these rules made 72 px with a frame. */
+.file-thumbs .file-thumb {
+  flex: none;
+  display: block;
+  width: var(--file-thumb, 72px);
+  height: var(--file-thumb, 72px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+}
+.file-thumbs .file-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.file-thumbs .file-thumb:hover {
+  border-color: var(--focus-border);
+}
+.file-thumbs .file-thumb:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+.file-thumbs-more {
+  font-size: 12px;
+}
 @media (max-width: 640px) {
   .chip-popover {
     min-width: min(300px, calc(100vw - 16px));
@@ -27423,7 +27832,7 @@ tr:hover .row-open-mark,
   min-width: 0;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
@@ -27562,7 +27971,7 @@ tr:hover .row-open-mark,
 }
 .dashboard-ai-result {
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   padding: 12px 14px;
 }
 .dashboard-ai-result h3 {
@@ -27588,7 +27997,7 @@ tr:hover .row-open-mark,
   gap: 2px;
   padding: 8px 10px;
   border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .dashboard-ai-preview li.size-small {
@@ -27665,7 +28074,7 @@ tr:hover .row-open-mark,
   display: flex;
   margin: 0 0 14px;
   border: 1px solid #f0c9c9;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #fdf0f0;
   color: #8e1f24;
 }
@@ -27930,6 +28339,7 @@ tr:hover .row-open-mark,
   }
   /* The document toolbar sits on the bar; with the keyboard open the bar is
      gone and the toolbar takes the bottom edge alone. */
+  .app-shell:not(.keyboard-open) .page-layout .sk-toolbar,
   .app-shell:not(.keyboard-open) .page-layout .editor-toolbar {
     bottom: var(--tab-bar-space);
     padding-bottom: 4px;
@@ -28241,7 +28651,7 @@ html.hide-keyboard-fab-shown .modal {
   gap: 2px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-variant-numeric: tabular-nums;
 }
 .time-report-totals span,
@@ -28306,7 +28716,7 @@ html.hide-keyboard-fab-shown .modal {
   margin: 0;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .time-report-rate-list label {
   display: grid;
@@ -28480,7 +28890,7 @@ body:not(.print-view) .presentation-print {
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .presenter-next h2,
@@ -28501,7 +28911,7 @@ body:not(.print-view) .presentation-print {
 }
 .presenter-notes {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .presenter-notes > p,
 .presenter-notes-text {
@@ -28568,7 +28978,7 @@ body:not(.print-view) .presentation-print {
 .frame-drop-zone {
   inset: 0;
   border: 2px dashed var(--blue);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--blue-light) 85%, transparent);
   color: var(--accent-strong);
 }
@@ -28629,7 +29039,7 @@ body:not(.print-view) .presentation-print {
   margin: 0 2px 4px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--opt-bg);
   color: var(--opt-fg);
   font-size: var(--text-sm);
@@ -28695,7 +29105,7 @@ body:not(.print-view) .presentation-print {
   padding: 0 4px 0 10px;
   border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   color: var(--muted);
 }
 .frame-tab:hover {
@@ -28742,7 +29152,7 @@ body:not(.print-view) .presentation-print {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .frame-tab-close {
     opacity: 1;
   }
@@ -29003,7 +29413,7 @@ html.split-resizing.split-resizing-stacked * {
 .shortcut-row.recording {
   margin: 0 -8px;
   padding-inline: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--blue-light);
 }
 .shortcut-actions {
@@ -29163,7 +29573,7 @@ html.split-resizing.split-resizing-stacked * {
 .e2ee-file img {
   display: block;
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .e2ee-file.failed {
   min-height: 24px;
@@ -29261,7 +29671,7 @@ html.split-resizing.split-resizing-stacked * {
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-weight: 400;
 }
@@ -29340,7 +29750,7 @@ html.split-resizing.split-resizing-stacked * {
   gap: 8px 14px;
   padding: 12px 16px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 /* The AI settings are one form: the status keeps the distance of the
@@ -29647,7 +30057,7 @@ html.split-resizing.split-resizing-stacked * {
 }
 .ws-item-text > small {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 .ws-item-text > code,
@@ -29847,7 +30257,7 @@ html.split-resizing.split-resizing-stacked * {
 }
 .slack-import-list {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .slack-import-list summary {
   cursor: pointer;
@@ -29914,7 +30324,7 @@ label.ws-check {
   min-height: 40px;
   margin: 0;
   font-weight: 400;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   cursor: pointer;
 }
 label.ws-check > span {
@@ -29924,7 +30334,7 @@ label.ws-check > span {
 }
 label.ws-check small {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* The groups of an invite link or invitation (#861): many scroll. */
 .ws-checklist > li {
@@ -30771,7 +31181,7 @@ label.ws-search input {
   color: #e8590c;
 }
 /* Touch screens have no hover: the tools stay visible. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .notebook-cell-tools .icon-button {
     opacity: 0.92;
   }
@@ -31512,7 +31922,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-cover {
   height: 168px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
 }
 [data-theme="dark"] .home-cover {
@@ -31584,7 +31994,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-widget.card {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   padding: var(--home-pad) calc(var(--home-pad) + 2px);
 }
@@ -31642,7 +32052,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-widget.card .home-widget-head h2 {
   min-width: 0;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .home-widget.card .home-widget-head h2 svg {
   color: var(--secondary);
@@ -31731,7 +32141,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   align-items: center;
   gap: 8px;
   padding: 3px 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 @media (hover: hover) {
   .home-tasks li:hover {
@@ -32010,7 +32420,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-stats > div {
   background: var(--surface);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   display: flex;
   flex-direction: column-reverse;
@@ -32104,7 +32514,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-base);
 }
 .home-edit-title small {
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
 }
 .home-grid.dragging,
 .home-grid.dragging * {
@@ -32113,7 +32523,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .home-widget.editing {
   outline: 1.5px dashed color-mix(in srgb, var(--blue) 40%, var(--border));
   outline-offset: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding-top: 44px;
 }
 .home-widget.editing.card {
@@ -32135,7 +32545,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   right: 6px;
   display: flex;
   padding: 2px 4px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -32187,7 +32597,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-gallery-tile {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .home-gallery-tile:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
@@ -32471,7 +32881,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   display: grid;
   gap: 22px;
   scroll-margin-top: 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .journal-daynav {
   border: 1px solid var(--border);
@@ -32550,7 +32960,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .journal-ai-summary {
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .journal-ai-summary h3 {
   display: flex;
@@ -32859,7 +33269,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   gap: var(--action-gap);
   padding: 4px 4px 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
 }
@@ -32952,7 +33362,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--muted);
 }
 @media (hover: hover) {
@@ -33001,7 +33411,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .admin-banner-preview .instance-banner {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .admin-banner-form textarea {
   resize: vertical;
@@ -33030,7 +33440,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .security-verdict {
   align-items: flex-start;
   padding: 16px 18px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: #e8f3ec;
   color: #2f5a41;
@@ -33086,7 +33496,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-left: 4px solid #d9a33a;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .security-incident.critical {
   border-left-color: #c2453f;
@@ -33118,7 +33528,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .security-incident-page-head {
   border: 1px solid var(--border);
   border-left: 4px solid #d9a33a;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .security-incident-page.critical .security-incident-page-head {
   border-left-color: #c2453f;
@@ -33686,7 +34096,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .step-up-confirm {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .step-up-confirm legend {
   padding: 0 4px;
@@ -33713,7 +34123,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
    options), in place of its buttons; the three answers wrap at phone width. */
 .option-rename-confirm {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .option-rename-confirm .settings-heading {
   margin-top: 0;
@@ -33731,7 +34141,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .merge-candidate {
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   color: inherit;
   background: transparent;
   cursor: pointer;
@@ -33753,7 +34163,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 .merge-pair > div:first-child {
@@ -34583,7 +34993,7 @@ html.native-app body {
   margin: 12px 0;
   padding: 10px 14px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 @media (max-width: 640px) {
@@ -34703,7 +35113,7 @@ html.native-app body {
   font-style: italic;
 }
 .meeting-block.meeting-transcript-open [data-meeting-part="transcript"] {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   box-shadow: 0 0 0 1px var(--border);
 }
 p[data-segment][data-edited]::before {
@@ -34743,7 +35153,7 @@ p[data-segment][data-edited]::before {
 p[data-segment] {
   margin: 0;
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition: background 0.4s;
 }
 .meeting-segment::before,
@@ -35041,7 +35451,7 @@ a.favorite-nav.selected {
   margin-bottom: 18px;
   padding: 12px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .level-notice p {
@@ -35203,7 +35613,7 @@ td > span > .required-missing:only-child {
    a space's settings while the workspace overrides its choice. */
 .setting-rows > .setting-note.ws-library-places {
   color: var(--muted);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .ws-library-confirm > p {
@@ -35245,7 +35655,7 @@ td > span > .required-missing:only-child {
   position: relative;
   outline: 2px dashed var(--blue);
   outline-offset: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .database-drop-hint {
   border: 1px solid var(--blue);
@@ -35264,7 +35674,7 @@ td > span > .required-missing:only-child {
 .nav-section.space-file-drop {
   outline: 2px dashed var(--blue);
   outline-offset: -2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--blue-light);
 }
 /* Files uploaded as pages (#569, modules/files/ui/file-page-uploads.tsx): one
@@ -35280,7 +35690,7 @@ td > span > .required-missing:only-child {
   overflow: auto;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -36331,4 +36741,275 @@ td > span > .required-missing:only-child {
   color: var(--muted);
   pointer-events: none;
   user-select: none;
+}
+
+.sk-head,
+.document-header {
+  position: relative;
+}
+.sk-title-box,
+.page-title {
+  /* The size through --page-title-size (set below for narrower windows,
+     phones, a journal day and print) and !important: the iPhone/iPad app
+     (flowplan-app's bridge script) adds
+     `textarea{font-size:max(16px,1em)!important}` against iOS zooming into
+     fields, which shrank the title to 16 px wherever no rule of the page's
+     had !important – on the iPad with the sidebar hidden (#643). */
+  font-size: var(--page-title-size, 38px) !important;
+  letter-spacing: -0.028em;
+  font-weight: 650;
+  line-height: 1.3;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  background: transparent;
+  margin: 0 0 21px;
+  border-radius: 0;
+  box-shadow: none !important;
+  /* A <textarea> (modules/documents/ui/page-title-field.tsx) that grows with its
+     lines: a title longer than the column wraps instead of being cut off
+     (#643). */
+  display: block;
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.page-header-actions {
+  position: absolute;
+  top: 18px;
+  left: 75px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.document-header:hover .page-header-actions > .text-button,
+.page-header-actions:focus-within > .text-button {
+  opacity: 1;
+}
+.add-comment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.database-compact-head > .database-tab-row {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+@media (max-width: 767.98px) {
+  .sk-icon-box,
+  .large-page-icon {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 767.98px) {
+  .sk-paragraphs,
+  .document-editor {
+    font-size: calc(16px * var(--text-scale, 1));
+    line-height: 1.85;
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-icon-box,
+  .large-page-icon {
+    margin-bottom: 10px;
+  }
+}
+.group-summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-arrange-sheet .block-arrange-hint {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+}
+.block-arrange-error {
+  margin: 0 0 8px;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+.block-arrange-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block-arrange-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px 0 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.block-arrange-row.lifted {
+  position: relative;
+  z-index: 2;
+  translate: 0 var(--arrange-shift, 0px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+.block-arrange-list.dragging .block-arrange-row:not(.lifted) {
+  opacity: 0.85;
+}
+.block-arrange-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.block-arrange-kind {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.block-arrange-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.block-arrange-preview.empty {
+  color: var(--muted);
+  font-style: italic;
+}
+.block-arrange-row .icon-button {
+  min-width: 40px;
+  min-height: 44px;
+}
+.block-arrange-row .icon-button:disabled {
+  opacity: 0.3;
+}
+.block-arrange-grip {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  /* Held to lift (as a block's handle): a swipe over it scrolls the sheet. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.block-arrange-grip[data-drag-lifted],
+.block-arrange-row.lifted .block-arrange-grip {
+  background: var(--hover);
+  color: var(--text);
+  cursor: grabbing;
+}
+.block-arrange-drop {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  pointer-events: none;
+}
+.settings-home-head h1,
+.sk-settings-head h1,
+.settings-detail-head h1 {
+  margin: 0 0 2px;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.settings-home-head p,
+.sk-settings-head p,
+.settings-detail-head p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.sk-settings-bar,
+.settings-detail-bar {
+  display: none;
+}
+.sk-settings-crumbs,
+.settings-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.sk-settings-head,
+.settings-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+@container main (max-width: 767.98px) {
+  .settings-home-head h1,
+  .sk-settings-head h1,
+  .settings-detail-head h1 {
+    font-size: 22px;
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-settings-crumbs,
+  .settings-breadcrumb {
+    display: none;
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-settings-bar,
+  .settings-detail-bar {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: -16px -16px 12px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-settings-back,
+  .settings-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--blue);
+    font-size: 15px;
+    font-weight: 500;
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-settings-head,
+  .settings-detail-head {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+}
+@container main (max-width: 767.98px) {
+  .sk-settings-head > div:not(.settings-detail-actions),
+  .settings-detail-head > div:not(.settings-detail-actions) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.database-toolbar .toolbar-chip.active,
+.database-tab-tools .toolbar-chip.active {
+  color: var(--text);
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
 }

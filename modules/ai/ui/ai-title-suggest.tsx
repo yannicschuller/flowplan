@@ -130,7 +130,7 @@ export function AiTitleSuggest({
         <Sparkle size={15} weight="fill" aria-hidden className="text-primary" />
         <strong>{label}</strong>
         {ranOn === "device" && phase.step === "done" && <DeviceAiChip />}
-        <button type="button" className="icon-button ml-auto" aria-label={t("Verwerfen", "Dismiss")} title={t("Verwerfen", "Dismiss")} onClick={onClose}>
+        <button type="button" className="icon-button ml-auto" aria-label={t("Verwerfen", "Dismiss||reject")} title={t("Verwerfen", "Dismiss||reject")} onClick={onClose}>
           <X size={15} />
         </button>
       </div>
@@ -181,7 +181,7 @@ export function AiTitleSuggest({
               {t("Neue Vorschläge", "New suggestions")}
             </button>
             <button type="button" className="button compact" onClick={onClose}>
-              {t("Verwerfen", "Dismiss")}
+              {t("Verwerfen", "Dismiss||reject")}
             </button>
             <button type="submit" className="button compact primary" disabled={!chosen || applying}>
               <Check size={14} />

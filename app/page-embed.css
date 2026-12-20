@@ -4,7 +4,7 @@
   min-width: 0;
   border: 1px solid var(--border);
   border-left: 3px solid var(--blue);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .page-embed-inner {
@@ -51,7 +51,7 @@ a.page-embed-source:hover .page-embed-title {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .page-embed-refresh,
   .page-embed-gear {
     opacity: 1;

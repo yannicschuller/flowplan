@@ -12,11 +12,19 @@
 // In the fork a new comment typed and left unsent stays as a draft in this
 // tab (modules/comments/comment-drafts.ts): the button stays while one
 // waits, so the draft can be reopened.
+//
+// Text comments in the margin (#1332): on a page the button and its panel
+// go entirely – the open threads stand beside their passage, and every
+// thread (a resolved one, one whose passage is gone) is in the page's
+// comments (the speech bubble). Opened from there, the panel still shows
+// with its button, so it can be closed. Without the margin's room (narrow
+// windows, phones) and on a record it stays as above.
 export function textCommentsButtonShown({
   open,
   threads,
   overview,
   draft = false,
+  margin = false,
 }: {
   // The panel is open.
   open: boolean;
@@ -25,8 +33,12 @@ export function textCommentsButtonShown({
   overview: boolean;
   // A new comment of this page or record waits as a draft.
   draft?: boolean;
+  // Open text comments show in the margin beside the text (the setting and
+  // the room for it, modules/comments/comment-margin-pref.ts).
+  margin?: boolean;
 }): boolean {
   if (open || draft) return true;
+  if (margin && overview) return false;
   if (threads.some((t) => !t.resolved)) return true;
   return !overview && threads.length > 0;
 }

@@ -41,7 +41,7 @@ export function changeText(t: T, c: LimitsChange): string {
   const count = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : num(Number(v)));
   const minutes = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : t(`${num(Number(v))} Minuten`, `${num(Number(v))} minutes`));
   const days = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("keine Wartezeit", "no wait") : t(`${num(Number(v))} Tage`, `${num(Number(v))} days`));
-  const onOff = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v ? t("an", "on") : t("aus", "off"));
+  const onOff = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v ? t("an", "on||switch") : t("aus", "off"));
   const mode = (v: V) => (v === "add" ? t("zusätzlich (Add-on)", "additional (add-on)") : t("Grenze", "limit"));
   const unit = (v: V) => (v === "cost" ? t("Kosten", "cost") : t("Tokens", "tokens"));
   switch (c.area) {

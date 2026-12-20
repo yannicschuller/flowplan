@@ -308,7 +308,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
         setError("");
         setStep(next);
       }}
-      submitLabel={draft.firstRun ? t("Einrichten und sichern", "Set up and back up") : t("Einrichten", "Set up")}
+      submitLabel={draft.firstRun ? t("Einrichten und sichern", "Set up and back up") : t("Einrichten", "Set up||action")}
       busy={!!busy}
       busyLabel={busy === "finish" ? t("Wird eingerichtet …", "Setting up …") : undefined}
       dirty={dirty}

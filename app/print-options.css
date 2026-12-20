@@ -97,11 +97,11 @@
 }
 .print-field > span {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .print-note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 @media (max-width: 600px) {
@@ -136,7 +136,7 @@
 }
 .print-preset-editor {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 /* PDF templates (#1206, modules/import-export/ui/pdf-template-editor.tsx): the list,
    the source with its messages, and the preview's pages. */
@@ -161,7 +161,7 @@
   text-align: left;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -224,7 +224,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--danger);
 }
 .pdf-template-errors .text-button {

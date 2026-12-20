@@ -7,9 +7,10 @@ import { join } from "node:path";
 // Text comments in the margin (#387): on wide screens open text comments
 // stand as cards beside their passage; a click on the highlight or the card
 // opens the thread in place; a new comment's form opens there too; resolved
-// threads leave the margin; the table of contents gives way. Narrow
-// screens and the setting "below the document" keep the panel, where a
-// click on a highlight brings the thread into view.
+// threads leave the margin; the table of contents gives way; no
+// "Textkommentare (n)" below the document then (#1332). Narrow screens and
+// the setting "below the document" keep the panel, where a click on a
+// highlight brings the thread into view.
 const LOAD = 30_000;
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = "/tmp/claude-0/-home-user/f16eb679-8174-54bb-ad77-fd87de0398b3/scratchpad";
@@ -139,23 +140,54 @@ test.describe("text comments in the margin (#387)", () => {
     await mark(page, "Foxtrot").click();
     const active = page.locator(".comment-margin-card.active");
     await expect(active).toContainText("Second note on Foxtrot");
-    await expect(active.getByRole("textbox", { name: "Antwort", exact: true })).toBeVisible();
+    // The reply field opens with "Antworten" (#1332): no editor until then.
+    const reply = active.getByRole("textbox", { name: "Antwort", exact: true });
+    const replyButton = active.getByRole("button", { name: "Antworten", exact: true });
+    await expect(replyButton).toBeVisible();
+    await expect(reply).toHaveCount(0);
+    await expect(active.getByRole("button", { name: "Antwort senden", exact: true })).toHaveCount(0);
     await expect(page.locator(".tiptap .inline-comment-active")).toHaveText("Foxtrot");
     expect(Math.abs((await top(active)) - (await top(mark(page, "Foxtrot"))))).toBeLessThan(6);
     expect(Math.abs((await page.evaluate(() => document.querySelector(".tiptap")!.getBoundingClientRect().top)) - before)).toBeLessThan(40);
     await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
-    // Reply in the card; collapsed it shows the number of replies.
-    await active.getByRole("textbox", { name: "Antwort", exact: true }).click();
-    await page.keyboard.type("A reply in the margin");
-    await active.getByRole("button", { name: "Antwort senden", exact: true }).click();
+    // Reply in the card, in the compact composer: focused, no toolbar, no
+    // "Ctrl + Enter" hint; Shift+Enter is a new line, Enter sends.
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await expect(active.getByRole("toolbar")).toHaveCount(0);
+    await expect(active.locator(".comment-input-hint")).toHaveCount(0);
+    await expect(active.getByRole("button", { name: "Antwort senden", exact: true })).toBeDisabled();
+    // Cancel closes the field and keeps the card open.
+    await active.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    await expect(reply).toHaveCount(0);
+    await expect(replyButton).toBeFocused();
+    await expect(page.locator(".comment-margin-card.active")).toHaveCount(1);
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await page.keyboard.type("A reply");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("in the margin");
+    await expect(reply.locator("br:not(.ProseMirror-trailingBreak)")).toHaveCount(1);
+    await expect(active.locator(".inline-comment-message")).toHaveCount(1);
+    await page.keyboard.press("Enter");
     await expect(active.locator(".inline-comment-message")).toHaveCount(2);
+    await expect(active.locator(".inline-comment-message").nth(1)).toContainText("in the margin");
+    // Sent: the field closes, the focus stays in the card.
+    await expect(reply).toHaveCount(0);
+    await expect(replyButton).toBeFocused();
     await page.screenshot({ path: `${shots}/margin-wide-light.png` });
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.screenshot({ path: `${shots}/margin-wide-dark.png` });
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await active.getByRole("textbox", { name: "Antwort", exact: true }).click();
+    // Escape closes the reply field first, a second one the card.
+    await replyButton.click();
+    await expect(reply).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reply).toHaveCount(0);
+    await expect(page.locator(".comment-margin-card.active")).toHaveCount(1);
+    await expect(replyButton).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".comment-margin-card.active")).toHaveCount(0);
     await expect(card(page, "Second note")).toContainText("1 Antwort");
@@ -177,12 +209,19 @@ test.describe("text comments in the margin (#387)", () => {
     await expect(page.locator(".comment-margin-card")).toHaveCount(2);
     await expect(card(page, "First note")).toHaveCount(0);
     await expect(mark(page, "Bravo")).toHaveCount(0);
-    // The panel below the document stays the overview, with its filter.
-    await page.getByRole("button", { name: /^Textkommentare \(/ }).click();
-    await page.locator(".inline-comment-panel select").selectOption("resolved");
-    await expect(page.locator(".inline-thread-link")).toHaveCount(1);
-    await page.locator(".inline-comment-panel select").selectOption("open");
-    await expect(page.locator(".inline-thread-link")).toHaveCount(2);
+    // With the margin no "Textkommentare (n)" below the document (#1332):
+    // the page's comments (the speech bubble) are the overview, with the
+    // resolved thread under their filter.
+    await expect(page.getByRole("button", { name: /^Textkommentare \(/ })).toHaveCount(0);
+    await expect(page.locator(".inline-comment-panel")).toHaveCount(0);
+    await page.locator(".comments-button").click();
+    const hub = page.locator(".comments-panel");
+    await hub.getByLabel("Status der Kommentare").selectOption("resolved");
+    await expect(hub.locator(".comment-text")).toHaveCount(1, { timeout: LOAD });
+    await expect(hub.locator(".comment-text")).toContainText("First note on Bravo");
+    await hub.getByLabel("Status der Kommentare").selectOption("open");
+    await expect(hub.locator(".comment-text")).toHaveCount(2);
+    await hub.getByRole("button", { name: "Kommentare schließen", exact: true }).click();
     expect(f.errors).toEqual([]);
   });
 

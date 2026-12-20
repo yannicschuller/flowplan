@@ -33,9 +33,10 @@
 }
 /* Notices that stay with the page (a template draft, a library's book,
    "Seit deinem letzten Besuch") above the board. */
-.page-content.board-full > :not(.whiteboard, .wb-title-card) {
+.page-content.board-full > :not(.whiteboard, .wb-title-card, .sk-board-canvas, .sk-board-card, .sr-only) {
   margin: 12px 16px 0;
 }
+.page-content.board-full .sk-board-canvas:not(.wb-fullscreen),
 .page-content.board-full .whiteboard:not(.wb-fullscreen) {
   flex: 1 1 auto;
   height: auto;
@@ -71,6 +72,7 @@
 /* ---- the card ---- */
 /* The board's sibling, placed over its top left (--wb-board-top: where the
    board starts in the page). */
+.sk-board-card,
 .wb-title-card {
   position: absolute;
   top: calc(var(--wb-board-top, 0px) + 12px);
@@ -134,7 +136,7 @@
   font-size: 18px;
   line-height: 1;
 }
-.wb-title-card .add-cover {
+.wb-title-card .page-header-actions {
   display: none;
 }
 .wb-title-card .page-title {
@@ -216,6 +218,7 @@
 
 /* ---- the board's tools beside it ---- */
 /* The tool bar on the left: centred in the room below the card. */
+.sk-board-canvas:not(.wb-layout-dock) .sk-board-rail,
 .whiteboard:not(.wb-layout-dock) .wb-toolbar {
   top: calc(50% + var(--wb-head-h, 0px) / 2);
   max-height: calc(100% - 136px - var(--wb-head-h, 0px));

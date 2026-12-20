@@ -25,7 +25,7 @@
 }
 .mw-card dd {
   margin: 0 0 0 21px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .mw-summary.full .mw-card {

@@ -21,6 +21,7 @@ export default function CommentHubReply({
   thread,
   onSent,
   author,
+  compact = false,
 }: {
   pageId: string;
   thread: InlineThread;
@@ -28,6 +29,7 @@ export default function CommentHubReply({
   onSent: () => void | Promise<void>;
   // The signed-in person: their avatar stands before the field.
   author?: { id: string; name: string };
+  compact?: boolean;
 }) {
   const t = useT();
   const [body, setBody] = useState(""),
@@ -36,7 +38,10 @@ export default function CommentHubReply({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [replies, setReplies] = useState<InlineMessage[] | null>(null),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(false),
+    [replying, setReplying] = useState(false);
+  const ready = !busy && commentReady(body, content);
+  const sendLabel = t("Antwort senden", "Send reply");
   const count = Math.max(0, thread.messageCount - 1);
   async function loadReplies() {
     setLoading(true);
@@ -72,7 +77,11 @@ export default function CommentHubReply({
             {count === 1 ? t("1 Antwort zeigen", "Show 1 reply") : t(`${count} Antworten zeigen`, `Show ${count} replies`)}
           </button>
         ))}
-      {thread.resolved ? null : (
+      {thread.resolved ? null : !replying ? (
+        <button type="button" className="text-button comment-hub-reply-open" onClick={() => setReplying(true)}>
+          {t("Antworten", "Reply")}
+        </button>
+      ) : (
         <form
           className="flex items-start gap-2"
           onSubmit={async (e) => {
@@ -85,6 +94,7 @@ export default function CommentHubReply({
               setBody("");
               setContent(null);
               setMessageId(crypto.randomUUID());
+              setReplying(false);
               await onSent();
               if (replies) await loadReplies();
             } catch (err) {
@@ -102,23 +112,39 @@ export default function CommentHubReply({
           )}
           <CommentComposer
             key={thread.id}
-            compact
-            placeholder={t("Antworten …", "Reply …")}
-            trailing={
-              <button type="submit" className="comment-send" aria-label={t("Antwort senden", "Send reply")} title={t("Antwort senden", "Send reply")} disabled={busy || !commentReady(body, content)}>
-                <ArrowCircleUp weight="fill" aria-hidden />
-              </button>
-            }
             label={t("Antwort", "Reply||noun")}
             pageId={pageId}
             body={body}
             content={content}
             disabled={busy}
+            autoFocus
+            compact={compact}
+            placeholder={compact ? t("Antworten …", "Reply …") : undefined}
+            trailing={
+              compact ? (
+                <button
+                  className="comment-send"
+                  aria-label={sendLabel}
+                  title={t("Senden (Enter) · neue Zeile mit Umschalt+Enter", "Send (Enter) · new line with Shift+Enter")}
+                  disabled={!ready}
+                >
+                  <ArrowCircleUp weight="fill" />
+                </button>
+              ) : undefined
+            }
             onChange={(text, next) => {
               setBody(text);
               setContent(next ?? null);
             }}
           />
+          {!compact && (
+            <button className="button primary compact" disabled={!ready}>
+              {sendLabel}
+            </button>
+          )}
+          <button type="button" className="text-button" onClick={() => setReplying(false)}>
+            {t("Abbrechen", "Cancel")}
+          </button>
         </form>
       )}
       {error && (

@@ -41,6 +41,8 @@ import * as filesIdHtml from "../files/[id]/html/handler";
 import * as filesIdInk from "../files/[id]/ink/handler";
 import * as filesIdName from "../files/[id]/name/handler";
 import * as filesIdOffice from "../files/[id]/office/handler";
+import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
+import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
 import * as filesIdSheet from "../files/[id]/sheet/handler";
 import * as formsTokenFontsFontId from "../forms/[token]/fonts/[fontId]/handler";
@@ -177,6 +179,7 @@ const routes = apiRoutes([
   ["mobile/share/[action]", mobileShareAction],
   ["mobile/widgets/[action]", mobileWidgetsAction],
   ["move/[...path]", movePath],
+  ["nextcloud/[[...path]]", nextcloudPath],
   ["openapi.json", openapiJson],
   ["pages/[id]/ink", pagesIdInk],
   ["pages/[id]/recordings", pagesIdRecordings],
@@ -201,6 +204,7 @@ const routes = apiRoutes([
   ["share/[token]/fonts/[fontId]", shareTokenFontsFontId],
   ["share/[token]/ink", shareTokenInk],
   ["share/[token]/live", shareTokenLive],
+  ["share/[token]/nextcloud/[[...path]]", shareTokenNextcloudPath],
   ["share/[token]/notebook", shareTokenNotebook],
   ["share/[token]", shareToken],
   ["share/[token]/unlock", shareTokenUnlock],

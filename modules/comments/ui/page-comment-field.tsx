@@ -29,11 +29,13 @@ export function PageCommentField({
   submitLabel,
   extra,
   author,
+  autoStart = false,
 }: {
   pageId: string;
   rowId?: string;
   // The signed-in person: their avatar stands before the field.
   author?: { id: string; name: string };
+  autoStart?: boolean;
   act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   placeholder: string;
   submitLabel?: string;
@@ -77,6 +79,7 @@ export function PageCommentField({
         reportError(error, { background: true });
       });
   };
+  if (autoStart) return <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} extra={extra} author={author} placeholder={placeholder} />;
   if (start)
     return (
       <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} extra={extra} author={author} placeholder={placeholder} />

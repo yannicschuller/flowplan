@@ -187,6 +187,9 @@ test("comments hidden by one person: gone for them, not for a colleague; back wi
     const colleagueContext = await signedIn(browser, colleague.token, mobile);
     const other = await colleagueContext.newPage();
     try {
+      // Text comments below the document, as for the first person (with the
+      // margin they show beside the text instead, #1332).
+      await send(other, { action: "profile.commentMargin", commentMargin: false });
       expect(await documentComments(other, doc.id)).toEqual({ bar: 1, button: 1 });
       expect((await recordComments(other, db.id, row.id)).section).toBe(1);
       await send(other, { action: "comment.create", pageId: doc.id, body: "Von Lea" });

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { appleOS, detectOS } from "../modules/shared/device-os";
-import { fromHardwareKeyboard, hintsVisible } from "../modules/ui/keyboard-hints";
-import { cleanOverrides, comboFromEvent, eventMatches, formatCombo, resolveKeymap, type KeyLike } from "../modules/ui/keymap";
+import { fromHardwareKeyboard, hardwareKeyboardUsed, hintsVisible, noteHardwareKeyboard } from "../modules/ui/keyboard-hints";
+import { DEFAULT_KEYMAP, cleanOverrides, comboFromEvent, eventMatches, formatCombo, resolveKeymap, type KeyLike } from "../modules/ui/keymap";
 
 const UA = {
   mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
@@ -107,4 +107,17 @@ test("hints only where a keyboard is", () => {
   assert.equal(fromHardwareKeyboard(key("k", { metaKey: true })), true);
   assert.equal(fromHardwareKeyboard(key("n", { altKey: true })), true);
   assert.equal(fromHardwareKeyboard(key("Alt", { altKey: true })), false);
+});
+
+test("#1354: an iPad with a keyboard opens the shortcut overview with ⌘/ and types into its search", () => {
+  // iPadOS asks for pages as a Mac; the touch screen makes it an iPad, an Apple device.
+  const ipad = detectOS({ platform: "MacIntel", userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", maxTouchPoints: 5 });
+  assert.equal(ipad, "ipados");
+  assert.ok(appleOS(ipad));
+  const slash: KeyLike = { key: "/", code: "Slash", ctrlKey: false, metaKey: true, altKey: false, shiftKey: false };
+  assert.ok(DEFAULT_KEYMAP.shortcuts.some((combo) => eventMatches(slash, combo, true)));
+  // The overview focuses its search on a touch screen once a hardware keyboard was used.
+  assert.equal(hardwareKeyboardUsed(), false);
+  noteHardwareKeyboard();
+  assert.equal(hardwareKeyboardUsed(), true);
 });

@@ -123,8 +123,8 @@ const OUTPUT_LABELS = {
   first: ["Erster", "First"],
   page: ["Seite", "Page"],
   actor: ["Ausgelöst von", "Triggered by"],
-  from: ["Von", "From"],
-  to: ["Nach", "To"],
+  from: ["Von", "From||source"],
+  to: ["Nach", "To||target"],
 } satisfies Record<string, [string, string]>;
 const recordOut = (key: keyof typeof OUTPUT_LABELS = "record"): OutputField => ({ key, label: OUTPUT_LABELS[key], type: "record", children: RECORD_OUTPUT });
 const pageOut = (key = "page", label: [string, string] = OUTPUT_LABELS.page): OutputField => ({ key, label, type: "page", children: PAGE_OUTPUT });

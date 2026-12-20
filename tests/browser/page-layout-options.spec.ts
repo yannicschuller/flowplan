@@ -9,6 +9,12 @@ import { createdResult } from "../helpers/created-result";
 // - "Seitenkommentare: über dem Text" (#1282): the page's comments below its
 //   properties, above the text, instead of the panel on the right; the
 //   speech bubble brings them into view; with many, one line to expand.
+//   Only the page's own comments (#1332): a text comment stays beside its
+//   passage; all threads and filters on request; the compact composer
+//   (one line, Enter sends, Shift+Enter a new line, formatting on request);
+//   on a page without comments "Kommentar hinzufügen" in the header. With
+//   the margin no "Textkommentare (n)" below the document; the speech
+//   bubble opens every discussion with the filters.
 // - "Textkommentare (n)" (#1284) only with open text comments
 //   (tests/browser/inline-comments.spec.ts covers the button itself).
 
@@ -47,6 +53,7 @@ test.afterEach(async ({ page }) => {
   for (const data of [
     { action: "profile.subpageList", subpageList: "unlinked" },
     { action: "profile.pageComments", pageComments: "side" },
+    { action: "profile.commentMargin", commentMargin: true },
   ])
     await page.request.post("/api/command", { headers: { origin }, data });
 });
@@ -117,12 +124,33 @@ test("page comments above the text: below the properties, the speech bubble brin
   const composer = section.locator(".comment-input");
   await expect(composer).toBeFocused();
   await expect(composer).toHaveText("Ja, die Beta läuft schon.");
+  // The compact composer (#1332): no toolbar until "Formatierung", then one.
+  await expect(section.getByRole("toolbar")).toHaveCount(0);
+  await section.getByRole("button", { name: "Formatierung", exact: true }).click();
+  await expect(section.getByRole("toolbar")).toHaveCount(1);
+  await expect(page.locator(".page-comments-inline .comment-format-tools")).toBeVisible();
+  await section.getByRole("button", { name: "Formatierung", exact: true }).click();
+  await expect(section.getByRole("toolbar")).toHaveCount(0);
   await section.getByRole("button", { name: "Kommentieren", exact: true }).click();
-  await expect(section).toContainText("Ja, die Beta läuft schon.");
+  await expect(section.locator(".comment").filter({ hasText: "Ja, die Beta läuft schon." })).toHaveCount(1);
+  await expect(composer).toHaveText("");
+  // Enter sends, Shift+Enter makes a new line.
+  await composer.click();
+  await page.keyboard.type("Erste Zeile");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("zweite Zeile");
+  const sent = section.locator(".comment").filter({ hasText: "Erste Zeile" });
+  await expect(sent).toHaveCount(0);
+  await expect(composer.locator("br:not(.ProseMirror-trailingBreak)")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(sent).toHaveCount(1);
+  await expect(sent).toContainText("zweite Zeile");
+  await expect(composer).toHaveText("");
+  await expect.poll(async () => (await sent.innerText()).includes("Erste Zeile\nzweite Zeile")).toBe(true);
   await page.screenshot({ path: `test-results/page-layout-options/comments-above-${info.project.name}.png` });
 
   // Many open comments: one line, opened by a click or the speech bubble.
-  for (let i = 0; i < 3; i++) await command({ action: "comment.create", pageId: doc, body: `Punkt ${i + 1}` });
+  for (let i = 0; i < 2; i++) await command({ action: "comment.create", pageId: doc, body: `Punkt ${i + 1}` });
   await open(page, doc);
   const line = section.getByRole("button", { name: /5 Kommentare/ });
   await expect(line).toHaveAttribute("aria-expanded", "false");
@@ -156,4 +184,112 @@ test("both choices in Settings → Appearance & language (#1282, #1283)", async 
   await place.getByText("Über dem Text").click();
   await expect.poll(async () => (await read()).pageComments).toBe("above");
   await page.screenshot({ path: `test-results/page-layout-options/settings-${info.project.name}.png` });
+});
+
+test("above the text: the header's „Kommentar hinzufügen“, a text comment stays in the margin, all threads on request (#1332)", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { command, create, write } = await setup(page);
+  const tag = `${info.project.name}${Date.now()}`;
+  const doc = await create(`Leer ${tag}`);
+  await write(doc, "<p>Die Lieferung kommt am Dienstag.</p><p>Danach geht es los.</p>");
+  await command({ action: "profile.pageComments", pageComments: "above" });
+  await command({ action: "profile.commentMargin", commentMargin: true });
+  await open(page, doc);
+
+  // No comments: nothing above the text, the action is in the header – on
+  // hover (desktop), always on phones.
+  await expect(page.locator(".page-comments-inline")).toHaveCount(0);
+  const header = page.locator(".document-header");
+  const add = header.getByRole("button", { name: "Kommentar hinzufügen", exact: true });
+  await expect(add).toHaveCount(1);
+  const opacity = () => add.evaluate((el) => getComputedStyle(el).opacity);
+  if (info.project.name === "mobile") await expect.poll(opacity).toBe("1");
+  else {
+    await page.mouse.move(0, 0);
+    await expect.poll(opacity).toBe("0");
+    await header.hover();
+    await expect.poll(opacity).toBe("1");
+  }
+  await page.screenshot({ path: `test-results/page-layout-options/add-comment-${info.project.name}.png` });
+  // One click: the cursor is in the field, no filters, no empty state.
+  await add.click();
+  const section = page.getByRole("region", { name: "Kommentare", exact: true });
+  const composer = section.locator(".comment-input");
+  await expect(composer).toBeFocused();
+  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toHaveCount(0);
+  await expect(section.locator(".empty-state")).toHaveCount(0);
+  await page.keyboard.type("Wer holt die Lieferung ab?");
+  await page.screenshot({ path: `test-results/page-layout-options/composer-${info.project.name}.png` });
+  await page.keyboard.press("Enter");
+  await expect(section.locator(".comment").filter({ hasText: "Wer holt die Lieferung ab?" })).toHaveCount(1);
+  // With an open comment the header's action is gone.
+  await expect(add).toHaveCount(0);
+
+  // A text comment: beside its passage, not above the text.
+  const form = page.locator(".inline-comment-new").filter({ visible: true });
+  await expect(async () => {
+    await page.locator(".tiptap.document-editor").evaluate((el) => {
+      const editor = (el as HTMLElement & { editor: any }).editor;
+      let at = -1;
+      editor.state.doc.descendants((node: any, pos: number) => {
+        if (at >= 0 || !node.isText) return;
+        const i = node.text.indexOf("Dienstag");
+        if (i >= 0) at = pos + i;
+      });
+      editor.commands.focus();
+      editor.commands.setTextSelection({ from: at, to: at + "Dienstag".length });
+      el.dispatchEvent(new CustomEvent("comment-create"));
+    });
+    await expect(form).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await form.getByRole("textbox", { name: "Kommentar zur Textstelle" }).fill("Welcher Dienstag genau?");
+  await form.getByRole("button", { name: "Kommentar senden", exact: true }).click();
+  await expect(page.locator(".inline-comment-mark")).toHaveText("Dienstag", { timeout: 15_000 });
+  await page.keyboard.press("Escape");
+  await open(page, doc);
+  await expect(section.locator(".comment").filter({ hasText: "Wer holt die Lieferung ab?" })).toHaveCount(1);
+  await expect(section).not.toContainText("Welcher Dienstag genau?");
+  await expect(section.getByRole("group", { name: /^Textkommentar zu/ })).toHaveCount(0);
+  // Only in the margin (wide windows): not again below the document, no
+  // "Textkommentare (1)" there. Phones have no margin: the button stays.
+  const below = page.getByRole("button", { name: /^Textkommentare \(/ });
+  if (info.project.name === "mobile") await expect(below).toHaveText(/Textkommentare \(1\)/, { timeout: 15_000 });
+  else {
+    await expect(page.locator(".comment-margin-card").filter({ hasText: "Welcher Dienstag genau?" })).toHaveCount(1, { timeout: 15_000 });
+    await expect(below).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Textkommentare", exact: true })).toHaveCount(0);
+    // The margin setting off: the panel below the document again.
+    await command({ action: "profile.commentMargin", commentMargin: false });
+    await open(page, doc);
+    await expect(below).toHaveText(/Textkommentare \(1\)/, { timeout: 15_000 });
+    await expect(page.locator(".comment-margin-card")).toHaveCount(0);
+    await command({ action: "profile.commentMargin", commentMargin: true });
+    await open(page, doc);
+    await expect(page.locator(".comment-margin-card")).toHaveCount(1, { timeout: 15_000 });
+  }
+
+  // All threads, the filters and resolved ones on request; a thread's reply
+  // field only after "Antworten".
+  await section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true }).click();
+  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toBeVisible();
+  const thread = section.getByRole("group", { name: "Textkommentar zu „Dienstag“" });
+  await expect(thread).toContainText("Welcher Dienstag genau?", { timeout: 15_000 });
+  const reply = thread.getByRole("textbox", { name: "Antwort", exact: true });
+  await expect(reply).toHaveCount(0);
+  await thread.getByRole("button", { name: "Antworten", exact: true }).click();
+  await expect(reply).toBeFocused();
+  // The reply is the one editor open (the page's field stays a plain
+  // line until used), and no toolbar shows.
+  await expect(section.locator(".comment-input")).toHaveCount(1);
+  await expect(section.getByRole("toolbar")).toHaveCount(0);
+  await page.screenshot({ path: `test-results/page-layout-options/all-${info.project.name}.png` });
+  await section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true }).click();
+  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toHaveCount(0);
+  // The speech bubble in the header opens the same overview (#1332).
+  await page.locator(".comments-button").click();
+  await expect(section.getByRole("group", { name: "Art der Kommentare" })).toBeVisible();
+  await expect(section.getByRole("group", { name: "Textkommentar zu „Dienstag“" })).toBeVisible({ timeout: 15_000 });
+  await expect(section.getByRole("button", { name: "Alle Kommentare und Filter", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(errors).toEqual([]);
 });

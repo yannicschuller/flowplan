@@ -10,7 +10,8 @@ import { settingsLevelSchema } from "@/modules/settings-kit/settings-level";
 import { hiddenModulesOf } from "@/modules/instance/feature-modules";
 import { hiddenModulesSchema } from "@/modules/instance/feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
-import { MAX_UPLOAD_MB } from "@/modules/instance/upload-limit";
+import { MAX_UPLOAD_MB } from "./upload-limit";
+import { nextcloudServersOf } from "@/modules/nextcloud/nextcloud-links";
 
 // The instance's default formatting toolbar, as stored: read leniently
 // (a button a later version drops does not void every setting), saved
@@ -77,6 +78,22 @@ export const instanceSettingsSchema = z.object({
   // Block extensions from any HTTPS address, not only the origins listed in
   // PLUGIN_ALLOWED_ORIGINS (modules/marketplace/plugins.ts).
   pluginsAnyOrigin: z.boolean().default(false),
+  // Flowlets (#1318, modules/flowlets/flowlets.ts): block extensions Flowplan hosts
+  // itself. FLOWLETS=off in the environment switches them off regardless.
+  flowlets: z.boolean().default(true),
+  // The HTTPS origins Flowlets may reach when their approved grants ask for
+  // them (the served policy's connect-src); empty: none.
+  // FLOWLETS_NETWORK=off keeps every Flowlet off the network regardless.
+  flowletNetworkOrigins: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/, "Bitte Ursprünge wie https://api.example.org angeben."),
+    )
+    .max(50)
+    .default([]),
   // Owners may serve publications under their own domain (modules/publishing/custom-domains.ts).
   customDomains: z.boolean().default(false),
   // Publishing to and importing from the Flowplan Marketplace (modules/marketplace/marketplace-config.ts);
@@ -95,6 +112,11 @@ export const instanceSettingsSchema = z.object({
   // ones are refused, existing ones show as link cards and the Content
   // Security Policy (proxy.ts) no longer allows Google's frames.
   googleEmbeds: z.boolean().default(true),
+  // "Nextcloud-Server" (#1274, modules/nextcloud/nextcloud.ts): the HTTPS addresses whose
+  // public share links become Nextcloud embeds, loaded through this server.
+  // Empty (the default): no Nextcloud embeds. Read leniently, saved
+  // strictly (checkedNextcloudServers, below).
+  nextcloudServers: z.unknown().transform(nextcloudServersOf),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (modules/admin/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -200,6 +222,7 @@ const defaults = instanceSettingsSchema.parse({
   toolbarLayoutDefault: null,
   modulesDefault: [],
   modulesOff: [],
+  nextcloudServers: [],
 } satisfies z.input<typeof instanceSettingsSchema>);
 // Read on every use: route handlers and pages run as separate module
 // instances, so an in-memory cache would go stale.
@@ -217,13 +240,17 @@ export async function instanceSettings(): Promise<InstanceSettings> {
   const parsed = instanceSettingsSchema.safeParse({ ...defaults, ...stored });
   return parsed.success ? parsed.data : defaults;
 }
-function settingsFields(value: Parameters<typeof instanceSettingsSchema.parse>[0]): value is { toolbarLayoutDefault?: unknown; modulesDefault?: unknown; modulesOff?: unknown } {
+function settingsFields(value: Parameters<typeof instanceSettingsSchema.parse>[0]): value is { toolbarLayoutDefault?: unknown; modulesDefault?: unknown; modulesOff?: unknown; nextcloudServers?: unknown } {
   return z.util.isObject(value) || Array.isArray(value);
 }
 export async function saveInstanceSettings(input: Parameters<typeof instanceSettingsSchema.parse>[0]) {
-  const fields = settingsFields(input) ? input : null;
+  let fields = settingsFields(input) ? input : null;
   // The toolbar layout strictly: only known buttons, each once, bounded.
   if (fields && "toolbarLayoutDefault" in fields) toolbarLayoutSchema.parse(fields.toolbarLayoutDefault);
+  // Nextcloud servers strictly: HTTPS, no credentials, no internal
+  // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (modules/nextcloud/nextcloud.ts).
+  if (fields && "nextcloudServers" in fields)
+    fields = { ...fields, nextcloudServers: (await import("@/modules/nextcloud/nextcloud")).checkedNextcloudServers(fields.nextcloudServers) };
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (fields && key in fields) hiddenModulesSchema.parse(fields[key]);
   // Fields a form does not send keep their stored value.

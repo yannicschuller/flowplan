@@ -189,11 +189,11 @@ export function QuestionEditor({
       {(q.type === "scale" || q.type === "slider" || q.type === "number") && (
         <div className={ROW}>
           <label>
-            {t("Von", "From")}
+            {t("Von", "From||range")}
             <input type="number" disabled={disabled} value={q.min ?? ""} onChange={(e) => onChange({ min: num(e.target.value) })} />
           </label>
           <label>
-            {t("Bis", "To")}
+            {t("Bis", "To||range")}
             <input type="number" disabled={disabled} value={q.max ?? ""} onChange={(e) => onChange({ max: num(e.target.value) })} />
           </label>
           {q.type === "slider" && (

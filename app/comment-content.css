@@ -5,7 +5,7 @@
   padding: 0 4px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--hover);
   color: var(--text);
   font-weight: 500;
@@ -47,7 +47,7 @@
 .comment-file.uploading {
   padding: 6px 10px;
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--secondary);
   font-size: var(--text-md);
 }
@@ -73,7 +73,7 @@
 }
 .comment-file-thumb {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   cursor: zoom-in;
@@ -102,7 +102,7 @@
   width: 240px;
   max-width: 100%;
   max-height: 180px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #000;
 }
 .comment-file-remove {
@@ -134,7 +134,7 @@
   gap: 10px;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   text-decoration: none;
@@ -148,7 +148,7 @@
   width: 64px;
   height: 64px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .comment-link-card a > span {
   display: grid;
@@ -248,6 +248,189 @@
 .page-comments-inline .page-comment-form > .button {
   margin-top: 8px;
 }
+/* Only the page's own comments above the text (#1332): the toggle for all
+   threads, filters and resolved ones at the end of the head; avatar, name
+   and time on one line, the message below. */
+.page-comments-inline > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-comments-inline > h3 > .related-pages-toggle {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.page-comments-all {
+  margin-left: auto;
+  color: var(--muted);
+}
+.page-comments-all.active {
+  background: var(--hover);
+  color: var(--text);
+}
+.page-comments-inline .comment {
+  margin-bottom: 14px;
+}
+.page-comments-inline .comment > div > strong + small {
+  display: inline;
+  margin: 0 0 0 6px;
+  color: var(--muted);
+}
+/* The composer beside the person's avatar. */
+.page-comment-compose {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 4px;
+}
+.page-comment-compose > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.page-comments-inline .page-comment-compose .page-comment-field {
+  margin-top: 0;
+}
+.page-comment-field.compact textarea {
+  min-height: 0;
+  height: 34px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.page-comment-field.compact textarea:focus {
+  outline: none;
+  border-bottom-color: var(--focus-border);
+}
+
+/* The compact composer (#1332, modules/editor-kit/ui/comment-composer.tsx `compact`):
+   no box, one line that grows, a divider below; "Aa" (formatting), "@",
+   attachments and send at the line's end; the toolbar only on request. */
+.comment-composer.compact {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.page-comment-form.compact .comment-composer {
+  margin-top: 0;
+}
+.comment-compact-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.comment-compact-row:focus-within {
+  border-bottom-color: var(--focus-border);
+}
+.comment-compact-row > .comment-drop {
+  flex: 1;
+}
+.comment-composer.compact .comment-input {
+  position: relative;
+  min-height: 0;
+  max-height: 240px;
+  padding: 6px 0;
+}
+.comment-composer.compact .comment-input > :last-child {
+  margin-bottom: 0;
+}
+.comment-composer.compact.empty .comment-input::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--muted);
+  pointer-events: none;
+}
+.comment-composer.compact .comment-format-tools {
+  padding: 0 0 4px;
+  margin-left: -6px;
+  border-bottom: 0;
+}
+.comment-inline-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 3px;
+}
+.comment-inline-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.comment-inline-tools button:hover:not(:disabled),
+.comment-inline-tools button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.comment-inline-tools button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.comment-inline-tools button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.comment-inline-tools svg {
+  width: 16px;
+  height: 16px;
+}
+.comment-inline-tools .comment-send:not(:disabled),
+.comment-inline-tools .comment-send:hover:not(:disabled) {
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.comment-composer.compact :is(.comment-input-hint, .inline-comment-error, .comment-files, .comment-link-cards) {
+  padding-left: 0;
+  padding-right: 0;
+}
+.comment-composer.compact .comment-input-hint {
+  padding-top: 4px;
+}
+.comment-hub-reply form.compact {
+  margin-top: 4px;
+}
+/* The reply in a margin card or the popover (#1332,
+   modules/comments/ui/inline-comment-thread.tsx): "Antworten", then the compact
+   line with "Abbrechen" below it. */
+.inline-comment-reply-open {
+  margin-top: 4px;
+}
+form.inline-comment-reply.compact {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+form.inline-comment-reply.compact .comment-composer.compact {
+  margin: 0;
+}
+form.inline-comment-reply.compact > .text-button {
+  justify-self: start;
+}
+@media (max-width: 700px) {
+  .comment-inline-tools button {
+    width: 36px;
+    height: 40px;
+  }
+  .comment-inline-tools .comment-send:not(:disabled) {
+    width: 36px;
+    height: 36px;
+  }
+}
 @media print {
   .page-comments-inline {
     display: none;
@@ -258,7 +441,7 @@
 .comment-composer.compact {
   flex: 1;
   margin: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .comment-composer.compact .comment-input {
   min-height: 24px;

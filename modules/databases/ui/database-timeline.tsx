@@ -1369,7 +1369,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
               <span className="timeline-range-fields">
                 <DatePart
                   aria-label={t("Timeline: von", "Timeline: from")}
-                  title={t("Von", "From")}
+                  title={t("Von", "From||range")}
                   type="date"
                   min="0001-01-01"
                   max={rangeTo || "9999-12-31"}
@@ -1383,7 +1383,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
                 <span aria-hidden="true">–</span>
                 <DatePart
                   aria-label={t("Timeline: bis", "Timeline: to")}
-                  title={t("Bis", "To")}
+                  title={t("Bis", "To||range")}
                   type="date"
                   min={rangeFrom || "0001-01-01"}
                   max="9999-12-31"

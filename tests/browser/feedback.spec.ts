@@ -94,7 +94,7 @@ test("the help menu offers Feedback: three links with diagnostic fields only", a
     await expect(me.page.getByRole("dialog", { name: "Tastenkürzel" })).toBeVisible();
     await me.page.keyboard.press("Escape");
     // The quick search has them as commands.
-    await me.page.locator("aside.sidebar .main-nav").getByRole("button", { name: "Suchen" }).click();
+    await me.page.locator("aside.sidebar .sidebar-search-nav").getByRole("button", { name: /^Suchen/ }).click();
     await me.page.keyboard.type("Idee vorschlagen");
     await expect(me.page.getByRole("option", { name: /Idee vorschlagen/ })).toBeVisible();
   } finally {
@@ -194,7 +194,7 @@ test("a form of the instance: prefilled for members, a message for others, hidde
     const off = await openHelp(member.page);
     await expect(off.getByRole("menuitem")).toHaveText(["Tastenkürzel", "Dokumentation"]);
     await member.page.keyboard.press("Escape");
-    await member.page.locator("aside.sidebar .main-nav").getByRole("button", { name: "Suchen" }).click();
+    await member.page.locator("aside.sidebar .sidebar-search-nav").getByRole("button", { name: /^Suchen/ }).click();
     await member.page.keyboard.type("Fehler melden");
     await expect(member.page.getByRole("option", { name: /Fehler melden/ })).toHaveCount(0);
     // Settings → Über Flowplan keeps the project's links.

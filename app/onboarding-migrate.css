@@ -16,7 +16,7 @@
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   font-weight: 600;
   cursor: pointer;
@@ -45,7 +45,7 @@
 }
 .onboarding-guide {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .onboarding-guide h3 {
   margin: 0 0 8px;
@@ -80,7 +80,7 @@
 }
 .onboarding-terms-wrap {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .onboarding-terms {
   width: 100%;
@@ -145,7 +145,7 @@
 .onboarding-sample {
   grid-template-columns: auto 1fr auto;
   border: 1px dashed var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .onboarding-sample svg {
   color: var(--blue);
@@ -191,7 +191,7 @@
   align-items: center;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .onboarding-setup-text small {
   display: block;
@@ -240,7 +240,7 @@
   margin: 0 8px 8px;
   padding: 8px 8px 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   font-size: var(--text-md);
 }

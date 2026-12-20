@@ -22,21 +22,21 @@
   width: 100%;
   height: 6px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
   overflow: hidden;
   appearance: none;
 }
 .ai-quota-bar progress::-webkit-progress-bar {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--hover);
 }
 .ai-quota-bar progress::-webkit-progress-value {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue);
 }
 .ai-quota-bar progress::-moz-progress-bar {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue);
 }
 .ai-quota-bar.high progress::-webkit-progress-value {
@@ -106,7 +106,7 @@
 .ai-quota-model-note {
   margin: 0;
   padding: 12px 22px 4px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* "KI" in a person's details (Administration → Benutzer) and in a group's
    dialog (modules/settings/ui/admin/ai-rule.tsx). */
@@ -119,7 +119,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .ai-rule-head svg {
@@ -127,10 +127,10 @@
 }
 .ai-rule-note {
   margin: 4px 0;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .ai-rule-text label {
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 550;
 }
 .ai-rule-text small {

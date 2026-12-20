@@ -22,10 +22,19 @@ for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "WHIS
 
 // A Whisper service on this machine (the captions' local service).
 let whisperRequests = 0;
+// The models the service was asked for; it has not downloaded "base" (as speaches answers: 404).
+const whisperModels: string[] = [];
 const whisper: Server = createServer((req, res) => {
-  req.on("data", () => {});
+  let body = "";
+  req.on("data", (c) => (body += c));
   req.on("end", () => {
     whisperRequests++;
+    const model = /name="model"\r\n\r\n([^\r]*)\r\n/.exec(body)?.[1] ?? "";
+    whisperModels.push(model);
+    if (model === "Systran/faster-whisper-base") {
+      res.statusCode = 404;
+      return res.end(JSON.stringify({ detail: `Model '${model}' is not installed locally.` }));
+    }
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ text: " Hallo zusammen, wir fangen an. ", duration: 3, segments: [{ start: 0, end: 3, text: "Hallo zusammen, wir fangen an." }] }));
   });
@@ -445,13 +454,25 @@ test("captions: only through the local Whisper – shown to everyone, nothing st
   const veraTab = tab(call.id, vera.id, vc);
   const audio = Buffer.from("OggS fake opus audio").toString("base64");
   const before = whisperRequests;
-  const r = await captions.memberCaption(mara, call.id, mc, { audio, mime: "audio/ogg;codecs=opus" });
+  const r = await captions.memberCaption(mara, call.id, mc, { audio, mime: "audio/ogg;codecs=opus", age: 200 });
   assert.equal(r.text, "Hallo zusammen, wir fangen an.");
-  assert.equal(whisperRequests, before + 1);
-  assert.deepEqual(veraTab.of("caption").map((e) => [e.from, e.name, e.text]), [[mara.id, "Mara", "Hallo zusammen, wir fangen an."]]);
+  // The captions' own model first; the service lacks it: the transcripts' model (#1316).
+  assert.equal(whisperRequests, before + 2);
+  assert.deepEqual(whisperModels.slice(-2), ["Systran/faster-whisper-base", "Systran/faster-whisper-small"]);
+  // From then on straight to the one it has.
+  assert.equal((await captions.memberCaption(mara, call.id, mc, { audio, mime: "audio/ogg;codecs=opus" })).text, "Hallo zusammen, wir fangen an.");
+  assert.deepEqual(whisperModels.slice(-1), ["Systran/faster-whisper-small"]);
+  assert.equal(whisperRequests, before + 3);
+  // A chunk that is too old by now: dropped, never transcribed.
+  assert.deepEqual(await captions.memberCaption(mara, call.id, mc, { audio, mime: "audio/ogg;codecs=opus", age: 9000 }), { ok: true, text: "", dropped: "stale" });
+  assert.equal(whisperRequests, before + 3);
+  assert.deepEqual(veraTab.of("caption").map((e) => [e.from, e.name, e.text]), [
+    [mara.id, "Mara", "Hallo zusammen, wir fangen an."],
+    [mara.id, "Mara", "Hallo zusammen, wir fangen an."],
+  ]);
   veraTab.stop();
   // Too large a chunk; the AI switched off for the workspace: none.
-  await fails(() => captions.memberCaption(mara, call.id, mc, { audio: Buffer.alloc(30_000).toString("base64") }), 400);
+  await fails(() => captions.memberCaption(mara, call.id, mc, { audio: Buffer.alloc(40_000).toString("base64") }), 400);
   await setWorkspaceModules(mara, { workspaceId: wid, turnOff: ["ai"] });
   await fails(() => captions.memberCaption(mara, call.id, mc, { audio }), 409);
   assert.equal((await store.callViewOf(call.id))!.captionsAvailable, false);

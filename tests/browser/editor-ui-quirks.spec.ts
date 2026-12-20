@@ -1,5 +1,5 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { toggleReadingMode } from "./page-top-bar";
 
 // Editor UI quirks (#278): text style and alignment as menus in the
@@ -23,6 +23,12 @@ async function fixture(page: Page, title: string, html: string) {
   await command({ action: "document.sync", pageId: host.id, generation: (await read()).generation, update: Buffer.from(htmlState(html)).toString("base64") });
   return { host, command, read };
 }
+// The text selected inside `editor` (empty when the selection is elsewhere).
+const selectedIn = (editor: Locator) =>
+  editor.evaluate((el) => {
+    const selection = getSelection();
+    return selection && el.contains(selection.anchorNode) && el.contains(selection.focusNode) ? selection.toString() : "";
+  });
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
   a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 
@@ -244,10 +250,16 @@ test("the shared page's editor: icon toolbar and the “/” menu behind “+”
     expect(bar.x + bar.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
     await guest.screenshot({ path: `test-results/share-toolbar-${info.project.name}.png` });
 
-    // Bold through the toolbar.
-    await shared.getByText("Oben").click();
-    await guest.keyboard.press("End");
-    await guest.keyboard.press("Shift+Home");
+    // Bold through the toolbar, once "Oben" is selected in the editor. Once
+    // no text turned bold at all (#1249): the button found a collapsed
+    // selection, most likely because the click had not left the caret in
+    // "Oben"; the selection is now checked (and made again) first.
+    await expect(async () => {
+      await shared.getByText("Oben").click();
+      await guest.keyboard.press("End");
+      await guest.keyboard.press("Shift+Home");
+      expect(await selectedIn(shared)).toBe("Oben");
+    }).toPass({ timeout: 10_000 });
     await toolbar.getByRole("button", { name: "Fett", exact: true }).click();
     await expect(shared.locator("strong")).toHaveText("Oben");
 

@@ -2,6 +2,7 @@
 // Writing a comment or reply (page, record and text comments, #314/#450):
 // formatting, "@" for people and for pages and records, attachments (button,
 // drag & drop, paste) and previews of the first links.
+import { commentKeySends } from "@/modules/editor-kit/comment-keys";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { UnreadableFile } from "@/modules/ui/unreadable-file";
@@ -156,6 +157,7 @@ export function CommentComposer({
   initialFiles,
   compact = false,
   trailing,
+  onEscape,
   placeholder,
   takeOver,
 }: {
@@ -177,6 +179,7 @@ export function CommentComposer({
   // for files and mentions under the text with `trailing` (the send button).
   compact?: boolean;
   trailing?: ReactNode;
+  onEscape?: () => void;
   // The grey text of the empty compact field ("Reply …").
   placeholder?: string;
 }) {
@@ -198,8 +201,8 @@ export function CommentComposer({
   const [uploading, setUploading] = useState<string[]>([]);
   const dismissed = useRef(new Set<string>());
   const fileInput = useRef<HTMLInputElement>(null);
-  const live = useRef({ onChange, mention, choices, choice, files, previews, content });
-  live.current = { onChange, mention, choices, choice, files, previews, content };
+  const live = useRef({ onChange, onEscape, mention, choices, choice, files, previews, content });
+  live.current = { onChange, onEscape, mention, choices, choice, files, previews, content };
   const emit = (doc: CommentNode, next: { files?: CommentAttachment[]; previews?: CommentLinkPreview[] } = {}) => {
     const attachments = next.files ?? live.current.files,
       shown = next.previews ?? live.current.previews;
@@ -312,8 +315,13 @@ export function CommentComposer({
             );
             return true;
           }
+          if (compact && event.key === "Enter") return true;
         }
-        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        if (event.key === "Escape" && state.onEscape) {
+          state.onEscape();
+          return true;
+        }
+        if (commentKeySends(event, compact)) {
           view.dom.closest("form")?.requestSubmit();
           return true;
         }
@@ -977,7 +985,7 @@ export function CommentComposer({
       )}
       <small className={compact && body.length < 4500 ? "sr-only" : "comment-input-hint p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)] text-secondary-text"}>
         {body.length.toLocaleString(LOCALE_TAG)} / 5.000
-        {keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
+        {!compact && keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
       </small>
     </fieldset>
   );

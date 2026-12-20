@@ -262,6 +262,8 @@ test("record and guest editors reorder blocks while guest duplication preserves 
   // With a mouse, moving is in the "Verschieben" flyout (#238).
   if (info.project.name !== "mobile") await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
   await page.getByRole("menuitem", { name: "Nach unten", exact: true }).click();
+  // On phones the sheet stays open for the next step (#1315).
+  if (info.project.name === "mobile") await page.locator(".block-menu-sheet").getByRole("button", { name: "Schließen", exact: true }).click();
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect
     .poll(async () => (await readRow()).html)
@@ -309,6 +311,11 @@ test("record and guest editors reorder blocks while guest duplication preserves 
     });
     if (info.project.name !== "mobile") await guest.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
     await guest.getByRole("menuitem", { name: "Nach oben", exact: true }).click();
+    // On phones the sheet stays open for the next step (#1315).
+    const closeSheet = async () => {
+      if (info.project.name === "mobile") await guest.locator(".block-menu-sheet").getByRole("button", { name: "Schließen", exact: true }).click();
+    };
+    await closeSheet();
     await caret(guestFirst());
     await firstHandle.first().click();
     await guest.getByRole("menuitem", { name: "Duplizieren", exact: true }).click();
@@ -325,6 +332,7 @@ test("record and guest editors reorder blocks while guest duplication preserves 
     ).toBeDisabled();
     if (info.project.name !== "mobile") await guest.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
     await guest.getByRole("menuitem", { name: "Nach oben", exact: true }).click();
+    await closeSheet();
     await guest
       .getByRole("button", { name: "Änderungen speichern", exact: true })
       .click();

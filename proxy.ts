@@ -90,6 +90,17 @@ async function embedPolicy(): Promise<EmbedPolicy> {
   embedPolicyCache = { at: Date.now(), policy };
   return policy;
 }
+// The host of FLOWPLAN_EXTENSION_ORIGIN when it is not the app's own.
+function extensionHost() {
+  const raw = (process.env.FLOWPLAN_EXTENSION_ORIGIN || "").trim();
+  if (!raw) return null;
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return host === new URL(process.env.APP_URL || "http://localhost:3000").hostname.toLowerCase() ? null : host;
+  } catch {
+    return null;
+  }
+}
 // Host names that may be custom domains: not the instance's own, not an IP
 // address or a name without a dot.
 function candidateHost(host: string) {
@@ -119,7 +130,7 @@ async function customHostState(host: string): Promise<HostState> {
 // the shipped
 // draw.io (/drawio/, #454) brings its own (modules/drawio/drawio-bundle.ts).
 const POLICY_EXCLUDED =
-  /^\/(api\/(?!docs\/?$)|assets\/|drawio\/|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
+  /^\/(api\/(?!docs\/?$)|assets\/|drawio\/|ext\/|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
 const servedOverHttps = (request: Request) =>
   upgradeInsecureRequests({ forwardedProto: request.headers.get("x-forwarded-proto"), requestProtocol: new URL(request.url).protocol });
 // The running build (modules/offline/offline-assets-server.ts) in
@@ -164,6 +175,18 @@ export async function routeHttp(request: Request, forward: Forward): Promise<Res
   const url = new URL(request.url);
   const path = url.pathname;
   const host = (request.headers.get("host") || url.host).toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+  // The extension origin of Flowlets (FLOWPLAN_EXTENSION_ORIGIN, #1318)
+  // serves their files (/ext/, with their own policy) and nothing else,
+  // never with the app's cookies.
+  const extension = extensionHost();
+  if (extension && host === extension) {
+    if (!path.startsWith("/ext/"))
+      return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" } });
+    const headers = cleanRequestHeaders(request);
+    headers.delete("cookie");
+    headers.delete("authorization");
+    return forward({ headers });
+  }
   // A custom domain (modules/publishing/custom-domains.ts) shows one publication and
   // nothing else; its requests never carry the app's cookies or tokens.
   const custom = await customHostState(host);

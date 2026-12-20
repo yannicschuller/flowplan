@@ -12,6 +12,7 @@ type View = { x: number; y: number; zoom: number };
 export type NewItem = Omit<WhiteboardItem, "id" | "z"> & { z?: number };
 
 export type BoardApi = {
+  revealTopic?: (id: string) => boolean;
   pageId: string;
   title: string;
   editable: boolean;

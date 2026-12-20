@@ -10,6 +10,9 @@ import { z } from "zod";
 import { PluginBlock } from "@/modules/document-model/plugin-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
+import { mountFlowlet } from "@/modules/flowlets/ui/flowlet-block";
+import type { DataSource } from "@/modules/flowlets/flowlet-manifest";
+import type { ConsentState } from "@/modules/flowlets/flowlets";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
 import {
@@ -31,10 +34,15 @@ export type PluginInfo = {
   id: string;
   name: string;
   version: string;
-  blocks: { type: string; label: string; icon: string; description: string; entry: string }[];
+  blocks: { type: string; label: string; icon: string; description: string; entry: string; dataSources?: string[] }[];
   permissions: string[];
   size: { height: number; maxHeight: number };
   settings: Record<string, JsonValue | undefined>;
+  // Flowlets (#1318, modules/flowlets/ui/flowlet-block.ts): hosted bundles.
+  kind?: "url" | "bundle";
+  hash?: string;
+  dataSources?: Record<string, DataSource>;
+  consent?: ConsentState;
 };
 
 const pluginInfo = z.object({
@@ -44,6 +52,9 @@ const pluginInfo = z.object({
 });
 // The plugins of a page's workspace, fetched once per page for a minute.
 const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
+export function forgetPagePlugins(pageId: string) {
+  pageCache.delete(pageId);
+}
 export function pagePlugins(pageId: string): Promise<PluginInfo[]> {
   const cached = pageCache.get(pageId);
   if (cached && Date.now() - cached.at < 60_000) return cached.list;
@@ -77,6 +88,9 @@ type MountOptions = {
   blockType: string;
   label: string;
   data: string;
+  // A Flowlet's bindings (JSON, modules/flowlets/flowlet-manifest.ts).
+  bindings?: string;
+  onBindings?: (bindings: string) => void;
   // Editors in an editable document; everyone else reads.
   editable: boolean;
   // In the app: the page the block is on. On published pages: the link token.
@@ -101,6 +115,8 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
   let destroyed = false;
   let frame: HTMLIFrameElement | null = null;
   let listener: ((event: MessageEvent) => void) | null = null;
+  // A Flowlet's own handle (modules/flowlets/ui/flowlet-block.ts).
+  let flowlet: ReturnType<typeof mountFlowlet> | null = null;
   // A fresh nonce per frame; the plugin learns it from "init".
   const nonce = createNonce();
   element.classList.add("plugin-block");
@@ -131,6 +147,20 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
           ? tr("Diese Erweiterung wird auf veröffentlichten Seiten nicht gezeigt.", "This extension is not shown on published pages.")
           : tr("Diese Erweiterung ist nicht verfügbar.", "This extension is not available."),
       );
+      return;
+    }
+    if (plugin.kind === "bundle") {
+      const remount = () => {
+        if (!options.pageId) return;
+        forgetPagePlugins(options.pageId);
+        flowlet?.destroy();
+        flowlet = null;
+        void pagePlugins(options.pageId).then((list) => {
+          const next = list.find((p) => p.id === plugin.id);
+          if (!destroyed && next) flowlet = mountFlowlet(element, { ...options, plugin: next, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
+        });
+      };
+      flowlet = mountFlowlet(element, { ...options, plugin, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
       return;
     }
     const readOnly = !options.editable;
@@ -243,11 +273,13 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
     update(next: string) {
       if (next === data) return;
       data = next;
+      if (flowlet) return flowlet.update(next);
       frame?.contentWindow?.postMessage({ protocol: PROTOCOL, nonce, type: "data", data: decodeBlockData(next) }, "*");
     },
     destroy() {
       destroyed = true;
       frame = null;
+      flowlet?.destroy();
       if (listener) window.removeEventListener("message", listener);
       element.replaceChildren();
     },
@@ -272,6 +304,7 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
           blockType: current.attrs.blockType,
           label: current.attrs.label,
           data: current.attrs.data,
+          bindings: current.attrs.bindings,
           editable: editor.isEditable,
           pageId,
           title,
@@ -286,6 +319,13 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
             if (at?.type.name !== "pluginBlock") return;
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, data, text }));
           },
+          onBindings: (bindings) => {
+            const pos = typeof getPos === "function" ? getPos() : undefined;
+            if (typeof pos !== "number" || !editor.isEditable) return;
+            const at = editor.state.doc.nodeAt(pos);
+            if (at?.type.name !== "pluginBlock") return;
+            editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, bindings }));
+          },
         });
       let handle = mount();
       // Reading mode on or off: the block starts again, read-only or not (issue #67).
@@ -299,7 +339,13 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
           if (next.type !== current.type || next.attrs.pluginId !== current.attrs.pluginId || next.attrs.blockType !== current.attrs.blockType)
             return false;
           if (next.attrs.data !== current.attrs.data) handle.update(next.attrs.data);
+          // Bindings changed elsewhere (another editor, undo): the block starts again.
+          const rebind = next.attrs.bindings !== current.attrs.bindings;
           current = next;
+          if (rebind) {
+            handle.destroy();
+            handle = mount();
+          }
           return true;
         },
         destroy: () => {

@@ -9,13 +9,14 @@ import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { preferredCombo, shortcutHint, type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
-import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
+import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
 import { exportName } from "@/modules/shared/export-name";
 import { useCallback } from "react";
 import { useLeaving } from "@/modules/ui/ui/motion";
+import { ARRANGE_BLOCKS_EVENT } from "@/modules/documents/block-arrange";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
 import { guardChromeTouches } from "../mobile-tab-bar";
 import { Avatar, api } from "@/modules/ui/ui/ui";
@@ -105,7 +106,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { canRead, mayEdit, openComments, openSplitSearch, reading, splitShown, startPresentation, toggleReading } = pageView;
   const { collectionId, libraryPlace, subspaceId } = places;
-  const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute } = prefs;
+  const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute, resultsRoute } = prefs;
   const { lockProtectedNow } = protectedPages;
   const { describeStep } = shortcutActions;
   const { printOpenPage } = shortcutState;
@@ -380,6 +381,17 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 <ArrowRight />
                 {t("Verschieben", "Move")}
               </PageMenu.Item>
+              {phone && data.page.kind === "document" && editable && !data.locked && !data.encrypted && (
+                <PageMenu.Item
+                  className="dropdown-item"
+                  onSelect={() =>
+                    setTimeout(() => document.querySelector("main .ProseMirror[contenteditable='true']")?.dispatchEvent(new CustomEvent(ARRANGE_BLOCKS_EVENT)), 60)
+                  }
+                >
+                  <ArrowsDownUp />
+                  {t("Blöcke anordnen", "Arrange blocks")}
+                </PageMenu.Item>
+              )}
               {!data.encrypted && (
                 <PageMenu.Item className="dropdown-item" onSelect={() => setHistory(true)}>
                   <Clock />
@@ -702,6 +714,19 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                     <Sparkle />
                     {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
                     {titleRoute.availability === "blocked" && (
+                      <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
+                    )}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "document" && editable && !data.locked && !data.draft && !data.encrypted && resultsRoute.availability !== "hidden" && (
+                  <PageMenu.Item
+                    className="dropdown-item"
+                    disabled={resultsRoute.availability === "blocked"}
+                    onSelect={() => window.dispatchEvent(new CustomEvent("flowplan:extract-results", { detail: { pageId: data.page.id } }))}
+                  >
+                    <ListChecks />
+                    {t("Ergebnisse ableiten", "Extract results")}
+                    {resultsRoute.availability === "blocked" && (
                       <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
                     )}
                   </PageMenu.Item>

@@ -23,8 +23,9 @@ const HEAD_RANGE = ["--sticky-head-start", "--sticky-head-end", "--sticky-head-l
 // Bars that stick to the top of a scroller themselves: the header sticks
 // below them (formatting toolbar, dialog heading, a sheet's handle, the bar
 // of a record opened as a page, the view's tools of a table on a phone –
-// #1013 – while they are not slid away).
-const TOP_BARS = ".editor-toolbar, .modal-heading, .sheet-handle, .record-page-bar, .phone-tools";
+// #1013 – while they are not slid away). A formatting toolbar resting while
+// one works in a linked database (#1347) is out of sight: not counted.
+const TOP_BARS = ".editor-toolbar:not(.editor-toolbar-resting), .modal-heading, .sheet-handle, .record-page-bar, .phone-tools";
 const SCROLLS = /^(auto|scroll|overlay)$/;
 
 /** The nearest ancestor that really scrolls vertically, or null for the window. */

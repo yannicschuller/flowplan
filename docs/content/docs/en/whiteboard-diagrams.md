@@ -10,6 +10,21 @@ On the whiteboard: mind maps with Tab, shape libraries for flowcharts and networ
 
 Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch appears on the right, ready to be labelled. <kbd>Tab</kbd> on the new branch branches further, ++⌥ Enter++ adds a sibling. The mind map arranges itself: branches sit to the right of their parent, evenly spaced and centred. **Arrange mind map** in an element's bar rearranges the whole tree. Typing on a selected sticky note starts writing right away.
 
+### Mind maps with levels {since=0.15.1}
+
+**Mind map** under **+** starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, **Shortcuts** at the bottom right every key.
+
+| Key | Effect |
+| --- | --- |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | Subtopic / sibling below |
+| <kbd>⇧</kbd> <kbd>Tab</kbd> | One level up |
+| <kbd>⌥</kbd> + arrow keys | Change the level or the order |
+| <kbd>Space</kbd> | Collapse or expand when let go; held while dragging, it moves the board |
+| <kbd>F2</kbd> | Edit the text; typing replaces it |
+| <kbd>Del</kbd> | Delete the whole branch, with **Undo** |
+
+People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels.
+
 ## Diagrams: shape libraries
 
 **Shape library** under **+** (or **More shapes …** in the shape menu) opens a searchable side panel – a sheet from the bottom on phones. A click or <kbd>Enter</kbd> puts the shape in the middle of the view, or drag it where you want it; arrow keys move between the shapes. Search works in English and German (“decision”, “Raute”, “gateway” …). The library stays open when you switch to another page and come back – with the chosen category and at the same spot; the search starts empty. On phones it does not open by itself. {since=0.14.0}

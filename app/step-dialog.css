@@ -102,11 +102,11 @@
 .step-dialog-title:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .step-dialog-failed {
   border: 1px solid var(--danger-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 /* ---- Actions */

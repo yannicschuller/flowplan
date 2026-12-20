@@ -44,7 +44,7 @@ export function MyTasksBulk({
       </button>
       <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "done" })}>
         <CheckSquare size={15} aria-hidden="true" />
-        <span className="toolbar-chip-text">{t("Erledigt", "Done")}</span>
+        <span className="toolbar-chip-text">{t("Erledigt", "Done||state")}</span>
       </button>
       <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={busy} onClick={onAssign}>
         <UserPlus size={15} aria-hidden="true" />

@@ -180,7 +180,7 @@ export default function TasksToDatabase<Result>({
                 </span>
               </label>
               <label className={MAP_ROW}>
-                <span>{t("Erledigt", "Done")}</span>
+                <span>{t("Erledigt", "Done||state")}</span>
                 <Select aria-label={t("Erledigt kommt in", "Done goes into")} value={status ? mapping.statusField : ""} onChange={(e) => {
                   const field = fields.find((f) => f.id === e.target.value);
                   const found = field?.type === "select" ? taskFields([field], undefined) : null;

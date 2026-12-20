@@ -19,6 +19,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as ShareTargetRouteImport } from './routes/share-target'
+import { Route as UiKitRouteImport } from './routes/ui-kit'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiDocsRouteImport } from './routes/api.docs'
 import { Route as FormsTokenRouteImport } from './routes/forms.$token'
@@ -95,6 +96,11 @@ const ResetRoute = ResetRouteImport.update({
 const ShareTargetRoute = ShareTargetRouteImport.update({
   id: '/share-target',
   path: '/share-target',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UiKitRoute = UiKitRouteImport.update({
+  id: '/ui-kit',
+  path: '/ui-kit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -196,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/report': typeof ReportRoute
   '/reset': typeof ResetRoute
   '/share-target': typeof ShareTargetRoute
+  '/ui-kit': typeof UiKitRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
@@ -227,6 +234,7 @@ export interface FileRoutesByTo {
   '/report': typeof ReportRoute
   '/reset': typeof ResetRoute
   '/share-target': typeof ShareTargetRoute
+  '/ui-kit': typeof UiKitRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
@@ -259,6 +267,7 @@ export interface FileRoutesById {
   '/report': typeof ReportRoute
   '/reset': typeof ResetRoute
   '/share-target': typeof ShareTargetRoute
+  '/ui-kit': typeof UiKitRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
@@ -292,6 +301,7 @@ export interface FileRouteTypes {
     | '/report'
     | '/reset'
     | '/share-target'
+    | '/ui-kit'
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/report'
     | '/reset'
     | '/share-target'
+    | '/ui-kit'
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/report'
     | '/reset'
     | '/share-target'
+    | '/ui-kit'
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
@@ -386,6 +398,7 @@ export interface RootRouteChildren {
   ReportRoute: typeof ReportRoute
   ResetRoute: typeof ResetRoute
   ShareTargetRoute: typeof ShareTargetRoute
+  UiKitRoute: typeof UiKitRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiDocsRoute: typeof ApiDocsRoute
   FormsTokenRoute: typeof FormsTokenRoute
@@ -489,6 +502,13 @@ declare module '@tanstack/react-router' {
       path: '/share-target'
       fullPath: '/share-target'
       preLoaderRoute: typeof ShareTargetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ui-kit': {
+      id: '/ui-kit'
+      path: '/ui-kit'
+      fullPath: '/ui-kit'
+      preLoaderRoute: typeof UiKitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -626,6 +646,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportRoute: ReportRoute,
   ResetRoute: ResetRoute,
   ShareTargetRoute: ShareTargetRoute,
+  UiKitRoute: UiKitRoute,
   WelcomeRoute: WelcomeRoute,
   ApiDocsRoute: ApiDocsRoute,
   FormsTokenRoute: FormsTokenRoute,

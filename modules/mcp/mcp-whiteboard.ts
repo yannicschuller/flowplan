@@ -11,6 +11,10 @@
 //   update_whiteboard_items  changes elements (text, place, size, colours,
 //                            shape, connections);
 //   remove_whiteboard_items  takes elements off (restorable as a version).
+// Mind maps (modules/whiteboards/whiteboard-mindmap.ts): topics are listed with their map,
+// parent, level and place as the board shows them; the lines are drawn from
+// the tree and never listed or written. Removing a topic removes its branch,
+// as on the board.
 // create_page with kind "whiteboard" takes the same Mermaid or canvas as its
 // first content (boardSource).
 //
@@ -37,6 +41,7 @@ import { canvasBoard, type CanvasJson } from "@/modules/import-export/importers/
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
 import { board, changeBoard, setItem } from "@/modules/whiteboards/whiteboard-change";
 import { DiagramImportError, importDiagram } from "@/modules/whiteboards/whiteboard-diagram-import";
+import { applyMindLayout, isMindLine, isMindTopic, mindBranchIds, mindFolded, mindTrees, type MindTree } from "@/modules/whiteboards/whiteboard-mindmap";
 import { BOARD_IMPORT_LIMITS, placeDrafts, type BoardDraft } from "@/modules/whiteboards/whiteboard-import";
 import { endAnchor, fillColors, shapeKinds, stickyColors, strokeColors, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { webUrl } from "@/modules/whiteboards/whiteboard-embeds";
@@ -292,7 +297,12 @@ export async function fillBoard(user: Identity, pageId: string, drafts: BoardDra
 
 async function readWhiteboard(user: Identity, args: { pageId: string }) {
   const page = await board(user, args.pageId, false);
-  const list = await whiteboardSnapshotItems(page);
+  const stored = await whiteboardSnapshotItems(page);
+  // Topics of mind maps where the board shows them; folded ones keep their
+  // stored place and say so.
+  const shownAt = new Map((stored.some(isMindTopic) ? applyMindLayout(stored) : []).filter((i) => !isMindLine(i)).map((i) => [i.id, i]));
+  const list = stored.map((i) => (isMindTopic(i) ? (shownAt.get(i.id) ?? i) : i));
+  const topics = mindListing(stored, shownAt);
   const frames = list.filter((i) => i.type === "frame");
   const frameOf = (item: WhiteboardItem) => {
     if (item.type === "connector" || item.type === "frame") return undefined;
@@ -331,6 +341,7 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
       ...(!!item.messages?.length && { comments: item.messages.length }),
       ...(!!item.locked && { locked: true }),
       ...(!!frameOf(item) && { frame: frameOf(item) }),
+      ...topics.get(item.id),
     };
   });
   return {
@@ -341,6 +352,41 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
     items: shown,
     ...(list.length > MAX_LISTED && { truncated: true }),
   };
+}
+
+// What read_whiteboard tells about a topic: its map (the central topic's id),
+// parent (as the board reads the tree, repaired), level (0 = central topic),
+// side, folded, and hidden when a folded ancestor hides it.
+function mindListing(items: WhiteboardItem[], shown: Map<string, WhiteboardItem>) {
+  const out = new Map<string, { mindMap: string; mindParent?: string; level: number; side?: string; folded?: true; hidden?: true }>();
+  if (!items.some(isMindTopic)) return out;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (const tree of mindTrees(items).values())
+    for (const id of tree.order) {
+      const item = byId.get(id);
+      const kids = tree.children.get(id)?.length;
+      out.set(id, {
+        mindMap: tree.rootId,
+        ...(tree.parent.has(id) && { mindParent: tree.parent.get(id) }),
+        level: tree.depth.get(id) ?? 0,
+        ...(tree.depth.get(id) === 1 && tree.layout === "both" && { side: tree.side.get(id) }),
+        ...(!!item && !!kids && mindFolded(item) && { folded: true as const }),
+        ...(!shown.has(id) && { hidden: true as const }),
+      });
+    }
+  return out;
+}
+// A topic and its whole branch (spec §4.5), for removal.
+function withBranches(ids: Iterable<string>, items: WhiteboardItem[]) {
+  const all = new Set(ids);
+  if (!items.some(isMindTopic)) return all;
+  const treeOf = new Map<string, MindTree>();
+  for (const tree of mindTrees(items).values()) for (const id of tree.order) treeOf.set(id, tree);
+  for (const id of new Set(all)) {
+    const tree = treeOf.get(id);
+    if (tree) for (const one of mindBranchIds(tree, id)) all.add(one);
+  }
+  return all;
 }
 
 async function addWhiteboardItems(user: Identity, args: { pageId: string; items?: NewItem[]; mermaid?: string; canvas?: unknown; x?: number; y?: number }) {
@@ -483,7 +529,8 @@ async function removeWhiteboardItems(user: Identity, args: { pageId: string; ids
   const removed: string[] = [];
   await changeBoard(user, page, (map, current) => {
     const known = new Map(current.map((i) => [i.id, i]));
-    const gone = new Set(args.ids);
+    // A topic of a mind map goes with its branch, as on the board.
+    const gone = withBranches(args.ids, current);
     for (const id of gone) {
       const item = known.get(id);
       if (!item) throw missing(id);
@@ -511,7 +558,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     name: "read_whiteboard",
     title: "Read a whiteboard",
     description:
-      "Lists the elements of a whiteboard with their id (what update_whiteboard_items and remove_whiteboard_items name), type, position and size, text (the board's markup), colours, shape, connections (from/to with the element ids; `side` on an end fixed to that side of its element), link cards (url, title), cards of pages (pageId), tables (cells) and the frame each element lies in. Covered elements show no text.",
+      "Lists the elements of a whiteboard with their id (what update_whiteboard_items and remove_whiteboard_items name), type, position and size, text (the board's markup), colours, shape, connections (from/to with the element ids; `side` on an end fixed to that side of its element), link cards (url, title), cards of pages (pageId), tables (cells) and the frame each element lies in. Covered elements show no text. Topics of mind maps carry `mindMap` (the id of the map's central topic), `mindParent`, `level` (0 = central topic), `side`, `folded` and `hidden` (inside a folded branch); their x/y are where the board places them, and the lines between them are drawn from the tree, not listed.",
     input: z.object({ pageId }),
     write: false,
     thirdParty: true,
@@ -536,7 +583,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     name: "update_whiteboard_items",
     title: "Change whiteboard elements",
     description:
-      "Changes elements of a whiteboard by their id from read_whiteboard: text, x/y, w/h, color, stroke, textColor, fontSize, bold, align, shape; connectors also from/to, arrow, route, dashed; link cards url and title. Only the fields given change; connectors bound to a moved element follow it. Locked elements are refused.",
+      "Changes elements of a whiteboard by their id from read_whiteboard: text, x/y, w/h, color, stroke, textColor, fontSize, bold, align, shape; connectors also from/to, arrow, route, dashed; link cards url and title. Only the fields given change; connectors bound to a moved element follow it. Locked elements are refused. The board places the topics of a mind map itself: x/y of its central topic move the whole map, x/y of other topics are not shown.",
     input: z.object({ pageId, items: z.array(changedItem).min(1).max(MAX_ITEMS_PER_CALL) }),
     write: true,
     run: updateWhiteboardItems,
@@ -545,7 +592,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     name: "remove_whiteboard_items",
     title: "Remove whiteboard elements",
     description:
-      "Removes elements of a whiteboard by their id from read_whiteboard; connectors attached to them go too. Locked elements are refused. Versions are kept as for edits on the board (restorable in Flowplan).",
+      "Removes elements of a whiteboard by their id from read_whiteboard; connectors attached to them go too, and a topic of a mind map goes with its whole branch (the central topic with the map). Locked elements are refused. Versions are kept as for edits on the board (restorable in Flowplan).",
     input: z.object({ pageId, ids: z.array(z.string().trim().min(1).max(100)).min(1).max(MAX_ITEMS_PER_CALL) }),
     write: true,
     destructive: true,

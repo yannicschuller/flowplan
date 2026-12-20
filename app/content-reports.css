@@ -10,7 +10,7 @@
 }
 .report-target {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .report-url,
 .content-report-url {
@@ -58,7 +58,7 @@
 .report-done {
   padding: 22px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .report-done:focus {
@@ -149,7 +149,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
 }

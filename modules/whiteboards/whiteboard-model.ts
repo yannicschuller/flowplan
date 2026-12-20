@@ -7,7 +7,7 @@ import { isCellText } from "@/modules/database-model/empty-value";
 import type { Point } from "@/modules/whiteboards/point";
 export type { Point } from "@/modules/whiteboards/point";
 import type { WhiteboardItemType, ShapeKind, AnchorSide, ConnectorAnchor, ConnectorEnd, WhiteboardItem } from "@/modules/document-model/whiteboard-model-types";
-export { whiteboardItemTypes, type WhiteboardItemType, shapeKinds, type ShapeKind, type AnchorSide, type ConnectorAnchor, type ConnectorEnd, type WhiteboardItem, type WhiteboardMessage } from "@/modules/document-model/whiteboard-model-types";
+export { type MindLayout, whiteboardItemTypes, type WhiteboardItemType, shapeKinds, type ShapeKind, type AnchorSide, type ConnectorAnchor, type ConnectorEnd, type WhiteboardItem, type WhiteboardMessage } from "@/modules/document-model/whiteboard-model-types";
 import * as Y from "yjs";
 import { diagramText } from "./whiteboard-diagram-model";
 import { plainText } from "./whiteboard-richtext";

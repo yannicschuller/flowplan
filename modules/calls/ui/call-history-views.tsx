@@ -64,7 +64,7 @@ export function MeetingAttendance({ meetingId }: { meetingId: string }) {
               <tr>
                 <th scope="col">{t("Name", "Name")}</th>
                 <th scope="col">{t("Beigetreten", "Joined")}</th>
-                <th scope="col">{t("Verlassen", "Left")}</th>
+                <th scope="col">{t("Verlassen", "Left||call")}</th>
                 <th scope="col">{t("Dauer", "Duration")}</th>
               </tr>
             </thead>

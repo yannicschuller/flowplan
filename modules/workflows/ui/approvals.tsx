@@ -44,7 +44,7 @@ const decisionText = (a: Approval, t: T) =>
         ? t("Frist abgelaufen", "Timed out")
         : a.decision === "cancelled"
           ? t("Nicht mehr nötig", "No longer needed")
-          : t("Offen", "Open");
+          : t("Offen", "Open||task status");
 
 export function ApprovalList({ approvals, onDecided, onOpenRun, onError }: { approvals: Approval[]; onDecided: () => void; onOpenRun: (runId: string) => void; onError: WorkflowErrorHandler }) {
   const t = useStableT();

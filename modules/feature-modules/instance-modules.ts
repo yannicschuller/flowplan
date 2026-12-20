@@ -116,6 +116,9 @@ const COMMANDS = {
   "calendar.caldav": "calendar",
   "calendarSync.map": "calendar",
   "plugin.update": "marketplace",
+  // Flowlets (#1318): no new version or approval while it is off.
+  "flowlet.activate": "marketplace",
+  "flowlet.approve": "marketplace",
 } satisfies Record<string, FeatureModule>;
 export function moduleForCommand(commands: Partial<Record<string, FeatureModule>>, action: string) {
   return commands[action];

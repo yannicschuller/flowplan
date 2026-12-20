@@ -59,7 +59,7 @@
   height: 56px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: repeating-conic-gradient(var(--surface) 0% 25%, var(--bg) 0% 50%) 50% / 16px 16px;
 }
 .brand-asset-preview img {
@@ -70,7 +70,7 @@
 }
 .brand-asset[data-slot="background"] .brand-asset-preview img {
   max-width: 120px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .brand-asset-preview[data-empty] {
   background: var(--surface);
@@ -110,7 +110,7 @@
   height: 32px;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 .branding-save {

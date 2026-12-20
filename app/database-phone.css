@@ -154,7 +154,7 @@
 /* The column to search in (#1171), as tall as the field above it. */
 .phone-search .search-scope.fp-select {
   min-height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 16px;
 }
 .phone-search input {
@@ -190,12 +190,12 @@
   min-height: 44px;
 }
 .phone-card-wrap {
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .phone-card {
   --swipe-x: 0px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   transform: translateX(var(--swipe-x));
   /* Up and down scroll the list; sideways is the card's swipe. */
@@ -320,7 +320,7 @@
 /* ---- Selection ---- */
 .phone-select-bar {
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 .phone-select-actions button {
   flex: 1;
@@ -386,7 +386,7 @@
 .phone-rows {
   margin: 0 0 14px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .phone-row {
   display: flex;
@@ -568,7 +568,7 @@
 }
 .record-dialog-phone .record-properties:not(.collapsed) .record-properties-inner {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 .record-dialog-phone .record-properties-inner > :is(.row-property, .row-property-sortable, .record-section, .ai-cell-control) + :is(.row-property, .row-property-sortable, .record-section, .ai-cell-control),
@@ -771,7 +771,7 @@
 }
 .phone-date-month {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 /* The shared month grid (modules/ui/ui/calendar-grid.tsx, #1137), at the
    size of a finger: the whole width, 44 px targets. */
@@ -796,12 +796,12 @@
 }
 .phone-date-month .dp-day {
   max-width: 44px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: var(--text-base);
 }
 .phone-date-month .dp-grid td.range-start,
 .phone-date-month .dp-grid td.range-end {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 .phone-date-chip:focus-visible {
   outline: 2px solid var(--blue);
@@ -891,7 +891,7 @@ input.phone-quick-title:focus {
 }
 .phone-condition {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .phone-condition-head strong {
   flex: 1;
@@ -950,7 +950,7 @@ input.phone-quick-title:focus {
   align-items: center;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
 }
 /* A sort by a select (#1105): its order below property and direction. */

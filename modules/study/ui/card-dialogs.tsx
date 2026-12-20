@@ -74,7 +74,7 @@ export function useStateNames() {
   return {
     new: t("Neu", "New"),
     learning: t("Lernphase", "Learning"),
-    review: t("Wiederholung", "Review"),
+    review: t("Wiederholung", "Review||card state"),
     relearning: t("Wiederlernen", "Relearning"),
   } satisfies Record<Info["state"], string>;
 }

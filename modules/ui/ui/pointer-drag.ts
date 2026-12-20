@@ -26,7 +26,7 @@
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useCallback, useRef } from "react";
 import { useSubscription } from "./effects";
-import { nativeApp } from "@/modules/ui/native-app";
+import { holdAppEdge, nativeApp } from "@/modules/ui/native-app";
 import {
   autoScrollStep,
   LONG_PRESS_MS,
@@ -131,8 +131,14 @@ export function liftFeedback(...lifted: (HTMLElement | null | undefined)[]) {
     if (app?.haptic) app.haptic("light");
     else navigator.vibrate?.(8);
   } catch {}
+  // Something kept from the edge swipes (a block handle at the screen's
+  // left edge, #1315): the iOS app's back swipe leaves this finger alone
+  // until it lets go (modules/ui/native-app.ts holdAppEdge).
+  const edge = marked.some((el) => el.closest("[data-no-edge-swipe]"));
+  if (edge) holdAppEdge(true);
   return () => {
     for (const el of marked) el.removeAttribute("data-drag-lifted");
+    if (edge) holdAppEdge(false);
   };
 }
 

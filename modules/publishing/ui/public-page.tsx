@@ -28,7 +28,7 @@ import { notFound } from "@tanstack/react-router";
 import { cookies } from "@/modules/platform/http-context";
 import { SHARE_COOKIE, shareState, withShareCookie } from "@/modules/publishing/share-access";
 import { SharePasswordForm } from "./share-password-form";
-import { one } from "@/modules/platform/db";
+import { all, one } from "@/modules/platform/db";
 import { database, publicRows as rows } from "@/modules/databases/database-row";
 import { publicPage, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance } from "@/modules/publishing/publication";
 import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style";
@@ -55,6 +55,9 @@ import type { Field, Page, Row, View } from "@/modules/shared/types";
 import { publicFieldIds } from "@/modules/record-access/public-fields";
 import { guestFields, sharedInteractionProps } from "@/modules/publishing/shared-content";
 import { fileIdOf, fileUrls } from "@/modules/database-model/file-cells";
+import { defaultColumnWidth } from "@/modules/databases/column-widths";
+import { isViewableImage } from "@/modules/files/file-image-group";
+import { FileThumbnails } from "@/modules/files/ui/file-thumbnails";
 import { cardFields, cardRows } from "@/modules/database-model/card-fields";
 import { SharedInteractions } from "./shared-interactions";
 import { SharedCanvas } from "./shared-canvas";
@@ -255,6 +258,44 @@ async function renderPublishedPage({
   };
   const record = rowId && d ? allRecords.find((r) => r.id === rowId) : null;
   if (rowId && !record) throw notFound();
+  // Files cells of a published table with "Zellen umbrechen" (#1311):
+  // thumbnails of the images. The names and types of the database's own
+  // uploads, read for all rows at once; other files stay names.
+  const filesFields = d && !record && activeView?.wrapCells ? (visible || []).filter((f) => f.type === "files") : [];
+  const tableFiles = new Map<string, { name: string; mime: string }>();
+  if (filesFields.length) {
+    const ids = [...new Set(records.flatMap((r) => filesFields.flatMap((f) => fileUrls(r.cells[f.id]).map(fileIdOf).filter((x): x is string => !!x))))];
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = ids.slice(i, i + 500);
+      for (const file of await all<{ id: string; name: string; mime: string }>(
+        `SELECT id,name,mime FROM files WHERE page_id=? AND deleted_at IS NULL AND id IN (${part.map(() => "?").join(",")})`,
+        page.id,
+        ...part,
+      ))
+        tableFiles.set(file.id, { name: file.name, mime: file.mime });
+    }
+  }
+  const publicFileCell = (f: Field, value: unknown) => {
+    const files = fileUrls(value).flatMap((url) => {
+      const fid = fileIdOf(url);
+      const file = fid ? tableFiles.get(fid) : undefined;
+      if (!fid) return [{ url, name: url, image: false }];
+      return file ? [{ url: `/api/share/${token}/files/${fid}`, name: file.name, image: isViewableImage(file.mime) }] : [];
+    });
+    if (!files.length) return "";
+    return (
+      <FileThumbnails
+        files={files}
+        columnWidth={activeView?.columnWidths?.[f.id] || defaultColumnWidth(f, false)}
+        t={t}
+        chip={(file) => (
+          <a key={file.url} className="file-chip" href={file.url} rel="noopener noreferrer" target="_blank">
+            <span className="file-chip-name">{file.name}</span>
+          </a>
+        )}
+      />
+    );
+  };
   // "Kompakter Kopf" (#1078): a published database follows the setting.
   const compactHead = !!d && !record && compactHeaderOn(page, d.settings);
   const html = record
@@ -621,12 +662,14 @@ async function renderPublishedPage({
                         <a href={rowHref(r.id)}>
                           {cellText(r.cells[f.id]) || t("Ohne Titel", "Untitled")}
                         </a>
+                      ) : filesFields.includes(f) ? (
+                        publicFileCell(f, r.cells[f.id])
                       ) : (
                         publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells, hours })
                       );
                     return (
                       <td key={f.id}>
-                        {activeView?.wrapCells ? <span className="cell-wrap">{value}</span> : value}
+                        {activeView?.wrapCells ? <span className={f.type === "files" ? "cell-wrap cell-files" : "cell-wrap"}>{value}</span> : value}
                       </td>
                     );
                   })}

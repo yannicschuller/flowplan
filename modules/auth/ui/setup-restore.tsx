@@ -219,7 +219,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           check: t("Wird geprüft …", "Checking …"),
           files: t(`Dateien ${progress.filesDone} / ${progress.filesTotal}`, `Files ${progress.filesDone} / ${progress.filesTotal}`),
           apply: t("Wird übernommen …", "Applying …"),
-          done: t("Fertig", "Done"),
+          done: t("Fertig", "Done||state"),
           error: t("Fehlgeschlagen", "Failed"),
         }[progress.phase]
       : "";

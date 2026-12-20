@@ -10,13 +10,13 @@
   margin: 0 0 6px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
 }
 .record-section-heading > h3 {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 .record-section-toggle {
@@ -69,7 +69,7 @@
   margin: 0 0 12px;
   padding: 10px 12px;
   border: 1px dashed var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
 }
 .record-section-empty.drop-before,
@@ -83,7 +83,7 @@
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .record-section-input:focus {
   outline: 2px solid var(--blue);

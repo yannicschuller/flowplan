@@ -133,7 +133,7 @@ span.expand-frame[data-align="right"] {
   border-radius: var(--radius-control);
   background: var(--bg);
   color: var(--secondary);
-  font-size: 16px;
+  font-size: var(--text-lg);
   line-height: 1;
   opacity: 0;
   box-shadow: var(--shadow);
@@ -150,7 +150,7 @@ span.expand-frame[data-align="right"] {
   background: var(--hover);
   color: var(--text);
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .expand-button {
     opacity: 1;
   }

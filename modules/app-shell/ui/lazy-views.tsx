@@ -1,21 +1,10 @@
 "use client";
-import { useT } from "@/modules/i18n/ui/i18n";
-import { PageSkeleton } from "@/modules/ui/ui/ui";
-import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
+import { MeetingsLoading, MyTasksLoading, PageBodyLoading, PageLoading, SettingsScreenLoading } from "./page-skeleton";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { loadedCatalog } from "@/modules/templates/template-catalog-client";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { ViewSkeleton, ListSkeleton, SettingsSkeleton } from "@/modules/ui/ui/skeleton";
-// Shown while the parts load (they use the reader's language).
-function Loading({ what }: { what: "document" | "whiteboard" }) {
-  const t = useT();
-  return (
-    <PageSkeleton
-      compact
-      label={what === "document" ? t("Dokument wird geöffnet …", "Opening document …") : t("Whiteboard wird geöffnet …", "Opening whiteboard …")}
-    />
-  );
-}
+import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 // Share each import between preloadOfflineViews and the lazy view so
 // a page created offline can use the already cached chunk (#370).
 export const loadEditor = () => import("@/modules/screens/ui/editor");
@@ -29,21 +18,18 @@ export const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
 export const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
 export const DocumentEditor = dynamic(() => loadView(loadEditor), {
   ssr: false,
-  loading: () => <Loading what="document" />,
+  loading: () => <PageBodyLoading variant="document" />,
 });
 // Databases with their views, toolbar, tools and records: loaded with the
 // first database (started together with the page's data, below, and on
 // hover by the prefetch), not with every page.
-export const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <ViewSkeleton /> });
+export const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
 // The collection editor with its filter builder (#86): loaded when opened.
 export const CollectionEditor = dynamic(() => loadView(() => import("@/modules/database-model/ui/collection-editor")), { ssr: false });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
 export const WorkspaceWizard = dynamic(() => loadView(() => import("@/modules/settings/ui/workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
 // Only the online gallery needs saved templates. Built-in templates stay available offline.
-export const SavedTemplates = dynamic(() => loadView(() => import("@/modules/templates/ui/saved-templates")), {
-  ssr: false,
-  loading: () => <p className="muted">{tr("Vorlagen werden geladen …", "Loading templates …")}</p>,
-});
+export const SavedTemplates = dynamic(() => loadView(() => import("@/modules/templates/ui/saved-templates")), { ssr: false, loading: () => <ListSkeleton rows={3} /> });
 // "Importieren" (the quick search, "Erste Schritte"): the import assistant
 // and the Anki import it hands packages over to, loaded when opened.
 export const ImportWizard = dynamic(() => loadView(() => import("@/modules/import-export/ui/import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
@@ -74,7 +60,9 @@ export const SplitPane = dynamic(() => loadView(() => import("./split-pane").the
   ssr: false,
   loading: () => (
     <section className="split-pane">
-      <PageSkeleton compact />
+      <div className="split-pane-scroll">
+        <PageLoading />
+      </div>
     </section>
   ),
 });
@@ -97,9 +85,9 @@ export const SheetDatabaseUpload = dynamic(() => loadDatabaseView().then((m) => 
 // "Lernen: <Stapel>" of the command palette: a session started from there.
 export const StudyFocus = dynamic(() => import("@/modules/study/ui/focus").then((m) => m.StudyFocus), { ssr: false });
 // Notebooks bring the ink engine: loaded with the first notebook.
-export const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageSkeleton compact /> });
+export const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // Workflows bring the canvas (xyflow): loaded with the first workflow page.
-export const WorkflowView = dynamic(() => loadView(() => import("@/modules/workflows/ui/workflow-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
+export const WorkflowView = dynamic(() => loadView(() => import("@/modules/workflows/ui/workflow-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // The introduction (with its import and admin steps) and the checklist
 // "Erste Schritte": loaded only for the people who see them.
 export const Onboarding = dynamic(() => import("@/modules/onboarding/ui/onboarding").then((m) => m.Onboarding), { ssr: false });
@@ -113,15 +101,11 @@ export const DesktopIdentity = dynamic(() => import("./desktop-identity").then((
 export const OfflineOfferPrompt = dynamic(() => import("@/modules/offline/ui/offline-offer"), { ssr: false });
 export const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
   ssr: false,
-  loading: () => <Loading what="whiteboard" />,
+  loading: () => <PageBodyLoading variant="whiteboard" />,
 });
 // The settings with the instance's sections (#532; each section loads with
 // its page, modules/settings/ui/registry.tsx): loaded when opened.
-const SettingsLoading = () => (
-  <div className="settings-loading">
-    <SettingsSkeleton />
-  </div>
-);
+const SettingsLoading = () => <SettingsScreenLoading home={typeof location !== "undefined" && !/^#(settings|admin)\/[^/]/.test(location.hash)} />;
 export const Settings = dynamic(() => loadView(() => import("@/modules/settings/ui/settings")), { ssr: false, loading: SettingsLoading });
 // "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
 export const TasksToDatabase = dynamic(() => import("@/modules/tasks/ui/tasks-to-database"), { ssr: false });
@@ -154,9 +138,12 @@ export const SidebarTasks = dynamic(() => import("@/modules/tasks/ui/sidebar-tas
 export const ChatNewDialogs = dynamic(() => import("@/modules/chat/ui/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, modules/scheduling/ui/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
-export const MeetingScreen = dynamic(() => loadView(() => import("@/modules/scheduling/ui/meeting-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+export const MeetingScreen = dynamic(() => loadView(() => import("@/modules/scheduling/ui/meeting-view")), { ssr: false, loading: () => <MeetingsLoading /> });
 export const MeetingWizard = dynamic(() => import("@/modules/scheduling/ui/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx): settings, the
 // database's calendar sync, the command palette.
 export const CalendarWizard = dynamic(() => import("@/modules/calendar/ui/calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
-export const MyTasks = dynamic(() => loadView(() => import("@/modules/tasks/ui/my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+export const MyTasks = dynamic(() => loadView(() => import("@/modules/tasks/ui/my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <MyTasksLoading /> });
+
+export const TrashView = dynamic(() => loadView(() => import("@/modules/documents/ui/trash-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+export const TagView = dynamic(() => loadView(() => import("@/modules/documents/ui/tag-view").then((m) => ({ default: m.TagView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });

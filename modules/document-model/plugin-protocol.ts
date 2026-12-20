@@ -83,7 +83,7 @@ export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 
 // Settings an owner stores for a plugin, checked against its manifest.
 const pluginSettings = z.preprocess((input) => input ?? {}, z.record(z.string(), z.unknown()));
-export function validatePluginSettings(manifest: PluginManifest, input: z.input<typeof pluginSettings>) {
+export function validatePluginSettings(manifest: Pick<PluginManifest, "settings">, input: z.input<typeof pluginSettings>) {
   const values = pluginSettings.parse(input);
   const out: Record<string, string | number | boolean> = {};
   for (const [key, field] of Object.entries(manifest.settings)) {

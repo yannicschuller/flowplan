@@ -1,0 +1,607 @@
+/* ===== The shared UI building blocks (#1354, step 2; modules/ui/ui/ui-kit,
+   CONTRIBUTING.md "UI building blocks"). One button, icon button, chip,
+   count badge, list row, section header, empty state and dialog heading
+   for every area, on the scale of step 1: corners --radius-*, control
+   heights --control-*, spacing --space-*, type --text-*, colours only
+   through the tokens of app/globals.css (light and dark follow them).
+   All of them side by side: /ui-kit (gallery scene "ui-kit"). ===== */
+
+/* ---------- Button ---------- */
+.ui-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ui-button.ui-size-sm {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  gap: 6px;
+}
+.ui-button.ui-size-lg {
+  height: var(--control-lg);
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+}
+.ui-button > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.ui-button.ui-size-lg > svg {
+  width: 18px;
+  height: 18px;
+}
+.ui-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-button-primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--on-accent);
+}
+.ui-button-secondary {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+.ui-button-ghost {
+  background: transparent;
+  color: var(--secondary);
+}
+.ui-button-danger {
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
+  color: var(--on-danger);
+}
+/* Only with a mouse: a tapped button would keep the hover colour (iOS). */
+@media (hover: hover) {
+  .ui-button-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+  .ui-button-secondary:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .ui-button-ghost:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .ui-button-danger:hover:not(:disabled) {
+    background: var(--danger-solid-hover);
+    border-color: var(--danger-solid-hover);
+  }
+}
+/* Busy: the spinner says it, not the faded look of a disabled button. */
+.ui-button[aria-busy="true"]:disabled {
+  opacity: 0.8;
+  cursor: progress;
+}
+/* The shortcut in the button's own colour, quieter. */
+.ui-button-kbd {
+  margin-inline-start: var(--space-1);
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-xs);
+  color: inherit;
+  opacity: 0.75;
+  line-height: 1.4;
+}
+
+/* ---------- Icon button ---------- */
+.ui-icon-button {
+  position: relative;
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+}
+.ui-icon-button.ui-size-sm {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+.ui-icon-button.ui-size-lg {
+  width: var(--control-lg);
+  height: var(--control-lg);
+}
+.ui-icon-button > svg {
+  width: 18px;
+  height: 18px;
+}
+.ui-icon-button.ui-size-sm > svg {
+  width: 16px;
+  height: 16px;
+}
+.ui-icon-button.ui-size-lg > svg {
+  width: 20px;
+  height: 20px;
+}
+@media (hover: hover) {
+  .ui-icon-button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+/* Pressed toggles and the marked tool keep the accent, as .icon-button.active. */
+.ui-icon-button[data-active] {
+  background: var(--blue-light);
+  color: var(--blue);
+}
+
+/* ---------- Chip ---------- */
+.ui-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-chip > svg,
+.ui-chip-main > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.ui-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-chip-caret {
+  color: var(--muted);
+  margin-inline-end: -3px;
+}
+@media (hover: hover) {
+  button.ui-chip:hover:not(:disabled),
+  .ui-chip-main:is(button):hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+button.ui-chip[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+/* On, without the accent (#1014): a firmer border and the text colour. */
+.ui-chip[data-pressed] {
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+  color: var(--text);
+}
+.ui-chip[data-pressed] .ui-chip-caret {
+  color: inherit;
+}
+/* With ×: the label and the × are buttons of their own inside the pill. */
+.ui-chip-removable {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.ui-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  border-radius: 0;
+  color: inherit;
+}
+.ui-chip-remove {
+  flex: none;
+  width: 24px;
+  height: 100%;
+  padding: 0 6px 0 2px;
+  border-radius: 0;
+  color: var(--muted);
+}
+.ui-chip-remove > svg {
+  width: 12px;
+  height: 12px;
+}
+@media (hover: hover) {
+  .ui-chip-remove:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.ui-chip-main:focus-visible,
+.ui-chip-remove:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- Count badge ---------- */
+/* Counts keep their size on phones (#639), so they do not grow with the
+   text tokens. */
+.ui-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.ui-count-emphasis {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- List row ---------- */
+.ui-list-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: var(--control-md);
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+.ui-list-row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* The row draws the surface, not the button inside it. */
+.ui-list-row-main:hover {
+  background: none;
+}
+.ui-list-row-main:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .ui-list-row:hover {
+    background: var(--hover);
+  }
+}
+/* The open place: a calm grey surface, not the accent. */
+.ui-list-row[data-active] {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 500;
+}
+.ui-list-row[data-muted] {
+  color: var(--muted);
+}
+.ui-list-row-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+.ui-list-row-icon > svg {
+  width: 17px;
+  height: 17px;
+}
+.ui-list-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ui-list-row-title,
+.ui-list-row-subtitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-list-row-subtitle {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.ui-list-row-two-lines .ui-list-row-main {
+  padding-block: var(--space-1);
+}
+/* The tree: one guide line per level, under the caret of the level above
+   (like the "Atrium" sidebar, #1354). Rows sit without gaps, so the lines
+   run on. */
+.ui-list-row-guide {
+  position: relative;
+  flex: none;
+  width: var(--space-4);
+}
+.ui-list-row-guide::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-inline-start: 1px solid var(--border);
+}
+.ui-list-row-toggle,
+.ui-list-row-toggle-space {
+  flex: none;
+  width: var(--space-4);
+}
+.ui-list-row-toggle {
+  height: auto;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+.ui-list-row-toggle > svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s ease;
+}
+.ui-list-row-toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-list-row-toggle > svg {
+    transition: none;
+  }
+}
+.ui-list-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-inline-end: var(--space-1);
+}
+.ui-list-row-actions .ui-icon-button {
+  width: 24px;
+  height: 24px;
+}
+/* With a mouse the actions wait for the pointer or the focus; touch
+   screens always show them – also with a trackpad attached (#1354). */
+@media (hover: hover) and (not (any-pointer: coarse)) {
+  .ui-list-row-actions {
+    opacity: 0;
+  }
+  .ui-list-row:is(:hover, :focus-within) .ui-list-row-actions {
+    opacity: 1;
+  }
+}
+
+/* ---------- Section header ---------- */
+.ui-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  color: var(--muted);
+}
+.ui-section-header-heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+.ui-section-header-label {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  color: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+button.ui-section-header-label:hover {
+  background: none;
+  color: var(--secondary);
+}
+.ui-section-header-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-section-header-caret {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+.ui-section-header[data-collapsed] .ui-section-header-caret {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-section-header-caret {
+    transition: none;
+  }
+}
+.ui-section-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.ui-section-header-actions .ui-icon-button {
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+
+/* ---------- Empty state ---------- */
+.ui-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(2 * var(--space-8)) var(--space-5);
+  color: var(--muted);
+  text-align: center;
+}
+.ui-empty-state-sm {
+  padding: var(--space-8) var(--space-3);
+}
+.ui-empty-state-icon {
+  display: inline-flex;
+  margin-bottom: var(--space-1);
+  color: var(--muted);
+  opacity: 0.7;
+}
+.ui-empty-state-icon > svg {
+  width: 40px;
+  height: 40px;
+}
+.ui-empty-state-sm .ui-empty-state-icon > svg {
+  width: 28px;
+  height: 28px;
+}
+.ui-empty-state-title {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.ui-empty-state-sm .ui-empty-state-title {
+  font-size: var(--text-md);
+}
+.ui-empty-state-text {
+  max-width: 44ch;
+  margin: 0;
+  font-size: var(--text-md);
+}
+.ui-empty-state-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* ---------- Touch screens ---------- */
+/* 44 px to hit, drawn at their size (as app/mobile-ux.css does for small
+   targets); rows grow to 44 px themselves. */
+@media (pointer: coarse) {
+  :is(.ui-button.ui-size-sm, .ui-button.ui-size-md, .ui-button.ui-size-lg, .ui-icon-button, button.ui-chip, .ui-chip-main, .ui-chip-remove, .ui-list-row-toggle)::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+  :is(.ui-chip-main, .ui-chip-remove)::after {
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+  .ui-chip-removable {
+    overflow: visible;
+  }
+  .ui-chip-main,
+  .ui-chip-remove,
+  .ui-list-row-toggle {
+    position: relative;
+  }
+  .ui-list-row {
+    min-height: 44px;
+  }
+  .ui-list-row-toggle,
+  .ui-list-row-toggle-space {
+    width: var(--space-6);
+  }
+}
+
+/* ---------- The page of all blocks (/ui-kit, modules/ui/ui/ui-kit/gallery.tsx) ---------- */
+.ui-kit-page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) calc(2 * var(--space-8));
+}
+.ui-kit-page h1 {
+  margin: 0 0 var(--space-6);
+  font-size: 1.5em;
+  font-weight: 600;
+}
+.ui-kit-section {
+  margin-bottom: var(--space-8);
+}
+.ui-kit-section > h2 {
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.ui-kit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+.ui-kit-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.ui-kit-line > code {
+  width: 130px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.ui-kit-panel {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+/* A dialog's top as it is drawn in a .modal, without the overlay. */
+.ui-kit-dialog {
+  --modal-pad-top: 20px;
+  --modal-bg: var(--bg);
+  padding: var(--modal-pad-top) 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--modal-bg);
+  overflow: hidden;
+}
+.ui-kit-dialog > p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+@media (max-width: 600px) {
+  .ui-kit-page {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+  .ui-kit-line > code {
+    width: 100%;
+  }
+}

@@ -68,7 +68,7 @@ export default function AuditSection() {
             {t("Letzte Änderungen", "Latest changes")} <span className="muted">· {filtered ? `${shown.length} / ${entries.length}` : entries.length}</span>
           </h2>
         </header>
-        <div className="admin-filters flex flex-wrap items-center gap-fixed-8" role="group" aria-label={t("Filter", "Filter")}>
+        <div className="admin-filters flex flex-wrap items-center gap-fixed-8" role="group" aria-label={t("Filter", "Filter||noun")}>
           <span className="admin-search inline-flex items-center gap-fixed-8 p-[0_theme(--spacing-fixed-10)] [background:var(--bg)] text-muted-foreground">
             <MagnifyingGlass size={16} aria-hidden />
             <input

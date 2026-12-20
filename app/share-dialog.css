@@ -115,7 +115,7 @@
 .sh-panel:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* Section label with a small (i) instead of a paragraph. */
@@ -191,7 +191,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -225,13 +225,13 @@
 .sh-empty {
   position: relative;
   margin: 10px 0 0;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--muted);
 }
 .sh-empty {
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .sh-inherit svg {
   width: 16px;
@@ -266,7 +266,7 @@
 
 /* Links */
 .sh-link-icon {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
 .sh-link-icon svg {
@@ -298,7 +298,7 @@
   margin: 8px 0 4px;
   padding: 12px 14px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .sh-link-form {
   margin-top: 12px;
@@ -319,12 +319,12 @@
 .sh-root :is(.sh-grid-2, .sh-panel-box, .sh-appearance-body) :is(label, .field-group) {
   margin-bottom: 10px;
   gap: 5px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .sh-root :is(.sh-panel-box, .sh-appearance-body, .sh-opt-panel) :is(input, .fp-select) {
   padding: 7px 10px;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
   color: var(--text);
 }
 /* Password or end date of a link or the publication. */
@@ -342,7 +342,7 @@
 /* Web */
 .sh-publish {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 /* Why the switch is greyed out (#524). */
 .sh-root[data-published] .sh-publish {
@@ -367,7 +367,7 @@
   flex: 1;
   padding: 7px 10px;
   font-family: var(--font-mono);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .sh-url .button {
@@ -447,7 +447,7 @@ button.sh-value:hover {
   min-height: 44px;
   list-style: none;
   cursor: pointer;
-  font-size: var(--text-md-plus);
+  font-size: var(--text-md);
 }
 .sh-appearance > summary::-webkit-details-marker {
   display: none;
@@ -455,7 +455,7 @@ button.sh-value:hover {
 .sh-appearance > summary:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sh-appearance > summary .sh-caret {
   color: var(--muted);
@@ -483,7 +483,7 @@ button.sh-value:hover {
   height: 34px;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   cursor: pointer;
 }
@@ -492,14 +492,14 @@ button.sh-value:hover {
 }
 .sh-color input[type="color"]::-webkit-color-swatch {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sh-color input[type="color"]::-moz-color-swatch {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sh-color code {
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .sh-web-note {
@@ -605,7 +605,7 @@ button.sh-value:hover {
 .record-share-dialog .sh-record-private {
   margin: -6px 0 14px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
 }
@@ -662,7 +662,7 @@ button.sh-value:hover {
   overscroll-behavior: contain;
   background: var(--popover-bg);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
   transform-origin: top right;
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
@@ -716,7 +716,7 @@ button.sh-value:hover {
 .sh-pop .page-people-add .button.primary:not(:disabled) {
   background: var(--blue);
   border-color: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 .page-people .sh-label-row {
   margin-top: 14px;

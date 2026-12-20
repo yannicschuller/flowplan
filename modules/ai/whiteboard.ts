@@ -38,6 +38,7 @@ import { escaped } from "@/modules/document-model/document-server";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
 import { whiteboardRowCards } from "@/modules/whiteboards/whiteboard-cards";
 import { itemText, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
+import { isMindTopic, mindOutline, mindTrees } from "@/modules/whiteboards/whiteboard-mindmap";
 import {
   assignGroups,
   clusterAnswerSchema,
@@ -188,7 +189,22 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
   const rows = (await filterAsync(readable, async (i) => i.type === "card" && i.rowId && i.pageId && await aiMayRead(user, i.pageId, i.rowId)))
     .map((i) => ({ pageId: i.pageId!, rowId: i.rowId! }));
   const cards = rows.length ? (await whiteboardRowCards(user, rows)) : {};
-  const line = async (item: WhiteboardItem): Promise<string | null> => {
+  // Mind maps as one indented list each, at their central topic (folded
+  // branches included). Every topic is one line and counts as one element
+  // against the limit; the outline stops at the limit, so a map of any size
+  // or depth costs at most `limit` lines.
+  const maps = readable.some(isMindTopic) ? mindTrees(readable) : null;
+  const mapItems = maps ? new Map(readable.filter(isMindTopic).map((i) => [i.id, i])) : null;
+  // Topics of maps left out by the limit, for the "x of y" count.
+  let unlisted = 0;
+  const line = async (item: WhiteboardItem): Promise<string | string[] | null> => {
+    if (isMindTopic(item)) {
+      const tree = maps?.get(item.id);
+      if (!tree) return null;
+      const [first, ...rest] = mindOutline(tree, mapItems!, item.id, limit);
+      unlisted += tree.order.length - 1 - rest.length;
+      return [`- [mind map] ${oneLine(first, 1500)}`, ...rest.map((l) => `  ${l.slice(0, 1500)}`)];
+    }
     if (item.type === "card") {
       if (!item.pageId || !(await aiMayRead(user, item.pageId, item.rowId))) return null;
       if (item.rowId) {
@@ -215,11 +231,11 @@ export async function boardText(user: Identity, items: WhiteboardItem[], limit: 
   for (const frame of frames) {
     const members = order(readable.filter((i) => i.type !== "frame" && !used.has(i.id) && inside(i, frame)));
     members.forEach((i) => used.add(i.id));
-    sections.push({ title: oneLine(frame.text || "", 200) || "Frame", lines: (await mapAsync(members, line)).filter((l): l is string => !!l) });
+    sections.push({ title: oneLine(frame.text || "", 200) || "Frame", lines: (await mapAsync(members, line)).flat().filter((l): l is string => !!l) });
   }
   const loose = order(readable.filter((i) => i.type !== "frame" && !used.has(i.id)));
-  if (loose.length) sections.push({ title: frames.length ? "Outside frames" : "Board", lines: (await mapAsync(loose, line)).filter((l): l is string => !!l) });
-  const total = sections.reduce((s, x) => s + x.lines.length, 0);
+  if (loose.length) sections.push({ title: frames.length ? "Outside frames" : "Board", lines: (await mapAsync(loose, line)).flat().filter((l): l is string => !!l) });
+  const total = sections.reduce((s, x) => s + x.lines.length, 0) + unlisted;
   let included = 0;
   const parts: string[] = [];
   for (const section of sections) {

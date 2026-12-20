@@ -58,6 +58,8 @@ import {
 } from "@/modules/whiteboards/whiteboard-groups";
 import { frameMembers, frameSequence, moveFrame } from "@/modules/whiteboards/whiteboard-frames";
 import { searchBoard } from "@/modules/whiteboards/whiteboard-search";
+import { boardItem } from "../whiteboard-item-schema";
+import { isMindLine, isMindTopic, mindWithBranches } from "@/modules/whiteboards/whiteboard-mindmap";
 import { boardTags, hasTag } from "@/modules/whiteboards/whiteboard-tags";
 import { elementLink, linkTarget } from "@/modules/whiteboards/whiteboard-links";
 import { continueList, insertLink, removeHeading, toggleHeading, toggleList, toggleMark, type Edit } from "@/modules/whiteboards/whiteboard-richtext";
@@ -91,11 +93,11 @@ const store = (key: string, on: boolean) => {
 const isMod = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey;
 // The board's elements as its document holds them at this moment.
 function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>) {
-  const list: Parameters<typeof frameSequence>[0] = [];
+  const list: WhiteboardItem[] = [];
   itemsMap.forEach((value, id) => {
     if (!(value instanceof Y.Map)) return;
-    const { type, x, y, w, h, slide, presentHidden } = value.toJSON();
-    list.push({ id, type, x, y, w, h, slide, presentHidden });
+    const parsed = boardItem.safeParse({ ...value.toJSON(), id });
+    if (parsed.success) list.push(parsed.data);
   });
   return list;
 }
@@ -160,7 +162,9 @@ export function useBoardExtras(api: BoardApi) {
     (itemId: string) => {
       if (!liveRef.current) return;
       const { folding } = liveRef.current;
-      const item = liveRef.current.byId.get(itemId) ?? folding.stored(itemId);
+      // A topic in a folded branch: the branch opens on this screen.
+      const hidden = liveRef.current.revealTopic?.(itemId) ? (liveRef.current.itemsMap.get(itemId)?.toJSON() as WhiteboardItem | undefined) : undefined;
+      const item = liveRef.current.byId.get(itemId) ?? folding.stored(itemId) ?? (hidden && { ...hidden, id: itemId });
       if (!item) {
         liveRef.current.onError(t("Dieses Element gibt es auf dem Board nicht mehr.", "This element is no longer on the board."));
         return;
@@ -312,9 +316,15 @@ export function useBoardExtras(api: BoardApi) {
     }),
     [api.pages, api.rowCards],
   );
-  // Collapsed frames are searched too; a hit in one opens it (#455).
+  // Collapsed frames are searched too; a hit in one opens it (#455). So are
+  // topics in folded branches of mind maps (not in the board's view).
   const allItems = api.folding.all;
-  const matches = useMemo(() => searchOpen ? searchBoard(allItems, query, ctx) : [], [searchOpen, allItems, query, ctx]);
+  const matches = useMemo(() => {
+    if (!searchOpen) return [];
+    if (!allItems.some(isMindTopic)) return searchBoard(allItems, query, ctx);
+    const shown = new Set(allItems.map((i) => i.id));
+    return searchBoard([...allItems, ...boardItemsNow(api.itemsMap).filter((i) => isMindTopic(i) && !shown.has(i.id))], query, ctx);
+  }, [searchOpen, allItems, query, ctx, api.itemsMap]);
   const currentId = matches[Math.min(hit, matches.length - 1)]?.id;
   const lastFlown = useRef("");
   // #page=<board>&item=<element>: open zoomed to the element, also when the
@@ -339,7 +349,8 @@ export function useBoardExtras(api: BoardApi) {
     if (currentId && liveRef.current && lastFlown.current !== `${query}:${currentId}`) {
       lastFlown.current = `${query}:${currentId}`;
       const { folding } = liveRef.current;
-      const item = folding.reveal(currentId) ? folding.stored(currentId) : (liveRef.current.byId.get(currentId) ?? folding.stored(currentId));
+      const hidden = liveRef.current.revealTopic?.(currentId) ? (liveRef.current.itemsMap.get(currentId)?.toJSON() as WhiteboardItem | undefined) : undefined;
+      const item = folding.reveal(currentId) ? folding.stored(currentId) : (liveRef.current.byId.get(currentId) ?? folding.stored(currentId) ?? (hidden && { ...hidden, id: currentId }));
       if (item) flyTo(item);
     }
     window.addEventListener("hashchange", go);
@@ -552,6 +563,8 @@ export function useBoardExtras(api: BoardApi) {
       api.onError(errorText(e));
     }
   };
+  // A template keeps the folded branches of mind maps (not in the view).
+  const templateItems = api.templatesOpen && allItems.some(isMindTopic) ? mindWithBranches(allItems, boardItemsNow(api.itemsMap)) : allItems;
   const insertTemplate = (drafts: Draft[]) => {
     const placed = api.insertDrafts(remapGroups(drafts, () => crypto.randomUUID()));
     api.setTemplatesOpen(false);
@@ -780,8 +793,8 @@ export function useBoardExtras(api: BoardApi) {
           tab={galleryTab}
           pageId={api.pageId}
           editable={editable}
-          items={api.folding.all}
-          selection={new Set(api.folding.forCopy(selected).map((i) => i.id))}
+          items={templateItems}
+          selection={new Set(mindWithBranches(api.folding.forCopy(selected), templateItems).map((i) => i.id))}
           onClose={() => {
             api.setTemplatesOpen(false);
             setGalleryTab("gallery");
@@ -899,7 +912,9 @@ export function useBoardExtras(api: BoardApi) {
     unitFor: (item: WhiteboardItem) => selectionUnit(item, items, entered),
     expand: (ids: Iterable<string>) => expandSelection(ids, items, entered),
     resetGroup: () => setEntered(null),
-    remapForCopy: <T extends WhiteboardItem>(list: T[]) => remapGroups(list, () => crypto.randomUUID()),
+    // Lines of mind maps are drawn, never copied (the copies' tree:
+    // mindRemapCopies once they have their ids).
+    remapForCopy: <T extends WhiteboardItem>(list: T[]) => remapGroups(list.filter((i) => !isMindLine(i)), () => crypto.randomUUID()),
     itemClass,
     worldLayer,
     overlays,

@@ -3,8 +3,10 @@
 // nightly flake report counts (scripts/flake-report.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FALLBACK, MAX, isUiFile, scenesFor } from "../scripts/gallery/pr-scenes";
+import { readFileSync } from "node:fs";
+import { FALLBACK, MAX, SCENES_FILE, changedScenes, isUiFile, parseScenesSource, scenesFor } from "../scripts/gallery/pr-scenes";
 import { SCENES } from "../scripts/gallery/scenes";
+import { SETTINGS_SECTIONS } from "../modules/settings-kit/settings-sections";
 // @ts-ignore – plain JavaScript module
 import { collect, markdown } from "../scripts/flake-report.mjs";
 
@@ -28,6 +30,78 @@ test("PR screenshots: only interface files, covered scenes first, a fallback, a 
   assert.equal(many.scenes.length, MAX);
   assert.ok(many.dropped.length > 0);
   for (const id of many.scenes) assert.ok(ids.has(id));
+});
+
+// A small scenes.ts: two helpers (one using the other), scenes on one line,
+// over several lines, and two made by a spread.
+const SOURCE = `import type { Scene } from "./types";
+
+const dialog = (page: Page) => page.getByRole("dialog");
+async function openChat(page: Page) {
+  await dialog(page).waitFor();
+}
+
+const pages: Scene[] = [
+  { id: "home", group: "Pages", title: "Start page", path: "#home" },
+  // A comment above a scene.
+  {
+    id: "inbox",
+    group: "Pages",
+    title: "Inbox",
+    steps: async (page) => {
+      await openChat(page);
+    },
+  },
+  ...([false, true] as const).map((wide) => ({
+    id: wide ? "chat-general" : "chat-overview",
+    group: "Pages" as const,
+    title: "Chat",
+  })),
+  { id: "document", group: "Pages", title: "Document", path: "#doc" },
+];
+
+export const SCENES: Scene[] = [
+  ...pages,
+];
+`;
+const KNOWN = ["home", "inbox", "chat-general", "chat-overview", "document"];
+
+test("PR screenshots: scenes whose own definition in scenes.ts changed", () => {
+  const { scenes, helpers } = parseScenesSource(SOURCE, KNOWN);
+  assert.deepEqual([...scenes.keys()].sort(), [...KNOWN].sort());
+  assert.deepEqual([...helpers.keys()], ["dialog", "openChat"]);
+  assert.deepEqual(changedScenes(SOURCE, SOURCE, KNOWN), { direct: [], viaHelpers: [] }, "nothing changed");
+  const comment = SOURCE.replace("// A comment above a scene.", "// Another comment.");
+  assert.deepEqual(changedScenes(SOURCE, comment, KNOWN), { direct: [], viaHelpers: [] }, "comments don't count");
+  assert.deepEqual(changedScenes(SOURCE, SOURCE.replace('title: "Inbox"', 'title: "The inbox"'), KNOWN).direct, ["inbox"]);
+  assert.deepEqual(changedScenes(SOURCE, SOURCE.replace('title: "Chat"', 'title: "Chat!"'), KNOWN).direct.sort(), ["chat-general", "chat-overview"], "a spread: all its scenes");
+  const added = SOURCE.replace('  { id: "document"', '  { id: "home", group: "Pages", title: "Start again", path: "#home2" },\n  { id: "document"');
+  assert.deepEqual(changedScenes(SOURCE, added, KNOWN).direct, ["home"], "a new or repeated definition");
+  // A helper used through another helper.
+  assert.deepEqual(changedScenes(SOURCE, SOURCE.replace('getByRole("dialog")', 'getByRole("alertdialog")'), KNOWN), { direct: [], viaHelpers: ["inbox"] });
+
+  // In scenesFor: the changed scenes first, then the files round-robin.
+  const before = SOURCE;
+  const after = before.replace('title: "Inbox"', 'title: "The inbox"');
+  const result = scenesFor([SCENES_FILE, "app/globals.css"], { before, after });
+  assert.equal(result.scenes[0], "inbox");
+  assert.deepEqual(result.files[SCENES_FILE], ["inbox"]);
+  assert.ok(FALLBACK.every((id) => result.scenes.includes(id)));
+  assert.deepEqual(scenesFor([SCENES_FILE]), { scenes: [], files: {}, dropped: [] }, "without both versions: nothing from scenes.ts");
+  assert.deepEqual(scenesFor(["app/globals.css"], { before, after }).files[SCENES_FILE], undefined, "scenes.ts not in the diff");
+});
+
+test("PR screenshots: the real scenes.ts parses to every literal scene id", () => {
+  const source = readFileSync(new URL("../scripts/gallery/scenes.ts", import.meta.url), "utf8");
+  const { scenes } = parseScenesSource(source);
+  const ids = new Set(SCENES.map((s) => s.id));
+  for (const id of scenes.keys()) assert.ok(ids.has(id), id);
+  // The settings sections come from a map over SETTINGS_SECTIONS; every
+  // other scene is found.
+  const sections = new Set(SETTINGS_SECTIONS.map((s) => `${s.area}-${s.id}`));
+  const missing = [...ids].filter((id) => !scenes.has(id) && !sections.has(id));
+  assert.deepEqual(missing, []);
+  assert.equal(MAX, 16);
 });
 
 const report = (tests: { status: string; results?: { status: string }[] }[], file = "chat.spec.ts", line = 10) => ({

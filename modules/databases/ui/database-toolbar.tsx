@@ -49,9 +49,11 @@ import { hasSortByChoice, sortByOf } from "@/modules/database-model/sort-by";
 
 type GroupSettings = NonNullable<View["groupSettings"]>;
 
-// The chips of a database view: filter, sort, group, properties and search.
-// Each chip opens a small panel below it that applies changes at once; the
-// view settings dialog keeps what does not fit a chip (name, columns, …).
+// The chips of a database view: sort | filter | group, properties and the
+// view's settings, the groups apart by a thin line (#1347). Each chip opens
+// a small panel below it that applies changes at once; the view settings
+// dialog keeps what does not fit a chip (name, columns, …). The search sits
+// at the end of the row with the view tabs (SearchChip).
 export function DatabaseToolbarChips<Result, FilterResult>({
   view,
   fields,
@@ -65,11 +67,6 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   saveFilters,
   onAdvancedFilters,
   onConfigure,
-  query,
-  onQuery,
-  searchIn = "",
-  onSearchIn,
-  searchFocus = 0,
   groupOpen,
   onGroupOpenChange,
   groupExtras,
@@ -92,13 +89,6 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   saveFilters: (group: FilterGroup) => Promise<FilterResult>;
   onAdvancedFilters: () => void;
   onConfigure: () => void;
-  query: string;
-  onQuery: (query: string) => void;
-  // The one column searched (#1171, "" all of them) and its choice.
-  searchIn?: string;
-  onSearchIn?: (fieldId: string) => void;
-  // Raised to open and focus the search field (⌘F / Ctrl+F, #1171).
-  searchFocus?: number;
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
@@ -120,15 +110,30 @@ export function DatabaseToolbarChips<Result, FilterResult>({
     sort = sortChipLabel(view, fields, t),
     group = groupChipLabel(view, fields, t),
     properties = propertiesChipLabel(view, fields, t);
-  const groupable = ["table", "list", "board", "gallery"].includes(view.type);
+  // Reading (and anyone who may not change the view): Group, Properties
+  // and the view's settings would only open disabled panels – they are left
+  // out instead (#1347); filter, sort and search stay to look at.
+  const groupable = editable && ["table", "list", "board", "gallery"].includes(view.type);
   // A study view orders its cards by the schedule and studies its filtered
   // rows whatever is searched: sorting and searching do nothing there.
   const study = view.type === "study";
-  const propertiesShown = ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
+  const propertiesShown = editable && ["table", "board", "gallery", "list", "calendar", "timeline"].includes(view.type);
   const name = (base: string, chip: { label: string; active: boolean }) =>
     chip.active ? `${base} · ${chip.label}` : base;
   return (
     <>
+      {!study && (
+        <ChipPopover
+          icon={<SortAscending size={15} />}
+          label={sort.label}
+          name={name(t("Sortieren", "Sort"), sort)}
+          active={sort.active}
+          panelLabel={t("Sortierung", "Sorting")}
+        >
+          <SortChipBody view={view} fields={fields} editable={editable} updateView={updateView} />
+        </ChipPopover>
+      )}
+      {!study && <span className="toolbar-divider" aria-hidden="true" />}
       <ChipPopover
         icon={<Funnel size={15} />}
         label={filter.label}
@@ -158,17 +163,7 @@ export function DatabaseToolbarChips<Result, FilterResult>({
           />
         )}
       </ChipPopover>
-      {!study && (
-        <ChipPopover
-          icon={<SortAscending size={15} />}
-          label={sort.label}
-          name={name(t("Sortieren", "Sort"), sort)}
-          active={sort.active}
-          panelLabel={t("Sortierung", "Sorting")}
-        >
-          <SortChipBody view={view} fields={fields} editable={editable} updateView={updateView} />
-        </ChipPopover>
-      )}
+      {(groupable || propertiesShown || editable) && <span className="toolbar-divider" aria-hidden="true" />}
       {groupable && (
         <ChipPopover
           icon={<Rows size={15} />}
@@ -220,16 +215,17 @@ export function DatabaseToolbarChips<Result, FilterResult>({
           )}
         </ChipPopover>
       )}
-      {!study && <SearchChip query={query} onQuery={onQuery} fields={fields} searchIn={searchIn} onSearchIn={onSearchIn} focusRequest={searchFocus} />}
-      <button
-        type="button"
-        className="toolbar-chip toolbar-chip-icon"
-        title={t("Ansicht und Eigenschaften", "View and properties")}
-        aria-label={t("Ansicht und Eigenschaften", "View and properties")}
-        onClick={onConfigure}
-      >
-        <SlidersHorizontal size={16} />
-      </button>
+      {editable && (
+        <button
+          type="button"
+          className="toolbar-chip toolbar-chip-icon"
+          title={t("Ansicht und Eigenschaften", "View and properties")}
+          aria-label={t("Ansicht und Eigenschaften", "View and properties")}
+          onClick={onConfigure}
+        >
+          <SlidersHorizontal size={16} />
+        </button>
+      )}
     </>
   );
 }
@@ -884,9 +880,12 @@ export function SearchChip({
   searchIn = "",
   onSearchIn,
   focusRequest = 0,
+  plain = false,
 }: {
   query: string;
   onQuery: (query: string) => void;
+  // Folded to a plain icon, without the chip's outline (reading mode, #1347).
+  plain?: boolean;
   startOpen?: boolean;
   onFold?: () => void;
   fields?: Pick<Field, "id" | "name">[];
@@ -950,6 +949,18 @@ export function SearchChip({
     };
     // `inside` reads a ref only.
   }, [expanded]);
+  if (!expanded && plain)
+    return (
+      <button
+        type="button"
+        className="icon-button quiet-tool"
+        aria-label={t("Suchen", "Search")}
+        title={t("Suchen", "Search")}
+        onClick={() => setOpen(true)}
+      >
+        <MagnifyingGlass size={17} />
+      </button>
+    );
   if (!expanded)
     return (
       <button type="button" className="toolbar-chip" title={t("Suchen", "Search")} onClick={() => setOpen(true)}>

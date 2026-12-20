@@ -20,6 +20,7 @@ import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documen
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/document-model/discovery-panels-prefs";
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/modules/document-model/discovery-folds-client";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
+import { setNextcloudConsent } from "@/modules/nextcloud/nextcloud-consent";
 import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
@@ -186,6 +187,8 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     // Google embeds (#1095, modules/document-model/embed-consent.ts): allowed, and "always load".
     if (!previous || previous.boot.instance?.googleEmbeds !== boot.instance?.googleEmbeds || previous.boot.googleEmbedsAuto !== boot.googleEmbedsAuto)
       setEmbedConsent({ google: boot.instance?.googleEmbeds !== false, always: !!boot.googleEmbedsAuto, account: true });
+    if (!previous || previous.boot.instance?.nextcloudServers !== boot.instance?.nextcloudServers || previous.boot.nextcloudEmbedsAuto !== boot.nextcloudEmbedsAuto)
+      setNextcloudConsent({ servers: boot.instance?.nextcloudServers ?? [], always: !!boot.nextcloudEmbedsAuto, account: true });
     // Sidebar tabs (modules/chat/sidebar-tabs-pref-client.ts): on or stacked, and their layout.
     if (!previous || previous.boot.sidebarTabs !== boot.sidebarTabs) setSidebarTabsLocal(boot.sidebarTabs);
     if (!previous || previous.boot.sidebarTabLayout !== boot.sidebarTabLayout) setSidebarTabLayoutLocal(boot.sidebarTabLayout);
@@ -222,6 +225,7 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
   // file-like title (modules/documents/ui/page-chrome.tsx). Not for encrypted pages:
   // the server builds the prompt from the stored content.
   const titleRoute = useAiRoute("titles", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
+  const resultsRoute = useAiRoute("actions", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted, enabled: false });
   // Profile pictures for every Avatar below, from the current member list.
   setAvatarDirectory([...boot.members, boot.user]);
   // The command switches to the other look and keeps it.
@@ -232,6 +236,6 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     setTheme(choice);
     setDark(setThemeChoice(choice));
   }
-  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, commentsAbove, commentsReveal, setCommentsReveal, commentsNoted, setCommentsNoted, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, toggleTheme, chooseTheme };
+  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, commentsAbove, commentsReveal, setCommentsReveal, commentsNoted, setCommentsNoted, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, resultsRoute, toggleTheme, chooseTheme };
 }
 export type ShellPreferences = ReturnType<typeof useShellPreferences>;

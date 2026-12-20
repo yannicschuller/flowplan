@@ -6,6 +6,8 @@
 //   gallery-coverage   every dialog, menu or popover has a gallery scene
 //   fr-style           the French catalogue's style rules
 //   css-tokens         custom properties defined, the runtime list current
+//   css-scale          no new raw px corners, font sizes or hex colours
+//                      (the allow-list only shrinks, #1354)
 //   release-notes      the curated release notes are valid
 //   i18n, i18n-literals  English for every text and message, catalogues
 //                      keep their placeholders, no German in the English UI
@@ -30,6 +32,7 @@ const TESTS = [
   "gallery-coverage",
   "fr-style",
   "css-tokens",
+  "css-scale",
   "release-notes",
   "i18n",
   "i18n-literals",

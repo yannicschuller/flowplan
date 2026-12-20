@@ -39,6 +39,7 @@ import {
 } from "@/modules/ui/keymap";
 import { shortcutMatches } from "@/modules/app-shell/shortcut-search";
 import { desktopApp } from "@/modules/ui/native-app";
+import { hardwareKeyboardUsed } from "@/modules/ui/keyboard-hints";
 
 type T = (de: string, en: string) => string;
 // The German and English names as well, for the search (#204).
@@ -246,7 +247,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Einstellungen des Knotens öffnen", "Open the node's settings"), keys: ["↵"] },
         { label: t("Knoten verschieben (Umschalt: weiter)", "Move the node (Shift: further)"), keys: ["←", "→", "↑", "↓"] },
         { label: t("Knoten dahinter anfügen / verbinden", "Append a node / connect"), keys: ["A", "C"] },
-        { label: t("Knoten duplizieren / löschen", "Duplicate / delete the node"), keys: [k("Mod+D"), t("Entf", "Delete")] },
+        { label: t("Knoten duplizieren / löschen", "Duplicate / delete the node"), keys: [k("Mod+D"), t("Entf", "Delete||key")] },
         { label: t("Liste / Ansicht einpassen", "List / fit the view"), keys: ["L", "F"] },
         { label: t("Rückgängig / Wiederholen", "Undo / redo"), keys: [k("Mod+Z"), k("Mod+Y")] },
       ],
@@ -314,7 +315,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         ...(desktop && held("tabDigits").length ? [{ label: t("Nummern der Tabs zeigen (9: letzter Tab)", "Show the tabs' numbers (9: last tab)"), keys: held("tabDigits") }] : []),
         { label: t("Zwischen Tabs bewegen (Tab fokussiert)", "Move between tabs (tab focused)"), keys: ["←", "→", "Home", "End"] },
         { label: t("Fokussierten Tab verschieben", "Move the focused tab"), keys: [k("Alt+Shift+ArrowLeft"), k("Alt+Shift+ArrowRight")] },
-        { label: t("Fokussierten Tab schließen", "Close the focused tab"), keys: [t("Entf", "Delete")] },
+        { label: t("Fokussierten Tab schließen", "Close the focused tab"), keys: [t("Entf", "Delete||key")] },
         { label: t("Tab-Gruppe ein- / ausklappen (Gruppe fokussiert)", "Collapse / expand a tab group (group focused)"), keys: ["↵", t("Leertaste", "Space")] },
         { label: t("Tab-Gruppe umbenennen (Gruppe fokussiert)", "Rename a tab group (group focused)"), keys: ["F2"] },
         { label: t("Tab-Gruppe verschieben (Gruppe fokussiert)", "Move a tab group (group focused)"), keys: [k("Alt+Shift+ArrowLeft"), k("Alt+Shift+ArrowRight")] },
@@ -553,8 +554,9 @@ export function KeyboardShortcuts({
       wide
       onOpenAutoFocus={(e) => {
         // The search field on desktops; on touch screens the close button as
-        // before, so the on-screen keyboard does not pop up.
-        if (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) return;
+        // before, so the on-screen keyboard does not pop up – unless a
+        // hardware keyboard is there (an iPad with ⌘/, #1354).
+        if (!hardwareKeyboardUsed() && typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) return;
         e.preventDefault();
         searchRef.current?.focus();
       }}

@@ -10,7 +10,7 @@
 }
 .clip-source {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
   font: inherit;

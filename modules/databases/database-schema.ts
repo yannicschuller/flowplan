@@ -224,6 +224,10 @@ export const view = z
     // Table: "Zeilen abwechselnd hinterlegen" – every other row lightly
     // shaded (zebra rows); unset is off.
     zebra: z.boolean().optional(),
+    // Table: "Tabellenstil" (#1347) – "minimal" without the outer frame,
+    // the column dividers and the shaded header and group rows; unset (or
+    // "classic") is the framed table.
+    tableStyle: z.enum(["classic", "minimal"]).optional(),
     // Table: "Spalte fixieren" (#1172) – the columns kept at the left while
     // the table scrolls sideways, shown first and still editable
     // (modules/databases/frozen-columns.ts); unset freezes the first visible column, an

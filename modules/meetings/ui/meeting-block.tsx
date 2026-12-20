@@ -50,6 +50,7 @@ import {
   Waveform,
   X,
   BellRinging,
+  ListChecks,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { confirmAsk, confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -116,6 +117,8 @@ import { CAPTURE_HINT } from "@/modules/meetings/ui/meeting-parts";
 import type { MemberProfile } from "@/modules/shared/types";
 import { AttendeePicker, EventPicker, type DayEvent } from "@/modules/meetings/ui/meeting-pickers";
 import type { MeetingStatusAnswer } from "@/modules/meetings/meetings";
+import { AiResultsPanel, type AiResultsRequest } from "@/modules/ai/ui/ai-results";
+import { useAiAvailability } from "@/modules/ui/ui/ai-context";
 
 export type MeetingContext = {
   userId: string;
@@ -403,7 +406,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     if (!current) return;
     // Ending means: transcribe, summarise, done – asked once (not when the
     // longest recording is reached, #817).
-    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End")))) return;
+    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End||meeting")))) return;
     try {
       await current.stop(spoken);
     } catch (error) {
@@ -490,6 +493,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     await load();
   };
+  // Results (#1317, modules/ai/ui/ai-results.tsx): the summary's tasks and
+  // decisions and what else the meeting led to, in one panel – where the
+  // summary's people are notified, too, once the workspace switched it on.
+  const [resultsRequest, setResultsRequest] = useState<AiResultsRequest | null>(null);
+  const aiActions = useAiAvailability("actions", context.pageId);
+  const resultsOn = canEdit && !!settings?.results && settings.results.mode !== "off" && aiActions === "ok";
+  const openResults = () => setResultsRequest({ source: { kind: "meeting", meetingId } });
   // The summary's tasks tell their people only once someone here confirms
   // (the AI chose them from what was said).
   const [telling, setTelling] = useState(false);
@@ -672,6 +682,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       items: tidy([
         canEdit && transcription && recorded && !live && !busy && { icon: <span className="mx-0.75 my-0 size-2.5 flex-none rounded-[50%] meeting-rec" aria-hidden />, label: t("Weiter aufnehmen", "Continue recording"), run: () => run(begin()) },
         canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung neu erstellen", "Re-generate summary"), run: () => run(regenerate()), disabled: busy || live },
+        resultsOn && (!summaryEmpty || !transcriptEmpty) && { icon: <ListChecks />, label: t("Ergebnisse …", "Results …"), run: openResults, disabled: busy || live },
         canEdit && transcription && canRetranscribe(status) && { icon: <ArrowsClockwise />, label: t("Erneut transkribieren", "Transcribe again"), run: () => run(retranscribe()), disabled: busy || live },
         "separator",
         canEdit && { icon: <Globe />, label: t("Sprache", "Language"), value: language ? MEETING_LANGUAGE_NAMES[language] : t("Automatisch", "Automatic"), view: "language" },
@@ -1052,7 +1063,29 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             {recorded ? t("Noch keine Zusammenfassung.", "No summary yet.") : t("Die Zusammenfassung erscheint nach der Aufnahme: zuerst die Aufgaben, dann die Themen und offenen Punkte.", "The summary appears after the recording: action items first, then topics and open points.")}
           </p>
         )}
-        {tab === "summary" && canEdit && !summaryEmpty && !busy && !!status?.pendingAssignees?.length && (
+        {tab === "summary" && resultsOn && !summaryEmpty && !busy && (!!status?.pendingAssignees?.length || !!status?.resultsReady) && (
+          <div className="meeting-notice m-0 rounded-[0.5rem] [background:color-mix(in_srgb,var(--signal)_10%,var(--bg))] px-2.5 py-1.5 text-md text-foreground meeting-assignees flex flex-wrap items-center gap-x-2.5 gap-y-1.5" role="status">
+            <span className="min-w-0 flex-[1_1_16.25rem]">
+              {status?.pendingAssignees?.length
+                ? t(
+                    `Die KI-Zusammenfassung hat Aufgaben an ${names(status.pendingAssignees)} vergeben. Prüfe die Ergebnisse – benachrichtigt wird erst, wenn du sie annimmst.`,
+                    `The AI summary gave tasks to ${names(status.pendingAssignees)}. Review the results – nobody is notified until you accept them.`,
+                  )
+                : t("Ergebnisse dieser Besprechung warten auf deine Prüfung.", "Results of this meeting wait for your review.")}
+            </span>
+            <span className="no-select inline-flex flex-wrap items-center gap-1">
+              <button type="button" className="button" onClick={openResults}>
+                <ListChecks size={14} aria-hidden /> {t("Ergebnisse prüfen", "Review results")}
+              </button>
+              {!!status?.pendingAssignees?.length && (
+              <button type="button" className="inline-flex h-6.5 cursor-pointer items-center gap-1.25 rounded-control border px-2 py-0 font-ui text-sm-plus [line-height:normal] font-medium [font-feature-settings:normal] [font-variant-ligatures:normal] disabled:cursor-not-allowed border-transparent [background:none] text-secondary-text hover:[background:var(--hover)] hover:text-foreground touch-hover:[background:var(--hover)] touch-hover:text-foreground" disabled={telling} onClick={() => run(confirmAssignees(false))}>
+                  {t("Nicht benachrichtigen", "Don’t notify")}
+                </button>
+              )}
+            </span>
+          </div>
+        )}
+        {tab === "summary" && canEdit && !resultsOn && !summaryEmpty && !busy && !!status?.pendingAssignees?.length && (
           <div className="meeting-notice m-0 rounded-[0.5rem] [background:color-mix(in_srgb,var(--signal)_10%,var(--bg))] px-2.5 py-1.5 text-md text-foreground meeting-assignees flex flex-wrap items-center gap-x-2.5 gap-y-1.5" role="status">
             <span className="min-w-0 flex-[1_1_16.25rem]">
               {t(
@@ -1221,6 +1254,16 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           {t("Alle, die transkribiert werden, haben zugestimmt", "Everyone being transcribed has agreed")}
         </label>
       </Modal>
+      {resultsRequest && (
+        <AiResultsPanel
+          workspaceId={context.workspaceId}
+          request={resultsRequest}
+          onClose={() => {
+            setResultsRequest(null);
+            run(load());
+          }}
+        />
+      )}
     </NodeViewWrapper>
   );
 }

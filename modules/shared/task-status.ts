@@ -97,7 +97,7 @@ export function statusName(t: T, status: TaskStatus) {
     case "progress":
       return t("In Arbeit", "In progress");
     case "done":
-      return t("Erledigt", "Done");
+      return t("Erledigt", "Done||state");
     case "cancelled":
       return t("Abgebrochen", "Cancelled");
     case "deferred":

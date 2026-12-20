@@ -714,9 +714,19 @@ export function shownImages(preview: OfficePreview) {
   return out;
 }
 
-// The file's bytes, refused before reading when it is not previewed or too large.
-async function fileBytes(file: { id: string; name: string }) {
-  previewedKind(file.name);
+// The file's bytes, refused before reading when it is too large. `given`:
+// bytes already in memory (a Nextcloud file loaded for the viewer, #1274,
+// modules/nextcloud/nextcloud.ts), never a stored upload.
+type GivenBytes = { bytes: Buffer; version: string };
+async function fileBytes(file: { id: string; name: string }, given?: GivenBytes) {
+  if (given) {
+    const limit = officePreviewLimit();
+    if (given.bytes.length > limit) {
+      const mb = Math.round((limit / 1024 / 1024) * 10) / 10;
+      throw new HttpError(413, ct(`Die Datei ist zu groß für die Vorschau (höchstens ${mb} MB).`, `The file is too large for the preview (at most ${mb} MB).`));
+    }
+    return given;
+  }
   return await readStored(file.id, officePreviewLimit(), async (handle, stat) => ({ bytes: await handle.readFile(), version: `${stat.size}:${stat.mtimeMs}` }));
 }
 
@@ -737,20 +747,21 @@ async function imagesOf(file: { id: string; name: string }, bytes: Buffer, versi
   return images;
 }
 
-export async function officePreviewResponse(_req: Request, file: { id: string; name: string; mime: string }) {
-  const { bytes, version } = await fileBytes(file);
+export async function officePreviewResponse(_req: Request, file: { id: string; name: string; mime: string }, given?: GivenBytes) {
+  previewedKind(file.name);
+  const { bytes, version } = await fileBytes(file, given);
   const preview = await readOffice(bytes, file.name);
   remember(`${file.id}:${version}`, shownImages(preview));
   return Response.json(preview, { headers: PREVIEW_HEADERS });
 }
 
 // GET …/office/image?name=<part>: one picture the preview shows.
-export async function officeImageResponse(req: Request, file: { id: string; name: string; mime: string }) {
+export async function officeImageResponse(req: Request, file: { id: string; name: string; mime: string }, given?: GivenBytes) {
   previewedKind(file.name);
   const name = new URL(req.url).searchParams.get("name") || "";
   const missing = () => new HttpError(404, ct("Bild nicht gefunden.", "Picture not found."));
   if (!name || name.length > 512 || !SHOWN.test(name)) throw missing();
-  const { bytes, version } = await fileBytes(file);
+  const { bytes, version } = await fileBytes(file, given);
   if (!(await imagesOf(file, bytes, version)).has(name)) throw missing();
   const parts = await zipParts(bytes, (entry) => (entry === name ? { max: OFFICE_IMAGE_BYTES } : null), { left: OFFICE_IMAGE_BYTES }, errors);
   const data = parts.get(name)?.data;

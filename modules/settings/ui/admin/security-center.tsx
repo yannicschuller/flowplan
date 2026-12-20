@@ -327,7 +327,7 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const searching = !isAll(filter);
   const segments = [
     ["all", t("Alle", "All"), list ? list.open + list.done : null],
-    ["open", t("Offen", "Open"), list?.open ?? null],
+    ["open", t("Offen", "Open||task status"), list?.open ?? null],
     ["done", t("Erledigt", "Resolved"), list?.done ?? null],
   ] as const;
   return (
@@ -517,7 +517,7 @@ function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boole
       type="button"
       className="text-button"
       disabled={busy}
-      onClick={() => act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End") })}
+      onClick={() => act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End||sessions") })}
     >
       {t("Sitzungen beenden", "End sessions")}
     </button>
@@ -958,7 +958,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
             ),
           },
           { key: "who", header: t("Wer", "Who"), render: (e) => person(e.actor) || e.subject || "–" },
-          { key: "where", header: t("Woher", "From"), hideOnPhone: true, render: (e) => [e.network, e.country, e.device].filter(Boolean).join(" · ") || "–" },
+          { key: "where", header: t("Woher", "From||source"), hideOnPhone: true, render: (e) => [e.network, e.country, e.device].filter(Boolean).join(" · ") || "–" },
           { key: "detail", header: t("Details", "Details"), hideOnPhone: true, render: (e) => <span className="security-detail inline-block max-w-fixed-320 wrap-anywhere text-secondary-text [font-size:var(--text-md)]">{detailText(e.detail || "", t, e.kind)}</span> },
           {
             key: "action",
@@ -1005,7 +1005,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End") })}>
+              <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions") })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -1064,7 +1064,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         columns={[
           { key: "page", header: t("Seite", "Page"), primary: true, render: (r) => <a href={`#page=${r.pageId}`}>{r.page || t("Ohne Titel", "Untitled")}</a> },
           { key: "name", header: t("Link", "Link"), render: (r) => r.name },
-          { key: "role", header: t("Recht", "Right"), render: (r) => (r.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : (knownRole(r.role) && roles[r.role]) || r.role) },
+          { key: "role", header: t("Recht", "Right||permission"), render: (r) => (r.role === "editor" ? <StatusBadge tone="warn">{roles.editor}</StatusBadge> : (knownRole(r.role) && roles[r.role]) || r.role) },
           { key: "creator", header: t("Erstellt von", "Created by"), hideOnPhone: true, render: (r) => r.creator || "–" },
           {
             key: "action",
@@ -1108,9 +1108,9 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const [hours, setHours] = useState("24");
   const [reason, setReason] = useState("");
   return (
-    <SettingGroup id="blocks" title={t("Sperren", "Blocks")} description={t("Gesperrte Adressen und Netze bekommen nur noch eine Ablehnung – auch angemeldete Personen darin. Die eigene Adresse lässt sich nicht sperren.", "Blocked addresses and networks only get a refusal – signed-in people in them too. Your own address cannot be blocked.")}>
+    <SettingGroup id="blocks" title={t("Sperren", "Blocks||ip")} description={t("Gesperrte Adressen und Netze bekommen nur noch eine Ablehnung – auch angemeldete Personen darin. Die eigene Adresse lässt sich nicht sperren.", "Blocked addresses and networks only get a refusal – signed-in people in them too. Your own address cannot be blocked.")}>
       <ResponsiveTable
-        label={t("Sperren", "Blocks")}
+        label={t("Sperren", "Blocks||ip")}
         rows={d.blocks}
         rowKey={(b) => b.id}
         empty={<p className="muted">{t("Nichts gesperrt.", "Nothing blocked.")}</p>}
@@ -1214,12 +1214,12 @@ function Setup({ d }: { d: Overview }) {
         <dd>{on(d.setup.prometheus, d.setup.prometheus ? "/api/metrics" : t("aus", "off"))} <code>FLOWPLAN_METRICS_TOKEN</code></dd>
         <dt>{t("Webhook für Vorfälle", "Webhook for incidents")}</dt>
         <dd>
-          {on(d.setup.webhook, d.setup.webhook ? t("an", "on") : t("aus", "off"))} <a href="#settings/instance/monitoring/alerts">{t("Überwachung → Warnungen", "Monitoring → Alerts")}</a>
+          {on(d.setup.webhook, d.setup.webhook ? t("an", "on||switch") : t("aus", "off"))} <a href="#settings/instance/monitoring/alerts">{t("Überwachung → Warnungen", "Monitoring → Alerts")}</a>
         </dd>
         <dt>{t("E-Mail an Admins", "E-mail to admins")}</dt>
-        <dd>{on(d.setup.mail, d.setup.mail ? t("an", "on") : t("kein SMTP", "no SMTP"))}</dd>
+        <dd>{on(d.setup.mail, d.setup.mail ? t("an", "on||switch") : t("kein SMTP", "no SMTP"))}</dd>
         <dt>{t("Land der Anfrage", "Country of the request")}</dt>
-        <dd>{on(d.setup.countryHeader, d.setup.countryHeader ? t("an", "on") : t("aus", "off"))} <code>FLOWPLAN_COUNTRY_HEADER</code></dd>
+        <dd>{on(d.setup.countryHeader, d.setup.countryHeader ? t("an", "on||switch") : t("aus", "off"))} <code>FLOWPLAN_COUNTRY_HEADER</code></dd>
         <dt>{t("Aufbewahrung", "Retention")}</dt>
         <dd>
           {t(`${d.setup.retentionDays} Tage`, `${d.setup.retentionDays} days`)} <code>FLOWPLAN_SECURITY_RETENTION_DAYS</code>

@@ -259,13 +259,15 @@ label.hit-check {
   :where(.hit-check, .document-editor ul[data-type="taskList"] > li > label)::after {
     z-index: -1;
   }
-  /* Block handles reach out into the margin left of the text, not over it. */
+  /* Block handles reach out into the margin left of the text, not over it,
+     and up and down only as far as their neighbours leave room (#1315,
+     modules/documents/block-handle-reach.ts). */
   .document-block-handle::after {
-    inset: -8px 0 -8px -20px;
+    inset: calc(var(--handle-box-up, 8px) - var(--handle-area-up, 16px)) 0 calc(var(--handle-box-down, 8px) - var(--handle-area-down, 16px)) -20px;
   }
   /* Text buttons and the title links of table rows: 44 px high to hit,
      the layout stays as it is. */
-  :where(.text-button:not(.add-cover), .row-title-link) {
+  :where(.text-button, .row-title-link) {
     position: relative;
   }
   :where(.text-button, .row-title-link)::after {
@@ -327,6 +329,17 @@ label.hit-check {
     content: "";
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+}
+/* A task's handle in the desktop layout on a touch screen (#1315: every
+   block shows one): as far from the text as with a mouse, so the area of
+   the checkbox next to it keeps its room on the left. */
+@media (pointer: coarse) and (min-width: 768px) {
+  .document-block-handle.task:not(.boxed, .rtl) {
+    margin-left: -36px;
+  }
+  .document-block-handle.task.rtl:not(.boxed) {
+    margin-left: 12px;
   }
 }
 /* ===== Hit areas on touch screens of any width (#681): an iPad, a phone in
@@ -441,6 +454,7 @@ label.hit-check {
      sidebar's list (up to the workspace's name), the breadcrumb (the bar's
      height; its links stay centred in it). Padding and margin cancel out:
      nothing moves. */
+  .sk-tabs,
   .database-tabs {
     /* A 32px tab needs 6px on each side inside the scrolling strip. */
     padding-block: 6px;

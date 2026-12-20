@@ -16,7 +16,7 @@
 /* The card sets its own variables (light or dark, the draft's look). */
 .look-preview {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .look-preview figcaption {
   position: absolute;
@@ -41,7 +41,7 @@
 }
 .look-preview-page code {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font: 12px var(--font-mono);
 }
@@ -85,9 +85,9 @@
   flex-direction: column;
   padding: 6px 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .look-background.active {

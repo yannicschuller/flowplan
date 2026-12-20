@@ -117,6 +117,8 @@ const PERSONAL = [
   // The quick search's own visit history (#243, modules/document-model/search-visits.ts).
   "search_visits",
   "page_view_prefs",
+  // Own filters on views (#1347, modules/databases/personal-filters-server.ts).
+  "view_personal_filters",
   // The own task page per workspace (#208); the page itself stays a page.
   "personal_task_pages",
   // Where "Aufgabe hinzufügen" writes (#457); the database stays.

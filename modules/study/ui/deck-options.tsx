@@ -100,7 +100,7 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
       />
     </label>
   );
-  const onOff = (on: boolean) => (on ? t("an", "on") : t("aus", "off"));
+  const onOff = (on: boolean) => (on ? t("an", "on||switch") : t("aus", "off"));
   const toggle = (key: "buryNew" | "buryReviews" | "loadBalance" | "audioAutoplay", label: string) =>
     own ? (
       <label>
@@ -165,7 +165,7 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
   const autoNames = {
     off: t("Nichts", "Nothing"),
     front: t("Vorderseite", "Front"),
-    back: t("Rückseite", "Back"),
+    back: t("Rückseite", "Back||card"),
     both: t("Beide Seiten", "Both sides"),
   } satisfies Record<DeckOptions["speakAuto"], string>;
   const weekdayName = (day: number) => new Intl.DateTimeFormat(localeTag(locale), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)));

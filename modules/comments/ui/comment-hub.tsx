@@ -45,6 +45,7 @@ export function CommentHub({
   following,
   onFollow,
   author,
+  compact = true,
 }: {
   pageId: string;
   // The signed-in person: their own page comments can be edited and deleted.
@@ -61,6 +62,8 @@ export function CommentHub({
   onFollow?: (follow: boolean) => void;
   // The signed-in person: their avatar stands before the reply fields.
   author?: { id: string; name: string };
+  // The comments above the text (#1332): replies in the compact composer.
+  compact?: boolean;
 }) {
   const t = useT();
   const hub = useRef<HTMLDivElement>(null);
@@ -281,7 +284,7 @@ export function CommentHub({
                       : t("Zur Textstelle", "Go to passage")}
                 </a>
               </span>
-              <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} author={author} />
+              <CommentHubReply pageId={pageId} thread={item.thread} onSent={load} author={author} compact={compact} />
             </div>
             <CommentPill
               onReply={(e) => e.currentTarget.closest<HTMLElement>(".comment-text")?.querySelector<HTMLElement>(".comment-input")?.focus()}

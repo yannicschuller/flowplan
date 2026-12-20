@@ -314,7 +314,7 @@ export function FilterConditionFields({
       )}
       {node.op === "between" &&
         caption(
-          t("Bis", "To"),
+          t("Bis", "To||range"),
           field && ["date", "created_at", "updated_at"].includes(field.type) ? (
             <DateField
               label={t("Filterwert bis", "Filter value to")}

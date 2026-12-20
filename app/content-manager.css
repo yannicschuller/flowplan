@@ -28,7 +28,7 @@
   padding: 8px 16px;
   border-bottom: 1px solid var(--border);
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .content-manager-group > .sd-group-title + .content-manager-all {
   padding-top: 4px;

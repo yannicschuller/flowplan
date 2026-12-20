@@ -98,7 +98,7 @@
   width: 100%;
   min-height: 56px;
   padding: 8px 14px 8px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   font-weight: 550;
   line-height: 1.4;
 }
@@ -109,7 +109,7 @@
   width: 36px;
   height: 36px;
   margin: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   font-size: 19px;
   vertical-align: 0;

@@ -21,6 +21,7 @@ import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanel
 import { setUserDiscoveryFold, userDiscoveryFolds } from "@/modules/document-model/discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "@/modules/documents/user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "@/modules/document-model/user-google-embeds";
+import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "@/modules/nextcloud/user-nextcloud-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "@/modules/documents/user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "@/modules/documents/user-toolbar-layout";
 import { setUserMotion, userMotion } from "@/modules/appearance/user-motion";
@@ -79,6 +80,7 @@ import { bannersFor } from "@/modules/admin/banners-for";
 import type { TransactionHook } from "@/modules/platform/idempotency";
 import { teamReply } from "@/modules/forms/service-desk";
 import { deletePlugin, updatePlugin } from "@/modules/marketplace/plugins";
+import { activateFlowletVersion, approveFlowlet, blockFlowlet, deleteFlowletVersion, setGroupRights } from "@/modules/flowlets/flowlets";
 import { addDomain, removeDomain, savePublicationTheme } from "@/modules/publishing/custom-domains";
 import { afterEncryptedPageCreate, e2eeCommand, guardEncryptedCommand, isEncryptedPage, makeSpaceEncrypted, requirePlaintext } from "@/modules/auth/e2ee-server";
 import { emergencyCommand } from "@/modules/auth/emergency-access";
@@ -154,6 +156,7 @@ import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "@/modules/journal/jour
 import { editActions, recentVisits, recordPageEdit, setFollowing } from "@/modules/document-model/page-activity";
 import { commentRecipients, commentTextMentions, mayHearComment } from "@/modules/document-model/comment-recipients";
 import { MAX_ARCHIVE_ROWS } from "@/modules/import-export/archive-limits";
+import { setPersonalFilters } from "@/modules/databases/personal-filters-server";
 import { setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "@/modules/document-model/page-view-prefs";
 import { saveSidebarState, sidebarState, sidebarStateInput } from "@/modules/app-shell/sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "@/modules/tasks/doc-tasks";
@@ -580,6 +583,8 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Google-Einbettungen immer laden" (#1095, modules/shared/google-embeds-pref.ts).
     googleEmbedsAuto: await userGoogleEmbedsAuto(user.id),
+    // "Nextcloud-Einbettungen immer laden" (#1274, modules/nextcloud/nextcloud-embeds-pref.ts).
+    nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts).
     formattingToolbar: await userFormattingToolbar(user.id),
     // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts).
@@ -709,6 +714,8 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, modules/document-model/embed-providers.ts).
       googleEmbeds: (await instanceSettings()).googleEmbeds,
+      // The Nextcloud servers whose share links become embeds (#1274, modules/nextcloud/nextcloud.ts).
+      nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),
       // The marketplace's origin and this version (modules/marketplace/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -1257,6 +1264,10 @@ async function runCommand(
       // Google embeds load without their card first (#1095, modules/shared/google-embeds-pref.ts).
       case "profile.googleEmbedsAuto":
         result = await setUserGoogleEmbedsAuto(user, b.googleEmbedsAuto);
+        break;
+      // Nextcloud embeds load without their card first (#1274, modules/nextcloud/nextcloud-embeds-pref.ts).
+      case "profile.nextcloudEmbedsAuto":
+        result = await setUserNextcloudEmbedsAuto(user, b.nextcloudEmbedsAuto);
         break;
       // The fixed formatting toolbar shown or hidden (#235, modules/shared/toolbar-pref.ts).
       case "profile.formattingToolbar":
@@ -2551,6 +2562,10 @@ async function runCommand(
       // "Verwandte Seiten" below a database's records, folded or open.
       case "database.collapseRelated":
         result = await setRecordRelatedCollapsed(user, b);
+        break;
+      // A person's own filters on top of a view's (#1347).
+      case "view.personalFilters":
+        result = await setPersonalFilters(user, b);
         break;
       // Records of a feed view folded or open (#981).
       case "database.feedFolds":
@@ -4548,6 +4563,20 @@ async function runCommand(
       case "plugin.delete":
         result = await deletePlugin(user, b);
         break;
+      // Flowlets (#1318, modules/flowlets/flowlets.ts); uploading is POST /api/flowlets.
+      case "flowlet.activate":
+        result = await activateFlowletVersion(user, b);
+        break;
+      case "flowlet.version.delete":
+        result = await deleteFlowletVersion(user, b);
+        break;
+      case "flowlet.approve":
+        result = await approveFlowlet(user, b);
+        break;
+      case "admin.flowlet.block":
+        requireAdmin(user);
+        result = await blockFlowlet(user, b);
+        break;
       case "form.update": {
         const formPage = await write();
         await database(pid());
@@ -5020,6 +5049,10 @@ async function runCommand(
       // a space (#816, modules/workspaces/workspace-groups.ts).
       case "group.rename":
         result = await renameGroup(user, b);
+        break;
+      // Group permissions (#1318): "Flowlets erstellen".
+      case "group.rights":
+        result = await setGroupRights(user, b);
         break;
       case "group.delete":
         result = await deleteGroup(user, b);

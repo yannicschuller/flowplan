@@ -76,6 +76,36 @@ test("concurrent renders have separate sessions and nonces, including redirects 
   assert.equal(nonces.size, 3)
 })
 
+test("a separate Flowlet host serves only extension files, without session credentials or the app policy", async () => {
+  const previous = process.env.FLOWPLAN_EXTENSION_ORIGIN
+  process.env.FLOWPLAN_EXTENSION_ORIGIN = "https://ext.example.org"
+  try {
+    const extension = (path: string) =>
+      new Request("https://ext.example.org" + path, {
+        headers: { cookie: "flowplan_session=private", authorization: "Bearer private", "x-nonce": "forged" },
+      })
+    for (const path of ["/", "/api/me", "/ext/../login"]) {
+      const denied = await handleHttp(extension(path), unexpected)
+      assert.equal(denied.status, 404)
+      assert.match(denied.headers.get("content-security-policy")!, /frame-ancestors 'none'/)
+    }
+    const policy = "default-src 'none'; sandbox allow-scripts"
+    const file = await handleHttp(extension("/ext/sdk/1/flowlet.js"), async (request) => {
+      const scoped = await headers()
+      for (const key of ["cookie", "authorization", "x-nonce"]) {
+        assert.equal(request.headers.has(key), false)
+        assert.equal(scoped.has(key), false)
+      }
+      return new Response("sdk", { headers: { "Content-Security-Policy": policy } })
+    })
+    assert.equal(await file.text(), "sdk")
+    assert.equal(file.headers.get("content-security-policy"), policy)
+  } finally {
+    if (previous === undefined) delete process.env.FLOWPLAN_EXTENSION_ORIGIN
+    else process.env.FLOWPLAN_EXTENSION_ORIGIN = previous
+  }
+})
+
 test("public host only forwards public credentials and rejects Start server functions", async () => {
   const onPublic = (path: string, method = "GET") =>
     new Request("https://share.example.org" + path, {

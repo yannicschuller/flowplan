@@ -36,6 +36,7 @@ import {
 } from "../document-model/plugin-protocol";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import { flowletHashes, flowletView, flowletsOn, forgetBundle } from "@/modules/flowlets/flowlets";
 
 const uuid = z.uuid();
 type PluginRow = {
@@ -51,7 +52,12 @@ type PluginRow = {
   created_by: string | null;
   created_at: number;
   updated_at: number;
+  // Flowlets (#1318, modules/flowlets/flowlets.ts): 'bundle', hosted by Flowplan.
+  kind?: string;
+  active_version?: string | null;
+  blocked?: number;
 };
+const isBundle = (row: PluginRow) => row.kind === "bundle";
 export type PluginFetcher = (url: string) => Promise<{ url: string; status: number; body: string }>;
 const defaultFetcher: PluginFetcher = (url) =>
   safeFetch(url, { maxBytes: 64 * 1024, timeout: 8000, accept: "application/json" });
@@ -110,10 +116,41 @@ export async function fetchManifest(raw: string) {
 }
 
 const manifestOf = (row: PluginRow) => pluginManifestSchema.parse(JSON.parse(row.manifest));
+// Block extensions and Flowlets alike, for the settings and the editor: a
+// Flowlet with its active version's blocks, addresses and approval.
+export async function anyPluginView(row: PluginRow, withSettings = true) {
+  if (!isBundle(row)) return { ...pluginView(row, withSettings), kind: "url" as const };
+  const flowlet = await flowletView(row.id, row.active_version ?? null);
+  if (!flowlet) return null;
+  const { manifest } = flowlet;
+  return {
+    id: row.id,
+    kind: "bundle" as const,
+    name: manifest.name,
+    version: manifest.version,
+    description: manifest.description || "",
+    url: "",
+    origin: "",
+    blocks: flowlet.blocks,
+    permissions: flowlet.consent.approved ?? [],
+    requested: manifest.grants,
+    size: manifest.size,
+    settingsSchema: manifest.settings,
+    settings: withSettings ? validatePluginSettings(manifest, settingsOf(row)) : {},
+    enabled: !!row.enabled,
+    public: false,
+    blocked: !!row.blocked,
+    hash: flowlet.hash,
+    dataSources: flowlet.dataSources,
+    consent: flowlet.consent,
+    sdk: flowlet.sdk,
+  };
+}
+const views = async (rows: PluginRow[]) => (await Promise.all(rows.map((row) => anyPluginView(row)))).filter((v) => !!v);
 const permissionsOf = (row: PluginRow) => z.array(z.string()).catch([]).parse(JSON.parse(row.permissions));
 const settingsOf = (row: PluginRow) => z.record(z.string(), z.unknown()).catch({}).parse(JSON.parse(row.settings));
 // What the browser needs: absolute frame addresses, granted permissions.
-function pluginView(row: PluginRow) {
+function pluginView(row: PluginRow, withSettings = true) {
   const manifest = manifestOf(row);
   const entry = (path: string) => new URL(path, row.url).href;
   return {
@@ -134,7 +171,7 @@ function pluginView(row: PluginRow) {
     requested: manifest.permissions,
     size: manifest.size,
     settingsSchema: manifest.settings,
-    settings: settingsOf(row),
+    settings: withSettings ? settingsOf(row) : {},
     enabled: !!row.enabled,
     public: !!row.public,
   };
@@ -242,15 +279,23 @@ export async function registerPlugin(user: Identity, input: Parameters<typeof re
 export async function listPlugins(user: Identity, workspaceId: string) {
   const role = await requireMember(user, uuid.parse(workspaceId));
   const rows = await workspacePlugins(workspaceId, role !== "owner");
-  return { plugins: rows.map((row) => pluginView(row)), canManage: role === "owner" && !user.apiScope };
+  const { canCreateFlowlets } = await import("@/modules/flowlets/flowlets");
+  return {
+    plugins: await views(rows),
+    canManage: role === "owner" && !user.apiScope,
+    flowlets: { on: await flowletsOn(), canCreate: await canCreateFlowlets(user, workspaceId) },
+  };
 }
 export async function pluginsForPage(user: Identity, pageId: string) {
   const page = await requirePage(user, uuid.parse(pageId));
   // "Marketplace & Erweiterungen" off for the instance (#836): no extension
   // renders; they are kept and come back once it is on.
   if (await moduleOff("marketplace")) return { plugins: [] };
+  // Flowlets switched off for the instance or blocked by an administrator
+  // (#1318): not rendered either.
+  const bundles = await flowletsOn();
   return {
-    plugins: (await workspacePlugins(page.workspace_id, true)).map((row) => pluginView(row)),
+    plugins: await views((await workspacePlugins(page.workspace_id, true)).filter((row) => !isBundle(row) || (bundles && !row.blocked))),
   };
 }
 
@@ -265,22 +310,28 @@ export async function updatePlugin(user: Identity, input: Parameters<CommandRunn
       databases: z.array(uuid).max(20).optional(),
     })
     .parse(input);
-  const manifest = manifestOf(row);
+  // A Flowlet (#1318): not on published pages yet, no v1 database grants;
+  // its settings follow its active version's manifest.
+  if (isBundle(row) && (b.public || b.databases !== undefined)) throw new HttpError(400, "Für Flowlets nicht verfügbar.");
+  const manifest: Pick<PluginManifest, "settings"> = isBundle(row) ? { settings: (await anyPluginView(row))?.settingsSchema ?? {} } : manifestOf(row);
   const set = (values: Partial<typeof pluginsTable.$inferInsert>) => orm.update(pluginsTable).set(values).where(eq(pluginsTable.id, row.id));
   if (b.enabled !== undefined) await set({ enabled: b.enabled ? 1 : 0 });
   if (b.public !== undefined) await set({ public: b.public ? 1 : 0 });
   if (b.settings !== undefined) await set({ settings: JSON.stringify(validatePluginSettings(manifest, b.settings)) });
   if (b.databases !== undefined)
-    await set({ permissions: JSON.stringify(await grantPermissions(user, row.workspace_id, manifest, b.databases.map((d) => d.toLowerCase()))) });
+    await set({ permissions: JSON.stringify(await grantPermissions(user, row.workspace_id, manifestOf(row), b.databases.map((d) => d.toLowerCase()))) });
   await set({ updated_at: Date.now() });
   await audit(user.id, "plugin.update", row.id, JSON.stringify({ enabled: b.enabled, public: b.public }));
-  return pluginView(await requirePlugin(row.id));
+  return await anyPluginView(await requirePlugin(row.id));
 }
 export async function deletePlugin(user: Identity, input: Parameters<CommandRunner>[1]) {
   const row = await requirePlugin(input.pluginId);
   await requireMember(user, row.workspace_id, "owner");
+  const hashes = isBundle(row) ? await flowletHashes(row.id) : [];
   await orm.delete(pluginsTable).where(eq(pluginsTable.id, row.id));
-  await audit(user.id, "plugin.delete", row.id, manifestOf(row).name);
+  // A Flowlet's stored bundles go with it, unless another Flowlet has the same.
+  for (const hash of hashes) await forgetBundle(hash);
+  await audit(user.id, "plugin.delete", row.id, isBundle(row) ? `flowlet ${row.id}` : manifestOf(row).name);
   return { ok: true };
 }
 
@@ -291,7 +342,8 @@ export async function publicPlugin(token: string, pluginId: string) {
   const record = await recordScope(token);
   const workspaceId = record ? record.page.workspace_id : (await publicTree(token)).root.workspace_id;
   const row = await requirePlugin(pluginId);
-  if (row.workspace_id !== workspaceId || !row.enabled || !row.public)
+  // Flowlets are not shown on published pages yet (#1318).
+  if (row.workspace_id !== workspaceId || !row.enabled || !row.public || isBundle(row))
     throw new HttpError(404, "Block-Erweiterung nicht gefunden.");
   const view = pluginView(row);
   // Published frames never query databases.
@@ -306,7 +358,8 @@ export async function queryPluginDatabase(user: Identity, input: Parameters<Comm
     .parse(input);
   await requireModule("marketplace");
   const row = await requirePlugin(b.pluginId);
-  if (!row.enabled) throw new HttpError(404, "Block-Erweiterung nicht gefunden.");
+  // Flowlets read records through their bindings (modules/flowlets/flowlets.ts).
+  if (!row.enabled || isBundle(row)) throw new HttpError(404, "Block-Erweiterung nicht gefunden.");
   const page = await requirePage(user, b.pageId);
   if (page.workspace_id !== row.workspace_id) throw new HttpError(404, "Block-Erweiterung nicht gefunden.");
   if (!permissionsOf(row).includes(databasePermission(b.databaseId)))

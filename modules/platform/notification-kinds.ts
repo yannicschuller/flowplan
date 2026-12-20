@@ -88,6 +88,7 @@ export const notificationSubtypes = [
   "call_missed", // a call rang and nobody answered (calls package, modules/calls/history.ts)
   "sla_risk", // a record's SLA target is at risk (#1264)
   "sla_missed", // … or was missed
+  "results_ready", // results of a meeting or recording wait for review (#1317)
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = <T>(value: T): value is T & NotificationSubtype =>

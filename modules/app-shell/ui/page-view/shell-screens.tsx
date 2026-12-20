@@ -1,12 +1,11 @@
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { shortcutHint } from "@/modules/ui/keymap";
-import { TagView } from "@/modules/documents/ui/tag-view";
+import { TagView, TrashView } from "../lazy-views";
 import { CollectionView } from "@/modules/search/ui/collection-view";
 import { Stack } from "@phosphor-icons/react";
 import { Inbox } from "@/modules/notifications/ui/inbox";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
-import TrashView from "@/modules/documents/ui/trash-view";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
 import { BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
@@ -35,7 +34,7 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
   const { activePages, canCreate, librarySpace, manageableSpaces } = view;
   return (
     <>
-      {screen === "home" && !routeSettled && <RoutePendingPlaceholder inlineIcon={boot.pageIcon === "inline"} />}
+      {screen === "home" && !routeSettled && <RoutePendingPlaceholder />}
       {screen === "home" && (
         <HomeScreen
           boot={boot}

@@ -89,7 +89,7 @@ export function StudyImport<Result>({
   const roles = new Map(roleFields(settings, database.fields).filter((r): r is [typeof r[0], string] => !!r[1]).map(([role, id]) => [id, role]));
   const roleName = {
     front: t("Vorderseite", "Front"),
-    back: t("Rückseite", "Back"),
+    back: t("Rückseite", "Back||card"),
     hint: t("Hinweis", "Hint"),
     extra: t("Zusatz", "Extra"),
     tags: "Tags",

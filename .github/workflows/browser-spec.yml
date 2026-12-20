@@ -1,0 +1,169 @@
+# Chosen browser specs on a branch, by hand (Actions → Browser spec → Run
+# workflow) or from the command line – for agents and anyone whose machine
+# can't build Flowplan (a local `pnpm run build` needs more memory than an
+# agent's container has):
+#
+#   gh api -X POST repos/anhdd-kuro/knote/actions/workflows/browser-spec.yml/dispatches \
+#     -f ref=my-branch -f 'inputs[specs]=tests/browser/chat*.spec.ts' -f 'inputs[project]=mobile'
+#
+# The same production build as browser.yml (job "build": `pnpm run
+# build:e2e` with draw.io), then only the given specs, desktop, phone or
+# both. The failed and flaky specs with file and line go to the run's
+# summary; the Playwright report (HTML, JSON) and the traces of failed tests
+# come as the artifact "browser-spec-report".
+#
+# It runs on the branch it is started on (the dispatch's `ref`, which needs
+# this file, i.e. main merged in), with a read-only token and no secret, so
+# its caches stay that branch's and never reach main; `specs` is checked
+# against tests/browser before it reaches the shell.
+name: Browser spec
+
+on:
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Spec files or globs below tests/browser, separated by spaces or commas (e.g. "tests/browser/chat*.spec.ts, tests/browser/journal.spec.ts")
+        type: string
+        required: true
+      project:
+        description: Which Playwright project
+        type: choice
+        options: [both, desktop, mobile]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-spec-${{ github.actor }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: de
+
+jobs:
+  specs:
+    # Only the owner starts it.
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TEST_SERVERS: "2"
+      TEST_BASE_URL: http://127.0.0.1:3000
+      TEST_EXPECT_TIMEOUT_MS: "10000"
+      FLOWPLAN_DATA_DIR: /tmp/flowplan-inline-e2e.ci
+    steps:
+      # The input, checked before anything uses it: spec paths below
+      # tests/browser.
+      - name: Inputs
+        env:
+          SPECS: ${{ inputs.specs }}
+        run: |
+          # [[ =~ ]] matches the whole value (a newline can't slip through).
+          # read -a splits without expanding globs.
+          IFS=$', \t' read -r -a list <<< "$SPECS"
+          [ "${#list[@]}" -gt 0 ] || { echo "::error::specs: none given."; exit 1; }
+          for spec in "${list[@]}"; do
+            if ! [[ "$spec" =~ ^tests/browser/[A-Za-z0-9._*?/-]+$ ]] || [[ "$spec" == *..* ]]; then
+              echo "::error::specs: \"$spec\" is not a path or glob below tests/browser/."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The globs against the checked-out tree: only existing *.spec.ts files.
+      - name: Spec files
+        id: files
+        env:
+          SPECS: ${{ inputs.specs }}
+        run: |
+          shopt -s globstar nullglob
+          files=()
+          IFS=$', \t' read -r -a list <<< "$SPECS"
+          for spec in "${list[@]}"; do
+            matched=0
+            # Unquoted on purpose: the glob (checked in "Inputs") expands here.
+            for f in $spec; do
+              case "$f" in tests/browser/*.spec.ts) [ -f "$f" ] && files+=("$f") && matched=1 ;; esac
+            done
+            [ "$matched" = 1 ] || { echo "::error::No spec file matches \"$spec\"."; exit 1; }
+          done
+          printf '%s\n' "${files[@]}" | sort -u > "$RUNNER_TEMP/specs.txt"
+          cat "$RUNNER_TEMP/specs.txt"
+          # e2ee.spec.ts needs a server of its own (browser.yml, job "e2ee").
+          grep -vx 'tests/browser/e2ee.spec.ts' "$RUNNER_TEMP/specs.txt" > "$RUNNER_TEMP/main.txt" || true
+          echo "main=$(wc -l < "$RUNNER_TEMP/main.txt")" >> "$GITHUB_OUTPUT"
+          echo "e2ee=$(grep -cx 'tests/browser/e2ee.spec.ts' "$RUNNER_TEMP/specs.txt" || true)" >> "$GITHUB_OUTPUT"
+      # The build as in browser.yml's job "build".
+      # Read-only caches all the same: a hand-started run writes nothing
+      # another run restores.
+      - uses: ./.github/actions/chromium
+        with:
+          save-cache: "false"
+      - uses: actions/cache/restore@v6
+        with:
+          path: vendor/drawio
+          key: drawio-${{ hashFiles('scripts/drawio.json', 'scripts/drawio-fetch.mjs') }}
+      - run: node scripts/drawio-fetch.mjs
+      - run: pnpm run build:e2e
+      - name: Browser specs
+        if: steps.files.outputs.main != '0'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/reports/specs.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/reports/html
+          PLAYWRIGHT_HTML_OPEN: never
+          PROJECT: ${{ inputs.project }}
+        run: |
+          project=""
+          [ "$PROJECT" = both ] || project="--project=$PROJECT"
+          xargs -a "$RUNNER_TEMP/main.txt" -d '\n' pnpm exec playwright test $project --retries=1 --trace=retain-on-failure --reporter=list,json,html
+      - name: E2EE spec
+        if: ${{ !cancelled() && steps.files.outputs.e2ee != '0' }}
+        env:
+          TEST_SERVERS: "1"
+          TEST_BASE_URL: http://127.0.0.1:3100
+          FLOWPLAN_DATA_DIR: /tmp/flowplan-e2ee-e2e.ci
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/reports/e2ee.json
+          PROJECT: ${{ inputs.project }}
+        run: |
+          project=""
+          [ "$PROJECT" = both ] || project="--project=$PROJECT"
+          pnpm exec playwright test tests/browser/e2ee.spec.ts $project --retries=1 --trace=retain-on-failure --reporter=list,json
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          REF: ${{ github.ref_name }}
+          PROJECT: ${{ inputs.project }}
+        run: |
+          {
+            echo "### Browser spec on \`$REF\` ($(git rev-parse --short HEAD)), project: $PROJECT"
+            echo
+            sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/specs.txt"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for report in "$RUNNER_TEMP"/reports/*.json; do
+            [ -f "$report" ] || continue
+            node -e '
+              const s = require(process.argv[1]).stats || {};
+              console.log(`${process.argv[2]}: ${s.expected ?? 0} passed, ${s.flaky ?? 0} flaky, ${s.unexpected ?? 0} failed, ${s.skipped ?? 0} skipped (${Math.round((s.duration ?? 0) / 1000)} s)\n`);
+            ' "$report" "$(basename "$report" .json)" >> "$GITHUB_STEP_SUMMARY"
+            node scripts/playwright-summary.mjs "$report" "Failed and flaky: $(basename "$report" .json)" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Server logs
+        if: failure()
+        run: |
+          for log in /tmp/flowplan-*-e2e.ci*.log; do
+            echo "::group::$log"
+            tail -n 300 "$log"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-spec-report
+          path: |
+            ${{ runner.temp }}/reports
+            test-results
+          retention-days: 7
+          if-no-files-found: ignore

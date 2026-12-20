@@ -9,6 +9,7 @@ import { useState, type ReactNode } from "react";
 import { MY_TASKS_DEFAULTS, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
 import { MyTasks } from "./my-tasks";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { CountBadge } from "@/modules/ui/ui/ui-kit";
 
 const SIDEBAR_FILTERS: MyTasksFilters = { ...MY_TASKS_DEFAULTS, range: "week" };
 const MAX_ROWS = 40;
@@ -33,7 +34,7 @@ export default function SidebarTasks({
     <div className="mt-0.5 mb-2 flex flex-wrap items-center gap-1.5">
       <h2 className="m-0 inline-flex items-center gap-1.5 text-md font-semibold text-muted-foreground">
         {t("Meine Aufgaben", "My tasks")}
-        {!!count && <span className="nav-count">{count}</span>}
+        {!!count && <CountBadge count={count} max={Infinity} />}
       </h2>
       <div className="home-tasks-tools">
         {tools}

@@ -257,7 +257,7 @@ export function NotificationPreview() {
         <strong>
           {t("So sieht eine Erwähnung aus", "What a mention looks like")} <span className="text-xs-plus italic">{t("Beispiel", "Example")}</span>
         </strong>
-        <span className={cn(PILL, on ? "bg-live-soft text-live-on-text" : "bg-hover text-muted-foreground")}>{on ? t("an", "on") : t("aus", "off")}</span>
+        <span className={cn(PILL, on ? "bg-live-soft text-live-on-text" : "bg-hover text-muted-foreground")}>{on ? t("an", "on||switch") : t("aus", "off")}</span>
       </div>
       <div
         className="mx-0 mt-0 mb-3 inline-flex max-w-full flex-wrap gap-0.5 rounded-control text-sm border border-border bg-surface p-0.75 [justify-self:start]"

@@ -639,7 +639,7 @@ export type MeetingSummary = z.infer<typeof meetingSummarySchema>;
 // The transcript as the model reads it: numbered segments "S12 [03:21]
 // Ada: …"; the answer cites them by number. Made-up segments are left out
 // by the caller.
-function promptTranscript(segments: MeetingSegment[]) {
+export function promptTranscript(segments: MeetingSegment[]) {
   return segments.map((s, i) => `S${i + 1} [${formatTimestamp(s.start)}]${s.speaker ? ` ${s.speaker}:` : ""} ${s.text}`).join("\n");
 }
 
@@ -732,7 +732,7 @@ export type Person = { id: string; name: string; email?: string };
 
 // A member by the name the model gave: the whole name, the first name or
 // the start of the e-mail address – only when exactly one member fits.
-function matchMember(owner: string | null | undefined, members: Person[]) {
+export function matchMember(owner: string | null | undefined, members: Person[]) {
   const name = (owner || "").trim().replace(/^@/, "").toLowerCase();
   if (!name) return null;
   const tests = [

@@ -616,8 +616,8 @@ function StudySetup({ onClose, database, rows, onSave }: { onClose: () => void; 
                 <option value="document:above">{t("Dokument oberhalb der Linie (---)", "Document above the line (---)")}</option>
               </Select>
             </SettingsRow>
-            <SettingsRow label={t("Rückseite", "Back")}>
-              <Select aria-label={t("Rückseite", "Back")} value={sideValue(draft.back)} onChange={(e) => setDraft({ ...draft, back: backOf(e.target.value) })}>
+            <SettingsRow label={t("Rückseite", "Back||card")}>
+              <Select aria-label={t("Rückseite", "Back||card")} value={sideValue(draft.back)} onChange={(e) => setDraft({ ...draft, back: backOf(e.target.value) })}>
                 {fields.map((f) => (
                   <option key={f.id} value={`field:${f.id}`}>
                     {f.name}

@@ -940,7 +940,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           <NumberField label={t("Belastbar bis", "Capacity")} suffix="W" value={device.maxPowerW} onChange={(maxPowerW) => setDevice({ maxPowerW: maxPowerW || undefined })} />
           {load && (
             <p className={`m-0 text-sm-plus ${load.over ? DANGER_TEXT : ""}`}>
-              {t("Last", "Load")}: {formatPower(load.loadW)}
+              {t("Last", "Load||power")}: {formatPower(load.loadW)}
               {load.maxPowerW ? ` / ${formatPower(load.maxPowerW)} (${Math.round((load.loadW / load.maxPowerW) * 100)} %)` : ""}
             </p>
           )}
@@ -970,7 +970,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
             <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("Seite", "Side")}</span>
               <Select value={adding.face} onChange={(e) => selectOption(["front", "rear"], e.target.value, (value) => setAdding({ ...adding, face: value }))}>
-                <option value="front">{t("Vorne", "Front")}</option>
+                <option value="front">{t("Vorne", "Front||rack")}</option>
                 <option value="rear">{t("Hinten", "Rear")}</option>
               </Select>
             </label>
@@ -1068,7 +1068,7 @@ function PortList({ board, item, device, setDevice, focus, t }: { board: BoardAp
                   ))}
                 </Select>
                 <Select aria-label={t("Seite", "Side")} value={port.face} onChange={(e) => selectOption(["front", "rear"], e.target.value, (value) => setPort(port.id, { face: value }))}>
-                  <option value="front">{t("Vorne", "Front")}</option>
+                  <option value="front">{t("Vorne", "Front||rack")}</option>
                   <option value="rear">{t("Hinten", "Rear")}</option>
                 </Select>
                 {board.editable && (
@@ -1256,7 +1256,7 @@ function CableForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; 
         <Select value={cable.type} onChange={(e) => selectOption(cableTypes, e.target.value, (value) => setCable({ type: value }))}>
           {cableTypes.map((c) => (
             <option key={c} value={c}>
-              {c === "power" ? t("Strom", "Power") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
+              {c === "power" ? t("Strom", "Power||supply") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
             </option>
           ))}
         </Select>
@@ -1291,7 +1291,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
           <Select aria-label={t("Kabeltyp", "Cable type")} title={t("Kabeltyp", "Cable type")} value={cables[0].cable?.type || "other"} onChange={(e) => selectOption(cableTypes, e.target.value, (value) => setAll(cables, (c) => ({ cable: { ...c.cable, type: value } })))}>
             {cableTypes.map((c) => (
               <option key={c} value={c}>
-                {c === "power" ? t("Strom", "Power") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
+                {c === "power" ? t("Strom", "Power||supply") : c === "other" ? t("Sonstiges", "Other") : cableTypeNames[c]}
               </option>
             ))}
           </Select>
@@ -1307,7 +1307,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
           title={face === "front" ? t("Rückseite zeigen", "Show the rear") : t("Vorderseite zeigen", "Show the front")}
           onClick={() => setAll(racks, (r) => ({ rack: { ...rackOf(r)!, face: face === "front" ? "rear" : "front" } }))}
         >
-          <ArrowsDownUp size={16} style={{ transform: "rotate(90deg)" }} /> {face === "front" ? t("Vorne", "Front") : t("Hinten", "Rear")}
+          <ArrowsDownUp size={16} style={{ transform: "rotate(90deg)" }} /> {face === "front" ? t("Vorne", "Front||rack") : t("Hinten", "Rear")}
         </button>
       )}
       {rackish && board.dock && (
@@ -1394,7 +1394,7 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
           <option value="">{t("Alle Kategorien", "All categories")}</option>
           <option value="network">{t("Netzwerk", "Network")}</option>
           <option value="fibre">{t("Glasfaser", "Fibre")}</option>
-          <option value="power">{t("Strom", "Power")}</option>
+          <option value="power">{t("Strom", "Power||supply")}</option>
         </Select>
         {tab === "ports" && (
           <Select aria-label={t("Belegung", "Assignment")} value={state} onChange={(e) => selectOption(["", "connected", "free"], e.target.value, setState)}>
@@ -1453,8 +1453,8 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
               <tr>
                 <th className={`${TH} ${CELL_PAD}`}>{t("Beschriftung", "Label")}</th>
                 <th className={`${TH} ${CELL_PAD}`}>{t("Typ", "Type")}</th>
-                <th className={`${TH} ${CELL_PAD}`}>{t("Von", "From")}</th>
-                <th className={`${TH} ${CELL_PAD}`}>{t("Nach", "To")}</th>
+                <th className={`${TH} ${CELL_PAD}`}>{t("Von", "From||source")}</th>
+                <th className={`${TH} ${CELL_PAD}`}>{t("Nach", "To||target")}</th>
                 <th className={`${TH} ${CELL_PAD}`}>{t("Länge", "Length")}</th>
                 <th className={`${TH} ${CELL_PAD}`}>VLAN</th>
               </tr>
@@ -1465,7 +1465,7 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
                   <td className={TD}>
                     <span className="no-select inline-block w-3.5 h-1 rounded-[0.125rem] align-middle" style={{ background: c.color }} aria-hidden="true" /> {c.label || <span className="muted">–</span>}
                   </td>
-                  <td className={TD}>{c.type === "power" ? t("Strom", "Power") : c.type === "other" ? t("Sonstiges", "Other") : cableTypeNames[c.type]}</td>
+                  <td className={TD}>{c.type === "power" ? t("Strom", "Power||supply") : c.type === "other" ? t("Sonstiges", "Other") : cableTypeNames[c.type]}</td>
                   <td className={TD}>{c.from}</td>
                   <td className={TD}>{c.to}</td>
                   <td className={TD}>{c.length !== null ? `${c.length} m` : ""}</td>

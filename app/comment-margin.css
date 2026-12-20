@@ -239,7 +239,7 @@
   padding: 9px 12px 10px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--comment-line, #dab234);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
   color: var(--text);

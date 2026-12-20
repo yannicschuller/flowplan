@@ -40,3 +40,21 @@ export const PAGE_COMMENTS_OPEN_MAX = 3;
 export function pageCommentsStartOpen(openComments: number, revealed = false): boolean {
   return revealed || (openComments > 0 && openComments <= PAGE_COMMENTS_OPEN_MAX);
 }
+
+// Above the text (#1332) only the page's own open comments show: a text
+// comment stays beside its passage in the margin (it was listed twice),
+// and all threads, the filters and resolved discussions come on request
+// (the section's "Alle Kommentare" toggle, modules/comments/ui/comment-hub.tsx).
+// Oldest first, as in the panel; a record's comments never.
+export function commentsAboveText<T extends { row_id: string | null; resolved: number | boolean; created_at: string }>(comments: readonly T[]): T[] {
+  return comments.filter((c) => !c.row_id && !c.resolved).sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+// "Kommentar hinzufügen" beside "Cover hinzufügen" in the page's header
+// (#1332): while the page has no open page comment, the section above the
+// text shows nothing until it is used – the header's action opens the
+// composer at once. Where the header is not shown (the compact header,
+// #1078) the section keeps its one line "Add a comment".
+export function addCommentInHeader(openComments: number, headerShown: boolean): boolean {
+  return headerShown && openComments === 0;
+}

@@ -3,8 +3,8 @@ import { toggleReadingMode } from "./page-top-bar";
 
 // Fewer block handles (#138): with a mouse the ⠿ handle shows at the block
 // under the pointer and a handle with keyboard focus (not the block with
-// the caret, #255); on touch screens only at the block with the caret, large enough to
-// tap. Empty paragraphs have none unless they have the caret. "Always show
+// the caret, #255); on touch screens a faint one at every block (#1315), large
+// enough to tap. Empty paragraphs have none unless they have the caret. "Always show
 // block handles" (Settings › Appearance › Editor) brings back every handle.
 async function fixture(page: Page, title: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -95,7 +95,11 @@ test("block handles show at the hovered block and with keyboard focus – or alw
   await f.command({ action: "page.delete", pageId: f.host.id });
 });
 
-test("on touch screens only the block with the caret has a handle, at least 44 px to tap", async ({ page }, info) => {
+// #1315: on touch screens every block shows a faint handle (before only
+// the block with the caret had one, so moving a block meant opening the
+// keyboard first); the caret's stands out. A tap opens the menu without
+// focusing the text; Up/Down there keep the sheet open.
+test("on touch screens every block has a faint handle, at least 44 px to tap, without the keyboard", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch only.");
   const f = await fixture(page, `Handles touch ${Date.now()}`);
   await page.goto(`/#page=${f.host.id}`);
@@ -103,21 +107,24 @@ test("on touch screens only the block with the caret has a handle, at least 44 p
   await expect(editor.locator(":scope > p", { hasText: "Charlie" })).toBeVisible({ timeout: 20_000 });
   const shown = () =>
     page.locator(".document-block-handle").evaluateAll((all) =>
-      all.filter((el) => getComputedStyle(el).opacity !== "0").map((el) => el.getAttribute("aria-label")),
+      all.filter((el) => Number(getComputedStyle(el).opacity) > 0.05).map((el) => el.getAttribute("aria-label")),
     );
-  await expect.poll(shown).toEqual([]);
+  // Faint at every block with text, before anything was tapped; the empty
+  // paragraph has none.
+  await expect.poll(shown).toEqual(["Blockaktionen: Absatz · Alpha", "Blockaktionen: Absatz · Bravo", "Blockaktionen: Absatz · Charlie"]);
+  expect(await opacity(page, "Absatz · Alpha")).toBeLessThan(0.5);
   await editor.locator(":scope > p", { hasText: "Bravo" }).tap();
-  await expect.poll(shown).toEqual(["Blockaktionen: Absatz · Bravo"]);
+  await expect.poll(() => opacity(page, "Absatz · Bravo")).toBeGreaterThan(0.5);
   const bravo = page.getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true });
   const box = (await bravo.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
-  // The hidden handles do not catch taps.
-  expect(
-    await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).evaluate((el) => getComputedStyle(el).pointerEvents),
-  ).toBe("none");
-  await bravo.tap();
-  await expect(page.getByRole("menuitem", { name: "Nach oben", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Nach oben", exact: true }).tap();
+  // The faint handles take taps too: a tap opens the menu, the text keeps
+  // no focus (no keyboard).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).tap();
+  await expect(page.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
+  await expect(editor).not.toBeFocused();
+  await page.getByRole("menuitem", { name: "Nach unten", exact: true }).tap();
   await expect(editor.locator(":scope > p").filter({ hasText: /\S/ })).toHaveText(["Bravo", "Alpha", "Charlie"]);
   await page.screenshot({ path: "test-results/block-handles-mobile.png" });
   await page.goto("/#home");

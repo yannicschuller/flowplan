@@ -19,6 +19,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
+import { isMindTopic } from "@/modules/whiteboards/whiteboard-mind-kind";
 import { markerKinds, type MarkerKind } from "@/modules/whiteboards/whiteboard-diagram-model";
 import { connectorEnds, markerProps } from "@/modules/whiteboards/whiteboard-connector-markers";
 import { autoLayoutItems, type LayoutDirection } from "@/modules/whiteboards/whiteboard-autolayout";
@@ -330,7 +331,7 @@ export function DiagramStyleControls({ board, selected }: { board: BoardApi; sel
   const connectors = selected.filter((i) => i.type === "connector");
   const onlyConnectors = connectors.length > 0 && connectors.length === selected.length;
   const linkable = selected.filter((i) => !["frame", "connector", "comment", "pen"].includes(i.type));
-  const layoutable = selected.filter((i) => ["sticky", "text", "shape", "card", "image", "emoji", "table"].includes(i.type));
+  const layoutable = selected.filter((i) => ["sticky", "text", "shape", "card", "image", "emoji", "table"].includes(i.type) && !isMindTopic(i));
   const ids = new Set(layoutable.map((i) => i.id));
   const canLayout = layoutable.length >= 2 && board.items.some((c) => c.type === "connector" && c.from?.id && c.to?.id && ids.has(c.from.id) && ids.has(c.to.id));
   const timeline = selected.length === 1 && selected[0].type === "timeline" ? selected[0] : null;

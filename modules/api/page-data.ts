@@ -5,6 +5,7 @@ import { feedFolds } from "@/modules/databases/user-feed-folds";
 import { encryptedPageData, isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { database, rows } from "@/modules/databases/database-row";
 import { whiteboardData } from "@/modules/whiteboards/whiteboard";
+import { personalFilters } from "@/modules/databases/personal-filters-server";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed } from "@/modules/document-model/page-view-prefs";
 import { syncedUsage } from "@/modules/documents/synced-blocks";
 import { textBacklinks } from "@/modules/document-model/text-backlinks";
@@ -83,6 +84,7 @@ async function assemblePageData(user: Identity, pid: string, options: PageOption
   const records =
     "database" in data && data.database
       ? {
+          personalFilters: await personalFilters(user, data.page.id),
           recordPropertiesCollapsed: await recordPropertiesCollapsed(user, data.page.id),
           recordRelatedCollapsed: await recordRelatedCollapsed(user, data.page.id),
           // The records this person folded in the feed views (#981).

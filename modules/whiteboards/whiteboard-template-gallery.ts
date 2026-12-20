@@ -367,7 +367,7 @@ export const galleryTemplates: GalleryTemplate[] = [
       label("im", -150, 170, 140, t("Wichtig", "Important"), 18),
       label("ni", -150, 590, 140, t("Nicht wichtig", "Not important"), 18),
       frame("q1", 0, 0, 440, 400, t("Sofort erledigen", "Do first"), "#fff5f5"),
-      frame("q2", 460, 0, 440, 400, t("Einplanen", "Schedule"), "#e7f5ff"),
+      frame("q2", 460, 0, 440, 400, t("Einplanen", "Schedule||action"), "#e7f5ff"),
       frame("q3", 0, 420, 440, 400, t("Abgeben", "Delegate"), "#fff9db"),
       frame("q4", 460, 420, 440, 400, t("Weglassen", "Eliminate"), "#f8f9fa"),
       note("n1", 30, 40, "", "#ffc9c9", 140),
@@ -458,7 +458,7 @@ export const galleryTemplates: GalleryTemplate[] = [
         w: 940,
         h: 240,
         cells: [
-          [t("Zeit", "Time"), t("Thema", "Topic"), t("Verantwortlich", "Owner")],
+          [t("Zeit", "Time"), t("Thema", "Topic"), t("Verantwortlich", "Owner||task")],
           ["10:00", t("Begrüßung", "Welcome"), ""],
           ["10:10", "", ""],
           ["10:30", "", ""],

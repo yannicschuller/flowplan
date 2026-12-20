@@ -25,6 +25,8 @@ import { RACK_DEFS, deviceSvg, rackContext, rackSvg } from "./whiteboard-rack-sv
 // Pen opacity, highlighter and collapsed frames (#455).
 import { strokeLook } from "./whiteboard-pen";
 import { foldView, isCollapsed } from "./whiteboard-collapse";
+// Mind maps: topics laid out, folded branches hidden, lines drawn.
+import { applyMindLayout, isMindLine, isMindTopic } from "./whiteboard-mindmap";
 // Text that fits its element (#1017): the size shown in "shrink".
 import { hasTextFit, shownFontSize, textFitOf } from "./whiteboard-text-fit";
 // Cards drawn as map pins (#1071).
@@ -317,8 +319,11 @@ function clean(raw: WhiteboardItem): WhiteboardItem {
 
 // The SVG, or null for a board without anything to show.
 export function whiteboardSvg(raw: WhiteboardItem[], ctx: WhiteboardSvgContext, title = "") {
-  // Collapsed frames show their bar only (as on the board).
-  const all = foldView(applyRackLayout(raw.map(clean))).items;
+  // Collapsed frames show their bar only (as on the board). Mind maps as
+  // the board shows them; items from the board's view (a frame's slide)
+  // already carry their lines and places.
+  const racked = applyRackLayout(raw.map(clean));
+  const all = foldView(!racked.some(isMindTopic) || racked.some(isMindLine) ? racked : applyMindLayout(racked)).items;
   const items = all.filter((item) => item.type !== "comment");
   const map = new Map(all.map((item) => [item.id, item]));
   const box = contentBounds(items, map);

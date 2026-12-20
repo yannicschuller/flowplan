@@ -39,7 +39,7 @@ export const defaultFields = (tr: Translate): Field[] => [
     id: "status",
     name: "Status",
     type: "select",
-    options: [tr("Nicht begonnen", "Not started"), tr("In Arbeit", "In progress"), tr("Erledigt", "Done")],
+    options: [tr("Nicht begonnen", "Not started"), tr("In Arbeit", "In progress"), tr("Erledigt", "Done||state")],
   },
   {
     id: "priority",
@@ -100,7 +100,7 @@ export function flashcardsSetup(tr: Translate) {
   return {
     fields: [
       { id: "title", name: tr("Vorderseite", "Front"), type: "text" },
-      { id: "back", name: tr("Rückseite", "Back"), type: "text" },
+      { id: "back", name: tr("Rückseite", "Back||card"), type: "text" },
       { id: "tags", name: "Tags", type: "multiselect", options: [] },
       {
         id: "type",

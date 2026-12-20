@@ -4,7 +4,7 @@
 // slots when it loads. Without it loadHost() and slot() throw at once – not
 // a rejected promise, which modules/ui/ui/view-fallback.tsx would show as
 // "could not be loaded" of an outdated build.
-import { lazy } from "react";
+import { lazy, memo } from "react";
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { loadHost, registerHosts, registerSlots, slot, type HostLoaders } from "../modules/ui/host-slots";
@@ -28,14 +28,14 @@ afterEach(() => {
 function loaders(tag: string) {
   const calls = { editor: 0, databaseView: 0 };
   const promises: Promise<unknown>[] = [];
-  const make = (name: keyof typeof calls) => () => {
+  const unused = () => assert.fail("the registry must not render a host or load another chunk");
+  const make = <Component>(name: keyof typeof calls, component: Component) => () => {
     calls[name]++;
-    const unused = () => assert.fail("the registry must not render a host or load another chunk");
-    const promise = Promise.resolve({ default: unused, CellInput: unused, loadSheetDatabaseUpload: unused, tag, name });
+    const promise = Promise.resolve({ default: component, CellInput: unused, loadSheetDatabaseUpload: unused, tag, name });
     promises.push(promise);
     return promise;
   };
-  return { calls, promises, hosts: { editor: make("editor"), databaseView: make("databaseView") } satisfies HostLoaders };
+  return { calls, promises, hosts: { editor: make("editor", memo<typeof unused>(unused)), databaseView: make("databaseView", unused) } satisfies HostLoaders };
 }
 const slots = () => {
   const unused = () => assert.fail("The registry must only forward the slots");

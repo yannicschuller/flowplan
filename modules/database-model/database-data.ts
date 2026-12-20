@@ -5,7 +5,7 @@
 // dashboard tile) need not import the host screen for them.
 import type { PageImage } from "@/modules/ui/page-appearance";
 import type { RelationPair } from "./relation-sync";
-import type { Database, Row, Field, Comment } from "@/modules/shared/types";
+import type { Database, Row, Field, Comment, FilterGroup } from "@/modules/shared/types";
 import type { DateReminder } from "./date-reminder-options";
 import type { FormConfig } from "./form-settings";
 import type { RecordPropertiesChoice } from "@/modules/document-model/page-view-prefs";
@@ -63,6 +63,8 @@ export type DatabaseData = {
   // Whether this person folds "Verwandte Seiten" below the records (null:
   // never chosen, folded).
   recordRelatedCollapsed?: boolean | null;
+  // This person's own filters on top of the views' (#1347, per view).
+  personalFilters?: Record<string, FilterGroup>;
   // The records this person folded in the feed views (#981, per view).
   feedFolds?: FeedFolds;
   // A linked view in a record's content (#649): the record it sits in, for

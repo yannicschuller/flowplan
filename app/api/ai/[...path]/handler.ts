@@ -38,6 +38,7 @@ import { aiWriteResponse, WRITE_LIMITS } from "@/modules/ai/write";
 import { aiSummaryResponse, SUMMARY_LIMITS } from "@/modules/ai/summarize";
 import { aiJournalSummaryResponse } from "@/modules/ai/journal-summary";
 import { ACTION_LIMITS, proposeActions, runActions, proposeInput } from "@/modules/ai/actions";
+import { RESULT_LIMITS, proposeResults, runResults } from "@/modules/ai/results";
 import { runPlan, undoPlan } from "@/modules/ai/plan";
 import { planResponse } from "@/modules/ai/plan-read";
 import { FLASHCARD_LIMITS, addFlashcards, proposeFlashcards, proposeCardsInput } from "@/modules/ai/flashcards";
@@ -253,6 +254,12 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
       if (path[1] === "propose")
         return Response.json(await proposeActions(user, proposeInput.parse(await body(req, ACTION_LIMITS.context * 4 + 100_000)), req.signal), noStore);
       if (path[1] === "run") return Response.json(await runActions(user, await body(req, 2_000_000)), noStore);
+    }
+    // Results from transcripts and texts (#1317, modules/ai/results.ts): the
+    // suggestions to review, then the accepted ones written as the person.
+    if (path.length === 2 && path[0] === "results") {
+      if (path[1] === "propose") return Response.json(await proposeResults(user, await body(req, RESULT_LIMITS.context * 4 + 100_000), req.signal), noStore);
+      if (path[1] === "run") return Response.json(await runResults(user, await body(req, 2_000_000)), noStore);
     }
     // Plans in "KI fragen" (#462, modules/ai/plan-read.ts, modules/ai/plan.ts): an
     // instruction read and planned (NDJSON progress, then the checked plan),

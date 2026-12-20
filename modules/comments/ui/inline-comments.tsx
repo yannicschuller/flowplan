@@ -725,7 +725,7 @@ function DocumentComments({
           panel for a comment on the selection. */}
       {/* Only while there is something to open (#1284, modules/comments/text-comments-button.ts).
           The element stays (hidden) for the margin report of its ref. */}
-      {textCommentsButtonShown({ open, threads, overview: !rowId, draft: body.trim() !== "" }) ? (
+      {textCommentsButtonShown({ open, threads, overview: !rowId, margin: marginMode, draft: body.trim() !== "" }) ? (
         <div ref={reportMargin} className="inline-comment-tools my-4">
           <button
             className="button compact"

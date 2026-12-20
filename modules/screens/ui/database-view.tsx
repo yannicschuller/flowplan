@@ -143,7 +143,8 @@ import {
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/modules/database-model/database-gallery";
 import { cardFields, cardRows } from "@/modules/database-model/card-fields";
 import { GalleryCover } from "@/modules/databases/ui/gallery-cover";
-import { fileImageProps } from "@/modules/databases/ui/file-image-viewer";
+import { fileImageProps, isViewableImage } from "@/modules/databases/ui/file-image-viewer";
+import { FileThumbnails } from "@/modules/files/ui/file-thumbnails";
 import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@/modules/ui/side-panel";
 import { useRecordDock } from "@/modules/databases/ui/record-dock";
 import { slot } from "@/modules/ui/host-slots";
@@ -195,6 +196,8 @@ import {
 import { defaultFeed } from "@/modules/database-model/database-feed";
 import { checklistBulkCommands, checklistConfig, checklistNewRecord, checklistRule, groupableForChecklist, tickValue, type ChecklistBulk } from "@/modules/database-model/checklist-view";
 import { CHECKLIST_META_MAX } from "@/modules/shared/checklist-schema";
+import { EMPTY_PERSONAL, hasPersonalFilters, readyPersonal, replacePersonalRule, withPersonalFilters } from "@/modules/databases/personal-filters";
+import { PersonalFilterBar, ViewSortLine } from "@/modules/databases/ui/personal-filters";
 import { dropCommitted, dropTicker, keepSame } from "@/modules/ui/drag-feedback";
 import { useFilterClock } from "@/modules/databases/ui/use-filter-clock";
 import DatabaseFilterEditor from "@/modules/databases/ui/database-filter-editor";
@@ -275,9 +278,12 @@ import {
   CaretDown,
   Star,
   Funnel,
+  SortAscending,
   Rows,
   ArrowsIn,
   ArrowsOut,
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
   LockSimple,
   LockSimpleOpen,
   UsersThree,
@@ -315,12 +321,12 @@ import { RecordSubPages } from "@/modules/databases/ui/record-sub-pages";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { studyViewSchema } from "@/modules/shared/study-schema";
 import { InlineText } from "@/modules/ui/ui/inline-text";
-import { SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
+import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "@/modules/ui/ui/ui";
 import { CoverPicker } from "@/modules/documents/ui/cover-picker";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { coverCredit } from "@/modules/ui/cover-credit";
-import { fileLabel, fileUrls } from "@/modules/database-model/file-cells";
+import { fileIdOf, fileLabel, fileUrls } from "@/modules/database-model/file-cells";
 import { cellLabel } from "@/modules/database-model/cell-label";
 import type { Backlink } from "@/modules/databases/relation-backlinks";
 import {
@@ -382,6 +388,7 @@ import type {
   Row,
   Field,
   FieldType,
+  FilterGroup,
   View,
   Page,
   MemberProfile,
@@ -640,6 +647,18 @@ function openHash(hash: string) {
   location.hash = hash;
 }
 
+// A small sketch of a table style for its card in "Tabellenstil" (#1347):
+// a header, a group and two rows, drawn by CSS only (app/globals.css).
+function TableStyleSketch({ style }: { style: "classic" | "minimal" }) {
+  return (
+    <span className={`table-style-sketch ${style}`}>
+      <span className="tss-head" />
+      <span className="tss-group" />
+      <span className="tss-row" />
+      <span className="tss-row" />
+    </span>
+  );
+}
 // Every view sets the record it sits in for its filter controls (#649); a
 // view nested in another starts without one.
 export default function DatabaseView(props: DatabaseViewProps) {
@@ -667,6 +686,7 @@ function DatabaseViewBody({
   compact = false,
   searchRequest = 0,
   routeNavigation = false,
+  personalTarget,
   mutate,
   onError,
   ai,
@@ -725,6 +745,10 @@ function DatabaseViewBody({
   compact?: boolean;
   searchRequest?: number;
   routeNavigation?: boolean;
+  // Where this person's own filters are kept (#1347,
+  // modules/databases/personal-filters-server.ts): the database, or the host of a linked
+  // database. Without it none can be added.
+  personalTarget?: { pageId: string; rowId?: string; blockId?: string };
   // `refresh: false` (where the caller supports it): no reload after this
   // change – the batches of a large import reload once at the end.
   mutate: (b: RowCommand, options?: { refresh?: boolean }) => Promise<CommandAnswer>;
@@ -1499,7 +1523,7 @@ function DatabaseViewBody({
   }
   // A checklist in a database without "done": a checkbox "Erledigt" for it.
   async function addDoneProperty() {
-    await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done"), type: "checkbox" }]);
+    await updateSchema([...fields, { id: crypto.randomUUID(), name: t("Erledigt", "Done||state"), type: "checkbox" }]);
   }
   // Duplicate or delete the records of the right-click menu.
   // Selected records go with the version they had when selected – also
@@ -1586,7 +1610,52 @@ function DatabaseViewBody({
   // the search, filters, sorting or the page size.
   const pageSize = phoneCards || groupingField(fields, view) ? null : pageSizeOf(view);
   const [pageState, setPageState] = useState({ key: "", page: 0 });
-  const pageKey = JSON.stringify([view.id, appliedQuery, view.filters, view.filterGroup, view.sorts, view.tree, pageSize]);
+  // Personal filters (#1347): where the view may not be changed, the
+  // person's own filters on top of its saved ones, kept in their account.
+  // Shown at once; saved shortly after the last change, conditions still
+  // being filled in stay here until they filter something.
+  const [personalMap, setPersonalMap] = useState<Record<string, FilterGroup>>(() => data.personalFilters || {});
+  const personalDirty = useRef(false),
+    personalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const storedPersonal = JSON.stringify(data.personalFilters || {});
+  useLayoutSync(() => {
+    if (personalDirty.current) return;
+    const stored = JSON.parse(storedPersonal) as Record<string, FilterGroup>;
+    setPersonalMap((current) => {
+      const mine = Object.fromEntries(Object.entries(current).flatMap(([id, g]) => (hasPersonalFilters(readyPersonal(g)) ? [[id, readyPersonal(g)]] : [])));
+      return JSON.stringify(mine) === JSON.stringify(stored) ? current : stored;
+    });
+  }, [storedPersonal]);
+  const personalOn = !viewEditable && !!personalTarget;
+  const personal = personalOn ? personalMap[view.id] || EMPTY_PERSONAL : undefined;
+  const personalApplied = personal ? readyPersonal(personal) : undefined;
+  function changePersonal(next: FilterGroup) {
+    if (!personalTarget) return;
+    const viewId = view.id;
+    setPersonalMap((current) => ({ ...current, [viewId]: next }));
+    personalDirty.current = true;
+    if (personalTimer.current) clearTimeout(personalTimer.current);
+    personalTimer.current = setTimeout(() => {
+      personalTimer.current = null;
+      const ready = readyPersonal(next);
+      void api("/api/command", {
+        action: "view.personalFilters",
+        ...personalTarget,
+        viewId,
+        filters: hasPersonalFilters(ready) ? ready : null,
+      })
+        .catch((error) => onError(error instanceof Error ? error.message : String(error)))
+        .finally(() => {
+          if (!personalTimer.current) personalDirty.current = false;
+        });
+    }, 400);
+  }
+  const [personalAdvanced, setPersonalAdvanced] = useState<number | null | false>(false);
+  const [quietPanel, setQuietPanel] = useState<"filter" | "sort" | null>(null);
+  // Filter, sort and search as plain icons beside the tabs (#1347).
+  const quiet = !viewEditable;
+  const personalActive = hasPersonalFilters(personalApplied);
+  const pageKey = JSON.stringify([view.id, appliedQuery, view.filters, view.filterGroup, personalApplied, view.sorts, view.tree, pageSize]);
   const pageIndex = pageState.key === pageKey ? pageState.page : 0;
   const goToPage = (next: number) => setPageState({ key: pageKey, page: Math.max(0, next) });
   // A large database (#383): the table and list views show windows loaded
@@ -1621,7 +1690,9 @@ function DatabaseViewBody({
       !paging.ready ? [] : queryRows(
         data.rows,
         fields,
-        resolveThisRecord(view, fields, data.thisRecord),
+        // A window comes filtered from the server, which knows only the
+        // view's own filters: personal ones are not offered there.
+        resolveThisRecord(paging.window ? view : withPersonalFilters(view, personalApplied), fields, data.thisRecord),
         appliedQuery,
         related,
         data.relatedSchemas,
@@ -1629,7 +1700,7 @@ function DatabaseViewBody({
         { members, sprints: data.database.settings?.sprints, me: userId, ...(!!searchField && { searchIn: searchField }) },
         queryCache,
       ),
-    [data, fields, view, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, userId],
+    [data, fields, view, personalApplied, appliedQuery, searchField, filterNow, members, related, queryCache, paging.ready, paging.window, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -2690,6 +2761,22 @@ function DatabaseViewBody({
       }),
     };
   }
+  // The cells a record gets when it moves from one group (and lane) to
+  // another without a place in the view's order (reading mode, #1347);
+  // null when it stays where it is.
+  function regroupCells(row: Row, change: ReturnType<typeof groupChange>) {
+    const cells: Record<string, unknown> = {};
+    if (groupField && change.group.from !== change.group.to) {
+      const to = allGroups.find((g) => g.key === change.group.to);
+      if (!to) return null;
+      cells[groupField.id] = groupCellValue(groupField, to.value, row.cells[groupField.id], change.group.from);
+    }
+    if (subField && canSubEdit && change.subgroup && change.subgroup.from !== change.subgroup.to) {
+      const to = subgroups.get(change.group.to)?.find((g) => g.key === change.subgroup!.to);
+      if (to) cells[subField.id] = groupCellValue(subField, to.value, row.cells[subField.id], change.subgroup.from);
+    }
+    return Object.keys(cells).length ? cells : null;
+  }
   function rowsOfGroup(key: string) {
     const { group, subgroup } = splitNestedKey(key);
     return subgroup === undefined
@@ -3305,7 +3392,9 @@ function DatabaseViewBody({
     row: Row,
     groupKey: string,
   ) {
-    if (!editable || !viewEditable || cardDrag.current) return;
+    // Reading mode (#1347): the view's order stays as saved, but a card
+    // still moves to another column – its record changes, not the view.
+    if (!editable || (!viewEditable && !canGroupEdit) || cardDrag.current) return;
     const wrap = e.currentTarget.closest<HTMLElement>(".record-card-wrap"),
       board = e.currentTarget.closest<HTMLElement>(".board");
     if (!wrap || !board) return;
@@ -3369,6 +3458,16 @@ function DatabaseViewBody({
         if (change.group.from !== change.group.to && !canGroupEdit) {
           onError(t("Diese Gruppierung kann nicht bearbeitet werden.", "This grouping cannot be edited."));
           return drag.cancel();
+        }
+        if (!viewEditable) {
+          // Only the column changes: the record gets the column's value,
+          // the card goes where the view's saved order puts it.
+          drag.cancel();
+          const cells = regroupCells(row, change);
+          if (!cells) return;
+          dropCommitted();
+          void act({ action: "row.update", rowId: row.id, version: row.version, cells });
+          return;
         }
         dropCommitted();
         const landed = drag;
@@ -3837,6 +3936,23 @@ function DatabaseViewBody({
     if (f.type === "files") {
       const names = new Map((data.files || []).map((x) => [x.url, x.name]));
       const urls = fileUrls(v);
+      // "Zellen umbrechen" (#1311): the images as thumbnails that follow
+      // the column's width, the other files as chips.
+      if (place === "cell" && wrapCells && urls.length > 0) {
+        const mimes = new Map((data.files || []).map((x) => [x.url, x.mime]));
+        return (
+          <FileThumbnails
+            files={urls.map((url) => ({ url, name: fileLabel(url, names), image: !!fileIdOf(url) && isViewableImage(mimes.get(url)) }))}
+            columnWidth={columnWidth(f)}
+            t={t}
+            chip={(file) => (
+              <span key={file.url} className="file-chip">
+                <span className="file-chip-name">{file.name}</span>
+              </span>
+            )}
+          />
+        );
+      }
       return (
         urls.length > 0 && (
           <span className="file-cell inline-flex flex-wrap gap-fixed-4">
@@ -3934,7 +4050,8 @@ function DatabaseViewBody({
     if (f.type === "checkbox")
       return (
         <span className={`check-display ${v ? "checked" : ""}`}>
-          {!!v && <Check size={12} />}
+          {/* Bold: a thin tick on the coloured box read poorly (#1347). */}
+          {!!v && <Check size={12} weight="bold" />}
         </span>
       );
     if (f.type === "relation") {
@@ -4818,21 +4935,25 @@ function DatabaseViewBody({
       onCancel: () => setGroupDrop(null),
     });
   }
+  // A group's calculations. With a single one the column is clear – the
+  // footer shows the same calculation below it – so its name is only read
+  // out (and in the tooltip); with several each says its column (#1347).
   function summaries(rows: Row[]) {
-    return visibleFields.map((f) => {
+    const list = visibleFields.flatMap((f) => {
       const summary = columnSummary(
         f,
         rows,
         calculationFor(view.calculations, f.id),
       );
-      return (
-        summary && (
-          <span key={f.id}>
-            {f.name}: {summaryText(summary, f, t)}
-          </span>
-        )
-      );
+      return summary ? [{ f, text: summaryText(summary, f, t) }] : [];
     });
+    const named = list.length > 1;
+    return list.map(({ f, text }) => (
+      <span key={f.id} title={named ? undefined : `${f.name}: ${text}`}>
+        {named ? `${f.name}: ` : <span className="sr-only">{f.name}: </span>}
+        {text}
+      </span>
+    ));
   }
   function nestedRows(
     group: DatabaseGroup,
@@ -5076,6 +5197,36 @@ function DatabaseViewBody({
         className={`database-group-header${section ? " gallery-group-header" : ""}`}
         {...rowZone(group)}
       >
+        {/* A table's group checkbox stands in the selection column, right
+            above the rows' checkboxes and below "select all" (#1347): the
+            same structure (handle's room, checkbox) as theirs. */}
+        {editable && view.type === "table" && (
+          <div className="row-selection-controls group-selection-controls">
+            {viewEditable && <span className="row-order-handle-spacer" aria-hidden="true" />}
+            <label className="hit-check">
+              <input
+                type="checkbox"
+                aria-label={t(`Gruppe ${group.label} auswählen`, `Select group ${group.label}`)}
+                disabled={bulkBusy || !group.rows.length}
+                checked={
+                  group.rows.length > 0 &&
+                  group.rows.every((r) => selection.has(r.id))
+                }
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setSelection((previous) => {
+                    const next = new Map(previous);
+                    for (const r of group.rows) {
+                      if (checked) next.set(r.id, r.version);
+                      else next.delete(r.id);
+                    }
+                    return next;
+                  });
+                }}
+              />
+            </label>
+          </div>
+        )}
         <button
           className="group-toggle"
           aria-expanded={!collapsed(group.key)}
@@ -5094,28 +5245,6 @@ function DatabaseViewBody({
           {section ? groupChip(group) : <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>}
           {!(section && groupSettings.hideCounts) && <span className="muted">{group.rows.length}</span>}
         </button>
-        {editable && view.type === "table" && (
-          <input
-            type="checkbox"
-            aria-label={t(`Gruppe ${group.label} auswählen`, `Select group ${group.label}`)}
-            disabled={bulkBusy || !group.rows.length}
-            checked={
-              group.rows.length > 0 &&
-              group.rows.every((r) => selection.has(r.id))
-            }
-            onChange={(e) => {
-              const checked = e.target.checked;
-              setSelection((previous) => {
-                const next = new Map(previous);
-                for (const r of group.rows) {
-                  if (checked) next.set(r.id, r.version);
-                  else next.delete(r.id);
-                }
-                return next;
-              });
-            }}
-          />
-        )}
         {!section && <span className="group-summary flex gap-fixed-12 [font-size:var(--text-sm)]">{summaries(group.rows)}</span>}
         {section ? boardColumnMenu(group, true) : groupMoveButtons(group)}
         {editable && canGroupEdit && (
@@ -5257,7 +5386,9 @@ function DatabaseViewBody({
             className={`${stickyCell(f, i).className}${aiStatus.fresh.has(`${r.id}:${f.id}`) ? " ai-filled" : ""}`.trim() || undefined}
             style={stickyCell(f, i).style}
             title={lockedTitle(f, r)}
-            onClick={() => {
+            onClick={(e) => {
+              // A thumbnail opens its image (#1311), not the cell.
+              if ((e.target as Element).closest?.(".file-thumb")) return;
               if (
                 !rowEditable(r) ||
                 f.id === fields[0].id ||
@@ -5334,7 +5465,7 @@ function DatabaseViewBody({
               </InlineCellEditor>
             ) : (
               <span
-                className={f.id === fields[0].id ? "title-cell" : wrapCells ? "cell-wrap" : ""}
+                className={f.id === fields[0].id ? "title-cell" : wrapCells ? (f.type === "files" ? "cell-wrap cell-files" : "cell-wrap") : ""}
                 style={tree && f.id === fields[0].id ? { paddingLeft: tree.depth * 18 } : undefined}
               >
                 {tree && f.id === fields[0].id && (
@@ -5495,7 +5626,7 @@ function DatabaseViewBody({
     if (!change || fieldLocked(r, change.field)) return null;
     const label =
       change.kind === "complete"
-        ? t("Erledigt", "Done")
+        ? t("Erledigt", "Done||state")
         : change.kind === "reopen"
           ? t("Wieder öffnen", "Reopen")
           : `${change.field.name}: ${String(change.value)}`;
@@ -5908,7 +6039,7 @@ function DatabaseViewBody({
         onRemoveFilter={viewEditable ? (index) => updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }).catch(reportError) : undefined}
         query={query}
         onQuery={setQuery}
-        onConfigure={() => setViewSection("general")}
+        onConfigure={viewEditable ? () => setViewSection("general") : undefined}
         table={!phoneCards}
         onTable={(table) => setPhoneTable(view.id, table)}
         onReset={
@@ -6056,6 +6187,10 @@ function DatabaseViewBody({
       {phoneTableView && phoneTools()}
       {!compact && !phoneTableView && (<div className={headTitle ? "database-compact-head" : "database-view-head"}>
       {headTitle}
+      {/* The view tabs and, at the row's end, the search – in reading mode
+          (and wherever the view may not be changed, #1347) with filter and
+          sort as plain icons beside it, their details below the tabs. */}
+      <div className={`database-tab-row${quiet ? " quiet" : ""}`}>
       <ScrollFade
         className="database-tabs"
         role="group"
@@ -6238,42 +6373,111 @@ function DatabaseViewBody({
           </Dropdown.Root>
         )}
       </ScrollFade>
-      <div className="database-toolbar">
-        <div className="toolbar-left toolbar-chips flex-wrap min-w-[0]">
-          <DatabaseToolbarChips
-            key={view.id}
-            view={view}
-            fields={fields}
-            rows={data.rows}
-            related={related}
-            relatedSchemas={data.relatedSchemas}
-            members={members}
-            me={userId}
-            editable={viewEditable}
-            groupSettings={groupSettings}
-            updateView={updateView}
-            saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
-            onAdvancedFilters={() => setFilterOpen(true)}
-            onConfigure={() => setViewSection("general")}
-            query={query}
-            onQuery={setQuery}
-            searchIn={searchField}
-            onSearchIn={setSearchIn}
-            searchFocus={searchFocus}
-            groupOpen={groupChipOpen}
-            onGroupOpenChange={setGroupChipOpen}
-            groupExtras={boardGroupPanel}
-            filterOpen={filterChip.open}
-            onFilterOpenChange={(open) => setFilterChip((current) => ({ open, seed: open ? current.seed : undefined }))}
-            filterSeed={filterChip.seed}
-            propertiesOpen={propertiesChip}
-            onPropertiesOpenChange={setPropertiesChip}
-          />
-        </div>
-        <div className="toolbar-right">
-          {toolbarRightItems()}
+        <div className="database-tab-tools">
+          {/* A grouped table folds all its groups from here (#1347): small
+              icons, shown on hover or keyboard focus (always on touch
+              screens). Lists keep their buttons above the groups. */}
+          {grouped && view.type === "table" && (
+            <span className="group-fold-tools">
+              <button
+                type="button"
+                className="icon-button quiet-tool"
+                disabled={schemaBusy}
+                aria-label={t("Alle Gruppen einklappen", "Collapse all groups")}
+                title={t("Alle Gruppen einklappen", "Collapse all groups")}
+                onClick={() => void setGroupsCollapsed(groups.map((g) => g.key), true)}
+              >
+                <ArrowsInLineVertical size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-button quiet-tool"
+                disabled={schemaBusy}
+                aria-label={t("Alle Gruppen ausklappen", "Expand all groups")}
+                title={t("Alle Gruppen ausklappen", "Expand all groups")}
+                onClick={() => void setGroupsCollapsed(groups.map((g) => g.key), false)}
+              >
+                <ArrowsOutLineVertical size={16} />
+              </button>
+            </span>
+          )}
+          {quiet && (
+            <>
+              <button
+                type="button"
+                className={`icon-button quiet-tool${personalActive ? " active" : ""}`}
+                aria-expanded={quietPanel === "filter"}
+                aria-label={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
+                title={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
+                onClick={() => setQuietPanel((open) => (open === "filter" ? null : "filter"))}
+              >
+                <Funnel size={17} weight={personalActive ? "fill" : "regular"} />
+              </button>
+              {view.type !== "study" && (
+                <button
+                  type="button"
+                  className="icon-button quiet-tool"
+                  aria-expanded={quietPanel === "sort"}
+                  aria-label={t("Sortierung", "Sorting")}
+                  title={t("Sortierung", "Sorting")}
+                  onClick={() => setQuietPanel((open) => (open === "sort" ? null : "sort"))}
+                >
+                  <SortAscending size={17} />
+                </button>
+              )}
+              <div className="toolbar-right">{toolbarRightItems()}</div>
+            </>
+          )}
+          {view.type !== "study" && (
+            <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
+          )}
         </div>
       </div>
+      {quiet && quietPanel === "filter" && (
+        <PersonalFilterBar
+          view={view}
+          fields={fields}
+          related={related}
+          members={members}
+          personal={personal && !paging.window ? personal : undefined}
+          onChange={changePersonal}
+          onAdvanced={setPersonalAdvanced}
+        />
+      )}
+      {quiet && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
+      {!quiet && (
+        <div className="database-toolbar">
+          <div className="toolbar-left toolbar-chips flex-wrap min-w-[0]">
+            <DatabaseToolbarChips
+              key={view.id}
+              view={view}
+              fields={fields}
+              rows={data.rows}
+              related={related}
+              relatedSchemas={data.relatedSchemas}
+              members={members}
+              me={userId}
+              editable={viewEditable}
+              groupSettings={groupSettings}
+              updateView={updateView}
+              saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
+              onAdvancedFilters={() => setFilterOpen(true)}
+              onConfigure={() => setViewSection("general")}
+              groupOpen={groupChipOpen}
+              onGroupOpenChange={setGroupChipOpen}
+              groupExtras={boardGroupPanel}
+              filterOpen={filterChip.open}
+              onFilterOpenChange={(open) => setFilterChip((current) => ({ open, seed: open ? current.seed : undefined }))}
+              filterSeed={filterChip.seed}
+              propertiesOpen={propertiesChip}
+              onPropertiesOpenChange={setPropertiesChip}
+            />
+          </div>
+          <div className="toolbar-right">
+            {toolbarRightItems()}
+          </div>
+        </div>
+      )}
       </div>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div
@@ -6385,11 +6589,16 @@ function DatabaseViewBody({
         }}
         onError={onError}
       />
-      {grouped && !compact && !phoneCards && (
+      {/* A table's are on the tab row (#1347); on phones, which show no tab
+          row, still here. */}
+      {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && (
         <div className="group-view-toolbar flex items-center gap-fixed-8 flex-wrap p-[theme(--spacing-fixed-10)_0] [font-size:var(--text-sm)] text-secondary-text">
-          <span>
-            {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
-          </span>
+          {/* A table says the counts once, in its footer (#1347). */}
+          {view.type !== "table" && (
+            <span>
+              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
+            </span>
+          )}
           <button
             className="button compact"
             disabled={schemaBusy}
@@ -6446,7 +6655,7 @@ function DatabaseViewBody({
           <table
             ref={tableRef}
             {...tableAccessibility}
-            className={`data-table border-collapse text-left configurable-table table-fixed${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}`}
+            className={`data-table border-collapse text-left configurable-table table-fixed${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
               // The selection column is wider on touch screens
               // (--selection-column, app/mobile-ux.css); the pinned first
@@ -6726,7 +6935,11 @@ function DatabaseViewBody({
                             pager says it. With no records the empty state
                             below says so (#606). */}
                         {index === 0 && !pageSize && shown.length > 0 && (
-                          <span className="record-count [font-size:var(--text-sm)]">{shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}</span>
+                          <span className="record-count [font-size:var(--text-sm)]">
+                            {/* Grouped: the groups too – said once, here (#1347). */}
+                            {grouped && `${groups.length.toLocaleString(LOCALE_TAG)} ${t("Gruppen ·", "Groups ·")} `}
+                            {shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}
+                          </span>
                         )}
                         <button
                           className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
@@ -7450,6 +7663,49 @@ function DatabaseViewBody({
           />
         </Modal>
       )}
+      {personalAdvanced !== false && personal && (
+        // An advanced filter of one's own (#1347): one nested group, edited
+        // in the full editor; on top of the view's saved filters.
+        <Modal sheet
+          open
+          onClose={() => setPersonalAdvanced(false)}
+          title={t("Erweiterter Filter", "Advanced filter")}
+          wide
+        >
+          <DatabaseFilterEditor
+            key={`${view.id}:${personalAdvanced}`}
+            view={{
+              ...view,
+              filters: [],
+              filterGroup:
+                personalAdvanced !== null && personal.rules[personalAdvanced]?.kind === "group"
+                  ? (personal.rules[personalAdvanced] as FilterGroup)
+                  : { kind: "group", join: "and", rules: [] },
+            }}
+            version={0}
+            fields={fields}
+            rows={data.rows}
+            related={related}
+            relatedSchemas={data.relatedSchemas}
+            members={members}
+            me={userId}
+            editable
+            onClose={() => setPersonalAdvanced(false)}
+            onSave={async (group) => {
+              const index = personalAdvanced;
+              const empty = filterCount(group) === 0;
+              changePersonal(
+                index === null
+                  ? empty
+                    ? personal
+                    : { kind: "group", join: "and", rules: [...personal.rules, group] }
+                  : replacePersonalRule(personal, index, empty ? null : group),
+              );
+              return true;
+            }}
+          />
+        </Modal>
+      )}
       {viewSection && (
         <SettingsDialog
           title={t("Ansicht konfigurieren", "Configure view")}
@@ -7786,6 +8042,33 @@ function DatabaseViewBody({
                         checked={view.tintColumns !== false}
                         onChange={(checked) => updateView({ tintColumns: checked ? undefined : false })}
                       />
+                    )}
+                    {view.type === "table" && (
+                      // "Tabellenstil" (#1347): classic unless minimal is chosen.
+                      <SettingsRow wide label={t("Tabellenstil", "Table style")}>
+                        <ChoiceCards<"classic" | "minimal">
+                          compact
+                          name={`table-style-${view.id}`}
+                          label={t("Tabellenstil", "Table style")}
+                          value={view.tableStyle === "minimal" ? "minimal" : "classic"}
+                          disabled={!viewEditable}
+                          onPick={(style) => updateView({ tableStyle: style === "minimal" ? "minimal" : undefined })}
+                          options={[
+                            {
+                              value: "classic",
+                              title: t("Klassisch", "Classic"),
+                              hint: t("Mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen", "With a frame, column lines and shaded header rows"),
+                              preview: <TableStyleSketch style="classic" />,
+                            },
+                            {
+                              value: "minimal",
+                              title: t("Minimal", "Minimal"),
+                              hint: t("Nur feine Linien zwischen den Zeilen", "Only light lines between the rows"),
+                              preview: <TableStyleSketch style="minimal" />,
+                            },
+                          ]}
+                        />
+                      </SettingsRow>
                     )}
                     {view.type === "table" && (
                       <SettingsToggle

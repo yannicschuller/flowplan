@@ -68,7 +68,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -96,3 +96,14 @@
   }
 }
 
+
+.chat-nav-row > .chat-nav-count {
+  margin-left: auto;
+}
+.ui-section-header .chat-nav-count {
+  margin-inline-start: var(--space-2);
+}
+.chat-overview-row .notification-count.quiet {
+  background: var(--hover);
+  color: var(--secondary);
+}

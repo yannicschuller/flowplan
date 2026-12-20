@@ -745,11 +745,13 @@ export async function executeStep(step: StepRow): Promise<void> {
         await completeStep(step, runRow, graph, node, result, inputPreview(node.config, scope, warnings));
       });
     } else
+      // As the runner: what the step leaves to the commit (the mirrored side
+      // of two-way relations, #1342) is checked and written with their rights.
       await transaction(async () => {
         await fence(step);
         const result = await withinRun(runContext, () => impl(ctx));
         await completeStep(step, runRow, graph, node, result, inputPreview(node.config, scope, warnings));
-      });
+      }, runner ?? undefined);
   } catch (error) {
     if (error instanceof LeaseLost) return;
     await handleFailure(step, runRow, graph, node, error, inputPreview(node.config, scope, warnings)).catch((e) => {

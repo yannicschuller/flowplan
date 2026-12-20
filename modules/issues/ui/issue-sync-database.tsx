@@ -477,7 +477,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
                 )}
               </SettingGroup>
 
-              <SettingGroup title={t("Synchronisierung", "Sync")}>
+              <SettingGroup title={t("Synchronisierung", "Sync||noun")}>
                 <SettingRow id={`issue-direction-${page.id}`} label={t("Richtung", "Direction")}>
                   <Select
                     id={`issue-direction-${page.id}`}

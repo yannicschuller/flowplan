@@ -10,7 +10,7 @@ import { SettingsGroup, SettingsToggle } from "@/modules/settings-kit/ui/setting
 export function FieldSearchEditor({ draft, disabled, onChange }: { draft: Field; disabled: boolean; onChange: (searchable: boolean) => void }) {
   const t = useT();
   return (
-    <SettingsGroup className="field-search" title={t("Suche", "Search")}>
+    <SettingsGroup className="field-search" title={t("Suche", "Search||noun")}>
       <SettingsToggle
         role="switch"
         aria-checked={draft.searchable !== false}

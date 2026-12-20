@@ -316,7 +316,7 @@
 /* The ghost bar where the record would land, snapped to the grid. */
 .timeline-ghost {
   border: 2px dashed var(--blue);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--blue) 18%, transparent);
 }
 .timeline-grid .timeline-lane > .timeline-ghost {
@@ -355,7 +355,7 @@
 .undated.is-unschedule-target {
   padding: 10px 12px;
   border: 2px dashed color-mix(in srgb, var(--blue) 70%, transparent);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background-color: color-mix(in srgb, var(--blue) 6%, var(--bg));
 }
 .undated.is-unschedule-over {

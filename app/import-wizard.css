@@ -16,7 +16,7 @@
 .import-wizard-drop {
   padding: 16px 18px;
   border: 1.5px dashed color-mix(in srgb, var(--blue) 40%, var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--secondary);
   cursor: pointer;
@@ -44,7 +44,7 @@
   font-weight: 600;
 }
 .import-wizard-drop-text small {
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 
@@ -93,7 +93,7 @@
 .import-wizard-tile {
   min-height: 56px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   font-size: var(--text-md);
@@ -165,7 +165,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .import-wizard-files small {
   margin-left: auto;
@@ -176,12 +176,12 @@
 /* ---- What was found */
 .import-wizard-found {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .import-wizard-counts li {
   position: relative;
   padding-left: 16px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .import-wizard-counts li::before {
   content: "";
@@ -195,7 +195,7 @@
 }
 .import-wizard-warnings {
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .import-wizard-warnings strong {
   display: inline-flex;
@@ -219,7 +219,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .import-wizard-choice small,
 .import-wizard-choice-group {
@@ -228,7 +228,7 @@
 }
 .import-wizard-table {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .import-wizard-table table {
   width: 100%;
@@ -271,7 +271,7 @@
 .import-wizard-option small {
   color: var(--secondary);
   font-weight: 400;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 .import-wizard-pdf-as,
@@ -307,7 +307,7 @@
 }
 .import-wizard-pdf-as small {
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 
 /* ---- Import */
@@ -315,7 +315,7 @@
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 10px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 .import-wizard-summary dt {
   color: var(--secondary);
@@ -339,7 +339,7 @@
 /* ---- Aside and result */
 .import-wizard-aside-card {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .import-wizard-aside-card > svg {
   color: var(--blue);

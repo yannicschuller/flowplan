@@ -12,6 +12,7 @@ export type { BoardDraft, ImportedImage, BoardFormat, ImportedBoard } from "@/mo
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { diagramEntry, remapLink } from "./whiteboard-diagram-model";
 import { anchorFromFractions } from "./whiteboard-connect";
+import { mindRemapCopies } from "./whiteboard-mindmap";
 
 export const BOARD_IMPORT_LIMITS = {
   bytes: 20 * 1024 * 1024,
@@ -875,7 +876,7 @@ export function placeDrafts(
   const ids = new Map(drafts.map((d) => [d.id, options.newId()]));
   let top = Math.max(0, options.topZ || 0),
     bottom = Math.min(0, options.bottomZ || 0);
-  return drafts.map((d): WhiteboardItem & { id: string } => {
+  const placed = drafts.map((d): WhiteboardItem & { id: string } => {
     let item: WhiteboardItem = {
       ...d,
       id: ids.get(d.id)!,
@@ -901,6 +902,9 @@ export function placeDrafts(
     if (options.image) [item] = resolveImages([item], options.image);
     return item;
   });
+  // Topics of mind maps (templates, copies) keep their tree under the new
+  // ids; lines that slipped in are dropped (they are drawn, not stored).
+  return placed.some((i) => i.mindMap || i.mindLine) ? (mindRemapCopies(placed, ids) as (WhiteboardItem & { id: string })[]) : placed;
 }
 
 // Image items with "import:<id>" get their stored address; without one they

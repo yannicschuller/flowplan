@@ -4,6 +4,7 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { mountConsentEmbeds } from "@/modules/editor-kit/ui/consent-embed";
 import { useRef } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { mountNextcloudEmbeds } from "@/modules/nextcloud/ui/nextcloud-embed-lazy";
 import { createRoot } from "react-dom/client";
 import { WhiteboardEmbedView } from "@/modules/whiteboards/ui/embed";
 import { revealSpoiler } from "./link-preview";
@@ -131,6 +132,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
   for (const image of root.querySelectorAll("img")) image.loading = "lazy";
   // Click-to-load embeds (#1095): their card; on share links and published
   // pages never loaded on their own.
+  const unmountNextcloud = mountNextcloudEmbeds(root, locale, { pageId, rowId, shareToken }, !!shareToken);
   const unmountConsent = mountConsentEmbeds(root, locale, !!shareToken);
   // Images: an Expand button each (#1046, the viewer of images and diagrams).
   const undecorateImages = decorateExpandImages(root);
@@ -256,6 +258,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
       blockType: element.dataset.pluginType || "",
       label: element.dataset.pluginLabel || "",
       data: element.dataset.pluginData || "null",
+      bindings: element.dataset.pluginBindings || "",
       editable: false,
       shareToken,
       pageId,
@@ -270,6 +273,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
     undecorate();
     undecorateImages();
     unmountConsent();
+    unmountNextcloud();
     undecorateIssues();
     pluginHandles.forEach((handle) => handle.destroy());
     workflowHandles.forEach((handle) => handle.destroy());

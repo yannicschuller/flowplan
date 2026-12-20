@@ -33,9 +33,9 @@ export function growthKindName(kind: string, t: T): string {
   if (kind === "duty.search-index") return t("Suchindex", "Search index");
   if (kind === "job.import.zip") return t("ZIP-Import", "ZIP import");
   if (kind === "job.archive.import") return t("Archiv-Import", "Archive import");
-  if (kind.startsWith("job.import")) return t("Import", "Import");
-  if (kind.startsWith("job.export") || kind.startsWith("thread.export")) return t("Export", "Export");
-  if (kind.startsWith("job.archive")) return t("Archiv", "Archive");
+  if (kind.startsWith("job.import")) return t("Import", "Import||section");
+  if (kind.startsWith("job.export") || kind.startsWith("thread.export")) return t("Export", "Export||section");
+  if (kind.startsWith("job.archive")) return t("Archiv", "Archive||job");
   if (kind.startsWith("job.git")) return t("Git-Export", "Git export");
   if (kind.startsWith("thread.import")) return t("Import lesen", "Reading an import");
   if (kind.startsWith("duty.")) return t("Geplante Aufgabe", "Scheduled task");

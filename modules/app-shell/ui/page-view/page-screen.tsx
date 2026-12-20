@@ -1,3 +1,5 @@
+import { useCallback, useMemo, useState } from "react";
+import { addCommentInHeader, commentsAboveText } from "@/modules/shared/page-layout-prefs";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
 import { goBack } from "@/modules/settings-kit/history-nav";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
@@ -16,7 +18,9 @@ import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
 import { PageCommentsInline } from "@/modules/comments/ui/page-comments-inline";
 import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
-import { PageSkeleton } from "@/modules/ui/ui/ui";
+import { PageLoadingContent, pageLoadingLayoutClass } from "../page-skeleton";
+import { pageSkeletonVariant, rememberPageShape } from "../../page-skeleton";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
 import { relativeTime } from "@/modules/ui/ui/format";
@@ -50,9 +54,36 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { openedLocally } = atRender;
   const { kindOff, reading } = pageView;
   const { showCommentsPanel } = shell.sidePanels;
+  const [commentsCompose, setCommentsCompose] = useState(0);
+  const closeSource = useCallback(() => setSourcePage(null), [setSourcePage]);
+  const editorDraft = useMemo((): { ensure: () => Promise<boolean>; journal?: boolean } | undefined => {
+    if (!data) return undefined;
+    if (openedLocally) return {
+      ensure: async (): Promise<boolean> => {
+        if (isPendingPage(data.page.id)) {
+          sendPendingNow();
+          throw new TypeError("Offline page not created yet");
+        }
+        return true;
+      },
+    };
+    if (data.draft?.local) return {
+      ensure: async (): Promise<boolean> => {
+        if (await flushOfflineDay(data.page.id)) return false;
+        throw new TypeError("Offline draft not created yet");
+      },
+      journal: true,
+    };
+    return data.draft ? { ensure: () => ensureDraftDay(data), journal: true } : undefined;
+  }, [data, openedLocally, ensureDraftDay, flushOfflineDay]);
   const { allPagesWide, commentsAbove, commentsNoted, commentsReveal, commentsShown, titleRoute, uiAi } = prefs;
   const smallTextPages = useSmallTextPages();
   const { openingKind, openingPage } = preload;
+  const openedId = data?.page.id;
+  const openedKind = data?.page.kind;
+  useLayoutSync(() => {
+    if (openedId && openedKind) rememberPageShape(openedId, pageSkeletonVariant(openedKind));
+  }, [openedId, openedKind]);
   const { dropOnDatabase } = treeDrag;
   const { revealJournalDays, setRevealJournalDays } = treeUi;
   const { activePages, blockRoom, boardFull, canCreate, compactHead, editable, pageLibrary, recordFull, recordView, setRecordView, sourceOpen, titledPages, treeIndex } = view;
@@ -104,20 +135,14 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
     <>
       {screen === "page" && (busy || !data) ? (
         busy ? (
-          <div className="page-layout">
-            <div className={openingPage ? pageContentClass(openingPage, {
-              fullWidth: showsFullWidth(openingPage.full_width, allPagesWide),
-              smallText: smallTextPages.has(openingPage.id),
-              blockRoom: openingKind === "document" && !reading && !openingPage.locked,
-            }) : "page-content"}>
-              <PageSkeleton
-                knownTitle={openingPage?.title}
-                inlineIcon={boot.pageIcon === "inline"}
-                cover={!!openingPage?.cover}
-                kind={openingKind === "database" ? "database" : "document"}
-                view={lastViewTypeOf(pageId)}
-              />
-            </div>
+          <div className={pageLoadingLayoutClass(pageSkeletonVariant(openingKind))}>
+            <PageLoadingContent
+              page={openingPage}
+              fullWidth={showsFullWidth(openingPage?.full_width, allPagesWide)}
+              smallText={!!openingPage && smallTextPages.has(openingPage.id)}
+              editable={!!openingPage && !reading && !openingPage.locked}
+              view={lastViewTypeOf(pageId)}
+            />
           </div>
         ) : missingPage && missingPage.id === pageId ? (
           <PageMissing
@@ -192,7 +217,15 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 kindOff={kindOff}
                 onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
                 onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
-                onAddComment={commentsShown && !data.encrypted && !data.draft && !data.offlineNew && !recordFull ? showCommentsPanel : undefined}
+                onAddComment={
+                  commentsShown && !data.encrypted && !data.draft && !data.offlineNew && !recordFull
+                    ? !commentsAbove
+                      ? showCommentsPanel
+                      : addCommentInHeader(commentsAboveText(data.comments || []).length, true)
+                        ? () => setCommentsCompose((n) => n + 1)
+                        : undefined
+                    : undefined
+                }
                 onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
                 aiTitle={
                   data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
@@ -258,6 +291,9 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                       time={(value) => relativeTime(value, clock, locale)}
                       reveal={commentsReveal}
                       revealed={commentsNoted === data.page.id}
+                      userName={boot.user.name}
+                      compose={commentsCompose}
+                      headerAction={!compactHead}
                     />
                   )}
                 </>
@@ -316,6 +352,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                     members={boot.members}
                     pages={activePages}
                     editable={editable}
+                    personalTarget={{ pageId: data.page.id }}
                     ai={uiAi}
                     favoriteRows={boot.favoriteRows}
                     mutate={mutate}
@@ -437,34 +474,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 ) : (
                 <DocumentEditor
                   key={`${data.page.id}-${data.generation}-${epoch}`}
-                  draft={
-                    openedLocally
-                      ? {
-                          // Made offline (#370): created by the offline
-                          // queue; until then the editor keeps the text
-                          // here as for a server away.
-                          ensure: async () => {
-                            if (isPendingPage(data.page.id)) {
-                              sendPendingNow();
-                              throw new TypeError("Offline page not created yet");
-                            }
-                            return true;
-                          },
-                        }
-                      : data.draft?.local
-                      ? {
-                          // The day opens in its place once created; until
-                          // then the editor waits as for a server away.
-                          ensure: async () => {
-                            if (await flushOfflineDay(data.page.id)) return false;
-                            throw new TypeError("Offline draft not created yet");
-                          },
-                          journal: true,
-                        }
-                      : data.draft
-                        ? { ensure: () => ensureDraftDay(data), journal: true }
-                        : undefined
-                  }
+                  draft={editorDraft}
                   generation={data.generation}
                   pageId={data.page.id}
                   userId={boot.user.id}
@@ -486,7 +496,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         ? t("Im Lesemodus lässt sich der Text nur ansehen.", "In reading mode the text can only be viewed.")
                         : undefined
                   }
-                  onSourceClose={() => setSourcePage(null)}
+                  onSourceClose={closeSource}
                   emptyStart={
                     // A plain page of its own: no day of a journal, no draft, no
                     // sub-pages the new database would leave behind.

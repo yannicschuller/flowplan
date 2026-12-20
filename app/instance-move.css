@@ -75,7 +75,7 @@
 .move-check {
   gap: 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .move-check .status-badge {
   flex: none;

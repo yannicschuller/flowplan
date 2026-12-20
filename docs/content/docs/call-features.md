@@ -15,6 +15,32 @@ Unter **Untertitel** → **Live-Untertitel für alle** schaltet jede Person im A
 - **Nur auf dem eigenen Server:** Die Spracherkennung läuft über den Whisper-Dienst deiner Instanz (`CALLS_WHISPER_URL`, oder die eigene `WHISPER_URL` ohne Schlüssel). Ist für Anrufe ein externer Dienst gewählt oder gar keiner eingerichtet, gibt es keine Untertitel – sie gehen nie an einen fremden Dienst.
 - **Nichts wird gespeichert:** Dein Browser schickt kurze Abschnitte deines Mikrofons an den Server, nur wenn du etwas sagst und dein Mikrofon an ist. Weder der Ton noch der Text wird gespeichert; mit dem Anruf sind die Untertitel weg.
 - **Nicht überall:** Untertitel gibt es nicht in verschlüsselten Bereichen, nicht, wo die KI im Arbeitsbereich aus ist, und nicht, wenn die Administration die Live-Transkription abgeschaltet hat. Sie zählen zu deinen Transkriptionsminuten (die eines Gastes zu denen der Person, die sie eingeschaltet hat).
+- **Wie schnell:** Dein Browser schneidet an Sprechpausen, nach etwa 1,5 Sekunden Sprache, spätestens nach etwa 3 Sekunden. Der Text erscheint meist ein bis drei Sekunden nach dem Gesagten. Kommt der Server nicht hinterher, lässt er alte Abschnitte aus, statt sie verspätet zu zeigen. {since=0.15.1}
+
+## Untertitel schnell halten {since=0.15.1}
+
+> [!ADMIN]
+> Untertitel haben eine eigene Warteschlange: Sie warten nie hinter Aufnahmen, Meeting-Transkripten oder Sprachnotizen. Pro Person zählt nur der neueste wartende Abschnitt; einer, der zu lange gewartet hat, wird verworfen und zählt nicht zu den Minuten.
+>
+> | Variable | Standard | Bedeutung |
+> | --- | --- | --- |
+> | `CALLS_CAPTION_MODEL` | `Systran/faster-whisper-base` | Modell nur für Untertitel. Fehlt es im Dienst, nimmt Flowplan das Modell der Transkripte. |
+> | `CALLS_CAPTION_CONCURRENCY` | `2` | Untertitel gleichzeitig beim Dienst, getrennt von `WHISPER_CONCURRENCY` (0 = ohne Grenze). |
+> | `CALLS_CAPTION_MAX_AGE_SECONDS` | `8` | Ältere Abschnitte werden verworfen. |
+>
+> Der Dienst `whisper` aus dem Compose-Profil `calls` (und `calls.whisper` im Helm-Chart) lädt beim Start das Modell der Transkripte und das der Untertitel herunter, rechnet mit `int8` und hält beide im Speicher (`WHISPER__COMPUTE_TYPE=int8`, `WHISPER__TTL=-1`). Mit `base` auf vier Kernen braucht ein Abschnitt meist unter einer Sekunde. Ein eigener speaches-Dienst lädt Modelle nicht selbst: einmal `curl -X POST http://whisper:8000/v1/models/Systran/faster-whisper-base` (ebenso für das Modell der Transkripte).
+
+### Schwache Hardware
+
+- **Kleiner VPS (2 Kerne):** `CALLS_CAPTION_MODEL=Systran/faster-whisper-tiny` – schneller, etwas ungenauer. Bei Aufnahmen auch `CALLS_WHISPER_MODEL=Systran/faster-whisper-base`.
+- **Raspberry Pi und Ähnliches:** statt speaches den `whisper-server` von [whisper.cpp](https://github.com/ggml-org/whisper.cpp) mit einem quantisierten Modell (etwa `ggml-base-q5_1.bin` oder `ggml-tiny-q5_1.bin`). Er braucht `--convert` (ffmpeg), weil Browser WebM, Ogg oder MP4 schicken:
+
+```sh
+whisper-server -m ggml-base-q5_1.bin --host 0.0.0.0 --port 8080 \
+  --inference-path /v1/audio/transcriptions --convert
+```
+
+Dann `CALLS_WHISPER_URL=http://<host>:8080`. whisper.cpp nimmt immer das geladene Modell, die Modell-Variablen ändern daran nichts.
 
 ## Umfragen {since=0.14.0}
 

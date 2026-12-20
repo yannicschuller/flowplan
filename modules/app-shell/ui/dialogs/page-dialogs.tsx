@@ -394,10 +394,9 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
       {/* "Hide keyboard" for text fields outside the editors, dialogs included. */}
       <HideKeyboardButton />
       <MobileTabBar
-        active={mobile ? null : screen === "home" ? "home" : screen === "inbox" ? "inbox" : null}
+        active={screen === "home" ? "home" : screen === "inbox" ? "inbox" : null}
         unread={unreadNotifications}
         newTasks={screen === "tasks" ? 0 : boot.newTasks || 0}
-        menuOpen={mobile}
         hidden={keyboardOpen || (focusMode && screen === "page")}
         onHome={() => go("home")}
         onSearch={(restoreFocus) => {

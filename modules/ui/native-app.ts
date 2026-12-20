@@ -49,6 +49,12 @@ type FlowplanApp = {
   // keeps a strip of the right edge from the system's back gesture, so the
   // swipe reaches the page. Its presence says the app does that.
   forwardState?: (canGoForward: boolean) => void;
+  // iPhone and iPad (#1315; flowplan-app with the edge hold): while true,
+  // the app's back swipe from the left edge leaves the finger to the page –
+  // a block handle held at the screen's edge drags its block. The page sends
+  // false when the finger lets go; the app also lets go by itself after a
+  // while. Apps without it keep their back swipe as before.
+  edgeHold?: (held: boolean) => void;
   // iPhone and iPad: the camera's document scanner. The app saves the scan
   // as a PDF with the text it recognised at the end of this page (or
   // record), through its own API (modules/mobile/mobile-capture.ts); the open editor
@@ -115,6 +121,13 @@ export type AppDeviceKey = { id: string; secret: string };
 export function nativeApp(): FlowplanApp | undefined {
   if (typeof window === "undefined") return undefined;
   return window.FlowplanApp;
+}
+
+// A held handle keeps the app's back swipe away (#1315, FlowplanApp.edgeHold).
+export function holdAppEdge(held: boolean) {
+  try {
+    nativeApp()?.edgeHold?.(held);
+  } catch {}
 }
 
 // A short tick through the app's haptics (#777: "moderate" – a sheet swiped

@@ -43,7 +43,7 @@
 .collection-nav-menu[data-state="open"] {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .collection-nav-menu {
     opacity: 1;
   }
@@ -88,7 +88,7 @@
 }
 .collection-table-wrap {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .collection-table-wrap:focus-visible {
   outline: 2px solid var(--blue);
@@ -194,12 +194,12 @@
 }
 .collection-quick .toolbar-chip {
   height: 30px;
-  font-size: var(--text-sm-plus);
+  font-size: var(--text-sm);
 }
 /* The picker of one quick condition, below the chips. */
 .collection-picker {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .collection-option {
   border: 1px solid var(--border);
@@ -236,7 +236,7 @@
   margin: 0;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .collection-group.depth-1 {
   background: var(--surface);

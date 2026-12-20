@@ -199,15 +199,20 @@ calls:
     existingClaim: ""
     # The folder as the egress pods see it (their file output's path).
     path: /out
-  # Local speech recognition for call transcripts: faster-whisper (speaches)
-  # run by this chart, model "small" by default. Nothing leaves the cluster.
+  # Local speech recognition for call transcripts and live captions:
+  # faster-whisper (speaches) run by this chart. Nothing leaves the cluster.
   whisper:
     enabled: false
     image:
       repository: ghcr.io/speaches-ai/speaches
       tag: 0.8.3-cpu
       pullPolicy: IfNotPresent
+    # The transcripts' model.
     model: Systran/faster-whisper-small
+    # The live captions' model: smaller, so captions keep up.
+    captionModel: Systran/faster-whisper-base
+    # int8 on a CPU (float16 on a GPU image).
+    computeType: int8
     # The models' cache (a few hundred MB per model).
     persistence:
       enabled: true

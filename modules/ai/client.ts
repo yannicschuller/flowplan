@@ -183,9 +183,11 @@ const actionPreview = z.object({
 });
 const actionResult = z.object({
   ...stepFields,
+  meetingId: optionalText,
   undo: z.discriminatedUnion("action", [
     z.object({ action: z.literal("page.delete"), pageId: text }),
     z.object({ action: z.literal("row.delete"), pageId: text, rowId: text }),
+    z.object({ action: z.literal("scheduling.cancel"), meetingId: text }),
   ]).optional(),
 });
 const flashcardSuggestions = z.object({
@@ -265,6 +267,53 @@ export async function proposeAiActions({ signal, ...body }: ProposeActionsOption
 // Runs the confirmed actions (checked again on the server).
 export async function runAiActions(workspaceId: string, actions: unknown[]) {
   return (await postJson(z.object({ results: z.array(actionResult) }), "/api/ai/actions/run", { workspaceId, actions })).results;
+}
+
+// ---- Results (POST /api/ai/results/{propose,run}, modules/ai/results.ts, #1317) ----
+
+export type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results";
+import type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results";
+import { RESULT_TYPES } from "./results-core";
+const resultType = z.enum(RESULT_TYPES);
+const resultTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("summary") }),
+  z.object({ kind: z.literal("page"), pageId: text }),
+  z.object({ kind: z.literal("database"), databaseId: text, fields: z.record(text, text) }),
+]).nullable();
+const namedMember = z.object({ id: text, name: text });
+const proposalAnswer = z.object({
+  source: z.object({ key: text, kind: z.enum(["meeting", "recording", "page"]), title: text, date: text, pageId: text, meetingId: optionalText, summarized: z.boolean(), pendingAssignees: z.boolean() }),
+  items: z.array(z.looseObject({ id: text, type: resultType, text })),
+  targets: z.object({ tasks: resultTarget, decisions: resultTarget }),
+  remembered: z.object({ tasks: z.boolean(), decisions: z.boolean() }),
+  catalog: z.object({
+    spaces: z.array(namedMember), members: z.array(namedMember),
+    currentPage: z.object({ id: text, title: text }).nullable(),
+    records: z.array(z.object({ databaseId: text, recordId: text, title: text, database: text })),
+    databases: z.array(z.object({ id: text, title: text, fields: z.array(z.object({ id: text, name: text, type: text, options: z.array(text).optional() })) })),
+  }),
+  spaceId: text.nullable(), types: z.array(resultType), prepared: z.number().optional(),
+});
+const resultsProposal = z.custom<ResultsProposal>((value) => proposalAnswer.safeParse(value).success);
+const resultRunItem: z.ZodType<ResultRunItem> = z.object({
+  id: text, type: resultType, ok: z.boolean(), error: optionalText, pageId: optionalText,
+  rowId: optionalText, title: optionalText, undo: actionResult.shape.undo,
+});
+const localDay = () => {
+  const local = new Date();
+  return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
+};
+// The suggestions of a source (or the ones prepared after processing): nothing is written yet.
+export async function proposeAiResults(workspaceId: string, source: ResultSourceInput, options: { fresh?: boolean; signal?: AbortSignal } = {}) {
+  return await postJson(resultsProposal, "/api/ai/results/propose", { workspaceId, source, today: localDay(), ...(!!options.fresh && { fresh: true }) }, options.signal);
+}
+// Writes the accepted (and edited) results, checked again on the server.
+export async function runAiResults(body: Record<string, unknown>) {
+  return await postJson(z.object({ results: z.array(resultRunItem), told: z.number() }), "/api/ai/results/run", {
+    ...body,
+    today: localDay(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  });
 }
 
 // Flashcards (modules/ai/flashcards.ts): suggestions to review, nothing added yet.

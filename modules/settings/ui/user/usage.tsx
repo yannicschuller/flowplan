@@ -149,7 +149,7 @@ function TranscriptionCard({ limits, quota }: { limits: MyLimits; quota: Transcr
         <strong className="setting-value [font-size:var(--text-md-plus)] [font-variant-numeric:tabular-nums]">{t(`${Math.round(quota.recordingMaxSeconds / 60)} Minuten`, `${Math.round(quota.recordingMaxSeconds / 60)} minutes`)}</strong>
       </SettingRow>
       <SettingRow anchor="live-transcription" label={t("Live-Transkription", "Live transcription")} description={sourceText(limits, "liveTranscription", t) ?? undefined}>
-        <strong className="setting-value [font-size:var(--text-md-plus)] [font-variant-numeric:tabular-nums]">{quota.live ? t("an", "on") : t("aus", "off")}</strong>
+        <strong className="setting-value [font-size:var(--text-md-plus)] [font-variant-numeric:tabular-nums]">{quota.live ? t("an", "on||switch") : t("aus", "off")}</strong>
       </SettingRow>
     </SettingGroup>
   );
@@ -175,7 +175,7 @@ function CallsCard({ limits }: { limits: MyLimits }) {
       }
     >
       <SettingRow anchor="media-server" label={t("Medienserver für Anrufe", "Media server for calls")} description={source}>
-        <strong className="setting-value [font-size:var(--text-md-plus)] [font-variant-numeric:tabular-nums]">{on ? t("an", "on") : t("aus", "off")}</strong>
+        <strong className="setting-value [font-size:var(--text-md-plus)] [font-variant-numeric:tabular-nums]">{on ? t("an", "on||switch") : t("aus", "off")}</strong>
       </SettingRow>
     </SettingGroup>
   );

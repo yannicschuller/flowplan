@@ -76,10 +76,11 @@ jobs:
 | Workflow | When | What |
 | --- | --- | --- |
 | `ci.yml` (CI) | pull requests, pushes to main | Typecheck, tests on SQLite and PostgreSQL, build, budgets; required check **`test`** |
-| `browser.yml` (Browser specs) | pull requests, pushes to main, nightly, by hand | Browser specs on 12 shards of one build; required check **`browser`** (skipped and passed for pull requests behind main or changing only unit tests, Markdown or `.claude/`); nightly flake report; the PR screenshots' rendering |
-| `visual.yml` (Visual regression) | pull requests, pushes to main, by hand | Screenshots against the baselines; required check **`visual`** (skipped like `browser`); "update" makes new baselines |
-| `regen.yml` (Generated files) | pull requests from this repository, pushes to main | `npm run regen`; commits stale generated files to the branch, or opens an auto-merge pull request from main |
-| `pr-screenshots.yml` | after Browser specs on a pull request | Posts the rendered scenes as one comment (images on the branch `pr-screenshots`) |
+| `browser.yml` (Browser specs) | pull requests, pushes to main, nightly, by hand | Browser specs on 12 shards of one build, on a pull request's merge ref (also when it is behind main); required check **`browser`** (skipped and passed for pull requests changing only unit tests, Markdown or `.claude/`; cancelled, not failed, when a newer push replaced the run); nightly flake report; the PR screenshots' rendering and the pending status `screenshots-posted` |
+| `browser-spec.yml` (Browser spec) | by hand | Chosen specs (paths or globs below `tests/browser`) on a ref, desktop, phone or both, with the same build; summary and Playwright report as artifact |
+| `visual.yml` (Visual regression) | pull requests, pushes to main, by hand | Screenshots against the baselines; required check **`visual`** (skipped and cancelled like `browser`); "update" makes new baselines |
+| `regen.yml` (Generated files) | pull requests from this repository; main every 30 minutes and by hand | `pnpm run regen`; commits stale generated files to the branch, or opens an auto-merge pull request from main (batched: one per half hour at most) |
+| `pr-screenshots.yml` | after Browser specs on a pull request | Posts the rendered scenes as one comment (images on the branch `pr-screenshots`) and sets the commit status **`screenshots-posted`** (success once posted or when no interface file changed) |
 | `beta.yml` (Beta image) | 08:00, 13:00, 21:00 Berlin time | Builds `:beta` with docker.yml when main changed since the last beta and its required checks are green |
 | `docker.yml` (Docker image) | releases, by hand | The image (`:beta` without a version) |
 | `release.yml` (Release) | by hand | Version, release notes from `release-notes/unreleased/`, tag, GitHub release, image |

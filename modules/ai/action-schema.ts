@@ -40,5 +40,24 @@ export const actionSchema = z.discriminatedUnion("tool", [
   z.object({ tool: z.literal("append_text"), pageId: ref, markdown: z.string().trim().min(1).max(ACTION_LIMITS.markdown) }),
   z.object({ tool: z.literal("create_record"), databaseId: ref, cells: cellsSchema }),
   z.object({ tool: z.literal("update_record"), databaseId: ref, recordId: ref, cells: cellsSchema }),
+  // Results (#1317, modules/ai/results.ts): a new database from a reviewed
+  // proposal (modules/ai/database.ts proposeDatabase) …
+  z.object({
+    tool: z.literal("create_database"),
+    spaceId: ref,
+    parentId: ref.nullish(),
+    title: z.string().trim().min(1).max(ACTION_LIMITS.title),
+    proposal: z.object({ fields: z.array(z.unknown()).min(1).max(40), rows: z.array(z.unknown()).max(10).default([]) }),
+  }),
+  // … and a follow-up meeting (modules/calls/meetings.ts createMeeting).
+  z.object({
+    tool: z.literal("schedule_meeting"),
+    title: z.string().trim().min(1).max(ACTION_LIMITS.title),
+    agenda: z.string().max(5000).default(""),
+    start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+    timeZone: z.string().min(1).max(100),
+    duration: z.number().int().min(5).max(24 * 60).default(30),
+    members: z.array(ref).max(100).default([]),
+  }),
 ]);
 export type AiAction = z.infer<typeof actionSchema>;

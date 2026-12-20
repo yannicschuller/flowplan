@@ -389,7 +389,7 @@ export function StudyAiCards({
                           <textarea className="w-full resize-y" rows={2} value={card.front} onChange={(e) => change(card.id, { front: e.target.value })} />
                         </label>
                         <label className="display-grid gap-1">
-                          {card.type === "cloze" ? t("Ergänzung (optional)", "Addition (optional)") : t("Rückseite", "Back")}
+                          {card.type === "cloze" ? t("Ergänzung (optional)", "Addition (optional)") : t("Rückseite", "Back||card")}
                           <textarea className="w-full resize-y" rows={2} value={card.back} onChange={(e) => change(card.id, { back: e.target.value })} />
                         </label>
                         {card.type === "choice" && (

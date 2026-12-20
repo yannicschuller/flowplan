@@ -136,3 +136,8 @@ export async function presenterData() {
   const deckId = deck && /^[0-9a-f-]{36}$/i.test(deck) ? deck : ""
   return { title: (await serverT())("Referentenansicht", "Presenter view"), props: { deckId } }
 }
+
+export async function uiKitData() {
+  if (!(await currentUser())) throw redirect({ href: "/", statusCode: 307 })
+  return null
+}

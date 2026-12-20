@@ -132,7 +132,7 @@ function StudyStats({ stats }: { stats: StudyStatsData }) {
           </strong>
           <span className={TILE_TEXT}>{stats.streak === 1 ? t("Lerntag in Folge", "study day in a row") : t("Lerntage in Folge", "study days in a row")}</span>
         </section>
-        <section className={TILE} aria-label={t("Behaltensrate", "Retention")}>
+        <section className={TILE} aria-label={t("Behaltensrate", "Retention||study")}>
           <h4 className={TILE_TITLE}>{t("Behaltensrate (30 Tage)", "Retention (30 days)")}</h4>
           {fewReviews ? (
             <>

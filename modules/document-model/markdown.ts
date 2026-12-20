@@ -772,6 +772,8 @@ export function htmlToMarkdown(
         // A click-to-load embed (#1095): the original at Google, not the player.
         const consent = node.attrs.kind === "embed" ? embedProvider(String(node.attrs.src || "")) : undefined;
         if (consent?.consent) return markdownLink(String(node.attrs.title || consent.name), embedOpenUrl(String(node.attrs.src)));
+        // A Nextcloud embed (#1274): its share link.
+        if (node.attrs.kind === "nextcloud") return markdownLink(String(node.attrs.title || "Nextcloud"), String(node.attrs.src || ""));
         const url = context.url(String(node.attrs.src || "")),
           title = String(
             node.attrs.title ||
@@ -924,7 +926,8 @@ export function htmlToMarkdown(
         const plugin = context.plugin?.(String(node.attrs.pluginId || ""));
         const label = `${ct("Erweiterung", "Extension")}: ${String(node.attrs.label || plugin?.name || node.attrs.blockType || "")}`.trim();
         const text = String(node.attrs.text || "").trim();
-        const head = plugin ? markdownLink(label, plugin.url) : `*${markdownText(label)}*`;
+        // Flowlets (#1318) have no address of their own: the label alone.
+        const head = plugin?.url ? markdownLink(label, plugin.url) : `*${markdownText(label)}*`;
         return text ? `${head}\n\n${markdownText(text)}` : head;
       }
       // Knowledge-base blocks (#807) not turned into lists before

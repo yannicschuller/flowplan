@@ -132,7 +132,7 @@ function ReportList() {
             const { value } = e.target;
             if (isOneOf(["open", "closed", "all"], value)) setFilter({ ...filter, status: value });
           }}>
-            <option value="open">{t("Offen", "Open")}</option>
+            <option value="open">{t("Offen", "Open||task status")}</option>
             <option value="closed">{t("Entschieden", "Decided")}</option>
             <option value="all">{t("Alle", "All")}</option>
           </select>
@@ -392,7 +392,7 @@ function ReportPage({ id }: { id: string }) {
               {t("Konto sperren", "Suspend account")}
             </button>
             <button type="button" className="button" disabled={busy} onClick={() => decide("dismissed")}>
-              {t("Abweisen", "Dismiss")}
+              {t("Abweisen", "Dismiss||reject")}
             </button>
           </div>
           <p className="muted small">

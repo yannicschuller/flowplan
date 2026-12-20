@@ -4,6 +4,7 @@ import * as push from "@/app/.well-known/flowplan-push/route"
 import * as llms from "@/app/llms.txt/route"
 import * as calls from "@/app/calls-media/[file]/route"
 import * as drawio from "@/app/drawio/[...path]/route"
+import * as flowlets from "@/app/ext/[...path]/route"
 import * as dwg from "@/app/libredwg/[...path]/route"
 import * as pdf from "@/app/pdfjs/[...path]/route"
 import * as typst from "@/app/typst/[file]/route"
@@ -33,6 +34,7 @@ const resources = apiRoutes([
   ["llms.txt", llms],
   ["calls-media/[file]", calls],
   ["drawio/[...path]", drawio],
+  ["ext/[...path]", flowlets],
   ["libredwg/[...path]", dwg],
   ["pdfjs/[...path]", pdf],
   ["typst/[file]", typst],

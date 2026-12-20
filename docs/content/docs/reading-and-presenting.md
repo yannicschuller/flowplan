@@ -29,7 +29,15 @@ Jede Überschrift lässt sich **einklappen**: Der kleine Pfeil links neben der �
 
 **Lesemodus** im Menü `⋯` der Seite unter **Darstellung & Layout** {since=0.15.1} (oder ++⌘ ⌥ E++, Schnellsuche → `> lesemodus`) öffnet ein Dokument **nur zum Lesen**: Nichts lässt sich versehentlich ändern, Griffe und Blockmenü verschwinden – praktisch auf dem Handy und beim Vorlesen oder Präsentieren. Der Stift in der Leiste wechselt zurück zum Bearbeiten. Aufgaben lassen sich im Lesemodus nicht abhaken – das Kästchen zeigt beim Darüberfahren „Im Lesemodus nicht änderbar“. {since=0.9.6} Das Gerät merkt sich den Modus pro Seite; die Rechte ändern sich dadurch nicht, und andere sehen weiter ihren eigenen Modus. Datenbank-Einträge haben dasselbe Buch-Symbol oben im Eintrag (siehe [Datenbanken](/databases)).
 
-Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist: In **verknüpften Datenbanken** lassen sich keine Zellen bearbeiten, keine Einträge anlegen, löschen oder verschieben und keine Ansichten ändern; ein von dort geöffneter Eintrag ist ebenfalls nur lesbar. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus ebenfalls gesperrt.
+Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In **verknüpften Datenbanken** bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.15.1} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt.
+
+### Eigene Filter {since=0.15.1}
+
+Im Lesemodus – und für alle, die eine Ansicht nicht ändern dürfen – stehen **Filter**, **Sortierung** und **Suchen** als schlichte Symbole rechts neben den Ansichten; **Gruppieren**, **Eigenschaften** und **Ansicht und Eigenschaften** fehlen. Die gespeicherten Filter der Ansicht bleiben die Grundlage. Darauf legst du eigene Filter: Ein Klick auf das Filter-Symbol zeigt sie als Chips unter den Ansichten; ein Klick auf einen Chip ändert ihn, ✕ entfernt ihn. **Filter hinzufügen** öffnet gleich die Liste der Eigenschaften, ganz unten **Erweiterter Filter** für Bedingungen mit UND/ODER-Gruppen – er erscheint als ein Chip. Das Filter-Symbol ist hervorgehoben, solange eigene Filter wirken.
+
+Eigene Filter gehören zu deinem Konto und gelten auf allen Geräten; die gespeicherte Ansicht bleibt unverändert, und niemand sonst sieht sie. Das Sortier-Symbol zeigt die Reihenfolge der Ansicht unter den Ansichten an.
+
+Im Bearbeitungsmodus trennen feine Linien **Sortieren** | **Filtern** | **Gruppieren**, **Eigenschaften** und **Ansicht und Eigenschaften**; **Suchen** steht in beiden Modi rechts in der Zeile der Ansichten.
 
 ### Standardmäßig zum Lesen öffnen {since=0.13.4}
 

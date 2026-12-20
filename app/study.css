@@ -55,7 +55,7 @@
 /* The editor's cloze mark (modules/document-model/cloze-mark.ts) outside a session: covered
    like a spoiler until clicked; while writing tinted, with its number. */
 [data-cloze] {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   padding: 0 2px;
@@ -95,14 +95,14 @@
   display: inline-block;
   min-width: 3ch;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--study-new) 14%, transparent);
   color: var(--study-new);
   font-weight: 600;
 }
 .cloze-answer {
   padding: 0 4px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--study-new) 18%, transparent);
   color: var(--text);
   font-weight: 600;

@@ -1,0 +1,135 @@
+{
+  "app/admin-users.css": {
+    "fontSize": 2,
+    "hex": 4
+  },
+  "app/ai-results.css": {
+    "fontSize": 1
+  },
+  "app/backup-restore.css": {
+    "hex": 4
+  },
+  "app/block-display.css": {
+    "radius": 1,
+    "fontSize": 1,
+    "hex": 1
+  },
+  "app/branding.css": {
+    "fontSize": 2
+  },
+  "app/collections.css": {
+    "fontSize": 1
+  },
+  "app/comment-content.css": {
+    "fontSize": 2,
+    "hex": 1
+  },
+  "app/comment-margin.css": {
+    "fontSize": 1,
+    "hex": 7
+  },
+  "app/consent-embed.css": {
+    "fontSize": 5,
+    "hex": 1
+  },
+  "app/database-phone.css": {
+    "fontSize": 1,
+    "hex": 1
+  },
+  "app/expand-viewer.css": {
+    "hex": 4
+  },
+  "app/flowlets.css": {
+    "fontSize": 4
+  },
+  "app/globals.css": {
+    "radius": 163,
+    "fontSize": 116,
+    "hex": 492
+  },
+  "app/group-access.css": {
+    "fontSize": 1
+  },
+  "app/instance-move.css": {
+    "hex": 4
+  },
+  "app/issue-links.css": {
+    "hex": 1
+  },
+  "app/mobile-ux.css": {
+    "radius": 4,
+    "fontSize": 2,
+    "hex": 1
+  },
+  "app/notebook-panels.css": {
+    "radius": 8,
+    "fontSize": 6,
+    "hex": 49
+  },
+  "app/notebook-tape.css": {
+    "radius": 2,
+    "hex": 2
+  },
+  "app/notebook-text-style.css": {
+    "hex": 7
+  },
+  "app/onboarding-migrate.css": {
+    "hex": 6
+  },
+  "app/option-colors.css": {
+    "fontSize": 1
+  },
+  "app/page-loading.css": {
+    "fontSize": 5
+  },
+  "app/print-options.css": {
+    "fontSize": 8,
+    "hex": 1
+  },
+  "app/settings-screen.css": {
+    "radius": 3,
+    "fontSize": 6
+  },
+  "app/settings-sharing.css": {
+    "fontSize": 6
+  },
+  "app/share-dialog.css": {
+    "hex": 1
+  },
+  "app/side-panel.css": {
+    "radius": 2,
+    "hex": 6
+  },
+  "app/study.css": {
+    "radius": 1
+  },
+  "app/tabs-block.css": {
+    "hex": 1
+  },
+  "app/timeline.css": {
+    "hex": 7
+  },
+  "app/ui-kit.css": {
+    "fontSize": 1
+  },
+  "app/whiteboard-board.css": {
+    "radius": 19,
+    "fontSize": 17,
+    "hex": 26
+  },
+  "app/whiteboard-diagrams.css": {
+    "radius": 1,
+    "hex": 1
+  },
+  "app/whiteboard-draw.css": {
+    "hex": 10
+  },
+  "app/whiteboard-title-card.css": {
+    "radius": 1,
+    "fontSize": 3
+  },
+  "app/workspace-look.css": {
+    "fontSize": 2,
+    "hex": 4
+  }
+}

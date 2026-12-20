@@ -37,8 +37,8 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
 - **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
 - Beim Scrollen nach unten bleibt die Kopfzeile mit den Spaltennamen oben stehen – auch in Dokumenten, geöffneten Einträgen und der geteilten Ansicht. Sie scrollt seitlich mit den Zeilen mit. {since=0.9.7}
-- **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, und jede Zeile wird so hoch wie ihre höchste Zelle – höchstens zehn Zeilen je Zelle, danach folgt „…“. Die Einstellung gehört zur Ansicht und gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3}
-- **Zeilen abwechselnd hinterlegen** {since=0.15.1} unter **Ansicht konfigurieren** hinterlegt jede zweite Zeile dezent (pro Ansicht, anfangs aus).
+- **Zellen umbrechen** unter **Ansicht konfigurieren** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, und jede Zeile wird so hoch wie ihre höchste Zelle – höchstens zehn Zeilen je Zelle, danach folgt „…“. Die Einstellung gehört zur Ansicht und gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3} Bilder einer Dateien-Eigenschaft stehen dann als Vorschauen nebeneinander; ein Klick öffnet sie zum Durchblättern. {since=0.15.1}
+- Pro Ansicht unter **Ansicht konfigurieren**: **Zeilen abwechselnd hinterlegen** {since=0.15.1} hinterlegt jede zweite Zeile dezent. **Tabellenstil** {since=0.15.1}: **Klassisch** (voreingestellt) mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen oder **Minimal** nur mit feinen Linien zwischen den Zeilen. **Alle Gruppen einklappen** und **ausklappen** sind Symbole am Ende der Reiterzeile (am Computer beim Darüberfahren).
 
 ## Board
 
@@ -174,7 +174,7 @@ In einem Dokument zeigt `/db` eine Ansicht einer vorhandenen Datenbank. Die Einb
 
 Im Blockmenü blendet **Kompakt** Kopf und Leiste für alle Lesenden aus, **Volle Breite** nutzt die ganze Fensterbreite – siehe [Blöcke](/blocks#verknuepfte-datenbanken-kompakt-und-volle-breite). {since=0.13.0}
 
-Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt keine zusätzlichen Rechte, **Entfernen** löscht nur den Block.
+Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt keine zusätzlichen Rechte, **Löschen** entfernt nur den Block.
 
 ### Nur die Einträge dieses Eintrags {since=0.12.3}
 

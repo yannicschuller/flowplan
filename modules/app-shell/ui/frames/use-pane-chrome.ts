@@ -25,7 +25,7 @@ export function usePaneChrome({ core, frames, places }: { core: PageDataState; f
   // Phones: the bottom bar steps aside while the keyboard is open.
   const keyboardOpen = useSoftKeyboard();
   // Phones: swipe from the left edge to pull the sidebar in, and back out.
-  useDrawerSwipe(mobile, setMobile);
+  useDrawerSwipe(setMobile);
   // In the app, with the left edge on "Zurück": the right edge goes forward (#647).
   useForwardSwipe(mobile);
   // Only the panes scroll, never the document (no rubber band under the bars).

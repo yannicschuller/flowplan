@@ -251,6 +251,9 @@ export type View = {
   // Table: every other row lightly shaded ("Zeilen abwechselnd hinterlegen");
   // unset is off.
   zebra?: boolean;
+  // Table: "Tabellenstil" (#1347); unset is "classic" (framed, shaded
+  // header and group rows), "minimal" only rows with a light divider.
+  tableStyle?: "classic" | "minimal";
   // Table: the frozen columns, kept at the left (#1172, modules/databases/frozen-columns.ts);
   // unset freezes the first visible column, [] none.
   frozenFields?: string[];
@@ -379,6 +382,8 @@ export type Bootstrap = {
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
   // "Google-Einbettungen immer laden" (#1095, modules/shared/google-embeds-pref.ts).
   googleEmbedsAuto?: boolean;
+  // "Nextcloud-Einbettungen immer laden" (#1274, modules/nextcloud/nextcloud-embeds-pref.ts).
+  nextcloudEmbedsAuto?: boolean;
   // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts).
   formattingToolbar?: import("./toolbar-pref").FormattingToolbarPref;
   // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts).
@@ -544,6 +549,8 @@ export type Bootstrap = {
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).
     googleEmbeds?: boolean;
+    // Nextcloud servers whose share links become embeds (#1274); [] = off.
+    nextcloudServers?: string[];
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (modules/marketplace/marketplace-config.ts); null: switched off.

@@ -1,0 +1,118 @@
+"use client";
+// Administration → Erweiterungen & Domains → Flowlets (#1318,
+// modules/flowlets/flowlets.ts): whether the instance allows them, which network
+// origins they may reach (FLOWLETS_NETWORK=off keeps them off the network
+// regardless) and a switch per Flowlet that blocks it everywhere.
+import { useCallback, useEffect, useId, useState } from "react";
+import { useT } from "@/modules/i18n/ui/i18n";
+import { api } from "@/modules/ui/ui/ui";
+import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
+import { StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { InstanceSwitch, useInstanceSettings } from "./parts";
+
+type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean };
+
+export function FlowletAdminSettings() {
+  const t = useT();
+  const id = useId();
+  const { settings, save } = useInstanceSettings();
+  const stored = (settings?.flowletNetworkOrigins ?? []).join("\n");
+  const [draft, setDraft] = useState(stored);
+  const [error, setError] = useState("");
+  const [rows, setRows] = useState<Row[]>([]);
+  useEffect(() => setDraft(stored), [stored]);
+  const load = useCallback(async () => {
+    try {
+      setRows((await api<{ flowlets: Row[] }>("/api/admin/flowlets")).flowlets);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+  return (
+    <SettingGroup
+      id="flowlets"
+      title="Flowlets"
+      description={t(
+        "Eigene Blöcke, deren Code Flowplan selbst ausliefert – abgeschottet, mit einer eigenen Sicherheitsrichtlinie und nur mit den Rechten der lesenden Person.",
+        "Own blocks whose code Flowplan serves itself – isolated, with a security policy of their own and only with the rights of the person reading.",
+      )}
+    >
+      <InstanceSwitch
+        field="flowlets"
+        label={t("Flowlets erlauben", "Allow Flowlets")}
+        description={
+          <>
+            {t("Ausgeschaltet laden keine Flowlets und niemand kann neue hochladen. Abgeschaltet mit", "When off, no Flowlet loads and nobody can upload new ones. Switched off with")} <code>FLOWLETS=off</code>.
+          </>
+        }
+      />
+      <SettingRow
+        wide
+        id={id}
+        label={t("Erlaubte Netzwerkziele", "Allowed network origins")}
+        description={
+          <>
+            {t(
+              "Ein Ursprung pro Zeile, etwa https://api.example.org. Ein Flowlet erreicht nur Ursprünge, die es anfragt, die beim Einfügen freigegeben wurden und die hier stehen. Leer: kein Netzwerk. Immer aus mit",
+              "One origin per line, e.g. https://api.example.org. A Flowlet reaches only origins it asks for, that were approved when inserted and that are listed here. Empty: no network. Always off with",
+            )}{" "}
+            <code>FLOWLETS_NETWORK=off</code>.
+          </>
+        }
+      >
+        <div className="admin-text-setting multiline">
+          <textarea id={id} rows={3} value={draft} placeholder="https://api.example.org" onChange={(e) => setDraft(e.target.value)} />
+          {draft !== stored && (
+            <span className="admin-text-actions">
+              <button type="button" className="button" onClick={() => setDraft(stored)}>
+                {t("Verwerfen", "Discard")}
+              </button>
+              <button
+                type="button"
+                className="button primary"
+                onClick={() => {
+                  setError("");
+                  void save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }).catch((e: Error) => setError(e.message));
+                }}
+              >
+                {t("Speichern", "Save")}
+              </button>
+            </span>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+        </div>
+      </SettingRow>
+      <SettingRow wide label={t("Flowlets dieser Instanz", "Flowlets of this instance")} description={t("Gesperrt lädt ein Flowlet in keinem Arbeitsbereich.", "Blocked, a Flowlet loads in no workspace.")}>
+        {rows.length ? (
+          <ul className="flowlet-versions">
+            {rows.map((row) => (
+              <li key={row.id} className="flowlet-version">
+                <strong>{row.name}</strong>
+                <span className="ws-note">
+                  {row.version} · {row.workspace}
+                </span>
+                {row.blocked && <StatusBadge tone="off">{t("Gesperrt", "Blocked")}</StatusBadge>}
+                <span className="flowlet-version-actions">
+                  <button
+                    type="button"
+                    className={row.blocked ? "button" : "button danger"}
+                    onClick={() => void api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(load, (e: Error) => setError(e.message))}
+                  >
+                    {row.blocked ? t("Freigeben", "Unblock") : t("Sperren", "Block")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ws-note">{t("Noch keine Flowlets.", "No Flowlets yet.")}</p>
+        )}
+      </SettingRow>
+    </SettingGroup>
+  );
+}

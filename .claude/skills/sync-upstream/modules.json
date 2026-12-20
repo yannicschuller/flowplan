@@ -1086,7 +1086,7 @@
   "lib/comment-content.ts": "document-model",
   "lib/comment-drafts.ts": "comments",
   "lib/comment-extras.ts": "document-model",
-  "lib/comment-keys.ts": "comments",
+  "lib/comment-keys.ts": "editor-kit",
   "lib/comment-lock-server.ts": "databases",
   "lib/comment-lock.ts": "databases",
   "lib/comment-margin-layout.ts": "comments",

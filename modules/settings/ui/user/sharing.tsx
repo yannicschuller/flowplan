@@ -239,7 +239,7 @@ function Toolbar(props: {
           </Select>
         </label>
         <label>
-          <span>{t("Recht", "Right")}</span>
+          <span>{t("Recht", "Right||permission")}</span>
           <Select aria-label={t("Nach Recht filtern", "Filter by right")} value={props.right} onChange={(e) => props.setRight(RIGHT_FILTERS.find((r) => r === e.target.value) ?? "all")}>
             <option value="all">{t("Alle Rechte", "All rights")}</option>
             <option value="viewer">{t("Ansehen", "View||role")}</option>

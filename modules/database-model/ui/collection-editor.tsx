@@ -833,8 +833,8 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
       )}
       {parts.mode === "between" && (
         <>
-          <DatePart type="date" className="collection-input" value={parts.from} aria-label={t("Von", "From")} onChange={(e) => set({ ...parts, from: e.target.value })} />
-          <DatePart type="date" className="collection-input" value={parts.to} aria-label={t("Bis", "To")} onChange={(e) => set({ ...parts, to: e.target.value })} />
+          <DatePart type="date" className="collection-input" value={parts.from} aria-label={t("Von", "From||range")} onChange={(e) => set({ ...parts, from: e.target.value })} />
+          <DatePart type="date" className="collection-input" value={parts.to} aria-label={t("Bis", "To||range")} onChange={(e) => set({ ...parts, to: e.target.value })} />
         </>
       )}
       {parts.mode === "custom" && (

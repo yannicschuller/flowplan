@@ -215,7 +215,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
     <section className={TOOLS} aria-label={t("Weitere Werkzeuge", "More tools")}>
       <fieldset className={TOOL} disabled={!features.recording || !view.moderator || !!call.recording} title={features.recording && !view.moderator ? onlyModerators : undefined}>
         <legend>
-          <Record size={14} aria-hidden /> {t("Aufzeichnen", "Record")}
+          <Record size={14} aria-hidden /> {t("Aufzeichnen", "Record||action")}
         </legend>
         {!features.recording ? (
           <p className={hint("subtle")}>{admin && !plan ? t("Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress – siehe die Seite „Medienserver“ der Dokumentation.", "Recordings need a media server with LiveKit Egress – see the “Media server” page of the documentation.") : serverHint}</p>

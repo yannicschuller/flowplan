@@ -10,7 +10,7 @@
   gap: 5px;
   max-width: 100%;
   padding: 1px 8px 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -32,7 +32,7 @@
   color: var(--muted);
 }
 .sla-chip.sla-compact {
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
 }
 .sla-ok .sla-icon {
   color: var(--ok);
@@ -100,7 +100,7 @@
   min-height: 40px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
   font-weight: 600;
@@ -138,7 +138,7 @@
   gap: 2px;
   padding-left: 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-variant-numeric: tabular-nums;
 }
 .sla-holiday-list .icon-button,
@@ -165,7 +165,7 @@
 }
 .sla-target-head {
   color: var(--muted);
-  font-size: var(--text-xs-plus);
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 /* Phones: the value on a line of its own, the two targets beside each other. */
