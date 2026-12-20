@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { openGalleryMail, routeGallerySharedMailbox } from "./mail-seed";
+import { galleryMailVault, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -6476,6 +6476,37 @@ const mailScenes: Scene[] = [
       await page.getByText("Add account").last().click();
       await waitDialog(page, "Add account");
       await dialog(page, "Add account").getByLabel("E-mail address").fill("ada@example.org");
+    },
+  },
+  // Passkeys made easy to find: the lock screen's hint while none unlocks
+  // the vault, and the offer after unlocking with the passphrase (on a
+  // device with a built-in authenticator, stubbed here).
+  {
+    id: "mail-unlock-passkey-hint",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: unlock, with the hint to set up a passkey",
+    covers: ["components/mail/passkey-offer.tsx", "lib/mail-app/passkey-offer.ts", "components/mail/vault-screens.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await stubPlatformAuthenticator(page);
+      await galleryMailVault(ctx);
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "Unlock mail" }).waitFor({ timeout: 20_000 });
+      await page.getByTestId("mail-passkey-hint").waitFor();
+    },
+  },
+  {
+    id: "mail-passkey-offer",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: after unlocking, the offer to unlock with Touch ID next time",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/passkey-offer.tsx", "lib/mail-app/passkey-offer.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await stubPlatformAuthenticator(page);
+      await openGalleryMail(page, ctx);
+      await page.getByTestId("mail-passkey-offer").waitFor();
     },
   },
   {

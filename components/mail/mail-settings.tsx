@@ -19,7 +19,9 @@ import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
 import { passkeysPossible } from "./runtime";
 import { devicePrefs, setDevicePrefs } from "./background";
 
-export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void }) {
+// `focus: "passkey"`: opened from the lock screen's hint, at the passkey
+// button (components/mail/passkey-offer.tsx).
+export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void; focus?: "passkey" }) {
   const t = useT();
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
@@ -53,7 +55,22 @@ export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; 
   };
   const minutesLabel = (m: number) => (m === 0 ? t("Nur beim Neuladen", "Only on reload") : m < 60 ? t(`Nach ${m} Minuten`, `After ${m} minutes`) : t(`Nach ${m / 60} Stunde(n)`, `After ${m / 60} hour(s)`));
   return (
-    <Modal open onClose={onClose} title={t("Mail-Einstellungen", "Mail settings")}>
+    <Modal
+      open
+      onClose={onClose}
+      title={t("Mail-Einstellungen", "Mail settings")}
+      onOpenAutoFocus={
+        focus === "passkey"
+          ? (event) => {
+              const button = document.querySelector<HTMLButtonElement>("[data-mail-passkey-add]");
+              if (!button) return;
+              event.preventDefault();
+              button.focus();
+              button.scrollIntoView?.({ block: "center" });
+            }
+          : undefined
+      }
+    >
       <div className="mail-form mail-settings">
         <h3>{t("Lesen und Senden", "Reading and sending")}</h3>
         <label className="checkbox-label mail-check">
@@ -116,7 +133,7 @@ export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; 
             {t("Jetzt sperren", "Lock now")}
           </Button>
           {passkeysPossible() && (
-            <Button icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => void run("passkey", () => runtime.addPasskey(`${ctx.userName} · Flowplan Mail`))}>
+            <Button data-mail-passkey-add="" icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => void run("passkey", () => runtime.addPasskey(`${ctx.userName} · Flowplan Mail`))}>
               {t("Passkey zum Entsperren hinzufügen", "Add a passkey to unlock")}
             </Button>
           )}
