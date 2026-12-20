@@ -10,10 +10,10 @@
 //   (components/pointer-drag.ts), for everything a finger can press.
 // - a tap on a row of a list with a roving tab stop (the page tree) moves
 //   the focus there without scrolling the list (#1100), see installTapFocus.
-// - a light haptic tick in the iPhone/Android app when a checkbox or a
-//   task is ticked (lib/native-app.ts).
+// - a light haptic tick (lib/haptics.ts) when a checkbox or a task is
+//   ticked and when a finger chooses a deleting action (#1354).
 import { useEffect } from "react";
-import { nativeHaptic } from "@/lib/native-app";
+import { haptic } from "@/lib/haptics";
 import {
   NO_PRESS,
   PRESSABLE,
@@ -181,10 +181,35 @@ export function installTickHaptics(): () => void {
     const box = e.target;
     if (!e.isTrusted || !(box instanceof HTMLInputElement) || box.type !== "checkbox" || !box.checked) return;
     if (box.getAttribute("role") === "switch" || box.closest(".switch")) return;
-    nativeHaptic("light");
+    haptic("light");
   };
   document.addEventListener("change", change, true);
   return () => document.removeEventListener("change", change, true);
+}
+
+// What deletes or removes is drawn as danger (menu items, rows of a sheet,
+// the confirming button): chosen with a finger, it ticks too. A mouse and
+// the keyboard stay quiet.
+export const DELETING = ".danger:is(button, [role^='menuitem'], a)";
+export function installDeleteHaptics(): () => void {
+  let byFinger = false;
+  const down = (e: PointerEvent) => {
+    byFinger = e.pointerType === "touch";
+  };
+  const click = (e: MouseEvent) => {
+    const finger = byFinger;
+    byFinger = false;
+    if (!finger || !e.isTrusted || !(e.target instanceof Element)) return;
+    const el = e.target.closest<HTMLElement>(DELETING);
+    if (!el || (el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") return;
+    haptic("light");
+  };
+  window.addEventListener("pointerdown", down, { capture: true, passive: true });
+  window.addEventListener("click", click, true);
+  return () => {
+    window.removeEventListener("pointerdown", down, true);
+    window.removeEventListener("click", click, true);
+  };
 }
 
 export function TouchFeedback() {
@@ -192,7 +217,9 @@ export function TouchFeedback() {
     const stopPress = installTouchPress();
     const stopTicks = installTickHaptics();
     const stopFocus = installTapFocus();
+    const stopDeletes = installDeleteHaptics();
     return () => {
+      stopDeletes();
       stopPress();
       stopFocus();
       stopTicks();

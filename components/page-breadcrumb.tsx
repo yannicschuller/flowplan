@@ -5,6 +5,7 @@
 // into "…" with a menu of the hidden segments; phones show "…" and the
 // current segment.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { useT } from "./i18n";
 import { PageIcon } from "./ui";
 import { safeCollisionPadding } from "./safe-area";
@@ -35,7 +36,7 @@ export function PageBreadcrumb({ segments, room }: { segments: PathSegment[]; ro
                   …
                 </Dropdown.Trigger>
                 <Dropdown.Portal>
-                  <Dropdown.Content className="dropdown breadcrumb-menu" align="start" collisionPadding={safeCollisionPadding()}>
+                  <MenuContent className="dropdown breadcrumb-menu" align="start" collisionPadding={safeCollisionPadding()}>
                     {item.more.map((s) => (
                       <Dropdown.Item key={s.key} className="dropdown-item" asChild>
                         <a href={s.hash}>
@@ -44,7 +45,7 @@ export function PageBreadcrumb({ segments, room }: { segments: PathSegment[]; ro
                         </a>
                       </Dropdown.Item>
                     ))}
-                  </Dropdown.Content>
+                  </MenuContent>
                 </Dropdown.Portal>
               </Dropdown.Root>
             ) : (

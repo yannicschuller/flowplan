@@ -8,6 +8,7 @@ import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { useClockVersion } from "@/lib/use-clock";
 import { Fragment, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   Alarm,
   ArrowRight,
@@ -43,6 +44,7 @@ import { categoryLabel, notificationActionLabel, notificationLine, notificationP
 import { notificationCategories, type NotificationCategory } from "@/lib/notification-kinds";
 import type { Locale } from "@/lib/i18n";
 import type { Bootstrap } from "@/lib/types";
+import { PullToRefresh } from "./pull-to-refresh-lazy";
 
 type Note = Bootstrap["notifications"][number];
 type Item = { n: Note; line: NotificationLine; unread: boolean; date: Date };
@@ -108,6 +110,8 @@ export type InboxProps = {
   onOpen: (n: Note) => void;
   // Added to a workspace (#320): open it, or leave it.
   onWorkspace: (n: Note, workspaceId: string, hash?: string) => void;
+  // Pull to refresh on phones (#1354): loads the notifications again.
+  onRefresh?: () => Promise<unknown>;
 };
 
 export function Inbox(props: InboxProps) {
@@ -323,7 +327,7 @@ export function Inbox(props: InboxProps) {
             <DotsThree weight="bold" aria-hidden />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <Dropdown.Content
+            <MenuContent
               className="dropdown inbox-menu"
               align="end"
               loop
@@ -347,7 +351,7 @@ export function Inbox(props: InboxProps) {
                   </a>
                 </Dropdown.Item>
               )}
-            </Dropdown.Content>
+            </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
       </li>
@@ -429,6 +433,7 @@ export function Inbox(props: InboxProps) {
 
   return (
     <div className="inbox">
+      {props.onRefresh && <PullToRefresh onRefresh={props.onRefresh} />}
       <header className="inbox-header">
         <div>
           <h1>{t("Posteingang", "Inbox")}</h1>

@@ -5,6 +5,7 @@
 // dialog with the directory's organizational units.
 import { formatDateTime } from "@/lib/clock";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import {
   AddressBook,
   ArrowsClockwise,
@@ -286,7 +287,7 @@ export function ContactsMenu({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown contacts-menu" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown contacts-menu" align="end" sideOffset={4}>
             {editable && status?.available && (
               <Dropdown.Item className="dropdown-item" disabled={!directory} onSelect={() => setDialog("ldap")}>
                 <TreeStructure />
@@ -327,7 +328,7 @@ export function ContactsMenu({
               <AddressBook />
               {t("Als Adressbuch abonnieren (CardDAV) …", "Subscribe as address book (CardDAV) …")}
             </Dropdown.Item>
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       <input

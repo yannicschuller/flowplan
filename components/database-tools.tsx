@@ -2,6 +2,7 @@
 import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent, MenuSubContent } from "./menu-sheet";
 import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, TrafficSignal } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
@@ -97,7 +98,7 @@ export function DatabaseTools({
           </button>
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
             {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
             {colorChoices.length > 0 && (
@@ -109,7 +110,7 @@ export function DatabaseTools({
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     <Dropdown.RadioGroup value={colorBy?.id ?? ""} onValueChange={(id) => colorMentions(id || null)}>
                       {[{ id: "", name: t("Ohne Farbe", "No colour") }, ...colorChoices].map((f) => (
                         <Dropdown.RadioItem key={f.id} value={f.id} className="dropdown-item">
@@ -120,7 +121,7 @@ export function DatabaseTools({
                         </Dropdown.RadioItem>
                       ))}
                     </Dropdown.RadioGroup>
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -156,7 +157,7 @@ export function DatabaseTools({
                   <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
                 </Dropdown.SubTrigger>
                 <Dropdown.Portal>
-                  <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                  <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
                     <Dropdown.RadioGroup
                       value={String(retention ?? "")}
                       onValueChange={(value) => void act({ action: "database.settings", settings: { requesterRetentionDays: value ? Number(value) : null } })}
@@ -170,7 +171,7 @@ export function DatabaseTools({
                         </Dropdown.RadioItem>
                       ))}
                     </Dropdown.RadioGroup>
-                  </Dropdown.SubContent>
+                  </MenuSubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
             )}
@@ -184,7 +185,7 @@ export function DatabaseTools({
             <IssueSyncMenuItem pageId={page.id} />
             {/* A setup step, rarely opened: here rather than as a button of its own (#605). */}
             {moduleShown("calendar") && calendarSyncAvailable(database.fields, editable) && item(<CalendarSyncIcon />, t("Kalender-Sync", "Calendar sync"), () => setCalendarSync(true))}
-          </Dropdown.Content>
+          </MenuContent>
         </Dropdown.Portal>
       </Dropdown.Root>
       <IssueSyncDialog page={page} database={database} editable={editable} />

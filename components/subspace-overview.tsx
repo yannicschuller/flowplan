@@ -11,6 +11,7 @@
 // property values come from GET /api/space-cards, for readable pages only.
 import { useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
 import { ArrowRight, Check, FolderSimplePlus, GearSix, ListBullets, Lock, PushPin, PushPinSlash, Plus, SlidersHorizontal, SquaresFour, BookOpenText, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { PageIcon, api } from "./ui";
@@ -476,7 +477,7 @@ function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: 
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content className="dropdown subspace-cards-menu" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={label}>
+        <MenuContent className="dropdown subspace-cards-menu" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={label}>
           <Dropdown.CheckboxItem className="dropdown-item" checked={fields.tags} onSelect={(e) => {
               e.preventDefault();
               onChange({ ...fields, tags: !fields.tags });
@@ -522,7 +523,7 @@ function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: 
               </Dropdown.CheckboxItem>
             );
           })}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );

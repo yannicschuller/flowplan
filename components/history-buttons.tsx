@@ -8,6 +8,9 @@
 // can, otherwise as a new step. Disabled where there is nothing to go to.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "./menu-sheet";
+import { useMedia } from "./use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
@@ -44,6 +47,7 @@ function HistoryButton({
   describe: (hash: string) => StepLook;
 }) {
   const t = useT();
+  const sheet = useMedia(SHEET_MEDIA);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const press = useRef<{ timer: number; opened: boolean } | null>(null);
@@ -124,7 +128,7 @@ function HistoryButton({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <Dropdown.Content
+        <MenuContent
           collisionPadding={safeCollisionPadding()}
           className="dropdown history-list"
           align="start"
@@ -135,7 +139,8 @@ function HistoryButton({
             if (button.current && !button.current.disabled) button.current.focus({ preventScroll: true });
           }}
         >
-          {places && (
+          {/* On phones the sheet's heading says it (components/menu-sheet.tsx). */}
+          {places && !sheet && (
             <Dropdown.Label className="menu-label history-list-label" aria-hidden="true">
               {t("Zuletzt besucht", "Recently visited")}
             </Dropdown.Label>
@@ -172,7 +177,7 @@ function HistoryButton({
                   </Dropdown.Item>
                 );
               })}
-        </Dropdown.Content>
+        </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );
