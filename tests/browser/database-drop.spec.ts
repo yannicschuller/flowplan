@@ -103,8 +103,8 @@ test.describe("desktop", () => {
     await expect(dialog.getByLabel("Dateien-Eigenschaft erstellen")).toBeChecked();
     await dialog.getByRole("button", { name: "Einträge erstellen" }).click();
     const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
-    await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("2 Einträge aus Dateien angelegt.")).toBeVisible();
+    await expect(panel.getByText("2 Einträge erstellt")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("2 Einträge aus Dateien erstellt.")).toBeVisible();
     await page.screenshot({ path: `test-results/database-drop-gallery.png` });
     await expect(page.locator(".database [data-row-id]", { hasText: "Hafen" }).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".database [data-row-id]", { hasText: "Leuchtturm" }).first()).toBeVisible();
@@ -139,7 +139,7 @@ test("the Import button picks files, one record each, on desktop and phones", as
   await page.screenshot({ path: `test-results/database-import-files-${info.project.name}.png` });
   await dialog.getByRole("button", { name: "Einträge erstellen" }).click();
   const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
-  await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("2 Einträge erstellt")).toBeVisible({ timeout: 20_000 });
   await expect
     .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => r.cells.title).sort())
     .toEqual([`Quittung ${stamp}`, `Vertrag ${stamp}`]);

@@ -133,7 +133,7 @@ function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: 
         </Select>
         <input className="control-md" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name", "Name")} aria-label={t("Name des Profils", "Profile name")} />
         <button className="button compact" disabled={!host || !name.trim()}>
-          <Plus aria-hidden /> {t("Anlegen", "Add")}
+          <Plus aria-hidden /> {t("Erstellen", "Add")}
         </button>
       </form>
     </SettingRow>

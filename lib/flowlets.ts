@@ -458,7 +458,7 @@ export type RecordsInput = { pluginId: unknown; pageId: unknown; source: unknown
 // One request of a frame (components/flowlet-block.ts): "query",
 // "update" or "create" – never anything else.
 export async function flowletRecords(user: Identity, input: RecordsInput) {
-  if (!["query", "update", "create"].includes(String(input?.op))) throw new HttpError(400, "Flowlets lesen, ändern und legen Datensätze an – löschen können sie nicht.");
+  if (!["query", "update", "create"].includes(String(input?.op))) throw new HttpError(400, "Flowlets lesen, ändern und erstellen Datensätze – löschen können sie nicht.");
   const b = z
     .object({
       pluginId: uuid,

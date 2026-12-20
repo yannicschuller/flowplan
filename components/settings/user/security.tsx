@@ -125,9 +125,9 @@ function checkText(c: SecurityCheck, t: T): { title: string; text: string; link?
       return c.state === "ok"
         ? { title: n === 1 ? t("1 Passkey eingerichtet", "1 passkey set up") : t(`${n} Passkeys eingerichtet`, `${n} passkeys set up`), text: t("Anmelden ohne Passwort – sicher gegen Phishing.", "Sign in without a password – safe against phishing.") }
         : {
-            title: t("Passkey anlegen", "Add a passkey"),
+            title: t("Passkey erstellen", "Add a passkey"),
             text: t("Fingerabdruck, Gesicht oder Geräte-PIN statt Passwort. Passkeys lassen sich nicht abfischen.", "Fingerprint, face or device PIN instead of a password. Passkeys cannot be phished."),
-            link: [account("passkeys"), t("Passkey anlegen", "Add passkey")],
+            link: [account("passkeys"), t("Passkey erstellen", "Add passkey")],
           };
     case "recovery":
       return c.state === "ok"
@@ -262,7 +262,7 @@ function Shared({ data }: { data: MySecurity }) {
     <SettingGroup
       id="shared"
       title={t("Was du geteilt hast", "What you shared")}
-      description={t("Links, öffentliche Seiten und Personen mit eigenem Zugriff auf Seiten, die du angelegt hast. Alles einzeln ansehen und schließen kannst du unter Freigaben.", "Links, public pages and people with their own access to pages you created. See and close each of them under Sharing.")}
+      description={t("Links, öffentliche Seiten und Personen mit eigenem Zugriff auf Seiten, die du erstellt hast. Alles einzeln ansehen und schließen kannst du unter Freigaben.", "Links, public pages and people with their own access to pages you created. See and close each of them under Sharing.")}
       actions={
         <a className="button" href={sharing}>
           {t("Alle Freigaben", "All shares")}

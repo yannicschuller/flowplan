@@ -54,7 +54,7 @@ test("published pages show metadata and can be copied into a workspace", async (
   await page.screenshot({
     path: `test-results/publication-copy-verification/${testInfo.project.name}-copy.png`,
   });
-  await page.getByRole("button", { name: "Kopie anlegen" }).click();
+  await page.getByRole("button", { name: "Kopie erstellen" }).click();
   await expect(page).toHaveURL(/#page=/);
   await expect(page.getByRole("textbox", { name: "Seitentitel" })).toHaveValue(
     `${title} (Kopie)`,

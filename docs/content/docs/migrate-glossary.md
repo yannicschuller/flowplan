@@ -177,7 +177,7 @@ So ziehst du um: [BookStack](/migrate-office#von-bookstack).
 | Callouts | Callout | gleich |  |
 | Attachments | Dateien | gleich | Dateien kommen als Anhang auf die Seite; Link-Anhänge bleiben Links. |
 | Image gallery / Diagrams.net | Bilder | ähnlich | Bilder und gezeichnete Diagramme kommen als Bilder auf ihre Seite; ein Diagramm zeichnest du in Flowplan auf einem Whiteboard. |
-| Revisions | Versionen | gleich | Frühere Fassungen aus BookStack werden nicht übernommen; Flowplan legt ab dem Import eigene Versionen an. |
+| Revisions | Versionen | gleich | Frühere Fassungen aus BookStack werden nicht übernommen; Flowplan erstellt ab dem Import eigene Versionen. |
 | Page templates | Vorlagen | ähnlich | Vorlagen aus BookStack kommen als normale Seiten; speichere eine Seite in Flowplan als Vorlage. |
 | Roles & permissions | Rechte (Teilen) | ähnlich | Rechte werden nicht übernommen; du teilst Bereiche und Seiten in Flowplan neu. |
 | Comments | Kommentare | gleich | Kommentare aus BookStack werden nicht übernommen. |

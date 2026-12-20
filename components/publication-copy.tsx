@@ -120,7 +120,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
             </Select>
           </label>
           <button className="button primary" disabled={busy || !space}>
-            {busy ? t("Wird kopiert …", "Copying …") : t("Kopie anlegen", "Create copy")}
+            {busy ? t("Wird kopiert …", "Copying …") : t("Kopie erstellen", "Create copy")}
           </button>
           <p className="muted">
             {t("Kopiert werden die veröffentlichten Seiten, sichtbare Eigenschaften und veröffentlichte Dateien. Kommentare, Versionen und Freigaben bleiben beim Original.", "The published pages, visible properties and published files are copied. Comments, versions and shares stay with the original.")}

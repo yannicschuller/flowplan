@@ -93,7 +93,7 @@ export default function TagsSection() {
         description={
           manage || manageSpaces.length
             ? t(
-                "Ein Tag gilt im ganzen Arbeitsbereich oder nur in einem Bereich; neue Tags unter dem Seitentitel gehören zum Bereich der Seite. Mitglieder mit Bearbeitungsrechten vergeben Tags und legen dabei neue an; umbenennen, einfärben, zusammenführen und löschen können Eigentümer – die eines Bereichs dessen eigene Tags.",
+                "Ein Tag gilt im ganzen Arbeitsbereich oder nur in einem Bereich; neue Tags unter dem Seitentitel gehören zum Bereich der Seite. Mitglieder mit Bearbeitungsrechten vergeben Tags und erstellen dabei neue; umbenennen, einfärben, zusammenführen und löschen können Eigentümer – die eines Bereichs dessen eigene Tags.",
                 "A tag applies in the whole workspace or only in one space; new tags under a page title belong to the page's space. Members with edit rights add tags and create new ones there; owners rename, colour, merge and delete them – a space's owners its own tags.",
               )
             : t(
@@ -241,7 +241,7 @@ export default function TagsSection() {
           <EmptyState icon={<TagIcon size={20} />} title={t("Noch keine Eigenschaften", "No properties yet")}>
             {manage
               ? t("Lege eine an, z. B. „Status“ als Auswahl oder „Kunde“ als Text.", "Add one, e.g. “Status” as a select or “Customer” as text.")
-              : t("Die Eigentümer des Arbeitsbereichs und der Bereiche legen sie an.", "The owners of the workspace and of the spaces create them.")}
+              : t("Die Eigentümer des Arbeitsbereichs und der Bereiche erstellen sie.", "The owners of the workspace and of the spaces create them.")}
           </EmptyState>
         )}
       </SettingGroup>

@@ -285,7 +285,7 @@ export async function createBrandingProfile(user: Identity, input: { host: unkno
   const name = z.string().trim().max(60).parse(input.name ?? "");
   if (!name) throw new HttpError(400, "Bitte einen Namen angeben.");
   await run("INSERT INTO brandings(id,kind,host,settings,updated_by,updated_at) VALUES(?,?,?,?,?,?)", id(), "host", host, JSON.stringify({ name }), user.id, Date.now());
-  await audit(user.id, "admin.branding", host, "Profil angelegt");
+  await audit(user.id, "admin.branding", host, "Profil erstellt");
   return await adminBrandingView(user);
 }
 export async function deleteBrandingProfile(user: Identity, input: { brandingId: unknown }) {

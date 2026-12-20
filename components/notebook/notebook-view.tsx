@@ -630,7 +630,7 @@ export default function NotebookView({
         }
         // The PDF's outline joins the notebook's contents (#813).
         const outline = (await pdfOutline(doc as unknown as PdfDocLike).catch(() => [])).filter((item) => item.page <= count);
-        setBusy(t("Blätter werden angelegt …", "Adding sheets …"));
+        setBusy(t("Blätter werden erstellt …", "Adding sheets …"));
         const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(outline.length ? { outline } : {}) });
         if (answer && doc.numPages > count)
           setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
