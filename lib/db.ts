@@ -2089,6 +2089,14 @@ function migrate(d: DatabaseSync) {
   // 'free' (transparent) or 'oof' (out of office). An older version ignores
   // the column (every event counts as busy, as before), so no new number.
   migrateCalendarSyncShow(d);
+  // Publishing a whole space and the side bar of published pages
+  // (docs/content/docs/publishing.md, lib/publication.ts):
+  // publications.space_id – the space a publication shows (its start page
+  // holds the publication and the token) – and publications.sidebar (0: no
+  // side bar). An older version reads a space's publication as its start
+  // page with the sub-pages joining by themselves (less is public, not
+  // more) and shows no side bar, so no new number.
+  migratePublicationSite(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2404,6 +2412,12 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_mappings(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,scope TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,scope,kind));
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
+}
+export function migratePublicationSite(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
+  if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
 }
 export function migrateCalendarSyncShow(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))
