@@ -160,7 +160,7 @@ export default function FormRichAnswerEditor({
         editor.chain().focus().insertContent({ type: "formImage", attrs: { ref, src, alt: file.name.slice(0, 200) } }).run();
       }
     } catch (e) {
-      setProblem((e as Error).message || t("Upload fehlgeschlagen.", "Upload failed."));
+      setProblem((e as Error).message || t("Upload fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
     } finally {
       setBusy(false);
     }

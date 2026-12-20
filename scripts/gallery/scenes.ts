@@ -1652,7 +1652,7 @@ const pages: Scene[] = [
       await page.locator("#report-title").waitFor();
     },
   },
-  { id: "tags", group: "Pages", title: "Tags", path: "#tags" },
+  { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings" },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).

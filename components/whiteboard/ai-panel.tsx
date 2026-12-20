@@ -135,7 +135,7 @@ export function useBoardAi(ctl: BoardAiControl) {
       return await work(abort.signal, report);
     } catch (e) {
       if (abort.signal.aborted || (e as Error).name === "AbortError") return null;
-      setError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      setError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen. Versuche es noch einmal.", "The AI request failed. Try again."));
       setRetry(() => again);
       return null;
     } finally {

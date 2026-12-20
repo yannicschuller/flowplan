@@ -885,7 +885,7 @@ export function ImageAnnotator({
       // Photos stay JPEG (small), everything else PNG (sharp edges).
       const type = /\.(jpe?g|webp|heic)(\?|$)/i.test(base) ? "image/jpeg" : "image/png";
       const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, type, 0.9));
-      if (!blob) throw new Error(t("Das Bild konnte nicht gespeichert werden.", "The image could not be saved."));
+      if (!blob) throw new Error(t("Das Bild konnte nicht gespeichert werden. Versuche es noch einmal.", "The image could not be saved. Try again."));
       await onSave({ blob, shapes: shapes.length ? JSON.stringify(shapes) : "", original: base });
       onClose();
     } catch (e) {

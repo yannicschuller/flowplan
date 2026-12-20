@@ -13,6 +13,7 @@ import { MenuContent } from "./menu-sheet";
 import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { PageIcon } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { CoverFrame } from "./cover-frame";
 import { SpaceIcon } from "./space-appearance";
 import { ReadOnlyDocument } from "./read-only-document";
@@ -112,14 +113,16 @@ export default function LibraryView({
   return (
     <div className="utility-content library-view">
       {missing ? (
-        <div className="empty-state">
-          <Books size={38} />
-          <h3>{chapterId && book ? t("Kapitel nicht gefunden", "Chapter not found") : t("Buch nicht gefunden", "Book not found")}</h3>
-          <p>{t("Es wurde verschoben, gelöscht oder ist nicht mehr mit dir geteilt.", "It was moved, deleted or is no longer shared with you.")}</p>
-          <a className="button" href={`#${book ? libraryHash(space.id, book.page.id) : libraryHash(space.id)}`}>
-            {book ? t("Zum Buch", "To the book") : t("Zur Bibliothek", "To the library")}
-          </a>
-        </div>
+        <EmptyState
+          icon={<Books />}
+          title={chapterId && book ? t("Kapitel nicht gefunden", "Chapter not found") : t("Buch nicht gefunden", "Book not found")}
+          text={t("Es wurde verschoben, gelöscht oder ist nicht mehr mit dir geteilt.", "It was moved, deleted or is no longer shared with you.")}
+          action={
+            <a className="button" href={`#${book ? libraryHash(space.id, book.page.id) : libraryHash(space.id)}`}>
+              {book ? t("Zum Buch", "To the book") : t("Zur Bibliothek", "To the library")}
+            </a>
+          }
+        />
       ) : (
         <>
           {book && chapter ? (
@@ -196,16 +199,14 @@ export default function LibraryView({
               ))}
             </ul>
           ) : (
-            <div className="empty-state">
-              <Books size={38} />
-              <h3>{t("Noch keine Bücher", "No books yet")}</h3>
-              <p>
-                {t(
-                  "Jede Seite oben im Bereich ist ein Buch, ihre Unterseiten sind die Kapitel.",
-                  "Every page at the top of the space is a book, its sub-pages are the chapters.",
-                )}
-              </p>
-            </div>
+            <EmptyState
+              icon={<Books />}
+              title={t("Noch keine Bücher", "No books yet")}
+              text={t(
+                "Jede Seite oben im Bereich ist ein Buch, ihre Unterseiten sind die Kapitel.",
+                "Every page at the top of the space is a book, its sub-pages are the chapters.",
+              )}
+            />
           )}
         </>
       )}
@@ -477,11 +478,12 @@ function Contents({ book, spaceId, canEdit, onAdd }: { book: LibraryBook<Page>; 
   const baseId = useId();
   if (!book.chapters.length)
     return (
-      <div className="empty-state library-empty">
-        <BookOpen size={34} />
-        <h3>{t("Noch keine Kapitel", "No chapters yet")}</h3>
-        <p>{t("Kapitel ordnen die Seiten des Buchs – lege das erste an.", "Chapters hold the book's pages – create the first one.")}</p>
-      </div>
+      <EmptyState
+        size="sm"
+        icon={<BookOpen />}
+        title={t("Noch keine Kapitel", "No chapters yet")}
+        text={t("Kapitel ordnen die Seiten des Buchs – lege das erste an.", "Chapters hold the book's pages – create the first one.")}
+      />
     );
   return (
     <nav aria-label={t("Inhaltsverzeichnis", "Table of contents")}>
@@ -554,11 +556,7 @@ function ChapterPages({ chapter }: { chapter: LibraryChapter<Page> }) {
   const t = useT();
   if (!chapter.pages.length)
     return (
-      <div className="empty-state library-empty">
-        <BookOpen size={34} />
-        <h3>{t("Noch keine Seiten", "No pages yet")}</h3>
-        <p>{t("Die Seiten des Kapitels erscheinen hier.", "The chapter's pages appear here.")}</p>
-      </div>
+      <EmptyState size="sm" icon={<BookOpen />} title={t("Noch keine Seiten", "No pages yet")} text={t("Die Seiten des Kapitels erscheinen hier.", "The chapter's pages appear here.")} />
     );
   return (
     <nav aria-label={t("Seiten des Kapitels", "Pages of the chapter")}>

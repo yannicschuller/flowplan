@@ -360,7 +360,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             }}
           />
         ) : !queue ? (
-          <p className="muted">{failed ? t("Der Eingang konnte nicht geladen werden.", "The inbox could not be loaded.") : t("Wird geladen …", "Loading …")}</p>
+          <p className="muted">{failed ? t("Der Eingang konnte nicht geladen werden. Lade die Seite neu.", "The inbox could not be loaded. Reload the page.") : t("Wird geladen …", "Loading …")}</p>
         ) : atEnd ? (
           <div className="inbox-sort-empty">
             <Check size={28} aria-hidden="true" />

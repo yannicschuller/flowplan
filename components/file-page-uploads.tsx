@@ -212,7 +212,7 @@ export function useFilePageUploads({
                   </span>
                   {item.state === "failed" && (
                     <span className="file-page-upload-error" role="alert">
-                      {item.error || t("Hochladen fehlgeschlagen.", "Upload failed.")}
+                      {item.error || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again.")}
                     </span>
                   )}
                   {going && (

@@ -68,7 +68,7 @@ export default function TicketClient({ token, initial }: { token: string; initia
                 body: JSON.stringify({ body }),
               });
               const data = await response.json().catch(() => ({}));
-              if (!response.ok) throw new Error(serverMessage(data.error) || t("Nachricht konnte nicht gesendet werden.", "The message could not be sent."));
+              if (!response.ok) throw new Error(serverMessage(data.error) || t("Nachricht konnte nicht gesendet werden. Versuche es noch einmal.", "The message could not be sent. Try again."));
               setTicket(data);
               setBody("");
             } catch (e) {

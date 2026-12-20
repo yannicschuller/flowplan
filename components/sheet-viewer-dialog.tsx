@@ -308,7 +308,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
                   ? t("Diese Datei ist nicht (mehr) verfügbar.", "This file is not available (any more).")
                   : state.status === "unreadable"
                     ? t("Die Tabelle konnte nicht gelesen werden. Du kannst sie herunterladen.", "The spreadsheet could not be read. You can download it.")
-                    : t("Die Vorschau konnte nicht geladen werden.", "The preview could not be loaded.")}
+                    : t("Die Vorschau konnte nicht geladen werden. Du kannst die Datei herunterladen.", "The preview could not be loaded. You can download the file.")}
             </p>
             {state.status !== "missing" && (
               <a className="button" href={src} download={name}>

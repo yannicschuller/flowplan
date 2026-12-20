@@ -150,7 +150,7 @@ test("an empty view shows one notice and a button for the first record (#717)", 
   await expect(page.getByRole("heading", { name: "Keine Einträge" })).toBeVisible({ timeout: 30_000 });
   // The timeline has no notice of its own beside it.
   await expect(page.locator(".timeline-notice")).toHaveCount(0);
-  await expect(page.locator(".empty-state")).toHaveCount(1);
+  await expect(page.locator(":is(.empty-state, .ui-empty-state):visible")).toHaveCount(1);
   await page.getByRole("button", { name: "Füge deinen ersten Eintrag hinzu" }).click();
   await expect.poll(async () => (await rows()).length, { timeout: 10_000 }).toBe(1);
   await expect(page.getByRole("heading", { name: "Keine Einträge" })).toHaveCount(0);

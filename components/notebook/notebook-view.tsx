@@ -590,7 +590,7 @@ export default function NotebookView({
       const answer = await run({ action: "notebook.attach", fileId: uploaded.id });
       if (answer) openPdfPanel(fileUrl(uploaded.id), file.name);
     } catch (e) {
-      onError((e as Error).message || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
+      onError((e as Error).message || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
     } finally {
       setBusy("");
     }
@@ -618,7 +618,7 @@ export default function NotebookView({
         form.append("file", file);
         const response = await postUpload(form, { headers: idempotencyHeaders() });
         const uploaded = await response.json();
-        if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
+        if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden. Versuche es noch einmal.", "The PDF could not be uploaded. Try again."));
         if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
         const doc = await loadPdf(uploaded.url);
         const count = Math.min(doc.numPages, room);
@@ -684,7 +684,7 @@ export default function NotebookView({
         );
         return true;
       } catch (e) {
-        onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+        onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
         return false;
       } finally {
         setBusy("");
