@@ -164,9 +164,9 @@ test("Content Security Policy: the OAuth endpoints only for providers with a cli
   const connect = (policy: string) => policy.split("; ").find((d) => d.startsWith("connect-src"))!;
   const base = { mailClient: true, mailClientGoogleId: "", mailClientMicrosoftId: "" };
   assert.deepEqual(mailClientConnectOrigins({ ...base, mailClient: false, mailClientGoogleId: "1-a.apps.googleusercontent.com" }), []);
-  assert.deepEqual(mailClientConnectOrigins(base), []);
-  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientGoogleId: "1-a.apps.googleusercontent.com" }), ["https://oauth2.googleapis.com"]);
-  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" }), ["https://login.microsoftonline.com"]);
+  assert.deepEqual(mailClientConnectOrigins(base), ["https://autoconfig.thunderbird.net"]);
+  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientGoogleId: "1-a.apps.googleusercontent.com" }), ["https://autoconfig.thunderbird.net", "https://oauth2.googleapis.com"]);
+  assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" }), ["https://autoconfig.thunderbird.net", "https://login.microsoftonline.com"]);
   assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientGoogleId: "1-a.apps.googleusercontent.com" }, { FLOWPLAN_MAIL_CLIENT: "off" }), []);
   assert.equal(connect(contentSecurityPolicy("n", false)), "connect-src 'self'");
   assert.equal(connect(contentSecurityPolicy("n", false, [], true, [], { google: true }, ["wss://flowplan.example.test", "https://oauth2.googleapis.com"])), "connect-src 'self' wss://flowplan.example.test https://oauth2.googleapis.com");

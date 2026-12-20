@@ -333,3 +333,15 @@ test("message sets, flags and fetch items are checked before they reach the serv
   await assert.rejects(imap.fetch("1", ["BODY[]\r\nX"]), /Bad fetch item/);
   imap.close();
 });
+
+test("STATUS: counts of a mailbox that is not selected (the folder list's unread numbers)", async () => {
+  let sent = "";
+  const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => {
+    sent = cmd.text;
+    return `* STATUS "Archiv/2026" (MESSAGES 12 UNSEEN 3 UIDNEXT 40 UIDVALIDITY 7)\r\n${cmd.tag} OK done\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  assert.deepEqual(await imap.status("Archiv/2026"), { messages: 12, unseen: 3, uidNext: 40, uidValidity: 7 });
+  assert.match(sent, /STATUS "Archiv\/2026" \(MESSAGES UNSEEN UIDNEXT UIDVALIDITY\)$/);
+  imap.close();
+});

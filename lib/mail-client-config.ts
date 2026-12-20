@@ -8,6 +8,7 @@
 import { HttpError } from "./auth";
 import { instanceSettings, type InstanceSettings } from "./instance-settings";
 import { rulesOf, type HostRule } from "./mail-relay-filter";
+import { ISPDB_ORIGIN } from "./mail/autoconfig";
 import type { Identity } from "./types";
 
 export const MAIL_RELAY_PATH = "/api/mail/relay";
@@ -85,13 +86,17 @@ export async function requireMailClientAi(user: Identity | null | undefined) {
 }
 
 // The extra connect-src origins of the pages' Content Security Policy
-// (proxy.ts): the token endpoints of the providers whose client id is set.
-// The relay itself is same-origin ('self'; see contentSecurityPolicy).
+// (proxy.ts): Thunderbird's ISPDB for looking up a provider's servers from
+// the browser ("Konto hinzufügen"; a domain's own autoconfig host cannot
+// be listed ahead, the client falls back to its built-in table and
+// guesses), and the token endpoints of the providers whose client id is
+// set. The relay itself is same-origin ('self'; see contentSecurityPolicy).
+
 export const OAUTH_CONNECT_ORIGINS = {
   google: ["https://oauth2.googleapis.com"],
   microsoft: ["https://login.microsoftonline.com"],
 } as const;
 export function mailClientConnectOrigins(settings: Pick<InstanceSettings, "mailClient" | "mailClientGoogleId" | "mailClientMicrosoftId">, env: Record<string, string | undefined> = process.env): string[] {
   if (!settings.mailClient || mailClientForcedOff(env)) return [];
-  return [...(settings.mailClientGoogleId ? OAUTH_CONNECT_ORIGINS.google : []), ...(settings.mailClientMicrosoftId ? OAUTH_CONNECT_ORIGINS.microsoft : [])];
+  return [ISPDB_ORIGIN, ...(settings.mailClientGoogleId ? OAUTH_CONNECT_ORIGINS.google : []), ...(settings.mailClientMicrosoftId ? OAUTH_CONNECT_ORIGINS.microsoft : [])];
 }

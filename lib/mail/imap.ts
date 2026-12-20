@@ -567,6 +567,29 @@ export class ImapClient {
     return status;
   }
 
+  /**
+   * STATUS of a mailbox that need not be selected: message count, unread
+   * count, UIDNEXT and UIDVALIDITY – the folder list's unread numbers.
+   * Not for the selected mailbox (RFC 3501 says the answer may be stale).
+   */
+  async status(path: string): Promise<{ messages: number | null; unseen: number | null; uidNext: number | null; uidValidity: number | null }> {
+    const { untagged } = await this.run("STATUS", ["STATUS ", this.mailboxArg(path), " (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)"]);
+    const out = { messages: null as number | null, unseen: null as number | null, uidNext: null as number | null, uidValidity: null as number | null };
+    for (const response of untagged) {
+      if (response.kind !== "data" || response.name !== "STATUS") continue;
+      const items = list(response.tokens[1]);
+      for (let i = 0; i + 1 < items.length; i += 2) {
+        const key = (str(items[i]) ?? "").toUpperCase();
+        const value = num(items[i + 1]);
+        if (key === "MESSAGES") out.messages = value;
+        else if (key === "UNSEEN") out.unseen = value;
+        else if (key === "UIDNEXT") out.uidNext = value;
+        else if (key === "UIDVALIDITY") out.uidValidity = value;
+      }
+    }
+    return out;
+  }
+
   examine(path: string): Promise<MailboxStatus> {
     return this.select(path, { readOnly: true });
   }
