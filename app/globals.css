@@ -1510,6 +1510,38 @@ a.icon-button {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+/* The page bar's tools in one size (#1354): every symbol button – the
+   sidebar and document list toggles, back and forward, reading mode,
+   comments, follow, "seen by", favourite, the call and "⋯" – as the ui-kit's
+   IconButton md (32 px, 18 px symbols), "Teilen"/"Mitglieder" as its
+   Button md. Phones and narrow panes keep their own sizes (below, and the
+   44 px targets of app/mobile-ux.css). */
+@media (min-width: 768px) {
+  .topbar .icon-button {
+    height: var(--control-md);
+    padding: 0;
+  }
+  /* :where keeps the weight of the narrow pane's 28 px (further down). */
+  .topbar .icon-button:where(:not(.readers-button)) {
+    width: var(--control-md);
+  }
+  .topbar .readers-button {
+    min-width: var(--control-md);
+    padding: 0 var(--space-2);
+  }
+  .topbar .icon-button > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .topbar .share-button {
+    height: var(--control-md);
+    padding: 0 var(--space-3);
+  }
+  :where(.topbar) .share-button > svg {
+    width: 16px;
+    height: 16px;
+  }
+}
 .subtle-dot {
   height: 5px;
   width: 5px;
@@ -1837,7 +1869,7 @@ a.icon-button {
 .page-top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 .save-status {
@@ -2024,14 +2056,15 @@ a.icon-button {
   opacity: 0;
 }
 .editor-toolbar button {
-  width: 28px;
-  height: 27px;
+  width: var(--control-sm);
+  height: var(--control-sm);
   color: var(--secondary);
   padding: 4px;
 }
+/* The compact toolbars' symbol size (#1354), as the ui-kit's IconButton sm. */
 .editor-toolbar button svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 .editor-toolbar .active {
   background: var(--blue-light);
@@ -2063,11 +2096,14 @@ a.icon-button {
   height: 10px;
   margin-top: -3px;
 }
+/* One divider in every toolbar (#1354): 16 px of the border colour with
+   a step of room on each side – the editor's, the database's
+   (.toolbar-divider) and the whiteboard's (.wb-sep). */
 .toolbar-separator {
-  height: 18px;
+  height: 16px;
   width: 1px;
   background: var(--border);
-  margin: 0 5px;
+  margin: 0 var(--space-1);
 }
 /* Text size (#857, lib/text-size-pref.ts): the sizes of the text of
    documents (body, headings, code, captions, also on phones and in
@@ -3326,7 +3362,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 .database-tabs > .icon-button {
   padding: 0;
-  width: 27px;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .view-default-mark {
   margin-left: -2px;
@@ -4476,7 +4513,7 @@ tr:hover .row-open,
    Phones keep 16px in fields (no zoom on iOS). */
 @media (min-width: 768px) {
   .calendar-options :is(select, .fp-select, input:not([type="checkbox"]), .button) {
-    min-height: 32px;
+    min-height: var(--control-md);
     padding-block: 5px;
     padding-inline: 10px;
     font-size: 13px;
@@ -16955,7 +16992,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -16966,7 +17003,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-style-bar button,
 .wb-shape-menu button {
   padding: 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-toolbar button.active,
@@ -16977,15 +17014,15 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-sep {
   width: 1px;
-  height: 20px;
+  height: 16px;
   background: var(--border);
-  margin: 0 4px;
+  margin: 0 var(--space-1);
   align-self: center;
 }
 .wb-toolbar .wb-sep {
-  width: 20px;
+  width: 16px;
   height: 1px;
-  margin: 4px auto;
+  margin: var(--space-1) auto;
 }
 .wb-shape-menu {
   position: absolute;
@@ -16996,7 +17033,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   grid-template-columns: repeat(2, auto);
   gap: 2px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -17011,7 +17048,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -17020,10 +17057,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-zoom-value {
   min-width: 52px;
-}
-.wb-zoom .wb-sep {
-  height: 18px;
-  margin: 0 3px;
 }
 .wb-zoom .wb-zoom-present {
   display: inline-flex;
@@ -18052,7 +18085,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   margin: 0;
   gap: 0;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -18069,7 +18102,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-corner button {
@@ -18101,7 +18134,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: flex;
   gap: 0;
   padding: 3px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -36732,7 +36765,7 @@ td.ai-filled {
   display: inline-flex;
 }
 .toolbar-chip {
-  height: 28px;
+  height: var(--control-sm);
   padding: 0 10px;
   gap: 6px;
   border: 1px solid var(--border);
@@ -36783,8 +36816,20 @@ td.ai-filled {
   background: var(--hover);
 }
 .toolbar-chip-icon {
-  width: 28px;
+  width: var(--control-sm);
   padding: 0;
+}
+/* Symbols as in the ui-kit (#1354): 14 px beside a chip's label, 16 px in
+   a symbol-only chip or tool. Phones keep the sizes of their markup. */
+@media (min-width: 768px) {
+  .toolbar-chip:not(.toolbar-chip-icon) > svg:not(.toolbar-chip-caret) {
+    width: 14px;
+    height: 14px;
+  }
+  :is(.toolbar-chip-icon, .quiet-tool) > svg {
+    width: 16px;
+    height: 16px;
+  }
 }
 /* "Alle Gruppen ein-/ausklappen" of a grouped table on the tab row
    (#1347): shown while the pointer is over the database or a button has
@@ -36836,8 +36881,8 @@ td.ai-filled {
   margin: 0 2px;
 }
 .quiet-tool {
-  width: 28px;
-  height: 28px;
+  width: var(--control-sm);
+  height: var(--control-sm);
   padding: 0;
   border-radius: var(--radius-sm);
   color: var(--secondary);
@@ -36857,7 +36902,7 @@ td.ai-filled {
   align-self: center;
   width: 1px;
   height: 16px;
-  margin: 0 3px;
+  margin: 0 var(--space-1);
   background: var(--border);
 }
 /* Phones: the chips wrap onto several lines, where a divider would dangle
