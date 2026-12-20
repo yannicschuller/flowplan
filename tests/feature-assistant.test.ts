@@ -204,7 +204,7 @@ test("feature-catalog.json is current (run `npm run feature-catalog` after a cha
     for (const code of CATALOG_LOCALES) {
       assert.ok(text[code], `${text.en} in ${code}`);
       // (Chinese and Russian never share a sentence with English.)
-      if ((code === "zh" || code === "ru") && /\s/.test(text.en)) assert.notEqual(text[code], text.en, `${text.en} translated to ${code}`);
+      if ((code === "zh" || code === "zh-Hant" || code === "ru") && /\s/.test(text.en)) assert.notEqual(text[code], text.en, `${text.en} translated to ${code}`);
     }
   for (const b of catalog.blocks) {
     assert.ok(isBlockId(b.id));

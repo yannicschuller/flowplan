@@ -224,6 +224,30 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// Birthdays with a formula "Next birthday" in the format "Date" (#1385),
+// and a calendar placed by it; the next birthdays fall in the gallery's
+// month (GALLERY_DAY), so nothing depends on today's date.
+async function formulaDateExample(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Birthdays" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "birthday", name: "Birthday", type: "date", noTime: true },
+      { id: "next", name: "Next birthday", type: "formula", formula: 'dateAdd(prop("Birthday"), 1, "year")', format: "date" },
+    ],
+    views: [
+      { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true },
+      { id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "next", calendar: { mode: "month", timeZone: "UTC" } },
+    ],
+  });
+  for (const [title, birthday] of [["Ana", "2025-10-08"], ["Ben", "2025-10-21"], ["Chloé", "2025-10-27"]])
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, birthday } });
+  return db;
+}
 // A flashcard deck of its own (Front/Back) with a study view.
 async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
@@ -3106,6 +3130,45 @@ const databaseScenes: Scene[] = [
     steps: async (page) => {
       await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
       await waitDialog(page, "Edit property");
+    },
+  },
+  // A formula with the format "Date" (#1385): the table shows its result
+  // like a date property, the property dialog offers "Date", and a
+  // calendar places its records by it (read-only).
+  {
+    id: "database-formula-date-table",
+    group: "Databases",
+    title: "Formula with the Date format – table",
+    covers: ["components/database-view.tsx", "lib/field-format.ts"],
+    steps: async (page, ctx) => {
+      const db = await formulaDateExample(ctx);
+      await ctx.open(`#page=${db}`);
+      if (ctx.phone) await button(page, "Show as a table").click();
+      await page.locator(".data-table .date-cell").first().waitFor();
+    },
+  },
+  {
+    id: "database-formula-date-format",
+    group: "Databases",
+    title: "Property settings (formula with the Date format)",
+    devices: ["desktop"],
+    covers: ["components/database-view.tsx", "lib/field-format.ts"],
+    steps: async (page, ctx) => {
+      const db = await formulaDateExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Next birthday" }).click();
+      await waitDialog(page, "Edit property");
+    },
+  },
+  {
+    id: "database-formula-date-calendar",
+    group: "Databases",
+    title: "Calendar placed by a formula",
+    covers: ["components/database-calendar.tsx", "lib/database-timeline.ts"],
+    steps: async (page, ctx) => {
+      const db = await formulaDateExample(ctx);
+      await ctx.open(`#page=${db}&view=calendar`);
+      await page.getByText("entries can't be moved here", { exact: false }).first().waitFor();
     },
   },
   {
