@@ -76,8 +76,8 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   expect(light.sidebarRegion).toBe("drag");
   expect(light.buttonRegion).toBe("no-drag");
   // The window buttons' room comes from env(titlebar-area-*), which only
-  // the app's window has (0 here).
-  expect(light.controls).toContain("titlebar-area-width");
+  // the app's window has: a browser substitutes the fallbacks (0 px room).
+  expect(light.controls.replace(/\s+/g, " ")).toBe("max(0px, calc(100vw - 0px - 100vw))");
   expect(light.padding).toBe(27);
   // The buttons' colours: the look's own background and text.
   expect(light.color.toLowerCase()).toBe("#fcfbf8");
