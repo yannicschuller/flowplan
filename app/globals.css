@@ -5954,7 +5954,7 @@ label.corner-tile {
   position: relative;
   display: flex;
   align-items: center;
-  margin: 0 8px 6px;
+  margin: var(--space-2) var(--space-2) 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
