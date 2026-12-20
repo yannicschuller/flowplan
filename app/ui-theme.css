@@ -1,0 +1,260 @@
+/* ===== Themes: the layout switches (docs/specs/themes.md, lib/ui-theme.ts).
+   A theme sets them as data attributes on <html> and the app's root
+   (data-ui-*); without an attribute Flowplan's own layout stays exactly as
+   it is. The theme's tokens (colours, sizes, corners) are CSS variables set
+   by components/ui-theme-style.tsx and need nothing here. Loaded after
+   app/sidebar.css. ===== */
+
+/* ---------- sidebarLayout "notion": the head as one row ----------
+   Collapse at the start, the inbox and a new page at the end; no logo, no
+   workspace card (it goes to the foot with sidebarFooter) and no "Neue
+   Seite" button (components/workspace-app.tsx renders the row). */
+[data-ui-sidebar="notion"] .sidebar-top {
+  height: 48px;
+  padding: 0 var(--space-2);
+  justify-content: flex-start;
+  gap: var(--space-1);
+}
+.sidebar-top-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.sidebar-top-tools > .icon-button {
+  position: relative;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  color: var(--secondary);
+}
+.sidebar-top-tools > .icon-button.active {
+  background: var(--hover);
+  color: var(--text);
+}
+/* Unread notifications: a small dot on the bell. */
+.sidebar-top-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+}
+[data-ui-sidebar="notion"] .sidebar-actions {
+  margin: 0 var(--space-2) var(--space-2);
+}
+/* A plain field, no frame of its own beyond the border. */
+[data-ui-sidebar="notion"] .sidebar-search {
+  background: var(--bg);
+  height: var(--control-md);
+}
+/* Home and Meetings as text tabs, then plain rows. */
+.main-nav-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 var(--space-2);
+}
+.main-nav-tabs > button {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
+  color: var(--secondary);
+  font-size: var(--sidebar-text-size);
+  border-radius: var(--radius-sm);
+}
+.main-nav-tabs > button.selected {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+}
+.main-nav-tabs > button svg {
+  width: 17px;
+  height: 17px;
+}
+[data-ui-sidebar="notion"] .main-nav {
+  padding: 0 var(--space-2) var(--space-2);
+}
+[data-ui-sidebar="notion"] .main-nav > button {
+  height: var(--sidebar-row);
+  padding: 0 var(--space-3);
+}
+
+/* ---------- sidebarFooter: workspace, settings, help, "Mehr" ---------- */
+.sidebar-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--control-touch);
+}
+.sidebar-footer-row > .workspace-switch {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+  align-items: center;
+}
+.sidebar-footer-row > .workspace-switch small {
+  display: none;
+}
+.sidebar-footer-row .workspace-letter {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-sm);
+}
+.sidebar-footer-row > .sidebar-tools {
+  flex: none;
+  padding: 0;
+}
+.sidebar-footer-row > .sidebar-tools > button {
+  flex: none;
+  width: var(--control-md);
+  height: var(--control-md);
+}
+/* "Mehr" as one icon beside them (every other tool is in its sheet). */
+.sidebar-footer-row > .sidebar-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  color: var(--secondary);
+}
+.sidebar-footer-row > .sidebar-more > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-ui-sidebar-footer] .sidebar-bottom {
+  border-top-color: transparent;
+}
+
+/* ---------- quietActiveRow: grey and bold, quiet titles ---------- */
+[data-ui-active-row="quiet"] .sidebar :is(.main-nav > button, .page-nav, .favorite-nav, .collection-nav).selected {
+  background: color-mix(in srgb, var(--text) 8%, var(--sidebar)) !important;
+}
+[data-ui-active-row="quiet"] .sidebar :is(.main-nav .selected, .page-nav.selected .page-nav-title, .favorite-nav.selected) {
+  font-weight: 600;
+}
+@media (hover: hover) {
+  [data-ui-active-row="quiet"] .sidebar :is(.page-nav, .main-nav > button, .favorite-nav):hover {
+    background: color-mix(in srgb, var(--text) 5%, var(--sidebar));
+  }
+}
+[data-ui-active-row="quiet"] .sidebar .ui-section-header-heading,
+[data-ui-active-row="quiet"] .sidebar .ui-section-header-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-ui-active-row="quiet"] .sidebar .nav-section-title > .space-toggle {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---------- propertyRow "hover": "+ Tag / + Eigenschaft" on demand ----------
+   A page without properties shows its line on hovering the page's head or
+   the line, or while one of its buttons has the focus; always on touch
+   screens (no hover there). It keeps its place, so nothing moves. */
+@media (hover: hover) and (pointer: fine) {
+  [data-ui-property-row="hover"] .page-properties.empty {
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  [data-ui-property-row="hover"] .page-properties.empty:is(:hover, :focus-within),
+  [data-ui-property-row="hover"] .document-header:hover ~ .page-properties.empty,
+  [data-ui-property-row="hover"] :has(> .document-header:hover) .page-properties.empty {
+    opacity: 1;
+  }
+}
+
+/* ---------- viewTools "icons" ---------- */
+/* The chips' row opened from the funnel: no second right-hand group. */
+[data-ui-view-tools="icons"] .database-tab-tools > .toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.view-tools-toggle.active {
+  color: var(--text);
+  background: var(--hover);
+}
+
+/* ---------- topbar "quiet" ---------- */
+[data-ui-topbar="quiet"] .topbar {
+  border-bottom-color: transparent;
+}
+[data-ui-topbar="quiet"] .breadcrumb-workspace,
+[data-ui-topbar="quiet"] .breadcrumb-workspace + .breadcrumb-divider {
+  display: none;
+}
+.topbar-edited {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  margin-inline-end: var(--space-2);
+}
+@media (max-width: 767.98px) {
+  .topbar-edited {
+    display: none;
+  }
+}
+/* "Teilen" as text, no frame. */
+[data-ui-topbar="quiet"] .share-button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--text-base);
+}
+@media (hover: hover) {
+  [data-ui-topbar="quiet"] .share-button:hover {
+    background: var(--hover);
+  }
+}
+
+/* ---------- emptyPageStarters ---------- */
+/* Only while the editor is empty (Tiptap's placeholder marks it). */
+.page-starters {
+  display: none;
+  margin: var(--space-8) 0 var(--space-4);
+}
+article:has(.document-editor .is-editor-empty) .page-starters {
+  display: block;
+}
+.page-starters-title {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.page-starters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.page-starter {
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.page-starter-more {
+  width: var(--control-md);
+  padding: 0;
+}
+@media (hover: hover) {
+  .page-starter:hover {
+    background: var(--hover);
+  }
+}

@@ -151,8 +151,10 @@ function fitLightness(start: Oklch, step: number, ok: (hex: string) => boolean) 
 // version of it (at least the lightness of Flowplan's own dark accent),
 // lighter still if needed. Text on the accent is white in light mode and
 // the darkest background in dark mode (as in app/globals.css).
-export function derivePalette(accent: string, mode: Mode, background: BackgroundId | string = "standard"): AccentPalette {
-  const surfaces = backgroundPreset(background)[mode];
+// A theme (lib/ui-theme.ts) passes its own surfaces and, with `keep`, its
+// own dark accent: kept as given while readable, else made lighter.
+export function derivePalette(accent: string, mode: Mode, background: BackgroundId | string | Surfaces = "standard", options: { keep?: boolean } = {}): AccentPalette {
+  const surfaces = typeof background === "object" ? background : backgroundPreset(background)[mode];
   const base = hexToOklch(accent);
   const chroma = base.c;
   const blueLight = oklchToHex(mode === "light" ? { l: 0.945, c: Math.min(chroma, 0.12) * 0.25, h: base.h } : { l: 0.3, c: Math.min(chroma, 0.2) * 0.4, h: base.h });
@@ -167,8 +169,10 @@ export function derivePalette(accent: string, mode: Mode, background: Background
       const fitted = fitLightness(base, -0.005, ok);
       [blue, l, adjusted] = [fitted.hex, fitted.l, true];
     }
+  } else if (options.keep && ok(toHex(parseHex(accent)))) {
+    [blue, l, adjusted] = [toHex(parseHex(accent)), base.l, false];
   } else {
-    const start = { ...base, l: Math.max(base.l, 0.72) };
+    const start = { ...base, l: Math.max(base.l, options.keep ? base.l : 0.72) };
     const fitted = fitLightness(start, 0.005, ok);
     [blue, l, adjusted] = [fitted.hex, fitted.l, fitted.l - start.l > 0.004];
   }
