@@ -58,6 +58,7 @@ import type { MaintenanceNotice } from "@/lib/admin-ops";
 import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
+import { InstallHint } from "./install-hint";
 import { OpenInApp } from "./open-in-app";
 import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
 import { PageEdgeDrop } from "./split-edge";
@@ -257,7 +258,7 @@ import {
   ClockCounterClockwise,
   Graph,
   Sparkle,
-  Gift,
+  Megaphone,
   MarkdownLogo,
   Question,
   Info as InfoIcon,
@@ -424,6 +425,8 @@ import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/lib/featu
 import { placeShownIn, type WorkspacePlace } from "@/lib/workspace-navigation";
 import { setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
 import { motionAttribute, motionPrefOf } from "@/lib/motion-pref";
+import { setCornersLocal, useCorners } from "@/lib/corners-pref-client";
+import { cornersAttribute, cornersOf } from "@/lib/corners-pref";
 import { setFullWidthPagesLocal, useFullWidthPages } from "@/lib/page-width-pref-client";
 import { setCommentMarginLocal } from "@/lib/comment-margin-pref-client";
 import { addCommentInHeader, commentsAboveText } from "@/lib/page-layout-prefs";
@@ -1075,6 +1078,11 @@ export default function WorkspaceApp({
   useEffect(() => setMotionPrefLocal(boot.motion), [boot.motion]);
   useEffect(() => () => void delete document.documentElement.dataset.motion, []);
   const motion = useMotionPref(motionPrefOf(boot.motion));
+  // "Ecken" (#1374, lib/corners-pref.ts): data-corners on <html> and the
+  // app's root, as "Animationen" above. Gone when the app is left.
+  useEffect(() => setCornersLocal(boot.corners), [boot.corners]);
+  useEffect(() => () => void delete document.documentElement.dataset.corners, []);
+  const corners = useCorners(cornersOf(boot.corners));
   // "Textgröße" (#857, lib/text-size-pref.ts): the factor of this person's
   // text size as a style element (components/text-size-style.tsx); from the
   // bootstrap until the browser's copy is set, so the first paint has it.
@@ -5955,7 +5963,7 @@ export default function WorkspaceApp({
       // the instance's own form; none when the instance switched it off.
       ...feedback().map((entry) => ({ label: entry.label, keywords: entry.keywords, icon: entry.icon, run: () => openFeedbackEntry(entry) })),
       { label: t("Über Flowplan", "About Flowplan"), keywords: t("über info version lizenz quellcode hilfe", "über info about version licence license source code help"), icon: InfoIcon, run: () => void (toPlace("settings/about") || (location.hash = "settings/about")) },
-      { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Gift, run: openWhatsNew },
+      { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Megaphone, run: openWhatsNew },
       // The instance's part of the settings (#532; formerly "Administration").
       ...(boot.user.isAdmin
         ? [{ label: t("Einstellungen: Instanz", "Settings: instance"), keywords: t("admin administration instanz betrieb", "admin administration instanz betrieb instance operations"), icon: ShieldCheck, run: () => void (toPlace(settingsHash({ area: "admin" }).slice(1)) || (location.hash = settingsHash({ area: "admin" }))) }]
@@ -6164,15 +6172,23 @@ export default function WorkspaceApp({
   };
   // The account's entries: in the workspace menu (#565) on every screen –
   // the phone's "Mehr" sheet holds the tools alone (#613); signing out
-  // comes last, set apart.
+  // comes last, set apart, in the danger colour (#1374). Rows of two
+  // (#1374): the legal pages (both open outside the app) and "Über
+  // Flowplan" with "Was ist neu" as an icon.
   const legal = boot.instance?.legal;
-  type AccountItem = { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void };
-  const accountItems: AccountItem[] = [
-    { id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme },
-    { id: "about", label: t("Über Flowplan", "About Flowplan"), icon: InfoIcon, href: "#settings/about" },
-    { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Gift, onSelect: openWhatsNew },
+  type AccountItem = { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void; iconOnly?: boolean };
+  const legalItems: AccountItem[] = [
     ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
-    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutz", "Privacy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
+    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
+  ];
+  const accountRows: AccountItem[][] = [
+    ...(boot.workspace.guest ? [] : [[{ id: "workspace-settings", label: t("Arbeitsbereich-Einstellungen", "Workspace settings"), icon: SlidersHorizontal, href: settingsHash({ area: "settings", section: "workspace" }) }]]),
+    ...(legalItems.length ? [legalItems] : []),
+    [
+      { id: "about", label: t("Über Flowplan", "About Flowplan"), icon: InfoIcon, href: "#settings/about" },
+      { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: true },
+    ],
+    [{ id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme }],
   ];
   // Opens what a notification leads to (the inbox).
   const openNotification = (n: Bootstrap["notifications"][number]) => {
@@ -6570,6 +6586,7 @@ export default function WorkspaceApp({
     <div
       ref={shellRef}
       data-motion={motionAttribute(motion)}
+      data-corners={cornersAttribute(corners)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
       style={
         sidebarWidth || askWidth || overlayWidth || dock || docListWidth
@@ -6710,17 +6727,13 @@ export default function WorkspaceApp({
                 onSwitch={(id) => void switchWorkspace(id, { fromSidebar: true })}
                 onReorder={reorderWorkspaces}
               />
+              {/* Right below the workspaces, without a line: a button in
+                  the accent, plainly not one more workspace (#1374). */}
               {boot.instance?.allowWorkspaceCreation !== false && (
-                <>
-                  <Dropdown.Separator className="dropdown-separator" />
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => setNewWorkspace(true)}
-                  >
-                    <Plus />
-                    {t("Arbeitsbereich erstellen", "Create workspace")}
-                  </Dropdown.Item>
-                </>
+                <Dropdown.Item className="dropdown-item workspace-menu-create" onSelect={() => setNewWorkspace(true)}>
+                  <Plus />
+                  {t("Arbeitsbereich erstellen", "Create workspace")}
+                </Dropdown.Item>
               )}
               {profileSwitcher && (
                 <>
@@ -6741,21 +6754,44 @@ export default function WorkspaceApp({
                     {t("Einstellungen", "Settings")}
                   </Dropdown.Item>
                 )}
-                {accountItems.map(({ id, label, icon: ItemIcon, href, external, onSelect }) =>
-                  href ? (
-                    <Dropdown.Item key={id} className="dropdown-item" asChild>
-                      <a href={href} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
-                        <ItemIcon />
-                        {label}
-                      </a>
-                    </Dropdown.Item>
+                {accountRows.map((row) => {
+                  const items = row.map(({ id, label, icon: ItemIcon, href, external, onSelect, iconOnly }) => {
+                    const className = `dropdown-item${iconOnly ? " workspace-menu-icon-only" : ""}`;
+                    // An icon alone keeps its name for screen readers (and
+                    // typeahead) and as a tooltip.
+                    const named = iconOnly ? { title: label } : {};
+                    const content = iconOnly ? (
+                      <>
+                        <ItemIcon aria-hidden />
+                        <span className="sr-only">{label}</span>
+                      </>
+                    ) : (
+                      <>
+                        <ItemIcon aria-hidden />
+                        <span>{label}</span>
+                        {external && <ArrowSquareOut className="workspace-menu-external" aria-label={t("öffnet außerhalb der App", "opens outside the app")} />}
+                      </>
+                    );
+                    return href ? (
+                      <Dropdown.Item key={id} className={className} asChild {...named}>
+                        <a href={href} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
+                          {content}
+                        </a>
+                      </Dropdown.Item>
+                    ) : (
+                      <Dropdown.Item key={id} className={className} onSelect={onSelect} {...named}>
+                        {content}
+                      </Dropdown.Item>
+                    );
+                  });
+                  return row.length > 1 ? (
+                    <div key={row[0].id} role="none" className="workspace-menu-split">
+                      {items}
+                    </div>
                   ) : (
-                    <Dropdown.Item key={id} className="dropdown-item" onSelect={onSelect}>
-                      <ItemIcon />
-                      {label}
-                    </Dropdown.Item>
-                  ),
-                )}
+                    items
+                  );
+                })}
               </Dropdown.Group>
               <Dropdown.Separator className="dropdown-separator" />
               <Dropdown.Item className="dropdown-item workspace-menu-sign-out" onSelect={() => void signOut()}>
@@ -7305,6 +7341,13 @@ export default function WorkspaceApp({
             "Erste Schritte" (#629, above); elsewhere they stay below it. */}
         {!touchPhone && (
           <div className="sidebar-bottom">
+            {/* "App installieren" in the browser (#1374, lib/install-hint.ts). */}
+            <InstallHint
+              count={boot.installHint}
+              guest={!!boot.workspace.guest}
+              demo={!!boot.user.demo}
+              onStep={(installHint) => void mutate({ action: "profile.installHint", installHint }).catch(() => {})}
+            />
             {gettingStarted}
             {/* Less used places as one row of symbols (in a narrow window
                 behind "Mehr"): the page tree above keeps the height. Who is

@@ -1,11 +1,12 @@
 "use client";
-// Settings → Konto & Sicherheit, as cards: Profil, Anmeldung & Sicherheit
-// (password, two-factor, passkeys, signed-in devices), Ende-zu-Ende-
-// Verschlüsselung, Notfallzugriff (trusted contacts, #281), Nachricht bei
-// Inaktivität (#282), a line pointing to Speicher & KI (one's limits) and –
-// at the end – the danger zone (reset encryption keys, delete the account).
+// Settings → Konto & Sicherheit, as cards: Profil, Anmeldung (password,
+// passkeys), Ende-zu-Ende-Verschlüsselung, Notfallzugriff (trusted
+// contacts, #281), Nachricht bei Inaktivität (#282), a line pointing to
+// Speicher & KI (one's limits), Konto (two-factor, signed-in devices and
+// signing out, #1374) and – at the end, apart – the danger zone (reset
+// encryption keys, delete the account).
 import { useRef, useState } from "react";
-import { Trash, UploadSimple } from "@phosphor-icons/react";
+import { SignOut, Trash, UploadSimple } from "@phosphor-icons/react";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../../i18n";
@@ -15,6 +16,7 @@ import { EmailChangeRow, PasskeysRow, PasswordRow, ProfileNameRow } from "../../
 import { TwoFactorSettings } from "../../two-factor";
 import { DeleteOwnAccount } from "../../delete-own-account";
 import { MySessions } from "../../my-sessions";
+import { signOutHere } from "../../sign-out";
 import { E2eeKeySettings, E2eeResetRow } from "../../e2ee";
 import { EmergencyAccessSettings } from "../../emergency-access";
 import { DeadManSwitchSettings } from "../../dead-man-switch";
@@ -111,12 +113,10 @@ export default function AccountSection() {
 
       {!demo && <SignInMethods onChanged={onRefresh} />}
 
-      {(local || twoFactor || !demo) && (
-        <SettingGroup id="signin" title={t("Anmeldung & Sicherheit", "Sign-in & security")} description={t("Passwort, zweiter Faktor, Passkeys und die Geräte, auf denen du angemeldet bist.", "Password, second factor, passkeys and the devices you are signed in on.")}>
+      {(password || local) && (
+        <SettingGroup id="signin" title={t("Anmeldung & Sicherheit", "Sign-in & security")} description={t("Dein Passwort und deine Passkeys.", "Your password and your passkeys.")}>
           {password && <PasswordRow />}
-          {twoFactor && <TwoFactorSettings row />}
           {local && <PasskeysRow />}
-          {!demo && <MySessions onError={onError} />}
         </SettingGroup>
       )}
 
@@ -128,6 +128,19 @@ export default function AccountSection() {
 
       {/* "Deine Grenzen" moved to Speicher & KI (0.11.3). */}
       <UsageMovedNote />
+
+      {/* The account's actions (#1374): the second factor, the devices one
+          is signed in on and signing out here – just above the danger zone
+          and apart from it. */}
+      <SettingGroup id="account-actions" title={t("Konto", "Account actions")} description={t("Zweiter Faktor, angemeldete Geräte und Abmelden.", "Second factor, signed-in devices and signing out.")}>
+        {twoFactor && <TwoFactorSettings row />}
+        {!demo && <MySessions onError={onError} />}
+        <SettingRow anchor="sign-out" label={t("Abmelden", "Sign out")} description={t("Beendet deine Sitzung auf diesem Gerät.", "Ends your session on this device.")}>
+          <button type="button" className="button account-sign-out" onClick={() => void signOutHere()}>
+            <SignOut size={15} aria-hidden /> {t("Abmelden", "Sign out")}
+          </button>
+        </SettingRow>
+      </SettingGroup>
 
       {!demo && (
         <DangerZone id="danger" description={t("Was du hier tust, lässt sich nicht rückgängig machen.", "What you do here cannot be undone.")}>
