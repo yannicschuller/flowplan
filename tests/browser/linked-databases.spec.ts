@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
+import { openRecord } from "./record-open";
 import { addViewOfType } from "./database-controls";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -126,7 +127,7 @@ fixedToolbarTest("linked databases insert, filter independently, edit source rec
     "Beta",
     "Gamma",
   ]);
-  await first.locator(".title-cell").filter({ hasText: "Beta" }).click();
+  await openRecord(first, "Beta");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   // The option search (#423).
   await entry.getByRole("button", { name: /^Status: / }).click();
@@ -186,7 +187,7 @@ fixedToolbarTest("linked databases insert, filter independently, edit source rec
   expect(
     (await f.read(f.source.id)).database.views[0].rowOrder,
   ).toBeUndefined();
-  await second.locator(".title-cell").filter({ hasText: "Beta" }).click();
+  await openRecord(second, "Beta");
   await expect(entry.locator(".row-document .tiptap")).toContainText(
     "Details from the linked view",
   );

@@ -12,10 +12,10 @@
 // once, records and other pages asked for in batches of up to 100 and
 // cached for a minute (GET /api/link-targets, only what the reader may
 // read), the way mention colours (#1066) come. Nothing is asked per render.
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
 import { LibraryIcon } from "@/modules/ui/ui/library-icons";
-import { linkIconFor, useLinkTargetsVersion } from "@/modules/editor-kit/ui/page-link-icons-store";
+import { linkIconFor, subscribeLinkTargets } from "@/modules/editor-kit/ui/page-link-icons-store";
 import { PageIcon } from "@/modules/ui/ui/ui";
 import { iconType } from "@/modules/document-model/page-link-icons";
 import { parseRichText, type Span } from "@/modules/whiteboards/whiteboard-richtext";
@@ -39,8 +39,7 @@ import {
 // emoji, uploaded picture, library symbol or the kind's default – nothing
 // while unknown or when the reader may not read the target.
 export function MentionIcon({ href }: { href: string }) {
-  useLinkTargetsVersion();
-  const name = linkIconFor(href);
+  const name = useSyncExternalStore(subscribeLinkTargets, () => linkIconFor(href), () => null);
   if (!name) return null;
   const type = iconType(name);
   return (

@@ -123,6 +123,7 @@ test("a page moves into a database; records and databases export from their menu
 
   // The record's menu exports it as Markdown with frontmatter.
   await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Exportieren", exact: true }).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("menuitem", { name: "Als Markdown exportieren (.md)" }).click(),

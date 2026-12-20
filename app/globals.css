@@ -5764,11 +5764,11 @@ tr:hover .row-open,
   border-top: 1px solid var(--border);
 }
 /* A menu's heading (Radix Dropdown.Label with .menu-label): the same small
-   muted label, its text aligned with the items' text (10 px in). Menus with
+   muted label, its text aligned with the items' text (8 px in). Menus with
    a heading of their own (.readers-menu, below) keep theirs. */
 .page-menu-label,
 .dropdown .menu-label {
-  padding: 6px 10px 3px;
+  padding: 6px 0.5rem 3px;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -27526,39 +27526,6 @@ td.ai-filled {
   opacity: 0;
   color: var(--muted);
 }
-/* The "Open" pill at the right end of a row's title: a small outlined label
-   over the title's end, so it takes no room from a narrow title (phones:
-   none, a tap on the title opens the record). */
-.row-title-link:has(.row-open-pill) {
-  position: relative;
-}
-.row-open-pill {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  padding: 1px 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.row-open-pill::before {
-  content: attr(data-label);
-}
-@media (pointer: coarse) {
-  .row-open-pill {
-    display: none;
-  }
-}
-.row-title-link:hover .row-open-pill {
-  color: var(--text);
-  background: var(--hover);
-}
 tr:hover .row-open-mark,
 .row-title-link:focus-visible .row-open-mark {
   opacity: 1;
@@ -37449,4 +37416,394 @@ td > span > .required-missing:only-child {
   color: var(--text);
   background: var(--bg);
   border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+}
+
+/* ---------- An open record, laid out like a page of its own ----------
+   (modules/screens/ui/record-head.tsx, record-add-property.tsx) The header
+   holds the actions only: at the left "Open in full page", "Switch peek
+   mode" and the arrows, at the right Share, Copy link, Favourite and "More
+   actions"; a record at the screen's edge puts "»" (close) first. */
+.modal-heading.modal-heading-bare:has(.modal-heading-actions) {
+  column-gap: 0;
+}
+.modal-heading-bare .modal-heading-actions {
+  flex: 1;
+  margin-left: 0;
+  justify-content: space-between;
+  gap: var(--action-gap);
+}
+.modal-heading.modal-heading-bare:has(.modal-heading-actions) > .icon-button.modal-close-first {
+  order: -1;
+  margin-right: 4px;
+}
+.modal-heading.modal-heading-bare:has(.modal-heading-actions) > .icon-button:not(.modal-close-first) {
+  margin-left: 4px;
+}
+.side-panel-head-bare .side-panel-actions {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: var(--action-gap);
+}
+.side-panel-head-bare .side-panel-close {
+  order: -1;
+  margin-right: 4px;
+}
+.side-panel-head-bare {
+  padding-left: 10px;
+}
+.record-page-bar .modal-heading-actions {
+  flex: 1;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.record-head-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.record-head-right {
+  margin-left: auto;
+}
+.modal-heading-actions .record-head-group .icon-button,
+.side-panel-actions .record-head-group .icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border-radius: 6px;
+}
+.record-head-group .icon-button:hover:not(:disabled),
+.record-head-group .share-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.record-head-group .record-pager {
+  gap: 2px;
+}
+.record-head-group .share-button {
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary);
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+.record-head-group .share-button svg {
+  width: 15px;
+  height: 15px;
+}
+.record-head-group .record-access-button.restricted {
+  width: auto;
+  padding: 0 8px 0 6px;
+}
+.record-more-menu,
+.record-peek-menu {
+  width: 256px;
+  padding: 4px;
+}
+.record-peek-menu {
+  width: 220px;
+}
+.record-more-menu .dropdown-item,
+.record-peek-menu .dropdown-item,
+.record-menu .dropdown-item.dropdown-item-sub {
+  min-height: 29px;
+  padding: 3px 8px;
+  font-size: var(--text-md);
+}
+.record-more-menu .dropdown-item,
+.record-peek-menu .dropdown-item {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.dropdown-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.dropdown-item .dropdown-shortcut {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.dropdown-item .dropdown-check {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+.dropdown-item .dropdown-shortcut + .dropdown-check {
+  margin-left: 6px;
+}
+.dropdown-footer {
+  margin: 4px -4px -4px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.record-popover-positioner {
+  z-index: 80;
+}
+.record-popover {
+  padding: 8px;
+  overflow: auto;
+}
+.record-layout-popover {
+  width: 300px;
+  font-size: var(--text-md);
+}
+.record-layout-popover .record-layout .muted {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.record-layout-popover .record-layout {
+  max-width: none;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  animation: none;
+}
+.record-add-property-popover {
+  width: 290px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.record-add-property-name {
+  width: 100%;
+}
+.record-add-property-heading {
+  padding: 4px 8px 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.record-add-property-types {
+  display: grid;
+  gap: 1px;
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-add-property-types .dropdown-item {
+  width: 100%;
+  min-height: 29px;
+  padding: 3px 8px;
+  border: 0;
+  background: none;
+  justify-content: flex-start;
+  font-size: var(--text-md);
+}
+.record-add-property-types .dropdown-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+/* The last row of the property list: grey, then a line before the text. */
+.record-add-property {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  margin: 4px 0 0 -6px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.record-add-property:hover,
+.record-add-property[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.row-detail:has(.record-add-property) .row-columns:not(.properties-side) .record-properties-inner::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 8px 0 0;
+  background: var(--border);
+}
+/* Peek sizes: the record in the middle is 960 px wide, at the side 720. */
+@media (min-width: 768px) {
+  .modal.record-dialog.modal-wide:not(.modal-full, .modal-side, .modal-record-wide, .record-dialog-phone) {
+    width: min(960px, calc(100% - 32px));
+  }
+  .modal.record-dialog.modal-side {
+    width: min(720px, 100vw);
+  }
+}
+/* The properties as rows of a list, not a form: no heading, no handle
+   column (the handle floats in the left margin while the pointer is over
+   the row), a 160 px label column, rows 38 px apart. Not for the bottom
+   sheet of a phone (up to 600 px). */
+@media (min-width: 601px) {
+:is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) {
+  & .row-detail > h2 {
+    font-size: 40px;
+    line-height: 1.2;
+    margin-bottom: 18px;
+  }
+  & .row-property:has(> .row-property-name) {
+    min-height: 38px;
+    margin-bottom: 0;
+    align-items: center;
+  }
+  & .row-property-name {
+    min-height: 38px;
+  }
+  & .record-properties:not(.collapsed) {
+    position: relative;
+  }
+  & .row-document-heading {
+    justify-content: flex-end;
+    margin-bottom: 4px;
+  }
+  & .row-document-heading h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.record-dock .row-detail > h2,
+.modal.modal-side .row-detail > h2 {
+  font-size: 32px;
+}
+}
+/* With a mouse: the fold toggle and the text's buttons show on hover. The
+   save status (role="status") stays visible, so a failed save is never
+   hidden. */
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) {
+    /* Keep the chevron above the rows. The first drag handle owns the left margin. */
+    & .record-properties-toggle {
+      width: 22px;
+      min-height: 22px;
+      margin: 0;
+      padding: 0;
+      justify-content: center;
+      opacity: 0;
+    }
+    & .record-properties-toggle .record-properties-label {
+      display: none;
+    }
+    & .record-properties:hover .record-properties-toggle,
+    & .record-properties-toggle:focus-visible {
+      opacity: 1;
+    }
+    & .row-document-heading > :not([role="status"]) {
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    & .row-document:is(:hover, :focus-within) .row-document-heading > :not([role="status"]) {
+      opacity: 1;
+    }
+  }
+}
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) .row-property-sortable {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) .row-property-sortable > :not(.record-property-handle) {
+    grid-column: 1;
+  }
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) .row-property-sortable > .record-property-handle {
+    position: absolute;
+    left: -22px;
+    top: 4px;
+    width: 20px;
+    height: 30px;
+    margin: 0;
+    opacity: 0;
+  }
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) .row-property-sortable:hover > .record-property-handle,
+  :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) .row-property-sortable > .record-property-handle:focus-visible {
+    opacity: 1;
+  }
+}
+/* The title cell of a table row: the title (a click edits it with a mouse)
+   and at the cell's end an "Öffnen" pill that opens the record. */
+.title-cell > .row-title-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .title-cell > .row-title-main[data-editable] {
+    cursor: text;
+  }
+}
+.row-title-link.row-open-pill {
+  flex: none;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  opacity: 0;
+}
+.row-title-link.row-open-pill:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+tr:hover .row-title-link.row-open-pill,
+.row-title-link.row-open-pill:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .row-title-link.row-open-pill {
+    opacity: 1;
+    padding: 2px 4px;
+  }
+  .row-open-pill-text {
+    display: none;
+  }
+}
+/* The label is drawn, not text, so a title cell reads as its title. */
+.row-open-pill-text::before {
+  content: attr(data-label);
+}
+.data-table.wrap-cells .row-title-main :is(.row-icon, .row-content-mark) {
+  margin-top: 2px;
+}
+.record-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 4px 4px;
+}
+.record-popover-head .icon-button {
+  width: 24px;
+  height: 24px;
 }

@@ -41,7 +41,9 @@ test("records open as full pages, can be favourited and restored from the trash"
   await expect(
     recordPage.getByRole("button", { name: "Aus Favoriten entfernen" }),
   ).toBeVisible();
-  await recordPage.getByRole("button", { name: "Zurück zur Ansicht „Mittig“", exact: true }).click();
+  // Back to the view: the peek mode menu of the page's head.
+  await recordPage.getByRole("button", { name: "Ansichtsmodus wechseln" }).click();
+  await page.getByRole("menuitemradio", { name: "Mittige Vorschau" }).click();
   await expect(entry).toBeVisible();
   await expect(recordPage).toHaveCount(0);
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
@@ -61,7 +63,8 @@ test("records open as full pages, can be favourited and restored from the trash"
   ).toBeVisible();
 
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  await entry.getByRole("button", { name: "Eintrag löschen" }).click();
+  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "Eintrag löschen" }).click();
   await expect
     .poll(
       async () =>

@@ -51,7 +51,7 @@ Renaming needs edit access to the property. For the [workspace tags](/database-p
 
 If a database has many properties, group them into named sections in the open record – say “Contact”, “Contract” and “Internal”. It takes the same rights as the [order of properties](/databases#records) and applies to all records of the database, in the side panel, the dialog, as a full page and on phones:
 
-- **Add:** open **Adjust layout** at the top of the record; below the properties, **+ Section** adds one. While these settings are open, the buttons next to its heading rename it, move it up or down or delete it.
+- **Add:** open the record's **⋯ → Appearance & layout**; below the properties, **+ Section** adds one. While these settings are open, the buttons next to its heading rename it, move it up or down or delete it.
 - **Put properties in:** drag one by its handle (`⋮⋮`) onto the heading or into the section, tap or click the handle and pick **Move to section**, or use ++⌥ ↑/↓++ on the handle, which also crosses the edge of a section.
 - Properties in no section stay at the top without a heading – until someone adds a section, everything looks as before.
 - **Fold and unfold** a section for yourself by its heading; your device remembers it per database.

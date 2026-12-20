@@ -534,106 +534,109 @@ export function FocusSession({
   }, [backend, history, shown, phase, show, t]);
   // Keys win over the app's shortcuts while the session is open.
   const actions = backend.actions;
+  // Switching from touch to keyboard can re-render the shell during the
+  // first keydown. Keep the capture listener attached through that event.
+  const sessionKey = useEffectEvent((e: KeyboardEvent) => {
+    const target = e.target instanceof Element ? e.target : null;
+    // Dialogs and menus above the session and form fields keep their keys.
+    if (dialog || menuOpen) return;
+    if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      // The scratchpad first, then the session.
+      if (scratch) {
+        setScratch(false);
+        root.current?.focus();
+      } else onClose();
+      return;
+    }
+    if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && phase === "card") {
+      e.preventDefault();
+      e.stopPropagation();
+      setScratch((open) => !open);
+      return;
+    }
+    if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest("button, a")) {
+      e.preventDefault();
+      return load(true).catch((error) => setError(error instanceof Error ? error.message : String(error)));
+    }
+    if ((e.key === "z" || e.key === "Z") && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      return undo();
+    }
+    // Card actions (#811): @ suspends (also typed with AltGr), Ctrl/⌘+1–4
+    // flags – a second time takes the flag away.
+    if (actions && phase === "card" && shown) {
+      if (e.key === "@") {
+        e.preventDefault();
+        e.stopPropagation();
+        return actOnCard({ op: "suspend" });
+      }
+      const digit = /^Digit([1-4])$/.exec(e.code);
+      if (digit && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        const flag = Number(digit[1]);
+        return actOnCard({ op: "flag", flag: shown.card.flag === flag ? 0 : flag });
+      }
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (phase !== "card" || !shown) return;
+    if (e.key === " " || e.key === "Enter") {
+      // Buttons keep Enter and Space.
+      if (target?.closest("button, a")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!shown.revealed) reveal();
+      else return rate(shown.suggested ?? 3);
+      return;
+    }
+    // Multiple choice: A–E (or the digits before revealing) pick.
+    const letter = CHOICE_KEYS.indexOf(e.key.toUpperCase());
+    const choice = shown.card.choice;
+    if (choice && !shown.revealed && (letter >= 0 || /^[1-5]$/.test(e.key))) {
+      const position = letter >= 0 ? letter : Number(e.key) - 1;
+      if (position < order.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        pick(order[position]);
+      }
+      return;
+    }
+    const rating = RATINGS.find((value) => String(value) === e.key);
+    if (rating) {
+      e.preventDefault();
+      e.stopPropagation();
+      return rate(rating);
+    }
+    if ((e.key === "h" || e.key === "H") && shown.card.hint) {
+      e.preventDefault();
+      e.stopPropagation();
+      setShown({ ...shown, hint: true });
+      return;
+    }
+    if (!actions) return;
+    if (e.key === "-") {
+      e.preventDefault();
+      e.stopPropagation();
+      return actOnCard({ op: "bury" });
+    } else if ((e.key === "i" || e.key === "I") && !actions.offline()) {
+      e.preventDefault();
+      e.stopPropagation();
+      setDialog("info");
+    } else if ((e.key === "e" || e.key === "E") && actions.edit && !actions.offline()) {
+      e.preventDefault();
+      e.stopPropagation();
+      actions.edit(shown.card);
+    }
+  });
   useSubscription(() => {
-    const key = (e: KeyboardEvent) => {
-      const target = e.target instanceof Element ? e.target : null;
-      // Dialogs and menus above the session and form fields keep their keys.
-      if (dialog || menuOpen) return;
-      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        // The scratchpad first, then the session.
-        if (scratch) {
-          setScratch(false);
-          root.current?.focus();
-        } else onClose();
-        return;
-      }
-      if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && phase === "card") {
-        e.preventDefault();
-        e.stopPropagation();
-        setScratch((open) => !open);
-        return;
-      }
-      if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest("button, a")) {
-        e.preventDefault();
-        return load(true).catch((error) => setError(error instanceof Error ? error.message : String(error)));
-      }
-      if ((e.key === "z" || e.key === "Z") && !e.altKey && !e.shiftKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        return undo();
-      }
-      // Card actions (#811): @ suspends (also typed with AltGr), Ctrl/⌘+1–4
-      // flags – a second time takes the flag away.
-      if (actions && phase === "card" && shown) {
-        if (e.key === "@") {
-          e.preventDefault();
-          e.stopPropagation();
-          return actOnCard({ op: "suspend" });
-        }
-        const digit = /^Digit([1-4])$/.exec(e.code);
-        if (digit && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-          e.preventDefault();
-          e.stopPropagation();
-          const flag = Number(digit[1]);
-          return actOnCard({ op: "flag", flag: shown.card.flag === flag ? 0 : flag });
-        }
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (phase !== "card" || !shown) return;
-      if (e.key === " " || e.key === "Enter") {
-        // Buttons keep Enter and Space.
-        if (target?.closest("button, a")) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (!shown.revealed) reveal();
-        else return rate(shown.suggested ?? 3);
-        return;
-      }
-      // Multiple choice: A–E (or the digits before revealing) pick.
-      const letter = CHOICE_KEYS.indexOf(e.key.toUpperCase());
-      const choice = shown.card.choice;
-      if (choice && !shown.revealed && (letter >= 0 || /^[1-5]$/.test(e.key))) {
-        const position = letter >= 0 ? letter : Number(e.key) - 1;
-        if (position < order.length) {
-          e.preventDefault();
-          e.stopPropagation();
-          pick(order[position]);
-        }
-        return;
-      }
-      const rating = RATINGS.find((value) => String(value) === e.key);
-      if (rating) {
-        e.preventDefault();
-        e.stopPropagation();
-        return rate(rating);
-      }
-      if ((e.key === "h" || e.key === "H") && shown.card.hint) {
-        e.preventDefault();
-        e.stopPropagation();
-        setShown({ ...shown, hint: true });
-        return;
-      }
-      if (!actions) return;
-      if (e.key === "-") {
-        e.preventDefault();
-        e.stopPropagation();
-        return actOnCard({ op: "bury" });
-      } else if ((e.key === "i" || e.key === "I") && !actions.offline()) {
-        e.preventDefault();
-        e.stopPropagation();
-        setDialog("info");
-      } else if ((e.key === "e" || e.key === "E") && actions.edit && !actions.offline()) {
-        e.preventDefault();
-        e.stopPropagation();
-        actions.edit(shown.card);
-      }
-    };
+    const key = (e: KeyboardEvent) => sessionKey(e);
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen, scratch, onClose]);
+  }, []);
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);

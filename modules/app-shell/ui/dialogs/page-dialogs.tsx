@@ -6,16 +6,14 @@ import { PageIconPicker } from "@/modules/documents/ui/page-icon-picker";
 import { VersionChanges } from "@/modules/documents/ui/version-changes";
 import { LinkPreview } from "@/modules/documents/ui/link-preview";
 import { Toaster } from "@/modules/ui/ui/toast";
-import { PageExportDialog } from "@/modules/import-export/ui/page-export";
 import { importLimitOf } from "@/modules/import-export/import-limit";
 import { MobileTabBar } from "../mobile-tab-bar";
 import { HideKeyboardButton } from "../hide-keyboard-button";
-import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import { FilePageUploadDialog } from "@/modules/files/ui/file-page-uploads";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers } from "@/modules/auth/ui/e2ee";
 import { formatDateTime } from "@/modules/ui/clock";
-import { CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, ShareDialog } from "../lazy-views";
+import { MovePageDialog, PageExportDialog, CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, ShareDialog } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { SaveTemplateDialog } from "../templates/save-template-dialog";
 import { TemplateGallery } from "../templates/template-gallery";
@@ -326,34 +324,36 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
           }}
         />
       )}
-      <MovePageDialog
-        open={move}
-        onClose={() => setMove(false)}
-        page={activePages.find((p) => p.id === pageId)}
-        workspaces={boot.workspaces}
-        currentWorkspace={boot.workspace.id}
-        current={{ spaces: boot.spaces, pages: activePages }}
-        onMove={async ({ spaceId: target, parentId, parentRowId, workspaceId, meta }) => {
-          const moved = pageId;
-          const r = await act({
-            action: "page.move",
-            workspaceId: boot.workspace.id,
-            pageId: moved,
-            parentId,
-            ...(!!parentId && !!parentRowId && { parentRowId }),
-            spaceId: target,
-            // Tags and properties of the source space, as chosen (#136).
-            ...(!!meta && { meta }),
-          });
-          if (!r) return false;
-          // Follow the page into the other workspace. The move is done, so
-          // the dialog closes now; switching and loading the page show their
-          // own progress (and report their own errors) behind it.
-          if (workspaceId !== boot.workspace.id && moved)
-            runWorkspaceAction(switchWorkspace(workspaceId).then(() => openPage(moved)));
-          return true;
-        }}
-      />
+      {move && (
+        <MovePageDialog
+          open
+          onClose={() => setMove(false)}
+          page={activePages.find((p) => p.id === pageId)}
+          workspaces={boot.workspaces}
+          currentWorkspace={boot.workspace.id}
+          current={{ spaces: boot.spaces, pages: activePages }}
+          onMove={async ({ spaceId: target, parentId, parentRowId, workspaceId, meta }) => {
+            const moved = pageId;
+            const r = await act({
+              action: "page.move",
+              workspaceId: boot.workspace.id,
+              pageId: moved,
+              parentId,
+              ...(!!parentId && !!parentRowId && { parentRowId }),
+              spaceId: target,
+              // Tags and properties of the source space, as chosen (#136).
+              ...(!!meta && { meta }),
+            });
+            if (!r) return false;
+            // Follow the page into the other workspace. The move is done, so
+            // the dialog closes now; switching and loading the page show their
+            // own progress (and report their own errors) behind it.
+            if (workspaceId !== boot.workspace.id && moved)
+              runWorkspaceAction(switchWorkspace(workspaceId).then(() => openPage(moved)));
+            return true;
+          }}
+        />
+      )}
       {reminderFor && <PageReminderDialog target={reminderFor} onClose={() => setReminderFor(null)} />}
       {inboxSort && (
         <InboxSort

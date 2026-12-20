@@ -5,6 +5,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { toggleReadingMode } from "./page-top-bar";
+import { openRecord } from "./record-open";
 
 // Block options of a linked database (#852): "Kompakt" hides the header
 // and the view's toolbar for the editor (a handle stays) and for a reader;
@@ -122,7 +123,7 @@ test("Kompakt hides header and toolbar for editors (a handle stays) and for read
   await search.fill("");
   await expect(block.locator("tbody tr")).toHaveCount(3);
   // Records open as before.
-  await block.locator("tbody tr", { hasText: "Alpha" }).getByText("Alpha", { exact: true }).click();
+  await openRecord(block.locator("tbody tr", { hasText: "Alpha" }), "Alpha");
   await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toHaveCount(0);

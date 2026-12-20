@@ -114,7 +114,7 @@ for (const theme of ["light", "dark"] as const) {
           pageId: db.id,
           version: current.database.version,
           fields: [{ id: "title", name: "Name", type: "text" }],
-          views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], recordOpen: mode }],
+          views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], recordOpen: mode, sidePanel: "over" }],
         });
         await page.goto("about:blank");
         await page.goto(`/#page=${db.id}&row=${row.id}`);

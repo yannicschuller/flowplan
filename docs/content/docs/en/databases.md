@@ -29,35 +29,34 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - **New** below the table or at the top right opens a new record at once, title selected – type, <kbd>Enter</kbd> saves. {since=0.12.1}
 - **Editing:** in the table <kbd>Enter</kbd> saves numbers too; a double-click on a multi-select only opens it without ticking an option. <kbd>Esc</kbd> closes an open record – what you typed into the title or properties stays saved.
 - **Dates in the table** open in a popover beside the cell. <kbd>Enter</kbd> or a click elsewhere saves, <kbd>Esc</kbd> discards, <kbd>Tab</kbd> saves and moves on. {since=0.12.1}
-- A click on the title opens the record: the title to edit, the properties, then a full document with the page editor – comments, version history and editing together included.
+- **Open** {since=0.15.1}: the pill at the end of a title cell (a click on the title text edits it) opens the record: title, properties, then a full document with comments, version history and shared editing.
 - **Content mark** {since=0.14.3}: records with content show a mark by their title in the table, the text's start as its tooltip (per view: **Show content mark**).
-- **Open records as** (sliders at the top → layout, for all records; a view can differ under **Configure view**): **Side peek** right of the view, **Centred** as a dialog (the default) or **Full page** – filling the content area like any page, with no database behind it.
+- **Open records as** (**⋯ → Appearance & layout**, for all records; a view can differ under **Configure view**): **Side peek** right of the view, **Centred** as a dialog (the default) or **Full page** with no database behind it.
 - **Position of properties** {since=0.14.2}: **Right of the text** shows them in a sticky, collapsible column beside the document; narrow windows, phones, the side peek and print keep them above.
-- **Side peek beside the view** {since=0.11.0}: in a timeline it docks beside the clickable view; <kbd>↑</kbd>/<kbd>↓</kbd> step through the view, <kbd>Esc</kbd> closes, the left edge sets its width. Tables, boards and lists choose **Beside** or **Over** under **Configure view → Side peek**. Below 1000 pixels the record opens as a page.
-- **Order of properties** {since=0.9.8}: whoever may change the structure reorders the properties in an open record – drag the handle (`⋮⋮`), or tap or click it for **To the top**, **Move up**, **Move down** and **To the end** (also ++⌥ ↑/↓++ on the handle). It applies to all records; views keep their column order.
-- **Previous/next record** {since=0.15.0}: the arrows at the top of the record, ++⌥ ↑/↓++ or <kbd>K</kbd>/<kbd>J</kbd> follow the view's order; **Back to …** returns to where you opened it.
-- **Open as page** (arrows at the top of the record) shows a record once as a full page, in a new tab with ++⌘/Ctrl++-click or the middle mouse button. Path, back button or arrows lead back.
-- Also at the top right: the star for favourites, **Copy link**, **Share** for only this record ([Share a single record](/sharing#share-a-single-record)), the lock for its permissions and the sliders for the layout of all records. **Icon** (emoji, icon library in ten colours {since=0.12.4} or image) and **Cover** appear on hovering the title.
-- **Reading mode** (book icon or ++⌘ ⌥ E++) opens the text for reading only, remembered per record. As a full page, **Full width** gives the text the whole screen.
-- An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). It can be shared and linked with `@`; back and forward work. Below the properties, **Linked from** shows what refers or links to it.
-- **Record templates** give new records properties and content. One template can be the default for new records.
+- **Side peek** {since=0.11.0} keeps the timeline clickable. Navigate with <kbd>↑</kbd>/<kbd>↓</kbd>, close with <kbd>Esc</kbd>, resize from the left. Tables, boards and lists dock it unless **Configure view → Side peek** specifies **Over** {since=0.15.1}. Below 1000 pixels it opens full-page.
+- **Property order** {since=0.9.8} requires structure rights. Drag a handle (`⋮⋮`), use ++⌥ ↑/↓++ or click for **To the top**, **Move up**, **Move down** or **To the end**. Shared, printed and exported records follow this order. View columns stay unchanged.
+- **Record header** {since=0.15.1} includes **Open in full page** (++⌘/Ctrl++-click or middle-click for a new tab) and previous/next arrows in view order ({since=0.15.0} ++⌥ ↑/↓++ or <kbd>K</kbd>/<kbd>J</kbd>). **Switch peek mode** opens this record in **Side peek**, **Center peek**, **Full page** or a new tab. **Set as view default** saves your choice. On the right, [share this record](/sharing#share-a-single-record), copy its link, star it or open **⋯**. **»** closes side peek. Hover the title for **Cover** and **Icon** (emoji, image or ten-colour icon library {since=0.12.4}).
+- **⋯ menu** {since=0.15.1}: **Copy link**, **Duplicate record**, **Reading mode** (++⌘ ⌥ E++, read only; remembered per record), the record's permissions, **Appearance & layout** (the settings for all records), **Export**, QR code and **Delete record**.
+- **+ Add a property** {since=0.15.1} below the properties (whoever may change the structure) opens name and types; the type chosen adds the property for all records.
+- Bookmark or share `/#page=<database>&row=<record>` (append `&full=1` for full page), or link with `@`. **Linked from** lists incoming references below the properties.
+- **Record templates** give new records properties and content; one can be the default.
 - Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.15.1} The checkbox in the table's header selects only the [page](/views#table) or the records loaded so far, **Select all 501** in the selection bar the rest.
-- Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions. Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
+- Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (a two-way link to a record deleted meanwhile is dropped). Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
 - **Activity** {since=0.14.3}: Above the comments you choose **Comments**, **Activity** or **All**. The activity shows by day who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored.
 
 {{screenshot:record-dialog-desktop}}
 
 ### Sub-pages of a record
 
-A record can hold pages of its own – call notes, a specification and flowcharts below a requirement, for example:
+A record can hold pages of its own – notes and a specification, for example:
 
-- **Add sub-page** below the record's document (in the dialog and as a full page) creates a page below the record and opens it. Its **Sub-pages** are listed above.
-- **Adjust layout → Position of sub-pages** {since=0.11.4}: **Above the content** shows them right below the properties, before the document – everywhere, shared records too.
-- Move existing pages there with **Page actions → Move** (database as parent, then **Below record**) or by dragging them onto the record's sub-pages or onto the record in the sidebar – several at once too.
-- In the **sidebar**, an expanded database lists the records with sub-pages and their sub-pages. The top bar shows database → record → sub-page.
-- Sub-pages follow the **record's permissions**: whoever does not see a private record does not see its sub-pages either; a read-only record makes them read-only for editors. Adding or moving pages there needs edit rights on the record.
-- **Deleting** the record moves its sub-pages to the trash too; **restoring** brings them back. **Move to …** another database takes them along; **Convert to page** makes them sub-pages of the new page. **Duplicate** and **Copy to …** copy only the record; copying the database includes the sub-pages.
-- Stand-in pages from an earlier Notion migration: move their sub-pages below the record, then delete them.
+- **Add sub-page** below the record's document creates a page below the record and opens it. Its **Sub-pages** are listed above.
+- **⋯ → Appearance & layout → Position of sub-pages** {since=0.11.4}: **Above the content** shows them right below the properties – everywhere, shared records too.
+- Move existing pages there with **Page actions → Move** (database, then **Below record**) or by dragging them onto the record's sub-pages or onto the record in the sidebar.
+- In the **sidebar**, an expanded database lists the records with sub-pages and their sub-pages.
+- Sub-pages follow the **record's permissions**: whoever does not see a private record does not see its sub-pages either; a read-only record makes them read-only. Adding or moving pages there needs edit rights on the record.
+- **Deleting** the record moves its sub-pages to the trash too; **restoring** brings them back, deleting for good removes them. **Move to …** another database takes them along; **Convert to page** makes them sub-pages of the new page. **Duplicate** and **Copy to …** copy only the record; copying the database includes the sub-pages.
+- Stand-in pages of an earlier Notion migration: move their sub-pages below the record, delete them.
 
 ### Move a page into a database
 

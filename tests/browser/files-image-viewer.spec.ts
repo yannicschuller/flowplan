@@ -41,7 +41,7 @@ test("an image of a Files property opens in the viewer, which Escape and a click
       { id: "title", name: "Name", type: "text" },
       { id: "media", name: "Anhänge", type: "files" },
     ],
-    views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: "side" }],
+    views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: "side", sidePanel: "over" }],
   });
   const uploaded = await page.request.post("/api/upload", {
     headers: { origin },
