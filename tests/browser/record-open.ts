@@ -6,7 +6,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // "Öffnen" pill at the end of the title cell with a mouse (a click on the
 // title text edits it), a tap on the title on phones.
 export async function openRecord(scope: Page | Locator, title: string) {
-  if (test.info().project.name === "mobile") return scope.getByText(title, { exact: true }).click();
+  if (test.info().project.name === "mobile") return scope.locator(".title-cell").getByText(title, { exact: true }).click();
   return scope.getByRole("button", { name: new RegExp(`^Eintrag öffnen: ${escaped(title)}( \\(hat Inhalt\\))?$`) }).click();
 }
 
