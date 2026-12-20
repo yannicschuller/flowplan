@@ -12,21 +12,21 @@ Nach dem Anlegen eines Kontos führt Flowplan einmal kurz durch das Wichtigste. 
 
 ::: steps
 
-1. **Willkommen**: Sprache und Erscheinungsbild (automatisch, hell oder dunkel).
+1. **Willkommen**: Sprache und Erscheinungsbild (automatisch, hell oder dunkel). Mit [KI](/ai) auf der Instanz wählst du außerdem **Mit KI-Vorschlägen** oder **Ohne KI**, bevor ein Schritt KI anbietet; **Ohne KI** schaltet KI nur für dich aus. {since=0.15.1}
 2. **Instanz einrichten** (nur für Admins): eine Ampel für Adresse und HTTPS, E-Mail-Versand, Sicherung, Anmeldung und KI, jeweils mit dem Weg zum passenden Abschnitt unter **Einstellungen → Instanz** ([Instanz einrichten](/administration#instanz-einrichten)). {since=0.9.7}
 3. **Was braucht deine Instanz?** (nur für Admins): ein paar Fragen zur Instanz, dann ein Vorschlag, welche Funktionen sie anbietet – für alle abgeschaltet oder nur für neue Konten ausgeblendet –, dazu Schutz-Einstellungen zum Anhaken ([Für die ganze Instanz](/feature-assistant#fuer-die-ganze-instanz)). {since=0.13.0}
 4. **Woher kommst du?** **Notion**, **AFFiNE**, **Obsidian**, **Evernote**, **Confluence**, **Google Docs / Word**, **BookStack** {since=0.10.0} oder **Neu anfangen**. Wählst du ein Werkzeug, zeigt Flowplan Schritt für Schritt, wo dort der Export steckt und welche Datei du brauchst, und importiert sie mit **Datei auswählen und importieren** gleich in deinen ersten Bereich – mit Fortschritt und Ergebnis ([Umzug zu Flowplan](/migrate)). {since=0.9.7} Bei BookStack trägst du stattdessen Adresse und API-Token ein ([Von BookStack](/migrate-office#von-bookstack)). {since=0.10.0}
-5. **So heißt das hier** (nur nach der Wahl eines Werkzeugs): was du aus dem Werkzeug kennst und wie es in Flowplan heißt – gleich, ähnlich oder ohne Entsprechung ([Begriffe beim Umzug](/migrate-glossary)). {since=0.9.7}
+5. **So heißt das hier** (nur nach der Wahl eines Werkzeugs): was du aus dem Werkzeug kennst und wie es in Flowplan heißt – gleich, ähnlich oder ohne Entsprechung ([Begriffe beim Umzug](/migrate-glossary)). {since=0.9.7} **Einstellungen → Über Flowplan → Begriffe für Umsteiger** zeigt sie jederzeit wieder. {since=0.15.1}
 6. **Womit möchtest du starten?** Den Namen des Arbeitsbereichs festlegen (als Eigentümer) und sagen, **wofür du Flowplan vor allem nutzt**: **Persönlich**, **Team & Wissen**, **Projekte & Tickets**, **Studium & Schreiben** oder **Etwas anderes**. Dazu schlägt Flowplan passende Seiten vor – etwa Aufgabenliste, Journal, Gewohnheiten-Tracker und Leseliste für dich persönlich, Team-Wiki, Besprechungsprotokolle, Entscheidungsprotokoll und Projektplanung fürs Team –, die du anklickst und beim Weitergehen erstellst (etwa **2 erstellen und weiter**). **Beispielbereich erstellen** erstellt einen privaten Bereich mit Beispielseiten (Projekt, Wiki mit Besprechungsnotiz, Whiteboard); **Beispielbereich entfernen** nimmt genau diese Seiten wieder heraus, eigene Seiten darin bleiben. Hast du noch keine eigene [Einstellungsstufe](#einstellungsstufen), stellt die Antwort eine ein: **Persönlich** Einsteiger, Team, Projekte und Studium Normal; **Etwas anderes** lässt den Standard der Instanz. {since=0.9.7}
-7. **Was brauchst du?** (nur in der ersten Einführung eines neuen Kontos): ein paar kurze Fragen, dann die Funktionen als Karten mit dem Grund für jede; **Übernehmen** blendet für dein Konto aus, was aus ist ([Funktionen auswählen](/feature-assistant)). {since=0.13.0}
-8. **Das kann Flowplan**: eine kurze Tour durch Seiten und Blöcke, Datenbanken, Whiteboards, Journal, Zusammenarbeit, Teilen, Suche und Offline – mit einem Tipp und einem Link in diese Dokumentation.
+7. **Was brauchst du?** (nur in der ersten Einführung eines neuen Kontos): ein paar kurze Fragen, dann die Funktionen als Karten mit dem Grund für jede; **Übernehmen** blendet für dein Konto aus, was aus ist ([Funktionen auswählen](/feature-assistant)). {since=0.13.0} Der Balken oben rückt mit jeder Frage weiter. {since=0.15.1}
+8. **Was Flowplan anders macht**: fünf Punkte – eigener Server, verschlüsselte Bereiche, alles an einem Ort, offline und Apps, KI nur auf Wunsch. {since=0.15.1}
 9. **Benachrichtigungen**: E-Mail-Zusammenfassungen (wenn die Instanz E-Mails verschickt) und Push auf diesem Gerät.
 10. **Auch ohne Verbindung arbeiten?** bietet die [Offline-Nutzung](/offline-and-apps#offline-nutzung-einschalten) auf diesem Gerät an, mit dem, was dafür gespeichert wird: **Offline nutzen**, **Später** oder **Nicht mehr fragen**. Fehlt, wo Offline nicht geht, in den Apps (sie fragen selbst) und wenn es schon an ist. {since=0.9.7}
 11. **Fertig**: die angelegten und importierten Seiten zum Öffnen und die wichtigsten Tastenkürzel.
 
 :::
 
-Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
+**Einführung überspringen** beendet sie; nach dem ersten Schritt fragt es vorher. {since=0.15.1} Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
 
 > [!TIP]
 > Du ziehst von Notion, AFFiNE, Obsidian, Evernote, Confluence oder Google Docs um? Das geht in der Einführung (Schritt **Woher kommst du?**) und jederzeit unter **Einstellungen → Import & Export**. Was mitkommt und wie du am besten vorgehst, steht unter [Umzug zu Flowplan](/migrate).
@@ -57,7 +57,7 @@ Jede Kachel führt in ihren Abschnitt.
 
 ### Vorschauen {since=0.11.6}
 
-Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, die Design, Akzentfarbe, Platz des Seitensymbols, Breite und durchgestrichene Aufgaben sofort übernimmt. **Benachrichtigungen** zeigt je Kanal eine Beispielnachricht, gekennzeichnet mit „Beispiel“. Auch Abschnitte der Instanz haben Vorschauen, etwa die [Funktionen dieser Instanz](/administration#instanz) und die Belegung unter [Speicher & Sicherung](/administration#speicher-sicherung).
+Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, **Benachrichtigungen** je Kanal eine Beispielnachricht; auch Abschnitte der Instanz zeigen Vorschauen.
 
 ### Auf dem Telefon {since=0.11.6}
 
@@ -80,7 +80,7 @@ Welche Symbole unten stehen, wählst du selbst: unter **Einstellungen → Darste
 
 Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreichbar. Auf dem Telefon fehlt es auch unter **Mehr**, nur **Einstellungen** bleibt dort immer. Blendest du **Einstellungen** aus, steht der Eintrag im Menü des Arbeitsbereichs oben links. Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.
 
-**App installieren:** Im Browser steht unten in der Seitenleiste eine kleine Karte **App installieren**; sie führt zu **Einstellungen → Offline & Geräte → Apps** mit der Desktop-App für Windows, macOS und Linux, der Android-App und der App für iPhone und iPad. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen kommt sie nicht wieder. Für immer aus schaltest du sie dort mit **Hinweis „App installieren“ in der Seitenleiste**. In der Desktop-App und in den Apps für Telefon und Tablet gibt es die Karte nicht. {since=0.15.1}
+**App installieren:** Im Browser führt eine kleine Karte unten in der Seitenleiste zu **Einstellungen → Offline & Geräte → Apps**. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit **Hinweis „App installieren“ in der Seitenleiste** aus, bleibt sie weg. Nicht in den Apps. {since=0.15.1}
 
 ## Hilfe und Feedback {since=0.13.0}
 

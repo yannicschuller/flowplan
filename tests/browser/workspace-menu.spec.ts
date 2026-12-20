@@ -80,8 +80,13 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   const row = account.locator(".workspace-menu-split").filter({ hasText: "Über Flowplan" });
   await expect(row.getByRole("menuitem")).toHaveCount(2);
   await expect(row.getByRole("menuitem", { name: "Was ist neu" })).toHaveAttribute("title", "Was ist neu");
-  const [about, news] = [await row.getByRole("menuitem").first().boundingBox(), await row.getByRole("menuitem").last().boundingBox()];
-  expect(Math.abs((about?.y ?? 0) - (news?.y ?? 1))).toBeLessThan(2);
+  // Measured once the phone's sheet has settled (it slides and resizes in).
+  await expect
+    .poll(async () => {
+      const [about, news] = [await row.getByRole("menuitem").first().boundingBox(), await row.getByRole("menuitem").last().boundingBox()];
+      return Math.abs((about?.y ?? 0) - (news?.y ?? 100));
+    })
+    .toBeLessThan(2);
   expect(texts.at(-1)).toBe("Abmelden");
   await expect(account.getByRole("menuitem", { name: "Abmelden" })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Abmelden" })).toHaveClass(/workspace-menu-sign-out/);

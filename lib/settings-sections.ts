@@ -820,6 +820,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Version", en: "Version" }, keywords: { de: "build commit beta release update", en: "build commit beta release update" }, anchor: "version" },
       { title: { de: "Lizenz & Quellcode", en: "Licence & source code" }, keywords: { de: "lizenz agpl quellcode source github", en: "licence license agpl source code github" }, anchor: "licence" },
       { title: { de: "Für Bug-Report kopieren", en: "Copy for bug report" }, keywords: { de: "bug report fehlerbericht installation details diagnose kopieren zwischenablage gerät browser", en: "bug report installation details diagnostics copy clipboard device browser" }, anchor: "bug-report" },
+      { title: { de: "Begriffe für Umsteiger", en: "Terms for switchers" }, keywords: { de: "begriffe glossar umzug umsteigen notion affine obsidian anytype evernote confluence bookstack wie heißt", en: "terms glossary moving switching notion affine obsidian anytype evernote confluence bookstack what is it called" }, anchor: "glossary" },
       { title: { de: "Fehler melden", en: "Report a bug" }, keywords: { de: "bug issue github", en: "bug issue github" }, anchor: "bug" },
       { title: { de: "Flowplan unterstützen", en: "Support Flowplan" }, keywords: { de: "unterstützen sponsor spenden github sponsors", en: "support sponsor donate github sponsors" }, anchor: "support" },
     ],

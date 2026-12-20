@@ -1309,6 +1309,23 @@ const pages: Scene[] = [
       if (inset) await page.evaluate(() => document.documentElement.setAttribute("data-desktop-titlebar", "inset"));
     },
   })),
+  // The desktop app's own title bar on Windows and Linux (#1374): the top
+  // bar is the window's drag area and leaves room at its right for the
+  // system's window buttons (which only the app draws) and the update button.
+  {
+    id: "desktop-app-overlay-titlebar",
+    group: "Pages",
+    title: "Desktop app – top bar as the title bar (Windows, Linux)",
+    path: "#home",
+    devices: ["desktop"],
+    covers: ["app/desktop-chrome.css"],
+    steps: async (page) => {
+      await page.evaluate(() => {
+        document.documentElement.setAttribute("data-desktop-titlebar", "overlay");
+        document.documentElement.style.setProperty("--desktop-titlebar-inset-right", "48px");
+      });
+    },
+  },
   // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
   // or meetings on); on phones in the slide-out sidebar.
   {
@@ -4648,14 +4665,66 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // "Start introduction" sits in the tab "Editor" of Appearance &
+    // language: only the chosen tab is drawn, so the address names it.
     id: "onboarding",
     group: "Dialogs",
     title: "Introduction (onboarding)",
-    path: "#settings/appearance",
+    path: "#settings/appearance/introduction",
     covers: ["components/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       await waitDialog(page, "Welcome to Flowplan");
+    },
+  },
+  {
+    // What sets Flowplan apart (#1374): five points instead of a tour.
+    id: "onboarding-points",
+    group: "Dialogs",
+    title: "Introduction: what makes Flowplan different",
+    path: "#settings/appearance/introduction",
+    covers: ["components/onboarding.tsx"],
+    steps: async (page) => {
+      await button(page, "Start introduction").click();
+      const intro = dialog(page, "Welcome to Flowplan");
+      await intro.waitFor();
+      const heading = intro.getByRole("heading", { name: "What makes Flowplan different" });
+      for (let i = 0; i < 8 && !(await heading.isVisible()); i++) {
+        const create = intro.getByRole("button", { name: /^Create \d+ and continue$/ });
+        await ((await create.isVisible()) ? create : button(intro, "Continue")).click();
+      }
+      await heading.waitFor();
+    },
+  },
+  {
+    // "Skip introduction" after the first screen asks first (#1374).
+    id: "onboarding-skip-confirm",
+    group: "Dialogs",
+    title: "Introduction: end it?",
+    path: "#settings/appearance/introduction",
+    covers: ["components/onboarding.tsx"],
+    steps: async (page) => {
+      await button(page, "Start introduction").click();
+      const intro = dialog(page, "Welcome to Flowplan");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await button(intro, "Skip introduction").click();
+      await page.getByRole("alertdialog").last().waitFor();
+    },
+  },
+  {
+    // Settings → About Flowplan → "Terms for switchers" (#1374): the
+    // introduction's term table at any time.
+    id: "migration-terms",
+    group: "Dialogs",
+    title: "Terms for switchers",
+    path: "#settings/about",
+    covers: ["components/migration-terms.tsx", "components/settings/user/about.tsx"],
+    steps: async (page) => {
+      await button(page, "Show terms").click();
+      const terms = dialog(page, "Terms for switchers");
+      await terms.waitFor();
+      await terms.getByRole("table").waitFor();
     },
   },
   {
@@ -4786,9 +4855,9 @@ const dialogScenes: Scene[] = [
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
-      for (let i = 0; i < 9; i++) await button(assistant, "Continue").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
+      for (let i = 0; i < 9; i++) await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
       await assistant.getByText("Anyone", { exact: true }).click();
-      await button(assistant, "Continue").click();
+      await button(assistant, "Next question").click();
       await assistant.getByText("More than 100", { exact: true }).click();
       await button(assistant, "Show proposal").click();
       await assistant.getByRole("group", { name: "Protective settings" }).waitFor();
@@ -4833,7 +4902,7 @@ const dialogScenes: Scene[] = [
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       const answer = async (text: string) => assistant.getByText(text, { exact: true }).click();
-      const next = async () => button(assistant, "Continue").click();
+      const next = async () => button(assistant, "Next question").click();
       await answer("Learning");
       await next();
       await answer("On my own");
