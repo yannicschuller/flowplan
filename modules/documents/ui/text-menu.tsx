@@ -111,6 +111,8 @@ import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/modu
 import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type ClipboardCommand } from "@/modules/ui/text-menu-clipboard";
 import { toolbarLayout } from "@/modules/documents/toolbar-layout-client";
 import { followScroll, inView, keepInside, stopFollowing } from "@/modules/ui/scroll-follow";
+import { requestBlockMenu } from "@/modules/documents/block-menu-request";
+import type { BlockMenuItem } from "@/modules/ui/ui/block-menu";
 
 const loadMathSolve = () => import("@/modules/math/math-solve");
 const loadMathAnalysis = () => import("@/modules/math/math-analysis");
@@ -502,6 +504,8 @@ export function TextMenu({
   // it with the text in the same frame (#1186, modules/ui/scroll-follow.ts); a
   // scroll places it again (measureRef): its side, whether it hides.
   const [below, setBelow] = useState(false);
+  // Which of the compact panel's lists is open where no block menu opened.
+  const [ownSub, setOwnSub] = useState<string | null>(null);
   // The menu without a formatting toolbar is Notion's compact panel: below
   // the end of the selection, its right edge there.
   const compactMenu = !!editor && !editor.isDestroyed && editable && !!tools && !toolbarOf(editor);
@@ -706,10 +710,23 @@ export function TextMenu({
       }
     }
   };
-  const subMenu = (props: { label: string; trigger: React.ReactNode; className?: string; title?: string; children: React.ReactNode }) => (
-    <Dropdown.Root modal={false}>
+  // `blockMenu`: in the compact panel the button opens the block menu of
+  // the selection's block instead (Notion's "Turn into" and "…", the same
+  // menu as the block handle); its own list opens only where none does.
+  const subMenu = (props: { label: string; trigger: React.ReactNode; className?: string; title?: string; children: React.ReactNode; blockMenu?: { key: string; open: (anchor: DOMRect) => boolean } }) => {
+    const own = props.blockMenu;
+    const controlled = own && {
+      open: ownSub === own.key,
+      onOpenChange: (next: boolean) => {
+        const button = menu.current?.querySelector<HTMLElement>(`[data-sub="${own.key}"]`);
+        if (next && button && own.open(button.getBoundingClientRect())) return close();
+        setOwnSub(next ? own.key : null);
+      },
+    };
+    return (
+    <Dropdown.Root modal={false} {...controlled}>
       <Dropdown.Trigger asChild>
-        <button type="button" className={props.className} aria-label={props.label} title={props.title ?? props.label} onMouseDown={(e) => e.preventDefault()}>
+        <button type="button" data-sub={props.blockMenu?.key} className={props.className} aria-label={props.label} title={props.title ?? props.label} onMouseDown={(e) => e.preventDefault()}>
           {props.trigger}
         </button>
       </Dropdown.Trigger>
@@ -727,7 +744,8 @@ export function TextMenu({
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>
-  );
+    );
+  };
   const subItem = (label: string, icon: React.ReactNode, action: () => void, active = false, key?: string) => (
     <Dropdown.Item
       key={key ?? label}
@@ -839,15 +857,20 @@ export function TextMenu({
   // out like Notion's panel: the type, then five and five icons; the full
   // menu keeps its single row.
   const recentColors = readRecentColors();
-  const pickColor = (kind: "text" | "background", color: string | null) => () => {
+  // The panel stays open after a pick (Notion's): text and background can
+  // be set one after the other; Escape or a click elsewhere closes it.
+  const pickColor = (kind: "text" | "background", color: string | null) => (event: Event) => {
+    event.preventDefault();
     if (kind === "text") {
       if (color) chain().setTextColor(color).run();
       else chain().unsetTextColor().run();
     } else if (color) chain().setHighlight({ color }).run();
     else chain().unsetHighlight().run();
     if (color) rememberColor({ kind, color });
-    close();
   };
+  // The panel's "A" shows the colours of the selection.
+  const shownText = z.string().safeParse(editor.getAttributes("textStyle").color).data;
+  const shownBackground = z.string().safeParse(editor.getAttributes("highlight").color).data;
   const textSwatch = (id: keyof typeof colorNames | null, color: string | null, key: string) => (
     <Dropdown.Item
       key={key}
@@ -876,7 +899,13 @@ export function TextMenu({
       label: t("Text- und Hintergrundfarbe", "Text and background colour"),
       title: t("Farbe", "Colour"),
       className: compact ? "text-menu-color-button" : undefined,
-      trigger: compact ? <span className="text-menu-color-glyph" aria-hidden>A</span> : <Palette size={16} />,
+      trigger: compact ? (
+        <span className="text-menu-color-glyph" style={{ color: shownText, background: shownBackground }} aria-hidden>
+          A
+        </span>
+      ) : (
+        <Palette size={16} />
+      ),
       children: (
         <div className="color-menu">
           {recentColors.length > 0 && (
@@ -911,6 +940,7 @@ export function TextMenu({
       label: t(`Umwandeln in: ${currentLabel}`, `Turn into: ${currentLabel}`),
       title: t("Umwandeln in", "Turn into"),
       className: "text-menu-turn-button",
+      blockMenu: compact ? { key: "turn", open: (anchor) => requestBlockMenu(editor.view.dom, { view: "turn", anchor }) } : undefined,
       trigger: compact ? (
         <>
           <TextT size={16} className="text-menu-type-icon" aria-hidden />
@@ -925,7 +955,6 @@ export function TextMenu({
       ),
       children: (
         <>
-          <Dropdown.Label className="text-menu-sub-label">{t("Umwandeln in", "Turn into")}</Dropdown.Label>
           {turnLabels.map(([kind, label, icon]) => subItem(label, icon, () => turnInto(kind), sameKind(kind, current.kind)))}
           <Dropdown.Item
             className="dropdown-item text-menu-sub-item"
@@ -1014,12 +1043,41 @@ export function TextMenu({
       .then(() => showToast({ text: t("Kopiert", "Copied") }))
       .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
   };
+  // The rarer formatting as the "Format" level of the block menu, when "…"
+  // opens it (the compact panel).
+  const formatItems = (): BlockMenuItem[] => {
+    const item = (label: string, icon: React.ReactNode, action: () => void, checked?: boolean): BlockMenuItem => ({ label, icon, run: action, ...(checked !== undefined && { checked }) });
+    const cloze: BlockMenuItem[] = !editor.schema.marks.cloze
+      ? []
+      : editor.isActive("cloze")
+        ? [item(t("Lücke entfernen", "Remove cloze"), <Cards />, () => chain().unsetCloze().run(), true)]
+        : [
+            item(t("Als Lücke (neue Nummer)", "As cloze (new number)"), <Cards />, () => chain().setCloze().run()),
+            item(t("Als Lücke (gleiche Nummer wie vorige)", "As cloze (same number as before)"), <Cards />, () => chain().setCloze({ same: true }).run()),
+          ];
+    return [
+      item(t("Markieren", "Highlight"), <HighlighterCircle />, () => chain().toggleHighlight().run(), editor.isActive("highlight")),
+      item(t("Hochgestellt", "Superscript"), <TextSuperscript />, () => chain().toggleSuperscript().run(), editor.isActive("superscript")),
+      item(t("Tiefgestellt", "Subscript"), <TextSubscript />, () => chain().toggleSubscript().run(), editor.isActive("subscript")),
+      item(t("Verdecken (Spoiler)", "Hide (spoiler)"), <EyeSlash />, () => chain().toggleMark("spoiler").run(), editor.isActive("spoiler")),
+      ...cloze,
+      "separator",
+      item(t("Linksbündig", "Align left"), <TextAlignLeft />, () => chain().unsetTextAlign().run()),
+      item(t("Zentrieren", "Centre"), <TextAlignCenter />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" })),
+      item(t("Rechtsbündig", "Align right"), <TextAlignRight />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" })),
+      "separator",
+      ...(tools ? [item(t("Autoren anzeigen", "Show authors"), <UsersThree />, () => tools.setAuthors(!tools.authors), tools.authors), item(t("Inhaltsverzeichnis", "Table of contents"), <TreeView />, () => tools.outline())] : []),
+      ...(editable && editor.can().openFootnote() ? [item(t("Fußnote einfügen", "Insert footnote"), <Note />, () => editor.commands.openFootnote())] : []),
+      ...(!empty ? [item(t("Kopieren", "Copy"), <Copy />, copySelection)] : []),
+    ];
+  };
   const moreButton =
     full &&
     tools &&
     subMenu({
       label: t("Weitere Formatierungen", "More formatting"),
       trigger: <DotsThree size={16} weight="bold" />,
+      blockMenu: compact ? { key: "more", open: (anchor) => requestBlockMenu(editor.view.dom, { view: "main", anchor, format: formatItems() }) } : undefined,
       children: (
         <>
           {compact && (

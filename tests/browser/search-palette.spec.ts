@@ -32,8 +32,8 @@ test("⌘K: hits with path and date, recently visited pages and records by day",
 
   // Nothing typed: today's visits, newest first, each with its path.
   await page.keyboard.press("ControlOrMeta+k");
-  const recent = page.locator(".palette-group").filter({ has: page.locator("#palette-recent-title") });
-  await expect(page.locator("#palette-recent-title")).toHaveText("Zuletzt angesehen · Heute");
+  const recent = page.locator(".palette-group").filter({ has: page.locator("#palette-recent-today") });
+  await expect(page.locator("#palette-recent-today")).toHaveText("Heute");
   const recentRows = recent.locator(".palette-option").filter({ hasText: stamp });
   await expect(recentRows).toHaveCount(3, { timeout: 15_000 });
   await expect(recentRows.nth(0)).toContainText(`${stamp} Beta`);
@@ -51,10 +51,9 @@ test("⌘K: hits with path and date, recently visited pages and records by day",
   const alphaHit = hits.filter({ hasText: `${stamp} Alpha` });
   await expect(alphaHit.locator(".palette-path")).toContainText(`Wurzel ${stamp}`);
   for (const option of await hits.all()) {
-    const date = info.project.name === "mobile" ? option.locator(".palette-date-inline") : option.locator(".palette-date");
-    await expect(date).toContainText("Bearbeitet");
+    await expect(option.locator(".palette-date")).toContainText("Bearbeitet");
   }
-  await expect(page.locator(".palette-results-head")).toContainText("Treffer");
+  await expect(page.locator(".palette-results-head")).toContainText("Suchergebnisse");
   await expect(page.getByLabel("Sortierung")).toBeVisible();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/hits-${info.project.name}-light.png` });
 
@@ -62,7 +61,7 @@ test("⌘K: hits with path and date, recently visited pages and records by day",
     await page.emulateMedia({ colorScheme: "dark" });
     await page.screenshot({ path: `${process.env.SHOTS_DIR}/hits-${info.project.name}-dark.png` });
     await input.fill("");
-    await expect(page.locator("#palette-recent-title")).toBeVisible();
+    await expect(page.locator("#palette-recent-today")).toBeVisible();
     await page.screenshot({ path: `${process.env.SHOTS_DIR}/recent-${info.project.name}-dark.png` });
     await page.emulateMedia({ colorScheme: "light" });
   }

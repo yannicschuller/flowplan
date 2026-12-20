@@ -67,3 +67,24 @@ export function setAllGroups(state: NavGroupState, groups: GroupMeta[], open: bo
 export function allGroupsOpen(state: NavGroupState, groups: GroupMeta[], currentKey: string | null) {
   return groups.every((g) => isGroupOpen(state, g, currentKey));
 }
+
+// The dialog's sidebar (modules/settings/ui/nav-dialog.tsx): four flat lists
+// instead of the folding groups above – Account, Workspace, Features (every
+// other personal section, in the list's order) and, for administrators, the
+// instance. The sections named here lead their group in this order.
+export type DialogNavGroupId = "account" | "workspace" | "features" | "instance";
+const ACCOUNT_SECTIONS = ["account", "appearance", "notifications", "sharing", "security"];
+const WORKSPACE_SECTIONS = ["workspace", "members", "groups", "spaces", "data"];
+
+export function dialogNavGroups<S extends { area: SettingsArea; id: string }>(sections: S[]): { id: DialogNavGroupId; sections: S[] }[] {
+  const own = sections.filter((s) => s.area === "settings");
+  const named = (ids: string[]) => ids.flatMap((id) => own.filter((s) => s.id === id));
+  const used = new Set([...ACCOUNT_SECTIONS, ...WORKSPACE_SECTIONS]);
+  const groups: { id: DialogNavGroupId; sections: S[] }[] = [
+    { id: "account", sections: named(ACCOUNT_SECTIONS) },
+    { id: "workspace", sections: named(WORKSPACE_SECTIONS) },
+    { id: "features", sections: own.filter((s) => !used.has(s.id)) },
+    { id: "instance", sections: sections.filter((s) => s.area === "admin") },
+  ];
+  return groups.filter((g) => g.sections.length > 0);
+}

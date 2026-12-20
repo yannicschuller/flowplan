@@ -6,7 +6,7 @@
 // a stored one shows as "…abcd"; an empty field keeps it.
 import { displayTime } from "@/modules/shared/display-date";
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowSquareOut, PaperPlaneTilt, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, Bell, BellRinging, ChatsCircle, type Icon, PaperPlaneTilt, Plus, Trash } from "@phosphor-icons/react";
 import {
   messengerErrorText,
   messengerNames,
@@ -24,9 +24,17 @@ import { api, friendlyError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
+import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 
 type Note = { tone: "ok" | "error" | "info"; text: string } | null;
 type Form = { service: MessengerService; mode: "bot" | "own" } | null;
+
+// The tile of a service in the settings dialog's list (a neutral icon, no brand artwork).
+const SERVICE_ICON = { telegram: PaperPlaneTilt, gotify: BellRinging, ntfy: Bell, matrix: ChatsCircle } satisfies Record<MessengerService, Icon>;
+const serviceTile = (service: MessengerService) => {
+  const ServiceIcon = SERVICE_ICON[service];
+  return <ServiceIcon size={18} />;
+};
 
 function deliveryError(code: string | null | undefined, t: ReturnType<typeof useT>) {
   return code && /^(?:auth|notfound|private|unreachable|rate_limited|server|rejected)(?::[1-5]\d\d)?$/.test(code)
@@ -36,6 +44,9 @@ function deliveryError(code: string | null | undefined, t: ReturnType<typeof use
 
 export function MessengerSettings({ overview, onChange }: { overview: MessengerOverview; onChange: (next: MessengerOverview) => void }) {
   const t = useT();
+  // The dialog lists every service as a row with a tile and its own
+  // "Verbinden" button; the page (phones) keeps one row of buttons.
+  const dialog = useSettingsDialog();
   const [form, setForm] = useState<Form>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, Note>>({});
@@ -82,14 +93,22 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
     <SettingGroup
       id="messengers"
       title={t("Chat-Apps", "Chat apps")}
-      description={t(
-        "Benachrichtigungen sofort in Telegram, Gotify, ntfy oder Matrix – welche Arten, stellst du oben in der Spalte „Chat-Apps“ ein. Zugangsdaten werden verschlüsselt gespeichert und nie wieder angezeigt.",
-        "Notifications right away in Telegram, Gotify, ntfy or Matrix – choose the kinds above in the “Chat apps” column. Credentials are stored encrypted and never shown again.",
-      )}
+      description={
+        dialog
+          ? t(
+              "Benachrichtigungen sofort in Telegram, Gotify, ntfy oder Matrix – welche Arten, stellst du unter „Nach Art anpassen“ in der Spalte „Chat-Apps“ ein. Zugangsdaten werden verschlüsselt gespeichert und nie wieder angezeigt.",
+              "Notifications right away in Telegram, Gotify, ntfy or Matrix – choose the kinds under “Customize by type” in the “Chat apps” column. Credentials are stored encrypted and never shown again.",
+            )
+          : t(
+              "Benachrichtigungen sofort in Telegram, Gotify, ntfy oder Matrix – welche Arten, stellst du oben in der Spalte „Chat-Apps“ ein. Zugangsdaten werden verschlüsselt gespeichert und nie wieder angezeigt.",
+              "Notifications right away in Telegram, Gotify, ntfy or Matrix – choose the kinds above in the “Chat apps” column. Credentials are stored encrypted and never shown again.",
+            )
+      }
     >
       {overview.targets.map((target) => (
         <SettingRow
           key={target.id}
+          icon={dialog ? serviceTile(target.service) : undefined}
           label={messengerNames[target.service]}
           description={
             <span className="display-grid gap-1.5 justify-items-start">
@@ -147,7 +166,21 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
           </div>
         </SettingRow>
       ))}
-      {!form && addable.length > 0 && (
+      {!form && addable.length > 0 && dialog &&
+        addable.map((service) => (
+          <SettingRow key={service} icon={serviceTile(service)} label={messengerNames[service]} description={t("Nicht verbunden", "Not connected")}>
+            <button
+              disabled={disabled}
+              type="button"
+              className="button compact"
+              aria-label={t(`${messengerNames[service]} verbinden`, `Connect ${messengerNames[service]}`)}
+              onClick={() => setForm({ service, mode: service === "telegram" && overview.bot ? "bot" : "own" })}
+            >
+              {t("Verbinden", "Connect")}
+            </button>
+          </SettingRow>
+        ))}
+      {!form && addable.length > 0 && !dialog && (
         <SettingRow
           label={overview.targets.length ? t("Weitere Chat-App", "Another chat app") : t("Chat-App verbinden", "Connect a chat app")}
           description={t("Pro Dienst eine Verbindung.", "One connection per service.")}

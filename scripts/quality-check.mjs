@@ -284,7 +284,7 @@ const PAGES = [
   // The start page with its widgets; customizing loads on demand
   // (modules/home/ui/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 1307.6, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1379.8, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/overview", name: "settings", signedIn: true, measuredKb: 1379.8, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1446.7, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
@@ -403,6 +403,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
     for (const root of document.querySelectorAll('[aria-hidden="true"]'))
       for (const el of [root, ...root.querySelectorAll(focusable)]) {
         if (!el.matches(focusable) || el.closest("[inert]") || el.disabled) continue;
+        if (el.matches('span[data-base-ui-focus-guard][data-type="inside"]:empty')) continue;
         const tabindex = el.getAttribute("tabindex");
         if (tabindex !== null && Number(tabindex) < 0) continue;
         if (el.type === "hidden" || !el.checkVisibility({ visibilityProperty: true })) continue;

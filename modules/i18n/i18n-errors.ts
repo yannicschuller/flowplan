@@ -745,6 +745,7 @@ const exact = {
   "Eine neue Version des Entwurfs ist verfügbar. Er wird neu geladen.": "A new version of the draft is available. It is being reloaded.",
   "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.": "Workflow pages cannot be published or shared by link.",
   "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.": "Workflow pages cannot be saved as templates yet.",
+  "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.": "The page has content by now and stays as it is.",
   "Workflow-Seiten lassen sich nur mit Mitgliedern teilen, nicht mit Gästen.": "Workflow pages can only be shared with members, not with guests.",
   "Workflows sind auf dieser Instanz abgeschaltet.": "Workflows are switched off on this instance.",
   "Höchstens 150 Knoten.": "At most 150 nodes.",

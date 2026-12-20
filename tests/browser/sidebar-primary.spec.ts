@@ -97,6 +97,7 @@ test("desktop sidebar actions sit above Search and primary rows keep equal width
   await expect(inbox).toHaveAttribute("aria-current", "page");
   await tasks.hover();
   await checkRows();
-  await toolbar.locator(".sidebar-new-page").click();
+  // A plain click creates an untitled page; Shift opens the window.
+  await toolbar.locator(".sidebar-new-page").click({ modifiers: ["Shift"] });
   await expect(page.getByRole("dialog", { name: "Neue Seite" })).toBeVisible();
 });
