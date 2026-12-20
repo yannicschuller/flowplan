@@ -1309,6 +1309,23 @@ const pages: Scene[] = [
       if (inset) await page.evaluate(() => document.documentElement.setAttribute("data-desktop-titlebar", "inset"));
     },
   })),
+  // The desktop app's own title bar on Windows and Linux (#1374): the top
+  // bar is the window's drag area and leaves room at its right for the
+  // system's window buttons (which only the app draws) and the update button.
+  {
+    id: "desktop-app-overlay-titlebar",
+    group: "Pages",
+    title: "Desktop app – top bar as the title bar (Windows, Linux)",
+    path: "#home",
+    devices: ["desktop"],
+    covers: ["app/desktop-chrome.css"],
+    steps: async (page) => {
+      await page.evaluate(() => {
+        document.documentElement.setAttribute("data-desktop-titlebar", "overlay");
+        document.documentElement.style.setProperty("--desktop-titlebar-inset-right", "48px");
+      });
+    },
+  },
   // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
   // or meetings on); on phones in the slide-out sidebar.
   {
