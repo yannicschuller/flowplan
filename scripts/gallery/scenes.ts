@@ -6239,9 +6239,10 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
       await page.getByRole("menuitem", { name: "Share …" }).click();
       const share = page.getByRole("dialog");
-      await share.getByRole("list", { name: "People" }).waitFor();
-      // The first person of the workspace, when it has others.
+      // People appear once a name is typed; the first one found is ticked.
+      await share.getByRole("searchbox").fill("a");
       const person = share.getByRole("checkbox").first();
+      await person.waitFor({ timeout: 5000 }).catch(() => undefined);
       if (await person.count()) await person.check();
     },
   },
@@ -6275,6 +6276,8 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      // The menu's Flowplan items come once the mail is loaded.
+      await page.locator(".mail-attachment").first().waitFor();
       await page.getByRole("button", { name: "More actions" }).first().click();
       await page.getByRole("menuitem", { name: "Insert into a page …" }).click();
       await waitDialog(page, "Insert into a page");

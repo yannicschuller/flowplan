@@ -518,7 +518,9 @@ export class MailRuntime {
       else if (JSON.stringify(old.account) !== JSON.stringify(entry.account)) this.dropClient(id);
     }
     for (const id of before.keys()) if (!next.has(id) && !this.contents.accounts.some((a) => a.id === id)) this.dropClient(id);
-    this.restartWatching();
+    // Watching anew only when the set of mailboxes changed.
+    const sameSet = before.size === next.size && [...next.keys()].every((id) => before.has(id));
+    if (!sameSet) this.restartWatching();
     if (!housekeeping) return;
     let changed = false;
     for (const entry of next.values()) {

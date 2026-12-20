@@ -3825,6 +3825,8 @@ export default function WorkspaceApp({
   // What the mail client gets from the workspace (components/mail/use-mail.ts):
   // who is signed in, the people for address suggestions, where a mail can
   // become a page, task or record, and how to go somewhere.
+  const mailPagesRef = useRef(titledPages);
+  mailPagesRef.current = titledPages;
   const mailCtx = useMemo(
     () =>
       mailBoot
@@ -3837,10 +3839,11 @@ export default function WorkspaceApp({
             spaces: boot.workspace.role === "viewer" ? [] : boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id))).map((sp) => ({ id: sp.id, name: sp.name })),
             databases: calendarTargets.databases,
             // Documents a mail card can go into (docs/specs/mail.md "Mail cards").
-            pages:
+            // Read when the dialog opens, so page changes do not rebuild this context.
+            pages: () =>
               boot.workspace.role === "viewer"
                 ? []
-                : titledPages
+                : mailPagesRef.current
                     .filter((p) => p.kind === "document" && !p.deleted_at && !p.locked && (!writableSpaces || writableSpaces.has(p.space_id)))
                     .slice(0, 2000)
                     .map((p) => ({ id: p.id, title: p.title, spaceId: p.space_id })),
@@ -3857,7 +3860,7 @@ export default function WorkspaceApp({
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mailBoot, boot.user.id, boot.user.name, boot.workspace.id, boot.workspace.role, boot.members, boot.spaces, writableSpaces, calendarTargets, titledPages, phone, dark],
+    [mailBoot, boot.user.id, boot.user.name, boot.workspace.id, boot.workspace.role, boot.members, boot.spaces, writableSpaces, calendarTargets, phone, dark],
   );
   const sidebarTabs = useMemo(
     () => sidebarTabsShown({ on: sidebarTabsOn, layout: sidebarTabLayout, ...tabsAvailable }),

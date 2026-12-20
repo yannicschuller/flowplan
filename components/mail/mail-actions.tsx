@@ -71,8 +71,9 @@ export function mailPlainText(mail: ParsedMail): string {
 export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEnvelope; mail: ParsedMail; onClose: () => void }) {
   const t = useT();
   const ctx = useMailContext();
+  const [pages] = useState(() => ctx.pages());
   const [withExcerpt, setWithExcerpt] = useState(false);
-  const [page, setPage] = useState(ctx.pages[0]?.id ?? "");
+  const [page, setPage] = useState(pages[0]?.id ?? "");
   const [busy, setBusy] = useState<"" | "insert" | "copy">("");
   const [error, setError] = useState("");
   const excerpt = mailExcerpt(mailPlainText(mail));
@@ -142,11 +143,11 @@ export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEn
           <input type="checkbox" checked={withExcerpt} disabled={!excerpt} onChange={(e) => setWithExcerpt(e.target.checked)} />
           {t("Kurzen Auszug des Textes zeigen", "Show a short excerpt of the text")}
         </label>
-        {ctx.pages.length > 0 ? (
+        {pages.length > 0 ? (
           <label>
             {t("Seite", "Page")}
             <Select value={page} onChange={(e) => setPage(e.target.value)}>
-              {ctx.pages.map((p) => (
+              {pages.map((p) => (
                 <option key={p.id} value={p.id}>
                   {(p.title || t("Ohne Titel", "Untitled")) + (spaces.size > 1 && spaces.get(p.spaceId) ? ` · ${spaces.get(p.spaceId)}` : "")}
                 </option>
@@ -161,7 +162,7 @@ export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEn
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
           <Button loading={busy === "copy"} disabled={!!busy} onClick={() => void copy()}>
             {t("Kopieren", "Copy")}

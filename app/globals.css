@@ -7534,9 +7534,12 @@ mark[data-color],
   margin: 4px 0 0;
 }
 .mail-card-footer {
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
 }
-.mail-card-footer .text-button {
+.mail-card-note {
+  color: var(--secondary);
   font-size: var(--text-sm);
 }
 .template-cards {

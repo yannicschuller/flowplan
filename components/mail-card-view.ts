@@ -37,12 +37,12 @@ export const mailCardNode = (t: T) =>
           }
           const known = mailKnown();
           const mine = known.state === "unlocked" ? !!card && known.accounts.has(card.account) : mailAvailable();
-          const footer = document.createElement("small");
+          const footer = document.createElement("div");
           footer.className = "mail-card-footer";
           if (card && mine) {
             const open = document.createElement("button");
             open.type = "button";
-            open.className = "text-button";
+            open.className = "button compact";
             open.textContent = known.state === "unlocked" ? t("Mail öffnen", "Open mail") : t("Mail öffnen (entsperren)", "Open mail (unlock)");
             open.addEventListener("click", (event) => {
               event.preventDefault();
@@ -50,7 +50,12 @@ export const mailCardNode = (t: T) =>
               location.hash = "#mail";
             });
             footer.append(open);
-          } else footer.textContent = t("Diese Mail liegt im Postfach einer Person. Ganz lesen kann sie nur, wer das Postfach hat.", "This mail is in someone's mailbox. Only people who have the mailbox can read all of it.");
+          } else {
+            const note = document.createElement("span");
+            note.className = "mail-card-note";
+            note.textContent = t("Diese Mail liegt im Postfach einer Person. Ganz lesen kann sie nur, wer das Postfach hat.", "This mail is in someone's mailbox. Only people who have the mailbox can read all of it.");
+            footer.append(note);
+          }
           dom.append(footer);
         };
         render();

@@ -42,8 +42,10 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
   useEffect(() => setWorkspace(share?.workspace?.id ?? ""), [share?.workspace?.id]);
 
   const already = useMemo(() => new Set(share?.people.map((p) => p.userId) ?? []), [share]);
+  // People appear once something is typed; the ones ticked stay listed.
+  const query = filter.trim().toLowerCase();
   const offered = (candidates?.people ?? []).filter(
-    (p) => !already.has(p.userId) && (!filter.trim() || `${p.name} ${p.email}`.toLowerCase().includes(filter.trim().toLowerCase())),
+    (p) => !already.has(p.userId) && (chosen.has(p.userId) || (!!query && `${p.name} ${p.email}`.toLowerCase().includes(query))),
   );
   const workspaceChanged = workspace !== (share?.workspace?.id ?? "");
   const owner = !share || share.role === "owner";
@@ -170,7 +172,9 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
               <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Name oder E-Mail", "Name or e-mail")} />
             </label>
             {!candidates && !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
-            {candidates && (
+            {candidates && !query && !offered.length && <p className="muted">{t("Tippe einen Namen, um Personen zu finden.", "Type a name to find people.")}</p>}
+            {candidates && query && !offered.length && <p className="muted">{t("Niemand gefunden.", "Nobody found.")}</p>}
+            {candidates && offered.length > 0 && (
               <ul className="mail-share-candidates" aria-label={t("Personen", "People")}>
                 {offered.slice(0, 50).map((p) => (
                   <li key={p.userId}>
@@ -192,7 +196,6 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
                     </label>
                   </li>
                 ))}
-                {!offered.length && <li className="muted">{t("Niemand gefunden.", "Nobody found.")}</li>}
               </ul>
             )}
             {!!candidates?.workspaces.length && (
@@ -223,16 +226,16 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
+          {share && share.role === "owner" && (
+            <Button variant="ghost" disabled={busy} onClick={() => void stop()}>
+              {t("Teilen beenden", "Stop sharing")}
+            </Button>
+          )}
           <Button onClick={onClose}>{t("Schließen", "Close")}</Button>
           {owner && (
             <Button variant="primary" loading={busy} disabled={!chosen.size && !workspaceChanged} onClick={() => void save()}>
               {share ? t("Speichern", "Save") : t("Teilen", "Share")}
-            </Button>
-          )}
-          {share && share.role === "owner" && (
-            <Button variant="ghost" disabled={busy} onClick={() => void stop()}>
-              {t("Teilen beenden", "Stop sharing")}
             </Button>
           )}
         </div>
