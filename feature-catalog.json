@@ -1579,16 +1579,16 @@
         "zh-Hant": "發佈與公開連結"
       },
       "description": {
-        "de": "Seiten im Web veröffentlichen und Links für Menschen ohne Konto teilen.",
-        "en": "Publish pages on the web and share links with people without an account.",
-        "fr": "Publier des pages sur le Web et partager des liens avec des personnes sans compte.",
-        "pl": "Publikuj strony w sieci i udostępniaj linki osobom bez konta.",
-        "pt": "Publicar páginas na web e partilhar ligações com pessoas sem conta.",
-        "zh": "在网上发布页面，并与没有账户的人分享链接。",
-        "ru": "Публикуйте страницы в интернете и делитесь ссылками с людьми без учётной записи.",
-        "es": "Publica páginas en la web y comparte enlaces con personas sin cuenta.",
-        "hi": "पेज वेब पर प्रकाशित करें और बिना खाते वाले लोगों के साथ लिंक साझा करें।",
-        "zh-Hant": "在網上發佈頁面，並與沒有帳號的人分享連結。"
+        "de": "Seiten und ganze Bereiche im Web veröffentlichen, mit Seitenleiste und Suche, und Links für Menschen ohne Konto teilen.",
+        "en": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "fr": "Publiez des pages et des espaces entiers sur le web, avec barre latérale et recherche, et partagez des liens avec des personnes sans compte.",
+        "pl": "Publikuj w sieci strony i całe przestrzenie, z paskiem bocznym i wyszukiwaniem, oraz udostępniaj linki osobom bez konta.",
+        "pt": "Publica páginas e espaços inteiros na Web, com barra lateral e pesquisa, e partilha ligações com pessoas sem conta.",
+        "zh": "在网上发布页面和整个空间，带侧边栏和搜索，并与没有账户的人共享链接。",
+        "ru": "Публикуйте в интернете страницы и целые разделы – с боковой панелью и поиском – и делитесь ссылками с людьми без учётной записи.",
+        "es": "Publica páginas y espacios completos en la web, con barra lateral y búsqueda, y comparte enlaces con personas sin cuenta.",
+        "hi": "पेज और पूरे स्पेस वेब पर प्रकाशित करें, साइड बार और खोज के साथ, और बिना खाते वाले लोगों के साथ लिंक साझा करें।",
+        "zh-Hant": "在網上發佈頁面和整個空間，附側邊欄和搜尋，並與沒有帳戶的人分享連結。"
       },
       "content": {
         "one": {
