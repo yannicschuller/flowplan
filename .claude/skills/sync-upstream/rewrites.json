@@ -211,7 +211,7 @@
       "to": [
         "tests/fixtures/css-scale-allowlist.json"
       ],
-      "note": "Tighten the upstream CSS counts to the fork’s module styles and Tailwind conversions. Tighten the counts after adopting K-Note tokens for the new controls."
+      "note": "Tighten the upstream CSS counts to the fork’s module styles and Tailwind conversions. Tighten the counts after adopting K-Note tokens for the new controls. Tighten the globals.css radius count after adopting the shared radius and title tokens in record views."
     },
     {
       "from": "app/sidebar.css",

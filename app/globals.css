@@ -37471,7 +37471,7 @@ td > span > .required-missing:only-child {
   width: 28px;
   height: 28px;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .record-head-group .icon-button:hover:not(:disabled),
 .record-head-group .share-button:hover {
@@ -37486,7 +37486,7 @@ td > span > .required-missing:only-child {
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--secondary);
   font-size: var(--text-base);
@@ -37654,7 +37654,7 @@ td > span > .required-missing:only-child {
 @media (min-width: 601px) {
 :is(.record-dialog:not(.record-dialog-phone), .record-dock, .record-page) {
   & .row-detail > h2 {
-    font-size: 40px;
+    font-size: var(--text-page-title);
     line-height: 1.2;
     margin-bottom: 18px;
   }
@@ -37684,7 +37684,7 @@ td > span > .required-missing:only-child {
 }
 .record-dock .row-detail > h2,
 .modal.modal-side .row-detail > h2 {
-  font-size: 32px;
+  font-size: var(--text-page-title-compact);
 }
 }
 /* With a mouse: the fold toggle and the text's buttons show on hover. The
@@ -37763,7 +37763,7 @@ td > span > .required-missing:only-child {
   margin: 0;
   padding: 1px 6px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--secondary);
   font-size: var(--text-xs);

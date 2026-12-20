@@ -6140,7 +6140,7 @@
     },
     "tests/fixtures/css-scale-allowlist.json": {
       "upstream": "0e00e2c8bca5cd151a0908d3defd1a2258511d1e",
-      "fork": "71f7b5caedf52bb9dc4874a549408e6b6880b367"
+      "fork": "2982375a3a4ccd7c91df4e0412b12eaf17337f3a"
     },
     "tests/flow-diagram.test.ts": {
       "upstream": "589dc38c0b5931eeaa17f97f4b16a3853620c622",
