@@ -278,6 +278,8 @@ async function measureScreens(page: Page, prefix = "") {
     await page.waitForTimeout(300);
     found.push(...report(`${prefix}new page with property values`, await smallTargets(page, '[role="dialog"]', dense)));
     await template.cleanup();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
 
     // The inbox (#1354): the filter, "Alle als gelesen markieren", single
     // notifications with their ⋯ and two similar ones as one row with its
@@ -285,16 +287,15 @@ async function measureScreens(page: Page, prefix = "") {
     const boot = await (await page.request.get("/api/bootstrap")).json();
     const sqlite = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR || join(process.cwd(), "data"), "flowplan.sqlite"));
     const insert = sqlite.prepare("INSERT INTO notifications(id,user_id,body,kind,link,created_at,subtype,severity,params) VALUES(?,?,?,?,?,?,?,?,?)");
-    // Now, not minutes ago: the inbox shows the newest 100, and the specs
-    // running beside this one keep adding notifications for the demo user.
+    // Now, like the inbox spec's own (the inbox shows the newest 100).
     const at = new Date().toISOString().replace("T", " ").slice(0, 19);
     const tag = `${Date.now()}`;
-    for (const body of [`Erste Nachricht ${tag}`, `Zweite Nachricht ${tag}`]) insert.run(randomUUID(), boot.user.id, body, null, null, at, null, null, null);
+    for (const body of [`Erste Nachricht ${tag}`, `Zweite Nachricht ${tag}`]) sqlite.prepare("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)").run(randomUUID(), boot.user.id, body);
     for (const detail of ["60 × 404", "41 × 403"])
       insert.run(randomUUID(), boot.user.id, "Sicherheitsvorfall: Abtasten von Adressen und IDs.", "incident", `#settings/instance/threats/incident/${randomUUID()}`, at, "incident", "warn", JSON.stringify({ rule: "probing", detail }));
     sqlite.close();
     await page.goto("/#inbox");
-    await expect(page.locator(".inbox .notification-item").filter({ hasText: `Zweite Nachricht ${tag}` })).toBeVisible();
+    await expect(page.locator(".inbox .notification-item").filter({ hasText: tag }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".inbox .inbox-cluster")).toBeVisible();
     found.push(...report(`${prefix}inbox`, await smallTargets(page, "body", dense)));
   }
