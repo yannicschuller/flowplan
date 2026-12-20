@@ -12,7 +12,7 @@ Eine Datenbank hat beliebig viele Ansichten mit eigener Darstellung, Filtern, So
 
 ![Die Datenbank „Projects“ in der Kalenderansicht: oben die Reiter Table, Board, Calendar, Timeline, Gallery, darunter der November 2026 mit Einträgen](/screenshots/calendar.webp "Eine Datenbank in der Kalenderansicht, mit den Reitern der anderen Ansichten.")
 
-Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen anklicken. **Ansicht und Eigenschaften** öffnet **Ansicht konfigurieren** als Seitenfenster neben der Ansicht. {since=0.15.1}
+Neue Ansicht: **+** neben den Reitern, optional einen Namen tippen, dann eine der {{facts.views|word}} Darstellungen anklicken. **Ansicht und Eigenschaften** öffnet **Ansicht konfigurieren** als Seitenfenster. {since=0.15.1}
 
 Ein **Rechtsklick** oder Klick auf den gezeigten Ansichtsreiter öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (Einträge bleiben erhalten; die letzte Ansicht bleibt). Per Ziehen umsortieren, Doppelklick benennt um. Auf Touchscreens öffnet langes Drücken das Menü.
 

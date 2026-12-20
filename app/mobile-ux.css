@@ -299,6 +299,14 @@ label.hit-check {
     min-height: 44px;
     justify-content: center;
   }
+  /* The "…" (visible properties) would be narrower than a finger: touch
+     screens keep the toolbar's Properties chip, the "+" takes the cell. */
+  .data-table .add-property > .add-property-more {
+    display: none;
+  }
+  .data-table .add-property:has(.add-property-more) > button {
+    width: 100%;
+  }
   .heading-fold::after {
     content: "";
     position: absolute;

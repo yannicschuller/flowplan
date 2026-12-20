@@ -11,8 +11,10 @@ import { safeInsets } from "./safe-area";
 // or the right arrow key (`run` does nothing then).
 // `checkbox`: `checked` switches something on or off (a menuitemcheckbox);
 // `keepOpen`: choosing it leaves the menu open (several boxes in a row).
+// `shortcut`: the keys that do the same elsewhere, shown at the right like a
+// hint but kept out of the item's name (`keys`: aria-keyshortcuts).
 export type ContextMenuItem =
-  | { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; submenu?: ContextMenuItem[] }
+  | { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; shortcut?: { label: string; keys: string }; submenu?: ContextMenuItem[] }
   | "separator";
 
 // A small menu at the pointer (right-click): arrow keys move, Escape,
@@ -68,6 +70,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
           aria-checked={item.checked}
           aria-haspopup={item.submenu ? "menu" : undefined}
           aria-expanded={item.submenu ? !nested && sub?.index === index : undefined}
+          aria-keyshortcuts={item.shortcut?.keys}
           disabled={item.disabled}
           className={`dropdown-item${item.danger ? " danger" : ""}${item.submenu && !nested && sub?.index === index ? " open" : ""}`}
           onMouseEnter={(e) => {
@@ -118,6 +121,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
           {item.icon}
           <span>{item.label}</span>
           {item.hint && <span className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground [font-size:var(--text-xs)] [font-variant-numeric:tabular-nums] whitespace-nowrap">{item.hint}</span>}
+          {item.shortcut && <kbd className="dropdown-item-hint ml-auto pl-fixed-16 text-muted-foreground [font-family:inherit] [font-size:var(--text-xs)] whitespace-nowrap" aria-hidden="true">{item.shortcut.label}</kbd>}
           {item.submenu && <CaretRight size={12} className="ml-auto text-muted-foreground" aria-hidden />}
         </button>
       ),

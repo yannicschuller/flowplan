@@ -8595,11 +8595,11 @@
     },
     "tests/visual/__screenshots__/database-table-fr.png": {
       "upstream": "d2254a17436c675aafdfec32a5fd566979a74ea5",
-      "fork": "ed5fe03ae4029a872f3cb522d80ffaf7623d6066"
+      "fork": "c34b13de058449951155ef22f7c147a4ee482f3a"
     },
     "tests/visual/__screenshots__/database-table.png": {
       "upstream": "7ade6e346f195c5d1f66e798529e4a566db115fb",
-      "fork": "c6ed7320697e7178fe363e71e14e8595e39ac02a"
+      "fork": "1b1b7404c5249ab516acb7f3fd3f1ed6f9066280"
     },
     "tests/visual/__screenshots__/document-en.png": {
       "upstream": "fa148b3bcc5b614208c2c96d262a164e7cfddc2e",

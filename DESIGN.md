@@ -193,11 +193,40 @@ wenn er verloren war.
 
 Wer die Ansichten bearbeiten darf: Ein Klick auf den gezeigten Ansichts-Tab
 öffnet dasselbe Menü wie ein Rechtsklick, unter dem Tab verankert; ein
-Doppelklick schließt es und benennt im Tab um. Das „+“ neben den Tabs öffnet
-ein verankertes Popover (360 px, Raster mit 4 Spalten), dessen Eintrag die
-Ansicht sofort anlegt. Am Telefon öffnet das Menü als Sheet und das Umbenennen
-als Dialog; nur die Tabellenansicht einer geöffneten Datenbank (Karten oder
-Tabelle) legt Ansichten über den Dialog mit Name und Typ an.
+Doppelklick schließt es und benennt im Tab um. Ein kleiner Pfeil im
+gezeigten Tab erscheint beim Hover oder Tastaturfokus; sein Platz bleibt
+immer frei, damit der Tab überall gleich breit ist. Das „+“ neben den Tabs
+öffnet ein verankertes Popover (360 px): oben ein optionales Namensfeld,
+darunter ein Raster mit 4 Spalten, dessen Eintrag die Ansicht sofort anlegt
+(ohne Namen heißt sie wie der Typ). Mit der Tastatur geöffnet steht der Fokus
+im Namensfeld; ↓ führt ins Raster, ↑ auf dem ersten Typ zurück ins Feld. Am Telefon öffnet das Menü als Sheet und
+das Umbenennen als Dialog; nur die Tabellenansicht einer geöffneten
+Datenbank (Karten oder Tabelle) legt Ansichten über den Dialog mit Name und
+Typ an.
+
+- **Tabellenkopf:** Am Ende stehen „+“ (Eigenschaft hinzufügen) und „…“
+  (sichtbare Eigenschaften). „…“ öffnet den Eigenschaften-Chip der
+  Werkzeugleiste und erscheint nur, wo diese Leiste da ist (nicht eingebettet,
+  nicht in der Telefon-Tabelle), für Bearbeitende und nicht auf Touchscreens
+  (dort wäre er schmaler als ein Finger; der Chip bleibt).
+- **Menü eines Eintrags** (Rechtsklick): bei einem Eintrag, den man ändern
+  darf, auch „Symbol hinzufügen/ändern“; auf einer Tabellenzeile zusätzlich
+  „Eigenschaft bearbeiten“ als Untermenü der bearbeitbaren sichtbaren
+  Spalten, das die Zelle in der Zeile öffnet. Tastenkürzel stehen rechts im
+  Eintrag (`<kbd>`, nicht Teil des Namens, dafür `aria-keyshortcuts`).
+- **Tasten einer Tabellenzeile:** Auf der fokussierten Zeile oder ihrem
+  Titel dupliziert ⌘D / Strg+D, Entf oder Rücktaste legt sie in den Papierkorb,
+  beides mit Rückgängig (eine Kopie, die seitdem jemand geändert hat, auch nur ihren Text, bleibt,
+  und eine Meldung sagt es); gehört sie zur Auswahl, gilt es für alle
+  ausgewählten, auch die eines „Alle auswählen“, die nicht geladen sind, und
+  mit dem Stand beim Auswählen (wie die Leiste der Auswahl).
+  In Zellen und Eingabefeldern bleiben die Tasten unberührt.
+- **„Neu“** in der Werkzeugleiste ist am Desktop ein geteilter Knopf: links
+  ein Eintrag (mit Standardvorlage), der Pfeil rechts bietet die Vorlagen,
+  „Leerer Eintrag“ und „Datensatzvorlagen …“.
+- **Auswahl- und Mehrfachauswahl-Zellen:** Die Suche heißt „Option wählen
+  oder anlegen“, die Liste ist mindestens 240 px breit; „Anlegen“ steht unter
+  den passenden Optionen.
 
 - **Heute:** `--today` (#d1453b) füllt im Kalender den Kreis um die
   Tageszahl (weiße Ziffern) und färbt die Heute-Linie der Timeline. Als

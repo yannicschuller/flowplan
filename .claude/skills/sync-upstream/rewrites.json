@@ -90813,7 +90813,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table-fr.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Also the table view's header “…” and the split “New” button (Notion parity round 3)."
     },
     {
       "from": "tests/visual/__screenshots__/database-table.png",
@@ -90821,7 +90821,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Also the table view's header “…” and the split “New” button (Notion parity round 3)."
     },
     {
       "from": "tests/visual/__screenshots__/document-en.png",

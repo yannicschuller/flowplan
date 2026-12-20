@@ -12,11 +12,12 @@ export function useUndo({ core, places }: { core: PageDataState; places: Places 
   // commands, built from the current state, one after the other.
   const runUndo = async (plan: UndoPlan) => {
     try {
-      for (const command of plan.commands({ boot: bootRef.current, data: dataRef.current })) {
+      const now = { boot: bootRef.current, data: dataRef.current };
+      for (const command of plan.commands(now)) {
         undoing.add(command);
         await mutate(command);
       }
-      showToast({ text: tr("Rückgängig gemacht", "Undone") });
+      showToast({ text: plan.done?.(now) ?? tr("Rückgängig gemacht", "Undone") });
       if (plan.reopen) runWorkspaceAction(openPageRef.current(plan.reopen));
     } catch (e) {
       notifyError(e);
