@@ -288,7 +288,7 @@
 }
 .mail-row a:focus-visible {
   outline: none;
-  box-shadow: inset var(--focus-ring);
+  box-shadow: inset 0 0 0 2px var(--blue);
 }
 .mail-row[data-selected] a {
   background: var(--surface);
@@ -715,7 +715,7 @@
 
 /* ---- Phones: the list or the reader, 44 px targets ---- */
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .mail-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
