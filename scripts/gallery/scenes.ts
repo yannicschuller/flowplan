@@ -2169,6 +2169,30 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // The mail client (docs/specs/mail.md): Settings → Instance → Name &
+    // version → Mail, switched on with OAuth client ids and a host list
+    // (shown from a stand-in of the administration's data, nothing saved).
+    id: "admin-mail-client",
+    group: "Admin",
+    title: "Name & version: mail client",
+    covers: ["components/settings/admin/mail-client.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.settings = {
+          ...d.settings,
+          mailClient: true,
+          mailClientGoogleId: "1234567890-example.apps.googleusercontent.com",
+          mailRelayAllowHosts: ["gmail.com", "outlook.office365.com"],
+        };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/general/mail");
+      await page.locator("#mail-client textarea").first().waitFor();
+    },
+  },
+  {
     // #804: cropping a picture of a document, the right edge dragged in.
     id: "image-crop",
     group: "Documents & editor",

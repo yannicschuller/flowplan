@@ -22,7 +22,7 @@ import type { KeyLike } from "./keymap";
 import type { ChannelSummary } from "./chat";
 import { badgeOf } from "./chat-client";
 
-export const SIDEBAR_TABS = ["pages", "chat", "calendar", "tasks", "favorites"] as const;
+export const SIDEBAR_TABS = ["pages", "chat", "calendar", "mail", "tasks", "favorites"] as const;
 export type SidebarTab = (typeof SIDEBAR_TABS)[number];
 export const SIDEBAR_TAB_KEY = "flowplan.sidebar-tab";
 // The extra tabs (#1082 follow-up), hidden until the person shows them:
@@ -73,11 +73,13 @@ export const sameSidebarTabLayout = (a: SidebarTabLayout, b: SidebarTabLayout) =
   formatSidebarTabLayout(a) === formatSidebarTabLayout(b);
 
 // What is there to show at all: Pages and Favourites always, Chat while
-// chat is on, Calendar while calendar or meetings are on, Tasks while My
-// tasks is in the navigation.
-export type SidebarTabsAvailable = { chat: boolean; calendar: boolean; tasks?: boolean };
+// chat is on, Calendar while calendar or meetings are on, Mail while the
+// instance offers the mail client to the person (docs/specs/mail.md; hiding
+// the tab in the row's menu is the person's "Mail ausblenden"), Tasks while
+// My tasks is in the navigation.
+export type SidebarTabsAvailable = { chat: boolean; calendar: boolean; mail?: boolean; tasks?: boolean };
 export const sidebarTabAvailable = (tab: SidebarTab, a: SidebarTabsAvailable) =>
-  tab === "chat" ? a.chat : tab === "calendar" ? a.calendar : tab === "tasks" ? a.tasks !== false : true;
+  tab === "chat" ? a.chat : tab === "calendar" ? a.calendar : tab === "mail" ? a.mail === true : tab === "tasks" ? a.tasks !== false : true;
 
 // The tabs shown, in the person's order: none (one list) unless switched on
 // and chat, calendar or an extra tab is there to show. At least one tab
@@ -86,7 +88,7 @@ export function sidebarTabsShown(o: { on: boolean; layout?: SidebarTabLayout } &
   const layout = o.layout ?? DEFAULT_SIDEBAR_TAB_LAYOUT;
   const available = layout.order.filter((tab) => sidebarTabAvailable(tab, o));
   const shown = available.filter((tab) => !layout.hidden.includes(tab));
-  if (!o.on || (!o.chat && !o.calendar && !shown.some((tab) => EXTRA_SIDEBAR_TABS.includes(tab)))) return [];
+  if (!o.on || (!o.chat && !o.calendar && !o.mail && !shown.some((tab) => EXTRA_SIDEBAR_TABS.includes(tab)))) return [];
   return shown.length ? shown : ["pages"];
 }
 // The tabs the menu offers to show or hide, in the person's order.

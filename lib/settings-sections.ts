@@ -1187,6 +1187,15 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "modules-default",
       },
       {
+        // The mail client (docs/specs/mail.md): switch, AI, OAuth, relay limits.
+        title: { de: "Mail-Client", en: "Mail client" },
+        keywords: {
+          de: "mail e-mail imap smtp postfach client relay ki oauth google microsoft gmail outlook client-id grenzen verbindungen sperren erlauben",
+          en: "mail email imap smtp mailbox client relay ai oauth google microsoft gmail outlook client id limits connections block allow",
+        },
+        anchor: "mail-client",
+      },
+      {
         // Recordings and transcripts of calls with the media server (#954).
         title: { de: "Anrufe: Aufzeichnungen und Transkripte", en: "Calls: recordings and transcripts" },
         keywords: {
