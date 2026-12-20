@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Mail-Client: Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken) öffnet Flowplans eigenes Menü statt des Browsermenüs: öffnen, antworten, gelesen/ungelesen, markieren, verschieben, archivieren, löschen, als Aufgabe oder Seite, als .eml.",
+  "en": "Mail client: right-clicking a mail in the list (a long press on phones) opens Flowplan's own menu instead of the browser's: open, reply, read/unread, flag, move, archive, delete, as a task or page, as .eml.",
+  "issues": []
+}

@@ -26,6 +26,7 @@ const BLOCKED = new Set([
   "share.protect",
   "share.role",
   "page.publish",
+  "space.publish",
   "publication.protect",
   "publication.copy",
   "member.invite",

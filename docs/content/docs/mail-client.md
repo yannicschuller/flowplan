@@ -42,6 +42,8 @@ Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahme
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
 
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**. Bei einer Unterhaltung gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für alle ihre Mails. {since=0.15.1}
+
 | Taste | |
 | --- | --- |
 | `J` / `K` | Nächste / vorige Mail |

@@ -42,6 +42,11 @@ export type SharePublication = {
   appearance?: PublicAppearance;
   password?: boolean;
   expiresAt?: number | null;
+  // The side bar with the tree of the published pages (on by default).
+  sidebar?: boolean;
+  // The page is the start page of a published space: changed in the
+  // space's menu (lib/space-publication.ts).
+  spaceId?: string | null;
 };
 
 export function ShareDialog({
@@ -138,7 +143,7 @@ export function ShareDialog({
       onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
-  const publish = (patch: { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; appearance?: PublicAppearanceChange }) => {
+  const publish = (patch: { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; sidebar?: boolean; appearance?: PublicAppearanceChange }) => {
     const includeChildren = patch.includeChildren ?? !!publication?.includeChildren;
     return act({
       action: "page.publish",
@@ -157,6 +162,7 @@ export function ShareDialog({
               : {}),
             // Only what was changed; the rest stays (lib/publication.ts).
             ...(patch.appearance ? { appearance: patch.appearance } : {}),
+            ...(patch.sidebar !== undefined ? { sidebar: patch.sidebar } : {}),
           }
         : { enabled: false }),
     });
@@ -165,6 +171,8 @@ export function ShareDialog({
   const expiresAt = publication?.expiresAt ?? null;
   const expiry = expiresAt ? (expiresAt <= now ? t("abgelaufen", "expired") : formatExpiry(expiresAt)) : t("Nie", "Never");
   const count = publication?.count || 1;
+  // The start page of a published space: its publication is the space's.
+  const spaceSite = !!publication?.spaceId;
   const panel = (key: Tab) => ({
     role: "tabpanel" as const,
     id: `${id}-panel-${key}`,
@@ -273,7 +281,7 @@ export function ShareDialog({
                 aria-checked={published}
                 aria-labelledby={`${id}-publish`}
                 aria-describedby={`${id}-publish-note`}
-                disabled={!editable || (!published && (!mayShare || !publishing))}
+                disabled={!editable || spaceSite || (!published && (!mayShare || !publishing))}
                 onClick={() => void publish({ enabled: !published })}
               >
                 <span />
@@ -290,7 +298,15 @@ export function ShareDialog({
             )}
             {!published && !publishing && <HiddenFeatureHint module="publishing" />}
             {!published && editable && <PublicSharingNote status={sharing} />}
-            {published && (
+            {published && spaceSite && (
+              <p className="sh-publish-reason" role="note">
+                {t(
+                  "Diese Seite ist die Startseite des veröffentlichten Bereichs. Ändere die Veröffentlichung im Menü des Bereichs unter „Im Web veröffentlichen …“.",
+                  "This page is the start page of the published space. Change the publication in the space's menu under “Publish on the web …”.",
+                )}
+              </p>
+            )}
+            {published && !spaceSite && (
               <>
                 <div className="sh-url">
                   <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
@@ -350,6 +366,23 @@ export function ShareDialog({
                         </button>
                       </div>
                     )}
+                    <div className="sh-opt">
+                      <span className="sh-opt-label">
+                        <span id={`${id}-sidebar`}>{t("Seitenleiste mit allen veröffentlichten Seiten", "Side bar with all published pages")}</span>
+                        <Hint text={t("Ab zwei Seiten: links der Baum der Seiten mit Suche, auf dem Handy über die Menütaste.", "From two pages on: the tree of pages with search on the left, on phones behind the menu button.")} />
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        className="switch"
+                        aria-checked={!!publication?.includeChildren && publication?.sidebar !== false}
+                        aria-labelledby={`${id}-sidebar`}
+                        disabled={!editable || !publication?.includeChildren}
+                        onClick={() => void publish({ enabled: true, sidebar: publication?.sidebar === false })}
+                      >
+                        <span />
+                      </button>
+                    </div>
                   </div>
                   <div className="sh-opt">
                     <span className="sh-opt-label">
@@ -469,7 +502,7 @@ export function ShareDialog({
 // where the page icon sits, the font and whether done tasks are struck
 // through – preset from the publisher's appearance settings, changed here
 // for this publication only.
-function PublicationLook({
+export function PublicationLook({
   appearance,
   editable,
   onChange,
