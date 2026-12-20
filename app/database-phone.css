@@ -184,6 +184,21 @@
   background: transparent;
   color: inherit;
 }
+/* The ✕: 44 px to hit, drawn as before (#1354) – over the chip's own text
+   to the left (the chip itself does nothing), not past its end; above and
+   below inside the scroller, which clips, its room taken back by the
+   scroller's margin, as the view chips do. */
+.phone-filter-chip button::after {
+  content: "";
+  position: absolute;
+  inset: -8px -2px -8px -14px;
+}
+.phone-filter-chips {
+  margin: -5px 0;
+}
+.phone-filter-chips > .phone-view-chip-row {
+  padding: 6px 0;
+}
 .phone-search {
   display: flex;
   flex-direction: column;
@@ -349,7 +364,7 @@
 }
 .phone-card-more {
   flex: none;
-  width: 40px;
+  width: var(--control-touch);
   height: 44px;
   margin: 2px 2px 0 0;
   color: var(--muted);
@@ -492,6 +507,11 @@
 }
 .phone-fab:active {
   background: var(--accent-strong);
+}
+/* The real table of a view (#1013) ends above the "+", which covered its
+   last row and the sums below it (#1354); the cards keep their own room. */
+.phone-fab + .scroll-fade {
+  margin-bottom: calc(56px + var(--space-6));
 }
 /* ---- Selection ---- */
 .phone-select-bar {

@@ -10,7 +10,7 @@
 // Branding never changes permissions or sign-in; "Mit Flowplan" stays on
 // shared pages. Every change is in the audit log.
 import { useEffect, useId, useRef, useState } from "react";
-import { Plus, Trash } from "@phosphor-icons/react";
+import { Globe, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
@@ -66,7 +66,7 @@ export default function BrandingSettings() {
         )}
       >
         {view.profiles.length === 0 && (
-          <EmptyState title={t("Noch keine Domain-Profile", "No domain profiles yet")}>
+          <EmptyState icon={<Globe size={20} />} title={t("Noch keine Domain-Profile", "No domain profiles yet")}>
             {t("Ohne Profil gilt auf jeder Adresse das Branding der Instanz.", "Without a profile, every address shows the instance branding.")}
           </EmptyState>
         )}

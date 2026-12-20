@@ -255,7 +255,10 @@ test("a filled honeypot drops the answer with the normal success response", asyn
 
 test("an answer sent less than three seconds after its challenge is refused, and may be sent again later", async () => {
   const form = await newForm("Zu schnell", { internal: false, anonymous: true });
-  const quick = await solvedProof(form.token, 1_000);
+  // Issued "half a minute ahead" (a clock up to a minute ahead still counts):
+  // however long solving and sending take on a slow machine, it stays too
+  // early – 1 s ago turned into more than 3 s by the time it arrived.
+  const quick = await solvedProof(form.token, -30_000);
   const response = await post(form.token, { cells: { title: "schnell" }, proof: quick });
   assert.equal(response.status, 429);
   assert.equal(await errorOf(response), TOO_FAST);

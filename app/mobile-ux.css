@@ -129,10 +129,25 @@
     margin-bottom: var(--space-2);
   }
   .menu-sheet > .modal-heading h2 {
-    overflow: hidden;
     font-size: var(--text-lg);
+  }
+  /* A sheet's or dialog's title on one line, cut short with an ellipsis
+     (#1354): a long one wrapped unevenly before, its "…" on a line of its
+     own, and pushed the close button off its row. The close button keeps
+     its size at the right end; a subtitle meant to wrap (two lines in the
+     task dialogs) keeps wrapping. */
+  :is(.modal, .menu-sheet) > .modal-heading h2 {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  :is(.modal, .menu-sheet) > .modal-heading > .icon-button {
+    flex: none;
+  }
+  .modal:is(.my-task-move-modal, .my-task-repeat-dialog) .modal-subtitle {
+    white-space: normal;
   }
   /* Rows a finger hits (44 px) in the text size of the sheets – the same
      in a dropdown's sheet and a context menu's (components/context-menu-
@@ -1722,5 +1737,72 @@ label.hit-check {
 @keyframes pull-refresh-spin {
   to {
     rotate: 360deg;
+  }
+}
+
+/* ===== Editing on phones, part 2 (#1354): documents and databases ===== */
+@media (max-width: 600px) {
+  /* A table cell's date editor as a sheet along the bottom edge (components/
+     cell-popover.tsx): next to the cell it was a small box at the screen's
+     edge. Over the tab bar, like the other sheets; its own placement and
+     following are left out. */
+  .fp-select-list.cell-popover.cell-popover-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    max-height: var(--sheet-max-height);
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    padding: var(--space-4) calc(var(--space-5) + var(--safe-right)) calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
+    border-width: 1px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    font-size: var(--text-lg);
+    /* Not moved up by its height as above a cell near the bottom (.up). */
+    transform: none;
+    transform-origin: bottom center;
+    animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
+  }
+  .cell-popover-title {
+    margin-bottom: var(--space-3);
+    overflow: hidden;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* With the keyboard up it ends at the keyboard's top edge, placed from the
+     top like the other sheets (#120). */
+  html.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
+    top: var(--keyboard-visible-end);
+    bottom: auto;
+    translate: 0 -100%;
+    max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
+    padding-bottom: var(--space-4);
+  }
+  /* Room at the end for "Tastatur ausblenden" (components/hide-keyboard-
+     button.tsx) like the other sheets: it sat on the last button ("+ Zeit"). */
+  html.hide-keyboard-fab-shown .fp-select-list.cell-popover.cell-popover-sheet {
+    padding-bottom: calc(76px + var(--safe-bottom));
+  }
+  html.hide-keyboard-fab-shown.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
+    padding-bottom: 76px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-select-list.cell-popover.cell-popover-sheet {
+    animation: fade-in 0.01s both;
+  }
+}
+@media (pointer: coarse) and (max-width: 767.98px) {
+  /* The way back from a second level of the "/" menu (the callout's kinds,
+     components/slash-menu.tsx): 44 px to hit, drawn as before. */
+  .slash-menu-back {
+    position: relative;
+  }
+  .slash-menu-back::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--control-touch) - 24px) / -2);
   }
 }
