@@ -453,6 +453,7 @@ const exact: Record<string, string> = {
   // Worker threads (lib/worker-pool.ts, #383).
   "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.": "The server is busy right now. Please try again in a moment.",
   "Zeitüberschreitung bei der Hintergrundarbeit.": "The background work timed out.",
+  "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.": "The server does not have enough memory for this work. Please choose less at once.",
   "Der Server wird gerade neu gestartet. Bitte versuche es gleich noch einmal.": "The server is restarting. Please try again in a moment.",
   "Der Worker-Thread wurde beendet.": "The worker thread ended.",
   "Bei dir laufen schon mehrere Exporte oder Importe. Bitte warte, bis einer fertig ist.": "You already have several exports or imports running. Please wait until one has finished.",

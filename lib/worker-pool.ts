@@ -53,6 +53,11 @@ export const ABORTED_MESSAGE = "Abgebrochen.";
 export const BUSY_MESSAGE = "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.";
 export const TIMEOUT_MESSAGE = "Zeitüberschreitung bei der Hintergrundarbeit.";
 export const STOPPING_MESSAGE = "Der Server wird gerade neu gestartet. Bitte versuche es gleich noch einmal.";
+// A job that needed more memory than its thread may have (Node ends the
+// thread: ERR_WORKER_OUT_OF_MEMORY): a clear refusal (413), not an error of
+// the server – the work is too large, the thread pool carries on.
+export const MEMORY_MESSAGE = "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.";
+export const outOfMemory = (error: unknown) => error instanceof HttpError && error.status === 413 && error.message === MEMORY_MESSAGE;
 
 // How many worker threads (FLOWPLAN_WORKERS; unset or invalid: cores − 1).
 export function workerCount(env: Record<string, string | undefined> = process.env, cores = availableParallelism()) {
@@ -140,6 +145,8 @@ type Pool = {
   shutdownHooked: boolean;
   // Tests: a stand-in for the worker script, and counters.
   script?: URL | string;
+  // Tests: the threads' memory limits (Node's resourceLimits).
+  resourceLimits?: WorkerOptions["resourceLimits"];
   started: number;
   completed: number;
 };
@@ -151,7 +158,7 @@ function spawn(p: Pool): Slot | null {
   let worker: Worker;
   try {
     // The process's environment, live (tests and the administration change it).
-    const options: WorkerOptions = { env: SHARE_ENV, workerData: { flowplanDbReader: true }, name: "flowplan-worker" };
+    const options: WorkerOptions = { env: SHARE_ENV, workerData: { flowplanDbReader: true }, name: "flowplan-worker", ...(p.resourceLimits ? { resourceLimits: p.resourceLimits } : {}) };
     // Turbopack bundles the entry (and what it imports) as a worker chunk
     // of its own – it needs the literal `new Worker(new URL(…))`; under tsx
     // (tests, scripts) the TypeScript file runs as it is.
@@ -203,8 +210,14 @@ function spawn(p: Pool): Slot | null {
       for (const waiting of p.queue.splice(0)) waiting.here().then(waiting.resolve, waiting.reject);
       return;
     }
+    if ((error as { code?: string })?.code === "ERR_WORKER_OUT_OF_MEMORY") {
+      // Not again on the request thread: it would run out of memory there
+      // and take the whole process with it.
+      console.warn(`Worker job ${job?.name ?? "(none)"} ran out of memory; the thread was ended.`);
+      job?.reject(new HttpError(413, MEMORY_MESSAGE));
+    }
     // A request's short work (ifFree) runs here instead, as without workers.
-    if (job?.quiet) job.here().then(job.resolve, job.reject);
+    else if (job?.quiet) job.here().then(job.resolve, job.reject);
     else job?.reject(error instanceof Error ? error : new Error(String(error)));
     pump(p);
   });
@@ -475,8 +488,9 @@ export async function workerHeaps(timeoutMs = 500): Promise<{ threads: number; u
   }
   return out;
 }
-// Tests: a fresh pool (after stopWorkers), optionally with another script.
-export async function resetWorkerPool(script?: URL | string) {
+// Tests: a fresh pool (after stopWorkers), optionally with another script
+// and with memory limits for its threads.
+export async function resetWorkerPool(script?: URL | string, resourceLimits?: WorkerOptions["resourceLimits"]) {
   await stopWorkers();
-  holder.flowplanWorkerPool = { slots: new Set(), queue: [], next: 1, broken: false, stopping: false, shutdownHooked: false, started: 0, completed: 0, script };
+  holder.flowplanWorkerPool = { slots: new Set(), queue: [], next: 1, broken: false, stopping: false, shutdownHooked: false, started: 0, completed: 0, script, resourceLimits };
 }
