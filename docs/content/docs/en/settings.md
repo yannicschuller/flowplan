@@ -12,21 +12,21 @@ After creating an account, Flowplan walks you through the essentials once. Every
 
 ::: steps
 
-1. **Welcome**: language and appearance (automatic, light or dark).
+1. **Welcome**: language and appearance (automatic, light or dark). With [AI](/ai) on the instance, you also choose **With AI suggestions** or **Without AI**, before any step offers AI; **Without AI** switches AI off for you alone. {since=0.15.1}
 2. **Set up the instance** (admins only): a traffic light for address and HTTPS, e-mail delivery, backup, sign-in and AI, each with the way to the matching section under **Settings → Instance** ([Set up the instance](/administration#set-up-the-instance)). {since=0.9.7}
 3. **What does your instance need?** (admins only): a few questions about the instance, then a proposal of which features it offers – switched off for everyone or hidden for new accounts only – with protective settings to tick ([For the whole instance](/feature-assistant#for-the-whole-instance)). {since=0.13.0}
 4. **Where are you coming from?** **Notion**, **AFFiNE**, **Obsidian**, **Evernote**, **Confluence**, **Google Docs / Word**, **BookStack** {since=0.10.0} or **Start fresh**. When you pick a tool, Flowplan shows step by step where its export is and which file you need, and with **Choose file and import** imports it right into your first space – with progress and result ([Moving to Flowplan](/migrate)). {since=0.9.7} For BookStack you enter its address and an API token instead ([From BookStack](/migrate-office#from-bookstack)). {since=0.10.0}
-5. **What it's called here** (only after picking a tool): what you know from the tool and what it is called in Flowplan – the same, similar or without a counterpart ([Terms when moving](/migrate-glossary)). {since=0.9.7}
+5. **What it's called here** (only after picking a tool): what you know from the tool and what it is called in Flowplan – the same, similar or without a counterpart ([Terms when moving](/migrate-glossary)). {since=0.9.7} **Settings → About Flowplan → Terms for switchers** shows it again any time. {since=0.15.1}
 6. **What would you like to start with?** Set the workspace's name (as its owner) and say **what you mainly use Flowplan for**: **Personal**, **Team & knowledge**, **Projects & tickets**, **Study & writing** or **Something else**. Flowplan then suggests matching pages – such as a task list, journal, habit tracker and reading list for yourself, or a team wiki, meeting log, decision log and project plan for a team – which you click and create as you go on (for example **Create 2 and continue**). **Create sample space** makes a private space with sample pages (a project, a wiki with a meeting note, a whiteboard); **Remove sample space** takes exactly these pages out again, pages of your own in it stay. If you have no [settings level](#settings-levels) of your own yet, the answer sets one: **Personal** Beginner, team, projects and study Normal; **Something else** keeps the instance's default. {since=0.9.7}
-7. **What do you need?** (only in a new account's first introduction): a few short questions, then the features as cards with the reason for each; **Apply** hides what is off for your account ([Choosing features](/feature-assistant)). {since=0.13.0}
-8. **What Flowplan does**: a short tour of pages and blocks, databases, whiteboards, the journal, collaboration, sharing, search and offline – each with a tip and a link into this documentation.
+7. **What do you need?** (only in a new account's first introduction): a few short questions, then the features as cards with the reason for each; **Apply** hides what is off for your account ([Choosing features](/feature-assistant)). {since=0.13.0} The bar at the top moves on with every question. {since=0.15.1}
+8. **What makes Flowplan different**: five points – your own server, encrypted spaces, all in one place, offline and apps, AI only if you want it. {since=0.15.1}
 9. **Notifications**: e-mail summaries (when the instance sends e-mail) and push on this device.
 10. **Work without a connection too?** offers [offline use](/offline-and-apps#turn-on-offline-use) on this device, with what gets stored for it: **Use offline**, **Later** or **Don't ask again**. Left out where offline cannot work, in the apps (they ask themselves) and when it is on already. {since=0.9.7}
 11. **All set**: the created and imported pages to open and the most important shortcuts.
 
 :::
 
-Later, **Settings → Appearance & language → Editor → Show introduction** {since=0.14.1} (or "introduction" in the search with ++⌘/Ctrl K++) opens it again. Accounts that existed before the introduction was added do not see it automatically.
+**Skip introduction** ends it; after the first step it asks first. {since=0.15.1} Later, **Settings → Appearance & language → Editor → Show introduction** {since=0.14.1} (or "introduction" in the search with ++⌘/Ctrl K++) opens it again. Accounts that existed before the introduction was added do not see it automatically.
 
 > [!TIP]
 > Moving from Notion, AFFiNE, Obsidian, Evernote, Confluence or Google Docs? You can do it in the introduction (step **Where are you coming from?**) and at any time under **Settings → Import & export**. What comes along and how best to go about it is in [Moving to Flowplan](/migrate).
@@ -57,7 +57,7 @@ Every tile leads into its section.
 
 ### Previews {since=0.11.6}
 
-What you set, you see at once: **Appearance & language** shows a sample page that picks up theme, accent colour, the place of the page icon, width and struck-through tasks as you change them. **Notifications** shows an example message per channel, labelled “Example”. Sections of the instance have previews too, such as the [features of this instance](/administration#instance) and the usage under [Storage & backup](/administration#storage-backup).
+What you set, you see at once: **Appearance & language** shows a sample page, **Notifications** an example message per channel; some sections of the instance preview too.
 
 ### On a phone {since=0.11.6}
 
@@ -76,11 +76,11 @@ New accounts start with the instance's default – **Normal**, unless admins set
 
 ## Symbols at the bottom of the sidebar {since=0.12.1}
 
-You choose which symbols sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick **Hide from toolbar**. **Customize toolbar…** in the same menu leads to the setting, **Show all** brings everything back. The choice applies to you on all devices.
+You choose which symbols sit at the bottom: under **Settings → Appearance & language → Sidebar & opening → Sidebar** {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick **Hide from toolbar**. **Customize toolbar…** in the same menu leads to the setting, **Show all** brings everything back. Applies on all devices.
 
 Hidden places stay reachable through the [quick search](/search-and-notifications). On a phone they are left out under **More** as well; only **Settings** always stays there. If you hide **Settings**, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.
 
-**Install the app:** in the browser, a small **Install the app** card sits at the bottom of the sidebar; it leads to **Settings → Offline & devices → Apps** with the desktop app for Windows, macOS and Linux, the Android app and the app for iPhone and iPad. The **×** closes it until your next visit; after closing it three times it does not come back. Switch it off for good there with **“Install the app” hint in the sidebar**. The desktop app and the phone and tablet apps have no such card. {since=0.15.1}
+**Install the app:** in the browser, a small card at the bottom of the sidebar leads to **Settings → Offline & devices → Apps**. **×** closes it until your next visit; after three closes, or with **“Install the app” hint in the sidebar** off, it stays away. Not in the apps. {since=0.15.1}
 
 ## Help and feedback {since=0.13.0}
 

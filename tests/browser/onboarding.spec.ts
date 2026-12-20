@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // The introduction: settings, where the person comes from, pages to start
-// with, a tour of the features and notifications. New accounts see it once; Settings → Account opens it
+// with, what sets Flowplan apart and notifications. New accounts see it once; Settings → Account opens it
 // again (used here, so any account of the test instance works).
 test("the introduction walks through settings, starter pages and the tour", async ({ page }, info) => {
   const errors: string[] = [];
@@ -34,11 +34,13 @@ test("the introduction walks through settings, starter pages and the tour", asyn
   await page.screenshot({ path: `test-results/onboarding-2-${info.project.name}.png` });
   await dialog.getByRole("button", { name: "1 erstellen und weiter" }).click();
 
-  await expect(dialog.getByRole("heading", { name: "Das kann Flowplan" })).toBeVisible();
-  await dialog.getByRole("tab", { name: "Whiteboards" }).click();
-  await expect(dialog.getByRole("tabpanel")).toContainText("Formen, Notizzettel");
-  await dialog.getByRole("button", { name: "Nächste Funktion" }).click();
-  await expect(dialog.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+  // What sets Flowplan apart (#1374): five points on one screen, no tour.
+  await expect(dialog.getByRole("heading", { name: "Was Flowplan anders macht" })).toBeVisible();
+  const points = dialog.locator(".onboarding-points > li");
+  await expect(points).toHaveCount(5);
+  await expect(points.filter({ hasText: "Verschlüsselte Bereiche" })).toContainText("Ende-zu-Ende verschlüsselt");
+  await expect(points.filter({ hasText: "KI nur, wenn du willst" })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Mehr zu „Verschlüsselte Bereiche“ in der Dokumentation" })).toHaveAttribute("href", /\/encrypted-spaces$/);
   await page.screenshot({ path: `test-results/onboarding-3-${info.project.name}.png` });
   await dialog.getByRole("button", { name: "Weiter" }).click();
 
@@ -54,5 +56,36 @@ test("the introduction walks through settings, starter pages and the tour", asyn
   await expect(dialog).toBeHidden();
   // The task database is in the sidebar.
   await expect(page.locator(".sidebar").getByText("Aufgaben").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// "Einführung überspringen" ends the whole introduction (#1374): on the
+// first screen at once, later only after asking – "Weitermachen" stays.
+test("skipping the introduction asks first after the first screen", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  if (process.env.TEST_ADMIN_EMAIL)
+    await page.request.post("/api/auth/password", { headers: { origin }, data: { email: process.env.TEST_ADMIN_EMAIL, password: process.env.TEST_ADMIN_PASSWORD } });
+  else await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  await page.goto("/#settings/appearance/introduction");
+  await page.getByRole("button", { name: "Einführung starten" }).click();
+  const dialog = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
+  await expect(dialog.getByRole("heading", { name: /^Hallo / })).toBeVisible();
+  await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
+  const step = dialog.getByRole("heading", { name: /^(Instanz einrichten|Woher kommst du\?)$/ });
+  await expect(step).toBeVisible();
+  const heading = await step.textContent();
+  const ask = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Einführung überspringen" }).click();
+  await expect(ask).toContainText("Einführung beenden?");
+  await expect(ask).toContainText("Einführung ansehen");
+  await ask.getByRole("button", { name: "Weitermachen" }).click();
+  await expect(ask).toBeHidden();
+  await expect(dialog.getByRole("heading", { name: heading!, exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Einführung überspringen" }).click();
+  await ask.getByRole("button", { name: "Einführung beenden" }).click();
+  await expect(dialog).toBeHidden();
   expect(errors).toEqual([]);
 });

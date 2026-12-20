@@ -90,8 +90,8 @@
   },
   "app/globals.css": {
     "radius": 96,
-    "fontSize": 1179,
-    "hex": 631
+    "fontSize": 1177,
+    "hex": 630
   },
   "app/group-access.css": {
     "fontSize": 5
