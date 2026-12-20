@@ -4646,10 +4646,12 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // "Start introduction" sits in the tab "Editor" of Appearance &
+    // language: only the chosen tab is drawn, so the address names it.
     id: "onboarding",
     group: "Dialogs",
     title: "Introduction (onboarding)",
-    path: "#settings/appearance",
+    path: "#settings/appearance/introduction",
     covers: ["components/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
@@ -4661,7 +4663,7 @@ const dialogScenes: Scene[] = [
     id: "onboarding-points",
     group: "Dialogs",
     title: "Introduction: what makes Flowplan different",
-    path: "#settings/appearance",
+    path: "#settings/appearance/introduction",
     covers: ["components/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
@@ -4680,7 +4682,7 @@ const dialogScenes: Scene[] = [
     id: "onboarding-skip-confirm",
     group: "Dialogs",
     title: "Introduction: end it?",
-    path: "#settings/appearance",
+    path: "#settings/appearance/introduction",
     covers: ["components/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
