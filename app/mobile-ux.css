@@ -1763,6 +1763,14 @@ label.hit-check {
     max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
     padding-bottom: var(--space-4);
   }
+  /* Room at the end for "Tastatur ausblenden" (components/hide-keyboard-
+     button.tsx) like the other sheets: it sat on the last button ("+ Zeit"). */
+  html.hide-keyboard-fab-shown .fp-select-list.cell-popover.cell-popover-sheet {
+    padding-bottom: calc(76px + var(--safe-bottom));
+  }
+  html.hide-keyboard-fab-shown.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
+    padding-bottom: 76px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fp-select-list.cell-popover.cell-popover-sheet {
