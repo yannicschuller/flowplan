@@ -191,12 +191,11 @@ test("Navigation: opening and closing the drawer does not render the open docume
   expect(clean).toBe(true);
 });
 
-// A task that stalls the slide, with the CPU slowed down four times. Alone
-// on a CI machine the slide has none over 50 ms; in the full suite the
-// other browsers on the same machine stretch one of its tasks to about
-// 60 ms. The work the slide used to wait for (the whole app rendering the
-// open drawer) took far longer, and a late start shows in the first move.
-const LONG_TASK_MS = 100;
+// A task that stalls the slide (over 50 ms, with the CPU slowed down four
+// times). CI runs this spec on its own (.github/workflows/browser.yml, job
+// e2ee): next to a shard's other browsers on the same machine, its frames
+// stretch and the numbers say nothing about the slide.
+const LONG_TASK_MS = 50;
 
 // One opening, measured in the page (see the test below).
 const measureSlide = (page: Page) =>
