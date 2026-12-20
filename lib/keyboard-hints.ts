@@ -76,6 +76,10 @@ function compute() {
   }
 }
 
+// Whether a hardware keyboard was used in this session (an iPad with a
+// keyboard case, #1354).
+export const hardwareKeyboardUsed = () => hardware;
+
 // Remembers for this session that a hardware keyboard is there.
 export function noteHardwareKeyboard() {
   if (hardware) return;

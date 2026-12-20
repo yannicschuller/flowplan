@@ -47,6 +47,7 @@ import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { MenuContent } from "../menu-sheet";
 import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { localeTag } from "@/lib/i18n";
@@ -736,7 +737,7 @@ export function FocusSession({
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content
+              <MenuContent
                 collisionPadding={safeCollisionPadding()}
                 className="dropdown study-over"
                 align="end"
@@ -758,7 +759,7 @@ export function FocusSession({
                     withKeys
                   />
                 )}
-              </Dropdown.Content>
+              </MenuContent>
             </Dropdown.Portal>
           </Dropdown.Root>
         )}

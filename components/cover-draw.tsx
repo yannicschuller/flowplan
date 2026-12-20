@@ -50,7 +50,7 @@ export default function CoverDraw({
   const [error, setError] = useState("");
   const empty = !(ink.doc.pages[COVER_DRAWING_PAGE] || []).length;
   return (
-    <Modal
+    <Modal sheet={false}
       open
       wide
       className="cover-draw"

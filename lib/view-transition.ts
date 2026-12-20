@@ -13,8 +13,15 @@
 // as when someone clicks through pages quickly – happens without one.
 // A change still waiting for its old picture to be taken is applied first,
 // so changes never overtake each other.
+//
+// On phones a page change also slides a little (#1354, mobile track): in
+// from the right when going forward, from the left when going back
+// (lib/view-direction.ts; data-view-direction on <html>, app/globals.css)
+// – only with "Animationen: Normal" and no reduced motion.
 import { flushSync } from "react-dom";
 import { motionLevel } from "./motion";
+import { takeViewDirection, watchHistoryDirection, type ViewDirection } from "./view-direction";
+import { PHONE_MEDIA } from "./phone-media";
 
 export type ViewKind = "page";
 
@@ -57,12 +64,14 @@ let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 // Browsers without the View Transitions API: the main pane fades in once
 // the update is applied – data-view-fade on <html> starts a short CSS
 // animation, taken off again after it.
-function fadeIn(kind: ViewKind) {
+function fadeIn(kind: ViewKind, direction: ViewDirection) {
   const root = document.documentElement;
   clearTimeout(fadeTimer);
   root.dataset.viewFade = kind;
+  if (slides()) root.dataset.viewDirection = direction;
   fadeTimer = setTimeout(() => {
     delete root.dataset.viewFade;
+    if (!state.active) delete root.dataset.viewDirection;
   }, FADE_MS + 40);
 }
 
@@ -95,6 +104,15 @@ export function holdViewTransitions(): () => void {
   };
 }
 
+/** Whether a page change slides (phones, full motion). */
+function slides() {
+  try {
+    return motionLevel() === "normal" && window.matchMedia(PHONE_MEDIA).matches;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether a transition is animating. */
 export function viewTransitionRunning() {
   return !!state.active;
@@ -103,6 +121,7 @@ export function viewTransitionRunning() {
 function install() {
   if (state.installed || typeof window === "undefined") return;
   state.installed = true;
+  watchHistoryDirection();
   // A tap or a key ends a running transition: the new view is there at once.
   const skip = () => state.active?.skipTransition();
   window.addEventListener("pointerdown", skip, true);
@@ -125,6 +144,7 @@ function settlePending() {
 export function transitionView(update: () => void, { kind }: { kind: ViewKind }) {
   install();
   settlePending();
+  const direction = takeViewDirection();
   const now = performance.now();
   const rapid = now - state.last < RAPID_MS || !!state.active;
   state.last = now;
@@ -135,13 +155,15 @@ export function transitionView(update: () => void, { kind }: { kind: ViewKind })
     // Without the API (iOS before 18) the new view fades in briefly
     // instead of a hard cut (#777) – under the same conditions a
     // transition would have run.
-    if (!begin && !rapid && !state.off && fadeFallbackEnabled()) fadeIn(kind);
+    if (!begin && !rapid && !state.off && fadeFallbackEnabled()) fadeIn(kind, direction);
     return { flush: () => {}, transition: null };
   }
   const job = { run: update, done: false };
   state.pending = job;
   const root = document.documentElement;
   root.dataset.viewTransition = kind;
+  if (slides()) root.dataset.viewDirection = direction;
+  else delete root.dataset.viewDirection;
   let transition: Transition;
   try {
     transition = begin(() => {
@@ -166,6 +188,7 @@ export function transitionView(update: () => void, { kind }: { kind: ViewKind })
     if (state.active === transition) {
       state.active = null;
       delete root.dataset.viewTransition;
+      delete root.dataset.viewDirection;
     }
   };
   transition.finished.then(done, done);

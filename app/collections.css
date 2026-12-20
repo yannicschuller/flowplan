@@ -44,7 +44,7 @@
 .collection-nav-menu[data-state="open"] {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .collection-nav-menu {
     opacity: 1;
   }

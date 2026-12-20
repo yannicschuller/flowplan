@@ -453,7 +453,7 @@ export function UpstreamFailuresCard({ range, refreshKey }: { range: Range; refr
         {!data ? (
           failed ? <p className="muted">{failed}</p> : <p className="muted">{t("Lädt …", "Loading …")}</p>
         ) : !data.items.length ? (
-          <p className="muted">{t("Keine Fehler bei Fremddiensten in den letzten 14 Tagen.", "No errors from external services in the last 14 days.")}</p>
+          <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Fehler bei Fremddiensten in den letzten 14 Tagen.", "No errors from external services in the last 14 days.")} />
         ) : (
           <ResponsiveTable<UpstreamFailureView>
             label={t("Fehler bei Fremddiensten", "Errors from external services")}

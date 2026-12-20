@@ -16,7 +16,8 @@ import { noteOwnAction } from "@/lib/notification-sound-client";
 import { appCopyUnreachable } from "@/lib/offline-store";
 import { useT } from "./i18n";
 import { LibraryIcon } from "./library-icons";
-import { SHEET_HANDLE, useSheetDrag } from "./sheet-drag";
+import { useSheetDrag } from "./sheet-drag";
+import { DialogHeader, SheetHeader } from "./ui-kit/panels";
 import { useImagePlaceholder } from "./image-placeholder";
 import { showToast } from "./toast";
 import { keepDialogForLayer } from "./layer-host";
@@ -148,7 +149,8 @@ export const viewIcons = {
   checklist: ListChecks,
 };
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
-export const SHEET_MEDIA = "(max-width: 600px)";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+export { SHEET_MEDIA };
 export function Modal({
   open,
   onClose,
@@ -160,7 +162,7 @@ export function Modal({
   onEscapeKeyDown,
   className = "",
   actions,
-  sheet = false,
+  sheet = true,
   subtitle,
 }: {
   className?: string;
@@ -168,7 +170,9 @@ export function Modal({
   subtitle?: string;
   actions?: ReactNode;
   // Phones (up to 600 px): a bottom sheet with a grab handle that is
-  // dragged down to close (components/sheet-drag.ts).
+  // dragged down to close (components/sheet-drag.ts) – every dialog by
+  // default (#1354); false only for what fills the phone's screen anyway
+  // (editors with a canvas, wizards, the command palette).
   sheet?: boolean;
   open: boolean;
   onClose: () => void;
@@ -181,7 +185,6 @@ export function Modal({
   // Escape, before the dialog closes (preventDefault keeps it open).
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
-  const t = useT();
   // Failures while the dialog is open show at its top instead of as a toast
   // behind it (see showError below); confirmations likewise, as a neutral
   // notice (showNotice).
@@ -287,24 +290,13 @@ export function Modal({
           ref={contentRef}
         >
           <div className="modal-scroll-sentinel" aria-hidden />
-          {sheet && <div className={SHEET_HANDLE} aria-hidden />}
-          <div className="modal-heading" data-stuck={stuck || undefined}>
-            <Dialog.Title>
-              {title}
-              {/* The full text as a tooltip: dialogs may cut a long one short (#1036). */}
-              {subtitle && (
-                <span className="modal-subtitle" title={subtitle}>
-                  {subtitle}
-                </span>
-              )}
-            </Dialog.Title>
-            <Dialog.Close className="icon-button" aria-label={t("Schließen", "Close")}>
-              <X size={20} />
-            </Dialog.Close>
-            {/* After the close button in the DOM, so opening focuses that
-                one as before; CSS puts the actions in front of it. */}
-            {actions && <div className="modal-heading-actions">{actions}</div>}
-          </div>
+          {/* The shared heading of the building blocks (components/ui-kit):
+              on phones the sheet's grab handle above it. */}
+          {sheet ? (
+            <SheetHeader title={title} subtitle={subtitle} actions={actions} stuck={stuck} titleAs={Dialog.Title} closeAs={Dialog.Close} />
+          ) : (
+            <DialogHeader title={title} subtitle={subtitle} actions={actions} stuck={stuck} titleAs={Dialog.Title} closeAs={Dialog.Close} />
+          )}
           {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => setAlert(null)} />}
           {notice && <DialogNotice ref={alertRef} text={notice} onDismiss={() => setNotice(null)} />}
           {children}

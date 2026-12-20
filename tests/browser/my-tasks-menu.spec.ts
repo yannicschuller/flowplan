@@ -235,7 +235,7 @@ test("Someone who only reads the page sees no item that changes it", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("Phones: a long press opens the menu below the row, with fingers' targets", async ({ page }, info) => {
+test("Phones: a long press opens the menu as the sheet, with fingers' targets", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "a touch screen");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -265,9 +265,12 @@ test("Phones: a long press opens the menu below the row, with fingers' targets",
   // Lifting the finger chose nothing and opened nothing.
   await expect(menu(page)).toBeVisible();
   await expect(page).toHaveURL(/#tasks/);
-  // Below the row, not under the finger.
+  // The one sheet of menus on phones (#1354, components/menu-sheet.tsx):
+  // across the screen on its bottom edge, with the grab handle.
   const menuBox = (await menu(page).boundingBox())!;
-  expect(menuBox.y >= box.y + box.height - 1 || menuBox.y + menuBox.height <= box.y + 1).toBe(true);
+  await expect(menu(page)).toHaveClass(/menu-sheet/);
+  expect(Math.round(menuBox.y + menuBox.height)).toBe(page.viewportSize()!.height);
+  await expect(menu(page).locator(":scope > .sheet-handle")).toBeVisible();
   for (const item of await menu(page).locator(".dropdown-item").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await shot(page, "menu-task-phone");
   // Settled (it fades in) before the finger comes back.
