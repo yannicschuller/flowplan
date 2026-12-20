@@ -912,7 +912,7 @@ const loadingScenes: Scene[] = [
 
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
-  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
+  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox", covers: ["app/inbox.css"] },
   // The chat (#951): switched on for the seeded workspace first.
   {
     id: "chat-overview",
@@ -1159,6 +1159,27 @@ const pages: Scene[] = [
       await page.locator(".meetings-screen").getByText("Design review").first().click();
       await page.locator(".mv-top").getByRole("button", { name: /^(Join|Beitreten)$/ }).click();
       await page.locator(".pre-join").waitFor();
+    },
+  },
+  // An incoming call (components/calls/call-host.tsx): the card at the
+  // bottom, on phones above the tab bar and clear of the system's gesture
+  // bar (#1354).
+  {
+    id: "call-ring",
+    group: "Pages",
+    title: "Call – incoming call",
+    covers: ["app/call-button.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open("#home");
+      await page.evaluate(
+        (context) =>
+          window.dispatchEvent(
+            new CustomEvent("flowplan:call-ring", { detail: { call: "00000000-0000-4000-8000-0000000000c1", context, by: "Kim", at: Date.now(), quiet: true } }),
+          ),
+        `page:${ctx.ids.documentId}`,
+      );
+      await page.locator(".call-ring").waitFor();
     },
   },
   // "Meeting planen" as steps (components/scheduling/meeting-wizard.tsx):
@@ -5176,8 +5197,11 @@ const errorScenes: Scene[] = [
     steps: async (page) => {
       await page.context().setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-      await page.waitForTimeout(1500);
+      // The icon comes after a few seconds offline (lib/calm-offline.ts).
+      await page.locator(".offline-status-button").waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(500);
     },
+    covers: ["components/offline-status.tsx"],
   },
 ];
 

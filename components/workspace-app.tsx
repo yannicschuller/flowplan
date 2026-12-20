@@ -7411,8 +7411,9 @@ export default function WorkspaceApp({
               </span>
             )}
           </div>
-          {/* Offline: a small icon instead of a banner over the page (#296). */}
-          {!online && <OfflineStatus />}
+          {/* Offline: a small icon instead of a banner over the page (#296),
+              after a few seconds offline (#1354). */}
+          <OfflineStatus online={online} />
           {screen === "page" && data?.offlineNew && localOpen ? (
             <span className="topbar-note journal-draft-note">
               <OfflineMark state={localOpen.state} />
