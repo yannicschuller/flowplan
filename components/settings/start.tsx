@@ -51,6 +51,7 @@ import { aiSummary, storageSummary } from "@/lib/limits-summary";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { QuotaStatus } from "@/lib/ai/quota-shared";
 import { searchSettings, settingsHash, type SettingsSearchResult, type Text } from "@/lib/settings-sections";
+import { useModuleShown } from "@/lib/feature-modules-client";
 import { openDesktopSettings, useDesktopSettings } from "@/lib/desktop-settings";
 import { sectionVisible, withinLevel, type SettingsLevel } from "@/lib/settings-level";
 import type { ThemeChoice } from "@/lib/theme";
@@ -203,12 +204,14 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
 function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null }) {
   const t = useT();
   const storage = boot.myLimits ? storageSummary(boot.myLimits, t, LOCALE_TAG) : null;
-  const ai = boot.user.demo ? null : aiSummary(boot.ai, quota, t, LOCALE_TAG);
+  // The AI switched off in Funktionen (#1374): no AI ring.
+  const aiShown = useModuleShown("ai");
+  const ai = boot.user.demo || !aiShown ? null : aiSummary(boot.ai, quota, t, LOCALE_TAG);
   const showAi = !!ai && ai.state !== "none";
   if (!storage && !showAi) return null;
   return (
     <div className="sv-start-card sv-start-usage">
-      <h3>{t("Speicher & KI", "Storage & AI")}</h3>
+      <h3>{showAi ? t("Speicher & KI", "Storage & AI") : t("Speicher", "Storage")}</h3>
       <div className="sv-start-rings">
         {storage && (
           <a className="sv-start-ring" href={settingsHash({ area: "settings", section: "usage", anchor: "storage" })} onClick={markOpenedFromHome}>
@@ -320,10 +323,10 @@ function SetupCard({ boot, theme, summaryOf, searchable }: { boot: Bootstrap; th
   const offline = useOfflineState(boot.user.id);
   const section = (id: string) => searchable.find((s) => s.area === "settings" && s.id === id);
   const notifications = section("notifications");
-  const themeName = theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Hell/Dunkel automatisch", "Light/dark automatic");
+  const themeName = theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Design wie das Gerät", "Theme follows device");
   const language = boot.language ? LANGUAGES[boot.language].name : t("Sprache automatisch", "Language automatic");
   const rows: StartRow[] = [
-    { id: "appearance", Icon: Palette, title: t("Erscheinungsbild", "Look"), line: `${themeName} · ${language}`, visual: <PagePreview small /> },
+    { id: "appearance", Icon: Palette, title: t("Design", "Theme"), line: `${themeName} · ${language}`, visual: <PagePreview small /> },
     ...(notifications ? [{ id: "notifications", Icon: Bell, title: t("Benachrichtigungen", "Notifications"), line: summaryOf(notifications)?.line || "" }] : []),
     {
       id: "devices",

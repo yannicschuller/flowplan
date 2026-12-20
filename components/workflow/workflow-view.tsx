@@ -48,6 +48,7 @@ import { graphDiff } from "./model";
 import { initialConfig } from "./config-form";
 import { RunList, RunView, stepStatuses, useRun } from "./runs";
 import { AiBuilderDialog, StartScreen } from "./start";
+import { useAiAvailability } from "../ai-context";
 import { localizedMessage } from "@/lib/i18n-errors";
 import type { CanvasProps, NodeStatus } from "./canvas";
 import { shortcutLetter } from "@/lib/keymap";
@@ -346,6 +347,8 @@ function Editor(props: EditorProps) {
   const [testRunId, setTestRunId] = useState<string | null>(null);
   const [showChanges, setShowChanges] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  // Drafting with AI only where it is usable – never with the AI switched off (#1374).
+  const aiDraft = useAiAvailability("workflows", null) !== "hidden";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const testRun = useRun(testRunId, onError);
   const narrow = useMedia("(max-width: 1100px)");
@@ -524,7 +527,7 @@ function Editor(props: EditorProps) {
               <TreeStructure /> {t("Aufräumen", "Tidy up")}
             </button>
           )}
-          {props.editable && (
+          {props.editable && aiDraft && (
             <button type="button" className="button compact" onClick={() => setAiOpen(true)}>
               <Sparkle /> {t("Mit KI", "With AI")}
             </button>
@@ -607,7 +610,7 @@ function Editor(props: EditorProps) {
           )}
           {!graph.nodes.length &&
             (props.editable ? (
-              <StartScreen pageId={pageId} ws={ws} timeZone={graph.settings?.timeZone || "UTC"} onBlank={() => setAppend({ after: null })} onApply={(g) => change(() => g)} onAi={() => setAiOpen(true)} onError={onError} />
+              <StartScreen pageId={pageId} ws={ws} timeZone={graph.settings?.timeZone || "UTC"} onBlank={() => setAppend({ after: null })} onApply={(g) => change(() => g)} onAi={aiDraft ? () => setAiOpen(true) : undefined} onError={onError} />
             ) : (
               <div className="wf-empty-canvas">
                 <p>{t("Noch keine Knoten.", "No nodes yet.")}</p>

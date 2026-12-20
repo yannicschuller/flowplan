@@ -25,6 +25,7 @@ import {
   type NoticeMemory,
 } from "@/lib/limits-summary";
 import { resetText, useAiQuota } from "./ai-quota";
+import { useModuleShown } from "@/lib/feature-modules-client";
 import { useT } from "./i18n";
 
 const memoryKey = (userId: string) => `flowplan-limit-notices:${userId}`;
@@ -44,13 +45,16 @@ function writeMemory(userId: string, memory: NoticeMemory) {
 
 export function LimitsNotice({ boot }: { boot: Bootstrap }) {
   const t = useT();
-  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
+  // The AI switched off in Funktionen (#1374): no notice about its quota.
+  const aiShown = useModuleShown("ai");
+  const possible = aiShown && quotaPossible(boot.ai, !!boot.user.demo);
+  const quota = useAiQuota(possible);
   const [memory, setMemory] = useState<NoticeMemory | null>(null);
   const userId = boot.user.id;
   const storage = boot.myLimits ? storageSummary(boot.myLimits, t, LOCALE_TAG) : null;
   const ai = aiSummary(boot.ai, quota, t, LOCALE_TAG);
-  const loading = quotaPossible(boot.ai, !!boot.user.demo) && !quota;
-  const input: NoticeInput = { storage: storage?.level || 0, ai: loading ? undefined : ai.period ? { level: ai.level, key: aiPeriodKey(ai.period) } : null };
+  const loading = possible && !quota;
+  const input: NoticeInput = { storage: storage?.level || 0, ai: loading ? undefined : aiShown && ai.period ? { level: ai.level, key: aiPeriodKey(ai.period) } : null };
   const { show, memory: kept } = limitNotices(input, memory || {});
   // Read in the browser only; what no longer applies is forgotten.
   useEffect(() => setMemory(readMemory(userId)), [userId]);

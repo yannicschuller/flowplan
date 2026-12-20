@@ -37,7 +37,7 @@ Admins legen außerdem fest, mit welchen Funktionen **neue Konten** starten ([Fu
 ## Wo der Assistent erscheint {since=0.13.0}
 
 - **In der Einführung eines neuen Kontos** als Schritt **Was brauchst du?**, nach **Womit möchtest du starten?** ([Die Einführung](/settings#die-einfuehrung)). Die Antwort dort beantwortet schon die erste Frage, etwa **Studium & Schreiben** → **Lernen**. Konten, die die Einführung schon hinter sich haben, sehen den Schritt nicht – auch nicht, wenn sie die Einführung noch einmal öffnen.
-- **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen**.
+- **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen** – solange **KI** an ist; mit KI aus fehlt der Assistent dort ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.15.1}
 - **Für Admins** als Schritt **Was braucht deine Instanz?** – siehe [Für die ganze Instanz](#fuer-die-ganze-instanz).
 
 **Schritt überspringen** (in der Einführung) oder **Abbrechen** ändert nichts.

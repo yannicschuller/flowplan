@@ -116,8 +116,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const say = translate(locale);
   const brand = await requestBrand();
   const appName = brand?.appName || DEFAULT_APP_NAME;
-  // An own app name (#1127) is the title; Flowplan's keeps its line.
-  const title = appName !== DEFAULT_APP_NAME ? appName : say("Flowplan — Dein Raum für Ideen", "Flowplan — Room for your ideas");
+  // The app's name alone (an own one, #1127, or Flowplan's): no tagline in the window's title (#1374).
+  const title = appName;
   const description = say("Flowplan: Dokumente, Datenbanken, Whiteboards und Journal in einem Arbeitsbereich. Open Source, ohne Tracking.", "Flowplan: documents, databases, whiteboards and a journal in one workspace. Open source, without tracking.");
   return {
   metadataBase: new URL(siteUrl()),
