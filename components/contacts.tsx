@@ -34,7 +34,7 @@ import { useT } from "./i18n";
 import { api, downloadBlob, Modal } from "./ui";
 import { safeCollisionPadding } from "./safe-area";
 import { showToast } from "./toast";
-import { canInstallProfile } from "./caldav-profile";
+import { canInstallProfile } from "./caldav-profile-install";
 
 export type ContactsData = { ldapFields: string[]; synced: Record<string, { missing: boolean }>; lastSync: number | null };
 type Status = {

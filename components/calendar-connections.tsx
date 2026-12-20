@@ -7,10 +7,8 @@
 // account, where it stands, and a ⋯ menu with its actions. CalDAV connects
 // with server address, username and app password (no sign-in page); a new
 // connection is made in "Kalender verbinden" (components/calendar-wizard.tsx).
-import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CloudSlash, DotsThree, GoogleLogo, LinkBreak, MicrosoftOutlookLogo, Plugs, StopCircle } from "@phosphor-icons/react";
-import { LOCALE_TAG } from "@/lib/locale-tag";
 import { docsLanguage } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup } from "./settings-ui";
@@ -25,48 +23,9 @@ import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyn
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
-export const providerName = (provider: string) => (provider === "google" ? "Google Calendar" : provider === "caldav" ? "CalDAV" : "Microsoft Outlook / 365");
-export const syncedAt = (ms: number | null) =>
-  ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : "–";
+export { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
+import { MappingStatus, providerName, syncedAt } from "./calendar-sync-status";
 
-// Where a sync stands (#964): paused while its database is in the trash or
-// its view is gone, the error of the last run with the next try, or fine.
-export function MappingStatus({ mapping: m }: { mapping: CalendarSyncMapping }) {
-  const t = useT();
-  const state = mappingState(m);
-  if (state === "paused")
-    return (
-      <span className="error calendar-sync-error">
-        {m.pageDeleted
-          ? t("Pausiert: Die Datenbank liegt im Papierkorb.", "Paused: the database is in the trash.")
-          : t("Pausiert: Die Ansicht gibt es nicht mehr oder sie hat kein Datum.", "Paused: the view is gone or has no date.")}
-      </span>
-    );
-  // Records left out are said, never skipped silently (#965).
-  const left = unsyncedCount(m);
-  const unsynced = left > 0 && (
-    <span className="muted calendar-sync-unsynced">
-      {left === 1 ? t("1 Eintrag übersprungen", "1 record skipped") : t(`${left} Einträge übersprungen`, `${left} records skipped`)}:{" "}
-      {[
-        m.unsynced["no-start"] && t("Ende ohne Beginn", "an end without a start"),
-        m.unsynced["invalid-date"] && t("ungültiges Datum", "an invalid date"),
-      ]
-        .filter(Boolean)
-        .join(", ")}
-    </span>
-  );
-  if (state === "error")
-    return (
-      <>
-        <span className="error calendar-sync-error">
-          {serverMessage(m.lastError!)}
-          {m.nextAt > Date.now() && ` · ${t("nächster Versuch", "next try")} ${syncedAt(m.nextAt)}`}
-        </span>
-        {unsynced}
-      </>
-    );
-  return unsynced || null;
-}
 // A docs page in the reader's language (docs.flowplan.org), with the
 // heading's anchor in German or English.
 export function useDocsLink() {

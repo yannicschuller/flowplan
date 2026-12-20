@@ -3,7 +3,7 @@ import { useT } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { CalendarPlus, Copy } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
-import { canInstallProfile, installProfile } from "./caldav-profile";
+import { canInstallProfile, installProfile } from "./caldav-profile-install";
 import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";

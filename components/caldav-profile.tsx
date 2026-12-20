@@ -20,22 +20,8 @@ type Calendar = { pageId: string; viewId: string; page: string; view: string; wo
 // A filter field once there are more than this many views.
 const FILTER_FROM = 8;
 const key = (c: Pick<Calendar, "pageId" | "viewId">) => `${c.pageId}|${c.viewId}`;
-const appleDevice = () =>
-  typeof navigator !== "undefined" && (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-// Whether this device can take the profile directly (the app, Safari, a Mac).
-export const canInstallProfile = () => !!nativeApp()?.openInBrowser || appleDevice();
-
-// A profile link for these calendars, opened where it installs; the link
-// itself when this device cannot install it (shown as QR code).
-export async function installProfile(calendars: Pick<Calendar, "pageId" | "viewId">[]) {
-  const { url } = await api<{ url: string }>("/api/calendar-profile", { calendars });
-  const app = nativeApp();
-  // Profiles install from Safari only, not from the app's web view.
-  if (app?.openInBrowser) app.openInBrowser(url);
-  else if (appleDevice()) location.assign(url);
-  else return url;
-  return null;
-}
+export { canInstallProfile, installProfile } from "./caldav-profile-install";
+import { canInstallProfile, installProfile } from "./caldav-profile-install";
 
 export function CalDavProfile({ onError }: { onError: (message: string) => void }) {
   const t = useT();
