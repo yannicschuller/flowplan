@@ -92294,7 +92294,7 @@
       "to": [
         "tests/mail-vault.test.ts"
       ],
-      "note": "Lint: call() builds Headers/RequestInit in statements, raw string body via zod, JSON answer parsed with a zod record (no empty catch); dropped the now unneeded `body!`. Strict lint: decrypted contents narrowed with Array.isArray; VaultRequestBody values JsonValue; vaultAnswer is z.record(z.string(), parsedJson) and also parses body.vault."
+      "note": "Lint: call() builds Headers/RequestInit in statements, raw string body via zod, JSON answer parsed with a zod record (no empty catch); dropped the now unneeded `body!`. Strict lint: decrypted contents narrowed with Array.isArray; VaultRequestBody values JsonValue; vaultAnswer is z.record(z.string(), parsedJson) and also parses body.vault. The first version is read from the answer (a time in ms, not 1); a vault made again after the reset refuses the old vault's version."
     },
     {
       "from": "tests/mail-relay.test.ts",
@@ -92310,19 +92310,20 @@
       "to": [
         "tests/mail-relay-filter.test.ts"
       ],
-      "note": "normalHost/isMailRelayPort now take string/number (the relay parses the hello with zod), so the non-string/non-number cases moved to mail-relay.test.ts as relay refusals."
+      "note": "normalHost/isMailRelayPort now take string/number (the relay parses the hello with zod), so the non-string/non-number cases moved to mail-relay.test.ts as relay refusals. Adds a range-only allow list: only the addresses inside the range are reachable."
     },
     {
       "from": "modules/instance/mail-relay-filter.ts",
       "names": [
         "isMailRelayPort",
         "normalHost",
-        "hostRule"
+        "hostRule",
+        "judgeHost"
       ],
       "to": [
         "modules/instance/mail-relay-filter.ts"
       ],
-      "note": "isMailRelayPort takes a number and normalHost a string (the relay's hello is parsed with zod before); the CIDR family is chosen without a cast."
+      "note": "isMailRelayPort takes a number and normalHost a string (the relay's hello is parsed with zod before); the CIDR family is chosen without a cast. judgeHost: a host the allow list admits only through an IP range keeps only the addresses inside an allowed range (upstream let the relay reach the name's other public addresses)."
     },
     {
       "from": "modules/mail/mail-relay-install.ts",
@@ -92463,7 +92464,7 @@
       "to": [
         "modules/mail/mail-vault-server.ts"
       ],
-      "note": "Takes a typed MailVaultPut (VaultBody & baseVersion) and still parses it with vaultPutSchema; the route parses the body first."
+      "note": "Takes a typed MailVaultPut (VaultBody & baseVersion) and still parses it with vaultPutSchema; the route parses the body first. putMailVault: a new vault starts at the time in ms instead of 1, so after a reset a device holding the deleted vault's version cannot overwrite the new one (upstream reused version 1)."
     },
     {
       "from": "modules/mail/sanitize.ts",

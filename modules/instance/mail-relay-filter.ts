@@ -213,12 +213,16 @@ export function judgeHost(
   if (lists.deny.some((r) => ruleMatches(r, host, addresses))) return { ok: false, code: "host_denied" };
   if (lists.allow.length && !lists.allow.some((r) => ruleMatches(r, host, addresses))) return { ok: false, code: "host_denied" };
   if (!addresses.length) return { ok: false, code: "address_blocked" };
+  // Allowed by its addresses only: the relay connects to those an allowed range covers, not to the host's others.
+  const byName = lists.allow.some((r) => r.kind === "name" && ruleMatches(r, host, addresses));
+  const covered = (ip: string) => !lists.allow.length || byName || lists.allow.some((r) => ruleMatches(r, ip, []));
   const usable: string[] = [];
   for (const ip of addresses) {
     const pub = publicAddress(ip);
-    if (pub) usable.push(pub);
-    else if (options.allowLoopback && (ip === "127.0.0.1" || ip === "::1")) usable.push(ip);
-    else return { ok: false, code: "address_blocked" };
+    const kept = pub ?? (options.allowLoopback && (ip === "127.0.0.1" || ip === "::1") ? ip : null);
+    if (!kept) return { ok: false, code: "address_blocked" };
+    if (covered(ip)) usable.push(kept);
   }
+  if (!usable.length) return { ok: false, code: "host_denied" };
   return { ok: true, addresses: [...new Set(usable)] };
 }

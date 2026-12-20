@@ -99,13 +99,16 @@ export async function putMailVault(user: Pick<Identity, "id">, input: MailVaultP
   };
   const size = fields.passphrase.length + fields.recovery.length + (fields.prf?.length ?? 0) + fields.data.length;
   if (size > MAIL_VAULT_MAX_BYTES) throw new HttpError(413, "Der Mail-Tresor ist zu groß.");
+  // A new vault starts at the time in ms, above any version a deleted one reached, so a
+  // device that still holds the old version cannot overwrite it.
+  const created = now;
   const changes =
     baseVersion === null
       ? (
           await run(
             "INSERT INTO mail_vault(user_id,version,format,wrapped_key_passphrase,wrapped_key_recovery,wrapped_key_prf,ciphertext,size,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO NOTHING",
             user.id,
-            1,
+            created,
             body.format,
             fields.passphrase,
             fields.recovery,
@@ -131,7 +134,7 @@ export async function putMailVault(user: Pick<Identity, "id">, input: MailVaultP
           )
         ).changes;
   if (!Number(changes)) throw new MailVaultConflict(await mailVaultVersion(user.id));
-  return { version: baseVersion === null ? 1 : baseVersion + 1, updatedAt: now };
+  return { version: baseVersion === null ? created : baseVersion + 1, updatedAt: now };
 }
 
 export async function deleteMailVault(user: Pick<Identity, "id">) {

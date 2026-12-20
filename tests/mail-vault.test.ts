@@ -17,7 +17,7 @@ const ORIGIN = "https://flowplan.example.test";
 const { run, one, id, tableNames, foreignKeyColumns } = await import("../modules/platform/db");
 const { saveInstanceSettings } = await import("../modules/instance/instance-settings");
 const vault = await import("../modules/mail/mail-vault");
-const { putMailVault } = await import("../modules/mail/mail-vault-server");
+const { putMailVault, MailVaultConflict } = await import("../modules/mail/mail-vault-server");
 const handler = await import("../app/api/mail/vault/handler");
 const { USER_REFERENCES } = await import("../modules/auth/account-merge");
 const { bootstrap } = await import("../modules/api/api");
@@ -112,17 +112,17 @@ test("API: off by default (404), then ciphertext with optimistic versions", asyn
   assert.equal((await call("PUT", anna.cookie, { baseVersion: null, ...body }, "https://evil.example")).status, 403);
   const created = await call("PUT", anna.cookie, { baseVersion: null, ...body });
   assert.equal(created.status, 200);
-  assert.equal(created.body.version, 1);
+  const first = z.number().int().positive().parse(created.body.version);
   // Creating again: someone else (another tab) was first.
   const again = await call("PUT", anna.cookie, { baseVersion: null, ...body });
-  assert.deepEqual([again.status, again.body.version], [409, 1]);
+  assert.deepEqual([again.status, again.body.version], [409, first]);
   const got = vaultAnswer.parse((await call("GET", anna.cookie)).body.vault);
-  assert.equal(got.version, 1);
+  assert.equal(got.version, first);
   assert.deepEqual({ ...got, version: undefined, updatedAt: undefined }, { ...body, version: undefined, updatedAt: undefined });
   // Updates name the version they started from.
-  assert.equal((await call("PUT", anna.cookie, { baseVersion: 1, ...body })).body.version, 2);
-  const stale = await call("PUT", anna.cookie, { baseVersion: 1, ...body });
-  assert.deepEqual([stale.status, stale.body.version], [409, 2]);
+  assert.equal((await call("PUT", anna.cookie, { baseVersion: first, ...body })).body.version, first + 1);
+  const stale = await call("PUT", anna.cookie, { baseVersion: first, ...body });
+  assert.deepEqual([stale.status, stale.body.version], [409, first + 1]);
   // Only the shapes the browser makes, bounded.
   for (const bad of [
     { baseVersion: 2 },
@@ -147,7 +147,11 @@ test("API: off by default (404), then ciphertext with optimistic versions", asyn
   assert.deepEqual(await call("DELETE", anna.cookie), { status: 200, body: { deleted: true } });
   assert.deepEqual((await call("GET", anna.cookie)).body, { vault: null });
   assert.deepEqual(await call("DELETE", anna.cookie), { status: 200, body: { deleted: false } });
-  await putMailVault(anna, { baseVersion: null, ...body });
+  // A vault made again after the reset never takes a version the old one had: a device
+  // that still holds the old version cannot overwrite it.
+  const remade = await putMailVault(anna, { baseVersion: null, ...body }, Date.now() + 1000);
+  assert.ok(remade.version > first + 1);
+  await assert.rejects(() => putMailVault(anna, { baseVersion: first + 1, ...body }), MailVaultConflict);
 });
 
 test("bootstrap: the mail client's settings only while it is on; the vault goes with the account", async () => {

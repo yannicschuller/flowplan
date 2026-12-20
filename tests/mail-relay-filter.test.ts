@@ -129,6 +129,12 @@ test("deny and allow lists by name, subdomain, address and range", () => {
   assert.deepEqual(judgeHost("imap.example.org", pub, allow), { ok: false, code: "host_denied" });
   // Deny wins over allow.
   assert.equal(judgeHost("imap.gmail.com", pub, { deny: rulesOf(["imap.gmail.com"]), allow: allow.allow }).ok, false);
+  // Allowed by a range only: the relay reaches the addresses inside it, not the name's others.
+  const range = { deny: [], allow: rulesOf(["212.227.0.0/16"]) };
+  assert.deepEqual(judgeHost("mail.example.org", ["212.227.15.183", "8.8.8.8"], range), { ok: true, addresses: ["212.227.15.183"] });
+  assert.deepEqual(judgeHost("mail.example.org", ["8.8.8.8"], range), { ok: false, code: "host_denied" });
+  // Allowed by name: every public address of it.
+  assert.deepEqual(judgeHost("imap.gmail.com", ["212.227.15.183", "8.8.8.8"], allow), { ok: true, addresses: ["212.227.15.183", "8.8.8.8"] });
   // The allow list never opens internal addresses.
   assert.deepEqual(judgeHost("mail.corp.example", ["10.0.0.5"], { deny: [], allow: rulesOf(["10.0.0.0/8"]) }), { ok: false, code: "address_blocked" });
   // Every address must be public: one internal address refuses the host.
