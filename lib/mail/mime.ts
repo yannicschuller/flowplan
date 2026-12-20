@@ -166,13 +166,27 @@ export function newMessageId(fromAddress: string): string {
 }
 
 /** Plain text from HTML, for the text alternative when only HTML was written. */
+function untilStable(text: string, step: (s: string) => string): string {
+  for (let i = 0; i < 100; i++) {
+    const next = step(text);
+    if (next === text) return next;
+    text = next;
+  }
+  return text;
+}
+
+// The result is plain text (the text/plain part), never HTML. Tags are
+// removed until nothing changes, so that nested or broken markup such as
+// "<scr<script>ipt>" cannot leave a tag behind.
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, "")
+  return untilStable(
+    untilStable(html, (s) => s.replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, ""))
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
+      .replace(/<li[^>]*>/gi, "• "),
+    (s) => s.replace(/<[^>]*>/g, ""),
+  )
+    .replace(/</g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
