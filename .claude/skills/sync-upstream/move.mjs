@@ -78,6 +78,7 @@ export const FOLDERS = {
   "lib/feature-assistant": ["feature-modules", true],
   "lib/marketplace-official-extra": ["marketplace", true],
   "lib/calls": ["calls", false],
+  "lib/mail": ["mail", false],
   "lib/scheduling": ["scheduling", false],
   "components/ui-kit": ["ui", true],
   "components/study": ["study", false],
