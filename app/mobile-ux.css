@@ -518,13 +518,6 @@ label.hit-check {
     inset: min(0px, calc((100% - 44px) / 2));
     z-index: -1;
   }
-  /* The sidebar's tabs (28 px): their areas end 1 px early at the bottom,
-     where the list below starts (its margin reaches 4 px up into the tab
-     bar's, .sidebar-scroll below) – 43 px, so the list's first row stays
-     its own, also with the pages' filter field folded (#1374). */
-  .sidebar-tabs > .sidebar-tab::after {
-    bottom: min(0px, calc((100% - 44px) / 2 + 1px));
-  }
   /* A row's checkbox puts its area into the row's layer as well. */
   .row-selection-controls > .hit-check {
     z-index: auto;
@@ -556,6 +549,12 @@ label.hit-check {
   .sidebar-scroll {
     padding-top: 4px;
     margin-top: -4px;
+    /* What is scrolled into view keeps clear of the list's top as when the
+       sticky filter field lay there (#1374: it is folded until opened, the
+       desktop's pointer list scrolls without, #1100): in a short window the
+       list is lower than a two-line row, and a row centred in it would reach
+       up under the tabs' areas, 5 px below their bar. */
+    scroll-padding-top: 46px;
   }
   .topbar > .breadcrumb {
     align-self: stretch;
