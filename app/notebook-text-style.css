@@ -162,7 +162,7 @@
   color: var(--text);
 }
 .ink-text-size-field button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
 }
 .ink-menu .ink-text-size-field label {
   margin: 0;

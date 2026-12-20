@@ -53,7 +53,7 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
         ) : confirmed ? (
           <p>
             {t(
-              "Der Link wurde nicht in dem Browser geöffnet, in dem das Konto angelegt wurde. Damit nur du dich anmelden kannst, legst du das Passwort jetzt fest – ein vorher gewähltes gilt nicht mehr. Danach erscheinen auch Arbeitsbereiche, zu denen du eingeladen wurdest.",
+              "Der Link wurde nicht in dem Browser geöffnet, in dem das Konto erstellt wurde. Damit nur du dich anmelden kannst, legst du das Passwort jetzt fest – ein vorher gewähltes gilt nicht mehr. Danach erscheinen auch Arbeitsbereiche, zu denen du eingeladen wurdest.",
               "The link was not opened in the browser where the account was created. So that only you can sign in, set the password now – one chosen before no longer applies. Afterwards, workspaces you were invited to appear as well.",
             )}
           </p>

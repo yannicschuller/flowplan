@@ -68,10 +68,10 @@ async function sendWelcome(user: Pick<User, "id" | "name" | "email">, inviter: s
   const url = linkOf(await issue(user.id, "welcome"));
   await queueLinkMail({
     to: user.email,
-    subject: t("Dein Flowplan-Konto wurde angelegt", "Your Flowplan account was created"),
+    subject: t("Dein Flowplan-Konto wurde erstellt", "Your Flowplan account was created"),
     title: t("Willkommen bei Flowplan", "Welcome to Flowplan"),
     lines: [
-      t(`Hallo ${user.name}, ${inviter} hat dir ein Konto bei Flowplan angelegt.`, `Hello ${user.name}, ${inviter} created a Flowplan account for you.`),
+      t(`Hallo ${user.name}, ${inviter} hat dir ein Konto bei Flowplan erstellt.`, `Hello ${user.name}, ${inviter} created a Flowplan account for you.`),
       t(
         `Mit diesem Link legst du dein Passwort fest und meldest dich an. Er gilt ${WELCOME_DAYS} Tage und nur einmal.`,
         `This link lets you set your password and sign in. It is valid for ${WELCOME_DAYS} days and only once.`,
@@ -96,7 +96,7 @@ export type CreatedAccount = { userId: string; email: string; mailed: boolean; u
 
 export async function adminCreateAccount(admin: Identity, input: unknown, locale: Locale, now = Date.now()): Promise<CreatedAccount> {
   const t = translate(locale);
-  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins legen Konten an.", "Only administrators create accounts."));
+  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins erstellen Konten.", "Only administrators create accounts."));
   if (!localLoginEnabled())
     throw new HttpError(
       409,
@@ -150,7 +150,7 @@ export async function adminCreateAccount(admin: Identity, input: unknown, locale
 // first sign-in, by e-mail or to hand over. The previous link stops working.
 export async function adminResendWelcome(admin: Identity, userId: string, locale: Locale, now = Date.now()) {
   const t = translate(locale);
-  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins legen Konten an.", "Only administrators create accounts."));
+  if (!admin.isAdmin) throw new HttpError(403, t("Nur Admins erstellen Konten.", "Only administrators create accounts."));
   if (!localLoginEnabled()) throw new HttpError(409, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
   const user = await one<User>("SELECT * FROM users WHERE id=?", userId);
   if (!user || !(await waiting(userId)))

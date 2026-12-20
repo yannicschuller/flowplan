@@ -16,7 +16,7 @@ So verlinkst du jede neue Unterseite einer Übersichtsseite automatisch dort –
 
 1. In der Seitenleiste **+ → Workflow** wählen und einen Titel geben.
 2. Auf der leeren Fläche die Vorlage **Unterseiten auf der Übersicht verlinken** wählen.
-3. Der kurze Assistent fragt nach der **Übersichtsseite** und ob eine **Kurzbeschreibung mit KI** dazukommt. **Als Entwurf anlegen**.
+3. Der kurze Assistent fragt nach der **Übersichtsseite** und ob eine **Kurzbeschreibung mit KI** dazukommt. **Als Entwurf erstellen**.
 4. **Probelauf** (nichts wird verändert) oder **Testlauf** (echt, als du) – das Ergebnis steht an jedem Knoten.
 5. **Aktivieren**. Ab jetzt landet jede neue Unterseite als „• Link – Kurztext“ auf der Übersicht, nie doppelt.
 

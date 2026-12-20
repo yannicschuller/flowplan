@@ -882,7 +882,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
         {env.canCreate && (
           <button type="button" className="button compact" onClick={() => env.addPage("journal")}>
             <Plus size={14} />
-            {t("Journal anlegen", "Create a journal")}
+            {t("Journal erstellen", "Create a journal")}
           </button>
         )}
       </>
@@ -1408,7 +1408,7 @@ function HabitsWidget({ widget, data }: { widget: HomeWidget; data: Record<strin
     return (
       <>
         <Heading widget={widget} />
-        <Unconfigured>{t("Lege eine Datenbank mit einem Datum und Kontrollkästchen an – jede Spalte ist eine Gewohnheit.", "Create a database with a date and checkboxes – each one is a habit.")}</Unconfigured>
+        <Unconfigured>{t("Erstelle eine Datenbank mit einem Datum und Checkboxen – jede Spalte ist eine Gewohnheit.", "Create a database with a date and checkboxes – each one is a habit.")}</Unconfigured>
       </>
     );
   if (habits.locked || habits.encrypted)
@@ -1597,7 +1597,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
       <>
         <Heading widget={widget} />
         <Unconfigured>
-          {t("Noch keine Lernkarten: Lege eine Datenbank der Art „Lernkarten“ an oder füge einer Datenbank die Ansicht „Lernen“ hinzu.", "No flashcards yet: create a database of the kind “Flashcards” or add the view “Study” to a database.")}
+          {t("Noch keine Lernkarten: Erstelle eine Datenbank der Art „Lernkarten“ oder füge einer Datenbank die Ansicht „Lernen“ hinzu.", "No flashcards yet: create a database of the kind “Flashcards” or add the view “Study” to a database.")}
         </Unconfigured>
       </>
     );

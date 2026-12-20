@@ -47,12 +47,12 @@ export default function GettingStarted({
   };
   const text: Record<ChecklistItem, { label: string; action: string }> = {
     page: { label: t("Eine erste Seite schreiben", "Write a first page"), action: t("Neue Seite", "New page") },
-    task: { label: t("Eine Aufgabe anlegen", "Create a task"), action: t("Meine Aufgaben öffnen", "Open My tasks") },
+    task: { label: t("Eine Aufgabe erstellen", "Create a task"), action: t("Meine Aufgaben öffnen", "Open My tasks") },
     invite: { label: t("Jemanden einladen", "Invite someone"), action: t("Mitglieder öffnen", "Open members") },
     app: { label: t("Die App installieren", "Install the app"), action: t("Apps und Geräte öffnen", "Open apps and devices") },
     search: { label: t("Suche und Befehle ausprobieren", "Try search and commands") + (searchKey ? ` (${searchKey})` : ""), action: t("Suche öffnen", "Open search") },
     import: { label: t("Inhalte importieren", "Import content"), action: t("Import öffnen", "Open import") },
-    shortcuts: { label: t("Lerne Flowplans Tastenkürzel", "Learn Flowplan's keyboard shortcuts"), action: t("Lernkarten anlegen", "Create the flashcards") },
+    shortcuts: { label: t("Lerne Flowplans Tastenkürzel", "Learn Flowplan's keyboard shortcuts"), action: t("Lernkarten erstellen", "Create the flashcards") },
   };
   const total = state.items.length;
   const all = total > 0 && state.doneCount === total;

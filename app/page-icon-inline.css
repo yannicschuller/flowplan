@@ -28,7 +28,7 @@
   border-radius: var(--radius-sm);
 }
 .document-header.icon-inline .large-page-icon:hover {
-  background: var(--hover, rgba(127, 127, 127, 0.12));
+  background: var(--hover);
 }
 /* Whatever the icon is – an emoji, an icon of the set or an uploaded
    picture – and whatever size was chosen for it above the title. */

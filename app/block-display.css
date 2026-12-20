@@ -91,7 +91,7 @@
   color: var(--text);
 }
 .pdf-inline-nav button:disabled {
-  opacity: 0.4;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 .pdf-inline-page {

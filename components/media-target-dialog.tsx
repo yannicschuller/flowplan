@@ -112,7 +112,7 @@ export function MediaTargetDialog({
             {t("Abbrechen", "Cancel")}
           </button>
           <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void submit()}>
-            {mode === "record" ? t("Eintrag anlegen", "Create record") : t("Einfügen", "Insert")}
+            {mode === "record" ? t("Eintrag erstellen", "Create record") : t("Einfügen", "Insert")}
           </button>
         </>
       }

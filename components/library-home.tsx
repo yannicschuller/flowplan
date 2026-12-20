@@ -11,6 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { BookOpen, Books, CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { PageIcon } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { SpaceIcon } from "./space-appearance";
 import { relativeTime } from "./home/format";
 import { BookCard, SearchFailed, Snippet, WhoCanSee } from "./library-view";
@@ -107,16 +108,14 @@ export default function LibraryHome({
           </div>
         </>
       ) : (
-        <div className="empty-state">
-          <Books size={38} />
-          <h3>{t("Noch keine Regale", "No shelves yet")}</h3>
-          <p>
-            {t(
-              "Stelle einen Bereich unter „Bereich bearbeiten …“ auf „Als Bibliothek anzeigen“: Er wird hier ein Regal, seine Seiten oben im Bereich sind die Bücher.",
-              "Switch a space to “Show as library” in “Edit space …”: it becomes a shelf here, the pages at the top of the space are its books.",
-            )}
-          </p>
-        </div>
+        <EmptyState
+          icon={<Books />}
+          title={t("Noch keine Regale", "No shelves yet")}
+          text={t(
+            "Stelle einen Bereich unter „Bereich bearbeiten …“ auf „Als Bibliothek anzeigen“: Er wird hier ein Regal, seine Seiten oben im Bereich sind die Bücher.",
+            "Switch a space to “Show as library” in “Edit space …”: it becomes a shelf here, the pages at the top of the space are its books.",
+          )}
+        />
       )}
     </div>
   );

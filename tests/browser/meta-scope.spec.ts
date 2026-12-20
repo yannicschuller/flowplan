@@ -34,7 +34,7 @@ test("a tag created on a page belongs to the page's space unless chosen for the 
   await page.getByRole("combobox", { name: "Tag hinzufügen" }).fill(name);
   // Both scopes are offered: this space first, then the whole workspace (owners).
   const listbox = page.getByRole("listbox", { name: "Tags" });
-  await expect(listbox.getByRole("option")).toHaveText([`„${name}“ in diesem Bereich anlegen`, `„${name}“ im ganzen Arbeitsbereich anlegen`]);
+  await expect(listbox.getByRole("option")).toHaveText([`„${name}“ in diesem Bereich erstellen`, `„${name}“ im ganzen Arbeitsbereich erstellen`]);
   if (shots) await page.screenshot({ path: `${shots}/tag-picker-scopes.png`, clip: { x: 0, y: 0, width: 1440, height: 560 } });
   await page.keyboard.press("Enter");
   await expect(bar.locator(".page-tag", { hasText: name })).toBeVisible();

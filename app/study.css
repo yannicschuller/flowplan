@@ -1599,7 +1599,7 @@
   border-radius: var(--radius-sm);
 }
 .occlusion-edit-layer:focus-visible {
-  box-shadow: 0 0 0 2px var(--focus-border);
+  box-shadow: 0 0 0 2px var(--blue);
 }
 .occlusion-edit-layer.tool-select {
   cursor: default;

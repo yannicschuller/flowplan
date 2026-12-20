@@ -14,6 +14,7 @@ import { X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import type { PageSize } from "@/lib/ink/coords";
 import { MIN_TAPE, tapeId, type NotebookTape, type TapeColor } from "@/lib/notebook-organize-model";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Draft = { pointer: number; x: number; y: number; box: Box | null };
@@ -48,6 +49,7 @@ export function SheetTapes({
   onToggle: (id: string) => void;
   onChange?: (tapes: NotebookTape[]) => void;
 }) {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -119,7 +121,7 @@ export function SheetTapes({
               }}
             />
             {taping && selected === tape.id && (
-              <button type="button" className="notebook-tape-remove" aria-label={t(`Klebeband ${i + 1} abziehen`, `Peel off tape ${i + 1}`)} title={t("Abziehen (Entf)", "Peel off (Delete)")} onClick={() => remove(tape.id)}>
+              <button type="button" className="notebook-tape-remove" aria-label={t(`Klebeband ${i + 1} abziehen`, `Peel off tape ${i + 1}`)} title={t("Abziehen", "Peel off") + keyHints.suffix("Delete")} onClick={() => remove(tape.id)}>
                 <X size={13} weight="bold" />
               </button>
             )}

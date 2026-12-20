@@ -8,6 +8,7 @@ import type { Bootstrap, Page, Space } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 import { useT } from "./i18n";
 import { api, Modal, PageIcon } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { SpaceIcon } from "./space-appearance";
 import { relativeTime } from "./home/format";
 
@@ -202,11 +203,8 @@ export default function TrashView({
       />
       <FileTrash key={`files-${rowsVersion}`} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
       {empty && (
-        <div className="empty-state">
-          <Trash size={38} />
-          {/* One line, not "Alles aufgeräumt" saying the same (#586). */}
-          <h3>{t("Dein Papierkorb ist leer.", "Your trash is empty.")}</h3>
-        </div>
+        // One line, not "Alles aufgeräumt" saying the same (#586).
+        <EmptyState icon={<Trash />} title={t("Dein Papierkorb ist leer.", "Your trash is empty.")} />
       )}
       <Modal sheet
         open={!!purging}

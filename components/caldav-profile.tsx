@@ -87,7 +87,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
       {!calendars.length ? (
         <div className="setting-row wide">
           <EmptyState icon={<DeviceMobile size={20} />} title={t("Keine Kalenderansicht", "No calendar view")}>
-            {t("Lege in einer Datenbank eine Kalenderansicht an, um sie hier einzurichten.", "Create a calendar view in a database to set it up here.")}
+            {t("Erstelle in einer Datenbank eine Kalenderansicht, um sie hier einzurichten.", "Create a calendar view in a database to set it up here.")}
           </EmptyState>
         </div>
       ) : (

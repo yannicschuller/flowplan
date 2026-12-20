@@ -277,12 +277,12 @@
   background: var(--hover);
 }
 .call-control:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 .call-control:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
 }
 .call-control.on {
   border-color: var(--blue);
@@ -423,7 +423,7 @@
 }
 .call-effect:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 .call-effect img,
 .call-effect-sample {
@@ -677,7 +677,7 @@
   border-radius: var(--radius-md);
 }
 .call-tool:disabled {
-  opacity: 0.6;
+  opacity: var(--disabled-opacity);
 }
 .call-tool legend {
   display: inline-flex;
@@ -932,7 +932,7 @@
 }
 .call-reaction:focus-visible,
 .call-menu-item:focus-visible {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .call-menu-item {
@@ -955,7 +955,7 @@
 }
 .call-menu-item:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: var(--disabled-opacity);
 }
 .call-menu-text {
   flex: 1;
@@ -1043,7 +1043,7 @@
 }
 .call-tab:focus-visible {
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .call-tab-text {

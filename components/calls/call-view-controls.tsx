@@ -21,6 +21,7 @@ import { useT } from "../i18n";
 import type { CallSession, SessionView } from "./call-session";
 import { callViewState, fullscreenSupported, resetCallView, setAutoPip, setCallFull, setCallLayout, toggleFullscreen, useCallViewState } from "./call-view-state";
 import { pipSupported, usePipControls } from "./call-pip";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 const panelElement = () => document.querySelector<HTMLElement>(".side-panel-call");
 // Dialogs, menus and lists that take Escape themselves (as components/side-panel.tsx).
@@ -28,6 +29,7 @@ const OWN_ESCAPE = "[aria-modal=true], [role=menu], [role=listbox], [role=dialog
 const LANDSCAPE_PHONE = "(orientation: landscape) and (max-height: 500px)";
 
 export function CallViewActions() {
+  const keyHints = useKeyboardHints();
   const t = useT();
   const prefs = useCallViewState();
   const pip = usePipControls();
@@ -53,7 +55,7 @@ export function CallViewActions() {
         type="button"
         className="icon-button"
         aria-pressed={prefs.full}
-        title={prefs.full ? t("Wieder neben der Seite zeigen (Esc)", "Back beside the page (Esc)") : t("Groß anzeigen", "Show large")}
+        title={prefs.full ? t("Wieder neben der Seite zeigen", "Back beside the page") + keyHints.suffix("Escape") : t("Groß anzeigen", "Show large")}
         aria-label={prefs.full ? t("Wieder neben der Seite zeigen", "Back beside the page") : t("Groß anzeigen", "Show large")}
         onClick={() => setCallFull(!prefs.full)}
       >

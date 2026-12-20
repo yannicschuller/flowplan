@@ -500,7 +500,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Webhooks", en: "Webhooks" },
     description: { de: "Ereignisse des Arbeitsbereichs an n8n, Slack, Matrix, Teams oder Discord.", en: "The workspace's events to n8n, Slack, Matrix, Teams or Discord." },
     keywords: { de: "webhook n8n home assistant slack matrix teams discord automationen ereignisse chat", en: "webhook n8n home assistant slack matrix teams discord automations events chat" },
-    entries: [{ title: { de: "Webhook anlegen", en: "Create webhook" }, anchor: "new" }],
+    entries: [{ title: { de: "Webhook erstellen", en: "Create webhook" }, anchor: "new" }],
   },
   {
     id: "connections",
@@ -702,7 +702,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "workspace",
     icon: "FolderSimple",
     title: { de: "Bereiche", en: "Spaces" },
-    description: { de: "Bereiche anlegen, umbenennen, freigeben und ihr Aussehen festlegen.", en: "Create, rename and share spaces and set their appearance." },
+    description: { de: "Bereiche erstellen, umbenennen, freigeben und ihr Aussehen festlegen.", en: "Create, rename and share spaces and set their appearance." },
     keywords: { de: "bereiche teamspace privat freigeben farbe", en: "spaces teamspace private share colour" },
   },
   {
@@ -789,7 +789,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "workspace",
     icon: "SquaresFour",
     title: { de: "Funktionen", en: "Features" },
-    description: { de: "Was in diesem Arbeitsbereich angelegt werden kann – für alle Mitglieder.", en: "What can be created in this workspace – for every member." },
+    description: { de: "Was in diesem Arbeitsbereich erstellt werden kann – für alle Mitglieder.", en: "What can be created in this workspace – for every member." },
     keywords: {
       de: "funktionen module bausteine ausschalten arbeitsbereich mitglieder lernkarten whiteboards ki workflows veröffentlichen kommentare",
       en: "features modules building blocks switch off workspace members flashcards whiteboards ai workflows publishing comments",
@@ -842,9 +842,9 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "Key",
     title: { de: "Anmeldung & SSO", en: "Sign-in & SSO" },
     description: { de: "Registrierung, Zwei-Faktor-Pflicht, Sitzungsdauer, SSO mit Gruppen, SCIM und LDAP.", en: "Sign-up, required two-factor, session lifetime, SSO with groups, SCIM and LDAP." },
-    keywords: { de: "registrierung anmeldung zwei-faktor 2fa sso oidc keycloak scim ldap verzeichnis gruppen zuordnen inaktive konten arbeitsbereiche anlegen", en: "sign-up registration sign-in two-factor 2fa sso oidc keycloak scim ldap directory groups mapping inactive accounts create workspaces" },
+    keywords: { de: "registrierung anmeldung zwei-faktor 2fa sso oidc keycloak scim ldap verzeichnis gruppen zuordnen inaktive konten arbeitsbereiche erstellen", en: "sign-up registration sign-in two-factor 2fa sso oidc keycloak scim ldap directory groups mapping inactive accounts create workspaces" },
     entries: [
-      { title: { de: "Registrierung mit E-Mail und Passwort", en: "Sign-up with email and password" }, anchor: "registration" },
+      { title: { de: "Registrierung mit E-Mail und Passwort", en: "Sign-up with e-mail and password" }, anchor: "registration" },
       { title: { de: "Inaktive Konten sperren", en: "Block inactive accounts" }, anchor: "registration" },
       { title: { de: "Unbestätigte Konten automatisch vormerken", en: "Automatically mark unconfirmed accounts" }, keywords: { de: "e-mail unbestätigt spam löschen", en: "e-mail unconfirmed spam delete" }, anchor: "registration" },
       { title: { de: "Zwei-Faktor-Anmeldung verlangen", en: "Require two-factor sign-in" }, keywords: { de: "2fa", en: "2fa" }, anchor: "two-factor" },
@@ -1185,6 +1185,15 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         title: { de: "Funktionen für neue Konten", en: "Features for new accounts" },
         keywords: { de: "funktionen module ausblenden standard neue konten alle konten zuweisen lernkarten whiteboards ki", en: "features modules hide default new accounts apply all accounts flashcards whiteboards ai" },
         anchor: "modules-default",
+      },
+      {
+        // The mail client (docs/specs/mail.md): switch, AI, OAuth, relay limits.
+        title: { de: "Mail-Client", en: "Mail client" },
+        keywords: {
+          de: "mail e-mail imap smtp postfach client relay ki oauth google microsoft gmail outlook client-id grenzen verbindungen sperren erlauben",
+          en: "mail email imap smtp mailbox client relay ai oauth google microsoft gmail outlook client id limits connections block allow",
+        },
+        anchor: "mail-client",
       },
       {
         // Recordings and transcripts of calls with the media server (#954).

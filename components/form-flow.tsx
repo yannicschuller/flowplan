@@ -68,7 +68,7 @@ export function useFormDraft(token: string, enabled: boolean) {
       setStatus(response?.ok ? "saved" : "failed");
       if (!response?.ok) {
         const data = await response?.json().catch(() => ({}));
-        throw new Error(serverMessage(data?.error) || t("Entwurf konnte nicht gespeichert werden.", "The draft could not be saved."));
+        throw new Error(serverMessage(data?.error) || t("Entwurf konnte nicht gespeichert werden. Versuche es noch einmal.", "The draft could not be saved. Try again."));
       }
     },
     [token, t],
@@ -85,7 +85,7 @@ export function DraftControls({ status, disabled, onSave }: { status: string; di
         {t("Speichern und später weitermachen", "Save and continue later")}
       </button>
       {status === "saved" && <span className="muted small" role="status">{t("Entwurf gespeichert – du kannst später hier weitermachen.", "Draft saved – you can continue here later.")}</span>}
-      {status === "failed" && <span className="error small" role="alert">{t("Entwurf konnte nicht gespeichert werden.", "The draft could not be saved.")}</span>}
+      {status === "failed" && <span className="error small" role="alert">{t("Entwurf konnte nicht gespeichert werden. Versuche es noch einmal.", "The draft could not be saved. Try again.")}</span>}
     </span>
   );
 }

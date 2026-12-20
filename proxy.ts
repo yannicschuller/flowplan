@@ -27,7 +27,12 @@ import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEAD
 
 // editorFrames: frames only the app's editor opens (draw.io, lib/drawio.ts),
 // not shared pages or publications.
-export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }) {
+// connect: further origins the pages may reach – the mail client's
+// (docs/specs/mail.md, mailConnectOrigins below): its relay as a WebSocket
+// on this host (covered by 'self' in current browsers, named for older
+// ones) and the OAuth token endpoints of the providers whose client id the
+// administrators set. Empty while the mail client is off.
+export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }, connect: string[] = []) {
   const scripts = nonce
     ? `'self' 'nonce-${nonce}' 'strict-dynamic'`
     : // Static pages without user content (documentation) have no nonce.
@@ -41,7 +46,7 @@ export function contentSecurityPolicy(nonce: string | null, dev: boolean, plugin
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
     // The media server of calls, only when configured (LIVEKIT_URL, #954).
-    `connect-src 'self'${dev ? " ws: wss:" : ""}${mediaServerOrigins().map((o) => ` ${o}`).join("")}`,
+    `connect-src 'self'${dev ? " ws: wss:" : ""}${[...new Set([...mediaServerOrigins(), ...connect])].map((o) => ` ${o}`).join("")}`,
     // Block extensions (lib/plugins.ts) load their frames from their own origins.
     `frame-src 'self' ${[...new Set([...embedFrameOrigins(embeds), ...pluginOrigins, ...editorFrames])].join(" ")}`,
     "worker-src 'self' blob:",
@@ -89,6 +94,26 @@ async function embedPolicy(): Promise<EmbedPolicy> {
   } catch {}
   embedPolicyCache = { at: Date.now(), policy };
   return policy;
+}
+// The mail client's origins (docs/specs/mail.md, lib/mail-client-config.ts):
+// none while it is off.
+let mailConnectCache: { at: number; origins: string[]; on: boolean } | null = null;
+async function mailConnectOrigins(host: string, https: boolean): Promise<string[]> {
+  if (!mailConnectCache || Date.now() - mailConnectCache.at >= CACHE_MS) {
+    let origins: string[] = [],
+      on = false;
+    try {
+      const [{ instanceSettings }, { mailClientConnectOrigins, mailClientForcedOff }] = await Promise.all([import("./lib/instance-settings"), import("./lib/mail-client-config")]);
+      const settings = await instanceSettings();
+      on = settings.mailClient && !mailClientForcedOff();
+      origins = mailClientConnectOrigins(settings);
+    } catch {}
+    mailConnectCache = { at: Date.now(), origins, on };
+  }
+  if (!mailConnectCache.on) return [];
+  // The relay on the host the page came from (only a plain host name and port).
+  const relay = /^[a-z0-9.-]+(:\d{1,5})?$/.test(host) ? [`${https ? "wss" : "ws"}://${host}`] : [];
+  return [...relay, ...mailConnectCache.origins];
 }
 // The host of FLOWPLAN_EXTENSION_ORIGIN when it is not the app's own.
 function extensionHost() {
@@ -238,7 +263,8 @@ export async function proxy(request: NextRequest) {
   }
   const dev = process.env.NODE_ENV === "development";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), servedOverHttps(request), editorFrameOrigins(path), await embedPolicy());
+  const https = servedOverHttps(request);
+  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, editorFrameOrigins(path), await embedPolicy(), await mailConnectOrigins((request.headers.get("host") || "").toLowerCase(), https));
   const headers = new Headers(request.headers);
   headers.delete(CUSTOM_HOST_HEADER);
   headers.delete(PUBLIC_HOST_HEADER);

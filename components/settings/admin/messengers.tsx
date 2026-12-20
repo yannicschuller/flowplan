@@ -117,7 +117,7 @@ export default function MessengersSection() {
         id="bot"
         title={t("Telegram-Bot der Instanz", "Instance Telegram bot")}
         description={t(
-          "Mit einem Bot der Instanz verbinden Personen Telegram mit einem Link und einem Einmal-Code – ohne eigenen Bot. Flowplan fragt die Nachrichten des Bots nur ab, während ein Code wartet (getUpdates); eine öffentliche Adresse ist nicht nötig. Lege den Bot bei @BotFather an.",
+          "Mit einem Bot der Instanz verbinden Personen Telegram mit einem Link und einem Einmal-Code – ohne eigenen Bot. Flowplan fragt die Nachrichten des Bots nur ab, während ein Code wartet (getUpdates); eine öffentliche Adresse ist nicht nötig. Erstelle den Bot bei @BotFather.",
           "With a bot of the instance people connect Telegram with a link and a one-time code – without an own bot. Flowplan only asks for the bot's messages while a code waits (getUpdates); no public address is needed. Create the bot with @BotFather.",
         )}
         actions={<SaveState status={botState} />}

@@ -111,7 +111,7 @@ export default function LinkAccount({ info, ...frame }: AuthFrame & { info: Pend
       <div className="link-account-other">
         {info.separate && (
           <button type="button" className="text-button" disabled={!!busy} onClick={() => void run("separate", () => post("link-separate"))}>
-            {t("Stattdessen ein eigenes Konto anlegen", "Create a separate account instead")}
+            {t("Stattdessen ein eigenes Konto erstellen", "Create a separate account instead")}
           </button>
         )}
         <button

@@ -164,7 +164,7 @@ export function FramesPanel({
       </header>
       {!frames.length ? (
         <p className="muted wb-side-empty">
-          {t("Noch keine Rahmen. Mit dem Rahmen-Werkzeug (F) Bereiche anlegen – sie werden zu Folien.", "No frames yet. Create areas with the frame tool (F) – they become slides.")}
+          {t("Noch keine Rahmen. Mit dem Rahmen-Werkzeug (F) Bereiche erstellen – sie werden zu Folien.", "No frames yet. Create areas with the frame tool (F) – they become slides.")}
         </p>
       ) : (
         <ol ref={list} className="wb-frame-list" onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={() => setDrag(null)}>

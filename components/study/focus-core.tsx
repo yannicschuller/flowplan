@@ -63,6 +63,7 @@ import { safeCollisionPadding } from "../safe-area";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
 import { SideTools, speak, stopSpeaking } from "./speak";
 import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
 const Scratchpad = dynamic(() => import("./scratchpad"), { ssr: false });
@@ -219,6 +220,7 @@ export function FocusSession({
   // Documents of a public link: their embeds through the share.
   shareToken?: string;
 }) {
+  const keyHints = useKeyboardHints();
   const backendRef = useRef(backend);
   backendRef.current = backend;
   const t = useT();
@@ -711,7 +713,7 @@ export function FocusSession({
   return (
     <div className="study-focus" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={root}>
       <header className="study-focus-bar">
-        <button className="icon-button" onClick={() => closeRef.current()} title={t("Sitzung beenden (Esc)", "End session (Esc)")} aria-label={t("Sitzung beenden", "End session")}>
+        <button className="icon-button" onClick={() => closeRef.current()} title={t("Sitzung beenden", "End session") + keyHints.suffix("Escape")} aria-label={t("Sitzung beenden", "End session")}>
           <X size={20} />
         </button>
         <span className="study-focus-title">{title}</span>

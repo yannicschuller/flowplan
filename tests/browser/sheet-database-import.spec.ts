@@ -82,7 +82,7 @@ test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database
   await expect(sheets.getByRole("radio")).toHaveCount(2, { timeout: 20_000 });
   await expect(sheets.getByRole("radio", { name: "Notizen" })).toBeChecked();
   await sheets.getByRole("radio", { name: "Ausgaben" }).check();
-  await picker.getByRole("button", { name: "Datenbank anlegen" }).click();
+  await picker.getByRole("button", { name: "Datenbank erstellen" }).click();
   await expect(picker).toBeHidden({ timeout: 20_000 });
   // The new database opens, with the sheet's records.
   await expect.poll(async () => {

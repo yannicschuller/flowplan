@@ -10,6 +10,7 @@ import { isHtmlName } from "@/lib/html-files";
 import { isPreviewableSheet, isSheetName, sheetKindOf } from "@/lib/sheet-files";
 import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } from "@/lib/office-files";
 import { Modal } from "./ui";
+import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
 import { MediaDuplicates } from "./media-duplicates";
@@ -201,8 +202,8 @@ export function MediaLibrary({
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
     if (spaces && pages && !item.chat)
       items.push(
-        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
-        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
+        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database …"), run: () => setTarget({ mode: "record", item }) },
+        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setTarget({ mode: "page", item }) },
       );
     if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
@@ -313,7 +314,7 @@ export function MediaLibrary({
         {onUpload && (
           <button type="button" className="button compact media-upload" onClick={onUpload}>
             <UploadSimple size={15} aria-hidden="true" />
-            {t("Hochladen …", "Upload…")}
+            {t("Hochladen …", "Upload …")}
           </button>
         )}
       </div>
@@ -572,17 +573,30 @@ export function MediaLibrary({
         </ul>
       )}
       {usage !== "duplicates" && !loading && !items.length && !error && (
-        <div className="empty-state">
-          <Images size={38} />
-          <h3>{t("Keine Dateien", "No files")}</h3>
-          <p>
-            {usage === "unused" && !query && kind === "all"
+        <EmptyState
+          icon={<Images />}
+          title={t("Keine Dateien", "No files")}
+          text={
+            usage === "unused" && !query && kind === "all"
               ? t("Alle Dateien werden verwendet.", "Every file is in use.")
               : query || kind !== "all" || usage !== "all"
                 ? t("Keine Datei passt zu diesem Filter.", "No file matches this filter.")
-                : t("Lade Bilder oder Dateien in eine Seite hoch.", "Upload images or files to a page.")}
-          </p>
-        </div>
+                : t("Lade Bilder oder Dateien in eine Seite hoch.", "Upload images or files to a page.")
+          }
+          action={
+            (query || kind !== "all" || usage !== "all") && (
+              <Button
+                onClick={() => {
+                  setQuery("");
+                  setKind("all");
+                  setUsage("all");
+                }}
+              >
+                {t("Filter zurücksetzen", "Reset filters")}
+              </Button>
+            )
+          }
+        />
       )}
       {usage !== "duplicates" && items.length < total && (
         <button

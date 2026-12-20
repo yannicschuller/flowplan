@@ -52,7 +52,7 @@ export default function WorkspaceFeaturesSection() {
       id="workspace-modules"
       title={t("Funktionen dieses Arbeitsbereichs", "Features of this workspace")}
       description={t(
-        "Ausgeschaltet kann niemand in diesem Arbeitsbereich mehr etwas davon anlegen: Die Einstiege sind für alle Mitglieder weg, und der Server lehnt es ab – auch über die API und MCP. Vorhandenes bleibt lesbar und bearbeitbar. Jede Person kann darüber hinaus für sich selbst ausblenden.",
+        "Ausgeschaltet kann niemand in diesem Arbeitsbereich mehr etwas davon erstellen: Die Einstiege sind für alle Mitglieder weg, und der Server lehnt es ab – auch über die API und MCP. Vorhandenes bleibt lesbar und bearbeitbar. Jede Person kann darüber hinaus für sich selbst ausblenden.",
         "Switched off, nobody in this workspace can create anything of it any more: the ways in are gone for every member, and the server refuses it – also through the API and MCP. What exists stays readable and editable. Everyone can also hide more for themselves.",
       )}
     >

@@ -212,7 +212,7 @@ export function WebhookSettings({
       actions={
         hooks?.length ? (
           <a className="button primary" href={webhookHash("new")}>
-            <Plus size={16} aria-hidden /> {t("Webhook anlegen", "Create webhook")}
+            <Plus size={16} aria-hidden /> {t("Webhook erstellen", "Create webhook")}
           </a>
         ) : undefined
       }
@@ -233,7 +233,7 @@ export function WebhookSettings({
             title={t("Noch keine Webhooks", "No webhooks yet")}
             action={
               <a className="button primary" href={webhookHash("new")}>
-                <Plus size={16} aria-hidden /> {t("Webhook anlegen", "Create webhook")}
+                <Plus size={16} aria-hidden /> {t("Webhook erstellen", "Create webhook")}
               </a>
             }
           >
@@ -643,7 +643,7 @@ function WebhookEditor({
             {t("Abbrechen", "Cancel")}
           </a>
           <button className="button primary" disabled={!draft.events.length || busy}>
-            {hook ? t("Änderungen speichern", "Save changes") : t("Webhook anlegen", "Create webhook")}
+            {hook ? t("Änderungen speichern", "Save changes") : t("Webhook erstellen", "Create webhook")}
           </button>
         </div>
       </form>

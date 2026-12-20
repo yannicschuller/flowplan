@@ -97,7 +97,7 @@ export function useNotebookInsert({
           place(sheetId, { file: uploaded.id }, { width: width * PX, height: height * PX }, spot);
           offset += 18;
         } catch (e) {
-          onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+          onError((e as Error).message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
         } finally {
           onBusy("");
         }

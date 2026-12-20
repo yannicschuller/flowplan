@@ -4,6 +4,7 @@ import { Select } from "./select";
 import { useCallback, useEffect, useState } from "react";
 import { ChatCircle, Quotes } from "@phosphor-icons/react";
 import { api, Avatar } from "./ui";
+import { Button, EmptyState } from "./ui-kit";
 import { PageComment } from "./page-comment";
 import { CommentQuote } from "./comment-quote";
 import { pageLocationHash } from "@/lib/page-location";
@@ -222,14 +223,23 @@ export function CommentHub({
         ),
       )}
       {!items.length && (
-        <div className="empty-state small">
-          <ChatCircle size={30} />
-          <p>
-            {status === "open" && (comments.length || threads.length)
+        <EmptyState
+          size="sm"
+          icon={<ChatCircle />}
+          title={
+            status === "open" && (comments.length || threads.length)
               ? t("Keine offenen Kommentare.", "No open comments.")
-              : t("Ein guter Austausch beginnt mit einem Kommentar.", "A good conversation starts with a comment.")}
-          </p>
-        </div>
+              : t("Ein guter Austausch beginnt mit einem Kommentar.", "A good conversation starts with a comment.")
+          }
+          action={
+            status === "open" &&
+            !!(comments.length || threads.length) && (
+              <Button size="sm" onClick={() => setStatus("all")}>
+                {t("Alle anzeigen", "Show all")}
+              </Button>
+            )
+          }
+        />
       )}
     </div>
   );

@@ -144,7 +144,7 @@ export function MeetingWizard({
       showToast({ text: poll ? t("Terminabstimmung verschickt.", "Poll sent.") : t("Meeting geplant.", "Meeting planned.") });
       onSaved(created.id);
     } catch (e) {
-      setFailed((e as Error).message || t("Unbekannter Fehler.", "Unknown error."));
+      setFailed((e as Error).message || t("Das hat nicht geklappt. Bitte erneut versuchen.", "That did not work. Try again."));
     } finally {
       setBusy(false);
     }

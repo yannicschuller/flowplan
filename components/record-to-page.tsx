@@ -60,7 +60,7 @@ export function RecordToPage({
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.targets.length ? (
-        <p className="muted">{t("Es gibt keinen Ort, an dem du Seiten anlegen darfst.", "There is no place where you may create pages.")}</p>
+        <p className="muted">{t("Es gibt keinen Ort, an dem du Seiten erstellen darfst.", "There is no place where you may create pages.")}</p>
       ) : (
         <form
           className="page-to-record"

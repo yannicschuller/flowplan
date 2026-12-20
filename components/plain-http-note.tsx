@@ -51,7 +51,7 @@ export function SetupTokenNote() {
       <span>
         <strong>{t("Ohne Einrichtungslink.", "No setup link.")}</strong>{" "}
         {t(
-          "Bis das erste Konto existiert, kann jede Person, die diese Adresse erreicht, die Instanz übernehmen oder eine eigene Sicherung einspielen. Empfohlen: FLOWPLAN_SETUP_TOKEN setzen und das erste Konto über /register?setup=<token> anlegen.",
+          "Bis das erste Konto existiert, kann jede Person, die diese Adresse erreicht, die Instanz übernehmen oder eine eigene Sicherung einspielen. Empfohlen: FLOWPLAN_SETUP_TOKEN setzen und das erste Konto über /register?setup=<token> erstellen.",
           "Until the first account exists, anyone who reaches this address can take over the instance or restore a backup of their own. Recommended: set FLOWPLAN_SETUP_TOKEN and create the first account via /register?setup=<token>.",
         )}{" "}
         <a href={setupTokenDocsUrl(locale)} target="_blank" rel="noreferrer">

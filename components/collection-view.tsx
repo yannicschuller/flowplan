@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CaretDown, CaretUp, Copy, FunnelSimple, ListBullets, PencilSimple, Rows, ShareNetwork, Table, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, PageIcon } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { TagChip } from "./page-properties";
 import { pageLocationHash } from "@/lib/page-location";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -183,11 +184,11 @@ export function CollectionView({
   if (!collection)
     return (
       <div className="utility-content collection-view">
-        <div className="empty-state">
-          <FunnelSimple size={38} />
-          <h3>{t("Sammlung nicht gefunden", "Collection not found")}</h3>
-          <p>{t("Sie wurde gelöscht oder nicht mehr mit dir geteilt.", "It was deleted or is no longer shared with you.")}</p>
-        </div>
+        <EmptyState
+          icon={<FunnelSimple />}
+          title={t("Sammlung nicht gefunden", "Collection not found")}
+          text={t("Sie wurde gelöscht oder nicht mehr mit dir geteilt.", "It was deleted or is no longer shared with you.")}
+        />
       </div>
     );
   const header = (key: SortKey, label: string) => (
@@ -209,7 +210,7 @@ export function CollectionView({
         <p>
           {!results
             ? failed
-              ? t("Die Ergebnisse konnten nicht geladen werden.", "The results could not be loaded.")
+              ? t("Die Ergebnisse konnten nicht geladen werden. Lade die Seite neu.", "The results could not be loaded. Reload the page.")
               : t("Wird geladen …", "Loading …")
             : total === 1
               ? t("1 Treffer", "1 match")
@@ -259,11 +260,11 @@ export function CollectionView({
         </p>
       )}
       {results && !items.length && (
-        <div className="empty-state">
-          <FunnelSimple size={38} />
-          <h3>{t("Nichts gefunden", "Nothing found")}</h3>
-          <p>{t("Neue und geänderte Seiten, die passen, erscheinen hier von selbst.", "New and changed pages that match appear here by themselves.")}</p>
-        </div>
+        <EmptyState
+          icon={<FunnelSimple />}
+          title={t("Nichts gefunden", "Nothing found")}
+          text={t("Neue und geänderte Seiten, die passen, erscheinen hier von selbst.", "New and changed pages that match appear here by themselves.")}
+        />
       )}
       {items.length > 0 && view === "list" && (
         <ul className="tag-view-pages collection-list" aria-label={t("Treffer", "Matches")}>
@@ -342,7 +343,7 @@ export function CollectionView({
         <div className="collection-load-more">
           <p className="muted collection-more" aria-live="polite">
             {t(`${results.items.length} von ${results.total} Treffern`, `${results.items.length} of ${results.total} matches`)}
-            {moreFailed && ` · ${t("Weitere Treffer konnten nicht geladen werden.", "More matches could not be loaded.")}`}
+            {moreFailed && ` · ${t("Weitere Treffer konnten nicht geladen werden. Versuche es noch einmal.", "More matches could not be loaded. Try again.")}`}
           </p>
           <button type="button" className="button compact" onClick={loadMore} disabled={loadingMore} aria-busy={loadingMore}>
             {loadingMore ? t("Wird geladen …", "Loading …") : t("Mehr laden", "Load more")}

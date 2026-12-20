@@ -146,7 +146,7 @@ export function PublicationDomain({
                   <>
                     <p className="muted">
                       {t(
-                        "Lege diesen TXT-Eintrag bei deinem DNS-Anbieter an und richte die Domain per CNAME oder A-Eintrag auf diese Instanz. Bestätigt wird die Domain nur über den TXT-Eintrag. Das Zertifikat besorgt der Reverse Proxy.",
+                        "Erstelle diesen TXT-Eintrag bei deinem DNS-Anbieter und richte die Domain per CNAME oder A-Eintrag auf diese Instanz. Bestätigt wird die Domain nur über den TXT-Eintrag. Das Zertifikat besorgt der Reverse Proxy.",
                         "Create this TXT record at your DNS provider and point the domain to this instance with a CNAME or A record. Only the TXT record verifies the domain. The reverse proxy obtains the certificate.",
                       )}
                     </p>
