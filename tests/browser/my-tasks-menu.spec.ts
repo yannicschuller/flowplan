@@ -270,8 +270,9 @@ test("Phones: a long press opens the menu as the sheet, with fingers' targets", 
   await expect(page).toHaveURL(/#tasks/);
   // The one sheet of menus on phones (#1354, modules/ui/ui/menu-sheet.tsx):
   // across the screen on its bottom edge, with the grab handle.
-  const menuBox = (await menu(page).boundingBox())!;
   await expect(menu(page)).toHaveClass(/menu-sheet/);
+  await menu(page).evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  const menuBox = (await menu(page).boundingBox())!;
   expect(Math.round(menuBox.y + menuBox.height)).toBe(page.viewportSize()!.height);
   await expect(menu(page).locator(":scope > .sheet-handle")).toBeVisible();
   for (const item of await menu(page).locator(".dropdown-item").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);

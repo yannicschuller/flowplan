@@ -122,12 +122,12 @@ test("a dropdown menu is the sheet on a phone: same handle and heading, a tap be
 test("pull to refresh: pulled far enough at the top of the inbox, it loads again; a short pull does nothing", async ({ page }) => {
   const errors = await signIn(page);
   await page.goto("/#inbox");
-  await expect(page.locator(".inbox-header")).toBeVisible();
+  await expect(page.locator(".inbox > header")).toBeVisible();
   let loads = 0;
   page.on("request", (r) => {
     if (r.url().includes("/api/bootstrap")) loads++;
   });
-  const start = await middleTop(page, ".inbox-header");
+  const start = await middleTop(page, ".inbox > header");
   // A short pull springs back without loading.
   await touchDrag(page, start, { x: start.x, y: start.y + 60 });
   await page.waitForTimeout(400);

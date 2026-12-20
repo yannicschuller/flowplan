@@ -70,7 +70,7 @@ test("page, guest and text comments share one list with filters", async ({
     const trigger = panel.getByRole("button", { name: "Kommentare filtern" });
     await trigger.click();
     await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
-    await trigger.click();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitemcheckbox", { name, exact: true })).toHaveCount(0);
   };
   await expect(panel).toContainText("Allgemeine Rückmeldung");

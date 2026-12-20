@@ -43296,7 +43296,7 @@
       "to": [
         "tests/browser/my-tasks-menu.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, page.import, and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Use createdResult in Playwright setup to check that page.create, page.import, and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The sheet's bottom edge is measured after its slide-in animation finished."
     },
     {
       "from": "tests/browser/my-tasks-search.spec.ts",
@@ -43884,7 +43884,7 @@
       "to": [
         "tests/browser/comment-hub.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel's kind and status filters are check items in a filter popover (\"Kommentare filtern\"); the resolve button is in the comment's hover pill; the panel opens through openCommentsPanel."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel's kind and status filters are check items in a filter popover (\"Kommentare filtern\"); the resolve button is in the comment's hover pill; the panel opens through openCommentsPanel. The filter menu is a sheet on phones (MenuContent, #1354): its scrim covers the filter button, so the menu closes with Escape instead of a second click on the button."
     },
     {
       "from": "tests/browser/content-reports.spec.ts",
@@ -75306,7 +75306,7 @@
       "to": [
         "tests/browser/comment-popover.spec.ts"
       ],
-      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Tiptap editor HTML root when reading its innerText. Check the Tiptap editor and text nodes before selecting the word for a popover comment. Drop an unused declaration or parameter (eslint/no-unused-vars). The comments panel opens from the Discussions popover: the top bar's button, then See all. The comments panel opens through openCommentsPanel: the top bar's button shows only with open page comments."
+      "note": "Click the loaded image and verify its node selection. Opening the thread can scroll the editor, so scroll the image to the top afterwards and check that the popover follows directly below it without overlap. Crop both media shots to the image and comment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Tiptap editor HTML root when reading its innerText. Check the Tiptap editor and text nodes before selecting the word for a popover comment. Drop an unused declaration or parameter (eslint/no-unused-vars). The comments panel opens from the Discussions popover: the top bar's button, then See all. The comments panel opens through openCommentsPanel: the top bar's button shows only with open page comments. The popover's place below the picture is polled until the next layout moved it (it failed 1 in 3 runs reading it at once)."
     },
     {
       "from": "tests/browser/file-pages.spec.ts",
@@ -87272,7 +87272,7 @@
       "to": [
         "tests/browser/inbox.spec.ts"
       ],
-      "note": "The fork updates inbox.spec to validate values before consuming them. The inbox is a panel beside the sidebar: its filter (Status menu) and bulk actions (the ⋯ menu) replace the radio group and the button, its unread count is the bell's badge, and a row has a settings tool beside mark and remove. The fork's inbox is a button of the sidebar's top row whose badge stops at 99+; its accessible name carries the whole count. Under \"Ungelesen\" the menu's \"Gelesene entfernen\" is disabled (nothing read is shown). Wide screens keep no inbox address (a panel): a fresh load opens it again; the switch-off link stands in the action row, the three tools on one line at the top."
+      "note": "The fork updates inbox.spec to validate values before consuming them. The inbox is a panel beside the sidebar: its filter (Status menu) and bulk actions (the ⋯ menu) replace the radio group and the button, its unread count is the bell's badge, and a row has a settings tool beside mark and remove. The fork's inbox is a button of the sidebar's top row whose badge stops at 99+; its accessible name carries the whole count. Under \"Ungelesen\" the menu's \"Gelesene entfernen\" is disabled (nothing read is shown). Wide screens keep no inbox address (a panel): a fresh load opens it again; the switch-off link stands in the action row, the three tools on one line at the top. The ⋯ menu is a sheet on phones that slides in (sheet-in); the check waits for its animations before testing what lies on top."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",
@@ -92087,7 +92087,7 @@
       "to": [
         "modules/ui/ui/menu-sheet.tsx"
       ],
-      "note": "Typed fallback chunk (ChromeChunk) instead of `as never`; the phone prefetch subscribes to SHEET_MEDIA via mediaStore in useSubscription and calls prefetchChrome (`.catch(reportError)`); ref merge uses instanceof Function; dropped `void _title`."
+      "note": "Typed fallback chunk (ChromeChunk) instead of `as never`; the phone prefetch subscribes to SHEET_MEDIA via mediaStore in useSubscription and calls prefetchChrome (`.catch(reportError)`); ref merge uses instanceof Function; dropped `void _title`. On phones the class merges with cn and SHEET_WIDTH (w-full min-w-0 max-w-none): a menu's own width utilities (e.g. My tasks' max-w-[min(20rem,…)]) outrank .menu-sheet in app/mobile-ux.css (layer legacy) and kept the sheet 320 px wide."
     },
     {
       "from": "modules/ui/ui/menu-sheet-chrome.tsx",
@@ -92230,7 +92230,7 @@
       "to": [
         "tests/browser/mobile-native-feel.spec.ts"
       ],
-      "note": "beforeEach without empty pattern (test.info()); touchDrag paces with nextFrame instead of waitForTimeout (ms option dropped); window.__directions declared globally instead of casts. Lint: command bodies typed as CommandData (action + JSON fields) instead of Record<string, unknown>."
+      "note": "beforeEach without empty pattern (test.info()); touchDrag paces with nextFrame instead of waitForTimeout (ms option dropped); window.__directions declared globally instead of casts. Lint: command bodies typed as CommandData (action + JSON fields) instead of Record<string, unknown>. Tailwind: the fork's inbox header has no inbox-header class; located as `.inbox > header`."
     },
     {
       "from": "tests/browser/mobile-editor-db.spec.ts",

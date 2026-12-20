@@ -15,6 +15,7 @@ import { useSubscription } from "./effects";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 import { mediaStore } from "@/modules/ui/phone-media";
 import { phoneChunk } from "@/modules/ui/phone-chunk";
+import { cn } from "@/modules/ui/cn";
 import type { MenuSheetChrome as LoadedChrome } from "./menu-sheet-chrome";
 
 // The sheet's parts (title, grab handle, swiping, the lifted finger) load
@@ -30,6 +31,9 @@ const prefetchChrome = () => {
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
 export const MENU_SHEET = "menu-sheet";
+// The sheet spans the screen: these replace a menu's own width utilities, which
+// outrank app/mobile-ux.css (layer legacy).
+const SHEET_WIDTH = "w-full min-w-0 max-w-none";
 
 type Extra = {
   // The sheet's title on phones; by default the menu's aria-label or the
@@ -65,7 +69,7 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
       {...props}
       {...(phone ? { side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0 } : {})}
       ref={setRef}
-      className={phone ? `${className ?? ""} ${MENU_SHEET}`.trim() : className}
+      className={phone ? cn(className, MENU_SHEET, SHEET_WIDTH) : className}
     >
       {phone && (
         <Suspense fallback={null}>

@@ -248,6 +248,13 @@ test.describe("comments beside their passage (#450)", () => {
     // afterwards and check the popover follows it on the next layout.
     await image.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expect(popover(page)).toHaveAttribute("data-side", "below");
+    await expect
+      .poll(async () => {
+        const thread = await popover(page).boundingBox(),
+          picture = await image.boundingBox();
+        return !!thread && !!picture && thread.y >= picture.y + picture.height && thread.y < picture.y + picture.height + 40;
+      })
+      .toBe(true);
     const p = (await popover(page).boundingBox())!,
       now = (await image.boundingBox())!;
     // The thread starts just below the picture without covering it.

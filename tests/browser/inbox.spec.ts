@@ -176,6 +176,7 @@ test("a notification's ⋯ menu works with the keyboard and lies above the rows"
   await expect(items.first()).toBeFocused();
   // The shared dropdown, above every row (not under the next one).
   await expect(menu).toHaveClass(/\bdropdown\b/);
+  await menu.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   const top = await menu.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + box.width / 2, box.bottom - 6);
