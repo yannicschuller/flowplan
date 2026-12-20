@@ -167,11 +167,11 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
               className="viewer3d-tool is-labelled sheet-viewer-database"
               disabled={making}
               aria-label={t("Als Datenbank", "As database")}
-              title={t("Dieses Blatt als neue Datenbank neben der Seite anlegen – die Datei bleibt unverändert", "Create a new database from this sheet next to the page – the file stays unchanged")}
+              title={t("Dieses Blatt als neue Datenbank neben der Seite erstellen – die Datei bleibt unverändert", "Create a new database from this sheet next to the page – the file stays unchanged")}
               onClick={() => void asDatabase()}
             >
               <Database size={18} aria-hidden />
-              <span>{making ? t("Wird angelegt …", "Creating …") : t("Als Datenbank", "As database")}</span>
+              <span>{making ? t("Wird erstellt …", "Creating …") : t("Als Datenbank", "As database")}</span>
             </button>
           )}
           {download}

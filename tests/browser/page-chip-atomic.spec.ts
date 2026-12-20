@@ -40,7 +40,7 @@ const pageOf = async (page: Page, id: string) => (await (await page.request.get(
 async function subPage(page: Page, title: string) {
   const before = hashPage(page);
   await page.keyboard.type("/seite");
-  await expect(page.locator(".slash-menu").getByRole("option", { selected: true })).toContainText("Neue Unterseite anlegen");
+  await expect(page.locator(".slash-menu").getByRole("option", { selected: true })).toContainText("Neue Unterseite erstellen");
   await page.keyboard.press("Enter");
   await expect.poll(() => hashPage(page), { timeout: 30_000 }).not.toBe(before);
   const id = hashPage(page)!;

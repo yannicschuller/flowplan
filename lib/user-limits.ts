@@ -265,7 +265,7 @@ export async function assertMayCreateWorkspace(user: Pick<Identity, "id" | "isAd
   if (!workspaces) return;
   await lockFor(`user-workspaces:${user.id}`);
   if ((await ownedWorkspaces(user.id)) >= workspaces)
-    throw new HttpError(403, `Du kannst höchstens ${workspaces} eigene Arbeitsbereiche anlegen.`);
+    throw new HttpError(403, `Du kannst höchstens ${workspaces} eigene Arbeitsbereiche erstellen.`);
 }
 // For the administration: usage and limits of every account.
 export async function usersUsage() {

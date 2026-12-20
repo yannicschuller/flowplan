@@ -258,7 +258,7 @@ export async function checkDumpBackup(dump: string) {
     // was not made by Flowplan – refused before it is staged.
     if (error instanceof ForeignObjectsError) {
       console.error("Wiederherstellung: Dump mit fremden Objekten abgelehnt", error.message);
-      throw new HttpError(400, "Die Sicherung enthält Datenbankobjekte, die Flowplan nicht selbst anlegt (etwa Funktionen oder Trigger), und wird deshalb nicht wiederhergestellt.");
+      throw new HttpError(400, "Die Sicherung enthält Datenbankobjekte, die Flowplan nicht selbst erstellt (etwa Funktionen oder Trigger), und wird deshalb nicht wiederhergestellt.");
     }
     console.error("Wiederherstellung: Dump nicht lesbar", (error as Error)?.message);
     throw new HttpError(400, "Die Sicherung enthält keine gültige Flowplan-Datenbank.");

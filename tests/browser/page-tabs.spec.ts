@@ -39,12 +39,12 @@ test("/page makes a linked sub-page of the page and of a record and opens it", a
   for (const query of ["page", "newpage", "unterseite", "neue seite"]) {
     await page.keyboard.type(`/${query}`);
     await expect(menu.getByRole("option", { selected: true })).toContainText("Seite");
-    await expect(menu.getByRole("option", { selected: true })).toContainText("Neue Unterseite anlegen");
+    await expect(menu.getByRole("option", { selected: true })).toContainText("Neue Unterseite erstellen");
     await page.keyboard.press("Escape");
     for (const _ of `/${query}`) await page.keyboard.press("Backspace");
   }
   await page.keyboard.type("/seite");
-  await expect(menu.getByRole("option", { selected: true })).toContainText("Neue Unterseite anlegen");
+  await expect(menu.getByRole("option", { selected: true })).toContainText("Neue Unterseite erstellen");
   await page.keyboard.press("Enter");
 
   // The new page opens, its title "Ohne Titel" selected: typing replaces it.

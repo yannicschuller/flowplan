@@ -11,7 +11,7 @@ Eigentümer eines Arbeitsbereichs legen unter **Einstellungen → Allgemein → 
 - **Erlaubte Absender**: Adressen (`ada@example.org`) oder Domains (`example.org`, nur genau diese Domain). E-Mails anderer Absender werden nicht gespeichert, sondern im Prüfprotokoll vermerkt.
 - **Signaturschlüssel** (optional): siehe unten.
 
-Die Adresse handelt mit den Rechten der Person, die sie angelegt hat. Verliert sie die Schreibrechte auf das Ziel oder wird das Ziel gesperrt, nimmt die Adresse nichts mehr an (die Liste zeigt den Fehler).
+Die Adresse handelt mit den Rechten der Person, die sie erstellt hat. Verliert sie die Schreibrechte auf das Ziel oder wird das Ziel gesperrt, nimmt die Adresse nichts mehr an (die Liste zeigt den Fehler).
 
 Sicherheit und Grenzen:
 

@@ -301,7 +301,7 @@ export function SharedInteractions({
             className="button primary"
             disabled={busy || !newTitle.trim()}
           >
-            {t("Eintrag anlegen", "Create record")}
+            {t("Eintrag erstellen", "Create record")}
           </button>
         </form>
       )}

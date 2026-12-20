@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 // Journal days that do not flood lists (#49): today as a draft that is
-// created by the first keystroke ("Seite des Tages anlegen: beim ersten
+// created by the first keystroke ("Seite des Tages erstellen: beim ersten
 // Schreiben"), the search filter "Ohne Journaltage", the graph option and
 // "Leere Tage entfernen".
 const localDay = (date: Date) => {

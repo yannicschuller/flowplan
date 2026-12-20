@@ -87,7 +87,7 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
     for (const action of a.actions)
       if (action.type === "task") await checkTaskAction(user, page, fields, action, scheduled);
       else if ((action.type === "create") !== scheduled)
-        throw new HttpError(400, "Geplante Regeln legen nur Datensätze oder Aufgaben an; Datensätze anlegen nur geplante Regeln.");
+        throw new HttpError(400, "Geplante Regeln erstellen nur Datensätze oder Aufgaben; Datensätze erstellen nur geplante Regeln.");
       else if (action.type === "template") {
         if (!(await one("SELECT 1 FROM row_templates WHERE id=? AND page_id=?", action.template, pageId)))
           throw new HttpError(400, "Datensatzvorlage nicht gefunden.");
@@ -143,7 +143,7 @@ async function checkTaskAction(user: Identity, page: Page, fields: Field[], acti
   try {
     await requirePage(user, target.id, true);
   } catch {
-    throw new HttpError(403, "In der Datenbank für die Aufgabe darfst du keine Einträge anlegen.");
+    throw new HttpError(403, "In der Datenbank für die Aufgabe darfst du keine Einträge erstellen.");
   }
   const taskFields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target.id))?.fields || "[]") as Field[];
   const typed = (fieldId: string, types: string[]) => !fieldId || types.includes(taskFields.find((f) => f.id === fieldId)?.type || "");
