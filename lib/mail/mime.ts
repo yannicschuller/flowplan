@@ -165,28 +165,35 @@ export function newMessageId(fromAddress: string): string {
   return `<${randomHex(16)}@${domain}>`;
 }
 
-/** Plain text from HTML, for the text alternative when only HTML was written. */
-function untilStable(text: string, step: (s: string) => string): string {
-  for (let i = 0; i < 100; i++) {
-    const next = step(text);
-    if (next === text) return next;
-    text = next;
-  }
-  return text;
-}
-
-// The result is plain text (the text/plain part), never HTML. Tags are
-// removed until nothing changes, so that nested or broken markup such as
-// "<scr<script>ipt>" cannot leave a tag behind.
+/** Plain text from HTML, for the text alternative when only HTML was written.
+ *  The result is plain text (the text/plain part), never HTML. A small
+ *  scanner instead of regular expressions: everything between "<" and ">"
+ *  is dropped, the contents of script, style and head too, and line breaks
+ *  stand in for block ends. A lone "<" without ">" ends the text there. */
+const BREAK_TAGS = new Set(["br", "/p", "/div", "/li", "/tr", "/h1", "/h2", "/h3", "/h4", "/h5", "/h6", "/blockquote"]);
+const SKIP_TAGS = new Set(["script", "style", "head"]);
 export function htmlToText(html: string): string {
-  return untilStable(
-    untilStable(html, (s) => s.replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, ""))
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
-      .replace(/<li[^>]*>/gi, "• "),
-    (s) => s.replace(/<[^>]*>/g, ""),
-  )
-    .replace(/</g, "")
+  let out = "";
+  let i = 0;
+  let skipping: string | null = null;
+  while (i < html.length) {
+    const ch = html[i];
+    if (ch !== "<") {
+      if (!skipping) out += ch;
+      i++;
+      continue;
+    }
+    const end = html.indexOf(">", i + 1);
+    if (end < 0) break;
+    const name = /^\s*(\/?[a-zA-Z][a-zA-Z0-9]*)/.exec(html.slice(i + 1, end))?.[1]?.toLowerCase() ?? "";
+    if (skipping) {
+      if (name === `/${skipping}`) skipping = null;
+    } else if (SKIP_TAGS.has(name)) skipping = name;
+    else if (BREAK_TAGS.has(name)) out += "\n";
+    else if (name === "li") out += "• ";
+    i = end + 1;
+  }
+  return out
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
