@@ -345,3 +345,49 @@ test("STATUS: counts of a mailbox that is not selected (the folder list's unread
   assert.match(sent, /STATUS "Archiv\/2026" \(MESSAGES UNSEEN UIDNEXT UIDVALIDITY\)$/);
   imap.close();
 });
+
+test("a command issued while IDLE is still starting cancels it instead of waiting behind it", async () => {
+  const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1 IDLE] hi\r\n", async (cmd) => {
+    if (/ IDLE$/.test(cmd.text)) {
+      // The "+" comes late: the client has queued NOOP meanwhile.
+      await new Promise((r) => setTimeout(r, 30));
+      await server.write("+ idling\r\n");
+      assert.equal(await server.reader.readLine(), "DONE");
+      return `${cmd.tag} OK idle done\r\n`;
+    }
+    return `${cmd.tag} OK\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  const idle = imap.idle({ timeoutMs: 60_000 });
+  // IDLE is on the wire, the server's "+" not back yet.
+  await new Promise((r) => setTimeout(r, 10));
+  const started = Date.now();
+  await imap.noop();
+  await idle;
+  assert.ok(Date.now() - started < 5000, "NOOP did not wait for the IDLE timeout");
+  // Queued but not started yet: no IDLE is sent at all.
+  const second = imap.idle({ timeoutMs: 60_000 });
+  const noop = imap.noop();
+  await Promise.all([second, noop]);
+  assert.equal(server.log.filter((l) => / IDLE$/.test(l)).length, 1);
+  imap.close();
+});
+
+test("IDLE with returnOnUpdate ends at once when new mail came just before it started", async () => {
+  const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1 IDLE] hi\r\n", async (cmd) => {
+    if (/ IDLE$/.test(cmd.text)) {
+      // The news comes before the "+".
+      await server.write("* 5 EXISTS\r\n+ idling\r\n");
+      assert.equal(await server.reader.readLine(), "DONE");
+      return `${cmd.tag} OK idle done\r\n`;
+    }
+    return `${cmd.tag} OK\r\n`;
+  });
+  const updates: string[] = [];
+  const imap = await ImapClient.connect(client, { onUpdate: (u) => updates.push(u.type) });
+  const started = Date.now();
+  await imap.idle({ returnOnUpdate: true, timeoutMs: 60_000 });
+  assert.ok(Date.now() - started < 5000);
+  assert.deepEqual(updates, ["exists"]);
+  imap.close();
+});

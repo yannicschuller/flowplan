@@ -183,6 +183,9 @@ export class ImapClient {
   private closedWith: ImapError | null = null;
   private idleStop: (() => void) | null = null;
   private idleWatcher: ((update: ImapUpdate) => void) | null = null;
+  // Counts new and removed mail reported in any response: an IDLE with
+  // returnOnUpdate ends at once when some came between its call and its start.
+  private mailboxChanges = 0;
   private greeting: Promise<void>;
 
   private constructor(
@@ -317,6 +320,7 @@ export class ImapClient {
 
   private emit(update: ImapUpdate) {
     this.options.onUpdate?.(update);
+    if (update.type === "exists" || update.type === "expunge" || update.type === "vanished") this.mailboxChanges++;
     this.idleWatcher?.(update);
   }
 
@@ -763,9 +767,18 @@ export class ImapClient {
       if (!options.signal?.aborted) await this.noop();
       return;
     }
+    // A command issued before IDLE is under way (queued, or waiting for the
+    // server's "+") must not wait behind it: it cancels the IDLE early.
+    let cancelled = false;
+    const changesAtCall = this.mailboxChanges;
+    const cancelEarly = () => {
+      cancelled = true;
+    };
+    this.idleStop = cancelEarly;
     const task = this.queue.then(async () => {
+      if (this.idleStop === cancelEarly && cancelled) this.idleStop = null;
       if (this.closedWith) throw this.closedWith;
-      if (options.signal?.aborted) return;
+      if (options.signal?.aborted || cancelled) return;
       const tag = this.nextTag();
       const done = new Promise<{ untagged: ImapResponse[]; code: ResponseCode | null; text: string }>((resolve, reject) => {
         this.current = { tag, name: "IDLE", untagged: [], resolve, reject };
@@ -796,6 +809,7 @@ export class ImapClient {
       }
       options.signal?.addEventListener("abort", stop);
       this.idleStop = stop;
+      if (cancelled || (options.returnOnUpdate && this.mailboxChanges !== changesAtCall)) stop();
       try {
         await done;
       } finally {
