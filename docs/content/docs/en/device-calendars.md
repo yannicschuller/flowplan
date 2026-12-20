@@ -26,6 +26,6 @@ Above the database it says where it comes from: “From the calendar “Private�
 
 ## Overview and disconnecting {since=0.15.1}
 
-**Settings → Calendars & issues → Device calendars** lists your calendars with device, database, last sync and number of events. **Disconnect** ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.
+**Settings → Calendars & issues → Connected calendars** lists your calendars next to Google, Outlook and CalDAV, with device, database, last sync and number of events. **Disconnect** in the `⋯` menu ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.
 
 For admins: device calendars belong to calendar sync; when it is switched off for the instance, the server accepts no device calendars. The apps' interface is in the [OpenAPI description](/openapi) (`/api/device-calendars`).

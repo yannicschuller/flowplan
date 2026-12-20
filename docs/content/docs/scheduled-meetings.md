@@ -14,7 +14,7 @@ Meetings sind für Mitglieder des Arbeitsbereichs; Gäste des Arbeitsbereichs k�
 
 ## Ein Meeting planen {since=0.14.0}
 
-Die nächsten Meetings stehen auch im Tab **Kalender** der [Seitenleiste](/pages-and-spaces#tabs-in-der-seitenleiste), ein laufendes mit **Jetzt beitreten** {since=0.14.3}. Öffne **Meetings** in der Seitenleiste und klicke **Planen** – oder **Meeting planen** in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.
+Die nächsten Meetings stehen auch im Tab **Kalender** der [Seitenleiste](/pages-and-spaces#tabs-in-der-seitenleiste), ein laufendes mit **Jetzt beitreten** {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.15.1} Öffne **Meetings** in der Seitenleiste und klicke **Planen** – oder **Meeting planen** in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.
 
 Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung), **Wann**, **Wer**, **Extras** und **Übersicht**, auf breiten Bildschirmen mit einer Vorschau daneben. Ein Titel genügt: **Planen** legt das Meeting gleich zur nächsten halben Stunde an, 30 Minuten lang; bei einer Terminabstimmung schlägt **Abstimmung starten** drei Zeiten an den nächsten Werktagen vor. **Weiter einrichten** führt durch die übrigen Schritte, **Wer** und **Extras** lassen sich überspringen. **Jetzt planen** legt alles in einem Zug an – schlägt etwas fehl, bleibt nichts davon gespeichert. {since=0.14.1}
 

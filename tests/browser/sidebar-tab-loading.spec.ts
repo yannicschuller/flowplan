@@ -23,13 +23,13 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-tab"));
   await page.reload();
 
-  // Today's events of the Calendar tab are held until released.
+  // The agenda's events of the Calendar tab are held until released.
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   let asked = 0;
   await page.route("**/api/home/data", async (route) => {
     const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
-    if (!body?.widgets?.some((w) => w.id === "sidebar-today")) return route.continue();
+    if (!body?.widgets?.some((w) => w.id === "sidebar-agenda")) return route.continue();
     asked++;
     await held;
     await route.continue();
@@ -45,14 +45,14 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
 
   await tab.click();
   const panel = sidebar.locator("#sidebar-panel-calendar");
-  // At once: the panel with a placeholder (its code) or the month with
+  // At once: the panel with a placeholder (its code) or the week strip with
   // placeholder rows (its data) – busy, never empty.
   await expect(panel).toBeVisible({ timeout: 2_000 });
   await expect(panel.locator(".skeleton").first()).toBeVisible({ timeout: 2_000 });
   await expect(panel).toHaveAttribute("aria-busy", "true");
 
   release();
-  await expect(panel.locator(".sidebar-month-grid")).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByRole("group", { name: "Woche" })).toBeVisible({ timeout: 30_000 });
   await expect(panel.locator(".skeleton")).toHaveCount(0, { timeout: 30_000 });
   await expect(panel).not.toHaveAttribute("aria-busy", "true");
   // The panel took the answer asked for ahead: no second request.
@@ -61,7 +61,7 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   // Back and forth: kept, shown at once without loading again.
   await sidebar.getByRole("tab", { name: /^Seiten/ }).click();
   await tab.click();
-  await expect(panel.locator(".sidebar-month-grid")).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Woche" })).toBeVisible();
   await expect(panel.locator(".skeleton")).toHaveCount(0);
   expect(asked).toBe(1);
 });

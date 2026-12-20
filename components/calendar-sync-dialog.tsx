@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck } from "@phosphor-icons/react";
 import { initialSyncView, mappingState, sameCalendar, syncDialogState, type CalendarSyncMapping } from "@/lib/calendar-sync-view";
 import type { Field, View } from "@/lib/types";
-import { MappingStatus, providerName, syncedAt, type CalendarSyncStatus } from "./calendar-connections";
+import { MappingStatus, providerName, syncedAt, type CalendarSyncStatus } from "./calendar-sync-status";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
 import { Select } from "./select";

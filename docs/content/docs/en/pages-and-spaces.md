@@ -131,7 +131,7 @@ Flowplan remembers what you expanded and collapsed – in your account, per work
 
 ### Tabs in the sidebar {since=0.14.3}
 
-With [chat](/chat), calendar or [meetings](/scheduled-meetings) on, tabs switch the sidebar: **Pages**, **Chat** (with **Unread first**) and **Calendar** (month, events, meetings). Dots mark @mentions and meetings on now or soon. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) choose; phones: swipe across the tabs.
+With [chat](/chat), calendar or [meetings](/scheduled-meetings) on, tabs switch the sidebar: **Pages**, **Chat** (with **Unread first**) and **Calendar** ([agenda](/scheduled-meetings) {since=0.15.1}). Dots mark @mentions and live or upcoming meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) choose; phones: swipe.
 
 Right-click (or long-press) tabs to show or hide them, also **Tasks** and **Favourites**, or choose **Show everything stacked** (back: right-click a heading). Drag or <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> reorders. {since=0.14.3}
 
