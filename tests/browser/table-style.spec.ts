@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openViewSettings, escapeViewSettings } from "./database-controls";
 
 // #1347: "Tabellenstil" in "Ansicht konfigurieren" of a table. Classic stays
 // the default (framed, column lines, shaded header and group rows);
@@ -63,17 +64,14 @@ test("#1347: a table switches to the minimal style and keeps it", async ({ page 
   expect(classic.groupBackground).not.toBe("rgba(0, 0, 0, 0)");
 
   // Minimal, chosen in "Configure view".
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  await expect(settings).toBeVisible();
+  let settings = await openViewSettings(page, "more");
   const styles = settings.getByRole("radiogroup", { name: "Tabellenstil", exact: true });
   await expect(styles.getByRole("radio", { name: /^Klassisch/ })).toBeChecked();
   await styles.getByRole("radio", { name: /^Minimal/ }).check();
   await expect.poll(async () => (await stored()).tableStyle, { timeout: 15_000 }).toBe("minimal");
   if (process.env.TABLE_STYLE_SCREENSHOT_DIR)
     await page.screenshot({ path: `${process.env.TABLE_STYLE_SCREENSHOT_DIR}/table-style-picker-${info.project.name}.png` });
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await escapeViewSettings(page, settings);
 
   const minimal = async () => {
     await expect(table).toHaveClass(/table-minimal/);
@@ -108,10 +106,10 @@ test("#1347: a table switches to the minimal style and keeps it", async ({ page 
   }
 
   // Back to classic: the view forgets the setting.
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
+  settings = await openViewSettings(page, "more");
   await settings.getByRole("radiogroup", { name: "Tabellenstil", exact: true }).getByRole("radio", { name: /^Klassisch/ }).check();
   await expect.poll(async () => (await stored()).tableStyle, { timeout: 15_000 }).toBeUndefined();
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(table).not.toHaveClass(/table-minimal/);
   expect(errors).toEqual([]);
 });

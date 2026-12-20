@@ -99,7 +99,10 @@ import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleVi
 import { recordOpenFor } from "@/modules/database-model/page-open-pref";
 import { usePageOpen } from "@/modules/database-model/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/modules/ui/keymap";
-import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SearchScope, SortChipBody } from "@/modules/databases/ui/database-toolbar";
+import { DatabaseToolbarChips, FilterChipBody, FilterChipRow, GroupChipBody, PropertyVisibilityBody, SearchChip, SearchScope, SortChipBody } from "@/modules/databases/ui/database-toolbar";
+import { requestSidebarViewShortcut } from "@/modules/ui/sidebar-view-shortcut";
+import { PanelRow, PanelSection, ViewSettingsPanel } from "@/modules/screens/ui/view-settings-panel";
+import type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, useLongPress, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "@/modules/screens/ui/database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "@/modules/databases/ui/database-phone-date";
 import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/modules/database-model/database-phone";
@@ -216,7 +219,7 @@ import { DuplicateHint, RelatedPages } from "@/modules/documents/ui/related-page
 import { useDiscoveryPanels } from "@/modules/document-model/discovery-panels-prefs";
 import { MarkdownRecordsImport } from "@/modules/import-export/ui/markdown-records-import";
 import { DatabaseExportMenu, RecordExportMenu } from "@/modules/import-export/ui/record-export";
-import { DatabaseImportMenu } from "@/modules/databases/ui/database-import-menu";
+import { DatabaseImportInput, DatabaseImportMenu, DatabaseImportSub } from "@/modules/databases/ui/database-import-menu";
 import { hasBookmarkLinks, useLinkCheck } from "@/modules/capture/ui/link-check";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked } from "@/modules/contacts/ui/contacts";
 import { RecordToPage } from "@/modules/databases/ui/record-to-page";
@@ -266,6 +269,9 @@ import {
   ArrowSquareOut,
   TextAlignLeft,
   SidebarSimple,
+  Eye,
+  Lightning,
+  DotsThree,
   Trash,
   CalendarBlank,
   CaretLeft,
@@ -307,12 +313,9 @@ import {
   MagnifyingGlass,
   Repeat,
   PushPin,
-  DotsThree,
-  Eye,
   EyeSlash,
   ChatCircle,
   File as FileIcon,
-  SquaresFour,
   CalendarPlus,
   Hash,
 } from "@phosphor-icons/react";
@@ -533,6 +536,7 @@ type KeyLift = {
   at: KeyPosition;
   across: boolean;
 };
+type SettingsPage = "root" | "layout" | "properties" | "filter" | "sort" | "group" | "date" | "more";
 // i18n-table: 1 – [German, English] pairs
 const viewTypeNames = {
   table: ["Tabelle", "Table"],
@@ -808,7 +812,12 @@ function DatabaseViewBody({
     [groupLimits, setGroupLimits] = useState<Record<string, number>>({}),
     // "Ansicht konfigurieren": the section shown; every opening starts at "Allgemein".
     [viewSection, setViewSection] = useState<"general" | "date" | "columns" | null>(null),
+    // The view settings panel (larger screens) and the page it shows.
+    [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null),
     [filterOpen, setFilterOpen] = useState(false),
+    // The view whose filter row the toolbar's icon showed, and its "+ Filter" panel.
+    [filterRowView, setFilterRowView] = useState<string | null>(null),
+    [filterPicker, setFilterPicker] = useState(false),
     [newField, setNewField] = useState(false),
     [newView, setNewView] = useState(false),
     [rowId, setLocalRowId] = useState<string | null>(record?.id ?? null),
@@ -928,13 +937,23 @@ function DatabaseViewBody({
   // "&properties=1" (#853, from a page's "+ Eigenschaft"): the dialog for a
   // new property where properties may be changed, else the view's settings
   // with the list of properties. The parameter then leaves the address.
+  // The view settings: a docked panel, on phones the dialog.
+  const canSetDefault = viewEditable && data.database.views.length > 1;
+  function openViewSettings(page: SettingsPage = "root") {
+    if (phoneLayout) setViewSection(page === "properties" ? "columns" : page === "date" ? "date" : "general");
+    else setSettingsPage(page);
+  }
+  function closeViewSettings() {
+    setViewSection(null);
+    setSettingsPage(null);
+  }
   function openProperties() {
     if (editable && allowFieldChanges) {
       setFieldVersion(data.database.version);
       setFieldError("");
       setFieldDraft({ id: crypto.randomUUID(), name: "", type: "text" });
       setNewField(true);
-    } else setViewSection("general");
+    } else openViewSettings("properties");
   }
   const readLocation = useEffectEvent(() => {
     const target = parsePageLocation(location.hash);
@@ -1146,6 +1165,10 @@ function DatabaseViewBody({
     lastMovedId = useRef<string | null>(null);
   const [orderStatus, setOrderStatus] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
+  // The picker behind Import ▸ "Dateien (je ein Eintrag)" in the "…" menu.
+  const importFilesRef = useRef<HTMLInputElement>(null);
+  // The dialog of the "…" menu that the toolbar's automations icon and the view settings open too.
+  const [toolsPanel, setToolsPanel] = useState<ToolPanel | null>(null);
   // A CSV for the import (the Import button, or a file the import
   // assistant handed over with a new database, modules/import-export/ui/pending-
   // database-import.ts): read here, mapped and imported in batches.
@@ -1235,17 +1258,22 @@ function DatabaseViewBody({
   const runningTimer = useRunningTimer(!!timerField, data);
   // A list's title width (#932, modules/databases/ui/list-title-width.tsx): saved
   // with the view, or the one being dragged; unset is automatic.
+  const [groupChipOpen, setGroupChipOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const [listTitleDrag, setListTitleDrag] = useState<number | null>(null);
   const listTitleWidth = view.type === "list" ? (listTitleDrag ?? view.listTitleWidth) : undefined;
   useListTitleLayout(listRef, listTitleWidth, view.type === "list");
   // A board with nothing to group by (#933, modules/databases/board-group-source.ts):
-  // its hint opens the Group chip.
-  const [groupChipOpen, setGroupChipOpen] = useState(false);
-  // The Filter chip opened by a column's menu, with that property's condition.
-  const [filterChip, setFilterChip] = useState<{ open: boolean; seed?: string }>({ open: false });
-  // The toolbar's Properties chip, also opened by the "…" after the table header's "+".
-  const [propertiesChip, setPropertiesChip] = useState(false);
+  // its hint opens the Group page of the view settings (on phones the Group chip).
+  // The phone's filter sheet or the filter row opened by a column's menu,
+  // with a condition on that property; the phone's seed holds for the view
+  // it was made in, until the sheet closes.
+  const [phoneFilterSeed, setPhoneFilterSeed] = useState<{ view: string; field: string } | null>(null);
+  // The seed is used once, when the row starts; `filterRowMount` restarts the
+  // row for each column menu's "Filter" and stays as it is afterwards.
+  const [filterRowSeed, setFilterRowSeed] = useState<{ view: string; field: string } | null>(null);
+  const [filterRowMount, setFilterRowMount] = useState(0);
+  const clearFilterRowSeed = useCallback(() => setFilterRowSeed(null), []);
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -1596,6 +1624,8 @@ function DatabaseViewBody({
   // of the database opened as the page shows its records as cards, unless
   // "Tabelle" was chosen for it on this device. Desktop: never.
   const phoneLayout = useMedia(PHONE_MEDIA);
+  // The filters as a row under the tabs (not on phones, where the filter icon opens a sheet).
+  const filterRowShown = !phoneLayout && (filterRowView === view.id || filterChipLabel(view, t).active);
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
   // The "…" after the table header's "+": where the toolbar with its Properties chip is shown.
@@ -2369,6 +2399,13 @@ function DatabaseViewBody({
   };
   const offeredViewTypes = () => Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow));
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
+  // The sheet's body spends the seed when it goes (the sheet closed, the
+  // phone turned past the breakpoint): no later sheet takes it again.
+  const spendPhoneFilterSeed = useCallback(() => () => setPhoneFilterSeed(null), []);
+  const choosePhoneSheet = (next: PhoneSheet) => {
+    setPhoneSheet(next);
+    setPhoneFilterSeed(null);
+  };
   // ⌘F / Ctrl+F in a database opened as a page (#1171): its search field
   // (on a phone's table its search sheet) instead of the find on the page –
   // which the same keys reach from the field itself, or with a record open.
@@ -4722,7 +4759,7 @@ function DatabaseViewBody({
         <Dropdown.Portal>
           <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown group-menu" align="end" sideOffset={4}>
             {viewEditable && !compact && (
-              <Dropdown.Item className="dropdown-item" onSelect={() => setGroupChipOpen(true)}>
+              <Dropdown.Item className="dropdown-item" onSelect={() => (phoneLayout ? setGroupChipOpen(true) : openViewSettings("group"))}>
                 <SlidersHorizontal aria-hidden />
                 <span>{t("Gruppen bearbeiten", "Edit groups")}</span>
               </Dropdown.Item>
@@ -5858,9 +5895,118 @@ function DatabaseViewBody({
       </section>
     );
   }
+  // The export menu: a button of its own on phones and for readers, an entry of the "…" menu otherwise.
+  function exportMenu(sub: boolean) {
+    return (
+          <DatabaseExportMenu
+              sub={sub}
+              pageId={page.id}
+              title={page.title}
+              onError={onError}
+              onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
+              // A PDF file from the server (#1205): the selected records, else
+              // the view's – in the order shown when every record is loaded
+              // (also grouped), else filtered, sorted and searched on the server.
+              selected={selection.size}
+              onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
+              onPdf={
+                data.sourceVersion === undefined
+                  ? () => {
+                      const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
+                      const target = selection.size
+                        ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
+                        : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
+                          ? { pageId: page.id, rowIds: shownIds }
+                          : { pageId: page.id, viewId: view.id, query: appliedQuery, ...(!!searchField && { searchIn: searchField }) };
+                      requestPrint({
+                        kind: "book",
+                        download: true,
+                        templates: { workspaceId: page.workspace_id, databaseId: page.id },
+                        run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
+                      });
+                    }
+                  : undefined
+              }
+              // The records' content as a column (#1096): read by the server
+              // with the reader's rights – not in an embedded view, whose
+              // views the source database does not have.
+              contentColumn={data.sourceVersion === undefined}
+              onCsv={(content) =>
+                paging.window || content
+                  ? // Every record of the view, written by the server (modules/api/row-window.ts).
+                    (content ? flushOpenDocuments() : Promise.resolve())
+                      .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
+                      .catch((error) => onError(error instanceof Error ? error.message : String(error)))
+                  : download(
+                      `${page.title}.csv`,
+                      // The view's columns, people and records by name (modules/databases/database-csv.ts).
+                      databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
+                      "text/csv",
+                    )
+              }
+            />
+    );
+  }
+  // "Neu": the button creates a record (from the default template, if any);
+  // the chevron beside it lists the record templates, "+ New template" and
+  // "Add shortcut to sidebar" (the database as a favourite).
+  function newRecordButton() {
+    const templates = data.rowTemplates || [];
+    return (
+      <span className="new-split">
+        <button className="button primary compact new-split-main" onClick={() => createRow()}>
+          <Plus size={16} />
+          {t("Neu", "New")}
+        </button>
+        <Dropdown.Root>
+          <Dropdown.Trigger asChild>
+            <button className="button primary compact new-split-more" aria-label={t("Vorlagen für neue Einträge", "Templates for new records")}>
+              <CaretDown size={12} weight="bold" aria-hidden="true" />
+            </button>
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown new-templates-menu" align="end" sideOffset={4}>
+              <Dropdown.Label className="view-add-menu-title">{t(`Vorlagen für ${page.title || t("Ohne Titel", "Untitled")}`, `Templates for ${page.title || t("Ohne Titel", "Untitled")}`)}</Dropdown.Label>
+              {templates.length === 0 && (
+                <p className="new-templates-hint">{t("Lege eine wiederverwendbare Vorlage für Einträge dieser Datenbank an.", "Create a reusable template for this database's records.")}</p>
+              )}
+              {templates.map((template) => (
+                <Dropdown.Item key={template.id} className="dropdown-item" onSelect={() => createRow({}, true, template.id).catch(reportError)}>
+                  <Copy />
+                  <span>{template.name}</span>
+                  {!!template.is_default && <small className="dropdown-hint">{t("Standard", "Default")}</small>}
+                </Dropdown.Item>
+              ))}
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item className="dropdown-item" onSelect={() => createRow({}, true, null).catch(reportError)}>
+                <FileIcon />
+                <span>{t("Leerer Eintrag", "Empty record")}</span>
+              </Dropdown.Item>
+              <Dropdown.Item className="dropdown-item" onSelect={() => setManageTemplates(true)}>
+                <Plus />
+                <span>{t("Neue Vorlage", "New template")}</span>
+              </Dropdown.Item>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item
+                className="dropdown-item"
+                onSelect={() => {
+                  Promise.resolve(mutate({ action: "favorite", pageId: page.id, value: true }))
+                    .then(() => showToast({ text: t("In der Seitenleiste abgelegt", "Added to the sidebar") }))
+                    .catch(reportError);
+                }}
+              >
+                <SidebarSimple />
+                <span>{t("Verknüpfung in der Seitenleiste", "Add shortcut to sidebar")}</span>
+              </Dropdown.Item>
+            </Dropdown.Content>
+          </Dropdown.Portal>
+        </Dropdown.Root>
+      </span>
+    );
+  }
   // The toolbar's actions on the right (AI summary, export, import, new,
   // tools); on phones with cards in the tools row.
-  function toolbarRightItems() {
+  function toolbarRightItems(phone = false) {
     return (
       <>
           {aiSummarize !== "hidden" && (
@@ -5880,52 +6026,7 @@ function DatabaseViewBody({
               <Sparkle size={17} />
             </button>
           )}
-          <DatabaseExportMenu
-            pageId={page.id}
-            title={page.title}
-            onError={onError}
-            onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
-            // A PDF file from the server (#1205): the selected records, else
-            // the view's – in the order shown when every record is loaded
-            // (also grouped), else filtered, sorted and searched on the server.
-            selected={selection.size}
-            onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
-            onPdf={
-              data.sourceVersion === undefined
-                ? () => {
-                    const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
-                    const target = selection.size
-                      ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
-                      : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
-                        ? { pageId: page.id, rowIds: shownIds }
-                        : { pageId: page.id, viewId: view.id, query: appliedQuery, ...(!!searchField && { searchIn: searchField }) };
-                    requestPrint({
-                      kind: "book",
-                      download: true,
-                      templates: { workspaceId: page.workspace_id, databaseId: page.id },
-                      run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
-                    });
-                  }
-                : undefined
-            }
-            // The records' content as a column (#1096): read by the server
-            // with the reader's rights – not in an embedded view, whose
-            // views the source database does not have.
-            contentColumn={data.sourceVersion === undefined}
-            onCsv={(content) =>
-              paging.window || content
-                ? // Every record of the view, written by the server (modules/api/row-window.ts).
-                  (content ? flushOpenDocuments() : Promise.resolve())
-                    .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
-                    .catch((error) => onError(error instanceof Error ? error.message : String(error)))
-                : download(
-                    `${page.title}.csv`,
-                    // The view's columns, people and records by name (modules/databases/database-csv.ts).
-                    databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
-                    "text/csv",
-                  )
-            }
-          />
+          {(phone || !editable) && exportMenu(false)}
           {recordLayout.card === "contact" && (
             <ContactsMenu
               pageId={page.id}
@@ -5944,50 +6045,18 @@ function DatabaseViewBody({
           )}
           {editable && (
             <>
-              <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
+              {phone && <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />}
               {/* Table views on phones, as cards or the table: the round
                   "+" (quick add) instead. */}
-              {!phoneTableView && (
-                // "Neu" makes a record (with the default template, if any);
-                // the caret beside it picks a template, an empty record or
-                // opens the record templates.
-                <span className="new-record-split inline-flex">
-                  <button
-                    className="button primary compact"
-                    onClick={() => createRow()}
-                  >
+              {!phoneTableView &&
+                (phone ? (
+                  <button className="button primary compact" onClick={() => createRow()}>
                     <Plus size={16} />
                     {t("Neu", "New")}
                   </button>
-                  <Dropdown.Root>
-                    <Dropdown.Trigger asChild>
-                      <button className="button primary compact new-record-caret" aria-label={t("Neuer Eintrag aus Vorlage", "New record from a template")} title={t("Neuer Eintrag aus Vorlage", "New record from a template")}>
-                        <CaretDown size={12} aria-hidden="true" />
-                      </button>
-                    </Dropdown.Trigger>
-                    <Dropdown.Portal>
-                      <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
-                        {data.rowTemplates?.map((template) => (
-                          <Dropdown.Item key={template.id} className="dropdown-item" onSelect={() => createRow({}, true, template.id).catch(reportError)}>
-                            <Copy />
-                            <span>{template.name}</span>
-                            {!!template.is_default && <small className="dropdown-hint">{t("Standard", "Default||record template")}</small>}
-                          </Dropdown.Item>
-                        ))}
-                        <Dropdown.Item className="dropdown-item" onSelect={() => createRow({}, true, null).catch(reportError)}>
-                          <FileIcon />
-                          <span>{t("Leerer Eintrag", "Empty record")}</span>
-                        </Dropdown.Item>
-                        <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item className="dropdown-item" onSelect={() => setManageTemplates(true)}>
-                          <SquaresFour />
-                          <span>{t("Datensatzvorlagen …", "Record templates …")}</span>
-                        </Dropdown.Item>
-                      </Dropdown.Content>
-                    </Dropdown.Portal>
-                  </Dropdown.Root>
-                </span>
-              )}{" "}
+                ) : (
+                  newRecordButton()
+                ))}{" "}
               <DatabaseTools
                 onAddProperty={allowFieldChanges ? openProperties : undefined}
                 page={page}
@@ -5995,6 +6064,16 @@ function DatabaseViewBody({
                 members={members}
                 editable={editable}
                 act={act}
+                panel={toolsPanel}
+                onPanel={setToolsPanel}
+                exportImport={
+                  phone ? undefined : (
+                    <>
+                      {exportMenu(true)}
+                      <DatabaseImportSub onTable={() => importRef.current?.click()} onFiles={onFilesPick ? onFilesPick : undefined} inputRef={importFilesRef} />
+                    </>
+                  )
+                }
                 onTemplates={() => setManageTemplates(true)}
                 onCheckLinks={
                   data.sourceVersion === undefined && hasBookmarkLinks(fields) && !linkCheck.running
@@ -6004,9 +6083,891 @@ function DatabaseViewBody({
                 templates={data.rowTemplates}
                 databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title, space_id: p.space_id, parent_id: p.parent_id }))}
               />
+              {!phone && onFilesPick && <DatabaseImportInput inputRef={importFilesRef} onFiles={onFilesPick} />}
             </>
           )}
       </>
+    );
+  }
+  // "Open records as" and, for the side peek, how it sits beside the view:
+  // in the dialog's General page, in the panel's Layout page.
+  function openAsRows() {
+    return (
+      <>
+      <SettingsRow label={t("Einträge öffnen als", "Open records as")}>
+        <Select
+          aria-label={t("Einträge öffnen als", "Open records as")}
+          disabled={!viewEditable}
+          value={view.recordOpen || ""}
+          onChange={(e) =>
+            updateView({
+              recordOpen: recordOpenModes.find((mode) => mode === e.target.value),
+            })
+          }
+        >
+          <option value="">{t(`Wie die Datenbank (${t(recordOpenLabels[recordLayout.open])})`, `Like the database (${t(recordOpenLabels[recordLayout.open])})`)}</option>
+          {recordOpenModes.map((mode) => (
+            <option key={mode} value={mode}>
+              {t(recordOpenLabels[mode])}
+            </option>
+          ))}
+        </Select>
+      </SettingsRow>
+      {viewRecordMode === "side" && dockableViews.some((type) => type === view.type) && (
+        <SettingsRow label={t("Seitenleiste", "Side peek")}>
+          <Select
+            aria-label={t("Seitenleiste", "Side peek")}
+            disabled={!viewEditable}
+            value={recordDocks(view.type, view.sidePanel) ? "beside" : "over"}
+            onChange={(e) => updateView({ sidePanel: z.enum(["beside", "over"]).parse(e.target.value) })}
+          >
+            <option value="beside">{t("Daneben – die Ansicht wird schmaler", "Beside – the view narrows")}</option>
+            <option value="over">{t("Darüber – über der Ansicht", "Over – on top of the view")}</option>
+          </Select>
+        </SettingsRow>
+      )}
+      </>
+    );
+  }
+  // The sections of the view settings: the dialog on phones (General, Date,
+  // Columns) and the pages of the panel on larger screens (`panel`: More
+  // settings and Date; the name and "Open records as" have their own places there).
+  function viewSettingsBody(section: "general" | "date" | "columns", panel: boolean) {
+    return (
+      <>
+      {section === "general" && (
+        <SettingsSection
+          title={t("Allgemein", "General")}
+          hint={
+            <span className="view-type-line flex items-center gap-fixed-6">
+              {(() => {
+                const Icon = viewIcons[view.type];
+                return <Icon size={15} aria-hidden="true" />;
+              })()}
+              {t(...viewTypeNames[view.type])} · {t(...viewTypeHints[view.type])}
+            </span>
+          }
+        >
+          {!panel && (
+            <SettingsNote>
+              {t(
+                "Filter, Sortierung, Gruppierung und sichtbare Eigenschaften stellst du über die Leiste oberhalb der Ansicht ein.",
+                "Filters, sorting, grouping and visible properties are set from the bar above the view.",
+              )}
+            </SettingsNote>
+          )}
+          {(!panel || canSetDefault) && (
+            <SettingsGroup title={t("Ansicht", "View")}>
+              {!panel && (
+                <SettingsRow label={t("Name", "Name")} htmlFor={`view-name-${view.id}`} wide>
+                  {/* Saved on Enter, on leaving the field and when the panel
+                      closes while it has focus (like the WIP limits, #131). */}
+                  <DraftInput
+                    id={`view-name-${view.id}`}
+                    key={view.id}
+                    value={view.name}
+                    disabled={!viewEditable}
+                    onCommit={(name) => {
+                      const next = name.trim();
+                      if (next && next !== view.name) updateView({ name: next }).catch(reportError);
+                    }}
+                  />
+                </SettingsRow>
+              )}
+              {!panel && openAsRows()}
+              {canSetDefault && (
+                <SettingsToggle label={t("Standardansicht – öffnet sich zuerst", "Default view – opens first")} checked={!!view.default} onChange={() => setDefaultView(view.id).catch(reportError)} />
+              )}
+            </SettingsGroup>
+          )}
+          {view.type === "study" && (
+            <SettingsGroup title={t("Lernen", "Study")}>
+              <SettingsRow label={t("Neue Karten", "New cards")}>
+                <Select
+                  aria-label={t("Neue Karten", "New cards")}
+                  disabled={!viewEditable}
+                  value={view.study?.mixNew || "mixed"}
+                  onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), mixNew: z.enum(["mixed", "after", "before"]).parse(e.target.value) } })}
+                >
+                  <option value="mixed">{t("Zwischen den Wiederholungen", "Between the reviews")}</option>
+                  <option value="before">{t("Vor den Wiederholungen", "Before the reviews")}</option>
+                  <option value="after">{t("Nach den Wiederholungen", "After the reviews")}</option>
+                </Select>
+              </SettingsRow>
+              <SettingsRow label={t("Reihenfolge neuer Karten", "Order of new cards")}>
+                <Select
+                  aria-label={t("Reihenfolge neuer Karten", "Order of new cards")}
+                  disabled={!viewEditable}
+                  value={view.study?.newOrder || "added"}
+                  onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), newOrder: z.enum(["added", "random"]).parse(e.target.value) } })}
+                >
+                  <option value="added">{t("Wie hinzugefügt", "As added")}</option>
+                  <option value="random">{t("Zufällig", "Random")}</option>
+                </Select>
+              </SettingsRow>
+              <SettingsBlock>
+                <p className="muted">
+                  {t(
+                    "Die Filter dieser Ansicht wählen, welche Karten des Stapels sie lernt. Was auf die Karten kommt, gilt für die ganze Datenbank.",
+                    "The filters of this view choose which cards of the deck it studies. What goes on the cards applies to the whole database.",
+                  )}
+                </p>
+              </SettingsBlock>
+            </SettingsGroup>
+          )}
+          {view.type === "feed" && (
+            <SettingsGroup title={t("Feed-Darstellung", "Feed layout")}>
+              <SettingsRow label={t("Dokumentinhalt", "Document content")}>
+                <Select
+                  aria-label={t("Feed-Dokumentinhalt", "Feed document content")}
+                  disabled={!viewEditable}
+                  value={(view.feed || defaultFeed).content}
+                  onChange={(e) =>
+                    updateView({
+                      feed: {
+                        ...(view.feed || defaultFeed),
+                        content: z.enum(["full", "compact", "hidden"]).parse(e.target.value),
+                      },
+                    })
+                  }
+                >
+                  <option value="full">{t("Vollständig anzeigen", "Show in full")}</option>
+                  <option value="compact">{t("Kompakte Textvorschau", "Compact text preview")}</option>
+                  <option value="hidden">{t("Ausblenden", "Hide")}</option>
+                </Select>
+              </SettingsRow>
+              {(
+                [
+                  ["showAuthor", t("Verfasser anzeigen", "Show author")],
+                  ["showDate", t("Erstellungsdatum anzeigen", "Show creation date")],
+                  ["showComments", t("Kommentaranzahl anzeigen", "Show comment count")],
+                ] as const
+              )
+                .filter(([key]) => commentsShown || key !== "showComments")
+                .map(([key, label]) => (
+                  <SettingsToggle
+                    key={key}
+                    label={label}
+                    disabled={!viewEditable}
+                    checked={(view.feed || defaultFeed)[key]}
+                    onChange={(checked) =>
+                      updateView({
+                        feed: {
+                          ...(view.feed || defaultFeed),
+                          [key]: checked,
+                        },
+                      })
+                    }
+                  />
+                ))}
+            </SettingsGroup>
+          )}
+          {view.type === "checklist" && (() => {
+            // The checklist (#1050): grouping by a select property, where
+            // the done records go and the small properties per line.
+            const config = checklistConfig(view);
+            const selects = groupableForChecklist(fields);
+            const groupBy = selects.some((f) => f.id === view.groupBy) ? view.groupBy! : "";
+            const choosable = fields.filter((f) => f.id !== fields[0]?.id && f.id !== checklistRuleNow?.field.id);
+            const baseGroups = view.groupSettings || { hideEmpty: false, sort: "manual" as const, collapsed: [] };
+            return (
+              <SettingsGroup labelled title={t("Checkliste", "Checklist")} className="checklist-settings">
+                <SettingsRow label={t("Gruppieren nach", "Group by")}>
+                  <Select
+                    aria-label={t("Checkliste gruppieren nach", "Group checklist by")}
+                    disabled={!viewEditable}
+                    value={groupBy}
+                    onChange={(e) =>
+                      updateView({
+                        groupBy: e.target.value || undefined,
+                        subGroupBy: undefined,
+                        groupLevels: undefined,
+                        groupSettings: { ...baseGroups, collapsed: [], order: [], hidden: [] },
+                      })
+                    }
+                  >
+                    <option value="">{t("Keine Gruppierung", "No grouping")}</option>
+                    {selects.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </Select>
+                </SettingsRow>
+                {groupBy && (
+                  <SettingsToggle
+                    label={t("Leere Gruppen ausblenden", "Hide empty groups")}
+                    disabled={!viewEditable}
+                    checked={!!view.groupSettings?.hideEmpty}
+                    onChange={(checked) => updateView({ groupSettings: { ...baseGroups, hideEmpty: checked } })}
+                  />
+                )}
+                <SettingsRow label={t("Erledigte Einträge", "Completed records")}>
+                  <Select
+                    aria-label={t("Erledigte Einträge", "Completed records")}
+                    disabled={!viewEditable}
+                    value={config.completed}
+                    onChange={(e) => updateView({ checklist: { ...view.checklist, completed: z.enum(["group", "end"]).parse(e.target.value) } })}
+                  >
+                    <option value="group">{t("Eingeklappt am Ende jeder Gruppe", "Folded at the end of each group")}</option>
+                    <option value="end">{t("Eingeklappt am Ende der Liste", "Folded at the end of the list")}</option>
+                  </Select>
+                </SettingsRow>
+                <SettingsBlock>
+                  <fieldset className="checklist-meta-setting flex flex-col gap-fixed-6 m-[0] p-[0] [border:0]" disabled={!viewEditable}>
+                    <legend>{t(`Unter dem Titel zeigen (bis zu ${CHECKLIST_META_MAX})`, `Show below the title (up to ${CHECKLIST_META_MAX})`)}</legend>
+                    {choosable.map((f) => {
+                      const on = config.meta.includes(f.id);
+                      return (
+                        <label key={f.id} className="checkbox-label">
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            disabled={!on && config.meta.length >= CHECKLIST_META_MAX}
+                            onChange={(e) =>
+                              updateView({
+                                checklist: {
+                                  ...view.checklist,
+                                  meta: e.target.checked ? [...config.meta, f.id].slice(0, CHECKLIST_META_MAX) : config.meta.filter((id) => id !== f.id),
+                                },
+                              })
+                            }
+                          />
+                          {f.name}
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                </SettingsBlock>
+              </SettingsGroup>
+            );
+          })()}
+          {view.type === "gallery" && (
+            <SettingsGroup labelled title={t("Galerie-Cover", "Gallery cover")} className="gallery-settings">
+              <SettingsRow label={t("Bildquelle", "Image source")}>
+                <Select
+                  aria-label={t("Galerie-Bildquelle", "Gallery image source")}
+                  disabled={!viewEditable}
+                  value={galleryConfig.cover === "field" ? `field:${galleryConfig.fieldId}` : galleryConfig.cover}
+                  onChange={(event) =>
+                    updateView({
+                      gallery: {
+                        ...galleryConfig,
+                        cover: gallerySources.find((source) => source === event.target.value) ?? "field",
+                        fieldId: gallerySources.some((source) => source === event.target.value) ? undefined : event.target.value.slice(6),
+                      },
+                    })
+                  }
+                >
+                  <option value="none">{t("Keine Bilder", "No images")}</option>
+                  <option value="auto">{t("Cover, sonst erstes Bild", "Cover, else first image")}</option>
+                  <option value="record">{t("Datensatz-Cover", "Record cover")}</option>
+                  <option value="document">{t("Erstes Bild im Eintragsinhalt", "First image in the record content")}</option>
+                  {fields
+                    .filter((field) => field.type === "files")
+                    .map((field) => (
+                      <option key={field.id} value={`field:${field.id}`}>
+                        {field.name}
+                      </option>
+                    ))}
+                </Select>
+              </SettingsRow>
+              <SettingsRow label={t("Bilddarstellung", "Image display")}>
+                <Select
+                  aria-label={t("Galerie-Bilddarstellung", "Gallery image display")}
+                  disabled={!viewEditable}
+                  value={galleryConfig.fit}
+                  onChange={(event) =>
+                    updateView({
+                      gallery: {
+                        ...galleryConfig,
+                        fit: z.enum(["cover", "contain"]).parse(event.target.value),
+                      },
+                    })
+                  }
+                >
+                  <option value="cover">{t("Fläche ausfüllen", "Fill the area")}</option>
+                  <option value="contain">{t("Ganzes Bild anzeigen", "Show the whole image")}</option>
+                </Select>
+              </SettingsRow>
+              <SettingsRow label={t("Kartengröße", "Card size")}>
+                <Select
+                  aria-label={t("Galerie-Kartengröße", "Gallery card size")}
+                  disabled={!viewEditable}
+                  value={galleryConfig.size}
+                  onChange={(event) =>
+                    updateView({
+                      gallery: {
+                        ...galleryConfig,
+                        size: z.enum(["small", "medium", "large"]).parse(event.target.value),
+                      },
+                    })
+                  }
+                >
+                  <option value="small">{t("Klein", "Small")}</option>
+                  <option value="medium">{t("Mittel", "Medium")}</option>
+                  <option value="large">{t("Groß", "Large")}</option>
+                </Select>
+              </SettingsRow>
+            </SettingsGroup>
+          )}
+          {view.type === "board" && groupField && (
+            <SettingsGroup className="sd-embed">
+              <SettingsBlock>
+                <BoardWipSettings
+                  key={`${view.id}-${groupField.id}`}
+                  columns={groups.map((g) => ({ key: g.key, label: g.label }))}
+                  wip={view.wip || {}}
+                  disabled={!viewEditable}
+                  onChange={(wip) => updateView({ wip })}
+                />
+              </SettingsBlock>
+            </SettingsGroup>
+          )}
+          {(view.type === "table" || (view.type === "board" && !!groupField) || (TIMER_VIEWS.includes(view.type) && timeFields.length > 0)) && (
+            <SettingsGroup title={t("Darstellung", "Display")}>
+              {view.type === "board" && groupField && (
+                // #1014: on unless turned off.
+                <SettingsToggle
+                  label={t("Spalten einfärben", "Tint columns")}
+                  disabled={!viewEditable}
+                  checked={view.tintColumns !== false}
+                  onChange={(checked) => updateView({ tintColumns: checked ? undefined : false })}
+                />
+              )}
+              {view.type === "table" && (
+                // "Tabellenstil" (#1347): classic unless minimal is chosen.
+                <SettingsRow wide label={t("Tabellenstil", "Table style")}>
+                  <ChoiceCards<"classic" | "minimal">
+                    compact
+                    name={`table-style-${view.id}`}
+                    label={t("Tabellenstil", "Table style")}
+                    value={view.tableStyle === "minimal" ? "minimal" : "classic"}
+                    disabled={!viewEditable}
+                    onPick={(style) => updateView({ tableStyle: style === "minimal" ? "minimal" : undefined })}
+                    options={[
+                      {
+                        value: "classic",
+                        title: t("Klassisch", "Classic"),
+                        hint: t("Mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen", "With a frame, column lines and shaded header rows"),
+                        preview: <TableStyleSketch style="classic" />,
+                      },
+                      {
+                        value: "minimal",
+                        title: t("Minimal", "Minimal"),
+                        hint: t("Nur feine Linien zwischen den Zeilen", "Only light lines between the rows"),
+                        preview: <TableStyleSketch style="minimal" />,
+                      },
+                    ]}
+                  />
+                </SettingsRow>
+              )}
+              {view.type === "table" && (
+                <SettingsToggle
+                  label={t("Zellen umbrechen", "Wrap cells")}
+                  disabled={!viewEditable}
+                  checked={!!view.wrapCells}
+                  onChange={(checked) => updateView({ wrapCells: checked || undefined })}
+                />
+              )}
+              {view.type === "table" && (
+                // Zebra rows: every other row lightly shaded.
+                <SettingsToggle
+                  label={t("Zeilen abwechselnd hinterlegen", "Alternate row shading")}
+                  disabled={!viewEditable}
+                  checked={!!view.zebra}
+                  onChange={(checked) => updateView({ zebra: checked || undefined })}
+                />
+              )}
+              {view.type === "table" && (
+                // "Seiten" (#1173): pages instead of loading while scrolling.
+                <SettingsRow label={t("Seiten", "Pages")}>
+                  <Select
+                    aria-label={t("Seiten", "Pages")}
+                    disabled={!viewEditable}
+                    value={String(view.pageSize || "")}
+                    onChange={(e) => updateView({ pageSize: PAGE_SIZES.find((n) => n === Number(e.target.value)) })}
+                  >
+                    <option value="">{t("Beim Scrollen laden", "Load while scrolling")}</option>
+                    {PAGE_SIZES.map((n) => (
+                      <option key={n} value={n}>
+                        {t(`${n} Einträge pro Seite`, `${n} records per page`)}
+                      </option>
+                    ))}
+                  </Select>
+                </SettingsRow>
+              )}
+              {view.type === "table" && (
+                // #1096: on unless turned off.
+                <SettingsToggle
+                  label={t("Inhaltshinweis anzeigen", "Show content mark")}
+                  disabled={!viewEditable}
+                  checked={view.contentMark !== false}
+                  onChange={(checked) => updateView({ contentMark: checked ? undefined : false })}
+                />
+              )}
+              {view.type === "table" && (
+                // Databases on phones (#992): the cards' properties.
+                <SettingsRow wide label={t("Auf dem Handy zeigen", "Show on phones")}>
+                  <PhoneFieldsSetting
+                    fields={phoneTitleFirst.slice(1).map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
+                    chosen={view.phoneFields}
+                    automatic={phoneCardFields({}, phoneTitleFirst, hiddenFields, shown, data.database.settings).map((f) => f.id)}
+                    max={PHONE_CARD_MAX}
+                    disabled={!viewEditable}
+                    onChange={(phoneFields) => updateView({ phoneFields }).catch(reportError)}
+                  />
+                </SettingsRow>
+              )}
+              {TIMER_VIEWS.includes(view.type) && timeFields.length > 0 && (
+                <SettingsToggle
+                  label={t("Zeiterfassung-Knopf zeigen", "Show time tracking button")}
+                  disabled={!viewEditable}
+                  checked={!!timerField}
+                  onChange={(checked) => updateView({ timerField: checked ? timeFields[0].id : undefined })}
+                />
+              )}
+              {TIMER_VIEWS.includes(view.type) && timerField && timeFields.length > 1 && (
+                <SettingsRow label={t("Zeiterfassung für", "Time tracking for")}>
+                  <Select
+                    aria-label={t("Eigenschaft des Zeiterfassung-Knopfs", "Property of the time tracking button")}
+                    disabled={!viewEditable}
+                    value={timerField.id}
+                    onChange={(e) => updateView({ timerField: e.target.value })}
+                  >
+                    {timeFields.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </Select>
+                </SettingsRow>
+              )}
+              {view.type === "table" && subtaskParent && (
+                <SettingsToggle
+                  label={t("Unteraufgaben als Baum zeigen", "Show subtasks as a tree")}
+                  disabled={!viewEditable}
+                  checked={!!view.tree}
+                  onChange={(checked) => updateView({ tree: checked || undefined, ...(checked && { groupBy: undefined, subGroupBy: undefined, groupLevels: undefined }) })}
+                />
+              )}
+            </SettingsGroup>
+          )}
+          {subField && ["table", "list", "board"].includes(view.type) && (
+            <SettingsGroup title={t("Weitere Gruppenebenen", "Further group levels")}>
+              {Array.from({ length: Math.min(3, deeperFields.length + 1) }, (_, i) => {
+                const used = new Set([groupField!.id, subField.id, ...deeperFields.slice(0, i).map((f) => f.id)]);
+                const label = t(`Gruppenebene ${i + 3}`, `Group level ${i + 3}`);
+                return (
+                  <SettingsRow key={label} label={view.type === "board" ? t(`Abschnitte (Ebene ${i + 3})`, `Sections (level ${i + 3})`) : label}>
+                    <Select
+                      aria-label={label}
+                      disabled={!viewEditable}
+                      value={deeperFields[i]?.id || ""}
+                      onChange={(e) =>
+                        updateView({
+                          groupLevels: [...deeperFields.slice(0, i).map((f) => f.id), ...(e.target.value ? [e.target.value] : [])],
+                          groupSettings: {
+                            ...groupSettings,
+                            // Keys below the subgroups belong to the old levels.
+                            collapsed: groupSettings.collapsed.filter((key) => {
+                              try {
+                                const parts = JSON.parse(key);
+                                return !(Array.isArray(parts) && parts[0] === "sub" && parts.length > 3 + i);
+                              } catch {
+                                return true;
+                              }
+                            }),
+                          },
+                        })
+                      }
+                    >
+                      <option value="">{t("Keine weitere Ebene", "No further level")}</option>
+                      {fields
+                        .filter((f) => canGroupField(f) && !used.has(f.id))
+                        .map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                    </Select>
+                  </SettingsRow>
+                );
+              })}
+            </SettingsGroup>
+          )}
+          {panel && view.type === "table" && (
+            // The pixels of each shown column (the panel's property list has no
+            // width field; the dialog's Columns page does).
+            <SettingsGroup title={t("Spaltenbreiten", "Column widths")}>
+              {orderedFields
+                .filter((f) => !hiddenFields.includes(f.id))
+                .map((f) => (
+                  <SettingsRow key={f.id} label={f.name}>
+                    <DraftInput
+                      type="number"
+                      className="column-width-input"
+                      aria-label={t(`${f.name} Breite in Pixeln`, `${f.name} width in pixels`)}
+                      min={COLUMN_MIN}
+                      max={COLUMN_MAX}
+                      disabled={!viewEditable}
+                      key={`${view.id}-${f.id}-${view.columnWidths?.[f.id]}`}
+                      value={columnWidth(f)}
+                      onCommit={(text) => {
+                        const width = Number(text);
+                        if (width >= COLUMN_MIN && width <= COLUMN_MAX && width !== columnWidth(f))
+                          updateView({ columnWidths: { ...view.columnWidths, [f.id]: Math.round(width) } }).catch(reportError);
+                      }}
+                    />
+                  </SettingsRow>
+                ))}
+            </SettingsGroup>
+          )}
+          {viewEditable && data.database.views.length > 1 && (
+            <SettingsGroup title={t("Gefahrenzone", "Danger zone")} danger>
+              <SettingsRow
+                label={t("Ansicht löschen", "Delete view")}
+                hint={t("Die Einträge bleiben – nur diese Ansicht mit ihren Filtern und Spalten geht.", "The records stay – only this view with its filters and columns goes.")}
+              >
+                <button
+                  type="button"
+                  className="button sd-danger-button"
+                  onClick={async () => {
+                    await updateSchema(
+                      fields,
+                      data.database.views.filter((v) => v.id !== view.id),
+                    );
+                    closeViewSettings();
+                  }}
+                >
+                  <Trash size={15} aria-hidden="true" />
+                  {t("Ansicht löschen", "Delete view")}
+                </button>
+              </SettingsRow>
+            </SettingsGroup>
+          )}
+        </SettingsSection>
+      )}
+      {section === "date" && (
+        <SettingsSection
+          title={t("Datum", "Date")}
+          hint={t(
+            "Welche Eigenschaften Beginn und Ende eines Eintrags sind – für Kalender, Zeitleiste und Termine.",
+            "Which properties are a record's start and end – for calendar, timeline and events.",
+          )}
+        >
+          <SettingsGroup title={t("Datum", "Date")}>
+            <SettingsRow label={t("Datumsfeld", "Date field")}>
+              <Select aria-label={t("Datumsfeld", "Date field")} value={view.dateField || ""} onChange={(e) => updateView({ dateField: e.target.value })}>
+                <option value="">{t("Automatisch", "Automatic")}</option>
+                {fields
+                  .filter((f) => f.type === "date")
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+              </Select>
+            </SettingsRow>
+            <SettingsRow label={t("Enddatum", "End date")}>
+              <Select aria-label={t("Enddatum", "End date")} value={view.endDateField || ""} onChange={(e) => updateView({ endDateField: e.target.value })}>
+                <option value="">{t("Kein Enddatum", "No end date")}</option>
+                {fields
+                  .filter((f) => f.type === "date")
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+              </Select>
+            </SettingsRow>
+          </SettingsGroup>
+          {(view.type === "calendar" || view.type === "timeline") && (
+            // Properties in the events of external calendars (#844).
+            <SettingsGroup className="sd-embed">
+              <SettingsBlock>
+                <CalendarEventSettings
+                  fields={fields}
+                  value={view.eventText}
+                  disabled={!viewEditable}
+                  sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
+                  labels={eventLabels}
+                  onChange={(eventText) => updateView({ eventText }).catch(reportError)}
+                />
+              </SettingsBlock>
+            </SettingsGroup>
+          )}
+        </SettingsSection>
+      )}
+      {section === "columns" && (
+        <SettingsSection
+          title={t("Spalten", "Columns")}
+          hint={t("Welche Eigenschaften die Ansicht zeigt, in welcher Reihenfolge und wie breit.", "Which properties the view shows, in which order and how wide.")}
+        >
+          <SettingsGroup title={t("Eigenschaften und Spalten", "Properties and columns")} className="property-order-list">
+            {orderedFields.map((f, index) => (
+              <div className="sd-row inline property-order" key={f.id}>
+                <label className="checkbox-label property-order-name">
+                  <input
+                    type="checkbox"
+                    disabled={!viewEditable || !canHideField(fields, f.id)}
+                    checked={!hiddenFields.includes(f.id)}
+                    aria-describedby={canHideField(fields, f.id) ? undefined : `title-shown-${view.id}`}
+                    onChange={(e) =>
+                      updateView({
+                        hiddenFields: e.target.checked ? hiddenFields.filter((x) => x !== f.id) : [...hiddenFields, f.id],
+                      })
+                    }
+                  />
+                  {canHideField(fields, f.id) ? (
+                    f.name
+                  ) : (
+                    // The title cannot be hidden (#710), and says why.
+                    <span>
+                      {f.name}
+                      <small className="muted" id={`title-shown-${view.id}`}>
+                        {t("Der Titel bleibt sichtbar – über ihn öffnest du einen Eintrag.", "The title stays visible – it is how you open a record.")}
+                      </small>
+                    </span>
+                  )}
+                </label>
+                <div className="sd-row-control property-order-controls">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={t(`${f.name} nach oben`, `${f.name} up`)}
+                    disabled={!viewEditable || index === 0}
+                    onClick={() => moveColumn(f.id, orderedFields[index - 1].id)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={t(`${f.name} nach unten`, `${f.name} down`)}
+                    disabled={!viewEditable || index === orderedFields.length - 1}
+                    onClick={() => moveColumn(orderedFields[index + 1].id, f.id)}
+                  >
+                    ↓
+                  </button>
+                  {/* The property's own dialog (rename, type, delete)
+                      from every kind of view, not only from a table's
+                      column header (#1021). */}
+                  {editable && allowFieldChanges && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={t(`${f.name} bearbeiten`, `Edit ${f.name}`)}
+                      title={t("Eigenschaft bearbeiten oder löschen", "Edit or delete the property")}
+                      onClick={() => {
+                        if (!panel) closeViewSettings();
+                        openFieldSettings(f);
+                      }}
+                    >
+                      <PencilSimple size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                  {view.type === "table" && !hiddenFields.includes(f.id) && (
+                    // "Spalte fixieren" (#1172): kept at the left.
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={t(`${f.name} fixieren`, `Freeze ${f.name}`)}
+                      aria-pressed={frozenColumns.includes(f.id)}
+                      title={frozenColumns.includes(f.id) ? t("Fixierung lösen", "Unfreeze column") : t("Spalte fixieren", "Freeze column")}
+                      disabled={!viewEditable}
+                      onClick={() => freezeColumn(f.id)}
+                    >
+                      {frozenColumns.includes(f.id) ? <PushPin size={15} weight="fill" aria-hidden="true" /> : <PushPin size={15} aria-hidden="true" />}
+                    </button>
+                  )}
+                  {view.type === "table" && (
+                    <DraftInput
+                      type="number"
+                      className="column-width-input"
+                      aria-label={t(`${f.name} Breite in Pixeln`, `${f.name} width in pixels`)}
+                      min={COLUMN_MIN}
+                      max={COLUMN_MAX}
+                      disabled={!viewEditable}
+                      key={`${view.id}-${f.id}-${view.columnWidths?.[f.id]}`}
+                      value={columnWidth(f)}
+                      onCommit={(text) => {
+                        const width = Number(text);
+                        if (width >= COLUMN_MIN && width <= COLUMN_MAX && width !== columnWidth(f))
+                          updateView({
+                            columnWidths: {
+                              ...view.columnWidths,
+                              [f.id]: Math.round(width),
+                            },
+                          }).catch(reportError);
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            ))}
+          </SettingsGroup>
+        </SettingsSection>
+      )}
+      </>
+    );
+  }
+  // Another layout for the same view: filters, sorting and grouping stay.
+  function changeLayout(type: View["type"]) {
+    if (type === view.type) return;
+    updateView({
+      type,
+      // What a new view of that type starts with (addView).
+      ...(type === "timeline" && !view.timeline && { timeline: NEW_TIMELINE }),
+      ...(type === "gallery" && !view.gallery && { gallery: newGallery }),
+    }).catch(reportError);
+  }
+  async function copyViewLink() {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, viewId: view.id })}`);
+      showToast({ text: t("Link kopiert", "Link copied") });
+    } catch {
+      onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+    }
+  }
+  // The view settings on larger screens: a panel docked at the right, its
+  // front page a list of rows, each opening a page of its own.
+  function viewSettingsPanel() {
+    const current = settingsPage ?? "root";
+    const Icon = viewIcons[view.type];
+    const filter = filterChipLabel(view, t),
+      sort = sortChipLabel(view, fields, t),
+      group = groupChipLabel(view, fields, t);
+    const groupable = ["table", "list", "board", "gallery"].includes(view.type);
+    const study = view.type === "study";
+    const propertiesShown = ["table", "board", "gallery", "list", "calendar", "timeline", "feed"].includes(view.type);
+    const shownCount = fields.length - viewHiddenFields(view, fields).length;
+    const titles = {
+      root: t("Ansichtseinstellungen", "View settings"),
+      layout: t("Layout", "Layout"),
+      properties: t("Sichtbarkeit der Eigenschaften", "Property visibility"),
+      filter: t("Filter", "Filter"),
+      sort: t("Sortieren", "Sort"),
+      group: t("Gruppieren", "Group"),
+      date: t("Datum", "Date"),
+      more: t("Weitere Einstellungen", "More settings"),
+    } satisfies Record<SettingsPage, string>;
+    const types = offeredViewTypes();
+    if (!types.includes(view.type)) types.push(view.type);
+    const body = (() => {
+      switch (current) {
+        case "layout":
+          return (
+            <>
+              <div className="layout-tiles" role="radiogroup" aria-label={t("Layout", "Layout")}>
+                {types.map((type) => {
+                  const TypeIcon = viewIcons[type];
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={type === view.type}
+                      className="layout-tile"
+                      disabled={!viewEditable}
+                      title={t(...viewTypeHints[type])}
+                      onClick={() => changeLayout(type)}
+                    >
+                      <TypeIcon size={22} aria-hidden="true" />
+                      <span>{t(...viewTypeNames[type])}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <fieldset className="schema-settings sd-fieldset" disabled={schemaBusy}>
+                <SettingsGroup>{openAsRows()}</SettingsGroup>
+              </fieldset>
+            </>
+          );
+        case "properties":
+          return (
+            <PropertyVisibilityBody
+              view={view}
+              fields={fields}
+              editable={viewEditable}
+              updateView={updateView}
+              onEditField={allowFieldChanges ? (f) => openFieldSettings(f) : undefined}
+            />
+          );
+        case "filter":
+          return (
+            <FilterChipBody
+              key={view.id}
+              view={view}
+              fields={fields}
+              rows={data.rows}
+              related={related}
+              relatedSchemas={data.relatedSchemas}
+              members={members}
+              me={userId}
+              editable={viewEditable}
+              save={(filterGroup) => updateView({ filters: [], filterGroup })}
+              onAdvanced={() => setFilterOpen(true)}
+            />
+          );
+        case "sort":
+          return <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />;
+        case "group":
+          return <GroupChipBody view={view} fields={fields} editable={viewEditable} groupSettings={groupSettings} updateView={updateView} extras={boardGroupPanel} onConfigure={() => setSettingsPage("more")} />;
+        case "date":
+        case "more":
+          return (
+            <fieldset className="schema-settings sd-fieldset" disabled={schemaBusy} aria-busy={schemaBusy}>
+              {viewSettingsBody(current === "date" ? "date" : "general", true)}
+            </fieldset>
+          );
+        default:
+          return (
+            <>
+              <div className="view-settings-name">
+                <Icon size={17} aria-hidden="true" />
+                {/* Saved on Enter, on leaving the field and when the panel closes
+                    while it has focus (like the WIP limits, #131). */}
+                <DraftInput
+                  aria-label={t("Name der Ansicht", "View name")}
+                  key={view.id}
+                  value={view.name}
+                  disabled={!viewEditable}
+                  maxLength={80}
+                  onCommit={(name) => {
+                    const next = name.trim();
+                    if (next && next !== view.name) updateView({ name: next }).catch(reportError);
+                  }}
+                />
+              </div>
+              <PanelSection>
+                <PanelRow icon={<Icon size={16} aria-hidden="true" />} label={titles.layout} value={t(...viewTypeNames[view.type])} onClick={() => setSettingsPage("layout")} />
+                {propertiesShown && <PanelRow icon={<Eye size={16} aria-hidden="true" />} label={titles.properties} value={String(shownCount)} onClick={() => setSettingsPage("properties")} />}
+                <PanelRow icon={<Funnel size={16} aria-hidden="true" />} label={titles.filter} value={filter.active ? filter.label : ""} onClick={() => setSettingsPage("filter")} />
+                {!study && <PanelRow icon={<SortAscending size={16} aria-hidden="true" />} label={titles.sort} value={sort.active ? sort.label : ""} onClick={() => setSettingsPage("sort")} />}
+                {groupable && <PanelRow icon={<Rows size={16} aria-hidden="true" />} label={titles.group} value={group.active ? group.label : ""} onClick={() => setSettingsPage("group")} />}
+                <PanelRow icon={<CalendarBlank size={16} aria-hidden="true" />} label={titles.date} onClick={() => setSettingsPage("date")} />
+                <PanelRow icon={<LinkIcon size={16} aria-hidden="true" />} label={t("Link zur Ansicht kopieren", "Copy link to view")} chevron={false} onClick={() => copyViewLink()} />
+              </PanelSection>
+              <PanelSection title={t("Einstellungen der Datenquelle", "Data source settings")}>
+                {editable && allowFieldChanges && <PanelRow icon={<Plus size={16} aria-hidden="true" />} label={t("Eigenschaft hinzufügen", "Add property")} onClick={() => openProperties()} />}
+                {editable && <PanelRow icon={<Copy size={16} aria-hidden="true" />} label={t("Datensatzvorlagen", "Record templates")} onClick={() => setManageTemplates(true)} />}
+                {editable && <PanelRow icon={<Lightning size={16} aria-hidden="true" />} label={t("Automationen", "Automations")} onClick={() => setToolsPanel("automations")} />}
+                <PanelRow icon={<DotsThree size={16} aria-hidden="true" />} label={titles.more} onClick={() => setSettingsPage("more")} />
+              </PanelSection>
+            </>
+          );
+      }
+    })();
+    return (
+      <ViewSettingsPanel
+        title={current === "root" ? titles.root : titles[current]}
+        pageKey={current}
+        onBack={current === "root" ? undefined : () => setSettingsPage("root")}
+        onClose={() => setSettingsPage(null)}
+      >
+        {body}
+      </ViewSettingsPanel>
     );
   }
   function phoneTools() {
@@ -6038,13 +6999,13 @@ function DatabaseViewBody({
             : undefined
         }
         sheet={phoneSheet}
-        onSheet={setPhoneSheet}
+        onSheet={choosePhoneSheet}
         active={{ filter: filter.active, sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
         onRemoveFilter={viewEditable ? (index) => updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }).catch(reportError) : undefined}
         query={query}
         onQuery={setQuery}
-        onConfigure={viewEditable ? () => setViewSection("general") : undefined}
+        onConfigure={viewEditable ? () => openViewSettings() : undefined}
         table={!phoneCards}
         onTable={(table) => setPhoneTable(view.id, table)}
         onReset={
@@ -6055,7 +7016,7 @@ function DatabaseViewBody({
               }
             : undefined
         }
-        extra={<span className="phone-tool-extra inline-flex items-center gap-(--action-gap)">{toolbarRightItems()}</span>}
+        extra={<span className="phone-tool-extra inline-flex items-center gap-(--action-gap)">{toolbarRightItems(true)}</span>}
         sheetBody={(sheet) =>
           sheet === "search" ? (
             <>
@@ -6065,7 +7026,10 @@ function DatabaseViewBody({
               </p>
             </>
           ) : sheet === "filter" ? (
+            <>
+            <span hidden ref={spendPhoneFilterSeed} />
             <FilterChipBody
+              key={view.id}
               view={view}
               fields={fields}
               rows={data.rows}
@@ -6075,12 +7039,14 @@ function DatabaseViewBody({
               me={userId}
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
+              seed={phoneFilterSeed?.view === view.id ? phoneFilterSeed.field : undefined}
               onAdvanced={() => {
-                setPhoneSheet(null);
+                choosePhoneSheet(null);
                 setFilterOpen(true);
               }}
-              phone={{ onDone: () => setPhoneSheet(null) }}
+              phone={{ onDone: () => choosePhoneSheet(null) }}
             />
+            </>
           ) : sheet === "sort" ? (
             <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
           ) : (
@@ -6260,8 +7226,9 @@ function DatabaseViewBody({
                 if (prefersReducedMotion()) setViewId(v.id);
                 else startTransition(() => setViewId(v.id));
               }}
+              // A double click renames the view shown; on another tab it only switches.
               onDoubleClick={() => {
-                if (!viewEditable) return;
+                if (!viewEditable || v.id !== view.id) return;
                 setViewMenu(null);
                 setRenamingView(v.id);
               }}
@@ -6274,6 +7241,7 @@ function DatabaseViewBody({
                 beginViewDrag(e, v.id);
               }}
               onPointerMove={pressTab.bind(v.id).onPointerMove}
+              onTouchEnd={pressTab.bind(v.id).onTouchEnd}
               onPointerUp={pressTab.bind(v.id).onPointerUp}
               onPointerCancel={pressTab.bind(v.id).onPointerCancel}
             >
@@ -6378,7 +7346,7 @@ function DatabaseViewBody({
           </Dropdown.Root>
         )}
       </ScrollFade>
-        <div className="database-tab-tools">
+        {(quiet || (grouped && view.type === "table")) && <div className="database-tab-tools">
           {/* A grouped table folds all its groups from here (#1347): small
               icons, shown on hover or keyboard focus (always on touch
               screens). Lists keep their buttons above the groups. */}
@@ -6433,10 +7401,10 @@ function DatabaseViewBody({
               <div className="toolbar-right">{toolbarRightItems()}</div>
             </>
           )}
-          {view.type !== "study" && (
+          {quiet && view.type !== "study" && (
             <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
           )}
-        </div>
+        </div>}
       </div>
       {quiet && quietPanel === "filter" && (
         <PersonalFilterBar
@@ -6451,37 +7419,71 @@ function DatabaseViewBody({
       )}
       {quiet && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
       {!quiet && (
-        <div className="database-toolbar">
-          <div className="toolbar-left toolbar-chips flex-wrap min-w-[0]">
-            <DatabaseToolbarChips
-              key={view.id}
-              view={view}
-              fields={fields}
-              rows={data.rows}
-              related={related}
-              relatedSchemas={data.relatedSchemas}
-              members={members}
-              me={userId}
-              editable={viewEditable}
-              groupSettings={groupSettings}
-              updateView={updateView}
-              saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
-              onAdvancedFilters={() => setFilterOpen(true)}
-              onConfigure={() => setViewSection("general")}
-              groupOpen={groupChipOpen}
-              onGroupOpenChange={setGroupChipOpen}
-              groupExtras={boardGroupPanel}
-              filterOpen={filterChip.open}
-              onFilterOpenChange={(open) => setFilterChip((current) => ({ open, seed: open ? current.seed : undefined }))}
-              filterSeed={filterChip.seed}
-              propertiesOpen={propertiesChip}
-              onPropertiesOpenChange={setPropertiesChip}
-            />
-          </div>
-          <div className="toolbar-right">
-            {toolbarRightItems()}
-          </div>
+      <div className="database-toolbar">
+        <div className="toolbar-left toolbar-chips flex-wrap min-w-[0]">
+          <DatabaseToolbarChips
+            key={view.id}
+            view={view}
+            fields={fields}
+            rows={data.rows}
+            related={related}
+            relatedSchemas={data.relatedSchemas}
+            members={members}
+            me={userId}
+            editable={viewEditable}
+            updateView={updateView}
+            saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
+            onAdvancedFilters={() => setFilterOpen(true)}
+            onConfigure={() => (settingsPage ? setSettingsPage(null) : openViewSettings())}
+            configureOpen={!!settingsPage}
+            onAutomations={editable ? () => setToolsPanel("automations") : undefined}
+            filterRow={filterRowShown}
+            onFilterRow={() => {
+              // Shows the row with its "+ Filter" panel open; another click
+              // opens the panel again, or hides an empty row.
+              if (filterRowShown && !filterChipLabel(view, t).active) {
+                setFilterRowView(null);
+                setFilterPicker(false);
+              } else {
+                setFilterRowView(view.id);
+                setFilterPicker(true);
+              }
+            }}
+            phone={phoneLayout}
+            groupSettings={groupSettings}
+            groupOpen={groupChipOpen}
+            onGroupOpenChange={setGroupChipOpen}
+            query={query}
+            onQuery={setQuery}
+            searchIn={searchField}
+            onSearchIn={setSearchIn}
+            searchFocus={searchFocus}
+            groupExtras={boardGroupPanel}
+          />
         </div>
+        <div className="toolbar-right">
+          {toolbarRightItems()}
+        </div>
+      </div>
+      )}
+      {!quiet && filterRowShown && (
+        <FilterChipRow
+          key={`${view.id}:${filterRowMount}`}
+          seed={filterRowSeed?.view === view.id ? filterRowSeed.field : undefined}
+          onSeedUsed={clearFilterRowSeed}
+          view={view}
+          fields={fields}
+          related={related}
+          relatedSchemas={data.relatedSchemas}
+          rows={data.rows}
+          members={members}
+          me={userId}
+          editable={viewEditable}
+          save={(filterGroup) => updateView({ filters: [], filterGroup })}
+          onAdvanced={() => setFilterOpen(true)}
+          pickerOpen={filterPicker}
+          onPickerOpenChange={setFilterPicker}
+        />
       )}
       </div>)}
       {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
@@ -6846,9 +7848,8 @@ function DatabaseViewBody({
                         className="add-property-more"
                         aria-label={t("Sichtbare Eigenschaften", "Visible properties")}
                         title={t("Sichtbare Eigenschaften", "Visible properties")}
-                        aria-haspopup="dialog"
-                        aria-expanded={propertiesChip}
-                        onClick={() => setPropertiesChip(true)}
+                        aria-expanded={phoneLayout ? viewSection === "columns" : settingsPage === "properties"}
+                        onClick={() => openViewSettings("properties")}
                       >
                         <DotsThree size={16} weight="bold" aria-hidden />
                       </button>
@@ -7110,7 +8111,7 @@ function DatabaseViewBody({
               "A board's columns come from a select, status or person property.",
             )}
           </span>
-          <button type="button" className="button compact" onClick={() => setGroupChipOpen(true)}>
+          <button type="button" className="button compact" onClick={() => (phoneLayout ? setGroupChipOpen(true) : openViewSettings("group"))}>
             <Rows size={15} aria-hidden />
             {t("Gruppieren nach", "Group by")}
           </button>
@@ -7723,681 +8724,11 @@ function DatabaseViewBody({
           onSection={setViewSection}
         >
           <fieldset className="schema-settings sd-fieldset" disabled={schemaBusy} aria-busy={schemaBusy}>
-            {viewSection === "general" && (
-              <SettingsSection
-                title={t("Allgemein", "General")}
-                hint={
-                  <span className="view-type-line flex items-center gap-fixed-6">
-                    {(() => {
-                      const Icon = viewIcons[view.type];
-                      return <Icon size={15} aria-hidden="true" />;
-                    })()}
-                    {t(...viewTypeNames[view.type])} · {t(...viewTypeHints[view.type])}
-                  </span>
-                }
-              >
-                <SettingsNote>
-                  {t(
-                    "Filter, Sortierung, Gruppierung und sichtbare Eigenschaften stellst du über die Leiste oberhalb der Ansicht ein.",
-                    "Filters, sorting, grouping and visible properties are set from the bar above the view.",
-                  )}
-                </SettingsNote>
-                <SettingsGroup title={t("Ansicht", "View")}>
-                  <SettingsRow label={t("Name", "Name")} htmlFor={`view-name-${view.id}`} wide>
-                    {/* Saved on Enter, on leaving the field and when the panel
-                        closes while it has focus (like the WIP limits, #131). */}
-                    <DraftInput
-                      id={`view-name-${view.id}`}
-                      key={view.id}
-                      value={view.name}
-                      disabled={!viewEditable}
-                      onCommit={(name) => {
-                        const next = name.trim();
-                        if (next && next !== view.name) updateView({ name: next }).catch(reportError);
-                      }}
-                    />
-                  </SettingsRow>
-                  <SettingsRow label={t("Einträge öffnen als", "Open records as")}>
-                    <Select
-                      aria-label={t("Einträge öffnen als", "Open records as")}
-                      disabled={!viewEditable}
-                      value={view.recordOpen || ""}
-                      onChange={(e) =>
-                        updateView({
-                          recordOpen: recordOpenModes.find((mode) => mode === e.target.value),
-                        })
-                      }
-                    >
-                      <option value="">{t(`Wie die Datenbank (${t(recordOpenLabels[recordLayout.open])})`, `Like the database (${t(recordOpenLabels[recordLayout.open])})`)}</option>
-                      {recordOpenModes.map((mode) => (
-                        <option key={mode} value={mode}>
-                          {t(recordOpenLabels[mode])}
-                        </option>
-                      ))}
-                    </Select>
-                  </SettingsRow>
-                  {viewRecordMode === "side" && dockableViews.some((type) => type === view.type) && (
-                    <SettingsRow label={t("Seitenleiste", "Side peek")}>
-                      <Select
-                        aria-label={t("Seitenleiste", "Side peek")}
-                        disabled={!viewEditable}
-                        value={recordDocks(view.type, view.sidePanel) ? "beside" : "over"}
-                        onChange={(e) => updateView({ sidePanel: z.enum(["beside", "over"]).parse(e.target.value) })}
-                      >
-                        <option value="beside">{t("Daneben – die Ansicht wird schmaler", "Beside – the view narrows")}</option>
-                        <option value="over">{t("Darüber – über der Ansicht", "Over – on top of the view")}</option>
-                      </Select>
-                    </SettingsRow>
-                  )}
-                  {viewEditable && data.database.views.length > 1 && (
-                    <SettingsToggle label={t("Standardansicht – öffnet sich zuerst", "Default view – opens first")} checked={!!view.default} onChange={() => setDefaultView(view.id).catch(reportError)} />
-                  )}
-                </SettingsGroup>
-                {view.type === "study" && (
-                  <SettingsGroup title={t("Lernen", "Study")}>
-                    <SettingsRow label={t("Neue Karten", "New cards")}>
-                      <Select
-                        aria-label={t("Neue Karten", "New cards")}
-                        disabled={!viewEditable}
-                        value={view.study?.mixNew || "mixed"}
-                        onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), mixNew: z.enum(["mixed", "after", "before"]).parse(e.target.value) } })}
-                      >
-                        <option value="mixed">{t("Zwischen den Wiederholungen", "Between the reviews")}</option>
-                        <option value="before">{t("Vor den Wiederholungen", "Before the reviews")}</option>
-                        <option value="after">{t("Nach den Wiederholungen", "After the reviews")}</option>
-                      </Select>
-                    </SettingsRow>
-                    <SettingsRow label={t("Reihenfolge neuer Karten", "Order of new cards")}>
-                      <Select
-                        aria-label={t("Reihenfolge neuer Karten", "Order of new cards")}
-                        disabled={!viewEditable}
-                        value={view.study?.newOrder || "added"}
-                        onChange={(e) => updateView({ study: { ...studyViewSchema.parse(view.study || {}), newOrder: z.enum(["added", "random"]).parse(e.target.value) } })}
-                      >
-                        <option value="added">{t("Wie hinzugefügt", "As added")}</option>
-                        <option value="random">{t("Zufällig", "Random")}</option>
-                      </Select>
-                    </SettingsRow>
-                    <SettingsBlock>
-                      <p className="muted">
-                        {t(
-                          "Die Filter dieser Ansicht wählen, welche Karten des Stapels sie lernt. Was auf die Karten kommt, gilt für die ganze Datenbank.",
-                          "The filters of this view choose which cards of the deck it studies. What goes on the cards applies to the whole database.",
-                        )}
-                      </p>
-                    </SettingsBlock>
-                  </SettingsGroup>
-                )}
-                {view.type === "feed" && (
-                  <SettingsGroup title={t("Feed-Darstellung", "Feed layout")}>
-                    <SettingsRow label={t("Dokumentinhalt", "Document content")}>
-                      <Select
-                        aria-label={t("Feed-Dokumentinhalt", "Feed document content")}
-                        disabled={!viewEditable}
-                        value={(view.feed || defaultFeed).content}
-                        onChange={(e) =>
-                          updateView({
-                            feed: {
-                              ...(view.feed || defaultFeed),
-                              content: z.enum(["full", "compact", "hidden"]).parse(e.target.value),
-                            },
-                          })
-                        }
-                      >
-                        <option value="full">{t("Vollständig anzeigen", "Show in full")}</option>
-                        <option value="compact">{t("Kompakte Textvorschau", "Compact text preview")}</option>
-                        <option value="hidden">{t("Ausblenden", "Hide")}</option>
-                      </Select>
-                    </SettingsRow>
-                    {(
-                      [
-                        ["showAuthor", t("Verfasser anzeigen", "Show author")],
-                        ["showDate", t("Erstellungsdatum anzeigen", "Show creation date")],
-                        ["showComments", t("Kommentaranzahl anzeigen", "Show comment count")],
-                      ] as const
-                    )
-                      .filter(([key]) => commentsShown || key !== "showComments")
-                      .map(([key, label]) => (
-                        <SettingsToggle
-                          key={key}
-                          label={label}
-                          disabled={!viewEditable}
-                          checked={(view.feed || defaultFeed)[key]}
-                          onChange={(checked) =>
-                            updateView({
-                              feed: {
-                                ...(view.feed || defaultFeed),
-                                [key]: checked,
-                              },
-                            })
-                          }
-                        />
-                      ))}
-                  </SettingsGroup>
-                )}
-                {view.type === "checklist" && (() => {
-                  // The checklist (#1050): grouping by a select property, where
-                  // the done records go and the small properties per line.
-                  const config = checklistConfig(view);
-                  const selects = groupableForChecklist(fields);
-                  const groupBy = selects.some((f) => f.id === view.groupBy) ? view.groupBy! : "";
-                  const choosable = fields.filter((f) => f.id !== fields[0]?.id && f.id !== checklistRuleNow?.field.id);
-                  const baseGroups = view.groupSettings || { hideEmpty: false, sort: "manual" as const, collapsed: [] };
-                  return (
-                    <SettingsGroup labelled title={t("Checkliste", "Checklist")} className="checklist-settings">
-                      <SettingsRow label={t("Gruppieren nach", "Group by")}>
-                        <Select
-                          aria-label={t("Checkliste gruppieren nach", "Group checklist by")}
-                          disabled={!viewEditable}
-                          value={groupBy}
-                          onChange={(e) =>
-                            updateView({
-                              groupBy: e.target.value || undefined,
-                              subGroupBy: undefined,
-                              groupLevels: undefined,
-                              groupSettings: { ...baseGroups, collapsed: [], order: [], hidden: [] },
-                            })
-                          }
-                        >
-                          <option value="">{t("Keine Gruppierung", "No grouping")}</option>
-                          {selects.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </SettingsRow>
-                      {groupBy && (
-                        <SettingsToggle
-                          label={t("Leere Gruppen ausblenden", "Hide empty groups")}
-                          disabled={!viewEditable}
-                          checked={!!view.groupSettings?.hideEmpty}
-                          onChange={(checked) => updateView({ groupSettings: { ...baseGroups, hideEmpty: checked } })}
-                        />
-                      )}
-                      <SettingsRow label={t("Erledigte Einträge", "Completed records")}>
-                        <Select
-                          aria-label={t("Erledigte Einträge", "Completed records")}
-                          disabled={!viewEditable}
-                          value={config.completed}
-                          onChange={(e) => updateView({ checklist: { ...view.checklist, completed: z.enum(["group", "end"]).parse(e.target.value) } })}
-                        >
-                          <option value="group">{t("Eingeklappt am Ende jeder Gruppe", "Folded at the end of each group")}</option>
-                          <option value="end">{t("Eingeklappt am Ende der Liste", "Folded at the end of the list")}</option>
-                        </Select>
-                      </SettingsRow>
-                      <SettingsBlock>
-                        <fieldset className="checklist-meta-setting flex flex-col gap-fixed-6 m-[0] p-[0] [border:0]" disabled={!viewEditable}>
-                          <legend>{t(`Unter dem Titel zeigen (bis zu ${CHECKLIST_META_MAX})`, `Show below the title (up to ${CHECKLIST_META_MAX})`)}</legend>
-                          {choosable.map((f) => {
-                            const on = config.meta.includes(f.id);
-                            return (
-                              <label key={f.id} className="checkbox-label">
-                                <input
-                                  type="checkbox"
-                                  checked={on}
-                                  disabled={!on && config.meta.length >= CHECKLIST_META_MAX}
-                                  onChange={(e) =>
-                                    updateView({
-                                      checklist: {
-                                        ...view.checklist,
-                                        meta: e.target.checked ? [...config.meta, f.id].slice(0, CHECKLIST_META_MAX) : config.meta.filter((id) => id !== f.id),
-                                      },
-                                    })
-                                  }
-                                />
-                                {f.name}
-                              </label>
-                            );
-                          })}
-                        </fieldset>
-                      </SettingsBlock>
-                    </SettingsGroup>
-                  );
-                })()}
-                {view.type === "gallery" && (
-                  <SettingsGroup labelled title={t("Galerie-Cover", "Gallery cover")} className="gallery-settings">
-                    <SettingsRow label={t("Bildquelle", "Image source")}>
-                      <Select
-                        aria-label={t("Galerie-Bildquelle", "Gallery image source")}
-                        disabled={!viewEditable}
-                        value={galleryConfig.cover === "field" ? `field:${galleryConfig.fieldId}` : galleryConfig.cover}
-                        onChange={(event) =>
-                          updateView({
-                            gallery: {
-                              ...galleryConfig,
-                              cover: gallerySources.find((source) => source === event.target.value) ?? "field",
-                              fieldId: gallerySources.some((source) => source === event.target.value) ? undefined : event.target.value.slice(6),
-                            },
-                          })
-                        }
-                      >
-                        <option value="none">{t("Keine Bilder", "No images")}</option>
-                        <option value="auto">{t("Cover, sonst erstes Bild", "Cover, else first image")}</option>
-                        <option value="record">{t("Datensatz-Cover", "Record cover")}</option>
-                        <option value="document">{t("Erstes Bild im Eintragsinhalt", "First image in the record content")}</option>
-                        {fields
-                          .filter((field) => field.type === "files")
-                          .map((field) => (
-                            <option key={field.id} value={`field:${field.id}`}>
-                              {field.name}
-                            </option>
-                          ))}
-                      </Select>
-                    </SettingsRow>
-                    <SettingsRow label={t("Bilddarstellung", "Image display")}>
-                      <Select
-                        aria-label={t("Galerie-Bilddarstellung", "Gallery image display")}
-                        disabled={!viewEditable}
-                        value={galleryConfig.fit}
-                        onChange={(event) =>
-                          updateView({
-                            gallery: {
-                              ...galleryConfig,
-                              fit: z.enum(["cover", "contain"]).parse(event.target.value),
-                            },
-                          })
-                        }
-                      >
-                        <option value="cover">{t("Fläche ausfüllen", "Fill the area")}</option>
-                        <option value="contain">{t("Ganzes Bild anzeigen", "Show the whole image")}</option>
-                      </Select>
-                    </SettingsRow>
-                    <SettingsRow label={t("Kartengröße", "Card size")}>
-                      <Select
-                        aria-label={t("Galerie-Kartengröße", "Gallery card size")}
-                        disabled={!viewEditable}
-                        value={galleryConfig.size}
-                        onChange={(event) =>
-                          updateView({
-                            gallery: {
-                              ...galleryConfig,
-                              size: z.enum(["small", "medium", "large"]).parse(event.target.value),
-                            },
-                          })
-                        }
-                      >
-                        <option value="small">{t("Klein", "Small")}</option>
-                        <option value="medium">{t("Mittel", "Medium")}</option>
-                        <option value="large">{t("Groß", "Large")}</option>
-                      </Select>
-                    </SettingsRow>
-                  </SettingsGroup>
-                )}
-                {view.type === "board" && groupField && (
-                  <SettingsGroup className="sd-embed">
-                    <SettingsBlock>
-                      <BoardWipSettings
-                        key={`${view.id}-${groupField.id}`}
-                        columns={groups.map((g) => ({ key: g.key, label: g.label }))}
-                        wip={view.wip || {}}
-                        disabled={!viewEditable}
-                        onChange={(wip) => updateView({ wip })}
-                      />
-                    </SettingsBlock>
-                  </SettingsGroup>
-                )}
-                {(view.type === "table" || (view.type === "board" && !!groupField) || (TIMER_VIEWS.includes(view.type) && timeFields.length > 0)) && (
-                  <SettingsGroup title={t("Darstellung", "Display")}>
-                    {view.type === "board" && groupField && (
-                      // #1014: on unless turned off.
-                      <SettingsToggle
-                        label={t("Spalten einfärben", "Tint columns")}
-                        disabled={!viewEditable}
-                        checked={view.tintColumns !== false}
-                        onChange={(checked) => updateView({ tintColumns: checked ? undefined : false })}
-                      />
-                    )}
-                    {view.type === "table" && (
-                      // "Tabellenstil" (#1347): classic unless minimal is chosen.
-                      <SettingsRow wide label={t("Tabellenstil", "Table style")}>
-                        <ChoiceCards<"classic" | "minimal">
-                          compact
-                          name={`table-style-${view.id}`}
-                          label={t("Tabellenstil", "Table style")}
-                          value={view.tableStyle === "minimal" ? "minimal" : "classic"}
-                          disabled={!viewEditable}
-                          onPick={(style) => updateView({ tableStyle: style === "minimal" ? "minimal" : undefined })}
-                          options={[
-                            {
-                              value: "classic",
-                              title: t("Klassisch", "Classic"),
-                              hint: t("Mit Rahmen, Spaltenlinien und hinterlegten Kopfzeilen", "With a frame, column lines and shaded header rows"),
-                              preview: <TableStyleSketch style="classic" />,
-                            },
-                            {
-                              value: "minimal",
-                              title: t("Minimal", "Minimal"),
-                              hint: t("Nur feine Linien zwischen den Zeilen", "Only light lines between the rows"),
-                              preview: <TableStyleSketch style="minimal" />,
-                            },
-                          ]}
-                        />
-                      </SettingsRow>
-                    )}
-                    {view.type === "table" && (
-                      <SettingsToggle
-                        label={t("Zellen umbrechen", "Wrap cells")}
-                        disabled={!viewEditable}
-                        checked={!!view.wrapCells}
-                        onChange={(checked) => updateView({ wrapCells: checked || undefined })}
-                      />
-                    )}
-                    {view.type === "table" && (
-                      // Zebra rows: every other row lightly shaded.
-                      <SettingsToggle
-                        label={t("Zeilen abwechselnd hinterlegen", "Alternate row shading")}
-                        disabled={!viewEditable}
-                        checked={!!view.zebra}
-                        onChange={(checked) => updateView({ zebra: checked || undefined })}
-                      />
-                    )}
-                    {view.type === "table" && (
-                      // "Seiten" (#1173): pages instead of loading while scrolling.
-                      <SettingsRow label={t("Seiten", "Pages")}>
-                        <Select
-                          aria-label={t("Seiten", "Pages")}
-                          disabled={!viewEditable}
-                          value={String(view.pageSize || "")}
-                          onChange={(e) => updateView({ pageSize: PAGE_SIZES.find((n) => n === Number(e.target.value)) })}
-                        >
-                          <option value="">{t("Beim Scrollen laden", "Load while scrolling")}</option>
-                          {PAGE_SIZES.map((n) => (
-                            <option key={n} value={n}>
-                              {t(`${n} Einträge pro Seite`, `${n} records per page`)}
-                            </option>
-                          ))}
-                        </Select>
-                      </SettingsRow>
-                    )}
-                    {view.type === "table" && (
-                      // #1096: on unless turned off.
-                      <SettingsToggle
-                        label={t("Inhaltshinweis anzeigen", "Show content mark")}
-                        disabled={!viewEditable}
-                        checked={view.contentMark !== false}
-                        onChange={(checked) => updateView({ contentMark: checked ? undefined : false })}
-                      />
-                    )}
-                    {view.type === "table" && (
-                      // Databases on phones (#992): the cards' properties.
-                      <SettingsRow wide label={t("Auf dem Handy zeigen", "Show on phones")}>
-                        <PhoneFieldsSetting
-                          fields={phoneTitleFirst.slice(1).map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
-                          chosen={view.phoneFields}
-                          automatic={phoneCardFields({}, phoneTitleFirst, hiddenFields, shown, data.database.settings).map((f) => f.id)}
-                          max={PHONE_CARD_MAX}
-                          disabled={!viewEditable}
-                          onChange={(phoneFields) => updateView({ phoneFields }).catch(reportError)}
-                        />
-                      </SettingsRow>
-                    )}
-                    {TIMER_VIEWS.includes(view.type) && timeFields.length > 0 && (
-                      <SettingsToggle
-                        label={t("Zeiterfassung-Knopf zeigen", "Show time tracking button")}
-                        disabled={!viewEditable}
-                        checked={!!timerField}
-                        onChange={(checked) => updateView({ timerField: checked ? timeFields[0].id : undefined })}
-                      />
-                    )}
-                    {TIMER_VIEWS.includes(view.type) && timerField && timeFields.length > 1 && (
-                      <SettingsRow label={t("Zeiterfassung für", "Time tracking for")}>
-                        <Select
-                          aria-label={t("Eigenschaft des Zeiterfassung-Knopfs", "Property of the time tracking button")}
-                          disabled={!viewEditable}
-                          value={timerField.id}
-                          onChange={(e) => updateView({ timerField: e.target.value })}
-                        >
-                          {timeFields.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </SettingsRow>
-                    )}
-                    {view.type === "table" && subtaskParent && (
-                      <SettingsToggle
-                        label={t("Unteraufgaben als Baum zeigen", "Show subtasks as a tree")}
-                        disabled={!viewEditable}
-                        checked={!!view.tree}
-                        onChange={(checked) => updateView({ tree: checked || undefined, ...(checked && { groupBy: undefined, subGroupBy: undefined, groupLevels: undefined }) })}
-                      />
-                    )}
-                  </SettingsGroup>
-                )}
-                {subField && ["table", "list", "board"].includes(view.type) && (
-                  <SettingsGroup title={t("Weitere Gruppenebenen", "Further group levels")}>
-                    {Array.from({ length: Math.min(3, deeperFields.length + 1) }, (_, i) => {
-                      const used = new Set([groupField!.id, subField.id, ...deeperFields.slice(0, i).map((f) => f.id)]);
-                      const label = t(`Gruppenebene ${i + 3}`, `Group level ${i + 3}`);
-                      return (
-                        <SettingsRow key={label} label={view.type === "board" ? t(`Abschnitte (Ebene ${i + 3})`, `Sections (level ${i + 3})`) : label}>
-                          <Select
-                            aria-label={label}
-                            disabled={!viewEditable}
-                            value={deeperFields[i]?.id || ""}
-                            onChange={(e) =>
-                              updateView({
-                                groupLevels: [...deeperFields.slice(0, i).map((f) => f.id), ...(e.target.value ? [e.target.value] : [])],
-                                groupSettings: {
-                                  ...groupSettings,
-                                  // Keys below the subgroups belong to the old levels.
-                                  collapsed: groupSettings.collapsed.filter((key) => {
-                                    try {
-                                      const parts = JSON.parse(key);
-                                      return !(Array.isArray(parts) && parts[0] === "sub" && parts.length > 3 + i);
-                                    } catch {
-                                      return true;
-                                    }
-                                  }),
-                                },
-                              })
-                            }
-                          >
-                            <option value="">{t("Keine weitere Ebene", "No further level")}</option>
-                            {fields
-                              .filter((f) => canGroupField(f) && !used.has(f.id))
-                              .map((f) => (
-                                <option key={f.id} value={f.id}>
-                                  {f.name}
-                                </option>
-                              ))}
-                          </Select>
-                        </SettingsRow>
-                      );
-                    })}
-                  </SettingsGroup>
-                )}
-                {viewEditable && data.database.views.length > 1 && (
-                  <SettingsGroup title={t("Gefahrenzone", "Danger zone")} danger>
-                    <SettingsRow
-                      label={t("Ansicht löschen", "Delete view")}
-                      hint={t("Die Einträge bleiben – nur diese Ansicht mit ihren Filtern und Spalten geht.", "The records stay – only this view with its filters and columns goes.")}
-                    >
-                      <button
-                        type="button"
-                        className="button sd-danger-button"
-                        onClick={async () => {
-                          await updateSchema(
-                            fields,
-                            data.database.views.filter((v) => v.id !== view.id),
-                          );
-                          setViewSection(null);
-                        }}
-                      >
-                        <Trash size={15} aria-hidden="true" />
-                        {t("Ansicht löschen", "Delete view")}
-                      </button>
-                    </SettingsRow>
-                  </SettingsGroup>
-                )}
-              </SettingsSection>
-            )}
-            {viewSection === "date" && (
-              <SettingsSection
-                title={t("Datum", "Date")}
-                hint={t(
-                  "Welche Eigenschaften Beginn und Ende eines Eintrags sind – für Kalender, Zeitleiste und Termine.",
-                  "Which properties are a record's start and end – for calendar, timeline and events.",
-                )}
-              >
-                <SettingsGroup title={t("Datum", "Date")}>
-                  <SettingsRow label={t("Datumsfeld", "Date field")}>
-                    <Select aria-label={t("Datumsfeld", "Date field")} value={view.dateField || ""} onChange={(e) => updateView({ dateField: e.target.value })}>
-                      <option value="">{t("Automatisch", "Automatic")}</option>
-                      {fields
-                        .filter((f) => f.type === "date")
-                        .map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                    </Select>
-                  </SettingsRow>
-                  <SettingsRow label={t("Enddatum", "End date")}>
-                    <Select aria-label={t("Enddatum", "End date")} value={view.endDateField || ""} onChange={(e) => updateView({ endDateField: e.target.value })}>
-                      <option value="">{t("Kein Enddatum", "No end date")}</option>
-                      {fields
-                        .filter((f) => f.type === "date")
-                        .map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                    </Select>
-                  </SettingsRow>
-                </SettingsGroup>
-                {(view.type === "calendar" || view.type === "timeline") && (
-                  // Properties in the events of external calendars (#844).
-                  <SettingsGroup className="sd-embed">
-                    <SettingsBlock>
-                      <CalendarEventSettings
-                        fields={fields}
-                        value={view.eventText}
-                        disabled={!viewEditable}
-                        sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
-                        labels={eventLabels}
-                        onChange={(eventText) => updateView({ eventText }).catch(reportError)}
-                      />
-                    </SettingsBlock>
-                  </SettingsGroup>
-                )}
-              </SettingsSection>
-            )}
-            {viewSection === "columns" && (
-              <SettingsSection
-                title={t("Spalten", "Columns")}
-                hint={t("Welche Eigenschaften die Ansicht zeigt, in welcher Reihenfolge und wie breit.", "Which properties the view shows, in which order and how wide.")}
-              >
-                <SettingsGroup title={t("Eigenschaften und Spalten", "Properties and columns")} className="property-order-list">
-                  {orderedFields.map((f, index) => (
-                    <div className="sd-row inline property-order" key={f.id}>
-                      <label className="checkbox-label property-order-name">
-                        <input
-                          type="checkbox"
-                          disabled={!viewEditable || !canHideField(fields, f.id)}
-                          checked={!hiddenFields.includes(f.id)}
-                          aria-describedby={canHideField(fields, f.id) ? undefined : `title-shown-${view.id}`}
-                          onChange={(e) =>
-                            updateView({
-                              hiddenFields: e.target.checked ? hiddenFields.filter((x) => x !== f.id) : [...hiddenFields, f.id],
-                            })
-                          }
-                        />
-                        {canHideField(fields, f.id) ? (
-                          f.name
-                        ) : (
-                          // The title cannot be hidden (#710), and says why.
-                          <span>
-                            {f.name}
-                            <small className="muted" id={`title-shown-${view.id}`}>
-                              {t("Der Titel bleibt sichtbar – über ihn öffnest du einen Eintrag.", "The title stays visible – it is how you open a record.")}
-                            </small>
-                          </span>
-                        )}
-                      </label>
-                      <div className="sd-row-control property-order-controls">
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={t(`${f.name} nach oben`, `${f.name} up`)}
-                          disabled={!viewEditable || index === 0}
-                          onClick={() => moveColumn(f.id, orderedFields[index - 1].id)}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={t(`${f.name} nach unten`, `${f.name} down`)}
-                          disabled={!viewEditable || index === orderedFields.length - 1}
-                          onClick={() => moveColumn(orderedFields[index + 1].id, f.id)}
-                        >
-                          ↓
-                        </button>
-                        {/* The property's own dialog (rename, type, delete)
-                            from every kind of view, not only from a table's
-                            column header (#1021). */}
-                        {editable && allowFieldChanges && (
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={t(`${f.name} bearbeiten`, `Edit ${f.name}`)}
-                            title={t("Eigenschaft bearbeiten oder löschen", "Edit or delete the property")}
-                            onClick={() => {
-                              setViewSection(null);
-                              openFieldSettings(f);
-                            }}
-                          >
-                            <PencilSimple size={15} aria-hidden="true" />
-                          </button>
-                        )}
-                        {view.type === "table" && !hiddenFields.includes(f.id) && (
-                          // "Spalte fixieren" (#1172): kept at the left.
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={t(`${f.name} fixieren`, `Freeze ${f.name}`)}
-                            aria-pressed={frozenColumns.includes(f.id)}
-                            title={frozenColumns.includes(f.id) ? t("Fixierung lösen", "Unfreeze column") : t("Spalte fixieren", "Freeze column")}
-                            disabled={!viewEditable}
-                            onClick={() => freezeColumn(f.id)}
-                          >
-                            {frozenColumns.includes(f.id) ? <PushPin size={15} weight="fill" aria-hidden="true" /> : <PushPin size={15} aria-hidden="true" />}
-                          </button>
-                        )}
-                        {view.type === "table" && (
-                          <DraftInput
-                            type="number"
-                            className="column-width-input"
-                            aria-label={t(`${f.name} Breite in Pixeln`, `${f.name} width in pixels`)}
-                            min={COLUMN_MIN}
-                            max={COLUMN_MAX}
-                            disabled={!viewEditable}
-                            key={`${view.id}-${f.id}-${view.columnWidths?.[f.id]}`}
-                            value={columnWidth(f)}
-                            onCommit={(text) => {
-                              const width = Number(text);
-                              if (width >= COLUMN_MIN && width <= COLUMN_MAX && width !== columnWidth(f))
-                                updateView({
-                                  columnWidths: {
-                                    ...view.columnWidths,
-                                    [f.id]: Math.round(width),
-                                  },
-                                }).catch(reportError);
-                            }}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </SettingsGroup>
-              </SettingsSection>
-            )}
+            {viewSettingsBody(viewSection, false)}
           </fieldset>
         </SettingsDialog>
       )}
+      {settingsPage && !phoneLayout && viewSettingsPanel()}
       <Modal sheet
         open={bulk !== null}
         onClose={() => {
@@ -10288,8 +10619,23 @@ function DatabaseViewBody({
           // The same items on desktop (at the pointer) and phones (a sheet).
           const items: ContextMenuItem[] = [
             { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenamingView(v.id) },
-            { icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: () => duplicateView(v.id).catch(reportError) },
-            { icon: <SlidersHorizontal />, label: t("Einstellungen …", "Settings …"), run: () => (setViewId(v.id), setViewSection("general")) },
+            { icon: <SlidersHorizontal />, label: t("Einstellungen …", "Settings …"), run: () => (setViewId(v.id), openViewSettings()) },
+            "separator",
+            {
+              icon: <LinkIcon />,
+              label: t("Link zur Ansicht kopieren", "Copy link to view"),
+              run: () => {
+                navigator.clipboard
+                  .writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, viewId: v.id })}`)
+                  .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
+                  .catch(() => onError(t("Link konnte nicht kopiert werden.", "The link could not be copied.")));
+              },
+            },
+            {
+              icon: <SidebarSimple />,
+              label: t("Ansicht zur Seitenleiste hinzufügen", "Add view to sidebar"),
+              run: () => requestSidebarViewShortcut({ workspaceId: page.workspace_id, pageId: page.id, viewId: v.id }),
+            },
             {
               icon: <Star weight={v.default ? "fill" : "regular"} />,
               label: v.default ? t("Nicht mehr Standardansicht", "No longer the default view") : t("Als Standardansicht festlegen", "Set as default view"),
@@ -10302,12 +10648,13 @@ function DatabaseViewBody({
             { icon: <ArrowLeft />, label: t("Nach links", "Move left"), disabled: index === 0, run: () => reorderView(v.id, views[index - 1].id, false)?.catch(reportError) },
             { icon: <ArrowRight />, label: t("Nach rechts", "Move right"), disabled: index === views.length - 1, run: () => reorderView(v.id, views[index + 1].id, true)?.catch(reportError) },
             "separator",
+            { icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: () => duplicateView(v.id).catch(reportError) },
             { icon: <Trash />, label: t("Ansicht löschen", "Delete view"), danger: true, disabled: views.length < 2, run: () => deleteView(v.id).catch(reportError) },
           ];
           return viewMenu.sheet ? (
             <PhoneViewMenu title={v.name} items={items} onClose={() => setViewMenu(null)} />
           ) : (
-            <ContextMenu x={viewMenu.x} y={viewMenu.y} label={t("Ansicht", "View")} onClose={() => setViewMenu(null)} items={items} />
+            <ContextMenu x={viewMenu.x} y={viewMenu.y} label={t("Ansicht", "View")} className="view-menu" onClose={() => setViewMenu(null)} items={items} />
           );
         })()}
       {subscribeView && (
@@ -10370,7 +10717,16 @@ function DatabaseViewBody({
                 canInsertLeft={f.id !== fields[0]?.id}
                 onEdit={() => openFieldSettings(f)}
                 onChangeType={(type) => changeFieldType(f, type).catch(reportError)}
-                onFilter={() => setFilterChip({ open: true, seed: f.id })}
+                onFilter={() => {
+                  if (phoneLayout) {
+                    setPhoneFilterSeed({ view: view.id, field: f.id });
+                    setPhoneSheet("filter");
+                  } else {
+                    setFilterRowView(view.id);
+                    setFilterRowSeed({ view: view.id, field: f.id });
+                    setFilterRowMount((n) => n + 1);
+                  }
+                }}
                 onGroup={() => groupByColumn(f).catch(reportError)}
                 onCalculate={(choice) => calculateColumn(f, choice)}
                 onInsert={(side) => {

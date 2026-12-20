@@ -7,14 +7,6 @@ import { test, expect, type Page } from "@playwright/test";
 
 const DAY = 86400000;
 const key = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
-// The first of this month as the app sees it (the browser's local date):
-// where a month-scale timeline without a saved range opens
-// (initialLeft in modules/database-model/timeline-scale.ts).
-const monthStartDay = () => {
-  const now = new Date();
-  return Date.UTC(now.getFullYear(), now.getMonth(), 1) / DAY;
-};
-
 async function fixture(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -48,11 +40,11 @@ async function fixture(page: Page, name: string) {
       },
     ],
   });
-  // The records' days counted from the left edge of what the timeline
-  // shows when it opens, so every slot the gestures aim at (up to first +
-  // 10) is in view: counted from today they left the visible ~28 days of
-  // the 1440 px window from the 18th of a month on.
-  const first = monthStartDay() + 2;
+  // The month view opens on day one. Keep the drag targets clear of edge auto-scroll.
+  const first = await page.evaluate(() => {
+    const now = new Date();
+    return Date.UTC(now.getFullYear(), now.getMonth(), 3) / 86400000;
+  });
   const row = (title: string, start = "", end = "") => command({ action: "row.create", pageId: p.id, cells: { title, start, end } });
   const plan = await row("Plan", key(first), key(first + 1));
   const a = await row("Offen A"),

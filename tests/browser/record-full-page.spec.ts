@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openViewSettings } from "./database-controls";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -136,8 +137,7 @@ test("a record opens as a page of its own, with its address, history and favouri
   // The setting in the view's settings names the three ways.
   if (!mobile) {
     await page.goto(`/#page=${db.id}`);
-    await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-    const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
+    const settings = await openViewSettings(page, "layout");
     const select = settings.getByLabel("Einträge öffnen als", { exact: true });
     await expect(select.locator("option")).toHaveText(["Wie die Datenbank (Ganze Seite)", "Seitenleiste", "Mittig", "Ganze Seite"]);
     await settings.getByRole("button", { name: "Schließen", exact: true }).click();

@@ -4,7 +4,7 @@
    one height. The global label rule (a column with a bottom margin) is
    undone for every label here. */
 .ai-results {
-  --results-control: 32px;
+  --results-control: var(--control-md);
 }
 .ai-results-from {
   display: flex;
@@ -16,14 +16,6 @@
 }
 .ai-results-from + p.muted {
   margin: 0 0 14px;
-}
-.ai-results-card {
-  margin: 0 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-  min-width: 0;
-  overflow: hidden;
 }
 .ai-results-card label {
   flex-direction: row;
@@ -37,33 +29,12 @@
 }
 
 /* The header: icon, name and count, "Accept all" at the end. */
-.ai-results-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--secondary);
-}
 .ai-results-head h3 {
   margin: 0;
   color: var(--text);
   font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: 0;
-}
-.ai-results-count {
-  min-width: 20px;
-  padding: 0 7px;
-  border-radius: var(--radius-full);
-  background: var(--hover);
-  color: var(--secondary);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 .ai-results-head > .ai-results-all {
   margin-left: auto;
@@ -74,22 +45,6 @@
 
 /* Where tasks and decisions go: target and "Remember" in one line, the
    database's properties in a grid of equal columns below. */
-.ai-results-target {
-  display: grid;
-  gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-.ai-results-target-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-.ai-results-target-pick {
-  min-width: 0;
-}
 .ai-results label.ai-results-target-pick > span,
 .ai-results-map > label > span {
   color: var(--muted);
@@ -128,23 +83,10 @@
 
 /* The items: checkbox, text, the kind's own fields and the place in the
    source, discard. */
-.ai-results-items {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 8px 8px 8px 14px;
-  list-style: none;
-}
 .ai-results-items > li {
   display: grid;
   gap: 6px;
   padding: 4px 0;
-  min-width: 0;
-}
-.ai-results-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
 }
 .ai-results-row > input[type="checkbox"] {
@@ -157,12 +99,6 @@
 }
 .ai-results :is(.ai-results-row, .ai-results-target) .fp-select {
   gap: 6px;
-}
-.ai-results-textbox {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
 }
 .ai-results-textbox > .ai-results-text {
   flex: 1;
@@ -177,16 +113,6 @@
   right: 10px;
   translate: 0 -50%;
   pointer-events: none;
-}
-.ai-results-meta {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.ai-results-meta:empty {
-  display: none;
 }
 .ai-results-meta > .ai-results-person {
   width: 150px;
@@ -250,19 +176,9 @@
 
 /* Phones: the text on its own line, the kind's fields and the source
    below it; the property mapping folds away under "Fields". */
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .ai-results {
-    --results-control: 38px;
-  }
-  .ai-results-head {
-    padding: 8px 12px;
-  }
-  .ai-results-target {
-    padding: 10px 12px;
-  }
-  .ai-results-target-row {
-    display: grid;
-    gap: 8px;
+    --results-control: var(--control-touch);
   }
   .ai-results .ai-results-target-pick {
     display: grid;
@@ -314,10 +230,6 @@
     grid-template-columns: 96px minmax(0, 1fr);
     align-items: center;
   }
-  .ai-results-items {
-    gap: 0;
-    padding: 4px 12px;
-  }
   .ai-results-items > li {
     padding: 8px 0;
   }
@@ -325,13 +237,11 @@
     border-top: 1px solid var(--border);
   }
   .ai-results-row {
-    display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "check text discard"
       "meta meta meta"
       ". note note";
-    row-gap: 0;
   }
   .ai-results-row > input[type="checkbox"] {
     grid-area: check;
@@ -371,10 +281,7 @@
      added" as a line of its own below. */
   .ai-results-meta > .ai-results-source {
     margin-left: auto;
-    font-size: 12px; /* keeps its size on phones */
-  }
-  .ai-results-row .ai-results-textbox {
-    display: contents;
+    font-size: var(--text-fixed-xs);
   }
   .ai-results .ai-results-textbox:has(.ai-results-note) > .ai-results-text {
     padding-right: 10px;

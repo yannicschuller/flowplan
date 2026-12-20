@@ -133,19 +133,113 @@ export async function openViewMenu(page: Page, name: string) {
   return menu;
 }
 
-// A board's "Neue Gruppe": the Group chip's panel ends with the list of the
-// columns and its "Neue Gruppe" row (the board's own quiet "Neue Gruppe"
-// after the last column does the same).
-export async function openNewBoardGroup(page: Page) {
+// The pages of the view settings (modules/screens/ui/view-settings-panel.tsx):
+// the row of the panel's front page that opens each, and the tab of the
+// phone's dialog "Ansicht konfigurieren" that holds the same settings.
+const settingsPages = {
+  root: { row: "", tab: "Allgemein" },
+  // The pixels of each column: the panel's "Weitere Einstellungen", the dialog's Spalten tab.
+  columns: { row: "Weitere Einstellungen", tab: "Spalten" },
+  layout: { row: "Layout", tab: "Allgemein" },
+  properties: { row: "Sichtbarkeit der Eigenschaften", tab: "Spalten" },
+  filter: { row: "Filter", tab: "Allgemein" },
+  sort: { row: "Sortieren", tab: "Allgemein" },
+  group: { row: "Gruppieren", tab: "Allgemein" },
+  date: { row: "Datum", tab: "Datum" },
+  more: { row: "Weitere Einstellungen", tab: "Allgemein" },
+} as const;
+
+// Opens the view settings at `section`: on a desktop the panel docked at the
+// right (its front page, then the row of the section), on a phone the dialog
+// (its tab). Returns what holds the controls: the panel, or the dialog.
+export async function openViewSettings(page: Page, section: keyof typeof settingsPages = "more") {
+  const phone = await page.evaluate(() => window.matchMedia("(max-width: 767.98px)").matches);
+  if (phone && (await showsPhoneTools(page))) {
+    await phoneToolRow(page).getByRole("button", { name: "Ansicht und Eigenschaften", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Ansichtseinstellungen", exact: true }).first().click();
+  }
+  if (phone) {
+    const dialog = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
+    await expect(dialog).toBeVisible();
+    if (settingsPages[section].tab !== "Allgemein") await dialog.getByRole("tab", { name: settingsPages[section].tab, exact: true }).click();
+    return dialog;
+  }
+  const panel = page.getByRole("complementary", { name: "Ansichtseinstellungen", exact: true });
+  await expect(panel).toBeVisible();
+  if (section !== "root") await panel.getByRole("button", { name: new RegExp(`^${settingsPages[section].row}`) }).click();
+  return panel;
+}
+
+// Closes what `openViewSettings` opened (the panel's own "Schließen", the dialog's).
+export async function closeViewSettings(settings: Locator) {
+  await settings.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(settings).toBeHidden();
+}
+
+// Escape closes the view settings: on the panel's pages first back to its
+// front page, then the panel; the phone's dialog closes at once.
+export async function escapeViewSettings(page: Page, settings: Locator) {
+  for (let step = 0; step < 2 && (await settings.isVisible()); step++) await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+}
+
+// The grouping settings: the panel's Gruppieren page on a desktop; on a phone
+// the Group tool of the phone tools or the Group chip, whose dialog is "Gruppierung".
+export async function openGroupSettings(page: Page) {
+  const phone = await page.evaluate(() => window.matchMedia("(max-width: 767.98px)").matches);
+  if (!phone) return openViewSettings(page, "group");
   await page.getByRole("button", { name: /^Gruppieren/ }).first().click();
-  await page.locator(".chip-popover").getByRole("button", { name: "Neue Gruppe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Gruppierung", exact: true });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+// Another page of the view settings that are open: the panel goes back to
+// its front page and opens the row, the phone's dialog changes its tab.
+export async function switchViewSettings(settings: Locator, section: keyof typeof settingsPages) {
+  const back = settings.getByRole("button", { name: "Zurück", exact: true });
+  if ((await settings.evaluate((el) => el.tagName)) !== "ASIDE") {
+    await settings.getByRole("tab", { name: settingsPages[section].tab, exact: true }).click();
+    return;
+  }
+  if (await back.count()) await back.click();
+  if (section !== "root") await settings.getByRole("button", { name: new RegExp(`^${settingsPages[section].row}`) }).click();
+}
+
+// "Exportieren" or "Importieren" of a database: a button on phones and for
+// readers (no "…" menu), else an entry of the toolbar's "Weitere Werkzeuge"
+// menu that opens a submenu. Its items are menu items in both.
+export async function openExportMenu(page: Page, name: "Exportieren" | "Importieren" = "Exportieren") {
+  const button = page.getByRole("button", { name, exact: true });
+  const tools = page.getByRole("button", { name: "Weitere Werkzeuge", exact: true });
+  await expect(button.or(tools).first()).toBeVisible({ timeout: 30_000 });
+  if (await button.count()) {
+    await button.first().click();
+    return;
+  }
+  await tools.click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+// A board's "Neue Gruppe": the grouping settings (the panel's Gruppieren page,
+// on a phone the Group chip) end with the list of the columns and its "Neue
+// Gruppe" row (the board has no dashed box any more). Returns those settings.
+export async function openNewBoardGroup(page: Page) {
+  const settings = await openGroupSettings(page);
+  await settings.getByRole("button", { name: "Neue Gruppe", exact: true }).click();
+  return settings;
 }
 export async function addBoardGroup(page: Page, name: string) {
-  await openNewBoardGroup(page);
+  const settings = await openNewBoardGroup(page);
   await page.getByLabel("Name der neuen Gruppe").fill(name);
   await page.getByLabel("Name der neuen Gruppe").press("Enter");
   await expect(page.getByRole("region", { name: `Gruppe ${name}` })).toBeVisible();
-  await closeChipPanel(page);
+  await closeBoardGroup(page, settings);
+}
+export async function closeBoardGroup(page: Page, settings: Locator) {
+  if ((await settings.evaluate((el) => el.tagName)) === "ASIDE") await closeViewSettings(settings);
+  else await closeChipPanel(page);
 }
 // Escape closes a toolbar chip's panel once the focus is back in it (a saved
 // "Neue Gruppe" form goes away and the panel takes the focus back).

@@ -179,14 +179,21 @@
 .nextcloud-embed-close {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  flex: none;
+  width: var(--control-sm);
+  height: var(--control-sm);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+}
+@media (any-pointer: coarse) {
+  .nextcloud-embed-close {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
 }
 .nextcloud-embed-close:hover {
   background: var(--hover);

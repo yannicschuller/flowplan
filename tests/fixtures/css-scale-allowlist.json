@@ -3,9 +3,6 @@
     "fontSize": 2,
     "hex": 4
   },
-  "app/ai-results.css": {
-    "fontSize": 1
-  },
   "app/backup-restore.css": {
     "hex": 4
   },
@@ -38,9 +35,6 @@
   },
   "app/expand-viewer.css": {
     "hex": 4
-  },
-  "app/flowlets.css": {
-    "fontSize": 4
   },
   "app/globals.css": {
     "radius": 163,
@@ -113,8 +107,8 @@
     "fontSize": 1
   },
   "app/whiteboard-board.css": {
-    "radius": 19,
-    "fontSize": 17,
+    "radius": 14,
+    "fontSize": 12,
     "hex": 26
   },
   "app/whiteboard-diagrams.css": {

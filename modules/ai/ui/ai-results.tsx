@@ -182,9 +182,9 @@ export function AiResultsPanel({
     const keys = fieldKeys(group);
     const mapped = db && target?.kind === "database" ? keys.map(([key]) => db.fields.find((f) => f.id === target.fields[key])?.name || "–").join(" · ") : "";
     return (
-      <div className="ai-results-target">
-        <div className="ai-results-target-row">
-          <label className="ai-results-target-pick">
+      <div className="ai-results-target display-grid gap-2.5 border-b border-border bg-surface px-3.5 py-2.5 at-sheet:px-3">
+        <div className="ai-results-target-row flex flex-wrap items-center gap-x-4 gap-y-2 at-sheet:display-grid at-sheet:gap-x-2">
+          <label className="ai-results-target-pick min-w-0">
             <span>{t("Ziel", "Target")}</span>
             <Select value={targetValue(target)} onChange={(e) => setTarget(group, e.target.value)} disabled={phase === "running"}>
               <option value="">{t("Bitte wählen", "Please choose")}</option>
@@ -258,7 +258,7 @@ export function AiResultsPanel({
     const textLabel = item.type === "task" || item.type === "decision" ? t("Text", "Text") : t("Titel", "Title");
     return (
       <>
-        <span className="ai-results-textbox">
+        <span className="ai-results-textbox relative flex min-w-0 flex-auto at-sheet:contents">
           <input
             className="ai-results-text"
             aria-label={textLabel}
@@ -269,7 +269,7 @@ export function AiResultsPanel({
           />
           {item.done && <span className="ai-results-note">{t("Schon hinzugefügt", "Already added")}</span>}
         </span>
-        <div className="ai-results-meta">
+        <div className="ai-results-meta flex min-w-0 flex-none items-center gap-1.5 empty:hidden">
           {item.type === "task" && (
             <>
               <Select className="ai-results-person" aria-label={t("Zuständig", "Assignee")} value={item.assignee || ""} disabled={off} onChange={(e) => edit(item.id, { assignee: e.target.value || null })}>
@@ -390,11 +390,11 @@ export function AiResultsPanel({
             const open = list.filter(usable).map((i) => i.id);
             const all = open.length > 0 && open.every((id) => accepted.has(id));
             return (
-              <section key={group} className="ai-results-card" aria-label={groupLabel(group)}>
-                <header className="ai-results-head">
+              <section key={group} className="ai-results-card mb-3 min-w-0 overflow-hidden rounded-md border border-border bg-background" aria-label={groupLabel(group)}>
+                <header className="ai-results-head flex min-h-11 items-center gap-2 border-b border-border px-3.5 py-2 text-secondary-text at-sheet:px-3">
                   <Icon size={16} aria-hidden />
                   <h3>{groupLabel(group)}</h3>
-                  <span className="ai-results-count">{list.length}</span>
+                  <span className="ai-results-count min-w-5 rounded-full bg-hover px-2 text-center text-xs font-semibold leading-5 text-secondary-text tabular-nums">{list.length}</span>
                   <label className="ai-results-all">
                     <input type="checkbox" checked={all} disabled={!open.length || phase === "running"} onChange={(e) => toggle(open, e.target.checked)} />
                     <span>{t("Alle annehmen", "Accept all")}</span>
@@ -402,8 +402,8 @@ export function AiResultsPanel({
                 </header>
                 {(group === "tasks" || group === "decisions") && targetPicker(group)}
                 {group === "pages" && catalog && catalog.spaces.length > 1 && (
-                  <div className="ai-results-target">
-                    <label className="ai-results-target-pick">
+                  <div className="ai-results-target display-grid gap-2.5 border-b border-border bg-surface px-3.5 py-2.5 at-sheet:px-3">
+                    <label className="ai-results-target-pick min-w-0">
                       <span>{t("Bereich", "Space")}</span>
                       <Select value={spaceId || ""} onChange={(e) => setSpaceId(e.target.value || null)} disabled={phase === "running"}>
                         {catalog.spaces.map((s) => (
@@ -415,10 +415,10 @@ export function AiResultsPanel({
                     </label>
                   </div>
                 )}
-                <ul className="ai-results-items">
+                <ul className="ai-results-items m-0 display-grid list-none gap-0.5 py-2 pr-2 pl-3.5 at-sheet:gap-0 at-sheet:py-1 at-sheet:px-3">
                   {list.map((item) => (
                     <li key={item.id} className={`${usable(item) ? "" : "blocked"} ai-results-${item.type}`}>
-                      <div className="ai-results-row">
+                      <div className="ai-results-row flex min-w-0 items-center gap-2 at-sheet:display-grid at-sheet:gap-y-0">
                         <input
                           type="checkbox"
                           aria-label={t("Annehmen", "Accept")}

@@ -1000,7 +1000,7 @@
   max-width: 420px;
   margin-inline: auto;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -1014,9 +1014,9 @@
   min-width: 0;
   min-height: 48px;
   padding: 4px 2px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.2;
 }
 .wb-mind-dock span {
@@ -1043,7 +1043,7 @@
 }
 @media (min-width: 600px) and (max-height: 500px) {
   .wb-mind-dock button {
-    min-height: 44px;
+    min-height: var(--control-touch);
   }
 }
 @media (min-width: 600px) and (max-height: 500px) {
@@ -1063,7 +1063,7 @@
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 .wb-style-bar :is(.wb-mind-text, .wb-mind-center):disabled {
@@ -1096,20 +1096,20 @@
   transform: translateX(-50%);
   z-index: 3;
   padding: 6px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: nowrap;
   pointer-events: none;
 }
 .wb-mind-hint kbd,
 .wb-mind-keys kbd {
-  font: 11.5px var(--font-mono);
+  font: var(--text-xs) var(--font-mono);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border);
   background: var(--surface, var(--hover));
   color: var(--text);
@@ -1124,12 +1124,12 @@
   align-items: center;
   gap: 6px;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .whiteboard:has(> [data-minimap]) .wb-mind-help-toggle {
   bottom: auto;

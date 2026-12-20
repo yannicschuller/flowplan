@@ -76,7 +76,7 @@ Ein Eintrag kann eigene Seiten enthalten – etwa Gesprächsnotizen, eine Spezif
 
 ### Dateien auf eine Datenbank ziehen {since=0.13.2}
 
-Zieh Dateien auf die freie Fläche einer Datenbankansicht – oder wähle **Importieren → Dateien (je ein Eintrag)**, auch auf dem Smartphone {since=0.13.3}. Jede Datei wird ein Eintrag mit dem Dateinamen als Titel, der Datei in der Dateien-Eigenschaft und der Standardvorlage; gibt es mehrere Dateien-Eigenschaften oder keine, fragt Flowplan vorher. {since=0.13.4} Bilder, PDFs und Videos zeigt auch das Dokument des Eintrags. **Rückgängig** entfernt sie wieder. Ordner werden abgelehnt, Pakete (Pages-Dokumente) gezippt. Du brauchst das Recht, Einträge anzulegen.
+Zieh Dateien auf eine freie Datenbankfläche oder wähle **… → Importieren → Dateien (je ein Eintrag)**. Mobil öffnest du **Importieren** direkt. {since=0.13.3} Jede Datei erzeugt einen Eintrag mit Dateinamen und Standardvorlage. Bei mehreren oder fehlenden Dateien-Eigenschaften fragt Flowplan nach. {since=0.13.4} Bilder, PDFs und Videos erscheinen auch im Dokument. **Rückgängig** entfernt die Einträge. Ordner werden abgelehnt, Pakete gezippt. Du brauchst das Recht, Einträge anzulegen.
 
 ### Eintrag in eine Seite umwandeln
 

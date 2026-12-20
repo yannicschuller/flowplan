@@ -37,6 +37,7 @@ export function ChipPopover({
   panelClassName = "",
   open: controlledOpen,
   onOpenChange,
+  tooltip = false,
   iconOnly = false,
   id: panelId,
 }: {
@@ -52,6 +53,8 @@ export function ChipPopover({
   panelClassName?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // The chip's name as a tooltip of its own (app/globals.css .tip) instead of the browser's title.
+  tooltip?: boolean;
   // Only the icon on a plain icon button (a view's settings), no text or caret.
   iconOnly?: boolean;
   // The panel's id (for a caller that points at it), else made up.
@@ -148,12 +151,13 @@ export function ChipPopover({
       <button
         ref={setChip}
         type="button"
-        className={iconOnly ? `icon-button${active || open ? " active" : ""}` : `toolbar-chip${active ? " active" : ""}${open ? " open" : ""}`}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-controls={open || panelId ? id : undefined}
-        aria-label={iconOnly ? name || label : name && name !== label ? name : undefined}
-        title={iconOnly ? name || label : name}
+          className={iconOnly ? `icon-button${active || open ? " active" : ""}` : `toolbar-chip${active ? " active" : ""}${open ? " open" : ""}${tooltip ? " tip" : ""}`}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-controls={open || panelId ? id : undefined}
+          aria-label={iconOnly ? name || label : name && name !== label ? name : undefined}
+          title={tooltip ? undefined : iconOnly ? name || label : name}
+          data-tip={tooltip ? name || label : undefined}
         onClick={() => setOpen(!open)}
       >
         {icon}

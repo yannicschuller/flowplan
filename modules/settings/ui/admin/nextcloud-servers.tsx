@@ -41,10 +41,10 @@ export function NextcloudServers() {
         </>
       }
     >
-      <div className="admin-text-setting multiline">
-        <textarea id={id} rows={3} maxLength={6000} placeholder="https://cloud.example.org" value={draft} onChange={(e) => setEdit({ base: stored, text: e.target.value })} spellCheck={false} />
+      <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
+        <textarea id={id} readOnly={status.state === "saving"} rows={3} maxLength={6000} placeholder="https://cloud.example.org" value={draft} onChange={(e) => setEdit({ base: stored, text: e.target.value })} spellCheck={false} />
         {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions">
+          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
             {dirty && (
               <>
                 <button type="button" className="button" onClick={() => setEdit(null)} disabled={status.state === "saving"}>

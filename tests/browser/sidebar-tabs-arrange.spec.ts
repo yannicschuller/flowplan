@@ -246,7 +246,11 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   // Bibliothek, where it is on, in the same row.
   const library = nav.getByRole("button", { name: /^Bibliothek/ });
   if (await library.count()) expect(Math.abs((await library.boundingBox())!.y - tk.y)).toBeLessThan(1);
-  // The tab strip: slim, every tab named, the chosen one underlined.
+  const active = sidebar.locator(".sidebar-tab[aria-selected=true]");
+  await expect(active).toHaveCSS("box-shadow", "none");
+  await expect(active).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(sidebar.locator(".sidebar-tab-strip")).toHaveCSS("border-bottom-width", "0px");
+  expect((await active.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const strip = (await sidebar.locator(".sidebar-tab-strip").boundingBox())!;
   expect(strip.height).toBeLessThanOrEqual(46);
   await expect(sidebar.locator(".sidebar-tab-name").filter({ hasText: "Meetings" })).toBeVisible();

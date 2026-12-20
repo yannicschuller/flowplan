@@ -336,6 +336,7 @@ test("milestones as diamonds, titles that stay in sight with their properties, a
     // The checkbox property makes Abnahme a milestone; Nr. beside titles.
     const panel = await settings(timeline);
     await panel.getByLabel("Timeline: Meilensteine").selectOption({ label: "Ziel" });
+    await expect.poll(async () => (await view(f)).milestoneField).toBe("goal");
     await panel.getByRole("checkbox", { name: "Nr.", exact: true }).check();
     await expect.poll(async () => [(await view(f)).milestoneField, (await view(f)).labelFields]).toEqual(["goal", ["no"]]);
     await expect(timeline.locator(`[data-row-id="${f.rows.finish.id}"] .timeline-range`)).toHaveClass(/milestone/);

@@ -233,6 +233,7 @@ test("split view: the header sticks to the top of the right frame", async ({ pag
   const id = await database(40);
   const doc = await create("document", "Links");
   await page.goto(`/#page=${doc}`);
+  await expect(page.locator("textarea.page-title")).toHaveValue(/^Links /);
   await page.locator(`.page-nav[data-page-id="${id}"] .page-nav-title`).first().click({ modifiers: ["ControlOrMeta", "Shift"] });
   const pane = page.locator(".split-pane-scroll");
   await expect(pane.locator("tbody tr")).toHaveCount(40);

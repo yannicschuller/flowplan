@@ -51,7 +51,7 @@ async function fixture(page: Page) {
   const views = escaped(JSON.stringify((await read(source.id)).database.views));
   const html = `<p>Für Samstag.</p><div data-linked-database="${block}" data-linked-source="${source.id}" data-linked-version="1" data-linked-views="${views}">Linked</div><p>Los um sieben.</p>`;
   await command({ action: "document.sync", pageId: host.id, generation: (await read(host.id)).generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  const records = z.array(z.object({ id: z.string(), cells: z.object({ done: z.unknown(), note: z.unknown(), status: z.unknown() }) }));
+  const records = z.array(z.object({ id: z.string(), cells: z.object({ done: z.unknown(), note: z.string().optional(), status: z.unknown() }) }));
   const cells = async (row: string) => records.parse((await read(source.id)).rows).find((r) => r.id === row)!.cells;
   // The embed's saved views and their version, as the server keeps them.
   const linked = async () => (await page.request.get(`/api/pages/${host.id}/linked/${block}`)).json();
@@ -200,23 +200,19 @@ test("reading mode: filters of one's own, highlighted, kept and not seen by othe
   expect(errors).toEqual([]);
 });
 
-test("edit mode: Sortieren | Filtern | Gruppieren … apart by lines, the search beside the tabs", async ({ page }, info) => {
+test("edit mode: filter, sort, search and settings share the toolbar beside the tabs", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "Phones show the view's tools in a row of their own.");
   const f = await fixture(page);
   await page.goto(`/#page=${f.host.id}`);
   const block = page.locator(".linked-database");
   await expect(block.locator("tbody tr")).toHaveCount(2, { timeout: LOAD });
   const chips = block.locator(".database-toolbar .toolbar-chips");
-  // In order: Sortieren, a line, Filtern, a line, the view's tools.
-  const order = await chips.locator(":scope > *").evaluateAll((els) =>
-    els.map((el) => (el.classList.contains("toolbar-divider") ? "|" : (el.querySelector("button") || el).getAttribute("aria-label") || el.textContent?.trim() || "")),
-  );
-  expect(order[0]).toMatch(/^Sortieren/);
-  expect(order[1]).toBe("|");
-  expect(order[2]).toMatch(/^Filtern/);
-  expect(order[3]).toBe("|");
-  // The search at the end of the tabs' row, level with the tabs.
-  const search = block.locator(".database-tab-tools").getByRole("button", { name: "Suchen", exact: true });
+  await expect(chips.locator(".toolbar-divider")).toHaveCount(0);
+  const tools = chips.getByRole("button");
+  await expect(tools.nth(0)).toHaveAccessibleName(/^Filtern/);
+  await expect(tools.nth(1)).toHaveAccessibleName(/^Sortieren/);
+  await expect(chips.getByRole("button", { name: "Ansichtseinstellungen", exact: true })).toBeVisible();
+  const search = chips.getByRole("button", { name: "Suchen", exact: true });
   await expect(search).toBeVisible();
   const tabs = (await block.locator(".database-tabs").boundingBox())!,
     box = (await search.boundingBox())!;

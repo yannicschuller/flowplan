@@ -545,6 +545,12 @@ label.hit-check {
   .toolbar-chip.toolbar-chip-icon::after {
     inset: -8px -9px -10px -3px;
   }
+  .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child {
+    margin-inline-start: 6px;
+  }
+  .database-toolbar .toolbar-chips > .toolbar-chip-icon:first-child::after {
+    inset-inline-start: -9px;
+  }
   /* A row's title from the left edge of its cell, beside the checkbox. */
   .title-cell .row-title-link::after {
     left: -9px;
@@ -1431,7 +1437,6 @@ label.hit-check {
     flex-shrink: 0;
     margin: 0 0 4px;
     padding: 0 2px 0 6px;
-    border-bottom: 1px solid var(--border);
   }
   .sidebar[data-drawer-compact] .sidebar-tab-strip > .sidebar-tabs {
     flex: 1;
@@ -1439,35 +1444,22 @@ label.hit-check {
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 0;
-    gap: 0;
-  }
-  .sidebar[data-drawer-compact] .sidebar-tab-list {
-    gap: 0;
   }
   .sidebar[data-drawer-compact] .sidebar-tab-add {
     width: 44px;
     height: 44px;
-    border-radius: 0;
   }
   .sidebar[data-drawer-compact] .sidebar-tab {
-    flex: 1 1 0;
-    min-width: 0;
+    min-width: 44px;
     height: 44px;
-    padding: 0 4px;
+    padding: 0 8px;
     gap: 4px;
-    border-radius: 0;
-    background: none;
     font-size: var(--text-sm);
   }
   .sidebar[data-drawer-compact] .sidebar-tab svg {
     flex-shrink: 0;
     width: 15px;
     height: 15px;
-  }
-  .sidebar[data-drawer-compact] .sidebar-tab.active {
-    background: none;
-    box-shadow: inset 0 -2px 0 var(--blue);
   }
   /* Every tab with its name in the strip (not only the chosen one). */
   .sidebar[data-drawer-compact] .sidebar-tab > .sidebar-tab-name {

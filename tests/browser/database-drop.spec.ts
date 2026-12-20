@@ -1,4 +1,5 @@
 import { parsedJson } from "../../modules/shared/json-value";
+import { openExportMenu } from "./database-controls";
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
@@ -129,7 +130,7 @@ test("the Import button picks files, one record each, on desktop and phones", as
   await page.goto(`/#page=${db}`);
   await expect(page.locator(".database")).toBeVisible({ timeout: 20_000 });
   await hydrated(page);
-  await page.getByRole("button", { name: "Importieren", exact: true }).click();
+  await openExportMenu(page, "Importieren");
   await expect(page.getByRole("menuitem", { name: "CSV, Excel, Numbers oder Markdown" })).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("menuitem", { name: "Dateien (je ein Eintrag)" }).click();

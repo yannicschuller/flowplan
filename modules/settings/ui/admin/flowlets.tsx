@@ -8,7 +8,7 @@ import { useCallback, useId, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
 type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean };
@@ -17,6 +17,7 @@ export function FlowletAdminSettings() {
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
+  const [status, run] = useSaveState();
   const stored = (settings?.flowletNetworkOrigins ?? []).join("\n");
   const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);
   if (edit && edit.base !== stored) setEdit(null);
@@ -64,23 +65,26 @@ export function FlowletAdminSettings() {
           </>
         }
       >
-        <div className="admin-text-setting multiline">
-          <textarea id={id} rows={3} value={draft} placeholder="https://api.example.org" onChange={(e) => setEdit({ base: stored, text: e.target.value })} />
-          {draft !== stored && (
-            <span className="admin-text-actions">
-              <button type="button" className="button" onClick={() => setEdit(null)}>
-                {t("Verwerfen", "Discard")}
-              </button>
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => {
-                  setError("");
-                  save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }).catch((e: Error) => setError(e.message));
-                }}
-              >
-                {t("Speichern", "Save")}
-              </button>
+        <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
+          <textarea id={id} rows={3} value={draft} readOnly={status.state === "saving"} placeholder="https://api.example.org" onChange={(e) => setEdit({ base: stored, text: e.target.value })} />
+          {(draft !== stored || status.state !== "idle") && (
+            <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
+              {draft !== stored && (
+                <>
+                  <button type="button" className="button" onClick={() => setEdit(null)} disabled={status.state === "saving"}>
+                    {t("Verwerfen", "Discard")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button primary"
+                    disabled={status.state === "saving"}
+                    onClick={() => run(() => save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }))}
+                  >
+                    {t("Speichern", "Save")}
+                  </button>
+                </>
+              )}
+              <SaveState status={status} />
             </span>
           )}
           {error && (

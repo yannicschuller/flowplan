@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openAdvancedFilter } from "./database-controls";
+import { openAdvancedFilter, openViewSettings } from "./database-controls";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 test("tables and boards nest a third group level and filters match several values and ranges", async ({
@@ -84,11 +84,7 @@ test("tables and boards nest a third group level and filters match several value
     await command({ action: "row.create", pageId: p.id, cells });
 
   await page.goto(`/#page=${p.id}`);
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Ansicht konfigurieren",
-    exact: true,
-  });
+  const settings = await openViewSettings(page, "more");
   const level3 = settings.getByLabel("Gruppenebene 3", { exact: true });
   await expect(level3.locator("option")).toHaveText([
     "Keine weitere Ebene",

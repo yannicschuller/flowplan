@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { escapeViewSettings, openGroupSettings } from "./database-controls";
 
 async function setup(page: Page, title: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -206,11 +207,7 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
   await expect
     .poll(tableLabels)
     .toEqual(["Gruppe Doing", "Gruppe Open", "Gruppe Done"]);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Gruppierung",
-    exact: true,
-  });
+  const settings = await openGroupSettings(page);
   await expect(
     settings.getByLabel("Gruppen sortieren", { exact: true }),
   ).toContainText("Eigene Reihenfolge");
@@ -223,7 +220,7 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
   await expect
     .poll(async () => (await read()).database.views[1].groupSettings?.order)
     .toEqual([]);
-  await page.keyboard.press("Escape");
+  await escapeViewSettings(page, settings);
   await expect(settings).toHaveCount(0);
   await expect
     .poll(tableLabels)
