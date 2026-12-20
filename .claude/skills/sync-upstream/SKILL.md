@@ -1,6 +1,6 @@
 ---
 name: sync-upstream
-description: Bring new upstream commits (yannicschuller/flowplan) into this fork's modules/ layout – map new upstream files, read the port list, run the skill's sync-upstream.mjs, resolve conflicts and port changes into code the fork moved or rewrote, then lockfile, verify suite and boundaries baseline. Also says what a fork refactor must record so the next sync finds its code. Use when the user says "sync upstream", "merge upstream", "cập nhật upstream", "lấy commit upstream", asks what upstream changed, hands you a port list, or when `git fetch upstream` shows new commits.
+description: Bring new upstream commits (yannicschuller/flowplan) into this fork's modules/ layout – map new upstream files, read the port list, run the skill's sync-upstream.mjs, resolve conflicts and port changes into code the fork moved or rewrote, then reconcile UI with K-Note, verify Tailwind and interactions, check the lockfile, suite and boundaries baseline. Also says what a fork refactor must record so the next sync finds its code. Use when the user says "sync upstream", "merge upstream", "cập nhật upstream", "lấy commit upstream", asks what upstream changed, hands you a port list, or when `git fetch upstream` shows new commits.
 ---
 
 # /sync-upstream – upstream commits into the modules layout
@@ -15,9 +15,11 @@ Vocabulary: `GLOSSARY.md`. Background: `docs/architecture/modules.md` §6, `docs
 
 ## When to stop and ask the owner
 
-Ask, then wait, for: a `gone` item that changes behaviour (upstream fixed code the fork deleted); a conflict you can only resolve by changing upstream's or the fork's behaviour (more than "keep both" or "port verbatim"); a new module that would need a layer other than `feature`; a test failing outside the known list (step 6) that is not caused by the layout.
+Apply the standing UI decision below first. Ask, then wait, for: a `gone` item that changes behaviour (upstream fixed code the fork deleted); a remaining functional conflict that changes permissions, saved data or an available action and cannot preserve both behaviours; a new module that would need a layer other than `feature`; a test failing outside the known list (step 6) that is not caused by the layout.
 
 Already decided by the owner, do not ask again:
+
+- **K-Note owns the UI and interaction model** (2026-12-20). Keep redesigned surfaces and port compatible upstream behaviour into them. This includes clean merges and global CSS. A new upstream layout alone needs no approval. For example, keep the compact sidebar, separate Customize menu, independent tabs without an underline, the anchored Add view menu and the active tab menu on click or context click. Preserve desktop view settings and the phone dialog. Retain new keyboard, touch, accessibility and performance improvements. For a removed visual selector, trace the current control and port any useful behaviour there. Ask only if a real product choice remains after applying this rule.
 
 - **A new interface language** (Spanish `es` 2026-12-16, Hindi `hi` 2026-12-17): merge its catalogue `locales/<code>.json`, but do not add it to `LOCALES` (`modules/i18n/i18n.ts`; the fork offers ja, en, en-US); delete its release note; the docs pages that list the languages (`docs/content/docs/languages.md`, `first-steps.md`, DE and EN) keep the fork's list (recorded in `rewrites.json`).
 - **Helm chart publishing**: the fork publishes to `oci://ghcr.io/anhdd-kuro/charts`; keep it when upstream edits the chart workflow.
@@ -28,6 +30,7 @@ Announce and continue unless told otherwise: **upstream adds a new feature area*
 
 ```bash
 git status --short                 # nothing staged or modified; untracked files are left alone
+fork_before=$(git rev-parse HEAD)    # retain through the sync, including follow-up commits
 git fetch upstream                 # remote `upstream` = yannicschuller/flowplan
 git log --oneline HEAD..upstream/main | wc -l   # 0 → nothing to do, stop
 node .claude/skills/sync-upstream/port-list.mjs > "${TMPDIR:-/tmp}/port-list.md"   # last Upstream-Reviewed sha → upstream/main
@@ -60,7 +63,7 @@ Every category, what to do with it, and the `pageShielded` worked example: [refe
 
 | Category | Do |
 |---|---|
-| `auto` | Nothing; the merge carries it. |
+| `auto` | The merge carries it. Inspect UI changes under step 3a even when Git reports no conflict. |
 | `moved` | Apply the diff in the `→ fork` file by hand; the old file usually conflicts (HEAD deleted the code there). |
 | `new-in-split-file` | Decide: belongs with the moved code (the `hint` file) → port it there and add the name to `redirects.json`; unrelated → leave it, the merge carries it. |
 | `rewritten` | Port the behaviour into the fork's own version (`to`, `note`); never paste upstream's version over it. |
@@ -70,6 +73,12 @@ Every category, what to do with it, and the `pageShielded` worked example: [refe
 | `other` | Neither code nor CSS; merged as is. `package-lock.json` → step 5. |
 
 Write down, before merging, the list of items that need a hand: every `moved`, `rewritten`, `gone`, `converted-class`, and each `new-in-split-file` you assign to the hint file.
+
+## 3a. Identify affected screens before merging
+
+Use the same base and tip as the port list. Inspect changed components, stylesheets, tokens, assets, loading states, route imports and browser tests. Include consumers of changed shared selectors and tokens even when their TSX is unchanged. Compare the actual fork paths and inspect pending local UI work or relevant PRs for overlap. Integrate a PR only when authorized.
+
+For each affected surface note the existing K-Note control, the upstream behaviour to preserve, its destination and how to exercise it. Capture the pre-sync state before changing it, or reproduce it from `$fork_before` in isolation. Keep evidence outside tracked files. Use the repository's seeded fixtures, fixed clock, viewport, locale, theme and motion settings. Compare the corresponding upstream screen at the pinned tip. Its committed visual baselines are useful references when available. Label different locales, fixtures or platforms and avoid treating their pixel differences as regressions.
 
 ## 4. Merge
 
@@ -109,6 +118,12 @@ Upstream-Reviewed: <full 40-char tip sha>
 ```
 
 `Upstream-Reviewed` is how `port-list.mjs` finds the next range: full sha, its own paragraph.
+
+## 4a. Reconcile the UI before accepting the merge
+
+1. Separate data, permissions, accessibility and input behaviour from presentation. Map each new action onto the fork's current menu, panel, shortcut or touch equivalent. Keep existing defaults, focus, Escape/back, undo and per-view draft ownership. Check reading mode and read-only permissions separately. Preserve saved personal filters independently of shared filters.
+2. Reuse fork controls, tokens, icons and responsive conventions for new UI. Check `modules/ui/ui/tailwind.css`, the lint overrides, `css-partials.json` and `rewrites.json` for each affected element. Conversion is incremental. Restore emitted utilities on converted controls, including controls added to existing screens. Avoid a second CSS implementation. Keep genuinely shared, dynamic and feature-specific CSS scoped to its consumers. Check for dead selectors after renames, imported global resets, duplicate layout rules, desktop window insets and touch-only overrides.
+3. Review the complete stylesheet diff with `git diff --name-status "$fork_before" -- '*.css'` and `git diff "$fork_before" -- app/globals.css modules/ui/ui/tailwind.css src/routes/__root.tsx`. Include untracked additions. Report added, modified and deleted files separately. A file scanned by Tailwind may still use CSS. Inspect actual class names and computed styles. Keep the mappings and test ledger current in the same commit. Run `node scripts/partial-utilities.mjs --write` after partial conversions and `pnpm run cn` after changing the utility vocabulary. Tighten existing CSS limits with `node --import tsx scripts/css-scale.ts`. Never raise limits to hide regressions.
 
 ## 5. Lockfile
 
@@ -173,7 +188,15 @@ A browser spec that skips without a secret (`test.skip(!process.env.TEST_ADMIN_E
 
 An upstream test that fails only on the fork's defaults is adapted, not the code: Japanese is the default language (send `accept-language: en` where the test asserts English), the clock is 24-hour (`clockHours` returns 24), dates read `2026-12-15 (Tue) 08:00`, and `LOCALES` is ja, en, en-US. Record and accept it.
 
-New upstream screens: look at each one (desktop and phone) before calling the sync done. Classes the fork converted to Tailwind are the port list's `converted-class` items (step 3); check each was given its utilities.
+For every affected screen, compare cropped screenshots of K-Note before the sync, upstream and the integrated build. Include desktop and phone, light and dark, narrow layouts and relevant open menus, hover, selected and focus states. Check shared navigation, settings, editor and database controls when global styles change. Inspect the actual images for clipping, overlap, stray borders, contrast and missing controls. Exercise the actions in browser tests, including keyboard, touch, view changes during pending saves and persistence after reload where applicable. Adapt outdated locators to the intended K-Note interaction while keeping assertions on the outcome. Reproduce and fix regressions, rebuild and rerun affected cases. Update only reviewed intentional screenshots on the repository's baseline platform. Preserve the original evidence.
+
+```bash
+node --import tsx --test tests/{tailwind-converted,partial-utilities,cn,css-scale,css-tokens,port-list,upstream-tests}.test.ts
+# Run pnpm run test:browser --build with the affected spec paths after the production build exits.
+# After pnpm run build, also run pnpm test:contracts and pnpm run check:standalone.
+```
+
+If evidence is missing, identify the exact unverified surface and cause. A passing build or unchanged component alone cannot establish visual parity.
 
 Accept: `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <test file>…` stores the upstream and fork blobs the note was checked against; commit `upstream-tests.json` with the note.
 
@@ -210,6 +233,7 @@ Read upstream's change per module in fork paths: `git diff upstream-moved~1 upst
 
 ## 8. Report
 
+- UI by surface, with what stayed K-Note, what was adapted, new screens, CSS additions/modifications/deletions, cropped comparisons, interactions tested and gaps. Distinguish local integration from remote PR status.
 - Range: `<from 8>..<tip 8>`, commit count, merge commit sha.
 - Port list counts, and every hand item: name, upstream file → fork file, what you did.
 - Conflicts: file, cause, resolution.
