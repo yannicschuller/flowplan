@@ -1,9 +1,9 @@
 import { LOCALE_TAG } from "./locale-tag";
-import { formatDateValue, sqlTimestampToIso } from "./date-values";
+import { formatDateValue, sqlTimestampToIso, validDateValue } from "./date-values";
 import type { ClockHours } from "./clock-pref";
 import { propertyClock } from "./clock-date";
 import { cellText } from "./cell-text";
-import { LINK_FORMAT } from "./cell-links";
+import { FORMULA_DATE_FORMAT, isFormulaDate, LINK_FORMAT } from "./cell-links";
 import { currencies, numberFormats } from "./currencies";
 import type { Field } from "./types";
 
@@ -16,7 +16,11 @@ export { currencies, numberFormats } from "./currencies";
 // Formulas also offer "Link" (#1047): a text result that is an http(s)
 // address shows as a link (lib/cell-links.ts formulaHref). Not for number
 // properties.
-export const formulaFormats: Record<string, string> = { ...numberFormats, [LINK_FORMAT]: "Link" };
+// And "Datum" (#1385): a date or timestamp result shows like a date property
+// in the standard format, times in the reader's clock; any other result
+// stays as computed.
+export { FORMULA_DATE_FORMAT, isFormulaDate } from "./cell-links";
+export const formulaFormats: Record<string, string> = { ...numberFormats, [LINK_FORMAT]: "Link", [FORMULA_DATE_FORMAT]: "Datum" };
 export const dateFormats: Record<string, string> = {
   "": "Kurz (24. Sept. 2026)",
   long: "Lang (24. September 2026)",
@@ -75,11 +79,12 @@ export function formatNumber(value: number, format = "", decimals?: number, tag:
 // carry their own sign, so they show none. Stored values stay plain numbers.
 export const UNIT_MAX = 12;
 export const UNIT_SPACE = "\u202f";
-export const unitFormat = (format = "") => format !== "percent" && format !== LINK_FORMAT && !Object.hasOwn(currencies, format);
+export const unitFormat = (format = "") =>
+  format !== "percent" && format !== LINK_FORMAT && format !== FORMULA_DATE_FORMAT && !Object.hasOwn(currencies, format);
 // A formula's number result in the chosen number format or with a unit;
-// "Link" is no number format, so a number stays as computed.
+// "Link" and "Datum" are no number formats, so a number stays as computed.
 export const formulaNumberFormat = (field: Pick<Field, "format" | "unit">) =>
-  (!!field.format && field.format !== LINK_FORMAT) || !!fieldUnit(field);
+  (!!field.format && field.format !== LINK_FORMAT && field.format !== FORMULA_DATE_FORMAT) || !!fieldUnit(field);
 export function fieldUnit(field?: Pick<Field, "format" | "unit">) {
   const unit = field?.unit?.trim();
   return unit && unitFormat(field?.format) ? unit : "";
@@ -135,6 +140,19 @@ export function formatTimestamp(
 ) {
   return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours) : "";
 }
+// A formula's date or timestamp result with the format "Datum" (#1385),
+// like a date property in the standard format (times in the reader's clock,
+// `hours` where the caller knows it); null for any other formula or result
+// (it then shows as computed). Exports and the API keep the ISO value.
+export function formulaDateText(
+  field: Pick<Field, "type" | "format">,
+  value: unknown,
+  zone?: string,
+  hours?: ClockHours,
+): string | null {
+  if (!isFormulaDate(field) || !validDateValue(value)) return null;
+  return formatFieldDate(value, undefined, zone, hours);
+}
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
@@ -148,6 +166,8 @@ export function displayText(
     return formatFieldDate(value, field, zone, hours);
   if (isTimestampType(field.type) && typeof value === "string")
     return formatTimestamp(value, field, zone, hours);
+  const formulaDate = formulaDateText(field, value, zone, hours);
+  if (formulaDate !== null) return formulaDate;
   return cellText(value);
 }
 

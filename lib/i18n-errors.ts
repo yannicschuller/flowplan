@@ -1266,6 +1266,7 @@ const exact: Record<string, string> = {
   "Dieser Termin hat keine Uhrzeit.": "This event has no time.",
   "Ein eindeutiger Zeitpunkt mit Zeitzonenoffset ist erforderlich.": "An unambiguous point in time with a time zone offset is required.",
   "Für Größenänderungen ein Enddatumsfeld auswählen.": "Choose an end date field for resizing.",
+  "Eine Formel bestimmt das Datum dieser Einträge; es lässt sich hier nicht ändern.": "A formula sets the date of these records; it can't be changed here.",
   "Mindestens einen Wert für den Filter wählen.": "Choose at least one value for the filter.",
   "„Liegt zwischen“ benötigt einen Anfangs- und Endwert.": "“Is between” needs a start and an end value.",
   "Relativer Datumsfilter benötigt einen gültigen Zeitraum, eine Zeitzone und gegebenenfalls die Anzahl Tage.": "A relative date filter needs a valid period, a time zone and, if needed, the number of days.",

@@ -49,6 +49,12 @@ export function cellHref(type: string, value: unknown): string | null {
 // http(s) address shows as a link, like a URL property. Only http(s) – no
 // mailto:, no relative paths; anything else stays plain text.
 export const LINK_FORMAT = "link";
+// The "Datum" format of formula properties (#1385, lib/field-format.ts): a
+// date or timestamp result shows like a date property, and a calendar view
+// can place its records by it (lib/database-timeline.ts scheduleFields).
+export const FORMULA_DATE_FORMAT = "date";
+export const isFormulaDate = (field?: { type: string; format?: string }) =>
+  field?.type === "formula" && field.format === FORMULA_DATE_FORMAT;
 export function formulaLinkHref(value: unknown): string | null {
   if (typeof value !== "string" || !/^\s*https?:\/\//i.test(value)) return null;
   return webHref(value);
