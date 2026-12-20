@@ -17497,6 +17497,7 @@
   "The server does not answer – usually a firewall in between.": "伺服器無回應——通常是中間有防火牆。",
   "The server does not answer. Usually a firewall blocks the port – or the port is wrong (Storage Box: 23).": "伺服器無回應。通常是防火牆攔截了埠——或埠不對（Storage Box：23）。",
   "The server does not have enough memory for this AFFiNE workspace: the import needs about {0} MB, {1} MB are free. More memory for Flowplan (NODE_OPTIONS=--max-old-space-size=…) helps, or split the workspace in AFFiNE.": "伺服器記憶體不足，無法匯入此 AFFiNE 工作區：匯入大約需要 {0} MB，可用 {1} MB。可為 Flowplan 分配更多記憶體（NODE_OPTIONS=--max-old-space-size=…），或在 AFFiNE 中拆分工作區。",
+  "The server does not have enough memory for this work. Please choose less at once.": "伺服器記憶體不足，無法完成此操作。請一次選擇較少的內容。",
   "The server does not offer secure sending.": "",
   "The server does not report free space": "伺服器未報告可用空間",
   "The server is busy right now. Please try again in a moment.": "伺服器目前繁忙，請稍後再試。",

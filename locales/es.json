@@ -17497,6 +17497,7 @@
   "The server does not answer – usually a firewall in between.": "El servidor no responde: normalmente hay un cortafuegos de por medio.",
   "The server does not answer. Usually a firewall blocks the port – or the port is wrong (Storage Box: 23).": "El servidor no responde. Normalmente un cortafuegos bloquea el puerto, o el puerto es incorrecto (Storage Box: 23).",
   "The server does not have enough memory for this AFFiNE workspace: the import needs about {0} MB, {1} MB are free. More memory for Flowplan (NODE_OPTIONS=--max-old-space-size=…) helps, or split the workspace in AFFiNE.": "El servidor no tiene suficiente memoria para este espacio de trabajo de AFFiNE: la importación necesita unos {0} MB y hay {1} MB libres. Ayuda dar más memoria a Flowplan (NODE_OPTIONS=--max-old-space-size=…) o dividir el espacio de trabajo en AFFiNE.",
+  "The server does not have enough memory for this work. Please choose less at once.": "El servidor no tiene suficiente memoria para este trabajo. Elige menos a la vez.",
   "The server does not offer secure sending.": "",
   "The server does not report free space": "El servidor no informa del espacio libre",
   "The server is busy right now. Please try again in a moment.": "El servidor está ocupado en este momento. Inténtalo de nuevo en un momento.",

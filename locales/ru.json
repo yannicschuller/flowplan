@@ -17497,6 +17497,7 @@
   "The server does not answer – usually a firewall in between.": "Сервер не отвечает – обычно мешает брандмауэр.",
   "The server does not answer. Usually a firewall blocks the port – or the port is wrong (Storage Box: 23).": "Сервер не отвечает. Обычно порт блокирует брандмауэр – или порт неверный (Storage Box: 23).",
   "The server does not have enough memory for this AFFiNE workspace: the import needs about {0} MB, {1} MB are free. More memory for Flowplan (NODE_OPTIONS=--max-old-space-size=…) helps, or split the workspace in AFFiNE.": "Серверу не хватает памяти для этого рабочего пространства AFFiNE: для импорта нужно около {0} МБ, свободно {1} МБ. Поможет больше памяти для Flowplan (NODE_OPTIONS=--max-old-space-size=…) или разделение рабочего пространства в AFFiNE.",
+  "The server does not have enough memory for this work. Please choose less at once.": "Серверу не хватает памяти для этой работы. Выберите меньше за раз.",
   "The server does not offer secure sending.": "",
   "The server does not report free space": "Сервер не сообщает о свободном месте",
   "The server is busy right now. Please try again in a moment.": "Сервер сейчас перегружен. Попробуйте ещё раз чуть позже.",

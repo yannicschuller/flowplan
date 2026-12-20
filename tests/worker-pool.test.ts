@@ -258,6 +258,28 @@ test("the queue is bounded, a job over its time ends its thread, a write runs on
   assert.equal(await job({ write: true }, async () => "auf dem Anfrage-Thread"), "auf dem Anfrage-Thread");
 });
 
+// A job that uses up its thread's memory (Node ends the thread,
+// ERR_WORKER_OUT_OF_MEMORY) is refused with 413 – not an error of the
+// server, and not run again on the request thread, whose memory it would
+// use up too; the pool carries on with a new thread. Node applies the limit
+// only without --max-old-space-size.
+test("a job out of memory is refused with 413 and the pool carries on", { skip: [...process.execArgv, process.env.NODE_OPTIONS ?? ""].some((arg) => /max-old-space-size/.test(arg)) && "--max-old-space-size is set" }, async (t) => {
+  await pool.resetWorkerPool(fake, { maxOldGenerationSizeMb: 16 });
+  process.env.FLOWPLAN_WORKERS = "1";
+  t.after(async () => {
+    process.env.FLOWPLAN_WORKERS = "2";
+    await pool.resetWorkerPool();
+  });
+  let ranHere = false;
+  const here = async () => {
+    ranHere = true;
+    return "here";
+  };
+  await assert.rejects(job({ hog: true }, here), (e: unknown) => pool.outOfMemory(e) && (e as InstanceType<typeof HttpError>).status === 413);
+  assert.equal(ranHere, false);
+  assert.equal(((await job({ echo: "weiter" })) as { echo: string }).echo, "weiter");
+});
+
 test("on shutdown waiting jobs are refused with 503, the running one may finish", async (t) => {
   await pool.resetWorkerPool(fake);
   process.env.FLOWPLAN_WORKERS = "1";

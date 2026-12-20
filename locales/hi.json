@@ -17497,6 +17497,7 @@
   "The server does not answer – usually a firewall in between.": "सर्वर उत्तर नहीं देता – आमतौर पर बीच में कोई फ़ायरवॉल होता है।",
   "The server does not answer. Usually a firewall blocks the port – or the port is wrong (Storage Box: 23).": "सर्वर उत्तर नहीं देता। आमतौर पर कोई फ़ायरवॉल पोर्ट को ब्लॉक करता है – या पोर्ट ग़लत है (Storage Box: 23)।",
   "The server does not have enough memory for this AFFiNE workspace: the import needs about {0} MB, {1} MB are free. More memory for Flowplan (NODE_OPTIONS=--max-old-space-size=…) helps, or split the workspace in AFFiNE.": "सर्वर के पास इस AFFiNE वर्कस्पेस के लिए पर्याप्त मेमोरी नहीं है: इंपोर्ट को लगभग {0} MB चाहिए, {1} MB खाली है। Flowplan के लिए ज़्यादा मेमोरी (NODE_OPTIONS=--max-old-space-size=…) मदद करती है, या AFFiNE में वर्कस्पेस को बाँटें।",
+  "The server does not have enough memory for this work. Please choose less at once.": "इस काम के लिए सर्वर में पर्याप्त मेमोरी नहीं है। कृपया एक बार में कम चुनें।",
   "The server does not offer secure sending.": "",
   "The server does not report free space": "सर्वर खाली जगह की जानकारी नहीं देता",
   "The server is busy right now. Please try again in a moment.": "सर्वर अभी व्यस्त है। कृपया थोड़ी देर में दोबारा कोशिश करें।",
