@@ -8,7 +8,9 @@
 //   2 Wann    day, start – end, time zone and repeat; for a poll the
 //             proposed times (three working days pre-filled) and the length
 //   3 Wer     members and addresses by e-mail (where the instance sends
-//             mail), "Zeit finden" (free/busy), the guest link
+//             mail), "Zeit finden" (free/busy: the scheduling grid,
+//             components/scheduling/scheduling-grid.tsx, and suggestions),
+//             the guest link
 //   4 Extras  where the agenda and minutes page goes, the agenda, the
 //             reminder, and what the call offers (recording)
 //   5 Übersicht  everything at a glance
@@ -62,6 +64,7 @@ import {
 } from "@/lib/meeting-wizard";
 import { browserZone, formatWhen, localOf, nextHalfHour, timeZones, zonedMs } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
+import { SchedulingGrid } from "./scheduling-grid";
 import "@/app/scheduling.css";
 import "@/app/scheduling-wizards.css";
 
@@ -445,6 +448,11 @@ function WhoStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogContext
     "Einladungen per E-Mail an Adressen ohne Konto gehen erst, wenn die Instanz E-Mails verschicken kann (SMTP).",
     "Invitations by e-mail to addresses without an account need the instance to send e-mail (SMTP).",
   );
+  const gridPeople = useMemo(() => [ctx.me.id, ...draft.members], [ctx.me.id, draft.members]);
+  const nameOf = useMemo(() => {
+    const names = new Map([[ctx.me.id, ctx.me.name], ...ctx.members.map((m) => [m.id, m.name] as const)]);
+    return (id: string) => names.get(id) ?? "";
+  }, [ctx.me, ctx.members]);
   async function findTime() {
     try {
       const from = Math.max(Date.now(), zonedMs(`${draft.start.slice(0, 10)}T00:00`, draft.zone));
@@ -482,6 +490,17 @@ function WhoStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogContext
             <button type="button" className="button compact" onClick={() => void findTime()}>
               <MagnifyingGlass size={14} aria-hidden="true" /> {t("Zeit finden", "Find a time")}
             </button>
+            {free && (
+              <SchedulingGrid
+                workspaceId={ctx.workspaceId}
+                people={gridPeople}
+                names={nameOf}
+                start={draft.start}
+                duration={draft.duration}
+                zone={draft.zone}
+                onChange={(start, duration) => change({ start, duration })}
+              />
+            )}
             {free && free.people.some((p) => !p.shared) && (
               <p className="mp-note">
                 {t("Ohne freigegebene Zeiten:", "Without shared times:")} {free.people.filter((p) => !p.shared).map((p) => p.name).join(", ")}

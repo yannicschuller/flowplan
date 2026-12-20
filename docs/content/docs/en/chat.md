@@ -54,19 +54,19 @@ The field understands Markdown like the editor: `**bold**`, `_italic_`, `` `code
 - **@** opens the list of the conversation's people; **@channel** reaches everyone who reads the channel.
 - **#** links a page or a record. Whoever may not read the page sees "No access" instead of its title – a link never gives away the title of a page someone can't open.
 - The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.
-- **Upload** in the same window uploads files from your device straight into the conversation. They belong to the conversation: until you send the message only you see them, afterwards everyone who may read the conversation – nobody else. Delete the message and the file is deleted too. Uploaded files count towards the workspace's storage and show in the [media library](/media-library) with the name of their conversation; a click leads to the message.
+- **Upload** in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation, nobody else. Delete the message and the file is deleted too. Uploaded files count towards the workspace's storage and show in the [media library](/media-library) with the name of their conversation; a click leads to the message.
 - The camera **Record a clip** records a short video – your camera, your screen or both – and attaches it, see [Video clips](#video-clips). {since=0.14.0}
-- The clock next to **Send** sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back until then. They go out in your name, and only if you may still write there then.
+- The clock next to **Send** sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, and only if you may still write there then.
 
 A conversation's draft stays in the tab while you look elsewhere.
 
 ## Reading and unread {since=0.14.0}
 
-Older messages load as you scroll up. On opening, a **New** line sits above the first unread message; what you saw down to the end counts as read. New messages, edits and reactions appear at once, without reloading.
+Older messages load as you scroll up. A **New** line sits above the first unread message; what you saw down to the end counts as read. New messages, edits and reactions appear at once.
 
 The sidebar shows what waits for you per conversation: a number for mentions (in direct messages and channels set to **All messages** for every new message), a dot for new messages without a mention. With the **Chat** section folded, the total shows at its title, with tabs on the **Chat** tab {since=0.14.3}.
 
-While someone is writing, "Olga is typing …" shows under the conversation (and in the thread) – only names, never text; if you'd rather not show it, switch off **Show when I'm typing** in a conversation's gear. {since=0.14.0}
+While someone is writing, "Olga is typing …" shows under the conversation (and in the thread) – only names, never text; to hide it, switch off **Show when I'm typing** in a conversation's gear. {since=0.14.0}
 
 ## Working with messages {since=0.14.0}
 
@@ -114,7 +114,9 @@ A dot next to a name shows who is around – in the sidebar's direct messages, i
 | empty ring | **Offline**. |
 | red edge | **Do not disturb**. |
 
-Only members of the same workspace see this, and only the state – no times, no pages, no calls. Presence is not stored.
+Only members of the same workspace see this, and only the state – no pages, no calls. Presence is not stored.
+
+**From calendars** {since=0.15.1}: someone busy shows as **In a meeting until 15:00**, someone out of office as **Away until …** (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off **Show when I'm busy in finding a time** hides it.
 
 **Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:
 
@@ -160,7 +162,7 @@ In [end-to-end encrypted spaces](/encrypted-spaces) your browser encrypts messag
 
 ## Incoming webhooks (Slack-compatible) {since=0.15.0}
 
-Monitoring, CI and backup tools post to a channel through an **incoming webhook** – every tool that can notify Slack. Channel admins create one under the gear → **Webhooks** with a name and copy its address, shown only once. **Regenerate** gives a new address (the old one stops), **Revoke** ends it; the list shows the last use. Its messages carry the webhook's name and a **Webhook** badge; mentions and @channel stay plain text and notify nobody. Not in encrypted spaces. Format, limits and examples: [Incoming chat webhooks](/api-and-webhooks#incoming-chat-webhooks).
+Monitoring, CI and backup tools post to a channel through an **incoming webhook** (anything that notifies Slack). Channel admins create one under the gear → **Webhooks** with a name and copy its address, shown only once. **Regenerate** gives a new address (the old one stops), **Revoke** ends it; the list shows the last use. Its messages carry the webhook's name and a **Webhook** badge; mentions and @channel stay plain text and notify nobody. Not in encrypted spaces. Format, limits and examples: [Incoming chat webhooks](/api-and-webhooks#incoming-chat-webhooks).
 
 ## Retention {since=0.14.0}
 

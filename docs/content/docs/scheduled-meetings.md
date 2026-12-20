@@ -48,7 +48,7 @@ Ein geöffnetes Meeting zeigt oben eine Karte mit Titel, Zeit, Zeitzone und Stan
 - **Länger als geplant:** Läuft der Anruf über das geplante Ende hinaus, bleibt das Meeting unter **Meetings** und im Tab **Kalender** mit **Läuft** und **Beitreten** stehen, bis der Anruf endet. {since=0.15.0}
 - **Auf einem anderen Gerät:** Bist du schon auf einem Gerät im Anruf, zeigen deine anderen Geräte oben **Du bist in einem Anruf auf einem anderen Gerät** mit **Hier beitreten** – dann wählst du wie gewohnt, ob das Gerät dazukommt oder übernimmt ([Auf mehreren Geräten](/calls#auf-mehreren-geraeten)). {since=0.15.0}
 
-Läuft ein Meeting, dem du zugesagt hast (oder das du organisierst), zeigt Flowplan dich als **im Meeting** ([Anwesenheit](/chat#anwesenheit-und-status)) – nur das, nie welches Meeting.
+Läuft ein Meeting, dem du zugesagt hast (oder das du organisierst), zeigt Flowplan dich als **im Meeting** ([Anwesenheit](/chat#anwesenheit-und-status)) – nur das, nie welches Meeting. Teilst du deine belegten Zeiten, steht dabei, bis wann, und belegte Zeiten deiner verbundenen Kalender zählen mit. {since=0.15.1}
 
 ## Agenda und Protokoll {since=0.14.0}
 
@@ -66,7 +66,18 @@ Mit einem Bereich entsteht beim Planen eine Seite aus einer Vorlage: ein Link zu
 - Einträge der Kalender, die jemand verbunden hat (Google, Microsoft 365, CalDAV – über den [Kalender-Abgleich](/views#kalender)),
 - Einträge mit Uhrzeit in Kalenderansichten des Arbeitsbereichs, deren Personen-Eigenschaft die Person nennt.
 
-Sichtbar sind nur **belegte Zeiten** – nie Titel, Inhalte, Kalender oder Datenbanken. Ganztägige Einträge zählen nicht als belegt. Wer das nicht möchte, schaltet unter **Einstellungen → Benachrichtigungen → Kanäle → Meetings** {since=0.14.1} den Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** aus; dann sieht niemand etwas, nicht einmal, ob die Person frei ist.
+Sichtbar sind nur **belegte Zeiten** – nie Titel, Inhalte, Kalender oder Datenbanken. Ganztägige Einträge zählen nicht als belegt. Termine, die in einem verbundenen Kalender als **frei** markiert sind, zählen nicht; Termine als **abwesend** zählen, auch ganztägige. {since=0.15.1} Wer das nicht möchte, schaltet unter **Einstellungen → Benachrichtigungen → Kanäle → Meetings** {since=0.14.1} den Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** aus; dann sieht niemand etwas, nicht einmal, ob die Person frei ist.
+
+### Das Terminplanungs-Raster {since=0.15.1}
+
+Mit **Zeit finden** zeigt der Dialog ein Raster für den Tag des Meetings, wie in Outlook: eine Zeile pro Person und **Alle** für alle zusammen, die Stunden von 7 bis 20 Uhr (der Rest per Scrollen), belegte Zeiten als graue Blöcke ohne Titel. Wer seine Zeiten nicht teilt, erscheint gestreift mit **Keine Angabe**.
+
+- **Das Meeting** ist ein Rahmen über allen Zeilen. Ziehen verschiebt es, Ziehen an den Kanten ändert die Dauer, in 15-Minuten-Schritten. Mit der Tastatur verschieben die Pfeiltasten, **Umschalt** + Pfeiltasten ändern die Dauer.
+- **Überschneidungen** färben den Rahmen rot, darunter steht, wer belegt ist.
+- **←** und **→** oder das Datum wechseln den Tag; **Nächste freie Zeit** springt zur nächsten Zeit, zu der alle frei sind (werktags 8 bis 18 Uhr).
+- Rahmen und die Felder für Tag, Beginn und Ende sind dieselbe Zeit: Eine Änderung an einem zeigt sich am anderen.
+
+Auf dem Telefon scrollen die Zeilen seitwärts und sind groß genug zum Tippen; Tippen auf eine freie Stelle setzt das Meeting dorthin.
 
 ### Termin abstimmen lassen
 

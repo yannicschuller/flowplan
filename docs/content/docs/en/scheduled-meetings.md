@@ -48,7 +48,7 @@ An opened meeting shows a card at the top with the title, the time, the time zon
 - **Longer than planned:** when the call runs past the planned end, the meeting stays under **Meetings** and in the **Calendar** tab with **Live** and **Join** until the call ends. {since=0.15.0}
 - **On another device:** when you are already in the call on one device, your other devices show **You are in a call on another device** at the top with **Join here** – then you choose as usual whether the device joins as well or takes over ([On more than one device](/calls#on-more-than-one-device)). {since=0.15.0}
 
-While a meeting you accepted (or organise) runs, Flowplan shows you as **in a meeting** ([presence](/chat#presence-and-status)) – only that, never which meeting.
+While a meeting you accepted (or organise) runs, Flowplan shows you as **in a meeting** ([presence](/chat#presence-and-status)) – only that, never which meeting. With your busy times shared, it says until when, and busy times of your connected calendars count too. {since=0.15.1}
 
 ## Agenda and minutes {since=0.14.0}
 
@@ -66,7 +66,18 @@ With a space, planning makes a page from a template: a link to the meeting, the 
 - events of calendars someone connected (Google, Microsoft 365, CalDAV – through [calendar sync](/views#calendar)),
 - timed records in calendar views of the workspace whose person property names them.
 
-Only **busy times** are visible – never titles, contents, calendars or databases. All-day records do not count as busy. Whoever does not want this switches off **Show when I'm busy in finding a time** under **Settings → Notifications → Channels → Meetings** {since=0.14.1}; then nobody sees anything, not even whether the person is free.
+Only **busy times** are visible – never titles, contents, calendars or databases. All-day records do not count as busy. Events marked **free** in a connected calendar do not count; **out-of-office** events do, all-day ones too. {since=0.15.1} Whoever does not want this switches off **Show when I'm busy in finding a time** under **Settings → Notifications → Channels → Meetings** {since=0.14.1}; then nobody sees anything, not even whether the person is free.
+
+### The scheduling grid {since=0.15.1}
+
+With **Find a time** the dialog shows a grid for the meeting's day, as in Outlook: one row per person and **All** for everyone together, the hours from 7:00 to 20:00 (scroll for the rest), busy times as grey blocks without titles. Whoever does not share their times shows striped with **No information**.
+
+- **The meeting** is a frame over all rows. Drag it to move it, drag its edges to change the length, in 15-minute steps. With the keyboard, the arrow keys move it and **Shift** + arrows change the length.
+- **Overlaps** turn the frame red and list who is busy below it.
+- **←** and **→** or the date change the day; **Next free time** jumps to the next time everyone is free (weekdays 8:00 to 18:00).
+- The frame and the fields for day, start and end are the same time: a change in one shows in the other.
+
+On a phone the rows scroll sideways and are big enough to tap; tapping a free spot moves the meeting there.
 
 ### Letting people vote
 

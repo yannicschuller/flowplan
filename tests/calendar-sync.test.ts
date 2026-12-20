@@ -302,6 +302,37 @@ test("Google: a document with angle brackets or tag-like text survives its own e
   await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
 });
 
+test("Google: free and out-of-office events keep how they count, for finding a time and the status", async () => {
+  const { busyOfPeople } = await import("../lib/scheduling/freebusy");
+  const pageId = await calendarDatabase("Termine Abwesenheit");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  handlers = [tokenEndpoint(() => ""), google.handler];
+  const day = soon(3);
+  google.touch({ id: "busy1", status: "confirmed", summary: "Review", start: { dateTime: `${day}T08:00:00Z` }, end: { dateTime: `${day}T09:00:00Z` } });
+  google.touch({ id: "free1", status: "confirmed", summary: "Lunch?", transparency: "transparent", start: { dateTime: `${day}T11:00:00Z` }, end: { dateTime: `${day}T12:00:00Z` } });
+  google.touch({ id: "oof1", status: "confirmed", summary: "Urlaub", eventType: "outOfOffice", start: { date: soon(5) }, end: { date: soon(7) } });
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  await sync.syncCalendarMapping(mapping);
+  const shows = Object.fromEntries(
+    (await all<{ event_id: string; free_busy: string | null }>("SELECT event_id,free_busy FROM calendar_sync_items WHERE mapping_id=?", mapping)).map((r) => [r.event_id, r.free_busy]),
+  );
+  assert.deepEqual(shows, { busy1: null, free1: "free", oof1: "oof" });
+  const from = Date.parse(`${day}T00:00:00Z`);
+  const found = (await busyOfPeople([owner.id], wid, from, from + 6 * 86_400_000)).get(owner.id)!;
+  // The free event is not busy; the absence covers its whole days in the view's zone (Berlin).
+  const { Temporal } = await import("@js-temporal/polyfill");
+  const berlin = (date: string) => Temporal.PlainDate.from(date).toZonedDateTime({ timeZone: "Europe/Berlin" }).epochMilliseconds;
+  assert.deepEqual(found.busy, [[Date.parse(`${day}T08:00:00Z`), Date.parse(`${day}T09:00:00Z`)], [berlin(soon(5)), berlin(soon(7))]]);
+  assert.deepEqual(found.out, [[berlin(soon(5)), berlin(soon(7))]]);
+  // Marked busy again in the calendar: counts as busy.
+  google.touch({ ...google.events.get("free1")!, transparency: "opaque" });
+  await sync.syncCalendarMapping(mapping);
+  assert.equal((await one<{ free_busy: string | null }>("SELECT free_busy FROM calendar_sync_items WHERE event_id='free1'"))!.free_busy, null);
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
 test("a description changed in the calendar never replaces the record's document (#979)", async () => {
   const { replaceRowDocument } = await import("../lib/row-documents");
   const pageId = await calendarDatabase("Termine Einweg");

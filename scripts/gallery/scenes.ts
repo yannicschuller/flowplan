@@ -994,6 +994,52 @@ const pages: Scene[] = [
       await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
     },
   },
+  // The status from calendars in a channel's member list: a record of a
+  // Flowplan calendar naming the account runs now – "In a meeting until …"
+  // (lib/scheduling/calendar-status.ts, at most a minute late).
+  {
+    id: "chat-members-status",
+    group: "Dialogs",
+    title: "Chat – channel members with the status from calendars",
+    covers: ["components/chat/channel-settings.tsx", "components/chat/presence.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
+      const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });
+      const { database } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Title", type: "text" },
+          { id: "start", name: "Start", type: "date" },
+          { id: "end", name: "End", type: "date" },
+          { id: "people", name: "People", type: "person" },
+        ],
+        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "start", endDateField: "end", calendar: { mode: "week", timeZone: "UTC" }, filters: [], sorts: [] }],
+      });
+      const minute = (ms: number) => `${new Date(ms).toISOString().slice(0, 16)}Z`;
+      const hour = 3_600_000;
+      const start = Math.floor(Date.now() / hour) * hour;
+      await ctx.command({ action: "row.create", pageId, cells: { title: "Workshop", start: minute(start), end: minute(start + 3 * hour), people: [me] } });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      await ctx.open(`#chat/${channel.id}`);
+      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
+      // The status is read with the presence, once a minute.
+      for (let attempt = 0; attempt < 4 && !(await dialog.locator(".cs-person-status").count()); attempt++) {
+        await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
+        await page.waitForTimeout(25_000);
+        await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
+        await page.waitForTimeout(1500);
+      }
+    },
+  },
   // Incoming webhooks (#1234, lib/chat-webhooks.ts): the channel settings'
   // "Webhooks" section with one webhook in the list.
   {
@@ -1248,6 +1294,26 @@ const pages: Scene[] = [
       await page.locator(".meetings-screen").getByText("Design review").first().click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await page.getByRole("dialog").waitFor();
+    },
+  },
+  // The scheduling grid in "Edit meeting" (components/scheduling/
+  // scheduling-grid.tsx): one row per person over the day, busy times as
+  // grey blocks, the meeting as a frame.
+  {
+    id: "meetings-edit-grid",
+    group: "Dialogs",
+    title: "Meetings – edit a meeting, the scheduling grid",
+    covers: ["components/scheduling/scheduling-grid.tsx", "components/scheduling/meeting-dialog.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Find a time" }).click();
+      await dialog.getByRole("grid").waitFor();
+      await dialog.getByRole("slider", { name: "Meeting time" }).scrollIntoViewIfNeeded();
     },
   },
   // Similar notifications collapsed into one row, opened.

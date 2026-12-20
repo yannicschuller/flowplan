@@ -46,7 +46,7 @@ import { escaped } from "./document-server";
 import { replaceRowDocument } from "./row-documents";
 import { openSecret, sealSecret } from "./secret-box";
 import { privateAddress, safeSend } from "./safe-fetch";
-import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, canonicalUrl, excludeIcsOccurrence, icsOccurrences, newIcsEvent, patchIcsEvent, ridStart, type DavRequest, type IcsOrganizer } from "./caldav-client";
+import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, canonicalUrl, excludeIcsOccurrence, icsOccurrences, newIcsEvent, patchIcsEvent, ridStart, type DavRequest, type EventShow, type IcsOrganizer } from "./caldav-client";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { ct } from "./content-locale";
@@ -429,7 +429,11 @@ export type Attendee = { email: string; name: string; own?: boolean };
 // own text can look like HTML ("<b>"), so its echo is matched against both.
 // `etag`: the version of a CalDAV event, for If-Match on the next change.
 // `place`, `organizedBy`: LOCATION and the ORGANIZER's address as read (CalDAV).
-export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string };
+// `show`: how the event counts in free/busy – busy, free (transparent) or
+// out of office – kept with the synced item (calendar_sync_items.free_busy) for
+// finding a time and the chat's status (lib/scheduling/freebusy.ts). Not
+// part of the content: it never goes back to the calendar.
+export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string; show?: EventShow };
 type CalendarInfo = { id: string; name: string; primary: boolean; color?: string };
 
 const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
@@ -512,7 +516,12 @@ type GoogleEvent = {
   start?: GoogleTime;
   end?: GoogleTime;
   attendees?: { email?: string; displayName?: string; resource?: boolean }[];
+  transparency?: string;
+  eventType?: string;
 };
+// Google: an out-of-office event, or one marked "free" (transparent).
+export const googleShow = (item: Pick<GoogleEvent, "transparency" | "eventType">): EventShow =>
+  item.eventType === "outOfOffice" ? "oof" : item.transparency === "transparent" ? "free" : "busy";
 // Google descriptions are HTML when edited in its web UI; our pushes are plain
 // text that may contain "<u8>" or "<anna@example.org>". Only the tags Google
 // writes mark a description as HTML.
@@ -543,6 +552,7 @@ export function fromGoogle(item: GoogleEvent): RemoteEvent {
     end,
     description: stripFooter(html ? htmlToText(description) : description),
     ...(html ? { plain: stripFooter(description) } : {}),
+    show: googleShow(item),
     attendees: (item.attendees || [])
       .filter((a) => a.email && !a.resource)
       .map((a) => ({ email: String(a.email).toLowerCase(), name: a.displayName || "" }))
@@ -630,7 +640,11 @@ type GraphEvent = {
   end?: GraphTime;
   lastModifiedDateTime?: string;
   attendees?: { emailAddress?: { address?: string; name?: string }; type?: string }[];
+  showAs?: string;
 };
+// Microsoft: showAs "oof" is out of office; "free" and "workingElsewhere"
+// leave the time free; "busy", "tentative" and anything else are busy.
+export const graphShow = (showAs: string | undefined): EventShow => (showAs === "oof" ? "oof" : showAs === "free" || showAs === "workingElsewhere" ? "free" : "busy");
 function graphInstant(time: GraphTime) {
   const local = time.dateTime.slice(0, 19);
   const zone = time.timeZone || "UTC";
@@ -661,6 +675,7 @@ export function fromGraph(item: GraphEvent): RemoteEvent {
     start,
     end,
     description: stripFooter(item.body?.contentType === "html" ? htmlToText(body) : body),
+    show: graphShow(item.showAs),
     attendees: (item.attendees || [])
       .filter((a) => a.emailAddress?.address && a.type !== "resource")
       .map((a) => ({ email: String(a.emailAddress!.address).toLowerCase(), name: a.emailAddress!.name || "" }))
@@ -941,6 +956,7 @@ function davEvents(url: string, ics: string, etag: string, zone: string): Remote
       attendees: o.attendees,
       place: o.location,
       organizedBy: o.organizer,
+      show: o.show,
       etag,
     };
   });
@@ -1452,7 +1468,7 @@ type MappingRow = {
 // it, when the conflict rule kept the record's side – a later write or
 // removal of the event is not refused for that version (#977).
 // `attendees`: as stored (the event's attendees, Flowplan's own flagged, #1035).
-type Item = { row_id: string; event_id: string; hash: string; etag: string | null; seen?: string; attendees?: string | null };
+type Item = { row_id: string; event_id: string; hash: string; etag: string | null; seen?: string; attendees?: string | null; free_busy?: string | null };
 type Context = {
   mapping: MappingRow;
   conn: ConnectionRow;
@@ -1670,6 +1686,16 @@ async function conflict(ctx: Context, rowId: string, detail: Record<string, unkn
   await audit(ctx.user.id, "calendar.sync.conflict", rowId, JSON.stringify({ mapping: ctx.mapping.id, event: detail.event, ...detail }));
 }
 
+// How the event counts in free/busy, kept with its item when it changed
+// (NULL: busy, as for every item synced before).
+async function keepShow(mappingId: string, event: RemoteEvent, items: Map<string, Item>) {
+  const item = !event.deleted && event.show !== undefined ? items.get(event.id) : undefined;
+  if (!item) return;
+  const show = event.show === "busy" ? null : event.show!;
+  if ((item.free_busy ?? null) === show) return;
+  await run("UPDATE calendar_sync_items SET free_busy=? WHERE mapping_id=? AND row_id=?", show, mappingId, item.row_id);
+  item.free_busy = show;
+}
 // A calendar change applied to the database.
 async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, Item>, result: SyncResult) {
   const item = items.get(event.id);
@@ -1942,7 +1968,7 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     const ctx = await contextOf(mapping);
     const stored = readToken(mapping.sync_token);
     const items = new Map(
-      (await all<Item>("SELECT row_id,event_id,hash,etag,attendees FROM calendar_sync_items WHERE mapping_id=?", mapping.id)).map((i) => [i.event_id, i]),
+      (await all<Item>("SELECT row_id,event_id,hash,etag,attendees,free_busy FROM calendar_sync_items WHERE mapping_id=?", mapping.id)).map((i) => [i.event_id, i]),
     );
     const known = new Map([...items.values()].map((i) => [i.event_id, i.etag]));
     let changes: { events: RemoteEvent[]; token: string };
@@ -1959,6 +1985,7 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     for (const event of changes.events) {
       try {
         await applyRemote(ctx, event, items, result);
+        await keepShow(mapping.id, event, items);
       } catch (error) {
         result.skipped++;
         if (!(error instanceof HttpError)) console.error("Calendar sync: event", error);
