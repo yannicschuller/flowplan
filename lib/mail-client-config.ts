@@ -8,6 +8,7 @@
 import { HttpError } from "./auth";
 import { instanceSettings, type InstanceSettings } from "./instance-settings";
 import { rulesOf, type HostRule } from "./mail-relay-filter";
+import { ISPDB_ORIGIN } from "./mail/autoconfig";
 import type { Identity } from "./types";
 
 export const MAIL_RELAY_PATH = "/api/mail/relay";
@@ -16,7 +17,7 @@ export const mailClientForcedOff = (env: Record<string, string | undefined> = pr
 
 export type MailClientPolicy = {
   ai: boolean;
-  oauth: { google: string | null; microsoft: string | null };
+  oauth: { microsoft: string | null };
   connections: number;
   // Bytes a person may relay per day (both directions), 0: unlimited.
   dailyBytes: number;
@@ -27,7 +28,7 @@ export function mailClientPolicyOf(settings: InstanceSettings, env: Record<strin
   if (!settings.mailClient || mailClientForcedOff(env)) return null;
   return {
     ai: settings.mailClientAi,
-    oauth: { google: settings.mailClientGoogleId || null, microsoft: settings.mailClientMicrosoftId || null },
+    oauth: { microsoft: settings.mailClientMicrosoftId || null },
     connections: settings.mailRelayConnections,
     dailyBytes: settings.mailRelayDailyMb * 1024 * 1024,
     deny: rulesOf(settings.mailRelayDenyHosts),
@@ -53,7 +54,8 @@ export type MailClientBoot = {
   // "KI für Mail" allowed by the administrators.
   ai: boolean;
   // Public OAuth client ids for sign-in with PKCE in the browser; null: not offered.
-  oauth: { google: string | null; microsoft: string | null };
+  // (Microsoft only: Gmail signs in with an app password.)
+  oauth: { microsoft: string | null };
   // The relay's limits, to explain a refusal.
   connections: number;
   dailyMb: number;
@@ -85,13 +87,15 @@ export async function requireMailClientAi(user: Identity | null | undefined) {
 }
 
 // The extra connect-src origins of the pages' Content Security Policy
-// (proxy.ts): the token endpoints of the providers whose client id is set.
+// (proxy.ts): Thunderbird's ISPDB for looking up a provider's servers from
+// the browser ("Konto hinzufügen"; a domain's own autoconfig host cannot
+// be listed ahead, the client falls back to its built-in table and
+// guesses), and Microsoft's token endpoint when its client id is set.
 // The relay itself is same-origin ('self'; see contentSecurityPolicy).
 export const OAUTH_CONNECT_ORIGINS = {
-  google: ["https://oauth2.googleapis.com"],
   microsoft: ["https://login.microsoftonline.com"],
 } as const;
-export function mailClientConnectOrigins(settings: Pick<InstanceSettings, "mailClient" | "mailClientGoogleId" | "mailClientMicrosoftId">, env: Record<string, string | undefined> = process.env): string[] {
+export function mailClientConnectOrigins(settings: Pick<InstanceSettings, "mailClient" | "mailClientMicrosoftId">, env: Record<string, string | undefined> = process.env): string[] {
   if (!settings.mailClient || mailClientForcedOff(env)) return [];
-  return [...(settings.mailClientGoogleId ? OAUTH_CONNECT_ORIGINS.google : []), ...(settings.mailClientMicrosoftId ? OAUTH_CONNECT_ORIGINS.microsoft : [])];
+  return [ISPDB_ORIGIN, ...(settings.mailClientMicrosoftId ? OAUTH_CONNECT_ORIGINS.microsoft : [])];
 }

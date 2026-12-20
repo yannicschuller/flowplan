@@ -118,6 +118,9 @@ function buildSchemas() {
       workflowLimits: workflowLimitsSchema,
       maintenance: z.object(maintenanceSchema.unwrap().shape).strict().nullable(),
       sftpBackup: sftp.nullable(),
+      // An earlier beta's Google client id for the mail client: accepted in
+      // older files and ignored (Gmail works with an app password only).
+      mailClientGoogleId: z.unknown(),
     })
     .partial()
     .strict();

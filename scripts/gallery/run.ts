@@ -22,6 +22,7 @@ import { launchChromium } from "../chromium.mjs";
 import { FIXED_TIME } from "../../tests/visual/shared";
 import { SCENES } from "./scenes";
 import { commandFor, seedGallery } from "./seed";
+import { galleryMailEnv, startGalleryMail } from "./mail-seed";
 import { writeReport, type Shot } from "./report";
 import { compareWithPrevious, processShots, writeSiteFiles } from "./site";
 import type { Manifest } from "./compare";
@@ -204,7 +205,9 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const unknown = options.scenes.filter((id) => !SCENES.some((s) => s.id === id));
   if (unknown.length) throw new Error(`--scene: no scene ${unknown.join(", ")} (see --list)`);
-  const scenes = SCENES.filter((s) => matches(s, options.only) && (!options.scenes.length || options.scenes.includes(s.id)));
+  // The mail scenes need the e2e build's fake mail server (mail-seed.ts).
+  const e2e = options.dist === ".next-e2e" && !options.url && !options.session;
+  const scenes = SCENES.filter((s) => matches(s, options.only) && (!options.scenes.length || options.scenes.includes(s.id)) && (!s.e2eBuild || e2e));
   const variants = VARIANTS.filter((v) => options.devices.includes(v.device) && options.themes.includes(v.theme));
   if (options.list) {
     for (const s of scenes) console.log(`${s.group.padEnd(20)} ${s.id.padEnd(36)} ${s.title}`);
@@ -226,7 +229,17 @@ async function main() {
   if (!origin) {
     await ensureBuild(options.build, options.dist);
     console.log("Starting the production server with an empty data directory …");
-    server = await startProductionServer({ distDir: options.dist });
+    // The e2e build: a fake mail server for the mail scenes, which the
+    // relay of that build reaches (scripts/gallery/mail-seed.ts).
+    const mail = e2e && scenes.some((s) => s.e2eBuild) ? await startGalleryMail() : null;
+    server = await startProductionServer({ distDir: options.dist, env: mail ? galleryMailEnv() : {} });
+    if (mail) {
+      const stop = server!.stop;
+      server!.stop = async () => {
+        await mail.close();
+        await stop();
+      };
+    }
     origin = server!.origin;
   }
   let browser: Browser | null = null;
@@ -395,12 +408,31 @@ async function main() {
       const mark = shot.error ? "✗" : "✓";
       console.log(`${mark} [${done}/${jobs.length}] ${scene.id} (${variant.id}) ${((Date.now() - t0) / 1000).toFixed(1)}s${shot.error ? ` – ${shot.error}` : ""}`);
     };
-    const queue = [...jobs];
-    await Promise.all(
-      Array.from({ length: Math.min(options.concurrency, queue.length) }, async () => {
-        for (let job = queue.shift(); job; job = queue.shift()) await runJob(job);
-      }),
-    );
+    const runAll = async (list: typeof jobs) => {
+      const queue = [...list];
+      await Promise.all(
+        Array.from({ length: Math.min(options.concurrency, queue.length) }, async () => {
+          for (let job = queue.shift(); job; job = queue.shift()) await runJob(job);
+        }),
+      );
+    };
+    // Scenes with instance settings of their own (Scene.instanceSettings,
+    // e.g. the mail client) run after all others, one set at a time, with
+    // those settings switched on only meanwhile – no other screenshot shows
+    // what they switch on.
+    await runAll(jobs.filter((j) => !j.scene.instanceSettings));
+    const sets = [...new Set(jobs.filter((j) => j.scene.instanceSettings).map((j) => JSON.stringify(j.scene.instanceSettings)))];
+    for (const set of sets) {
+      const settings = JSON.parse(set) as Record<string, unknown>;
+      const before = ((await (await api.get("/api/admin")).json().catch(() => ({}))) as { settings?: Record<string, unknown> }).settings ?? {};
+      const restore = Object.fromEntries(Object.keys(settings).flatMap((k) => (k in before ? [[k, before[k]]] : [])));
+      await command({ action: "admin.settings", settings }).catch((e) => console.warn(`Gallery: settings for ${set} not applied (${String(e.message).slice(0, 120)})`));
+      try {
+        await runAll(jobs.filter((j) => JSON.stringify(j.scene.instanceSettings) === set));
+      } finally {
+        await command({ action: "admin.settings", settings: restore }).catch((e) => console.warn(`Gallery: settings not restored (${String(e.message).slice(0, 120)})`));
+      }
+    }
     await api.dispose();
 
     const order = new Map(jobs.map((j, i) => [`${j.scene.id}--${j.variant.id}`, i]));
