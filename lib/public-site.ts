@@ -10,6 +10,7 @@
 // link with its own permissions, not a single record), behind its password
 // like everything else. Requests are limited per link and per address
 // (ipKey(): hashed, in memory only).
+import { documentText as indexText } from "./search-index";
 import { all } from "./db";
 import { HttpError } from "./auth";
 import { moduleOff, pageModule } from "./instance-modules";
@@ -47,17 +48,10 @@ export const SEARCH_MAX_RESULTS = 20;
 const MAX_PAGES = 2000;
 const MAX_TEXT = 200_000;
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
-// The visible text of a document's HTML. Pure.
+// The visible text of a document's HTML: the app's own search text
+// (lib/search-index.ts), cut to a size. Shown only as React text.
 export function documentText(html: string) {
-  return html
-    .slice(0, MAX_TEXT * 2)
-    .replace(/<(br|\/p|\/h[1-6]|\/li|\/div|\/td|\/th|\/blockquote)\b[^>]*>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, name: string) => ENTITIES[name])
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_TEXT);
+  return indexText(html.slice(0, MAX_TEXT * 2)).slice(0, MAX_TEXT);
 }
 // Lower case without accents, one character for one, so positions match
 // the text. Pure.
