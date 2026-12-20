@@ -13,6 +13,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowsMerge, File as FileIcon, FilePdf, LockSimple, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { MediaItem, MediaKind } from "@/lib/media-library";
@@ -111,11 +112,7 @@ export function MediaDuplicates({
   if (!result) return <p className="muted">{t("Duplikate werden gesucht …", "Looking for duplicates …")}</p>;
   if (!result.exact.length && !result.maybe.length)
     return (
-      <div className="empty-state">
-        <ArrowsMerge size={38} />
-        <h3>{t("Keine Duplikate", "No duplicates")}</h3>
-        <p>{t("Keine Datei ist doppelt da.", "No file is there twice.")}</p>
-      </div>
+      <EmptyState icon={<ArrowsMerge />} title={t("Keine Duplikate", "No duplicates")} text={t("Keine Datei ist doppelt da.", "No file is there twice.")} />
     );
   return (
     <div className="media-duplicates">

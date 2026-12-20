@@ -252,7 +252,7 @@ export function DrawioEditorDialog({
         case "export":
           if (saving === null) return;
           void apply(saving || message.xml, svgFromDataUrl(message.data)).catch(() =>
-            fail(t("Das Diagramm konnte nicht gespeichert werden.", "The diagram could not be saved.")),
+            fail(t("Das Diagramm konnte nicht gespeichert werden. Versuche es noch einmal.", "The diagram could not be saved. Try again.")),
           );
           return;
         case "exit":

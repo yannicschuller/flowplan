@@ -3431,7 +3431,7 @@ function DocumentEditor({
       }
       showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
     } catch (e) {
-      onError(serverMessage((e as Error).message) || t("Der Link konnte nicht kopiert werden.", "The link could not be copied."));
+      onError(serverMessage((e as Error).message) || t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
   // The mention dialog's hits in the order they are shown; mouse and

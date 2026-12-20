@@ -67,7 +67,7 @@ export function PageExportDialog({
       }),
     });
     if (!response.ok)
-      throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen.", "Export failed."));
+      throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
     return response;
   }
   async function run() {
@@ -82,7 +82,7 @@ export function PageExportDialog({
         showToast({ text: t("In die Zwischenablage kopiert.", "Copied to the clipboard.") });
         onClose();
       } catch (error) {
-        setError(error instanceof Error ? error.message : t("Kopieren fehlgeschlagen.", "Copying failed."));
+        setError(error instanceof Error ? error.message : t("Kopieren fehlgeschlagen. Bitte erlaube den Zugriff auf die Zwischenablage.", "Copying failed. Please allow access to the clipboard."));
       } finally {
         setBusy(false);
       }
@@ -113,7 +113,7 @@ export function PageExportDialog({
       else downloadBlob(`${exportName(page.title)}.${format === "zip" ? "zip" : "md"}`, await (await markdown()).blob());
       onClose();
     } catch (error) {
-      setError(error instanceof Error ? error.message : t("Export fehlgeschlagen.", "Export failed."));
+      setError(error instanceof Error ? error.message : t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
     } finally {
       setBusy(false);
     }

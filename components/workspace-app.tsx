@@ -5341,7 +5341,7 @@ export default function WorkspaceApp({
             await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`);
             notify(t("Link kopiert", "Link copied"));
           } catch {
-            notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+            notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
           }
         }}
         onOffline={(keep) => void offlineKeep.toggle(item, keep)}
@@ -10021,7 +10021,7 @@ export default function WorkspaceApp({
                           await navigator.clipboard.writeText(url());
                           notify(t("Link kopiert", "Link copied"));
                         } catch {
-                          notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+                          notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
                         }
                       }}
                     >

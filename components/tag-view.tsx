@@ -17,6 +17,7 @@ import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phospho
 import dynamic from "next/dynamic";
 import { useT } from "./i18n";
 import { api, PageIcon } from "./ui";
+import { EmptyState } from "./ui-kit";
 import { pageLocationHash } from "@/lib/page-location";
 import { TagChip } from "./page-properties";
 import { ScopeBadge } from "./meta-scope";
@@ -213,11 +214,11 @@ export function TagView({
         )}
       </div>
       {!tags.length && (
-        <div className="empty-state">
-          <TagIcon size={38} />
-          <h3>{t("Noch keine Tags", "No tags yet")}</h3>
-          <p>{t("Unter dem Titel einer Seite fügst du mit „+ Tag“ einen hinzu.", "Add one under a page's title with “+ Tag”.")}</p>
-        </div>
+        <EmptyState
+          icon={<TagIcon />}
+          title={t("Noch keine Tags", "No tags yet")}
+          text={t("Unter dem Titel einer Seite fügst du mit „+ Tag“ einen hinzu.", "Add one under a page's title with “+ Tag”.")}
+        />
       )}
       {tag && (
         <>

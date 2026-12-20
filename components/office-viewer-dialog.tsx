@@ -256,7 +256,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
                     ? state.message
                     : state.status === "unreadable"
                     ? t("Die Datei konnte nicht gelesen werden. Du kannst sie herunterladen.", "The file could not be read. You can download it.")
-                    : t("Die Vorschau konnte nicht geladen werden.", "The preview could not be loaded.")}
+                    : t("Die Vorschau konnte nicht geladen werden. Du kannst die Datei herunterladen.", "The preview could not be loaded. You can download the file.")}
             </p>
             {state.status !== "missing" && (
               <a className="button" href={src} download={name}>

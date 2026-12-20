@@ -355,7 +355,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
       form.append("name", file.name.replace(/\.[^.]+$/, ""));
       const response = await fetch("/api/workspace-fonts", { method: "POST", body: form, headers: idempotencyHeaders() });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || t("Hochladen fehlgeschlagen.", "Upload failed."));
+      if (!response.ok) throw new Error(body.error || t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again."));
       onLook(await api<WorkspaceLook>("/api/command", { action: "workspace.look", workspaceId }));
     } catch (e) {
       onError((e as Error).message);
@@ -457,7 +457,7 @@ function WorkspaceBranding({ workspaceId, owner }: { workspaceId: string; owner:
   };
   const upload = (slot: "logo" | "icon") => async (file: File) => {
     try {
-      await done(await uploadBrandFile({ workspaceId }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed.")));
+      await done(await uploadBrandFile({ workspaceId }, slot, file, t("Hochladen fehlgeschlagen. Versuche es noch einmal.", "Upload failed. Try again.")));
     } catch (e) {
       onError((e as Error).message);
     }

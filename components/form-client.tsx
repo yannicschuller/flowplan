@@ -76,13 +76,13 @@ export default function FormClient({
     for (const [key, list] of pictures) for (const file of list) body.append(`image:${key}`, file);
     const response = await fetch(`/api/forms/${token}`, { method: "POST", body });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(serverMessage(data.error) || t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
+    if (!response.ok) throw new Error(serverMessage(data.error) || t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
     spam.done(proof);
     return data as { ticket?: string; mailed?: boolean };
   };
   const submit = async (answers: Record<string, unknown>) => {
     const result = await send(answers);
-    if (!result) throw new Error(t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
+    if (!result) throw new Error(t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
     if (result.ticket) setTicket({ url: `/ticket/${result.ticket}`, mailed: !!result.mailed });
     // The thank-you page's placeholders read formatted answers as text.
     setDone(plainRichAnswers(fields, config, answers));

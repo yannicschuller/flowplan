@@ -53,11 +53,11 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ spaceId, format: "zip", history }),
       });
-      if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen.", "Export failed."));
+      if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
       downloadBlob(`${exportName(space.name)}.zip`, await response.blob());
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Export fehlgeschlagen.", "Export failed."));
+      setError(e instanceof Error ? e.message : t("Export fehlgeschlagen. Versuche es noch einmal.", "Export failed. Try again."));
     } finally {
       setBusy(false);
     }
