@@ -57,7 +57,7 @@ Jede Kachel führt in ihren Abschnitt.
 
 ### Vorschauen {since=0.11.6}
 
-Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, die Design, Akzentfarbe, Platz des Seitensymbols, Breite und durchgestrichene Aufgaben sofort übernimmt. **Benachrichtigungen** zeigt je Kanal eine Beispielnachricht, gekennzeichnet mit „Beispiel“. Auch Abschnitte der Instanz haben Vorschauen, etwa die [Funktionen dieser Instanz](/administration#instanz) und die Belegung unter [Speicher & Sicherung](/administration#speicher-sicherung).
+Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, **Benachrichtigungen** je Kanal eine Beispielnachricht; auch Abschnitte der Instanz zeigen Vorschauen.
 
 ### Auf dem Telefon {since=0.11.6}
 
@@ -80,7 +80,7 @@ Welche Symbole unten stehen, wählst du selbst: unter **Einstellungen → Darste
 
 Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreichbar. Auf dem Telefon fehlt es auch unter **Mehr**, nur **Einstellungen** bleibt dort immer. Blendest du **Einstellungen** aus, steht der Eintrag im Menü des Arbeitsbereichs oben links. Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.
 
-**App installieren:** Im Browser steht unten in der Seitenleiste eine kleine Karte **App installieren**; sie führt zu **Einstellungen → Offline & Geräte → Apps** mit der Desktop-App für Windows, macOS und Linux, der Android-App und der App für iPhone und iPad. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen kommt sie nicht wieder. Für immer aus schaltest du sie dort mit **Hinweis „App installieren“ in der Seitenleiste**. In der Desktop-App und in den Apps für Telefon und Tablet gibt es die Karte nicht. {since=0.15.1}
+**App installieren:** Im Browser führt eine kleine Karte unten in der Seitenleiste zu **Einstellungen → Offline & Geräte → Apps**. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit **Hinweis „App installieren“ in der Seitenleiste** aus, bleibt sie weg. Nicht in den Apps. {since=0.15.1}
 
 ## Hilfe und Feedback {since=0.13.0}
 
