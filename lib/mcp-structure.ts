@@ -372,7 +372,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
     if (args.type === "gallery" && !next.gallery) next.gallery = newGallery;
   }
   if ((type === "calendar" || type === "timeline") && !dateProperties(fields).length && (!old || old.type !== type))
-    throw new HttpError(400, `Eine Ansicht „${type}“ braucht eine Datumseigenschaft; lege zuerst eine an (add_property mit type date).`);
+    throw new HttpError(400, `Eine Ansicht „${type}“ braucht eine Datumseigenschaft; erstelle zuerst eine (add_property mit type date).`);
   const groupable = (key: string) => {
     const f = findProperty(fields, key);
     if (!canGroupField(f))

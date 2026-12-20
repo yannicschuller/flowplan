@@ -2813,8 +2813,8 @@ function DocumentEditor({
             name: t("Seite", "Page"),
             keywords: SUB_PAGE_KEYWORDS,
             description: rowId
-              ? t("Neue Unterseite des Eintrags anlegen und hier verlinken", "Create a sub-page of the record and link it here")
-              : t("Neue Unterseite anlegen und hier verlinken", "Create a sub-page and link it here"),
+              ? t("Neue Unterseite des Eintrags erstellen und hier verlinken", "Create a sub-page of the record and link it here")
+              : t("Neue Unterseite erstellen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
             run: () => void addSubPage.current(),
           } satisfies SlashItem,
@@ -2876,7 +2876,7 @@ function DocumentEditor({
       group: "media",
       name: t("Whiteboard", "Whiteboard"),
       keywords: ["board", "canvas"],
-      description: t("Board anzeigen oder neu anlegen", "Show or create a board"),
+      description: t("Board anzeigen oder neu erstellen", "Show or create a board"),
       icon: PresentationChart,
       run: () => {
         setBoardSearch("");
@@ -4590,7 +4590,7 @@ function DocumentEditor({
               }
             }}
           >
-            {t("Neues Whiteboard anlegen", "Create new whiteboard")}
+            {t("Neues Whiteboard erstellen", "Create new whiteboard")}
           </button>
           {pages
             .filter(

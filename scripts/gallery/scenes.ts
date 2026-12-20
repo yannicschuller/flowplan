@@ -3234,7 +3234,7 @@ const databaseScenes: Scene[] = [
   // A database's issue sync (#1184), opened by its address
   // ("&issueSync=1"): connected to a GitHub repository, a status whose
   // open/closed is suggested, and five issue fields without a property
-  // ("Eigenschaft anlegen", "Alle fehlenden anlegen (5)").
+  // ("Eigenschaft erstellen", "Alle fehlenden erstellen (5)").
   {
     id: "database-issue-sync",
     group: "Databases",

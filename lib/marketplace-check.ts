@@ -173,7 +173,7 @@ async function dryRun(user: Identity, pkg: ParsedPackage, wid: string, result: C
       if (made.page) {
         creates.pages = 1;
         if (made.page.records !== undefined) creates.records = made.page.records;
-      } else warnings.push(issue("dry_run_partial", "Probelauf ohne Seite aus der Vorlage: Kein Bereich, in dem du Seiten anlegen darfst."));
+      } else warnings.push(issue("dry_run_partial", "Probelauf ohne Seite aus der Vorlage: Kein Bereich, in dem du Seiten erstellen darfst."));
       return true;
     }
     case "whiteboard": {
@@ -309,7 +309,7 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: { wor
   if (options.dryRun === false) result.dryRun.reason = "off";
   else if (!wid) {
     result.dryRun.reason = "no_workspace";
-    result.warnings.push(issue("dry_run_no_workspace", "Probelauf übersprungen: kein Arbeitsbereich, in dem du Vorlagen anlegen darfst."));
+    result.warnings.push(issue("dry_run_no_workspace", "Probelauf übersprungen: kein Arbeitsbereich, in dem du Vorlagen erstellen darfst."));
   } else if (!result.errors.length) {
     const t = Date.now();
     result.dryRun.workspace = true;

@@ -2,7 +2,7 @@
 // when somebody writes in it, which template a day was created from, the
 // "@heute" / "@2026-10-27" links and removing empty days by hand.
 //
-// "Seite des Tages anlegen: beim ersten Schreiben" (journal option
+// "Seite des Tages erstellen: beim ersten Schreiben" (journal option
 // `create: "write"`): opening today shows a draft – the template and the
 // tasks the last day would hand over – that is not stored. The draft has an
 // id of its own (one per journal and date, the same on every device), and

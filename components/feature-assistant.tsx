@@ -361,7 +361,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
         if (newly.length) {
           lines.push(
             t(
-              `${newly.length} Funktionen für die ganze Instanz ausschalten? Niemand kann sie dann nutzen oder Neues anlegen, auch nicht über API und MCP. Vorhandenes bleibt erhalten und lässt sich lesen, exportieren und löschen.`,
+              `${newly.length} Funktionen für die ganze Instanz ausschalten? Niemand kann sie dann nutzen oder Neues erstellen, auch nicht über API und MCP. Vorhandenes bleibt erhalten und lässt sich lesen, exportieren und löschen.`,
               `Switch ${newly.length} features off for the whole instance? Nobody can use them or create anything new then, also not through the API and MCP. What exists is kept and can be read, exported and deleted.`,
             ),
           );

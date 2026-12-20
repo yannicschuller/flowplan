@@ -43,7 +43,7 @@ test("guests with an edit link add records and upload images", async ({
     guest.on("pageerror", (e) => errors.push(e.message));
     await guest.goto(`${origin}/share/${link.token}`);
     await guest.getByLabel("Name des neuen Eintrags").fill("Idee vom Gast");
-    await guest.getByRole("button", { name: "Eintrag anlegen" }).click();
+    await guest.getByRole("button", { name: "Eintrag erstellen" }).click();
     await expect(guest).toHaveURL(/\?row=/);
     await expect(
       guest.getByRole("heading", { name: "Idee vom Gast" }),

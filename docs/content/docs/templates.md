@@ -23,7 +23,7 @@ Mehr Vorlagen – aus der Community und offizielle von Flowplan, auch für Workf
 
 Ein Klick öffnet den Dialog **Neue Seite** mit der gewählten Vorlage. Hast du dort schon einen Namen eingegeben, bleibt er stehen; sonst steht der Name der Vorlage im Feld – markiert, sodass du ihn einfach überschreibst. **Enter** legt die Seite an. Datumswerte der Beispiele werden relativ zum heutigen Tag gesetzt.
 
-Die **Diagramm-Seite** ist eine Seite in voller Breite mit einem leeren [draw.io-Diagramm](/math-and-code#formeln-diagramme-und-code); draw.io öffnet sich, sobald die Seite angelegt ist (wenn die Instanz draw.io nutzt).
+Die **Diagramm-Seite** ist eine Seite in voller Breite mit einem leeren [draw.io-Diagramm](/math-and-code#formeln-diagramme-und-code); draw.io öffnet sich, sobald die Seite erstellt ist (wenn die Instanz draw.io nutzt).
 
 Sobald es [eigene Vorlagen](#eigene-vorlagen) gibt, steht gleich nach **Alle** die Kategorie **Eigene Vorlagen**: Sie zeigt nur die gespeicherten Vorlagen – deine eigenen („Nur für mich“), die des Arbeitsbereichs und die für alle Arbeitsbereiche – ohne die eingebauten.
 

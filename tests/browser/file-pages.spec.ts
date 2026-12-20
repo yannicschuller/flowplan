@@ -79,7 +79,7 @@ test("files dropped on a page in the sidebar become its sub-pages, one per file"
   ]);
   await expect(page.locator(row)).not.toHaveClass(/file-drop/);
   const panel = page.getByRole("region", { name: "Dateien als Seiten hochladen" });
-  await expect(panel.getByText("2 Seiten angelegt")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("2 Seiten erstellt")).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => childTitles(page, host, space.id)).toEqual(expect.arrayContaining(["Grundriss", "Angebot 2026"]));
   // The tree shows them below the page, and the page holds its file.
   const child = page.locator(`[id="tree-group-${host}"] .page-nav`, { hasText: "Angebot 2026" });

@@ -482,7 +482,7 @@ function Contents({ book, spaceId, canEdit, onAdd }: { book: LibraryBook<Page>; 
         size="sm"
         icon={<BookOpen />}
         title={t("Noch keine Kapitel", "No chapters yet")}
-        text={t("Kapitel ordnen die Seiten des Buchs – lege das erste an.", "Chapters hold the book's pages – create the first one.")}
+        text={t("Kapitel ordnen die Seiten des Buchs – erstelle das erste.", "Chapters hold the book's pages – create the first one.")}
       />
     );
   return (

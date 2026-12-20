@@ -366,7 +366,7 @@ export async function createTemplate(user: Identity, input: { pageId: unknown; n
 async function managedTemplate(user: Identity, templateId: unknown) {
   const row = await one<Omit<TemplateRow, "data">>("SELECT id,workspace_id,created_by FROM notebook_templates WHERE id=?", uuid.parse(templateId));
   if (!row) throw new HttpError(404, "Vorlage fehlt.");
-  if (!(await mayManage(user, row))) throw new HttpError(403, "Nur wer die Vorlage angelegt hat oder ein Besitzer darf sie ändern.");
+  if (!(await mayManage(user, row))) throw new HttpError(403, "Nur wer die Vorlage erstellt hat oder ein Besitzer darf sie ändern.");
   return row;
 }
 export async function updateTemplate(user: Identity, b: Record<string, unknown>) {

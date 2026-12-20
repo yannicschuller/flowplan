@@ -32,7 +32,7 @@ const MAX_TOKENS = 20;
 // transitional bridge of lib/db.ts (docs/architecture/database.md).
 export async function createApiToken(user: Identity, input: unknown) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar.");
-  if (user.apiScope) throw new HttpError(403, "API-Tokens können keine weiteren Tokens anlegen.");
+  if (user.apiScope) throw new HttpError(403, "API-Tokens können keine weiteren Tokens erstellen.");
   const b = z
     .object({
       name: z.string().trim().min(1).max(80),

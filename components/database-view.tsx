@@ -580,7 +580,7 @@ const viewTypeHints: Record<View["type"], [string, string]> = {
   gallery: ["Karten mit Bildern", "Cards with pictures"],
   list: ["Kompakte Liste", "Compact list"],
   timeline: ["Balken über die Zeit", "Bars over time"],
-  form: ["Fragen, die Einträge anlegen", "Questions that create records"],
+  form: ["Fragen, die Einträge erstellen", "Questions that create records"],
   chart: ["Balken, Linien, Torten", "Bars, lines, pies"],
   feed: ["Einträge mit Inhalt untereinander", "Records with their content"],
   sprint: ["Backlog und Sprintplanung", "Backlog and sprint planning"],
@@ -2325,7 +2325,7 @@ function DatabaseViewBody({
     if (options > IMPORT_NEW_OPTIONS_LIMIT)
       throw new Error(
         t(
-          `Der Import würde ${options} neue Auswahl-Optionen anlegen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
+          `Der Import würde ${options} neue Auswahl-Optionen erstellen (höchstens ${IMPORT_NEW_OPTIONS_LIMIT}). Passt die Spalte zur Eigenschaft?`,
           `The import would add ${options} new select options (at most ${IMPORT_NEW_OPTIONS_LIMIT}). Does the column match the property?`,
         ),
       );
@@ -2409,8 +2409,8 @@ function DatabaseViewBody({
         text: added
           .map((f) =>
             f.options.length === 1
-              ? t(`Neue Option „${f.options[0]}“ in „${f.name}“ angelegt.`, `New option “${f.options[0]}” added to “${f.name}”.`)
-              : t(`${f.options.length} neue Optionen in „${f.name}“ angelegt.`, `${f.options.length} new options added to “${f.name}”.`),
+              ? t(`Neue Option „${f.options[0]}“ in „${f.name}“ erstellt.`, `New option “${f.options[0]}” added to “${f.name}”.`)
+              : t(`${f.options.length} neue Optionen in „${f.name}“ erstellt.`, `${f.options.length} new options added to “${f.name}”.`),
           )
           .join(" "),
       });
@@ -5262,7 +5262,7 @@ function DatabaseViewBody({
                 {t("Filter entfernen", "Remove filters")}
               </button>
             ) : editable && !phoneLocked ? (
-              <small>{t("Tippe auf +, um den ersten Eintrag anzulegen.", "Tap + to add the first record.")}</small>
+              <small>{t("Tippe auf +, um den ersten Eintrag zu erstellen.", "Tap + to add the first record.")}</small>
             ) : null}
           </div>
         )}
@@ -8243,7 +8243,7 @@ function DatabaseViewBody({
               <small id="tag-options-hint" className="muted">
                 {fieldDraft.tagOptions
                   ? t(
-                      "Die Tags des Arbeitsbereichs mit ihren Farben. Einträge erscheinen in der Tag-Ansicht und unter #Tag in der Suche; ein neuer Wert legt einen Tag an.",
+                      "Die Tags des Arbeitsbereichs mit ihren Farben. Einträge erscheinen in der Tag-Ansicht und unter #Tag in der Suche; ein neuer Wert erstellt einen Tag.",
                       "The workspace's tags with their colours. Records appear in the tag view and under #tag in the search; a new value creates a tag.",
                     )
                   : t(

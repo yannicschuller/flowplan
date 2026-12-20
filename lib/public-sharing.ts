@@ -65,9 +65,9 @@ const isoMinute = (ms: number) => new Date(ms).toISOString().slice(0, 16).replac
 export function publicSharingMessage(status: PublicSharingStatus) {
   if (status.allowed) return "";
   if (status.reason === "age")
-    return `Öffentliche Links und Veröffentlichungen sind erst ${status.days} Tage nach dem Anlegen des Kontos möglich – für dich ab ${isoDay(status.until)}.`;
+    return `Öffentliche Links und Veröffentlichungen sind erst ${status.days} Tage nach dem Erstellen des Kontos möglich – für dich ab ${isoDay(status.until)}.`;
   if (status.reason === "email") return "Bestätige zuerst deine E-Mail-Adresse, um Inhalte öffentlich zu teilen.";
-  return `Du hast heute schon ${status.daily} öffentliche Links oder Veröffentlichungen angelegt. Der nächste ist ab ${isoMinute(status.until)} möglich.`;
+  return `Du hast heute schon ${status.daily} öffentliche Links oder Veröffentlichungen erstellt. Der nächste ist ab ${isoMinute(status.until)} möglich.`;
 }
 
 async function inputFor(user: Pick<Identity, "id" | "isAdmin">, now: number): Promise<PublicSharingInput | null> {

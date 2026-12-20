@@ -233,7 +233,7 @@ export function WorkspaceWizard({
         failed && (
           <p className="step-dialog-failed" role="status">
             {t(
-              "Der Arbeitsbereich wurde nicht angelegt – nichts davon ist gespeichert. Prüfe die Angabe oben und versuch es noch einmal.",
+              "Der Arbeitsbereich wurde nicht erstellt – nichts davon ist gespeichert. Prüfe die Angabe oben und versuch es noch einmal.",
               "The workspace was not created – none of it was saved. Check the message above and try again.",
             )}
           </p>
@@ -274,7 +274,7 @@ function NameStep({
       </label>
       <p id={hint} className="wizard-hint">
         {t(
-          "„Erstellen“ legt ihn gleich an – mit einem Bereich, alles Weitere kannst du später in den Einstellungen ändern. „Weiter einrichten“ führt dich durch Zweck, Funktionen, Bereiche, Mitglieder und Aussehen.",
+          "„Erstellen“ erstellt ihn gleich – mit einem Bereich, alles Weitere kannst du später in den Einstellungen ändern. „Weiter einrichten“ führt dich durch Zweck, Funktionen, Bereiche, Mitglieder und Aussehen.",
           "“Create” makes it right away – with one space; you can change everything else later in the settings. “Continue setting up” takes you through purpose, features, spaces, members and look.",
         )}
       </p>
@@ -369,7 +369,7 @@ function FeaturesStep({
     <div className="wizard-features">
       <p className="wizard-hint">
         {t(
-          "Ausgeschaltet kann niemand in diesem Arbeitsbereich etwas davon anlegen. Du kannst das jederzeit unter Einstellungen → Arbeitsbereich → Funktionen ändern.",
+          "Ausgeschaltet kann niemand in diesem Arbeitsbereich etwas davon erstellen. Du kannst das jederzeit unter Einstellungen → Arbeitsbereich → Funktionen ändern.",
           "Switched off, nobody in this workspace can create anything of it. You can change this at any time under Settings → Workspace → Features.",
         )}
       </p>

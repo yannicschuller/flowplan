@@ -23,7 +23,7 @@ Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung),
 | **Titel**, **Beginn**, **Dauer**, **Zeitzone** | Wann das Meeting stattfindet. Die Zeit gilt in der gewählten Zeitzone; jede Person sieht sie in ihrer eigenen. |
 | **Wiederholen** | Täglich, wöchentlich, monatlich oder jährlich, mit Intervall, bis zu einem Datum oder eine Anzahl lang. Eine Serie bleibt bei ihrer Uhrzeit, auch über die Zeitumstellung. |
 | **Eingeladen** | Mitglieder des Arbeitsbereichs. **Weitere Personen per E-Mail** lädt Adressen ohne Konto ein (eine pro Zeile, `Name <adresse@example.org>` geht auch) – nur wenn die Instanz E-Mails verschicken kann. |
-| **Agenda- und Protokollseite in** | Ein Bereich, in dem du Seiten anlegen darfst. Dort entsteht die Protokollseite ([unten](#agenda-und-protokoll)). |
+| **Agenda- und Protokollseite in** | Ein Bereich, in dem du Seiten erstellen darfst. Dort entsteht die Protokollseite ([unten](#agenda-und-protokoll)). |
 | **Agenda** | Ein Punkt pro Zeile; er erscheint in der Einladung und auf der Protokollseite. |
 | **Erinnerung** | Wie lange vor dem Beginn alle eine Benachrichtigung bekommen (Standard 10 Minuten). |
 | **Gastlink erstellen** | Mit dem Baustein Gastlinks: ein Link, über den Menschen ohne Konto teilnehmen ([unten](#gastlinks-und-warteraum)). |
@@ -55,7 +55,7 @@ Läuft ein Meeting, dem du zugesagt hast (oder das du organisierst), zeigt Flowp
 Mit einem Bereich entsteht beim Planen eine Seite aus einer Vorlage: ein Link zum Meeting, die **Agenda**, die **Teilnehmenden**, **Notizen**, **Beschlüsse** und **Aufgaben** als Aufgabenliste. Das Meeting verlinkt die Seite (**Protokoll**), die Seite das Meeting. Eingeladene, die den Bereich nicht lesen dürfen, bekommen die Seite zum Bearbeiten geteilt.
 
 - **Serien:** Die Serie bekommt eine Übersichtsseite, und jeder Termin eine eigene Protokollseite darunter – angelegt, sobald der Termin beginnt oder jemand sein **Protokoll** öffnet.
-- **Aufgaben übernehmen:** Offene Aufgaben der Protokollseite werden mit einem Klick Einträge einer Datenbank, in die du Einträge anlegen darfst – jede Aufgabe einmal, mit einem Link zurück zum Meeting.
+- **Aufgaben übernehmen:** Offene Aufgaben der Protokollseite werden mit einem Klick Einträge einer Datenbank, in die du Einträge erstellen darfst – jede Aufgabe einmal, mit einem Link zurück zum Meeting.
 - **Umfragen und Anwesenheit:** Das Ergebnis einer [Umfrage im Anruf](/call-features#umfragen) kommt am Ende ins Protokoll; unter **Anwesenheit** sehen Organisation und wer das Meeting bearbeiten darf, wer wann dabei war ([Wer war dabei](/call-features#wer-war-dabei)). {since=0.14.0}
 
 ## Eine Zeit finden {since=0.14.0}
