@@ -227,3 +227,59 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     mailClientOff();
   }
 });
+
+test("mail: a row's own context menu – right-click, the context menu key, mark read and unread, Escape", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The floating menu at the pointer (phones get the same items as a sheet).");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-menu.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const row = list.locator(".mail-row", { hasText: "Retro am Donnerstag" });
+    const retroFlags = () => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"))?.flags ?? [];
+
+    // Right-click: Flowplan's menu, not the browser's, and no text selected.
+    await row.locator("a").click({ button: "right" });
+    const menu = page.getByRole("menu", { name: "Retro am Donnerstag" });
+    await expect(menu).toBeVisible();
+    for (const name of ["Öffnen", "Antworten (R)", "Allen antworten (A)", "Weiterleiten (F)", "Als gelesen markieren", "Markieren (S)", "Verschieben nach …", "Archivieren (E)", "Löschen (#)", "Als Aufgabe …", "Als Seite …", "Zu Datensatz …", "In Seite einfügen …", "Als .eml herunterladen"])
+      await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+
+    // Read, then unread again – on the server, without opening the mail.
+    await menu.getByRole("menuitem", { name: "Als gelesen markieren" }).click();
+    await expect(menu).toBeHidden();
+    await expect.poll(retroFlags).toContain("\\Seen");
+    await expect(row).not.toHaveAttribute("data-unread");
+    await row.locator("a").click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "Als ungelesen markieren (U)" }).click();
+    await expect.poll(retroFlags).not.toContain("\\Seen");
+    await expect(row).toHaveAttribute("data-unread", "");
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // From the keyboard: Shift+F10 on the focused row, Escape back to it.
+    await row.locator("a").focus();
+    await page.keyboard.press("Shift+F10");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Öffnen" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(row.locator("a")).toBeFocused();
+    // Escape closed only the menu: nothing was opened.
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // "Öffnen" opens the mail in the reader.
+    await row.locator("a").click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "Öffnen" }).click();
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

@@ -6399,6 +6399,22 @@ const mailScenes: Scene[] = [
       await page.getByText("External images were blocked").waitFor();
     },
   },
+  // A right-click (a long press on phones) on a row: the reader's actions
+  // for it without opening it – a sheet on phones.
+  {
+    id: "mail-context-menu",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: context menu of a row",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-row-menu.tsx", "components/context-menu.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click({ button: "right" });
+      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Download as .eml" }).waitFor();
+    },
+  },
   {
     id: "mail-compose",
     instanceSettings: MAIL_ON,
