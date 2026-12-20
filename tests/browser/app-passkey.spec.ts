@@ -93,7 +93,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     await expect(sheet.getByText(email)).toBeVisible();
     await expect.poll(() => new URL(sheet.url()).searchParams.has("token")).toBe(false);
     await expect(sheet.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", `${RETURN}&status=cancelled`);
-    await sheet.getByRole("button", { name: "Passkey anlegen" }).click();
+    await sheet.getByRole("button", { name: "Passkey erstellen" }).click();
     await expect(sheet.getByRole("heading", { name: "Passkey erstellt" })).toBeVisible({ timeout: 20_000 });
     await expect(sheet.getByRole("link", { name: "Zurück zur App" })).toHaveAttribute("href", `${RETURN}&status=added`);
 
@@ -185,7 +185,7 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     await tab.goto(link.href);
     await expect(tab.getByRole("heading", { name: "Passkey hinzufügen" })).toBeVisible();
     await expect(tab.getByRole("link", { name: "Abbrechen" })).toHaveCount(0);
-    await tab.getByRole("button", { name: "Passkey anlegen" }).click();
+    await tab.getByRole("button", { name: "Passkey erstellen" }).click();
     await expect(tab.getByRole("heading", { name: "Passkey erstellt" })).toBeVisible({ timeout: 20_000 });
     await expect(tab.getByText("Du kannst dieses Fenster schließen")).toBeVisible();
     await expect(tab.getByRole("link", { name: "Zurück zur App" })).toHaveCount(0);

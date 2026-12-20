@@ -183,7 +183,7 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
   // "Als Datenbank": next to the file's page, then opened.
   menu = await openMenu();
   await menu.getByRole("menuitem", { name: "Als Datenbank", exact: true }).click();
-  await expect(page.getByText(`Datenbank „zahlen-${tag}“ angelegt.`)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(`Datenbank „zahlen-${tag}“ erstellt.`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".database").first()).toContainText("Bonn", { timeout: 15_000 });
   const id = /page=([0-9a-f-]{36})/.exec(page.url())![1];
   expect(errors).toEqual([]);
