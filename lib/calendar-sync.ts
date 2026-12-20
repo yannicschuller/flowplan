@@ -432,10 +432,12 @@ export type Attendee = { email: string; name: string; own?: boolean };
 export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string };
 type CalendarInfo = { id: string; name: string; primary: boolean; color?: string };
 
-const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
+// Also the device calendars (lib/device-calendars.ts): an all-day event's
+// exclusive end as its last day, a time as the UTC minute Flowplan stores.
+export const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
 // Moved to lib/calendar-event-text.ts (#844); still exported from here.
 export { htmlToText, normalizeText };
-const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
+export const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
 // The link back to the record at the end of a description.
 const FOOTER = /\s*— Flowplan: \S+\s*$/;
 export const stripFooter = (text: string) => normalizeText(text.replace(FOOTER, ""));

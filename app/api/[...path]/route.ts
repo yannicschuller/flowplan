@@ -48,6 +48,7 @@ import * as chatWebhooksToken from "../chat/webhooks/[token]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as contacts from "../contacts/handler";
+import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
 import * as exportConfluence from "../export/confluence/handler";
 import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
@@ -163,6 +164,7 @@ const routes = apiRoutes([
   ["clipper/[action]", clipperAction],
   ["clips/[...path]", clipsPath],
   ["contacts", contacts],
+  ["device-calendars/[[...path]]", deviceCalendarsPath],
   ["export/confluence", exportConfluence],
   ["export/docx", exportDocx],
   ["export/epub", exportEpub],

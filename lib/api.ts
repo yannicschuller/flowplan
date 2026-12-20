@@ -204,6 +204,7 @@ import { validWorkspaceIcon } from "./workspace-icon";
 import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
 import { cleanRecordLayout, parseRecordLayout, recordLayoutSchema } from "./record-layout";
 import { afterContactWrite, contactCellsFor, contactsPageData } from "./contacts";
+import { deviceCalendarPageData } from "./device-calendar-records";
 import {
   assertRowAccess,
   hiddenRowIds,
@@ -977,6 +978,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       form: await withBlockedAnswers(await formSettings(pid), role),
       // Contacts databases: records kept by the LDAP directory (lib/contacts.ts).
       contacts: await contactsPageData(pid),
+      // Device calendars: records the phone's or Mac's calendar keeps (lib/device-calendar-records.ts).
+      deviceCalendar: await deviceCalendarPageData(pid),
     };
   }
   if (p.kind === "dashboard")

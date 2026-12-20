@@ -65,10 +65,11 @@ export async function personalTaskPage(user: Identity, workspaceId: string): Pro
   return page;
 }
 
-// The person's private space for it: the first one they own that the
+// The person's private space for it (also the device calendars,
+// lib/device-calendars.ts): the first one they own that the
 // server can write into and that is not shown as a library (a page there
 // would open as a book, not as the document), else a new one.
-async function privateSpace(user: Identity, workspaceId: string) {
+export async function privateSpace(user: Identity, workspaceId: string) {
   const own = await one<{ id: string }>(
     `SELECT id FROM spaces WHERE workspace_id=? AND owner_id=? AND visibility='private' AND deleted_at IS NULL AND COALESCE(encrypted,0)=0 AND COALESCE(library,0)=0 AND parent_id IS NULL
      ORDER BY ${SPACE_ORDER} LIMIT 1`,

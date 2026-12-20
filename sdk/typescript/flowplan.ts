@@ -9386,6 +9386,123 @@ export class FlowplanClient {
   }>("POST", `/api/workflow-approvals/${encodeURIComponent(approvalId)}`, { json: body }, options);
   }
 
+  /** Bring a calendar of a phone or Mac into a database — Since 0.15.1. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only within `range`. The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
+  async deviceCalendarSync(body: {
+    workspaceId: string;
+    source: {
+      /** A stable random id the app keeps per installation */
+      deviceId: string;
+      deviceName?: string;
+      platform: "ios" | "android" | "macos";
+      /** The device's calendar identifier */
+      calendarId: string;
+      title?: string;
+      color?: string | null;
+      account?: string | null;
+    };
+    range: {
+      start: string;
+      end: string;
+    };
+    events: ({
+      /** Stable per event and occurrence: the device's event id with the occurrence's start */
+      uid: string;
+      title?: string;
+      /** ISO 8601; all-day as YYYY-MM-DD */
+      start: string;
+      /** ISO 8601; all-day as YYYY-MM-DD, exclusive */
+      end: string;
+      allDay?: boolean;
+      location?: string | null;
+      notes?: string | null;
+      url?: string | null;
+      /** IANA zone of a start or end without an offset */
+      timeZone?: string | null;
+    })[];
+    restart?: boolean;
+  }, options?: RequestOptions): Promise<{
+    databaseId: string;
+    created: number;
+    updated: number;
+    removed: number;
+    unchanged?: number;
+    databaseCreated?: boolean;
+  }> {
+    return this.json<{
+    databaseId: string;
+    created: number;
+    updated: number;
+    removed: number;
+    unchanged?: number;
+    databaseCreated?: boolean;
+  }>("POST", `/api/device-calendars/sync`, { json: body }, options);
+  }
+
+  /** The caller's device calendars — Since 0.15.1. Every calendar of the caller's devices that is brought into a database, with the last sync and the number of events. Answered with `Cache-Control: no-store`. (GET /api/device-calendars) */
+  async deviceCalendarLinks(options?: RequestOptions): Promise<({
+    deviceId: string;
+    deviceName: string;
+    platform: string;
+    calendarId: string;
+    title: string;
+    color?: string | null;
+    account?: string | null;
+    workspaceId?: string;
+    databaseId: string;
+    databaseTitle?: string;
+    /** Milliseconds since 1970 */
+    lastSync: number | null;
+    count: number;
+  })[]> {
+    return this.json<({
+    deviceId: string;
+    deviceName: string;
+    platform: string;
+    calendarId: string;
+    title: string;
+    color?: string | null;
+    account?: string | null;
+    workspaceId?: string;
+    databaseId: string;
+    databaseTitle?: string;
+    /** Milliseconds since 1970 */
+    lastSync: number | null;
+    count: number;
+  })[]>("GET", `/api/device-calendars`, {}, options);
+  }
+
+  /** Disconnect a device calendar — Since 0.15.1. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars) */
+  async deviceCalendarUnlink(body: {
+    deviceId: string;
+    calendarId: string;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    databaseId: string | null;
+    databaseKept: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+    databaseId: string | null;
+    databaseKept: boolean;
+  }>("DELETE", `/api/device-calendars`, { json: body }, options);
+  }
+
+  /** Disconnect a device calendar (POST) — Since 0.15.1. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink) */
+  async deviceCalendarUnlinkPost(body: {
+    deviceId: string;
+    calendarId: string;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    databaseId: string | null;
+    databaseKept: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+    databaseId: string | null;
+    databaseKept: boolean;
+  }>("POST", `/api/device-calendars/unlink`, { json: body }, options);
+  }
+
   /** MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp) */
   async mcp(body: McpRequest, options?: RequestOptions): Promise<McpResponse> {
     return this.json<McpResponse>("POST", `/api/mcp`, { json: body }, options);

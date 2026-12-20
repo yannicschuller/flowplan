@@ -2071,6 +2071,11 @@ function migrate(d: DatabaseSync) {
   // sees. An older version ignores the table (and offers no mail), so no
   // new number.
   migrateMailVault(d);
+  // Device calendars (lib/device-calendars.ts): device_calendar_links (a
+  // calendar of a person's phone or Mac → its database) and
+  // device_calendar_items (an event → its record). An older version ignores
+  // the tables (the records stay, editable), so no new number.
+  migrateDeviceCalendars(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2389,6 +2394,12 @@ export function migrateAiResults(d: DatabaseSync) {
 }
 export function migrateMailVault(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_vault(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,version INTEGER NOT NULL,format INTEGER NOT NULL DEFAULT 1,wrapped_key_passphrase TEXT NOT NULL,wrapped_key_recovery TEXT NOT NULL,wrapped_key_prf TEXT,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)`);
+}
+export function migrateDeviceCalendars(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
+    CREATE INDEX IF NOT EXISTS device_calendar_links_page ON device_calendar_links(page_id);
+    CREATE TABLE IF NOT EXISTS device_calendar_items(link_id TEXT NOT NULL REFERENCES device_calendar_links(id) ON DELETE CASCADE,uid TEXT NOT NULL,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,hash TEXT NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,synced_at INTEGER NOT NULL,PRIMARY KEY(link_id,uid));
+    CREATE INDEX IF NOT EXISTS device_calendar_items_row ON device_calendar_items(row_id);`);
 }
 export function migrateViewPersonalFilters(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS view_personal_filters(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,filter_group TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,page_id,view_id));

@@ -163,6 +163,8 @@ const PERSONAL = [
   "e2ee_identities",
   // The mail client's encrypted vault (docs/specs/mail.md).
   "mail_vault",
+  // Device calendars (lib/device-calendars.ts): the databases stay.
+  "device_calendar_links",
   "app_devices",
   "idempotency_keys",
   "push_tests",

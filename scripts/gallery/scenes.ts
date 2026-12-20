@@ -3248,6 +3248,34 @@ const databaseScenes: Scene[] = [
       await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
     },
   },
+  // A calendar of a phone brought in by the app (lib/device-calendars.ts):
+  // the database with its notice; the events are fixed days in 2031, so the
+  // month shown does not hang on today's date.
+  {
+    id: "database-device-calendar",
+    group: "Databases",
+    title: "Device calendar",
+    covers: ["components/device-calendar-notice.tsx"],
+    steps: async (page, ctx) => {
+      const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
+      const answer = await ctx.api.post("/api/device-calendars/sync", {
+        headers: { origin: ctx.origin },
+        data: {
+          workspaceId: ctx.ids.workspaceId,
+          source: { deviceId: "gallery-iphone", deviceName: "Anna's iPhone", platform: "ios", calendarId: "gallery-home", title: "Home", account: "iCloud" },
+          range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
+          events: [
+            event("dentist", "Dentist", "2031-03-10T08:00:00Z", "2031-03-10T09:00:00Z"),
+            event("trip", "Weekend trip", "2031-03-14", "2031-03-17", true),
+            event("dinner", "Dinner with Sam", "2031-03-20T18:30:00Z", "2031-03-20T21:00:00Z"),
+          ],
+        },
+      });
+      const { databaseId } = (await answer.json()) as { databaseId: string };
+      await ctx.open(`#page=${databaseId}&view=table`);
+      await page.locator(".device-calendar-notice").waitFor();
+    },
+  },
   // "Kalender verbinden" as steps (components/calendar-wizard.tsx), from the
   // settings: the kinds, then a CalDAV account's access.
   {
@@ -5229,6 +5257,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
+  "settings-connections": ["components/settings/user/connections.tsx", "components/device-calendars-settings.tsx"],
 };
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
