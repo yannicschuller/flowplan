@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { closeBoardGroup, openNewBoardGroup, viewTabs } from "./database-controls";
+import { openRecordById } from "./record-open";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 test("a new status becomes its own board column; a due date can be removed", async ({ page }, info) => {
@@ -48,7 +49,7 @@ test("a new status becomes its own board column; a due date can be removed", asy
   const due = data.database.fields.find((f: { id: string }) => f.id === "date");
   const dated = data.rows.find((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.date);
   await viewTabs(page).getByText(data.database.views[0].name, { exact: true }).click();
-  await page.getByText(String(dated.cells.title)).first().click();
+  await openRecordById(page, dated.id);
   // On a phone a record's properties start folded (record-properties-fold.spec.ts).
   if (info.project.name === "mobile") await page.getByRole("button", { name: /^Eigenschaften ausklappen/ }).click();
   // The date's editor opens on its value (#519).

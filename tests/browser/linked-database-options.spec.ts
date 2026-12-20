@@ -5,6 +5,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { toggleReadingMode } from "./page-top-bar";
+import { fixedToolbarTest } from "./fixed-toolbar";
 import { openRecord } from "./record-open";
 
 // Block options of a linked database (#852): "Kompakt" hides the header
@@ -309,7 +310,7 @@ test("+ Eigenschaft: searching the types for a formula shows the note, its butto
   expect(errors).toEqual([]);
 });
 
-test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests, reading mode without disabled tools", async ({ page }, info) => {
+fixedToolbarTest("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests, reading mode without disabled tools", async ({ page }, info) => {
   mkdirSync(shots, { recursive: true });
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
@@ -329,7 +330,7 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
   await expect(header.getByRole("link")).toContainText("VA Lines");
   await expect(header.getByRole("button")).toHaveCount(0);
   if (!mobile) {
-    await expect(block.locator(".database-toolbar").getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toBeVisible();
+    await expect(block.locator(".database-toolbar").getByRole("button", { name: "Ansichtseinstellungen", exact: true })).toBeVisible();
     // The formatting toolbar: there for the text, resting (its place kept)
     // while one works in the linked view, back with a click in the text.
     const toolbar = page.getByRole("toolbar", { name: "Textformatierung" });
@@ -384,7 +385,7 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
     await expect(block.locator(".database-toolbar")).toHaveCount(0);
     await expect(block.getByRole("button", { name: /^Gruppieren/ })).toHaveCount(0);
     await expect(block.getByRole("button", { name: /^Eigenschaften/ })).toHaveCount(0);
-    await expect(block.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
+    await expect(block.getByRole("button", { name: "Ansichtseinstellungen", exact: true })).toHaveCount(0);
   } else {
     const tools = block.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
     if (await tools.count()) {
@@ -396,7 +397,7 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
   await block.screenshot({ path: `${shots}/reading-${info.project.name}.png` });
   await toggleReadingMode(page, "Bearbeiten");
   if (!mobile) {
-    await expect(block.locator(".database-toolbar").getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toBeVisible();
+    await expect(block.locator(".database-toolbar").getByRole("button", { name: "Ansichtseinstellungen", exact: true })).toBeVisible();
     // Removing the block: from its block menu.
     await page.getByRole("button", { name: "Blockaktionen: Verknüpfte Datenbank", exact: true }).click();
     await page.getByRole("menuitem", { name: "Löschen", exact: true }).click();

@@ -5325,7 +5325,8 @@ function DatabaseViewBody({
             above the rows' checkboxes and below "select all" (#1347): the
             same structure (handle's room, checkbox) as theirs. */}
         {editable && view.type === "table" && (
-          <div className="row-selection-controls group-selection-controls">
+          <div className="row-selection-controls group-selection-controls flex items-center justify-center">
+            {viewEditable && <span className="row-insert-spacer" aria-hidden="true" />}
             {viewEditable && <span className="row-order-handle-spacer" aria-hidden="true" />}
             <label className="hit-check">
               <input

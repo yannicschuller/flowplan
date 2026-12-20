@@ -74093,7 +74093,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones. Open the dated record through its row action because clicking the desktop title starts inline editing."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -91976,7 +91976,7 @@
       "to": [
         "tests/browser/linked-database-options.spec.ts"
       ],
-      "note": "The fork updates linked-database-options.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Use both the reading-mode helper and the table record opener after integrating the record header."
+      "note": "The fork updates linked-database-options.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Use both the reading-mode helper and the table record opener after integrating the record header. Use the fork’s View settings button and opt into the fixed formatting toolbar to verify that it rests while the linked view has focus."
     },
     {
       "from": "tests/browser/notes-databases.spec.ts",

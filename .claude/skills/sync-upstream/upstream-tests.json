@@ -2588,7 +2588,7 @@
     },
     "tests/browser/board-add-group.spec.ts": {
       "upstream": "d6364fc0f7b16ae688eb7f3d7452a359117b1136",
-      "fork": "5e57669199c596ad497f024b33e7971affe4d8f1"
+      "fork": "b9744e8a22eeccd69bf2e20ead549539d7c3f49b"
     },
     "tests/browser/board-calm-cards.spec.ts": {
       "upstream": "f4699d6238020e166341b6c946da158a83147c95",
@@ -3552,7 +3552,7 @@
     },
     "tests/browser/linked-database-options.spec.ts": {
       "upstream": "362bf45e49c52f273d760bfee7ba79d42107245e",
-      "fork": "c497640eb911ff470ea842a7b8cd3915e48f3991"
+      "fork": "baecce2053e21a44f3a3fd245a7838c720c79188"
     },
     "tests/browser/linked-databases.spec.ts": {
       "upstream": "417e1697ee9c97c3e930ec5905ab00b48d4c1c60",
