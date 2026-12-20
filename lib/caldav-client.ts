@@ -405,7 +405,20 @@ export type IcsEvent = {
   // LOCATION as text, and the ORGANIZER's address ("" when none, #1035).
   location: string;
   organizer: string;
+  // How the event shows in free/busy: "free" (TRANSP:TRANSPARENT or
+  // X-MICROSOFT-CDO-BUSYSTATUS:FREE), "oof" (…BUSYSTATUS:OOF), else "busy".
+  show: EventShow;
 };
+export type EventShow = "busy" | "free" | "oof";
+// TRANSP and Outlook's X-MICROSOFT-CDO-BUSYSTATUS as one value; the Outlook
+// status wins where both are given.
+export function icsShow(transp: string | undefined, busyStatus: string | undefined): EventShow {
+  const status = (busyStatus || "").trim().toUpperCase();
+  if (status === "OOF") return "oof";
+  if (status === "FREE") return "free";
+  if (status === "BUSY" || status === "TENTATIVE") return "busy";
+  return (transp || "").trim().toUpperCase() === "TRANSPARENT" ? "free" : "busy";
+}
 // The address of a mailto: value ("" for anything else), lower-case.
 export const mailOf = (value: string) => (/^mailto:/i.test(value.trim()) ? value.trim().slice(7).trim().toLowerCase() : "");
 // A parameter value: RFC 6868 (^^, ^', ^n) read back.
@@ -536,6 +549,7 @@ function eventOf(props: Property[], cal: Calendar, zone: string, recurring: bool
         .slice(0, 200),
       location: unText(get("LOCATION")?.value || ""),
       organizer: mailOf(get("ORGANIZER")?.value || ""),
+      show: icsShow(get("TRANSP")?.value, get("X-MICROSOFT-CDO-BUSYSTATUS")?.value),
     };
   } catch {
     return null;

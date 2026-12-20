@@ -32,6 +32,7 @@ import type { ChannelSummary, NotifyLevel } from "@/lib/chat";
 import type { ChannelPerson } from "@/lib/chat-settings";
 import type { ChatWebhookView } from "@/lib/chat-webhooks";
 import { copyRefusedText, copyToClipboard } from "../clipboard-fallback";
+import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 
 const EmojiPicker = dynamic(() => import("../emoji-picker"), { ssr: false });
 
@@ -447,6 +448,10 @@ function MembersSection({
   const [people, setPeople] = useState<ChannelPerson[] | null>(null);
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState<string[]>([]);
+  // Who is around, and the state from their calendars ("Im Termin bis
+  // 15:00", "Abwesend bis …", #951 and lib/scheduling/calendar-status.ts).
+  const presence = usePresence(ctx.workspaceId);
+  const presenceWords = usePresenceWords();
   const load = useCallback(async () => {
     try {
       const answer = await api<{ people: ChannelPerson[]; more: boolean }>(`/api/chat/people?channel=${channel.id}`);
@@ -572,14 +577,16 @@ function MembersSection({
         <ul className="cs-people" aria-label={t("Mitglieder", "Members")}>
           {(people ?? []).map((p) => {
             const why = reason(p);
+            const here = presence[p.id];
             return (
               <li key={p.id} className="cs-person">
                 <Avatar name={p.name} userId={p.id} />
                 <span className="cs-person-text">
                   <span className="cs-person-name">
-                    {p.name}
+                    {here && <PresenceDot presence={here} />} {p.name}
                     {p.id === ctx.me.id && <span className="muted"> {t("(du)", "(you)")}</span>}
                   </span>
+                  {here && (here.call || here.meeting || here.out) && <span className="cs-person-status">{presenceWords(here)}</span>}
                   {why && (
                     <span className="cs-person-role">
                       <ShieldCheck size={12} aria-hidden="true" /> {p.admin === "promoted" ? why : `${t("Kanal-Admin", "Channel admin")} · ${why}`}

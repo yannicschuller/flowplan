@@ -14,13 +14,16 @@
 //   offline  otherwise.
 //   In a call: in a call of this workspace right now (call_members, #952).
 //   In a meeting: a running meeting of the calendar – #953 registers it
-//   (registerStatusSource); nothing until then.
+//   (registerStatusSource); nothing until then. With it, from calendars:
+//   "in a meeting until" and "away until" (out of office) –
+//   lib/scheduling/calendar-status.ts.
 // Kept in memory per instance; several instances or processes tell each
 // other over the bus (at most every SHARE_EVERY_MS per person).
 //
 // Who sees it: full members of a workspace (no guests, no share links)
 // see the state of the full members of that workspace – of nobody else,
-// and nothing but the state: no times, no places (not which call or page).
+// and nothing but the state: no places (not which call, page or meeting);
+// the only time is when an automatic state from calendars ends.
 //
 // Status (table user_status, schema 172): an emoji and a short text, with
 // an optional end; do not disturb until a time; daily quiet hours in the
@@ -42,7 +45,9 @@ export const STATUS_LIMITS = { text: 100, emoji: 32, presenceIds: 2000 } as cons
 
 export type PresenceState = "online" | "away" | "offline";
 export type Seen = { live: number; active: number };
-export type PersonPresence = { state: PresenceState; call?: true; meeting?: true; dnd?: true; status?: { emoji: string | null; text: string | null } };
+// `until`: when the meeting or busy time ends; `out`: out of office until
+// then (the automatic status from calendars, lib/scheduling/calendar-status.ts).
+export type PersonPresence = { state: PresenceState; call?: true; meeting?: true; until?: number; out?: number; dnd?: true; status?: { emoji: string | null; text: string | null } };
 
 // The rule, pure (tests/chat-presence.test.ts).
 export function presenceState(seen: Seen | undefined, streams: number, now: number): PresenceState {
@@ -156,8 +161,27 @@ export function resetPresence() {
 // ---- "In a meeting" (#953) ----
 
 // A source of further states – the calendar's running meetings (#953):
-// which of these people of the workspace are in a meeting now.
-export type StatusSource = (workspaceId: string, userIds: string[], now: number) => Promise<Iterable<string>>;
+// which of these people of the workspace are in a meeting now, either as
+// ids or with what is known: in a meeting (`meeting`, of this workspace),
+// and the automatic state from their calendars (`auto`).
+export type SourceState = { meeting?: boolean; auto?: { kind: "meeting" | "out"; until: number } };
+export type StatusSource = (workspaceId: string, userIds: string[], now: number) => Promise<Iterable<string> | Map<string, SourceState>>;
+
+// The automatic state on a person's presence. A status set by hand (emoji
+// or text) wins: then only a running meeting of the workspace shows, as
+// before, without its end. Pure (tests/chat-presence.test.ts).
+export function applyAutoStatus(entry: PersonPresence, state: SourceState) {
+  const manual = !!entry.status;
+  if (state.meeting) entry.meeting = true;
+  if (!state.auto || manual) return entry;
+  if (state.auto.kind === "out") {
+    entry.out = state.auto.until;
+    return entry;
+  }
+  entry.meeting = true;
+  entry.until = Math.max(entry.until ?? 0, state.auto.until);
+  return entry;
+}
 const sources = ((globalThis as { flowplanChatStatusSources?: Set<StatusSource> }).flowplanChatStatusSources ??= new Set());
 let schedulingSource: Promise<unknown> | null = null;
 export function registerStatusSource(source: StatusSource) {
@@ -192,12 +216,18 @@ export async function workspacePresence(user: Identity, workspaceId: unknown, op
       await all<{ user_id: string }>("SELECT DISTINCT m.user_id FROM call_members m JOIN calls c ON c.id=m.call_id WHERE c.workspace_id=?", wid)
     ).map((r) => r.user_id),
   );
-  const meeting = new Set<string>();
+  const found = new Map<string, SourceState>();
   // Scheduled meetings (#953) register their source on first use.
   await (schedulingSource ??= import("./scheduling/presence").catch(() => null));
   for (const source of sources)
     try {
-      for (const id of await source(wid, people, now)) meeting.add(id);
+      const answer = await source(wid, people, now);
+      if (answer instanceof Map)
+        for (const [id, state] of answer) {
+          const before = found.get(id) ?? {};
+          found.set(id, { meeting: before.meeting || state.meeting, auto: state.auto ?? before.auto });
+        }
+      else for (const id of answer) found.set(id, { ...found.get(id), meeting: true });
     } catch (error) {
       console.error("Chat status source failed", error);
     }
@@ -208,10 +238,11 @@ export async function workspacePresence(user: Identity, workspaceId: unknown, op
   for (const person of people) {
     const entry: PersonPresence = { state: presenceOf(person, now) };
     if (inCall.has(person)) entry.call = true;
-    if (meeting.has(person)) entry.meeting = true;
     const s = statuses.get(person);
     if (s && silencedBy(s, now)) entry.dnd = true;
     if (s && (s.emoji || s.text) && (s.expires_at === null || Number(s.expires_at) > now)) entry.status = { emoji: s.emoji, text: s.text };
+    const state = found.get(person);
+    if (state) applyAutoStatus(entry, state);
     if (entry.state !== "offline" || Object.keys(entry).length > 1) out[person] = entry;
   }
   return { people: out };

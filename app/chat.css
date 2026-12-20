@@ -889,6 +889,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* In a call, in a meeting until …, away until … (components/chat/presence.tsx). */
+.cs-person-status {
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cs-person-role {
   display: inline-flex;
   align-items: center;

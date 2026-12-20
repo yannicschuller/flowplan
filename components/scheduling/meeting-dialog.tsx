@@ -3,7 +3,9 @@
 // the title; day, start – end and time zone; the repeat; who is invited
 // (members, and addresses by e-mail when the instance sends mail) with
 // "Zeit finden" below it – it asks for everyone's busy times (only blocks,
-// never what they are) and offers the free ones –; then, folded away under
+// never what they are), shows them in the scheduling grid
+// (components/scheduling/scheduling-grid.tsx) and offers the free ones –;
+// then, folded away under
 // "Mehr Optionen", the reminder and the agenda. Planning a new meeting is
 // the step dialog of components/scheduling/meeting-wizard.tsx.
 import { useMemo, useState, type ReactNode } from "react";
@@ -16,6 +18,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
 import { MEETING_LIMITS, REMIND_CHOICES, clock, durationTo, minutesOf } from "@/lib/meeting-wizard";
 import { formatWhen, localOf, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
+import { SchedulingGrid } from "./scheduling-grid";
 import "@/app/scheduling.css";
 
 export type MeetingDialogContext = {
@@ -95,6 +98,11 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
   const rule = (): Recurrence | null =>
     freq ? { freq, interval: Math.max(1, Math.min(99, interval || 1)), ...(until ? { until } : {}), ...(count && !until ? { count: Number(count) } : {}) } : null;
 
+  const gridPeople = useMemo(() => [ctx.me.id, ...members], [ctx.me.id, members]);
+  const nameOf = useMemo(() => {
+    const names = new Map([[ctx.me.id, ctx.me.name], ...ctx.members.map((m) => [m.id, m.name] as const)]);
+    return (id: string) => names.get(id) ?? "";
+  }, [ctx.me, ctx.members]);
   async function findTime() {
     try {
       const from = Math.max(Date.now(), zonedMs(`${start.slice(0, 10)}T00:00`, zone));
@@ -105,6 +113,8 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         to: String(from + 14 * 86_400_000),
         duration: String(duration),
         zone,
+        // Its own time is not busy.
+        except: meeting.id,
       });
       setFree(await api<FreeBusy>(`/api/scheduling/freebusy?${q}`));
     } catch (e) {
@@ -267,6 +277,21 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
               <button type="button" className="button compact" onClick={() => void findTime()}>
                 <MagnifyingGlass size={14} aria-hidden="true" /> {t("Zeit finden", "Find a time")}
               </button>
+              {free && (
+                <SchedulingGrid
+                  workspaceId={ctx.workspaceId}
+                  people={gridPeople}
+                  names={nameOf}
+                  start={start}
+                  duration={duration}
+                  zone={zone}
+                  except={meeting.id}
+                  onChange={(s, d) => {
+                    setStart(s);
+                    setDuration(d);
+                  }}
+                />
+              )}
               {free && free.people.some((p) => !p.shared) && (
                 <p className="mp-note">
                   {t("Ohne freigegebene Zeiten:", "Without shared times:")} {free.people.filter((p) => !p.shared).map((p) => p.name).join(", ")}
