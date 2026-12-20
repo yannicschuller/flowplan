@@ -201,6 +201,11 @@ export const instanceSettingsSchema = z.object({
   // person asks, and then the mail's text goes through this server to the
   // AI provider. Off by default.
   mailClientAi: z.boolean().default(false),
+  // "Postfächer teilen erlauben" (docs/specs/mail.md "Shared mailboxes"):
+  // a person may share a connected mailbox, end-to-end encrypted, with
+  // people or a workspace. Off: nothing new is shared; existing shared
+  // mailboxes keep working until their owners end them.
+  mailClientShare: z.boolean().default(true),
   // The public OAuth client id of a Microsoft app (its GUID; PKCE in the
   // browser, no client secret ever). '' = no sign-in with Microsoft. Gmail
   // works with an app password only: Google's token endpoint wants a client
@@ -289,6 +294,7 @@ const defaults: InstanceSettings = {
   publicDailyLimit: 0,
   mailClient: false,
   mailClientAi: false,
+  mailClientShare: true,
   mailClientMicrosoftId: "",
   mailRelayConnections: 4,
   mailRelayDailyMb: 2048,

@@ -26,11 +26,16 @@ import {
   fromBase64,
   parseRecoveryKey,
   PBKDF2_ITERATIONS,
+  generateKeyPair,
+  importPrivateKey,
+  openKey,
   randomBytes,
   RECOVERY_BYTES,
+  sealKey,
   toBase64,
   type PassphraseWrap,
   type RecoveryWrap,
+  type SealedKey,
 } from "./e2ee";
 
 export { DecryptError };
@@ -52,7 +57,13 @@ export type VaultPrfWrap = {
 export type VaultData = { alg: "AES-256-GCM"; v: number; iv: string; ct: string };
 // What the browser sends with PUT /api/mail/vault (and GET returns, with
 // `version` and `updatedAt`).
-export type VaultBody = { format: number; passphrase: PassphraseWrap; recovery: RecoveryWrap; prf: VaultPrfWrap[]; data: VaultData };
+// The vault's key pair for shared mailboxes (docs/specs/mail.md "Shared
+// mailboxes"): the X25519 public key in the clear (others seal mailbox keys
+// for it), the private key (PKCS#8) encrypted with the vault key. Vaults
+// made before shared mailboxes have none; the browser adds one at the next
+// unlock (ensureIdentity).
+export type VaultIdentity = { publicKey: string; privateKey: VaultData };
+export type VaultBody = { format: number; passphrase: PassphraseWrap; recovery: RecoveryWrap; prf: VaultPrfWrap[]; data: VaultData; identity?: VaultIdentity };
 export type StoredVault = VaultBody & { version: number; updatedAt: number };
 // The unlocked key, only ever in the browser's memory.
 export type VaultKey = { raw: Uint8Array; key: CryptoKey };
@@ -62,6 +73,7 @@ const DATA_AAD = "flowplan:mail:vault-data:v1";
 const RECOVERY_INFO = "flowplan mail recovery v1";
 const PRF_INFO = "flowplan mail prf v1";
 const CACHE_INFO = "flowplan mail device-cache v1";
+const PRIVATE_AAD = "flowplan:mail:private-key:v1";
 const IV_BYTES = 12;
 
 const subtle = () => {
@@ -195,6 +207,65 @@ export async function addPrf(body: VaultBody, key: VaultKey, credentialId: strin
   return { ...body, prf: [...rest, { credentialId, input: toBase64(input), wrap: await wrapWithSecret(key, prfOutput, PRF_INFO) }] };
 }
 export const removePrf = (body: VaultBody, credentialId: string): VaultBody => ({ ...body, prf: body.prf.filter((p) => p.credentialId !== credentialId) });
+
+// ---- The vault's key pair (shared mailboxes) ----
+
+// A new key pair for this vault: the identity to store with the body, the
+// private key for this session.
+export async function createIdentity(key: VaultKey): Promise<{ identity: VaultIdentity; privateKey: CryptoKey }> {
+  const pair = await generateKeyPair();
+  const { iv, ct } = await seal(key.key, pair.pkcs8, PRIVATE_AAD);
+  const privateKey = await importPrivateKey(pair.pkcs8);
+  pair.pkcs8.fill(0);
+  return { identity: { publicKey: pair.publicKey, privateKey: { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct } }, privateKey };
+}
+export async function openIdentity(key: VaultKey, identity: VaultIdentity): Promise<CryptoKey> {
+  const pkcs8 = await open(key.key, identity.privateKey.iv, identity.privateKey.ct, PRIVATE_AAD);
+  try {
+    return await importPrivateKey(pkcs8);
+  } finally {
+    pkcs8.fill(0);
+  }
+}
+// The body with a key pair: unchanged when it has one, else with a new one
+// (the migration of vaults made before shared mailboxes).
+export async function ensureIdentity(body: VaultBody, key: VaultKey): Promise<{ body: VaultBody; privateKey: CryptoKey; added: boolean }> {
+  if (body.identity) return { body, privateKey: await openIdentity(key, body.identity), added: false };
+  const created = await createIdentity(key);
+  return { body: { ...body, identity: created.identity }, privateKey: created.privateKey, added: true };
+}
+
+// ---- Shared mailboxes ----
+//
+// A shared mailbox has its own random 256-bit mailbox key. It encrypts the
+// account (host, user name, password or refresh token, signature) and is
+// sealed for each person with access, to the public key of their vault
+// (X25519 + HKDF + AES-GCM, lib/e2ee.ts sealKey). The context names the
+// mailbox and the key version, not the person, so an account merge keeps
+// a sealed key usable (the recipient is fixed by the public key anyway).
+export type MailboxKey = { version: number; raw: Uint8Array; key: CryptoKey };
+export const shareKeyContext = (shareId: string, version: number) => `flowplan:mail:share-key:v1:${shareId}:${version}`;
+const shareDataAad = (shareId: string, version: number) => `flowplan:mail:share-data:v1:${shareId}:${version}`;
+
+export async function newMailboxKey(version: number): Promise<MailboxKey> {
+  const raw = randomBytes(32);
+  return { version, raw, key: await aesKey(raw) };
+}
+export async function sealMailboxKey(mailboxKey: MailboxKey, publicKey: string, shareId: string): Promise<SealedKey> {
+  return sealKey(mailboxKey.raw, publicKey, shareKeyContext(shareId, mailboxKey.version));
+}
+export async function openMailboxKey(sealed: SealedKey, privateKey: CryptoKey, shareId: string, version: number): Promise<MailboxKey> {
+  const raw = await openKey(sealed, privateKey, shareKeyContext(shareId, version));
+  return { version, raw, key: await aesKey(raw) };
+}
+// The account, bound to the mailbox and the key version.
+export async function encryptShare(mailboxKey: MailboxKey, shareId: string, contents: unknown): Promise<VaultData> {
+  const { iv, ct } = await seal(mailboxKey.key, utf8(JSON.stringify(contents)), shareDataAad(shareId, mailboxKey.version));
+  return { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct };
+}
+export async function decryptShare<T = unknown>(mailboxKey: MailboxKey, shareId: string, data: VaultData): Promise<T> {
+  return JSON.parse(decoder.decode(await open(mailboxKey.key, data.iv, data.ct, shareDataAad(shareId, mailboxKey.version)))) as T;
+}
 
 // ---- The device cache ----
 

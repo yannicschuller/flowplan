@@ -76,3 +76,54 @@ export async function openGalleryMail(page: Page, ctx: SceneContext, hash = "#ma
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
   await page.locator(".mail-list .mail-row").nth(2).waitFor({ timeout: 30_000 });
 }
+
+// A mailbox someone else shared with the gallery account (docs/specs/mail.md
+// "Shared mailboxes"), answered in the browser only: once the vault has its
+// key pair (stored by the browser at unlock), the fake account is encrypted
+// with a mailbox key sealed for it, as the owner's browser would, and
+// GET /api/mail/shares returns it. Nothing of it is stored on the server.
+export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
+  const { encryptShare, newMailboxKey, sealMailboxKey } = await import("../../lib/mail-vault");
+  const shareId = "6a1f2c3d-4b5e-4f60-8a7b-9c0d1e2f3a4b";
+  await page.route("**/api/mail/shares", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const stored = (await (await ctx.api.get("/api/mail/vault")).json()) as { vault: { identity?: { publicKey: string } } | null };
+    const publicKey = stored.vault?.identity?.publicKey;
+    if (!publicKey) return route.fulfill({ json: { shares: [] } });
+    const key = await newMailboxKey(1);
+    const account = {
+      id: "gallery2",
+      email: GALLERY_MAIL.user,
+      name: "Support team",
+      label: "Support team",
+      imap: { host: GALLERY_MAIL_HOST, port: 993, user: GALLERY_MAIL.user },
+      smtp: { host: GALLERY_MAIL_HOST, port: 465, user: GALLERY_MAIL.user },
+      auth: { kind: "password", password: GALLERY_MAIL.password },
+      signature: "",
+      sentSavedByServer: false,
+    };
+    const grace = { userId: "00000000-0000-4000-8000-00000000a001", name: "Grace Hopper" };
+    await route.fulfill({
+      json: {
+        shares: [
+          {
+            id: shareId,
+            role: "member",
+            owner: grace,
+            workspace: null,
+            keyVersion: 1,
+            rotatePending: false,
+            version: 1,
+            updatedAt: Date.now(),
+            data: await encryptShare(key, shareId, account),
+            myKey: await sealMailboxKey(key, publicKey, shareId),
+            people: [{ userId: "00000000-0000-4000-8000-00000000a002", name: "Ada Lovelace" }],
+            holders: [],
+            pending: [],
+            waiting: [],
+          },
+        ],
+      },
+    });
+  });
+}

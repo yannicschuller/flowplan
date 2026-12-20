@@ -47,6 +47,15 @@ export function MailClientSettings() {
           "Summaries, tasks and drafts from a mail – only on a click. Then that mail's text goes through this server to the AI provider; the person sees a notice first.",
         )}
       />
+      <InstanceSwitch
+        field="mailClientShare"
+        disabled={!on}
+        label={t("Postfächer teilen erlauben", "Allow sharing mailboxes")}
+        description={t(
+          "Wer ein Konto verbunden hat, kann es Ende-zu-Ende-verschlüsselt mit Personen oder einem Arbeitsbereich teilen. Ausgeschaltet wird nichts Neues geteilt; bestehende geteilte Postfächer bleiben.",
+          "Who connected an account can share it, end-to-end encrypted, with people or a workspace. Off, nothing new is shared; existing shared mailboxes stay.",
+        )}
+      />
       {on && (
         <>
           <InstanceText

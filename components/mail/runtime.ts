@@ -14,8 +14,15 @@ import {
   addPrf,
   changePassphrase,
   createVault,
+  decryptShare,
   decryptVault,
   DecryptError,
+  encryptShare,
+  ensureIdentity,
+  newMailboxKey,
+  openMailboxKey,
+  sealMailboxKey,
+  type MailboxKey,
   newPrfInput,
   prfInput,
   renewRecovery,
@@ -37,6 +44,7 @@ import { RelayError } from "@/lib/mail/transport";
 import { setMailUnread } from "@/lib/mail-unread";
 import {
   emptyContents,
+  normalizeAccount,
   normalizeContents,
   ownAddresses,
   type MailAccount,
@@ -61,6 +69,9 @@ import {
 } from "@/lib/mail-app/inbox";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
+import { mailCardHash } from "@/lib/mail-card";
+import { setMailKnown, type MailCardOpen } from "@/lib/mail-known";
+import type { MailSharePerson, SharedMailboxInfo } from "@/lib/mail-shares";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
 export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
@@ -83,7 +94,24 @@ export type MailSnapshot = {
   // Asked for from elsewhere (the sidebar, a shortcut), done by the mail
   // screen once it shows.
   intent: { kind: "compose" | "settings"; at: number } | null;
+  // Shared mailboxes (docs/specs/mail.md "Shared mailboxes") by account id:
+  // who shared it, with whom, and my role.
+  shares: Record<string, ShareMeta>;
+  // Shared with me but not sealed for my vault yet (someone who has it
+  // seals it when they open mail).
+  sharesWaiting: { shareId: string; owner: string }[];
 };
+
+export type ShareMeta = {
+  shareId: string;
+  role: "owner" | "member";
+  owner: MailSharePerson;
+  workspace: { id: string; name: string } | null;
+  people: MailSharePerson[];
+  // People with access who have no mail vault yet.
+  waiting: MailSharePerson[];
+};
+type SharedEntry = { info: SharedMailboxInfo; key: MailboxKey; account: MailAccount };
 
 export type SendJob = {
   accountId: string;
@@ -113,6 +141,22 @@ const connectionLost = (error: unknown) =>
   (error instanceof Error && error.name === "TlsError");
 
 type VaultAnswer = { vault: StoredVault | null };
+
+async function sharesRequest(body?: unknown, query = ""): Promise<Response> {
+  return fetch(`/api/mail/shares${query}`, {
+    method: body ? "POST" : "GET",
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+async function sharesPost<T = Record<string, unknown>>(body: unknown): Promise<T> {
+  const response = await sharesRequest(body);
+  if (!response.ok) throw await vaultError(response);
+  return (await response.json()) as T;
+}
+export type ShareCandidates = { people: { userId: string; name: string; email: string; publicKey: string | null }[]; workspaces: { id: string; name: string }[] };
 
 async function vaultRequest(method: "GET" | "PUT" | "DELETE", body?: unknown): Promise<Response> {
   return fetch("/api/mail/vault", {
@@ -157,6 +201,10 @@ export class MailRuntime {
   private saving: Promise<unknown> = Promise.resolve();
   private parsed = new Map<string, ParsedMail>();
   private lastSeenInbox = new Map<string, number>();
+  // The vault's private key (shared mailboxes), only while unlocked.
+  private privateKey: CryptoKey | null = null;
+  // Shared mailboxes opened with it, by account id.
+  private shared = new Map<string, SharedEntry>();
   readonly sendQueue: UndoSendQueue<SendJob>;
   onNewMail: ((account: MailAccount, envelopes: CachedEnvelope[]) => void) | null = null;
   onSendFailed: ((job: SendJob, error: unknown) => void) | null = null;
@@ -179,6 +227,8 @@ export class MailRuntime {
       lists: {},
       sending: [],
       intent: null,
+      shares: {},
+      sharesWaiting: [],
     };
     this.sendQueue = new UndoSendQueue<SendJob>((job) => this.sendNow(job), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
     this.sendQueue.subscribe(() => this.set({ sending: this.sendQueue.pending() }));
@@ -196,6 +246,13 @@ export class MailRuntime {
   private set(patch: Partial<MailSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
     if ("unread" in patch || "accounts" in patch || "folders" in patch) setMailUnread(this.inboxUnread());
+    if ("phase" in patch || "accounts" in patch) {
+      const phase = this.snapshot.phase;
+      setMailKnown({
+        state: phase === "unlocked" || phase === "none" ? "unlocked" : phase === "loading" ? "loading" : "locked",
+        accounts: new Set(phase === "unlocked" ? this.snapshot.accounts.map((a) => a.id) : []),
+      });
+    }
     for (const listener of this.listeners) listener();
   }
   private setList(key: string, patch: Partial<ListState>) {
@@ -365,12 +422,237 @@ export class MailRuntime {
     this.set({
       phase: "unlocked",
       passkeys: this.body.prf.map((p) => p.credentialId),
-      accounts: contents.accounts,
+      accounts: this.withShared(contents.accounts),
       settings: contents.settings,
       recents: contents.recents,
     });
     this.startWatching();
     for (const account of contents.accounts) void this.refreshFolders(account.id).catch(() => undefined);
+    // The vault's key pair for shared mailboxes: vaults from before get one
+    // now. Without it stored, nothing can be shared with this vault.
+    void this.openShares(key);
+  }
+
+  private async openShares(key: VaultKey) {
+    const generation = this.generation;
+    try {
+      let privateKey: CryptoKey | null = null;
+      for (let attempt = 0; attempt < 3 && !privateKey; attempt++) {
+        if (!this.body || generation !== this.generation) return;
+        const ensured = await ensureIdentity(this.body, key);
+        try {
+          if (ensured.added) await this.storeBody(ensured.body);
+          privateKey = ensured.privateKey;
+        } catch (error) {
+          // Another device or tab saved first (maybe with its own new key
+          // pair): read the vault again and use what is stored.
+          if (!(error instanceof VaultConflict)) throw error;
+          const response = await vaultRequest("GET");
+          if (!response.ok) throw await vaultError(response);
+          const { vault } = (await response.json()) as VaultAnswer;
+          if (!vault) return;
+          await this.adopt(vault);
+        }
+      }
+      if (generation !== this.generation || !privateKey) return;
+      this.privateKey = privateKey;
+      await this.loadShares();
+    } catch {
+      // Shared mailboxes stay away until the next unlock; one's own work.
+    }
+  }
+
+  // Own accounts and the shared mailboxes (a shared one wins over an own
+  // copy of the same account, left by an interrupted share).
+  private withShared(own: MailAccount[]): MailAccount[] {
+    return [...own.filter((a) => !this.shared.has(a.id)), ...[...this.shared.values()].map((e) => e.account)];
+  }
+  private publishShares(waiting: { shareId: string; owner: string }[] = this.snapshot.sharesWaiting) {
+    const shares: Record<string, ShareMeta> = {};
+    for (const [id, e] of this.shared)
+      shares[id] = { shareId: e.info.id, role: e.info.role, owner: e.info.owner, workspace: e.info.workspace, people: e.info.people, waiting: e.info.waiting };
+    this.set({ accounts: this.withShared(this.contents.accounts), shares, sharesWaiting: waiting });
+  }
+  shareOf(accountId: string): ShareMeta | null {
+    return this.snapshot.shares[accountId] ?? null;
+  }
+  get canShare() {
+    return !!this.privateKey && this.boot.share !== false;
+  }
+
+  // ---- Shared mailboxes ----
+
+  // The shared mailboxes from the server, opened with the vault's private
+  // key; then the housekeeping only a browser can do: sealing the mailbox
+  // key for people who got access (a newcomer to a shared workspace) and a
+  // new key after someone lost access.
+  async loadShares(housekeeping = true): Promise<void> {
+    if (!this.privateKey) return;
+    const generation = this.generation;
+    const response = await sharesRequest();
+    if (!response.ok) throw await vaultError(response);
+    const { shares } = (await response.json()) as { shares: SharedMailboxInfo[] };
+    if (generation !== this.generation || !this.privateKey) return;
+    const next = new Map<string, SharedEntry>();
+    const waiting: { shareId: string; owner: string }[] = [];
+    for (const info of shares) {
+      if (!info.myKey) {
+        waiting.push({ shareId: info.id, owner: info.owner.name });
+        continue;
+      }
+      try {
+        const key = await openMailboxKey(info.myKey, this.privateKey, info.id, info.keyVersion);
+        const account = normalizeAccount(await decryptShare(key, info.id, info.data));
+        if (account) next.set(account.id, { info, key, account });
+      } catch {
+        // A key or data that does not open: left out.
+      }
+    }
+    if (generation !== this.generation) return;
+    const before = this.shared;
+    this.shared = next;
+    this.publishShares(waiting);
+    for (const [id, entry] of next) {
+      const old = before.get(id);
+      if (!old) void this.refreshFolders(id).catch(() => undefined);
+      else if (JSON.stringify(old.account) !== JSON.stringify(entry.account)) this.dropClient(id);
+    }
+    for (const id of before.keys()) if (!next.has(id) && !this.contents.accounts.some((a) => a.id === id)) this.dropClient(id);
+    this.restartWatching();
+    if (!housekeeping) return;
+    let changed = false;
+    for (const entry of next.values()) {
+      try {
+        if (entry.info.rotatePending) changed = (await this.rotateShare(entry)) || changed;
+        else if (entry.info.pending.length) changed = (await this.sealPending(entry)) || changed;
+      } catch {
+        // Someone else's browser may have done it first; the next load sees.
+      }
+    }
+    if (changed) await this.loadShares(false);
+  }
+
+  private entryOf(shareId: string) {
+    for (const entry of this.shared.values()) if (entry.info.id === shareId) return entry;
+    throw new Error("no-share");
+  }
+
+  private async sealPending(entry: SharedEntry) {
+    const keys = await Promise.all(entry.info.pending.map(async (p) => ({ userId: p.userId, sealed: await sealMailboxKey(entry.key, p.publicKey, entry.info.id) })));
+    if (!keys.length) return false;
+    await sharesPost({ action: "keys.seal", shareId: entry.info.id, keyVersion: entry.key.version, keys });
+    return true;
+  }
+
+  // A new mailbox key for everyone who still has access; the account is
+  // encrypted again with it. Who was removed keeps at most the old key –
+  // and whatever they already read (the password: change it at the provider).
+  private async rotateShare(entry: SharedEntry) {
+    const fresh = await newMailboxKey(entry.key.version + 1);
+    const data = await encryptShare(fresh, entry.info.id, entry.account);
+    const keys = await Promise.all(entry.info.holders.map(async (h) => ({ userId: h.userId, sealed: await sealMailboxKey(fresh, h.publicKey, entry.info.id) })));
+    await sharesPost({ action: "rotate", shareId: entry.info.id, keyVersion: fresh.version, baseVersion: entry.info.version, data, keys });
+    return true;
+  }
+
+  // Shares one of my own accounts: the account moves out of my vault into
+  // a shared mailbox (encrypted with a new mailbox key, sealed for me).
+  async shareAccount(accountId: string): Promise<string> {
+    const account = this.contents.accounts.find((a) => a.id === accountId);
+    const identity = this.body?.identity;
+    if (!account || !identity || !this.privateKey) throw new DecryptError();
+    const id = crypto.randomUUID();
+    const key = await newMailboxKey(1);
+    await sharesPost({ action: "create", id, data: await encryptShare(key, id, account), key: await sealMailboxKey(key, identity.publicKey, id) });
+    await this.loadShares(false);
+    await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== accountId) }));
+    return id;
+  }
+  async shareCandidates(): Promise<ShareCandidates> {
+    const response = await sharesRequest(undefined, "?candidates=1");
+    if (!response.ok) throw await vaultError(response);
+    const answer = (await response.json()) as { people: (ShareCandidates["people"][number] & { publicKey?: string | null })[]; workspaces: ShareCandidates["workspaces"] };
+    return { people: answer.people.map((p) => ({ ...p, publicKey: p.publicKey ?? null })), workspaces: answer.workspaces };
+  }
+  // People get access; those with a mail vault get the key at once, the
+  // others when they have set up mail and someone with it opens mail.
+  async addSharePeople(shareId: string, people: { userId: string; publicKey: string | null }[]) {
+    const entry = this.entryOf(shareId);
+    const list = await Promise.all(people.map(async (p) => ({ userId: p.userId, sealed: p.publicKey ? await sealMailboxKey(entry.key, p.publicKey, shareId) : null })));
+    await sharesPost({ action: "people.add", shareId, keyVersion: entry.key.version, people: list });
+    await this.loadShares();
+  }
+  async setShareWorkspace(shareId: string, workspaceId: string | null) {
+    await sharesPost({ action: "workspace.set", shareId, workspaceId });
+    await this.loadShares();
+  }
+  // Removes someone: their sealed key goes, and the mailbox gets a new one
+  // right away (loadShares rotates).
+  async removeSharePerson(shareId: string, userId: string) {
+    await sharesPost({ action: "people.remove", shareId, userId });
+    await this.loadShares();
+  }
+  // Ends the sharing: the account goes back into my own vault, the shared
+  // mailbox is deleted for everyone.
+  async stopSharing(shareId: string) {
+    const entry = this.entryOf(shareId);
+    const account = entry.account;
+    await this.update((c) => ({ ...c, accounts: [...c.accounts.filter((a) => a.id !== account.id), account] }));
+    await sharesPost({ action: "delete", shareId });
+    await this.loadShares(false);
+  }
+  async leaveShare(shareId: string) {
+    const entry = this.entryOf(shareId);
+    await sharesPost({ action: "people.remove", shareId, userId: this.userId });
+    await this.forgetAccount(entry.account.id);
+    await this.loadShares(false);
+  }
+  // A changed account of a shared mailbox (edited by the owner, a new OAuth
+  // refresh token by anyone): encrypted with the mailbox key, saved with
+  // the version read; on a conflict read again and retried once.
+  private async saveShared(account: MailAccount) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const entry = this.shared.get(account.id);
+      if (!entry) throw new Error("no-share");
+      try {
+        const data = await encryptShare(entry.key, entry.info.id, account);
+        const saved = await sharesPost<{ version: number }>({ action: "update", shareId: entry.info.id, keyVersion: entry.key.version, baseVersion: entry.info.version, data });
+        this.shared.set(account.id, { ...entry, account, info: { ...entry.info, version: saved.version, data } });
+        this.publishShares();
+        return;
+      } catch (error) {
+        if ((error as { status?: number }).status !== 409 || attempt) throw error;
+        await this.loadShares(false);
+      }
+    }
+  }
+
+  // ---- Mail cards in pages ----
+
+  // Finds the mail a card refers to (lib/mail-card.ts) in my mailboxes:
+  // the folder by its hash, the message by its UID and the hash of its
+  // Message-ID, else by searching that day in the folder.
+  async findCard(card: MailCardOpen): Promise<{ account: string; folder: string; uid: number } | null> {
+    const account = this.account(card.account);
+    if (!account) return null;
+    const folders = this.snapshot.folders[account.id] ?? (await this.refreshFolders(account.id));
+    let folder: string | null = null;
+    for (const f of folders) if ((await mailCardHash(account.id, "folder", f.path)) === card.folder) folder = f.path;
+    if (!folder) return null;
+    const matches = async (messageId: string | null | undefined) => !card.message || (!!messageId && (await mailCardHash(account.id, "message", messageId.trim())) === card.message);
+    const atUid = await this.envelope(account.id, folder, card.uid).catch(() => null);
+    if (atUid && (await matches(atUid.messageId))) return { account: account.id, folder, uid: card.uid };
+    if (!card.message || !card.date) return null;
+    const day = new Date(card.date);
+    const target = folder;
+    const found = await this.exclusive(account.id, async (client) => {
+      await this.ensureSelected(client, account.id, target);
+      const uids = await client.search({ since: new Date(day.getTime() - 86_400_000), before: new Date(day.getTime() + 2 * 86_400_000) });
+      if (!uids.length) return [];
+      return client.fetchEnvelopes(uidSet(uids.slice(-200)));
+    });
+    for (const message of found) if (message.uid && (await matches(message.envelope?.messageId))) return { account: account.id, folder, uid: message.uid };
+    return null;
   }
   // A newer vault from the server while unlocked (another device saved).
   private async adopt(vault: StoredVault) {
@@ -378,7 +660,7 @@ export class MailRuntime {
     this.body = vault;
     const contents = normalizeContents(await decryptVault(this.key, vault.data));
     this.contents = contents;
-    this.set({ accounts: contents.accounts, settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId) });
+    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId) });
   }
 
   // Locks: keys and contents leave memory, connections close. Mails still
@@ -399,23 +681,25 @@ export class MailRuntime {
     this.parsed.clear();
     this.dirty.clear();
     this.lastSeenInbox.clear();
+    this.privateKey = null;
+    this.shared.clear();
     if (this.key) this.key.raw.fill(0);
     this.key = null;
     this.cacheKeys = null;
     this.contents = emptyContents();
     if (this.snapshot.phase === "unlocked")
-      this.set({ phase: this.body ? "locked" : "none", accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {} });
+      this.set({ phase: this.body ? "locked" : "none", accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
   }
 
   private async storeBody(body: VaultBody) {
     if (!this.body) throw new DecryptError();
     // Exactly the fields the server takes (it refuses any other, strictly).
-    const { format, passphrase, recovery, prf, data } = body;
-    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, data });
+    const { format, passphrase, recovery, prf, data, identity } = body;
+    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, data, ...(identity ? { identity } : {}) });
     if (response.status === 409) throw new VaultConflict();
     if (!response.ok) throw await vaultError(response);
     const stored = (await response.json()) as { version: number; updatedAt: number };
-    this.body = { format, passphrase, recovery, prf, data, ...stored };
+    this.body = { format, passphrase, recovery, prf, data, ...(identity ? { identity } : {}), ...stored };
     this.set({ passkeys: this.body.prf.map((p) => p.credentialId) });
   }
 
@@ -439,7 +723,7 @@ export class MailRuntime {
           continue;
         }
         this.contents = next;
-        this.set({ accounts: next.accounts, settings: next.settings, recents: next.recents });
+        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents });
         return;
       }
       throw new Error("conflict");
@@ -469,7 +753,9 @@ export class MailRuntime {
   }
 
   async saveAccount(account: MailAccount) {
-    await this.update((c) => {
+    if (this.shared.has(account.id)) await this.saveShared(account);
+    else
+      await this.update((c) => {
       const index = c.accounts.findIndex((a) => a.id === account.id);
       const accounts = [...c.accounts];
       if (index >= 0) accounts[index] = account;
@@ -482,8 +768,21 @@ export class MailRuntime {
     this.restartWatching();
   }
 
+  // Removes an account from Flowplan. A shared mailbox: its owner deletes
+  // it for everyone, a member leaves it.
   async removeAccount(id: string) {
-    await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
+    const share = this.shared.get(id);
+    if (share) {
+      if (share.info.role === "owner") await sharesPost({ action: "delete", shareId: share.info.id });
+      else await sharesPost({ action: "people.remove", shareId: share.info.id, userId: this.userId });
+      this.shared.delete(id);
+      this.publishShares();
+    } else await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
+    await this.forgetAccount(id);
+  }
+  // The account's connection, device cache and folders go.
+  private async forgetAccount(id: string) {
+    this.shared.delete(id);
     this.dropClient(id);
     const cache = await this.cacheFor(id).catch(() => null);
     await cache?.clear().catch(() => undefined);
@@ -511,7 +810,9 @@ export class MailRuntime {
     this.tokens.set(account.id, fresh);
     if (fresh.refreshToken && fresh.refreshToken !== account.auth.refreshToken) {
       const refreshToken = fresh.refreshToken;
-      void this.update((c) => ({
+      if (this.shared.has(account.id) && account.auth.kind === "oauth") void this.saveShared({ ...account, auth: { ...account.auth, refreshToken } }).catch(() => undefined);
+      else
+        void this.update((c) => ({
         ...c,
         accounts: c.accounts.map((a) => (a.id === account.id && a.auth.kind === "oauth" ? { ...a, auth: { ...a.auth, refreshToken } } : a)),
       })).catch(() => undefined);

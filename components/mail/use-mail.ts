@@ -22,6 +22,8 @@ export type MailContext = {
   // Spaces the person may create pages in, databases they may write to.
   spaces: { id: string; name: string }[];
   databases: { id: string; title: string }[];
+  // Documents the person may write to, for "In Seite einfügen …".
+  pages: { id: string; title: string; spaceId: string }[];
   phone: boolean;
   dark: boolean;
   navigate: (hash: string) => void;

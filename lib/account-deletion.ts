@@ -163,6 +163,8 @@ const PERSONAL = [
   "e2ee_identities",
   // The mail client's encrypted vault (docs/specs/mail.md).
   "mail_vault",
+  "mail_share_keys",
+  "mail_share_people",
   // Device calendars (lib/device-calendars.ts): the databases stay.
   "device_calendar_links",
   "app_devices",
@@ -375,6 +377,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   await run("DELETE FROM call_attendance WHERE person_id=?", userId);
   // Own collections (#86), shared ones too: they are queries of this person.
   await run("DELETE FROM collections WHERE owner_id=?", userId);
+  // Mailboxes this person shared (lib/mail-shares.ts): the sharing ends.
+  await run("DELETE FROM mail_shares WHERE owner_id=?", userId);
   await run("DELETE FROM grants WHERE user_id=?", userId);
   // Open requests for someone (#528): nobody asks any more.
   await run("DELETE FROM access_requests WHERE requested_by=?", userId);
