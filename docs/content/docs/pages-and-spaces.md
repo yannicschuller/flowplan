@@ -133,7 +133,7 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** (Monat, Termine, Meetings). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: über die Tabs wischen.
+Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** ([Agenda](/scheduled-meetings) {since=0.15.1}). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen.
 
 Rechtsklick (oder lange drücken) auf Tabs blendet sie ein und aus, auch **Aufgaben** und **Favoriten**, oder wählt **Alles untereinander anzeigen** (zurück per Rechtsklick auf Überschriften). Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet. {since=0.14.3}
 

@@ -26,6 +26,6 @@ Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, g
 
 ## Übersicht und Trennen {since=0.15.1}
 
-**Einstellungen → Kalender & Issues → Gerätekalender** listet deine übernommenen Kalender mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.
+**Einstellungen → Kalender & Issues → Verbundene Kalender** listet deine übernommenen Kalender neben Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** im Menü `⋯` beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.
 
 Für Admins: Der Gerätekalender gehört zum Kalender-Abgleich; ist der für die Instanz ausgeschaltet, nimmt der Server keine Gerätekalender an. Die Schnittstelle der Apps steht in der [OpenAPI-Beschreibung](/openapi) (`/api/device-calendars`).

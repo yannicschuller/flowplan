@@ -1,14 +1,14 @@
 "use client";
-// Settings → Kalender & Issues → "Gerätekalender": the calendars of the
-// person's phones and Macs that the apps bring into Flowplan
+// Settings → Kalender & Issues → "Verbundene Kalender" (components/
+// calendar-connections.tsx), the device calendars in it: the calendars of
+// the person's phones and Macs that the apps bring into Flowplan
 // (lib/device-calendars.ts) – which device, which calendar, the last sync
-// and how many events. Connecting happens in the apps; here only
-// "Trennen" (the database stays, as a normal one).
+// and how many events. Connecting happens in the apps; here only "Trennen"
+// (the database stays, as a normal one) and opening the database.
 import { useCallback, useEffect, useState } from "react";
-import { DeviceMobile } from "@phosphor-icons/react";
+import { ArrowSquareOut, DeviceMobile, Laptop, LinkBreak } from "@phosphor-icons/react";
 import { pageLocationHash } from "@/lib/page-location";
-import { syncedAt } from "./calendar-connections";
-import { EmptyState, SettingGroup, SettingRow } from "./settings-ui";
+import { CalendarListRow, RowMenu, useSynced } from "./calendar-connections";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
@@ -27,10 +27,9 @@ type Link = {
 };
 const platformName = (platform: string) => (platform === "ios" ? "iPhone / iPad" : platform === "android" ? "Android" : platform === "macos" ? "Mac" : platform);
 
-export function DeviceCalendarsSettings({ onError }: { onError: (message: string) => void }) {
-  const t = useT();
+export type DeviceCalendars = { links: Link[] | null; load: () => Promise<void> };
+export function useDeviceCalendars(): DeviceCalendars {
   const [links, setLinks] = useState<Link[] | null>(null);
-  const [busy, setBusy] = useState(false);
   const load = useCallback(
     () =>
       api<Link[]>("/api/device-calendars")
@@ -41,7 +40,15 @@ export function DeviceCalendarsSettings({ onError }: { onError: (message: string
   useEffect(() => {
     void load();
   }, [load]);
-  if (!links) return null;
+  return { links, load };
+}
+
+export function DeviceCalendarRows({ devices, onError }: { devices: DeviceCalendars; onError: (message: string) => void }) {
+  const t = useT();
+  const synced = useSynced();
+  const [busy, setBusy] = useState(false);
+  const { links, load } = devices;
+  if (!links?.length) return null;
   const disconnect = async (link: Link) => {
     if (
       !(await confirmDanger(
@@ -61,40 +68,30 @@ export function DeviceCalendarsSettings({ onError }: { onError: (message: string
     }
   };
   return (
-    <SettingGroup
-      id="device-calendars"
-      title={t("Gerätekalender", "Device calendars")}
-      description={t(
-        "Kalender von deinem iPhone, iPad, Android-Gerät oder Mac, die die Flowplan-App in eine Datenbank übernimmt – nur lesend. Verbunden wird in der App.",
-        "Calendars on your iPhone, iPad, Android device or Mac that the Flowplan app brings into a database – read-only. You connect them in the app.",
-      )}
-    >
-      {!links.length && (
-        <div className="setting-row wide">
-          <EmptyState icon={<DeviceMobile size={20} />} title={t("Noch kein Gerätekalender", "No device calendar yet")}>
-            {t("In der App für iPhone, iPad und Android oder in der Mac-App unter „Gerätekalender“ einen Kalender auswählen.", "Pick a calendar under “Device calendars” in the app for iPhone, iPad and Android or in the Mac app.")}
-          </EmptyState>
-        </div>
-      )}
-      {links.map((link) => (
-        <SettingRow
-          key={`${link.deviceId}:${link.calendarId}`}
-          label={`${link.title || t("Kalender", "Calendar")} · ${link.deviceName || platformName(link.platform)}`}
-          description={
-            <>
-              <a href={`/${pageLocationHash({ pageId: link.databaseId })}`}>{link.databaseTitle}</a>
-              {" · "}
-              {link.count === 1 ? t("1 Termin", "1 event") : t(`${link.count} Termine`, `${link.count} events`)}
-              {" · "}
-              {t("zuletzt", "last")} {syncedAt(link.lastSync)}
-            </>
-          }
-        >
-          <button type="button" className="button" disabled={busy} onClick={() => void disconnect(link)}>
-            {t("Trennen", "Disconnect")}
-          </button>
-        </SettingRow>
-      ))}
-    </SettingGroup>
+    <ul className="calendar-list" id="device-calendars" aria-label={t("Gerätekalender", "Device calendars")}>
+      {links.map((link) => {
+        const name = link.title || t("Kalender", "Calendar");
+        return (
+          <CalendarListRow
+            key={`${link.deviceId}:${link.calendarId}`}
+            icon={link.platform === "macos" ? <Laptop size={18} /> : <DeviceMobile size={18} />}
+            name={name}
+            source={[link.deviceName || platformName(link.platform), link.account].filter(Boolean).join(" · ")}
+            status={`${synced(link.lastSync)} · ${link.count === 1 ? t("1 Termin", "1 event") : t(`${link.count} Termine`, `${link.count} events`)} · ${link.databaseTitle}`}
+            menu={
+              <RowMenu
+                label={t(`Aktionen für ${name}`, `Actions for ${name}`)}
+                disabled={busy}
+                items={[
+                  { icon: <ArrowSquareOut size={16} />, label: t("Datenbank öffnen", "Open database"), run: () => location.assign(`/${pageLocationHash({ pageId: link.databaseId })}`) },
+                  "separator",
+                  { icon: <LinkBreak size={16} />, label: t("Trennen", "Disconnect"), danger: true, run: () => void disconnect(link) },
+                ]}
+              />
+            }
+          />
+        );
+      })}
+    </ul>
   );
 }

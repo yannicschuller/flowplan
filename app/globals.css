@@ -30344,28 +30344,81 @@ h3 .block-reactions {
   gap: 4px;
   font-size: 13px;
 }
-/* Settings → Calendars on iPhone, iPad and Mac (components/caldav-profile.tsx). */
+/* Settings → On iPhone, iPad and Mac (components/caldav-profile.tsx): folded,
+   the views as rows grouped by workspace, a filter once the list is long. */
+.caldav-profile-details > summary {
+  cursor: pointer;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.caldav-profile-details[open] > summary {
+  margin-bottom: 12px;
+}
 .caldav-profile {
   display: grid;
   gap: 12px;
   justify-items: start;
+  min-width: 0;
 }
 .caldav-profile fieldset {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.caldav-profile .checkbox-row {
+.caldav-profile-workspace {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.caldav-profile-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(320px, 100%);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+}
+.caldav-profile-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+}
+.caldav-profile .caldav-profile-row {
   display: flex;
   /* A row, not the global label's column with its gap below. */
   flex-direction: row;
   margin-bottom: 0;
   align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
+  gap: 10px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  min-width: 0;
+}
+.caldav-profile .caldav-profile-row:hover {
+  background: var(--hover);
+}
+.caldav-profile .caldav-profile-row input {
+  margin-top: 2px;
+  flex: none;
+}
+.caldav-profile-name {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.caldav-profile-name small {
+  font-size: var(--text-xs);
 }
 .caldav-profile-link {
   display: flex;
@@ -32682,7 +32735,85 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .webhook-digest input {
   min-height: 32px;
 }
-/* Kalender & Issues */
+/* Kalender & Issues: the connected calendars as one list
+   (components/calendar-connections.tsx), each row with its ⋯ menu. */
+.setting-group#calendar > header {
+  flex-wrap: wrap;
+}
+.calendar-list-wrap {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.calendar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  min-width: 0;
+}
+.calendar-list + .calendar-list > .calendar-list-row:first-child,
+.calendar-list-row + .calendar-list-row {
+  border-top: 1px solid var(--border);
+}
+.calendar-list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  min-width: 0;
+}
+.calendar-list-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--secondary);
+}
+.calendar-list-row.failing .calendar-list-icon {
+  color: var(--danger);
+}
+.calendar-list-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.calendar-list-name {
+  font-weight: 500;
+}
+.calendar-list-source,
+.calendar-list-status {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.calendar-list-status.error-text {
+  color: var(--danger);
+}
+.calendar-list-views {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.calendar-list-menu {
+  flex: none;
+}
+.calendar-list-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 22px 14px;
+  border-top: 1px solid var(--border);
+}
 .calendar-sync-mapping {
   display: block;
 }

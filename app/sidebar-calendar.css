@@ -1,6 +1,6 @@
 /* The sidebar's Calendar tab (#1082, components/sidebar-calendar.tsx):
-   a small month, today's events and the next meetings. Loaded with the
-   tab only. Light and dark through the app's tokens. */
+   a week strip (the month behind its title) and one agenda of the next
+   days. Loaded with the tab only. Light and dark through the app's tokens. */
 .sidebar-calendar {
   padding: 0 0 8px;
 }
@@ -19,6 +19,10 @@
 .sidebar-month-name {
   flex: 1;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
   border: 0;
   background: none;
   font: inherit;
@@ -35,6 +39,81 @@
 }
 .sidebar-month-name:hover {
   background: var(--hover);
+}
+.sidebar-month-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-month-caret {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.sidebar-month-name[aria-expanded="true"] .sidebar-month-caret {
+  transform: rotate(180deg);
+}
+.sidebar-month-today {
+  flex: none;
+  font-size: var(--text-xs);
+}
+/* The week strip: seven days, the weekday's letter above the number. */
+.sidebar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.sidebar-week-day {
+  position: relative;
+  padding: 1px 0 6px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-week-day .sidebar-month-day {
+  flex-direction: column;
+  gap: 1px;
+}
+.sidebar-week-letter {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-weight: 500;
+}
+.sidebar-week-day .sidebar-month-day > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.sidebar-week-day .sidebar-month-day:hover > span:last-child {
+  background: var(--hover);
+}
+.sidebar-week-day .sidebar-month-day:focus-visible > span:last-child {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.sidebar-week-day.today .sidebar-month-day > span:last-child {
+  background: var(--blue);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.sidebar-week-day.picked .sidebar-month-day > span:last-child {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.sidebar-week-day.marked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--blue);
 }
 .sidebar-month-grid {
   width: 100%;
@@ -124,11 +203,24 @@
   border-radius: 50%;
   background: var(--blue);
 }
-.sidebar-calendar-section {
-  margin-bottom: 8px;
+.sidebar-agenda {
+  margin-bottom: 6px;
 }
-.sidebar-calendar-section > .collection-nav-heading {
-  margin-top: 4px;
+.sidebar-agenda-day {
+  margin: 10px 22px 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.sidebar-agenda-day.today {
+  color: var(--text);
+}
+.sidebar-agenda-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .sidebar-calendar .sidebar-empty {
   display: block;
@@ -136,31 +228,58 @@
   font-size: var(--text-sm);
   color: var(--muted);
 }
-.sidebar-event,
-.sidebar-meeting > .favorite-nav {
+.sidebar-calendar .sidebar-empty .text-button {
+  font-size: inherit;
+}
+.sidebar-event {
   border: 0;
   background: none;
   font: inherit;
   text-align: left;
   text-decoration: none;
   align-items: center;
+  gap: 8px;
+  padding-top: 5px;
+  padding-bottom: 5px;
 }
+/* The colour of the entry's source: meetings, or a calendar's own. */
+.sidebar-agenda-bar {
+  flex: none;
+  align-self: stretch;
+  width: 3px;
+  min-height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--chart-1);
+}
+.sidebar-agenda-bar.tone-2 { background: var(--chart-2); }
+.sidebar-agenda-bar.tone-3 { background: var(--chart-3); }
+.sidebar-agenda-bar.tone-4 { background: var(--chart-4); }
+.sidebar-agenda-bar.tone-5 { background: var(--chart-5); }
+.sidebar-agenda-bar.tone-meeting { background: var(--ok); }
 .sidebar-event-time {
   flex: none;
-  display: inline-flex;
-  flex-direction: column;
-  min-width: 42px;
+  min-width: 44px;
   color: var(--muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-.favorite-nav span.sidebar-event-time small {
-  font-size: var(--text-xs);
-}
 .sidebar-event-title {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.sidebar-event-title > span,
+.sidebar-event-title > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.favorite-nav .sidebar-event-title > small {
+  font-size: var(--text-xs);
+  color: var(--muted);
 }
 .sidebar-event-now {
   flex: none;
@@ -168,10 +287,7 @@
   font-weight: 600;
   color: var(--ok);
 }
-.sidebar-event.running .sidebar-event-time {
-  color: var(--ok);
-}
-.sidebar-meeting.live > .favorite-nav .sidebar-event-time {
+.sidebar-agenda-entry.running .sidebar-event-time {
   color: var(--ok);
   font-weight: 600;
 }
@@ -181,9 +297,24 @@
   width: calc(100% - 34px);
   justify-content: center;
 }
-.sidebar-calendar-all {
+.sidebar-calendar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 22px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.sidebar-calendar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-sm);
   color: var(--muted);
   text-decoration: none;
+}
+.sidebar-calendar-link:hover {
+  color: var(--text);
 }
 .sidebar-calendar-failed {
   display: flex !important;
