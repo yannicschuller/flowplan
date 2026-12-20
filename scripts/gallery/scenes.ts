@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
+import { openGalleryMail } from "./mail-seed";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
@@ -2185,7 +2186,7 @@ const editorScenes: Scene[] = [
         d.settings = {
           ...d.settings,
           mailClient: true,
-          mailClientGoogleId: "1234567890-example.apps.googleusercontent.com",
+          mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444",
           mailRelayAllowHosts: ["gmail.com", "outlook.office365.com"],
         };
         await route.fulfill({ response, json: d });
@@ -5760,6 +5761,148 @@ const designSystemScenes: Scene[] = [
   },
 ];
 
+// The mail client (docs/specs/mail.md, components/mail), switched on only
+// while its scenes run (Scene.instanceSettings). Setting up shows in
+// every build (the vault answered as missing); the inbox, reader, editor,
+// account and settings dialogs need the e2e build's fake mail server
+// (scripts/gallery/mail-seed.ts) and the real clock (its certificate is
+// made at run time).
+// The mail client (off by default) only for these scenes.
+const MAIL_ON = { mailClient: true, mailClientAi: true };
+const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
+const mailScenes: Scene[] = [
+  {
+    id: "mail-setup",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: set up (passphrase and recovery key)",
+    covers: ["components/mail/vault-screens.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { vault: null } }) : route.fallback()));
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "Set up mail" }).waitFor();
+      await page.getByLabel("Mail passphrase").fill("correct horse battery");
+    },
+  },
+  {
+    id: "mail-inbox",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: inbox",
+    e2eBuild: true,
+    realTime: true,
+    covers: MAIL_FILES,
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+    },
+  },
+  {
+    id: "mail-reader",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: reading a conversation with an attachment",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.locator(".mail-attachment").first().waitFor();
+    },
+  },
+  {
+    id: "mail-images",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: HTML mail with blocked images",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-reader.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "New in December" }).locator("a").click();
+      await page.getByText("External images were blocked").waitFor();
+    },
+  },
+  {
+    id: "mail-compose",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: writing a reply",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-compose.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      await page.getByTestId("mail-compose").waitFor();
+    },
+  },
+  {
+    id: "mail-ai-notice",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: the notice before AI",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-actions.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: "Summarize" }).click();
+      await waitDialog(page, "AI for mail");
+    },
+  },
+  {
+    id: "mail-tab",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: the sidebar's Mail tab with accounts and folders",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/mail-sidebar.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Inbox" }).first().waitFor();
+    },
+  },
+  {
+    id: "mail-account",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: add an account",
+    e2eBuild: true,
+    realTime: true,
+    // The Mail tab of the sidebar (on phones a sheet of the same dialog).
+    devices: ["desktop"],
+    covers: ["components/mail/account-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByText("Add account").last().click();
+      await waitDialog(page, "Add account");
+      await dialog(page, "Add account").getByLabel("E-mail address").fill("ada@example.org");
+    },
+  },
+  {
+    id: "mail-settings",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: settings",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await waitDialog(page, "Mail settings");
+    },
+  },
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...editorScenes,
@@ -5774,4 +5917,5 @@ export const SCENES: Scene[] = [
   ...mobileScenes,
   ...loadingScenes,
   ...designSystemScenes,
+  ...mailScenes,
 ];

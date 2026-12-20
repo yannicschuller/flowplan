@@ -237,6 +237,9 @@ export function guessSettings(email: string): MailSettings | null {
   };
 }
 
+/** Thunderbird's provider database (ISPDB), asked from the browser. */
+export const ISPDB_ORIGIN = "https://autoconfig.thunderbird.net";
+
 /** The URLs to ask, in order: the domain's own file first, then Thunderbird's ISPDB. */
 export function autoconfigUrls(email: string): { url: string; source: "autoconfig" | "ispdb" }[] {
   const parts = splitAddress(email);
@@ -244,7 +247,7 @@ export function autoconfigUrls(email: string): { url: string; source: "autoconfi
   const address = encodeURIComponent(email.trim());
   return [
     { url: `https://autoconfig.${parts.domain}/mail/config-v1.1.xml?emailaddress=${address}`, source: "autoconfig" },
-    { url: `https://autoconfig.thunderbird.net/v1.1/${parts.domain}`, source: "ispdb" },
+    { url: `${ISPDB_ORIGIN}/v1.1/${parts.domain}`, source: "ispdb" },
   ];
 }
 

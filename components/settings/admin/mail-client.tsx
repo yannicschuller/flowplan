@@ -50,23 +50,13 @@ export function MailClientSettings() {
       {on && (
         <>
           <InstanceText
-            field="mailClientGoogleId"
-            maxLength={200}
-            label={t("Google: öffentliche Client-ID", "Google: public client ID")}
-            placeholder="1234567890-abc.apps.googleusercontent.com"
-            description={t(
-              "Für „Mit Google anmelden“ (OAuth mit PKCE im Browser). Nur die Client-ID eintragen, nie ein Client-Secret. Leer: Gmail nur mit App-Passwort.",
-              "For “Sign in with Google” (OAuth with PKCE in the browser). Enter only the client ID, never a client secret. Empty: Gmail only with an app password.",
-            )}
-          />
-          <InstanceText
             field="mailClientMicrosoftId"
             maxLength={36}
             label={t("Microsoft: Anwendungs-ID", "Microsoft: application ID")}
             placeholder="00000000-0000-0000-0000-000000000000"
             description={t(
-              "Für „Mit Microsoft anmelden“ (Outlook, Microsoft 365) als öffentlicher Client mit PKCE. Kein Client-Secret.",
-              "For “Sign in with Microsoft” (Outlook, Microsoft 365) as a public client with PKCE. No client secret.",
+              "Für „Mit Microsoft anmelden“ (Outlook, Microsoft 365) als öffentlicher Client mit PKCE. Kein Client-Secret. Gmail verbindet sich mit einem App-Passwort.",
+              "For “Sign in with Microsoft” (Outlook, Microsoft 365) as a public client with PKCE. No client secret. Gmail connects with an app password.",
             )}
           />
           <InstanceNumber

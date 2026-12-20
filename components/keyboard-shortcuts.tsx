@@ -218,6 +218,20 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       ],
     },
     {
+      // The mail client (components/mail/mail-view.tsx, docs/specs/mail.md):
+      // single keys while no field has the focus.
+      title: t("Mail", "Mail"),
+      items: [
+        { label: t("Nächste / vorige Mail", "Next / previous mail"), keys: ["J", "K"] },
+        { label: t("Antworten / allen antworten / weiterleiten", "Reply / reply all / forward"), keys: ["R", "A", "F"] },
+        { label: t("Archivieren / löschen", "Archive / delete"), keys: ["E", "#"] },
+        { label: t("Markieren / als ungelesen markieren", "Flag / mark as unread"), keys: ["S", "U"] },
+        { label: t("Neue Mail / suchen", "New mail / search"), keys: ["C", "/"] },
+        { label: t("Mail senden", "Send the mail"), keys: [k("Mod+Enter")] },
+        { label: t("Mail schließen", "Close the mail"), keys: ["Esc"] },
+      ],
+    },
+    {
       // A flashcard session (components/study/focus.tsx, lib/keymap.ts STUDY_KEYS).
       title: t("Lernkarten", "Flashcards"),
       items: [
