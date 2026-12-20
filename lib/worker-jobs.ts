@@ -16,6 +16,7 @@ import { queryDatabase } from "./mcp";
 import { openedDatabaseJson } from "./page-open";
 import { importedDocument } from "./document-import";
 import { cleanHtmlState } from "./document-server";
+import { checkBackupDatabase } from "./instance-backup";
 
 export const workerJobs = {
   "export.markdown": exportMarkdown,
@@ -40,5 +41,8 @@ export const workerJobs = {
   // state (lib/document-import.ts).
   "document.import": importedDocument,
   "document.state": cleanHtmlState,
+  // The check of a backup's database (PRAGMA integrity_check reads every
+  // page) before a restore or on "Prüfen" (lib/backup-catalog.ts, #1390).
+  "backup.check": checkBackupDatabase,
 } as const;
 export type WorkerJobName = keyof typeof workerJobs;

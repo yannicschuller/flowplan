@@ -1722,6 +1722,36 @@ const pages: Scene[] = [
       await waitDialog(page, "Set up a backup target");
     },
   },
+  // #1390: the overview at the top, the kept backups with "Verify" and
+  // "Restore", a verified backup and the confirmation of a restore.
+  {
+    id: "admin-backup-verify",
+    group: "Admin",
+    title: "Backups – overview and a verified backup",
+    covers: ["components/settings/admin/backup-catalog.tsx", "components/settings/admin/storage.tsx", "app/backup-restore.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/storage");
+      await button(page, "Back up now").click();
+      const verify = page.getByRole("button", { name: /^Verify flowplan-/ }).first();
+      await verify.waitFor({ timeout: 30_000 });
+      await verify.click();
+      await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
+    },
+  },
+  {
+    id: "admin-backup-restore-confirm",
+    group: "Admin",
+    title: "Restore a kept backup – confirmation",
+    covers: ["components/settings/admin/backup-catalog.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/storage");
+      const restore = page.getByRole("button", { name: /^Restore flowplan-/ }).first();
+      if (!(await restore.isVisible().catch(() => false))) await button(page, "Back up now").click();
+      await restore.waitFor({ timeout: 30_000 });
+      await restore.click();
+      await waitDialog(page, "Restore backup?");
+    },
+  },
   {
     id: "domain-wizard",
     group: "Dialogs",
