@@ -154,6 +154,7 @@ import { TemplateDraftBar, type TemplateDraftInfo } from "./template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
 import { startTransition, useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
+import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
@@ -949,15 +950,36 @@ export default function WorkspaceApp({
   // "back" closing it) follows in a transition, rendered while it slides
   // instead of before. Every change of the drawer goes through these two,
   // so what is shown and the state end on the same value.
+  // Opening, that state comes only once the drawer has slid in
+  // (lib/drawer-settle.ts): rendered and committed during the slide, it
+  // made the drawer start late and stutter on phones (the scrim takes the
+  // taps meanwhile). Closing, at once: the page must take taps again.
   const shellRef = useRef<HTMLDivElement>(null);
+  const navSettle = useRef<(() => void) | null>(null);
   const setNav = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     const open = typeof next === "function" ? next(navDrawerShown()) : next;
     showNavDrawer(open);
-    startTransition(() => setMobile(open));
+    navSettle.current?.();
+    navSettle.current = null;
+    if (!open) {
+      startTransition(() => setMobile(false));
+      return;
+    }
+    const sidebar = shellRef.current?.querySelector<HTMLElement>(":scope > .sidebar") ?? null;
+    let duration = 0;
+    try {
+      if (sidebar) duration = longestDurationMs(getComputedStyle(sidebar).transitionDuration);
+    } catch {}
+    navSettle.current = afterDrawerSlide(sidebar, duration, () => {
+      navSettle.current = null;
+      if (navDrawerShown()) startTransition(() => setMobile(true));
+    });
   }, []);
   // Closing as part of something else (a page opens, a dialog): at once,
   // with that change.
   const closeNav = useCallback(() => {
+    navSettle.current?.();
+    navSettle.current = null;
     showNavDrawer(false);
     setMobile(false);
   }, []);
