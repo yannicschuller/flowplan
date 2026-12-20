@@ -201,7 +201,7 @@ const LONG_TASK_MS = 100;
 // One opening, measured in the page (see the test below).
 const measureSlide = (page: Page) =>
   page.evaluate(
-    () =>
+    (longTaskMs) =>
       new Promise<{ firstMove: number; inPlace: number; longTasks: { start: number; duration: number }[]; mobileBeforeEnd: boolean }>((resolve) => {
         const shell = document.querySelector<HTMLElement>(".app-shell")!;
         const sidebar = shell.querySelector<HTMLElement>(":scope > .sidebar")!;
@@ -234,7 +234,7 @@ const measureSlide = (page: Page) =>
               resolve({
                 firstMove,
                 inPlace: end,
-                longTasks: longTasks.filter((l) => l.start - t0 < end && l.duration > LONG_TASK_MS).map((l) => ({ start: Math.round(l.start - t0), duration: Math.round(l.duration) })),
+                longTasks: longTasks.filter((l) => l.start - t0 < end && l.duration > longTaskMs).map((l) => ({ start: Math.round(l.start - t0), duration: Math.round(l.duration) })),
                 mobileBeforeEnd,
               });
             }, 50);
@@ -244,6 +244,7 @@ const measureSlide = (page: Page) =>
         };
         requestAnimationFrame(sample);
       }),
+    LONG_TASK_MS,
   );
 
 // The slide itself is all the browser does while the drawer opens: the
