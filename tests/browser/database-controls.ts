@@ -134,10 +134,11 @@ export async function openViewMenu(page: Page, name: string) {
 }
 
 // A board's "Neue Gruppe": the Group chip's panel ends with the list of the
-// columns and its "Neue Gruppe" row (the board has no dashed box any more).
+// columns and its "Neue Gruppe" row (the board's own quiet "Neue Gruppe"
+// after the last column does the same).
 export async function openNewBoardGroup(page: Page) {
   await page.getByRole("button", { name: /^Gruppieren/ }).first().click();
-  await page.getByRole("button", { name: "Neue Gruppe", exact: true }).click();
+  await page.locator(".chip-popover").getByRole("button", { name: "Neue Gruppe", exact: true }).click();
 }
 export async function addBoardGroup(page: Page, name: string) {
   await openNewBoardGroup(page);

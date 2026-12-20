@@ -4,7 +4,7 @@ keywords: Gruppieren nach, Gruppierung, Swimlanes, Spalten, Ansicht, Kanban, Boa
 
 # Ansichten
 
-Eine Datenbank kann beliebig viele Ansichten haben, jede mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.
+Eine Datenbank hat beliebig viele Ansichten mit eigener Darstellung, Filtern, Sortierungen und Gruppen.
 
 {since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.
 
@@ -16,15 +16,14 @@ Neue Ansicht: **+** neben den Reitern, optional einen Namen tippen, dann eine de
 
 Ein **Rechtsklick** oder Klick auf den gezeigten Ansichtsreiter öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (Einträge bleiben erhalten; die letzte Ansicht bleibt). Per Ziehen umsortieren, Doppelklick benennt um. Auf Touchscreens öffnet langes Drücken das Menü.
 
-**Standardansicht:** Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint – etwa das Board statt der Tabelle. Ohne Einstellung ist es die erste Ansicht. Ein Stern im Reiter markiert sie; einstellbar auch in den Einstellungen der Ansicht.
+**Standardansicht:** erscheint beim Öffnen der Datenbank zuerst (ohne Einstellung die erste); ein Stern im Reiter markiert sie.
 
 ## Einträge per Ziehen ordnen
 
 In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (⋮⋮) an eine andere Stelle ziehen; Karten im Board und in der Galerie auch mit der Maus an der ganzen Karte.
 
-- **Maus:** Erst nach ein paar Pixeln Bewegung beginnt das Ziehen – ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog **Eintrag verschieben**. Eine angehobene Kopie folgt dem Zeiger, eine blaue Linie zeigt das Ziel. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe.
-- **Am Rand scrollen:** Nahe am Rand scrollt die Ansicht mit.
-- **Abbrechen:** <kbd>Esc</kbd> während des Ziehens legt alles zurück, nichts wird geändert.
+- **Maus:** Das Ziehen beginnt erst nach ein paar Pixeln; ein Klick öffnet weiterhin den Eintrag bzw. am Griff **Eintrag verschieben**. Eine angehobene Kopie folgt dem Zeiger, eine blaue Linie zeigt das Ziel. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe.
+- Nahe am Rand scrollt die Ansicht mit; <kbd>Esc</kbd> bricht ab, ohne etwas zu ändern.
 - **Touchscreens:** Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein kurzes Tippen öffnet **Eintrag verschieben**. Im Board ziehen Griff und Spaltengriff sofort.
 - **Tastatur:** Den Griff fokussieren, <kbd>Leertaste</kbd> hebt den Eintrag an, <kbd>↑</kbd>/<kbd>↓</kbd> verschieben ihn (im Board <kbd>←</kbd>/<kbd>→</kbd> in die Nachbarspalte, <kbd>Pos1</kbd>/<kbd>Ende</kbd> an den Anfang oder das Ende), <kbd>Leertaste</kbd> oder <kbd>Enter</kbd> legt ab, <kbd>Esc</kbd> bricht ab. ++Alt ↑/↓++ verschiebt weiterhin sofort um eine Stelle.
 - Ein Eintrag lässt sich so auch auf eine **Datenbank in der Seitenleiste** ziehen (siehe [Einträge kopieren und verschieben](/databases#eintraege-kopieren-und-verschieben)).
@@ -47,31 +46,31 @@ Die Kanban-Ansicht gruppiert Karten in Spalten, etwa nach Status, Auswahl, Perso
 
 - Karten per Drag and Drop verschieben – in eine andere Spalte ändert das die gruppierende Eigenschaft; die Zielspalte öffnet der Karte eine Lücke.
 - **Neu** am Fuß einer Spalte, eine umrandete Zeile in der Farbe der Spalte, legt einen Eintrag direkt in dieser Gruppe an.
-- Die Überschrift zeigt Namen und Anzahl; **…** klappt die Spalte ein, verschiebt oder blendet sie aus. „Ohne Gruppe“ sammelt Einträge ohne Wert und erscheint nur, wenn es solche gibt – oder beim Ziehen einer Karte, um ihre Gruppe zu entfernen. {since=0.11.6}
+- Die Überschrift zeigt Namen und Anzahl; **…** öffnet **Gruppen bearbeiten**, **Anzahl ausblenden**, Einklappen, Verschieben, **Gruppe ausblenden** und die Farben der Option {since=0.15.1}. „Ohne Gruppe“ sammelt Einträge ohne Wert und erscheint nur, wenn es solche gibt – oder beim Ziehen einer Karte, um ihre Gruppe zu entfernen. {since=0.11.6}
 - **Spalten und Swimlanes:** Der Chip **Gruppieren** in der Werkzeugleiste öffnet **Gruppieren nach**: **Automatisch** – die Voreinstellung – nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt **Swimlanes nach** das Board nach einer zweiten in Zeilen (**Keine Swimlanes** entfernt sie); darunter folgen **Leere Gruppen ausblenden**, **Gruppen sortieren** und **Spalten einfärben**. {since=0.15.1}
-- **Gruppen** in diesem Popover: ▲▼ sortiert um, das Auge blendet eine Spalte aus (die Einträge bleiben), **Alle ausblenden** alle, **Neue Gruppe** legt einen eigenen Status als neue Option und Spalte an. {since=0.15.1}
+- **Gruppen** in diesem Popover: ▲▼ sortiert um, das Auge blendet eine Spalte aus (die Einträge bleiben), **Alle ausblenden** alle, **Neue Gruppe** (auch nach der letzten Spalte) legt eine neue Option und Spalte an. {since=0.15.1}
 - Ohne Auswahl-Eigenschaft bietet das Board **Gruppe hinzufügen**: Es legt eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. {since=0.13.3}
 - {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest, danach die Zahl der Kommentare. **Spalten einfärben** (voreingestellt an) tönt jede Spalte und ihre Karten in der Farbe ihrer Option.
-- Bei Mehrfachauswahl und Relationen kann eine Karte in mehreren Spalten erscheinen; Verschieben ersetzt nur die jeweilige Zuordnung.
+- Bei Mehrfachauswahl und Relationen steht eine Karte in mehreren Spalten; Verschieben ersetzt nur diese Zuordnung.
 - Mit der Maus erscheinen auf einer Karte beim Darüberfahren oder Fokus ein Stift (an Ort und Stelle umbenennen) und **…** (das Menü des Eintrags), unten rechts der Griff. Auf Touchgeräten bleibt er stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift. <kbd>Esc</kbd> bricht ab. {since=0.15.1}
 
 ## Kalender
 
 Monats-, Wochen- und Tagesansicht nach einem Datumsfeld.
 
-- Woche und Tag zeigen ein Stundenraster mit Ganztagszeile und nebeneinander angeordneten Überschneidungen.
+- Woche und Tag: Stundenraster mit Ganztagszeile, Überschneidungen nebeneinander.
 - Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.
 - Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten am Griff ⋮⋮; der Zieltag ist gestrichelt umrandet, <kbd>Esc</kbd> bricht ab. Mit der Tastatur verschiebt ++Alt ←/→++ einen fokussierten Eintrag um einen Tag, ++Alt ↑/↓++ in der Monatsansicht um eine Woche.
-- Klick auf eine Stunde legt einen Termin an, **Ganztägig +** einen Ganztagseintrag.
-- Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst hat das Optionen-Fenster das Feld. {since=0.11.0}
+- Jede Ansicht hat eine eigene Zeitzone (sonst die des Browsers); weicht sie von der des Geräts ab, steht sie unter der Kopfzeile, sonst in den Optionen. {since=0.11.0}
 - **Wochenbeginn** (Montag oder Sonntag) pro Ansicht; ohne Einstellung folgt er der Sprache der Person – Sonntag in [English (US)](/languages), sonst Montag.
-- Tastatur: ++Alt ↑/↓++ verschiebt um 15 Minuten, ++Alt ←/→++ um einen Tag.
-- **Kopfzeile:** links **‹ Heute ›** und der Monat, rechts **Monat/Woche/Tag**; das Schiebereglersymbol (**Kalenderoptionen**) öffnet ein Fenster mit Wochenbeginn, Wochenenden, **Gehe zu Datum**, Zeitzone, **Meeting planen** und **Abonnieren**. {since=0.15.1}
-- **Auf dem Smartphone** {since=0.11.0}: Der Monat zeigt alle sieben Tage mit den Titeln als kurze Balken. Tippe auf einen Tag, um seine Einträge darunter zu sehen – mit Griff ⋮⋮ zum Verschieben auf einen anderen Tag, dem Kalendersymbol für den Termin und **+ Neu** für einen Eintrag an diesem Tag. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen.
+- In Woche und Tag verschiebt ++Alt ↑/↓++ um 15 Minuten.
+- **Kopfzeile:** links der Monat, rechts **Abonnieren** und **‹ Heute ›**. Die **Kalenderoptionen** halten Ansicht (Monat, Woche, Tag), Datumseigenschaft, Öffnen als, Wochenenden, Symbole, **Titel umbrechen**, Wochenbeginn, **Gehe zu Datum**, Zeitzone und **Meeting planen**. {since=0.15.1}
+- Neue Einträge: **+** eines Monatstags (beim Darüberfahren oder per Tastatur), eine Stunde oder **Ganztägig +**. Mehrtägige Einträge sind ein Balken je Woche; ein Rechtsklick öffnet ihr Menü mit **Termin bearbeiten …**. {since=0.15.1}
+- **Auf dem Smartphone** {since=0.11.0}: Der Monat zeigt alle sieben Tage mit den Titeln als kurze Balken. Ein Tipp auf einen Tag listet seine Einträge darunter – mit Griff ⋮⋮ zum Verschieben, dem Kalendersymbol für den Termin und **+ Neu**. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen.
 
 ### Kalender abonnieren
 
-**Abonnieren** in der Kalenderansicht erzeugt deinen persönlichen Link für Apple Kalender, Google Kalender oder Outlook. Er zeigt die Einträge dieser Ansicht mit ihren Filtern – nur, was du sehen darfst – und Wiederholungen als Serien. Der Link ist geheim und nur einmal sichtbar; **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet ihn ab. Verlierst du den Zugriff auf die Datenbank, liefert der Link nichts mehr.
+**Abonnieren** in Kalender oder Timeline (auch im Menü der Ansicht) erzeugt deinen persönlichen Link für Apple Kalender, Google Kalender oder Outlook. Er zeigt die Einträge dieser Ansicht mit ihren Filtern – nur, was du sehen darfst – und Wiederholungen als Serien. Der Link ist geheim und nur einmal sichtbar; **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet ihn ab. Verlierst du den Zugriff auf die Datenbank, liefert der Link nichts mehr.
 
 ### In beide Richtungen synchronisieren (CalDAV)
 
@@ -136,9 +135,11 @@ Karten mit Vorschaubild und allen angehakten Eigenschaften, die einen Wert haben
 
 {since=0.14.0} Neue Galerien starten mit **Cover, sonst erstes Bild**.
 
+{since=0.15.1} **Gruppieren** teilt die Galerie in Abschnitte; die Karte **+ Neu** schließt sie ab.
+
 ## Liste
 
-Kompakte Zeilen mit Titel und bis zu drei ausgefüllten Eigenschaften, gut für lange Sammlungen.
+Kompakte Zeilen mit Titel und bis zu drei ausgefüllten Eigenschaften, gut für lange Sammlungen. Der Stift beim Darüberfahren benennt um. {since=0.15.1}
 
 Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter statt am rechten Rand. Die Breite gilt für die Ansicht; ein Doppelklick auf den Rand stellt wieder automatisch ein. Auf dem Handy bleiben Titel und Eigenschaften untereinander. {since=0.13.3}
 
@@ -159,9 +160,9 @@ Aufgaben groß abhaken, gruppiert: [Checkliste](/databases-on-phones#checkliste)
 **Diagramm konfigurieren** (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt die zugehörigen Einträge; **Auswertung als CSV** exportiert alle Werte – auch für Leser, mit den Einträgen, die sie lesen dürfen.
 
 - **Datenreihen** teilen jede Gruppe nach einer weiteren Eigenschaft auf, nebeneinander oder gestapelt.
-- **Weitere Werte** stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert, etwa „Summe von Kosten“ neben „Summe von Umsatz“ je Monat. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen – Datenreihen und weitere Werte – geht nicht.
+- **Weitere Werte** stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen – Datenreihen und weitere Werte – geht nicht.
 
-**Sankey-Diagramm (Flüsse)** ist eine weitere Diagrammart: Jeder Eintrag fließt vom Wert seiner **Quelle** zum Wert seines **Ziels** – zwei Eigenschaften, etwa *Von* und *Nach* – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit **Einheit** wie `€`. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument gibt es Flussdiagramme auch, siehe [Flussdiagramme](/math-and-code#formeln-diagramme-und-code).
+**Sankey-Diagramm (Flüsse)** ist eine weitere Diagrammart: Jeder Eintrag fließt vom Wert seiner **Quelle** zum Wert seines **Ziels** – zwei Eigenschaften, etwa *Von* und *Nach* – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit **Einheit** wie `€`. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss; ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV.
 
 ## Formular
 
@@ -169,7 +170,7 @@ Sammelt Einträge über ein Formular, auch von Personen ohne Konto. Siehe [Formu
 
 ## Verknüpfte Datenbanken
 
-In einem Dokument zeigt `/db` eine Ansicht einer vorhandenen Datenbank. Die Einbettung hat eigene Ansichten, Filter und Sortierungen; Einträge und ihre Änderungen gehören weiter zur Quelle. Der Quellname im Kopf öffnet die vollständige Datenbank.
+In einem Dokument zeigt `/db` eine Ansicht einer vorhandenen Datenbank. Die Einbettung hat eigene Ansichten, Filter und Sortierungen; Einträge gehören weiter zur Quelle. Der Quellname im Kopf öffnet die vollständige Datenbank.
 
 Im Blockmenü blendet **Kompakt** Kopf und Leiste für alle Lesenden aus, **Volle Breite** nutzt die ganze Fensterbreite – siehe [Blöcke](/blocks#verknuepfte-datenbanken-kompakt-und-volle-breite). {since=0.13.0}
 

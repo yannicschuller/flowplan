@@ -14,11 +14,12 @@ import { openModeOf } from "@/modules/settings-kit/open-place";
 import { PageIcon, SIDEBAR_LIST_ICON } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { browseHash } from "@/modules/ui/browse-location";
-import { shownLimit } from "@/modules/shared/sidebar-layout";
+import { shownLimit, type SidebarSectionSort } from "@/modules/shared/sidebar-layout";
 import { SidebarSectionPreview } from "./sidebar-section-preview";
-import { SectionMenuButton } from "./section-parts";
+import { SectionMenuButton, SectionOpenButton } from "./section-parts";
 
-type Favorite = { kind: "page"; p: Page; today: boolean } | { kind: "row"; row: NonNullable<Bootstrap["favoriteRows"]>[number] };
+// `at`: its place in the manual order, which the favourite chord numbers.
+type Favorite = ({ kind: "page"; p: Page; today: boolean } | { kind: "row"; row: NonNullable<Bootstrap["favoriteRows"]>[number] }) & { at: number };
 export function FavoritesSection({
   inTab,
   groupFolded,
@@ -38,6 +39,7 @@ export function FavoritesSection({
   boot,
   recordView,
   limit,
+  sort,
 }: {
   inTab: boolean;
   groupFolded: (group: "favorites" | "collections" | "chat") => boolean;
@@ -58,14 +60,20 @@ export function FavoritesSection({
   recordView: { rowId: string; title: string; icon: string; full: boolean } | null;
   // Show N (the sidebar's layout): entries listed above "View all".
   limit?: number;
+  // Sort: "edited" lists the pages last edited first (records keep their
+  // place after them); the chord's numbers stay those of the manual order.
+  sort?: SidebarSectionSort;
 }) {
   const favFolded = !inTab && groupFolded("favorites");
   // Page favourites and journals' "Heute" links (#537), then the favourite
   // records: one list, numbered for the favourite chord.
-  const items: Favorite[] = [
+  const manual: Favorite[] = [
     ...favoritePageItems.map(({ p, today }) => ({ kind: "page" as const, p, today })),
     ...(boot.favoriteRows ?? []).map((row) => ({ kind: "row" as const, row })),
-  ];
+  ].map((item, at) => ({ ...item, at }));
+  const edited = (item: Favorite) => (item.kind === "page" ? item.p.updated_at : "");
+  const rank = (item: Favorite) => (item.kind === "row" ? 1 : 0);
+  const items = sort === "edited" ? [...manual].sort((a, b) => rank(a) - rank(b) || edited(b).localeCompare(edited(a)) || a.at - b.at) : manual;
   // The open place stays listed past the limit, and so do favourite records
   // and journals' "Heute" links: the page browser (#browse/favorites, "View
   // all") lists only page favourites.
@@ -101,6 +109,13 @@ export function FavoritesSection({
           </button>
         )}
         <span className="nav-section-tools">
+          <SectionOpenButton
+            label={t("Favoriten", "Favourites")}
+            onOpen={() => {
+              setMobile(false);
+              location.hash = browseHash({ tab: "favorites" });
+            }}
+          />
           <SectionMenuButton />
         </span>
       </div>
@@ -116,7 +131,7 @@ export function FavoritesSection({
           setMobile(false);
           location.hash = browseHash({ tab: "favorites" });
         }}
-        renderItem={(item, index) => {
+        renderItem={(item) => {
           if (item.kind === "row") {
             // Favourite records open as pages of their own (#231), by
             // a real link: ⌘/Ctrl or the middle button open a new tab.
@@ -132,7 +147,7 @@ export function FavoritesSection({
               >
                 <PageIcon name={shownPageIcon(f.icon, "document")} size={SIDEBAR_LIST_ICON} />
                 <span>{f.title}</span>
-                <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+                <HeldKeyBadge chord="favorites" number={favoriteNumber(item.at)} />
               </a>
             );
           }
@@ -153,7 +168,7 @@ export function FavoritesSection({
             >
               <CalendarDot size={16} aria-hidden="true" />
               <span>{todayFavoriteLabel(p)}</span>
-              <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+              <HeldKeyBadge chord="favorites" number={favoriteNumber(item.at)} />
             </button>
           ) : (
             <button
@@ -185,7 +200,7 @@ export function FavoritesSection({
                   <span className="sr-only">{t("Geschützt", "Protected")}</span>
                 </span>
               )}
-              <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+              <HeldKeyBadge chord="favorites" number={favoriteNumber(item.at)} />
             </button>
           );
         }}

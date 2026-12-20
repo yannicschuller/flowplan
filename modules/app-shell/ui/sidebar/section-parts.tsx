@@ -2,7 +2,7 @@
 // meetings, a database view) share: the heading as the favourites draw it
 // in a tab, the line shown without entries, "N more" and "View all".
 import { createContext, useContext, type ReactNode } from "react";
-import { ArrowRight, DotsThree } from "@phosphor-icons/react";
+import { ArrowRight, ArrowUpRight, DotsThree } from "@phosphor-icons/react";
 import { SIDEBAR_LIST_ICON } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -23,23 +23,36 @@ export function SectionMenuButton() {
   );
 }
 
-export function SectionHeading({ label }: { label: string }) {
+// "Open" on a section's heading, beside its "…": the section's whole list in
+// the page browser (#browse), as "View all" opens it.
+export function SectionOpenButton({ label, onOpen }: { label: string; onOpen: () => void }) {
+  const t = useT();
+  const name = t(`${label} im Seitenbrowser öffnen`, `Open ${label} in the page browser`);
+  return (
+    <button type="button" className="icon-button section-open-button" aria-label={name} title={name} onClick={onOpen}>
+      <ArrowUpRight size={14} weight="bold" aria-hidden />
+    </button>
+  );
+}
+
+export function SectionHeading({ label, onOpen }: { label: string; onOpen?: () => void }) {
   return (
     <div className="nav-section-title">
       <h2 className="space-toggle chat-nav-tab-title">
         <span className="space-name">{label}</span>
       </h2>
       <span className="nav-section-tools">
+        {onOpen && <SectionOpenButton label={label} onOpen={onOpen} />}
         <SectionMenuButton />
       </span>
     </div>
   );
 }
 
-export function SectionFrame({ label, kind, children }: { label: string; kind: string; children: ReactNode }) {
+export function SectionFrame({ label, kind, onOpen, children }: { label: string; kind: string; onOpen?: () => void; children: ReactNode }) {
   return (
     <section className={`nav-section sidebar-${kind}-section`} aria-label={label}>
-      <SectionHeading label={label} />
+      <SectionHeading label={label} onOpen={onOpen} />
       <div className="space-tree">{children}</div>
     </section>
   );

@@ -114,6 +114,11 @@ test("End reaches the last row of a large last branch", async ({ page }, info) =
     });
     await expect(tree.locator(`[role="treeitem"][data-page-id="${last}"]`)).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
   }).toPass({ timeout: 30_000 });
+  await expect(tree.locator("[data-virtual-level] [data-virtual-level]")).toHaveCount(1);
+  const offset = await scroller.evaluate((el) =>
+    new Promise<number>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(el.scrollTop)))),
+  );
+  expect(offset).toBeGreaterThan(0);
   await scroller.evaluate((el) => {
     el.scrollTop = 0;
   });

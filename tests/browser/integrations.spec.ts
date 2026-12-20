@@ -49,7 +49,10 @@ test("tokens, calendar subscriptions, e-mail channel and admin backup work from 
   expect(row.ok()).toBe(true);
   await page.goto(`/#page=${db}`);
   await page.locator(".database-tabs").getByRole("button", { name: "Kalender", exact: true }).click();
-  await page.getByRole("button", { name: "Kalenderoptionen", exact: true }).click();
+  // "Abonnieren" sits in the header, on a phone in the calendar's options.
+  await page.locator(".calendar-nav").first().waitFor();
+  if (!(await page.getByRole("button", { name: "Abonnieren" }).isVisible()))
+    await page.getByRole("button", { name: "Kalenderoptionen", exact: true }).click();
   await page.getByRole("button", { name: "Abonnieren" }).click();
   await page.getByRole("button", { name: "Link erzeugen" }).click();
   const url = await page.getByRole("textbox", { name: "Abo-Link" }).inputValue();

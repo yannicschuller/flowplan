@@ -9,17 +9,18 @@
 //
 // The fork shows the tabs of the person's sidebar layout
 // (modules/shared/sidebar-layout.ts) – Home and Meetings by default –, each
-// with its name and the same width. The person arranges the row: its menu (right click, a long
+// with its name, as wide as it. The person arranges the row: its menu (right click, a long
 // press, the context menu key or Shift+F10) switches to the stacked sidebar
 // and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab. Tabs are added with the
 // "+" after the last one (modules/app-shell/ui/sidebar/sidebar-tab-add.tsx);
-// the menu also renames a tab in place, gives it an icon and deletes it.
+// the menu also renames a tab in place, gives it an icon, deletes it,
+// resets a built-in tab to its starting rows and hides the tabs' names.
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SlidersHorizontal, SquaresFour, Trash } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SlidersHorizontal, SquaresFour, TextAa, Trash } from "@phosphor-icons/react";
 import { SIDEBAR_TAB_ICONS, type SidebarTabIcon, type SidebarTabPreset } from "@/modules/shared/sidebar-layout";
 import { openSidebarCustomize } from "./sidebar/sidebar-customize";
 import { SidebarTabAdd, TAB_ICON_COMPONENTS, TabNameInput, useTabIconName } from "./sidebar/sidebar-tab-add";
@@ -36,8 +37,9 @@ import type { MeetingListItem } from "@/modules/calls/meetings";
 // keyed by their ids: `home`, `meetings`, or one of their own.
 export const sidebarTabId = (tab: string) => `sidebar-tab-${tab}`;
 export const sidebarPanelId = (tab: string) => `sidebar-panel-${tab}`;
-// `icon`: one the person chose; `removable`: not the last tab that shows.
-export type SidebarTabItem = { id: string; kind: string; name: string; icon?: SidebarTabIcon; removable?: boolean };
+// `icon`: one the person chose; `removable`: not the last tab that shows;
+// `resettable`: a built-in tab no longer as it started ("Reset tab").
+export type SidebarTabItem = { id: string; kind: string; name: string; icon?: SidebarTabIcon; removable?: boolean; resettable?: boolean };
 // A built-in tab's name, else the one the person gave it.
 export function useSidebarTabName() {
   const t = useT();
@@ -82,6 +84,9 @@ export function SidebarTabBar({
   onRenameCancel,
   onIcon,
   onRemove,
+  onReset,
+  namesHidden,
+  onNamesHidden,
 }: {
   items: readonly SidebarTabItem[];
   current: string;
@@ -113,6 +118,11 @@ export function SidebarTabBar({
   onRenameCancel?: () => void;
   onIcon?: (tab: string, icon: SidebarTabIcon | undefined) => void;
   onRemove?: (tab: string) => void;
+  // "Reset tab" (a built-in tab's starting rows again) and "Hide tab names"
+  // (icons only, saved in the layout).
+  onReset?: (tab: string) => void;
+  namesHidden?: boolean;
+  onNamesHidden?: (hidden: boolean) => void;
 }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
@@ -152,7 +162,12 @@ export function SidebarTabBar({
       if (onIcon) items.push({ icon: <Smiley size={16} aria-hidden />, label: t("Symbol ändern", "Change icon"), keepOpen: true, run: () => setMenu((open) => open && { ...open, icons: true }) });
       if (onRemove) items.push({ icon: <Trash size={16} aria-hidden />, label: t("Tab löschen", "Delete tab"), danger: true, disabled: !item.removable, run: () => onRemove(target) });
       if (items.length) items.push("separator");
+      // Built-in tabs only (a tab of one's own starts empty).
+      if (onReset && (item.kind === "home" || item.kind === "meetings" || item.kind === "chat"))
+        items.push({ icon: <ArrowCounterClockwise size={16} aria-hidden />, label: t("Tab zurücksetzen", "Reset tab"), disabled: !item.resettable, run: () => onReset(target) }, "separator");
     }
+    if (onNamesHidden)
+      items.push({ icon: <TextAa size={16} aria-hidden />, label: t("Tabnamen ausblenden", "Hide tab names"), checkbox: true, checked: !!namesHidden, run: () => onNamesHidden(!namesHidden) });
     items.push(
       { icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked },
       { icon: <SlidersHorizontal size={16} aria-hidden />, label: t("Seitenleiste anpassen", "Customize sidebar"), run: openSidebarCustomize },
@@ -248,9 +263,10 @@ export function SidebarTabBar({
       <div
         ref={row}
         className="sidebar-tab-list"
-        // From four tabs on, every tab shows only its icon (the name in its
-        // tooltip and for screen readers); up to three, names shorten.
-        data-icons-only={tabs.length >= 4 ? "" : undefined}
+        // From four tabs on, or with "Hide tab names", every tab shows only
+        // its icon (the name in its tooltip and for screen readers); up to
+        // three, names shorten.
+        data-icons-only={tabs.length >= 4 || namesHidden ? "" : undefined}
         role="tablist"
         aria-label={t("Seitenleiste", "Sidebar")}
         // A sideways move here belongs to the tabs (a swipe to the

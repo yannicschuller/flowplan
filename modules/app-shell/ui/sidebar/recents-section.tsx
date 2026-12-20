@@ -58,7 +58,14 @@ export function RecentsSection({ shell, section, label }: { shell: ShellModel; s
     return page ? [page] : [];
   });
   return (
-    <SectionFrame label={label} kind="recents">
+    <SectionFrame
+      label={label}
+      kind="recents"
+      onOpen={() => {
+        setMobile(false);
+        location.hash = browseHash({ tab: "recents" });
+      }}
+    >
       {ids && !pages.length && <SectionEmpty>{t("Keine zuletzt geöffneten Seiten", "No recent pages")}</SectionEmpty>}
       <SidebarSectionPreview
         items={pages}

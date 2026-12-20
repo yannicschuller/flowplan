@@ -137,9 +137,9 @@ sind die Schaltflächen mindestens 44 px groß. In schmalen Tabletleisten
 bleibt der Posteingang über die Navigationszeile erreichbar.
 
 Der Seitenbaum scrollt unabhängig von der Navigation. Unten bleiben
-in einer 44 px hohen Zeile der Arbeitsbereichswechsel, die Einstellungen
-und weitere Werkzeuge erreichbar. Zwischen Einstellungen und „Mehr“ liegen
-8 px. „Mehr“ öffnet darüber rechtsbündig eine Liste mit Symbol und Namen
+in einer 44 px hohen Zeile der Arbeitsbereichswechsel, die Einstellungen,
+„Hilfe & Feedback“ („?“) und weitere Werkzeuge erreichbar. „Mehr“ (Raster-Symbol)
+öffnet darüber rechtsbündig eine Liste mit Symbol und Namen
 je Werkzeug, ohne den Seitenbaum zu verschieben. Auf dem Telefon öffnet
 sich die Liste als Bottom Sheet. Das Arbeitsbereichsmenü zeigt das Konto, die Mitgliederzahl
 und den Instanznamen.
@@ -152,6 +152,20 @@ beim Hover gegen den Griff aus, ohne den Inhalt einzurücken oder zu bewegen.
 Verschachtelte Ebenen rücken je Stufe etwa 18 px ein. Die Zeile erhält bei
 Hover eine Fläche mit 5 % `--text`-Mischung in `--sidebar`, als aktives Ziel
 8 % plus Schriftgewicht 600. Der Tastaturfokus liegt innerhalb der Zeile.
+Das `+` hinter den Tabs der Seitenleiste zeigt sich mit der Maus nur, solange die Tabzeile Zeiger oder Fokus hat (auf
+Touchscreens immer, auch auf einem Laptop mit Maus und Touchscreen). Seine Liste hat erst ab sechs Einträgen ein Suchfeld.
+Das Menü eines Tabs: Umbenennen, Symbol ändern, Tab löschen; „Tab
+zurücksetzen“ (nur Start, Meetings, Chat, nach Rückfrage; hat ein anderes
+Gerät den Tab seitdem geändert, auch nur eine Sortierung, setzt es nichts
+zurück und fragt erneut); „Tabnamen
+ausblenden“ (nur Symbole, im Layout gespeichert), „Alles untereinander
+anzeigen“, „Seitenleiste anpassen“; Nach links/rechts. Überschriften von
+Favoriten und Zuletzt geöffnet zeigen bei Hover oder Fokus einen Pfeil
+(im Seitenbrowser öffnen) und `…`; ein Bereich hat diesen Eintrag in
+seinem `…`-Menü. Das Abschnittsmenü der Favoriten beginnt mit „Sortieren“
+(Manuell, Zuletzt bearbeitet), die gewählte Option trägt rechts ein
+Häkchen. Im Modus „Seitenleiste anpassen“ stehen die Zeilen mit der Maus
+31 px auseinander.
 Die Aktionen `+` und `…` einer Seitenzeile verwenden auf dem Desktop
 `--sidebar-action-size` (20 px), `--action-gap` (2 px; also
 `--sidebar-action-gap`) und `--sidebar-action-inset` (8 px). Ihre 20-px-Symbole sitzen mit 5 px
@@ -213,6 +227,33 @@ Typ an.
 - **Auswahl- und Mehrfachauswahl-Zellen:** Die Suche heißt „Option wählen
   oder anlegen“, die Liste ist mindestens 240 px breit; „Anlegen“ steht unter
   den passenden Optionen.
+
+- **Heute:** `--today` (#d1453b) füllt im Kalender den Kreis um die
+  Tageszahl (weiße Ziffern) und färbt die Heute-Linie der Timeline. Als
+  Schrift (Woche/Tag) gilt `--today-ink`, im dunklen Thema heller.
+- **Kalenderkopf:** links der Monat, rechts „Abonnieren“ (randloser Knopf),
+  ‹ Heute › und ein Optionenknopf. Ansicht, Datumseigenschaft, Öffnen als,
+  Wochenenden, Symbole, Titelumbruch, Wochenbeginn, Datum und Zeitzone
+  stehen im Popover. Auf dem Telefon steht „Abonnieren“ ebenfalls dort.
+- **Monatstag:** Zahl rechts, links ein „+“ (24 px), sichtbar bei Hover
+  oder Tastaturfokus, auf Touchscreens immer. Wochenenden haben
+  `--surface`, Tage anderer Monate `--bg`.
+- **Einträge im Monat:** weiße Karten (28 px, 6 px Radius, 1-px-Ring aus
+  `--border`), Titel 14 px/600. Ein mehrtägiger Eintrag ist je Wochenzeile
+  ein Balken auf fester Spur; der Titel steht nur am Anfang. Der
+  Bearbeiten-Knopf erscheint nur bei feinem Zeiger auf Hover.
+- **Board:** Spalten 276 px breit, 12 px Abstand; nach der letzten Spalte
+  ein randloses „Neue Gruppe“. Das „…“ einer Gruppe bündelt Gruppen
+  bearbeiten, Anzahl ausblenden, Einklappen, Verschieben, Ausblenden und
+  die Optionsfarben.
+- **Galerie:** gruppiert in Abschnitte mit Kopfzeile (Chip, Anzahl; „…“ und
+  „+“ bei Hover). Karten ohne Bild zeigen eine 96 px hohe ruhige Fläche.
+  Eine gestrichelte „+ Neu“-Karte schließt jede Galerie oder jeden Abschnitt ab.
+- **Liste:** Zeilen 34 px, Titel 14 px/600, Hover `--hover`. Der Stift zum
+  Umbenennen erscheint bei Hover oder Fokus; auf Touchscreens fehlt er.
+- **Ansichts-Tabs:** am Desktop so viele, wie in die Breite passen, der
+  Rest unter „Weitere“. Auf dem Telefon bleibt die scrollbare Leiste.
+- Rechte: „+“, Stift, „Neue Gruppe“ und „+ Neu“ nur für Bearbeitende.
 
 ## Editor
 
@@ -309,6 +350,11 @@ Typ an.
 - **Blöcke, Listen und Tabellen** zeigen beim Ziehen eine Einfügelinie;
   erst nach dem Loslassen gleitet das Element an die neue Stelle, die
   Blockgriffe gleiten in derselben Animation mit.
+- **Menüs und Popover** öffnen in 200 ms (`--motion-menu`) mit
+  Einblenden und `--motion-scale`; reduzierte Bewegung: 70 ms, ohne Skalierung.
+- **Kalendermonat:** der neue Monat gleitet 16 px von der Seite herein,
+  aus der er kommt. Bewegung „reduziert“: nur kurzes Einblenden; „aus“ oder
+  `prefers-reduced-motion`: keine Animation.
 - Animationen mit `fill-mode: both` und `transform` nie auf Vorfahren von
   `position: fixed`-Elementen (Vollbild, Popover) – dafür `backwards`.
 - `prefers-reduced-motion` schaltet Bewegung ab; Zustandswechsel bleiben

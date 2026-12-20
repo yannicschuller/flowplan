@@ -18,19 +18,31 @@ export function CalendarSubscribe(props: { pageId: string; viewId: string }) {
   const hidden = useHiddenModules();
   return moduleShownIn(hidden, "calendar") ? <Subscribe {...props} /> : null;
 }
+// Whether "Abonnieren" is offered here (the calendar block is on).
+export function useCalendarSubscribeShown() {
+  return moduleShownIn(useHiddenModules(), "calendar");
+}
 
 function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="button compact" onClick={() => setOpen(true)}>
+      <button className="button compact" data-calendar-subscribe onClick={() => setOpen(true)}>
         <CalendarPlus size={15} /> {t("Abonnieren", "Subscribe")}
       </button>
-      <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Kalender abonnieren", "Subscribe to calendar")}>
-        {open && <Subscription key={JSON.stringify([pageId, viewId])} pageId={pageId} viewId={viewId} />}
-      </Modal>
+      <SubscribeDialog pageId={pageId} viewId={viewId} open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+// The same dialog opened from elsewhere, e.g. the view's menu.
+export function SubscribeDialog({ pageId, viewId, open, onClose }: { pageId: string; viewId: string; open: boolean; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Modal sheet open={open} onClose={onClose} title={t("Kalender abonnieren", "Subscribe to calendar")}>
+      {open && <Subscription key={JSON.stringify([pageId, viewId])} pageId={pageId} viewId={viewId} />}
+    </Modal>
   );
 }
 
