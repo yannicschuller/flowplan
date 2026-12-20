@@ -29,7 +29,7 @@ export function PublicSiteNav({
   homeHref: string;
   nodes: PublicSiteNode[];
   currentId: string;
-  // The pages above the current one: open at first.
+  // The current page and the pages above it: open at first.
   open: string[];
   // GET …/search?q= of the publication.
   searchUrl: string;

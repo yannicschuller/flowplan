@@ -418,7 +418,7 @@ async function renderPublishedPage({
             homeHref={href(root.id)}
             nodes={nodes}
             currentId={page.id}
-            open={above}
+            open={[page.id, ...above]}
             searchUrl={`/api/share/${token}/search`}
           />
         )}
