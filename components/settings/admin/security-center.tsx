@@ -810,7 +810,7 @@ function Addresses({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Adressen mit Fehlversuchen", "Addresses with failures")}
         rows={d.addresses}
         rowKey={(r) => r.address}
-        empty={<p className="muted">{t("Keine Fehlversuche in den letzten 24 Stunden.", "No failures in the last 24 hours.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Fehlversuche in den letzten 24 Stunden.", "No failures in the last 24 hours.")} />}
         columns={[
           { key: "network", header: t("Netz", "Network"), primary: true, render: (r) => <span className="mono">{r.network || "–"}</span> },
           { key: "failures", header: t("Fehlversuche", "Failures"), align: "end", render: (r) => num(r.failures) },
@@ -905,7 +905,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
         label={t("Sicherheitsereignisse", "Security events")}
         rows={shown.events}
         rowKey={(e) => String(e.id)}
-        empty={<p className="muted">{loading ? t("Wird geladen …", "Loading …") : t("Keine Ereignisse.", "No events.")}</p>}
+        empty={loading ? <p className="muted">{t("Wird geladen …", "Loading …")}</p> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
         columns={[
           { key: "at", header: t("Zeit", "Time"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
           {
@@ -948,7 +948,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Angemeldete Personen", "Signed-in people")}
         rows={d.sessions}
         rowKey={(s) => s.id}
-        empty={<p className="muted">{t("Niemand angemeldet.", "Nobody signed in.")}</p>}
+        empty={<EmptyState icon={<Info size={20} />} title={t("Niemand angemeldet.", "Nobody signed in.")} />}
         columns={[
           {
             key: "name",
@@ -999,7 +999,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("API-Tokens", "API tokens")}
         rows={d.tokens}
         rowKey={(r) => r.id}
-        empty={<p className="muted">{t("Keine Tokens.", "No tokens.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Tokens.", "No tokens.")} />}
         columns={[
           { key: "name", header: t("Token", "Token"), primary: true, render: (r) => `${r.name} (${r.prefix}…)` },
           { key: "owner", header: t("Person", "Person"), render: (r) => r.owner || r.email },
@@ -1021,7 +1021,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Freigabelinks", "Share links")}
         rows={d.links.shares}
         rowKey={(r) => r.id}
-        empty={<p className="muted">{t("Keine Freigabelinks.", "No share links.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Freigabelinks.", "No share links.")} />}
         columns={[
           { key: "page", header: t("Seite", "Page"), primary: true, render: (r) => <a href={`#page=${r.pageId}`}>{r.page || t("Ohne Titel", "Untitled")}</a> },
           { key: "name", header: t("Link", "Link"), render: (r) => r.name },
@@ -1043,7 +1043,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Öffentliche Seiten", "Public pages")}
         rows={d.links.published}
         rowKey={(r) => r.id}
-        empty={<p className="muted">{t("Keine öffentlichen Seiten.", "No public pages.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine öffentlichen Seiten.", "No public pages.")} />}
         columns={[
           { key: "page", header: t("Seite", "Page"), primary: true, render: (r) => <a href={`#page=${r.id}`}>{r.page || t("Ohne Titel", "Untitled")}</a> },
           {
@@ -1074,7 +1074,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         label={t("Sperren", "Blocks||ip")}
         rows={d.blocks}
         rowKey={(b) => b.id}
-        empty={<p className="muted">{t("Nichts gesperrt.", "Nothing blocked.")}</p>}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Nichts gesperrt.", "Nothing blocked.")} />}
         columns={[
           { key: "label", header: t("Adresse oder Netz", "Address or network"), primary: true, render: (b) => <span className="mono">{b.label}</span> },
           { key: "kind", header: t("Art", "Kind"), render: (b) => (b.kind === "network" ? t("Netz", "Network") : t("Adresse", "Address")) },

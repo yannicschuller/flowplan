@@ -89,7 +89,7 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
         label={t("HTML-Dateien mit Skripten", "HTML files with scripts")}
         rows={files}
         rowKey={(f) => f.fileId}
-        empty={<p className="muted">{t("Keine Dateien – Skripte laufen nur, wenn du sie im Viewer startest.", "No files – scripts only run when you start them in the viewer.")}</p>}
+        empty={<EmptyState icon={<ShieldCheck size={20} />} title={t("Keine Dateien – Skripte laufen nur, wenn du sie im Viewer startest.", "No files – scripts only run when you start them in the viewer.")} />}
         columns={[
           { key: "file", header: t("Datei", "File"), primary: true, render: (f) => (f.available ? f.name : <span className="muted">{t("Nicht mehr verfügbar", "No longer available")}</span>) },
           { key: "page", header: t("Seite", "Page"), render: (f) => (f.available ? <a href={`#page=${f.pageId}`}>{f.page || t("Ohne Titel", "Untitled")}</a> : "") },
@@ -311,7 +311,7 @@ function Activity({ data }: { data: MySecurity }) {
         label={t("Anmeldungen & Änderungen", "Sign-ins & changes")}
         rows={data.activity}
         rowKey={(e) => String(e.id)}
-        empty={<p className="muted">{t("Noch nichts aufgezeichnet.", "Nothing recorded yet.")}</p>}
+        empty={<EmptyState icon={<Info size={20} />} title={t("Noch nichts aufgezeichnet.", "Nothing recorded yet.")} />}
         columns={[
           { key: "at", header: t("Wann", "When"), render: (e) => <span title={dateTime(e.at)}>{ago(e.at, t)}</span> },
           {
