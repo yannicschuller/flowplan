@@ -19,6 +19,14 @@ on:
         description: "Record the website's mail clip instead of the screenshots"
         type: boolean
         default: false
+      # Hands the mail clip of an earlier run to the website: the artifact
+      # site-media-mail of that run is committed to the branch
+      # site-media/mail (replaced each time), where the website's
+      # maintainers take it from. Nothing is recorded then.
+      publish_run:
+        description: "Run id whose mail clip goes to the branch site-media/mail"
+        type: string
+        default: ""
   schedule:
     # Mondays, off the full hour and after the nightly UI gallery (03:47).
     - cron: "37 4 * * 1"
@@ -38,7 +46,7 @@ env:
 jobs:
   shots:
     # The weekly run only in this repository, not in forks.
-    if: github.event_name != 'schedule' || github.repository == 'yannicschuller/flowplan'
+    if: (github.event_name != 'schedule' || github.repository == 'yannicschuller/flowplan') && !inputs.publish_run
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -179,3 +187,35 @@ jobs:
           path: ${{ env.MEDIA_DIR }}/shots
           retention-days: 7
           if-no-files-found: warn
+
+  publish-mail-clip:
+    if: ${{ inputs.publish_run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: site-media-mail
+          run-id: ${{ inputs.publish_run }}
+          github-token: ${{ github.token }}
+          path: clip
+      # An orphan branch with only the clip files, so nothing of the
+      # repository's history travels with it.
+      - name: Commit to site-media/mail
+        env:
+          RUN: ${{ inputs.publish_run }}
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          case "$RUN" in (*[!0-9]*|'') echo "::error::publish_run must be a run id"; exit 1;; esac
+          cd clip
+          ls -la
+          git init -q -b site-media/mail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Mail clip from run $RUN"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" HEAD:site-media/mail
