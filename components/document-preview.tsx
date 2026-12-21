@@ -77,8 +77,10 @@ export function DocumentPreview({ html, editable }: { html: string; editable: bo
             </div>
           )
         )}
-        <div className={`block-editor-surface${editable ? " with-block-handles" : ""}`}>
-          <DocumentPreviewText html={html} />
+        <div className="editor-content-holder">
+          <div className={`block-editor-surface${editable ? " with-block-handles" : ""}`}>
+            <DocumentPreviewText html={html} />
+          </div>
         </div>
       </div>
     </div>
