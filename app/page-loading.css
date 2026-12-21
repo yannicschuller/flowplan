@@ -401,3 +401,19 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
     font-size: 24px;
   }
 }
+
+/* ---- a document's stored text while the editor loads ---- */
+/* components/document-preview.tsx: the editor's own frame and classes, so
+   the text stands where the editor will draw it. A linked database's
+   stored stand-in ("Zugriff im Arbeitsbereich erforderlich") is not what
+   comes: a quiet box of the room its view takes instead. */
+.document-preview-text .linked-database-placeholder {
+  font-size: 0;
+  min-height: calc(var(--space-8) * 5);
+  margin: var(--space-6) 0;
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+.document-preview-text {
+  cursor: progress;
+}

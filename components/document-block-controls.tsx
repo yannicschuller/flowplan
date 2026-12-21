@@ -316,6 +316,7 @@ export function DocumentBlockControls({
   onSheetToTable,
   onRenameFile,
   comments = false,
+  editableHint = false,
 }: {
   editor: Editor | null;
   children: ReactNode;
@@ -334,6 +335,10 @@ export function DocumentBlockControls({
   // "Umbenennen" (#1138) for the uploaded file of the block at this
   // position (a file card, a player or an image).
   onRenameFile?: (pos: number) => void;
+  // Whether the editor will be editable, while it does not exist yet (the
+  // stored text shows meanwhile, components/document-preview.tsx): the
+  // gutter is the same before and after, nothing moves.
+  editableHint?: boolean;
 }) {
   const t = useT();
   const phone = usePhone();
@@ -2680,7 +2685,7 @@ export function DocumentBlockControls({
     <>
       <div
         ref={surface}
-        className={`block-editor-surface ${editor?.isEditable ? "with-block-handles" : ""}${picking ? " picking-blocks" : ""}${blocks.some((block) => block.rtl) ? " with-rtl-blocks" : ""}`}
+        className={`block-editor-surface ${(editor ? editor.isEditable : !!editableHint) ? "with-block-handles" : ""}${picking ? " picking-blocks" : ""}${blocks.some((block) => block.rtl) ? " with-rtl-blocks" : ""}`}
       >
         {children}
         {editor?.isEditable && (

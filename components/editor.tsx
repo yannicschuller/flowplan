@@ -112,6 +112,7 @@ import { DEFAULT_DIAGRAM } from "@/lib/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "./drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/lib/drawio-prefs";
 import { DocumentBlockControls } from "./document-block-controls";
+import { DocumentPreviewText, previewable } from "./document-preview";
 import { renameFileAt } from "./file-rename";
 import {
   BlockShortcuts,
@@ -4350,8 +4351,11 @@ function DocumentEditor({
                   : undefined
               }
               comments={commentsShown}
+              editableHint={editable}
             >
-              <EditorContent editor={editor} />
+              {/* Until the editor's view exists (a moment after its code
+                  ran): the stored text in its place (components/document-preview.tsx). */}
+              {!editor && !rowId && previewable(initial.current.html) ? <DocumentPreviewText html={initial.current.html} /> : <EditorContent editor={editor} />}
             </DocumentBlockControls>
           )}
         </div>
