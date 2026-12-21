@@ -570,7 +570,7 @@ async function restrict(admin: Identity, r: ReportRow) {
       const page = await one<import("./types").Page>("SELECT * FROM pages WHERE public_token=?", r.token);
       if (page) {
         const { publishPage } = await import("./publication");
-        await publishPage(admin, page, false, false);
+        await publishPage(admin, page, false, false, undefined, undefined, undefined, undefined, undefined, { takedown: true });
       }
       return;
     }

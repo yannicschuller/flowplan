@@ -122,13 +122,17 @@ export async function publishPage(
   // The side bar with the published pages; not given: what the
   // publication had (on for a new one).
   sidebar?: boolean,
+  // A takedown (an administrator acting on a report, lib/content-reports.ts)
+  // only ends the publication and needs no sharing right on the page.
+  { takedown = false }: { takedown?: boolean } = {},
 ) {
+  if (takedown && enabled) throw new Error("A takedown only ends a publication.");
   // A journal with a PIN is never published (setting the PIN ended its
   // publications, lib/journal-extras.ts); below a published page it stays
   // out with all its days.
   if (enabled && await inPinJournal(page)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
   // Only with an editing right of the person's own, not one a call gives.
-  await assertSharingRight(user, page);
+  if (!takedown) await assertSharingRight(user, page);
   // Workflow pages are never published, not even below a published page (#168).
   if (enabled && page.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.");
   const pinned = enabled && includeChildren ? (await pinJournalPageIds(page.workspace_id)) : new Set<string>();
