@@ -278,6 +278,20 @@ test("dangerous HTML is recognised", () => {
   assert.equal(events.dangerousHtml("<script>alert(1)</script>"), true);
   assert.equal(events.dangerousHtml('<a href="javascript:alert(1)">x</a>'), true);
   assert.equal(events.dangerousHtml("<p>Mit onboarding=gut</p>"), false);
+  assert.equal(events.dangerousHtml('<img alt="<" onerror=alert(1)>'), true);
+  assert.equal(events.dangerousHtml('<a href= " javascript:alert(1)">x</a>'), true);
+  assert.equal(events.dangerousHtml("<iframe srcdoc='x'>"), true);
+});
+
+test("the dangerous HTML check stays fast at the largest accepted input", () => {
+  const size = 2_000_000;
+  for (const input of ["<".repeat(size), "<a ".repeat(size / 3), "< o".repeat(size / 3), "src=" + " ".repeat(size), "<b onx".repeat(size / 6)]) {
+    const started = performance.now();
+    assert.equal(events.dangerousHtml(input), false);
+    const ms = performance.now() - started;
+    assert.ok(ms < 1000, `${JSON.stringify(input.slice(0, 6))}… took ${Math.round(ms)} ms`);
+  }
+  assert.equal(events.dangerousHtml("<".repeat(size - 40) + "<img src=x onerror=y>"), true);
 });
 
 test("blocks: an address or network is refused at sign-in, the own one cannot be blocked", async () => {

@@ -56,6 +56,15 @@ export function MailClientSettings() {
           "Who connected an account can share it, end-to-end encrypted, with people or a workspace. Off, nothing new is shared; existing shared mailboxes stay.",
         )}
       />
+      <InstanceSwitch
+        field="mailClientSerial"
+        disabled={!on}
+        label={t("Serienmails erlauben", "Allow serial mail")}
+        description={t(
+          "„An diese Ansicht senden …“ in Datenbanken: eine Mail je Datensatz, höchstens 200 je Lauf, aus dem Browser über das eigene Mailkonto, mit Abmeldelink. Ausgeschaltet startet niemand einen neuen Lauf; Abmeldelinks gesendeter Mails gelten weiter.",
+          "“Send to this view …” in databases: one mail per record, at most 200 per run, from the browser through one's own mail account, with an unsubscribe link. Off, nobody starts a new run; unsubscribe links of mails already sent keep working.",
+        )}
+      />
       {on && (
         <>
           <InstanceText

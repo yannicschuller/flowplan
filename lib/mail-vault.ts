@@ -306,6 +306,17 @@ export async function encryptShare(mailboxKey: MailboxKey, shareId: string, cont
 export async function decryptShare<T = unknown>(mailboxKey: MailboxKey, shareId: string, data: VaultData): Promise<T> {
   return JSON.parse(decoder.decode(await open(mailboxKey.key, data.iv, data.ct, shareDataAad(shareId, mailboxKey.version)))) as T;
 }
+// The team inbox of a shared mailbox (lib/mail-app/team-inbox.ts): its own
+// associated data, so it can never be taken for the account or the other
+// way round.
+const shareInboxAad = (shareId: string, version: number) => `flowplan:mail:share-inbox:v1:${shareId}:${version}`;
+export async function encryptShareInbox(mailboxKey: MailboxKey, shareId: string, contents: unknown): Promise<VaultData> {
+  const { iv, ct } = await seal(mailboxKey.key, utf8(JSON.stringify(contents)), shareInboxAad(shareId, mailboxKey.version));
+  return { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct };
+}
+export async function decryptShareInbox<T = unknown>(mailboxKey: MailboxKey, shareId: string, data: VaultData): Promise<T> {
+  return JSON.parse(decoder.decode(await open(mailboxKey.key, data.iv, data.ct, shareInboxAad(shareId, mailboxKey.version)))) as T;
+}
 
 // ---- The device cache ----
 

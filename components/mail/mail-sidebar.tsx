@@ -20,6 +20,7 @@ import { AccountDialog } from "./account-dialog";
 import { ShareDialog } from "./share-dialog";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { unreadKey, type ShareMeta } from "./runtime";
+import { assignedTo } from "@/lib/mail-app/team-inbox";
 import "@/app/mail.css";
 
 // "Geteilt mit …" under a mailbox one shared.
@@ -29,6 +30,29 @@ function shareAudience(share: ShareMeta, t: (de: string, en: string) => string) 
   if (share.people.length === 1) parts.push(t(`Geteilt mit ${share.people[0].name}`, `Shared with ${share.people[0].name}`));
   else if (share.people.length > 1) parts.push(t(`Geteilt mit ${share.people.length} Personen`, `Shared with ${share.people.length} people`));
   return parts.join(" · ") || t("Noch mit niemandem geteilt", "Not shared with anyone yet");
+}
+
+// The team inbox (#1442): how many conversations are assigned to me and
+// not done; a click shows them ("Meine").
+function AssignedToMe({ account }: { account: MailAccount }) {
+  const t = useT();
+  const ctx = useMailContext();
+  const { runtime, snapshot } = useMail();
+  const team = snapshot.teams[account.id];
+  const n = team ? assignedTo(team.inbox, ctx.userId) : 0;
+  if (!n) return null;
+  return (
+    <button
+      type="button"
+      className="text-button mail-sidebar-assigned"
+      onClick={() => {
+        runtime.setTeamView(account.id, "mine");
+        ctx.navigate(mailHash({ account: account.id, folder: INBOX }));
+      }}
+    >
+      {n === 1 ? t("1 Unterhaltung dir zugewiesen", "1 conversation assigned to you") : t(`${n} Unterhaltungen dir zugewiesen`, `${n} conversations assigned to you`)}
+    </button>
+  );
 }
 
 export default function SidebarMail({ ctx, current }: { ctx: MailContext; current: MailPlace | null }) {
@@ -177,6 +201,7 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
                 {share.role === "owner" ? shareAudience(share, t) : t(`Geteilt von ${share.owner.name}`, `Shared by ${share.owner.name}`)}
               </p>
             )}
+            {share && <AssignedToMe account={account} />}
             {connection?.state === "error" && !folders && (
               <p className="mail-sidebar-note form-error" role="status">
                 {mailErrorText(connection.error, t, ctx.boot)}{" "}

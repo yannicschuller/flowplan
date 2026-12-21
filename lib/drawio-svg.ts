@@ -8,6 +8,7 @@
 // (lib/drawio-preview.ts), where nothing of it could run.
 import sanitize from "sanitize-html";
 import { MAX_DRAWIO_SVG } from "./drawio";
+import { cssUrlAddress, MAX_INLINE_CSS, replaceCssCalls } from "./css-calls";
 
 const SVG_TAGS = [
   "svg", "g", "defs", "symbol", "use", "title", "desc", "switch", "a",
@@ -40,17 +41,20 @@ function reference(tag: string, value: string): string | null {
   return null;
 }
 // CSS without anything that loads or runs: url() only within the picture
-// or for data: images, no @import, no expression() or bindings.
+// or for data: images, no @import, no expression() or bindings. The calls
+// are cut out by lib/css-calls.ts, which scans each stretch once.
 export function inertSvgCss(css: string) {
-  return css
+  const cleaned = css
     .replace(/@import[^;]*;?/gi, "")
     .replace(/expression\s*\(/gi, "none(")
-    .replace(/(-moz-binding|behavior)\s*:[^;]*;?/gi, "")
-    .replace(/(?:-webkit-)?image-set\s*\([^)]*\)/gi, "none")
-    .replace(/url\s*\(\s*(["']?)([^)]*?)\1\s*\)/gi, (whole, _quote, address: string) =>
-      address.trim().startsWith("#") || DATA_IMAGE.test(address.trim()) ? whole : "none",
-    );
+    .replace(/(-moz-binding|behavior)\s*:[^;]*;?/gi, "");
+  return replaceCssCalls(replaceCssCalls(cleaned, IMAGE_SET, () => "none"), URL_CALL, (inner, whole) => {
+    const address = cssUrlAddress(inner).trim();
+    return address.startsWith("#") || DATA_IMAGE.test(address) ? whole : "none";
+  });
 }
+const IMAGE_SET = /(?:-webkit-)?image-set\s*\(/gi;
+const URL_CALL = /url\s*\(/gi;
 function attributes(tag: string, input: Record<string, string>) {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(input)) {
@@ -64,12 +68,8 @@ function attributes(tag: string, input: Record<string, string>) {
       if (kept !== null) out[name] = kept;
       continue;
     }
-    if (lower === "style") {
-      out[name] = inertSvgCss(value);
-      continue;
-    }
-    if (PAINT.test(lower) && /url\s*\(/i.test(value)) {
-      out[name] = inertSvgCss(value);
+    if (lower === "style" || (PAINT.test(lower) && /url\s*\(/i.test(value))) {
+      if (value.length <= MAX_INLINE_CSS) out[name] = inertSvgCss(value);
       continue;
     }
     // <a target=…> opens nothing by itself; anything javascript: is gone above.
