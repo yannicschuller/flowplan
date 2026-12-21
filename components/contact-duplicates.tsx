@@ -67,50 +67,52 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
           </span>
         ))}
       </p>
-      <div className="contact-duplicate-scroll">
-        <table className="contact-duplicate-table">
-          <thead>
-            <tr>
-              <th scope="col">{t("Eigenschaft", "Property")}</th>
-              {group.records.map((r) => (
-                <th scope="col" key={r.id}>
-                  <label className="contact-duplicate-keep">
-                    <input type="radio" name={`keep-${key(group)}`} checked={keep === r.id} disabled={!editable || busy} onChange={() => setKeep(r.id)} />
-                    <span>
-                      <strong>{r.title || t("Ohne Titel", "Untitled")}</strong>
-                      <small>
-                        {keep === r.id ? t("bleibt", "stays") : t("wird zusammengeführt", "is merged")}
-                        {r.comments ? ` · ${r.comments === 1 ? t("1 Kommentar", "1 comment") : t(`${r.comments} Kommentare`, `${r.comments} comments`)}` : ""}
-                        {r.ldap ? ` · ${t("aus LDAP", "from LDAP")}` : ""}
-                      </small>
-                    </span>
-                  </label>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((f) => (
-              <tr key={f.id} className={differs(f) ? "differs" : undefined}>
-                <th scope="row">{f.name}</th>
-                {group.records.map((r) => (
-                  <td key={r.id}>
-                    {f.list || !differs(f) ? (
-                      <span className="contact-duplicate-value">
-                        {f.type === "relation" && r.values[f.id] ? t(`${r.values[f.id]} verknüpft`, `${r.values[f.id]} linked`) : r.values[f.id] || "–"}
-                      </span>
-                    ) : (
-                      <label className="contact-duplicate-choice">
-                        <input type="radio" name={`${key(group)}-${f.id}`} checked={source(f) === r.id} disabled={!editable || busy} onChange={() => setChoose((c) => ({ ...c, [f.id]: r.id }))} />
-                        <span>{r.values[f.id] || t("(leer)", "(empty)")}</span>
-                      </label>
-                    )}
-                  </td>
-                ))}
-              </tr>
+      <div className="contact-duplicate-rows" role="group" aria-label={t("Werte wählen", "Choose values")}>
+        <div className="contact-duplicate-row contact-duplicate-head">
+          <span className="contact-duplicate-label">{t("Behalten", "Keep")}</span>
+          <div className="contact-duplicate-options">
+            {group.records.map((r) => (
+              <label key={r.id} className={`contact-duplicate-option${keep === r.id ? " chosen" : ""}`}>
+                <input type="radio" name={`keep-${key(group)}`} checked={keep === r.id} disabled={!editable || busy} onChange={() => setKeep(r.id)} />
+                <span className="contact-duplicate-record">
+                  <strong>{r.title || t("Ohne Titel", "Untitled")}</strong>
+                  <small>
+                    {keep === r.id ? t("bleibt", "stays") : t("wird zusammengeführt", "is merged")}
+                    {r.comments ? ` · ${r.comments === 1 ? t("1 Kommentar", "1 comment") : t(`${r.comments} Kommentare`, `${r.comments} comments`)}` : ""}
+                    {r.ldap ? ` · ${t("aus LDAP", "from LDAP")}` : ""}
+                  </small>
+                </span>
+              </label>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
+        {shown.map((f) => {
+          const shownValue = (r: DuplicateRecord) => (f.type === "relation" && r.values[f.id] ? t(`${r.values[f.id]} verknüpft`, `${r.values[f.id]} linked`) : r.values[f.id] || "–");
+          return (
+            <div key={f.id} className="contact-duplicate-row">
+              <span className="contact-duplicate-label">{f.name}</span>
+              <div className="contact-duplicate-options">
+                {!differs(f) ? (
+                  // The same everywhere: once, across the records.
+                  <span className="contact-duplicate-same">{shownValue(group.records[0])}</span>
+                ) : f.list ? (
+                  group.records.map((r) => (
+                    <span key={r.id} className="contact-duplicate-option static">
+                      {shownValue(r)}
+                    </span>
+                  ))
+                ) : (
+                  group.records.map((r) => (
+                    <label key={r.id} className={`contact-duplicate-option${source(f) === r.id ? " chosen" : ""}`}>
+                      <input type="radio" name={`${key(group)}-${f.id}`} checked={source(f) === r.id} disabled={!editable || busy} onChange={() => setChoose((c) => ({ ...c, [f.id]: r.id }))} />
+                      <span>{r.values[f.id] || t("(leer)", "(empty)")}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
       {shown.some((f) => f.list && differs(f)) && (
         <p className="muted small">{t("Verknüpfungen, Tags und Dateien werden zusammengelegt.", "Links, tags and files are combined.")}</p>

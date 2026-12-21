@@ -417,54 +417,90 @@
   font-size: var(--text-xs);
   color: var(--secondary);
 }
-.contact-duplicate-scroll {
-  overflow-x: auto;
+/* Per property one row: the label, then one option per record – radio
+   and value together, all of equal width; a value that is the same
+   everywhere once across them. Phones stack the options under the label. */
+.contact-duplicate-rows {
+  display: grid;
+  gap: var(--space-2);
 }
-.contact-duplicate-table {
-  width: 100%;
-  border-collapse: collapse;
+.contact-duplicate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+}
+.contact-duplicate-head {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.contact-duplicate-label {
+  padding-top: var(--space-2);
   font-size: var(--text-md);
-}
-.contact-duplicate-table th,
-.contact-duplicate-table td {
-  padding: var(--space-1) var(--space-2);
-  border-top: 1px solid var(--border);
-  text-align: left;
-  vertical-align: top;
-}
-.contact-duplicate-table thead th {
-  border-top: 0;
-  min-width: 160px;
-}
-.contact-duplicate-table tbody th {
   font-weight: 500;
   color: var(--secondary);
-  white-space: nowrap;
 }
-.contact-duplicate-table tr.differs th {
-  color: var(--text);
+.contact-duplicate-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
 }
-.contact-duplicate-keep,
-.contact-duplicate-choice,
-.carddav-property {
-  flex-direction: row;
+.contact-duplicate-option,
+.contact-duplicate-same {
+  display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
   font-size: var(--text-md);
+  overflow-wrap: break-word;
+}
+.contact-duplicate-option {
+  flex-direction: row;
   cursor: pointer;
 }
-.contact-duplicate-keep > span {
+.contact-duplicate-option.static {
+  cursor: default;
+}
+.contact-duplicate-option.chosen {
+  border-color: var(--accent);
+}
+.contact-duplicate-option input {
+  flex: none;
+  margin: 2px 0 0;
+}
+.contact-duplicate-option > span {
+  min-width: 0;
+}
+.contact-duplicate-same {
+  grid-column: 1 / -1;
+  border-style: dashed;
+  color: var(--secondary);
+}
+.contact-duplicate-record {
   display: grid;
 }
-.contact-duplicate-keep small {
-  font-weight: 400;
+.contact-duplicate-record small {
   font-size: var(--text-xs);
   color: var(--muted);
 }
-.contact-duplicate-value,
-.contact-duplicate-choice span {
-  overflow-wrap: anywhere;
+@media (max-width: 600px) {
+  .contact-duplicate-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .contact-duplicate-label {
+    padding-top: 0;
+  }
+  .contact-duplicate-options {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
 }
 .contact-duplicate-actions {
   display: flex;
@@ -500,4 +536,10 @@
 }
 .caldav-sync label.carddav-property {
   display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  cursor: pointer;
 }
