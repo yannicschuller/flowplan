@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { openGalleryMail, routeGallerySharedMailbox } from "./mail-seed";
+import { galleryMailVault, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -4692,6 +4692,31 @@ const journalScenes: Scene[] = [
     },
   },
   {
+    // The lock screen of a journal with a PIN, as the person who set it sees
+    // it: the PIN, and "Unlock with passkey" (components/passkey-unlock.ts).
+    // The seeded account has no passkey: the server's answer says it has.
+    id: "journal-lock-passkey",
+    group: "Journal",
+    title: "Journal locked with a PIN (passkey)",
+    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/protected-lock.tsx"],
+    steps: async (page, ctx) => {
+      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+      await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+      await ctx.command({ action: "journal.relock", pageId: journal });
+      await page.route(
+        (url) => url.pathname === `/api/pages/${journal}`,
+        async (route) => {
+          const response = await route.fetch();
+          const data = await response.json();
+          if (data.locked) data.locked.passkey = true;
+          await route.fulfill({ response, json: data });
+        },
+      );
+      await ctx.open(`#page=${journal}`);
+      await button(page, "Unlock with passkey").waitFor();
+    },
+  },
+  {
     // The "Days" tab: how new days are named (#560, #571).
     id: "journal-settings-days",
     group: "Journal",
@@ -6476,6 +6501,37 @@ const mailScenes: Scene[] = [
       await page.getByText("Add account").last().click();
       await waitDialog(page, "Add account");
       await dialog(page, "Add account").getByLabel("E-mail address").fill("ada@example.org");
+    },
+  },
+  // Passkeys made easy to find: the lock screen's hint while none unlocks
+  // the vault, and the offer after unlocking with the passphrase (on a
+  // device with a built-in authenticator, stubbed here).
+  {
+    id: "mail-unlock-passkey-hint",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: unlock, with the hint to set up a passkey",
+    covers: ["components/mail/passkey-offer.tsx", "lib/mail-app/passkey-offer.ts", "components/mail/vault-screens.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await stubPlatformAuthenticator(page);
+      await galleryMailVault(ctx);
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "Unlock mail" }).waitFor({ timeout: 20_000 });
+      await page.getByTestId("mail-passkey-hint").waitFor();
+    },
+  },
+  {
+    id: "mail-passkey-offer",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: after unlocking, the offer to unlock with Touch ID next time",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/passkey-offer.tsx", "lib/mail-app/passkey-offer.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await stubPlatformAuthenticator(page);
+      await openGalleryMail(page, ctx);
+      await page.getByTestId("mail-passkey-offer").waitFor();
     },
   },
   {
