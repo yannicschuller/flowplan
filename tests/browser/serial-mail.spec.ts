@@ -122,6 +122,14 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await page.goto(`/#page=${db.id}`);
     await page.getByRole("button", { name: "An diese Ansicht senden …" }).click();
     const dialog = page.getByRole("dialog", { name: /^An diese Ansicht senden/ });
+    // What the page shows when the dialog is not as expected (CI has no screenshots here).
+    await dialog
+      .getByLabel("Mail-Passphrase")
+      .waitFor({ timeout: 30_000 })
+      .catch(async (e) => {
+        console.log("serial-mail dialogs:", JSON.stringify(await page.getByRole("dialog").allInnerTexts()), "errors:", JSON.stringify(errors));
+        throw e;
+      });
     await dialog.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await dialog.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(dialog.getByTestId("serial-mail-count")).toContainText("2 Empfänger", { timeout: 30_000 });
