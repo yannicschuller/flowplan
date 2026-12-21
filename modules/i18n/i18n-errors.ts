@@ -1174,6 +1174,8 @@ const exact = {
   "Der Bereich wurde inzwischen geändert. Bitte neu laden.": "The space was changed in the meantime. Please reload.",
   "Kein Zugriff auf Bereich.": "No access to the space.",
   "Übergeordnete Seite liegt in anderem Bereich.": "The parent page is in another space.",
+  "Unter einer verschlüsselten Seite lässt sich nichts importieren.": "Nothing can be imported below an encrypted page.",
+  "Nur Seiten lassen sich unter eine Seite importieren.": "Only pages can be imported below a page.",
   "Nur eine Vorlage auswählen.": "Choose only one template.",
   "Vorlage passt nicht zum Seitentyp.": "The template does not fit the page type.",
   "Das Cover wurde inzwischen geändert. Bitte neu öffnen.": "The cover was changed in the meantime. Please open it again.",

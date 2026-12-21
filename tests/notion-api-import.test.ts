@@ -9,7 +9,7 @@ import type { Identity } from "../modules/shared/types";
 import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notion-api-"));
 const { all, one, run, id } = await import("../modules/platform/db");
-const { createWorkspace } = await import("../modules/workspaces/seed");
+const { createPage, createWorkspace } = await import("../modules/workspaces/seed");
 const { bootstrap, rows } = await import("../modules/api/api");
 const { launchJob, jobOutcome } = await import("../modules/platform/background-jobs");
 const { listNotionRoots, parseNotionApi, notionClient, checkNotionToken } = await import("../modules/import-export/importers/notion-api");
@@ -213,13 +213,18 @@ let throttled = false;
 // Answers a test sets up for "METHOD /path" (path without /v1, ids with
 // dashes as the client sends them), given before the real one: `times`
 // times each (Infinity: always); `drop` cuts the connection.
-type Fault = { status?: number; data?: { object?: string; code: string; message?: string }; headers?: Record<string, string>; drop?: boolean; times: number };
+type Fault = { status?: number; data?: z.JSONType; headers?: Record<string, string>; drop?: boolean; times: number };
 const faults = new Map<string, Fault[]>();
 const fault = (key: string, ...list: Fault[]) => {
   faults.set(key, list);
   return undefined;
 };
+// Runs once before the next answer (a change while the import reads).
+let beforeAnswer: (() => Promise<void>) | null = null;
 async function handle(req: IncomingMessage, res: ServerResponse) {
+  const hook = beforeAnswer;
+  beforeAnswer = null;
+  if (hook) await hook();
   const url = new URL(req.url || "/", "http://x");
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -601,4 +606,77 @@ test("what stops the import: a refused token, a failed listing, nothing delivere
     englishMessage("Notion hat die Liste der geteilten Seiten nicht geliefert (HTTP 502). Bitte versuche es später erneut."),
     "Notion did not deliver the list of shared pages (HTTP 502). Please try again later.",
   );
+});
+
+// Below a page (POST /api/import/notion with parentId, scripts/notion-import.ts).
+test("below a parent page: the top pages and the report page go there", async () => {
+  faults.clear();
+  const parent = await createPage(wid, space, owner.id, "Ziel", "document", null);
+  // A part that does not come, so there is a report.
+  fault(`GET /blocks/${uuid(6)}/children`, { status: 502, data: { code: "bad_gateway" }, times: Infinity });
+  const result = await importNotion(owner, wid, space, TOKEN, [{ id: bare(PAGE_A), kind: "page" }], testOptions, parent);
+  faults.clear();
+  assert.equal(result.rootIds.length, 1);
+  const root = await one<{ parent_id: string; title: string }>("SELECT parent_id, title FROM pages WHERE id=?", result.rootIds[0]);
+  assert.deepEqual({ ...root }, { parent_id: parent, title: "Seite A" });
+  const report = await one<{ parent_id: string }>("SELECT parent_id FROM pages WHERE id=?", result.report!.pageId);
+  assert.equal(report!.parent_id, parent);
+});
+
+test("a parent that is not a place for it is refused before anything is written", async () => {
+  faults.clear();
+  const count = async () => (await one<{ n: number }>("SELECT COUNT(*) AS n FROM pages WHERE workspace_id=?", wid))!.n;
+  const trashed = await createPage(wid, space, owner.id, "Weg", "document", null);
+  await run("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", trashed);
+  const otherWid = await createWorkspace(owner.id, "Anderer Arbeitsbereich");
+  const otherSpace = (await bootstrap(owner, otherWid)).spaces[0].id;
+  const elsewhere = await createPage(otherWid, otherSpace, owner.id, "Woanders", "document", null);
+  const stranger = await account("notion-parent-stranger");
+  const before = await count();
+  const only = [{ id: bare(PAGE_B), kind: "page" as const }];
+  await assert.rejects(importNotion(owner, wid, space, TOKEN, only, testOptions, trashed), /Seite nicht gefunden/);
+  await assert.rejects(importNotion(owner, wid, space, TOKEN, only, testOptions, elsewhere), /anderem Bereich/);
+  await assert.rejects(importNotion(owner, wid, space, TOKEN, only, testOptions, id()), /Seite nicht gefunden/);
+  await assert.rejects(importNotion(stranger, wid, space, TOKEN, only, testOptions, trashed));
+  assert.equal(await count(), before);
+});
+
+test("the parent trashed while Notion is read: the import fails and writes nothing", async () => {
+  faults.clear();
+  const parent = await createPage(wid, space, owner.id, "Bald weg", "document", null);
+  const count = async () => (await one<{ n: number }>("SELECT COUNT(*) AS n FROM pages WHERE workspace_id=?", wid))!.n;
+  const before = await count();
+  beforeAnswer = async () => {
+    await run("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", parent);
+  };
+  await assert.rejects(importNotion(owner, wid, space, TOKEN, [{ id: bare(PAGE_B), kind: "page" }], testOptions, parent), /Seite nicht gefunden/);
+  assert.equal(await count(), before);
+});
+
+test("a parent only for pages: a database import below a page is refused", async () => {
+  const parent = await createPage(wid, space, owner.id, "Nur Seiten", "document", null);
+  const tree = await parseNotionApi(TOKEN, [{ id: bare(DB_PEOPLE), kind: "database" }], testOptions);
+  await assert.rejects(writeImport(owner, wid, space, tree, "database", { parentId: parent }), /Nur Seiten/);
+  tree.close?.();
+});
+
+test("a cursor that comes again: that list fails and its page is skipped and reported, not imported in part", async () => {
+  faults.clear();
+  const loop = { object: "list", results: [block(3001, "paragraph", { rich_text: [rt("Inhalt B")] })], has_more: true, next_cursor: "immer" };
+  fault(`GET /blocks/${bare(PAGE_B)}/children`, { status: 200, data: loop, times: Infinity });
+  const tree = await parseNotionApi(TOKEN, [{ id: bare(PAGE_A), kind: "page" }], testOptions);
+  faults.clear();
+  assert.ok(!tree.pages.some((p) => p.title === "Seite B"), String(tree.pages.map((p) => p.title)));
+  assert.ok(tree.report!.entries.some((e) => /^Seite „Seite B“ übersprungen: HTTP 200 · cursor_loop$/.test(e.detail)), JSON.stringify(tree.report!.entries));
+  tree.close?.();
+});
+
+test("more said to come with an empty cursor: also skipped and reported", async () => {
+  faults.clear();
+  fault(`GET /blocks/${bare(PAGE_B)}/children`, { status: 200, data: { object: "list", results: [], has_more: true, next_cursor: "" }, times: Infinity });
+  const tree = await parseNotionApi(TOKEN, [{ id: bare(PAGE_A), kind: "page" }], testOptions);
+  faults.clear();
+  assert.ok(!tree.pages.some((p) => p.title === "Seite B"));
+  assert.ok(tree.report!.entries.some((e) => e.detail.endsWith("cursor_loop")));
+  tree.close?.();
 });

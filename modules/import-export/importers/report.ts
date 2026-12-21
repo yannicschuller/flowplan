@@ -71,7 +71,8 @@ export function reportHtml(source: string, report: ImportReport, target: ReportT
   return cleanHtml(parts.join(""));
 }
 
-// Writes the report page at the top of the space; nothing without entries.
+// Writes the report page at the top of the space, or below the page the
+// import went under; nothing without entries.
 export async function writeImportReport(
   user: { id: string },
   workspaceId: string,
@@ -79,11 +80,12 @@ export async function writeImportReport(
   source: string,
   report: ImportReport | undefined,
   target: ReportTarget,
+  parentId: string | null = null,
 ): Promise<ReportSummary | undefined> {
   const total = Object.values(report?.counts || {}).reduce((n, c) => n + (c || 0), 0);
   if (!report || !total) return undefined;
   const title = `${ct("Importbericht", "Import report")}: ${source}`.slice(0, 200);
-  const pageId = await createPage(workspaceId, spaceId, user.id, title, "document", null);
+  const pageId = await createPage(workspaceId, spaceId, user.id, title, "document", parentId);
   const html = reportHtml(source, report, target);
   await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, pageId));
   await orm.update(pagesTable).set({ icon: "📋" }).where(eq(pagesTable.id, pageId));

@@ -110,6 +110,8 @@ curl -X POST https://flowplan.example.com/api/command \
 
 Mapping another tool's export: subject → the title, `status` → the Status property, `member` → a Person property (member ID), `requested_by` → a text or e-mail property, `created_at` → `createdAt`; per note `id` → `externalId`, `person.name` → `authorName`, `medium: "system"` → `system: true`, `internal` → `internal`.
 
+{since=0.15.1} **Notion below a page:** the [Notion import](/en/migrate#through-the-notion-api) at `POST /api/import/notion` takes `parentId`, checked again while writing.
+
 ## Webhooks
 
 Webhooks have their own section: **Settings → Webhooks** (group “Connections”, owners only). Owners of a workspace create webhooks there with **Create webhook**: an address, events and optionally a single database. The list shows each webhook with its format, last delivery and events. Every webhook has a page of its own (`/#settings/webhooks/<id>`) with the cards **Target** (format, address, database, credentials for Slack/Matrix), **Events** (one switch per event), **Message** (chat formats only), **Preview** and – for an existing webhook – **Delivery** with **Send test message**; **Save changes** saves it, and it is deleted in the **Danger zone** with **Delete webhook …**. The secret key appears once above the list after creating.

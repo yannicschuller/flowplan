@@ -13,7 +13,7 @@ import { jobProgress } from "@/modules/platform/background-jobs";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
 import { foldName } from "@/modules/shared/fold-name";
 import { checkNotionToken, listNotionRoots, parseNotionApi, type NotionClientOptions } from "./notion-api";
-import { requireSpace, writeImport, type ImportResult } from "./write";
+import { requireImportParent, requireSpace, writeImport, type ImportResult } from "./write";
 import type { Identity } from "@/modules/shared/types";
 
 const refuseDemo = (user: Identity) => {
@@ -34,10 +34,14 @@ export async function importNotion(
   token: Parameters<typeof checkNotionToken>[0],
   items: { id: string; kind: "page" | "database" }[],
   test: NotionClientOptions = {},
+  // The page the import goes below (writeImport checks it again before
+  // and while writing).
+  parentId?: string,
 ): Promise<ImportResult> {
   refuseDemo(user);
   const secret = checkNotionToken(token);
   await requireSpace(user, workspaceId, spaceId);
+  if (parentId) await requireImportParent(user, workspaceId, spaceId, parentId);
   if (!items.length) throw new HttpError(400, "Bitte wähle mindestens eine Seite oder Datenbank aus.");
   // People of Notion become the workspace's members with that name or e-mail.
   const members = await orm
@@ -50,7 +54,7 @@ export async function importNotion(
   const tree = await parseNotionApi(secret, items, { ...test, member, maxFileBytes: Math.min(IN_MEMORY_FILE_MB, await maxUploadMbFor(user)) * 1024 * 1024 });
   try {
     await jobProgress(0.9);
-    return await writeImport(user, workspaceId, spaceId, tree, "pages", { progress: { from: 0.9, to: 1 } });
+    return await writeImport(user, workspaceId, spaceId, tree, "pages", { progress: { from: 0.9, to: 1 }, ...(parentId && { parentId }) });
   } finally {
     tree.close?.();
   }
