@@ -8,23 +8,23 @@ Die App für iPhone, iPad und Android und die Mac-App übernehmen Kalender deine
 
 **Mehr zum Thema:** [Apps für iPhone, iPad und Android](/mobile-apps) · [Desktop-App](/desktop-app) · [Ansichten](/views#kalender) · [Datenbanken](/databases)
 
-## Was übernommen wird {since=0.15.1}
+## Was übernommen wird {since=0.16.0}
 
 Die Apps lesen jeden Kalender, den das Gerät kennt: iCloud, Google und Exchange ebenso wie **Auf meinem iPhone**, lokale Android-Kalender und Firmenkonten, die nur auf dem Gerät eingerichtet sind. Das ist der Unterschied zum [Kalender-Sync](/views#mit-google-kalender-oder-outlook-synchronisieren), der sich selbst beim Anbieter anmeldet und in beide Richtungen arbeitet.
 
 Übernommen werden die Termine von etwa 30 Tagen zurück bis ein Jahr voraus, jeder Termin einer Serie als eigener Eintrag, mit **Titel**, **Datum** (Beginn) und **Ende** – ganztägig oder mit Uhrzeit –, **Ort**, **Notizen** und **URL**.
 
-## Einen Kalender verbinden {since=0.15.1}
+## Einen Kalender verbinden {since=0.16.0}
 
 Du wählst die Kalender in der App unter **Gerätekalender** aus und erlaubst ihr beim ersten Mal den Zugriff auf deine Kalender. Bei der ersten Übernahme legt Flowplan die Datenbank **„Kalender (Gerät)“** an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.
 
 Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, geänderte werden aktualisiert, und Termine, die es auf dem Gerät nicht mehr gibt, wandern in den Papierkorb.
 
-## Nur lesend {since=0.15.1}
+## Nur lesend {since=0.16.0}
 
 Über der Datenbank steht, woher sie kommt: „Aus dem Kalender „Privat“ auf „Annas iPhone“ – Änderungen bitte dort.“ Titel, Datum, Ende, Ort, Notizen und URL der übernommenen Termine lassen sich in Flowplan nicht ändern, auch nicht durch Ziehen im Kalender; ändere den Termin auf dem Gerät. Eigene Eigenschaften, die du hinzufügst, und die Seite jedes Eintrags bleiben frei bearbeitbar.
 
-## Übersicht und Trennen {since=0.15.1}
+## Übersicht und Trennen {since=0.16.0}
 
 **Einstellungen → Kalender & Issues → Verbundene Kalender** listet deine übernommenen Kalender neben Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** im Menü `⋯` beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.
 

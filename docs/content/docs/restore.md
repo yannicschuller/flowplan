@@ -8,7 +8,7 @@ Eine Instanz aus einer Sicherung, aus dem S3-Bucket oder zu einem früheren Zeit
 
 ## Wege zur Wiederherstellung
 
-- **Aus einer geplanten Sicherung im Datenordner, im Bucket oder auf dem SFTP-Server**: in der Liste unter **Einstellungen → Instanz → Speicher & Sicherung → Sicherung → Vorhandene Sicherungen** auswählen und **Wiederherstellen** wählen – ohne Herunter- und Hochladen. Siehe [Aus der Liste wiederherstellen](#aus-der-liste-wiederherstellen). {since=0.15.1}
+- **Aus einer geplanten Sicherung im Datenordner, im Bucket oder auf dem SFTP-Server**: in der Liste unter **Einstellungen → Instanz → Speicher & Sicherung → Sicherung → Vorhandene Sicherungen** auswählen und **Wiederherstellen** wählen – ohne Herunter- und Hochladen. Siehe [Aus der Liste wiederherstellen](#aus-der-liste-wiederherstellen). {since=0.16.0}
 - **Aus einer Instanzsicherung**: unter **Einstellungen → Instanz → Speicher & Sicherung → Umzug & Wiederherstellen → Aus Sicherung wiederherstellen** {since=0.14.1} (ganz unten) hochladen. Flowplan prüft sie und übernimmt sie beim nächsten Neustart; der vorherige Stand bleibt unter `pre-restore-…` im Datenverzeichnis.
 - **Aus einer geplanten Sicherung** bei gestoppter App: eine verschlüsselte erst [entschlüsseln](/storage-encryption#notfall-ohne-laufende-instanz-entschluesseln), dann die bestehende `flowplan.sqlite` samt `-wal` und `-shm` beiseitelegen und die Sicherung als `/app/data/flowplan.sqlite` einsetzen. Mit S3 kommen die Dateien aus dem Bucket nach.
 - **Auf einem neuen Host mit S3**: neue Installation mit **denselben** `S3_*`-Variablen und leerem Volume starten. Litestream stellt die Datenbank her, die Dateien folgen im Hintergrund. Die alte Instanz vorher stoppen; `secrets.key` und `web-push-keys.json` liegen nicht im Bucket (siehe [Instanz umziehen, Weg C](/move-instance#weg-c-s3-und-litestream)).
@@ -23,7 +23,7 @@ litestream restore -config /etc/litestream.yml \
 
 Vorher die bestehende `flowplan.sqlite` samt `-wal` und `-shm` beiseitelegen.
 
-## Aus der Liste wiederherstellen {since=0.15.1}
+## Aus der Liste wiederherstellen {since=0.16.0}
 
 **Einstellungen → Instanz → Speicher & Sicherung → Sicherung** beginnt mit einem **Überblick**: wohin die geplante Sicherung geht (Datenordner, auch als eingehängte SMB- oder NFS-Freigabe; S3-Bucket und Ordner; SFTP-Server und Ordner), der Zeitplan, der letzte Lauf mit Zeit, Größe, Dauer und dem genauen Fehler, falls er fehlschlug, was enthalten ist (die Datenbank; Dateien nur über den Spiegel in S3 oder per SFTP; verschlüsselt oder nicht) und wie viele aufbewahrt werden. In keiner Sicherung: `FLOWPLAN_ENCRYPTION_KEY`, `secrets.key` und `web-push-keys.json` – getrennt aufbewahren.
 

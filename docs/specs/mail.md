@@ -150,6 +150,12 @@ Format (`lib/mail-vault.ts`, WebCrypto only, run by the tests as well):
 - `prf`: up to 10 passkeys, `{credentialId (base64url), input (base64, the
   PRF eval input), wrap}` – the WebAuthn PRF output → HKDF-SHA256 (info
   "flowplan mail prf v1") → AES-256-GCM.
+- `devices` (column `wrapped_key_devices`): up to 10 iPhone/iPad/Android
+  apps, whose web view has no WebAuthn, `{id (base64url), label, createdAt,
+  wrap}` – a random 32-byte secret the app keeps behind Face ID, Touch ID or
+  the fingerprint (`lib/app-biometric.ts`, slot "mail") → HKDF-SHA256 (info
+  "flowplan mail app device v1") → AES-256-GCM. Left out of a PUT (an older
+  build) the stored ones stay; removing an entry revokes that app.
 - `data`: `{alg:"AES-256-GCM", v, iv, ct}`, the JSON of the account list
   (hosts, ports, user names, passwords, OAuth refresh tokens – whatever the
   client keeps), encrypted with the vault key.

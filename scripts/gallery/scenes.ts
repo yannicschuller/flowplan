@@ -20,6 +20,58 @@ import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 // scene shows; tests/gallery-coverage.test.ts checks that every such file
 // has a scene or is listed in scripts/gallery/uncovered.json.
 
+// The iPhone app's bridge with Face ID (lib/app-biometric.ts) for the
+// lock screens' "Unlock with Face ID": `slots` already hold a secret.
+// A script as text, not a function: tsx (keepNames) wraps the bridge's
+// arrow functions in `__name(…)`, which the page does not have, so the
+// script threw and the page never saw a bridge.
+async function fakeBiometricApp(page: Page, slots: string[]) {
+  await page.addInitScript(`window.FlowplanApp = Object.freeze({
+    platform: "ios",
+    version: "1.5.0",
+    biometricUnlock: Object.freeze({
+      version: 1,
+      status: async () => ({ available: true, kind: "face", slots: ${JSON.stringify(slots)} }),
+      save: async () => undefined,
+      read: async () => "${"A".repeat(43)}",
+      remove: async () => undefined,
+    }),
+  });`);
+}
+// A journal with a PIN, locked, the lock screen's data changed by `edit`.
+async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Record<string, unknown>) => void = () => {}) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+  await ctx.command({ action: "journal.relock", pageId: journal });
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.locked) edit(data.locked);
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await ctx.open(`#page=${journal}`);
+}
+// A journal with a PIN, locked, its lock screen's app unlock as given.
+async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+  await ctx.command({ action: "journal.relock", pageId: journal });
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.locked) data.locked.appUnlock = appUnlock;
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await fakeBiometricApp(page, appUnlock.ready ? ["unlock"] : []);
+  await ctx.open(`#page=${journal}`);
+}
+
 // ------------------------------------------------------------------ helpers
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
@@ -2036,7 +2088,7 @@ const pages: Scene[] = [
       await loaded(page);
     },
   },
-  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, steps: loaded },
+  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
   { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx"], steps: loaded },
@@ -4692,28 +4744,99 @@ const journalScenes: Scene[] = [
     },
   },
   {
+    // The lock screen of a journal with a PIN (components/lock-screen.tsx):
+    // one box per digit, three typed; an owner sees "Forgot PIN?".
+    id: "journal-lock",
+    group: "Journal",
+    title: "Journal locked with a PIN",
+    covers: ["components/journal-parts.tsx", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournal(page, ctx);
+      const pin = page.getByLabel("PIN", { exact: true });
+      await pin.pressSequentially("246");
+      await page.locator(".pin-box.filled").nth(2).waitFor();
+    },
+  },
+  {
+    // A wrong PIN: the boxes empty, the message below them.
+    id: "journal-lock-wrong",
+    group: "Journal",
+    title: "Journal locked with a PIN (wrong PIN)",
+    covers: ["components/journal-parts.tsx", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournal(page, ctx);
+      await page.getByLabel("PIN", { exact: true }).fill("135791");
+      await page.locator(".journal-lock-error").waitFor();
+      await page.locator(".pin-field:not(.shaking)").waitFor();
+    },
+  },
+  {
     // The lock screen of a journal with a PIN, as the person who set it sees
     // it: the PIN, and "Unlock with passkey" (components/passkey-unlock.ts).
     // The seeded account has no passkey: the server's answer says it has.
     id: "journal-lock-passkey",
     group: "Journal",
     title: "Journal locked with a PIN (passkey)",
-    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/protected-lock.tsx"],
+    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/lock-screen.tsx"],
     steps: async (page, ctx) => {
-      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
-      await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
-      await ctx.command({ action: "journal.relock", pageId: journal });
+      await lockedJournal(page, ctx, (locked) => {
+        locked.passkey = true;
+      });
+      await button(page, "Unlock with passkey").waitFor();
+    },
+  },
+  {
+    // The lock screen of a protected page (#950, components/protected-lock.tsx):
+    // the space's password, a passkey as the main way in and the reset for
+    // an owner. The server's answer says the page is protected – no password
+    // is set on the seeded space, so the other scenes stay as they are.
+    id: "protected-lock",
+    group: "Pages",
+    title: "Protected page locked (password and passkey)",
+    covers: ["components/protected-lock.tsx", "app/protected-pages.css", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Salaries 2027" });
+      const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as { spaces?: { id: string; name: string }[] };
+      const spaceName = boot.spaces?.find((s) => s.id === ctx.ids.spaceId)?.name ?? "Team";
       await page.route(
-        (url) => url.pathname === `/api/pages/${journal}`,
+        (url) => url.pathname === `/api/pages/${pageId}`,
         async (route) => {
           const response = await route.fetch();
           const data = await response.json();
-          if (data.locked) data.locked.passkey = true;
+          data.locked = {
+            journalId: "",
+            protected: { spaceId: ctx.ids.spaceId, spaceName, password: true, passkey: true, canReset: true, canManage: true },
+          };
+          data.html = "";
+          data.state = null;
           await route.fulfill({ response, json: data });
         },
       );
-      await ctx.open(`#page=${journal}`);
+      await ctx.open(`#page=${pageId}`);
       await button(page, "Unlock with passkey").waitFor();
+    },
+  },
+  {
+    // The same lock screen in the iPhone app with Face ID set up there
+    // (components/app-unlock.tsx, lib/app-unlock.ts): "Unlock with Face ID".
+    id: "journal-lock-app-unlock",
+    group: "Journal",
+    title: "Journal locked with a PIN (Face ID in the app)",
+    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournalWithApp(page, ctx, { allowed: true, key: true, ready: true });
+      await button(page, "Unlock with Face ID").waitFor();
+    },
+  },
+  {
+    // Not set up yet: the offer below the PIN.
+    id: "journal-lock-app-offer",
+    group: "Journal",
+    title: "Journal locked with a PIN (offer Face ID in the app)",
+    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournalWithApp(page, ctx, { allowed: true, key: false, ready: false });
+      await page.getByLabel("Unlock with Face ID in this app from now on").waitFor();
     },
   },
   {
@@ -5111,7 +5234,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Keyboard shortcuts",
     path: "#home",
-    covers: ["components/keyboard-shortcuts.tsx"],
+    covers: ["components/keyboard-shortcuts.tsx", "components/shortcut-labels.ts"],
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Keyboard shortcuts");
       await waitDialog(page, "Keyboard shortcuts");
@@ -5716,6 +5839,26 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
     await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
   },
 }));
+
+// Settings → Account & security with an app that unlocks with Face ID
+// (components/app-unlocks.tsx).
+const appUnlockScenes: Scene[] = [
+  {
+    id: "settings-account-app-unlock",
+    group: "Settings",
+    title: "Account & security: unlocking in the app",
+    covers: ["components/app-unlocks.tsx", "components/settings/user/account.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/auth/app-unlocks", (route) =>
+        route.fulfill({
+          json: { keys: [{ id: "k1", label: "Flowplan app · iPhone", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), locks: 2, current: false }] },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "account" }));
+      await page.locator("#app-unlock").scrollIntoViewIfNeeded();
+    },
+  },
+];
 
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
@@ -6423,6 +6566,33 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    // Locked mail in the iPhone app with Face ID set up for the vault
+    // (lib/mail-vault.ts devices, lib/app-biometric.ts).
+    id: "mail-unlock-app",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: unlock with Face ID in the app",
+    covers: ["components/mail/vault-screens.tsx", "components/app-unlock.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      const wrap = { alg: "HKDF-SHA256/AES-256-GCM", v: 1, salt: "AA==", iv: "AA==", ct: "AA==" };
+      const vault = {
+        version: 1,
+        updatedAt: 0,
+        format: 1,
+        passphrase: { alg: "PBKDF2-SHA256/AES-256-GCM", v: 1, salt: "AA==", iterations: 600000, iv: "AA==", ct: "AA==" },
+        recovery: wrap,
+        prf: [],
+        devices: [{ id: "gallery-iphone", label: "Flowplan app · iPhone", createdAt: 0, wrap }],
+        data: { alg: "AES-256-GCM", v: 1, iv: "AA==", ct: "AA==" },
+      };
+      await page.route("**/api/mail/vault", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { vault } }) : route.fallback()));
+      await fakeBiometricApp(page, ["mail"]);
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "Unlock mail" }).waitFor();
+      await button(page, "Unlock with Face ID").waitFor();
+    },
+  },
+  {
     id: "mail-inbox",
     instanceSettings: MAIL_ON,
     group: "Pages",
@@ -6684,6 +6854,7 @@ export const SCENES: Scene[] = [
   ...journalScenes,
   ...dialogScenes,
   ...sectionScenes,
+  ...appUnlockScenes,
   ...authScenes,
   ...publicScenes,
   ...errorScenes,

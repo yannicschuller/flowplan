@@ -6,9 +6,9 @@ keywords: Flowlet, eigener Block, Erweiterung, SDK, Entwickler, Verknüpfung
 
 Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgabenliste an einer Datenbank, eine Abstimmungstafel, ein kleines Dashboard. Du lädst ein Flowlet als ZIP hoch, fügst es mit `/Flowlet` ein, verknüpfst es mit einer Datenbank – und es liest und ändert Datensätze, immer nur mit den Rechten der Person, die liest.
 
-{since=0.15.1} Flowlets sind die nächste Version der [Block-Erweiterungen](/plugins): Diese laufen unverändert weiter auf ihrer eigenen Adresse, Flowlets brauchen keinen eigenen Server.
+{since=0.16.0} Flowlets sind die nächste Version der [Block-Erweiterungen](/plugins): Diese laufen unverändert weiter auf ihrer eigenen Adresse, Flowlets brauchen keinen eigenen Server.
 
-## Ein Flowlet hochladen {since=0.15.1}
+## Ein Flowlet hochladen {since=0.16.0}
 
 ::: steps
 
@@ -20,7 +20,7 @@ Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgab
 
 **Aktiv** schaltet ein Flowlet aus: Seine Blöcke zeigen dann nur ihren Text, seine Dateien werden nicht mehr ausgeliefert. Das Papierkorb-Symbol entfernt es mit allen Versionen.
 
-## Einfügen, freigeben und verknüpfen {since=0.15.1}
+## Einfügen, freigeben und verknüpfen {since=0.16.0}
 
 ::: steps
 
@@ -32,7 +32,7 @@ Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgab
 
 Eine spätere Version, die nach nichts Neuem fragt, lädt ohne Rückfrage. Eine, die nach mehr fragt, wartet auf eine neue Freigabe und lädt bis dahin nicht.
 
-## Was ein Flowlet darf – und was nicht {since=0.15.1}
+## Was ein Flowlet darf – und was nicht {since=0.16.0}
 
 | Berechtigung | Bedeutung |
 | --- | --- |
@@ -61,7 +61,7 @@ Standardmäßig aus. Ein Flowlet erreicht einen Ursprung nur, wenn sein Manifest
 
 `FLOWPLAN_EXTENSION_ORIGIN` (etwa `https://ext.example.org`) liefert die Dateien zusätzlich von einem eigenen Ursprung aus; dieser Host beantwortet dann nur `/ext/`. Siehe [Konfiguration](/configuration-integrations#integrationen).
 
-## Grenzen {since=0.15.1}
+## Grenzen {since=0.16.0}
 
 | Was | Grenze |
 | --- | --- |
@@ -72,7 +72,7 @@ Standardmäßig aus. Ein Flowlet erreicht einen Ursprung nur, wenn sein Manifest
 | Datensätze | 100 je Seite (standardmäßig 50), blätterbar bis 10.000 |
 | Zustand des Blocks | 64 KB |
 
-## Für Entwickler: ein Flowlet bauen {since=0.15.1}
+## Für Entwickler: ein Flowlet bauen {since=0.16.0}
 
 Ein vollständiges Beispiel – eine Aufgabenliste, die liest, abhakt und anlegt – liegt im Repository unter `examples/flowlet-tasks/`. Packe die Dateien des Ordners in ein ZIP und lade es hoch.
 

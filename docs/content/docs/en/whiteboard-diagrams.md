@@ -10,7 +10,7 @@ On the whiteboard: mind maps with Tab, shape libraries for flowcharts and networ
 
 Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch appears on the right, ready to be labelled. <kbd>Tab</kbd> on the new branch branches further, ++⌥ Enter++ adds a sibling. The mind map arranges itself: branches sit to the right of their parent, evenly spaced and centred. **Arrange mind map** in an element's bar rearranges the whole tree. Typing on a selected sticky note starts writing right away.
 
-### Mind maps with levels {since=0.15.1}
+### Mind maps with levels {since=0.16.0}
 
 **Mind map** under **+** starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, **Shortcuts** at the bottom right every key.
 

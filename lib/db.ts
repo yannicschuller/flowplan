@@ -2103,12 +2103,25 @@ function migrate(d: DatabaseSync) {
   // publication. No reader of publications sees it. An older version
   // ignores the table (and publishes anew, as before), so no new number.
   migratePublicationParked(d);
+  // Whether a passkey verifies the person (lib/two-factor-policy.ts):
+  // passkeys.user_verified – NULL unknown (added before), 0 not seen,
+  // 1 seen at registration or sign-in. An older version ignores the
+  // column (and counts every passkey as before), so no new number.
+  migratePasskeyVerification(d);
   // Unlocking a journal's PIN with a passkey (docs/content/docs/journal.md,
   // lib/journal-extras.ts): journal_settings.lock_set_by – who set the PIN;
   // only they may unlock with their passkey. NULL for PINs set earlier (the
   // journal's creator counts then). An older version ignores the column, so
   // no new number.
   migrateJournalLockSetter(d);
+  // Unlocking in the iPhone, iPad and Android app with Face ID, Touch ID or
+  // the fingerprint (lib/app-unlock.ts, lib/mail-vault.ts): app_unlock_keys
+  // – per session the SHA-256 of the secret the app keeps behind the
+  // biometrics and the journals and spaces it opens – and
+  // mail_vault.wrapped_key_devices, the vault key wrapped for such apps. An
+  // older version ignores both (the PIN, the password and the passphrase
+  // still open everything), so no new number.
+  migrateAppUnlock(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2424,6 +2437,11 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_mappings(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,scope TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,scope,kind));
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
+}
+export function migrateAppUnlock(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
+  if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
+    d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
 }
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
@@ -4218,6 +4236,10 @@ export function migrateCallFeatures(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_attendance_person ON call_attendance(person_id);
     CREATE TABLE IF NOT EXISTS call_history_rings(call_id TEXT NOT NULL REFERENCES call_history(call_id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,by_id TEXT,at INTEGER NOT NULL,declined INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(call_id,user_id));
     CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id);`);
+}
+export function migratePasskeyVerification(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(passkeys)").all() as { name: string }[]).some((c) => c.name === "user_verified"))
+    d.exec("ALTER TABLE passkeys ADD COLUMN user_verified INTEGER");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))
