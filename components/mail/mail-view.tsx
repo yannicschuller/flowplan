@@ -7,7 +7,7 @@
 // and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c and /. Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowClockwise, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
@@ -32,10 +32,14 @@ import { listKey, type SendJob } from "./runtime";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import { PasskeyOffer } from "./passkey-offer";
+import { TeamBadge, TeamViews, teamItemOf, useConversationKeys } from "./team-views";
+import { assignedTo, inTeamView } from "@/lib/mail-app/team-inbox";
 import "@/app/mail.css";
 
 // A conversation of several mails (./mail-thread.tsx), loaded when the first opens.
 const MailConversation = lazy(() => import("./mail-thread"));
+// The team inbox of a conversation in a shared mailbox (./team-inbox.tsx).
+const TeamPanel = lazy(() => import("./team-inbox"));
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (
@@ -98,6 +102,7 @@ function MessageRow({
   selected,
   unified,
   accounts,
+  team,
   onOpen,
   onMenu,
 }: {
@@ -105,6 +110,8 @@ function MessageRow({
   selected: boolean;
   unified: boolean;
   accounts: MailAccount[];
+  // A shared mailbox's team inbox: to whom it is assigned, its status.
+  team?: ReactNode;
   onOpen: (e: ListedEnvelope) => void;
   onMenu: (row: ThreadRow, x: number, y: number, from: HTMLElement) => void;
 }) {
@@ -194,6 +201,7 @@ function MessageRow({
           {e.subject || t("(ohne Betreff)", "(no subject)")}
           {row.attachments && <Paperclip size={13} aria-label={t("Mit Anhang", "With attachment")} />}
           {row.flagged && <Flag size={13} weight="fill" className="mail-row-flag" aria-label={t("Markiert", "Flagged")} />}
+          {team}
         </span>
         {(e.snippet || account) && (
           <span className="mail-row-snippet">
@@ -303,6 +311,34 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   };
 
   const rows = useMemo(() => threadRows(results ? results.envelopes : (list?.envelopes ?? []), { threads: prefs.threads && !results }), [results, list, prefs.threads]);
+  // The team inbox (#1442): in a shared mailbox the views Meine, Offen …;
+  // its rows (also in "Alle Posteingänge") show assignee and status.
+  const teamShare = unified ? null : (snapshot.shares[place.account] ?? null);
+  const anyShared = accounts.some((a) => !!snapshot.shares[a.id]);
+  const convKeys = useConversationKeys(rows, anyShared);
+  const teamView = teamShare && !results ? (snapshot.teamViews[place.account] ?? "all") : "all";
+  const listRows = useMemo(
+    () => (teamView === "all" ? rows : rows.filter((r) => inTeamView(teamView, teamItemOf(snapshot.teams[place.account]?.inbox, convKeys, r), r.latest.date, ctx.userId))),
+    [rows, teamView, snapshot.teams, place.account, convKeys, ctx.userId],
+  );
+  // "Dir zugewiesen": said once per unlock for each shared mailbox.
+  const announced = useRef(new Set<string>());
+  useEffect(() => {
+    for (const a of accounts) {
+      const team = snapshot.teams[a.id];
+      if (!team || announced.current.has(a.id)) continue;
+      announced.current.add(a.id);
+      const n = assignedTo(team.inbox, ctx.userId);
+      if (n)
+        showToast({
+          text: n === 1 ? t(`1 Unterhaltung in „${accountLabel(a)}“ ist dir zugewiesen.`, `1 conversation in “${accountLabel(a)}” is assigned to you.`) : t(`${n} Unterhaltungen in „${accountLabel(a)}“ sind dir zugewiesen.`, `${n} conversations in “${accountLabel(a)}” are assigned to you.`),
+          action: { label: t("Anzeigen", "Show"), run: () => {
+            runtime.setTeamView(a.id, "mine");
+            ctx.navigate(mailHash({ account: a.id, folder: INBOX }));
+          } },
+        });
+    }
+  }, [snapshot.teams, accounts, ctx, runtime, t]);
   const messageAccount = unified ? place.messageAccount : place.account;
   const selectedKey = place.uid && messageAccount ? envelopeKey({ account: messageAccount, folder: unified ? INBOX : place.folder, uid: place.uid }) : null;
   const selectedRow = rows.find((r) => r.messages.some((m) => envelopeKey(m) === selectedKey)) ?? null;
@@ -362,15 +398,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // The open mail's row left the folder: the next one, as in the reader.
   const closeRow = (row: ThreadRow) => {
     if (!selectedRow || row.key !== selectedRow.key) return;
-    const index = rows.findIndex((r) => r === selectedRow);
-    const next = rows[index + 1] ?? rows[index - 1];
+    const index = listRows.findIndex((r) => r === selectedRow);
+    const next = listRows[index + 1] ?? listRows[index - 1];
     open(ctx.phone ? null : (next?.latest ?? null));
   };
 
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
-  const stateRef = useRef({ rows, selected, compose, link, settingsOpen, reply });
-  stateRef.current = { rows, selected, compose, link, settingsOpen, reply };
+  const stateRef = useRef({ rows: listRows, selected, compose, link, settingsOpen, reply });
+  stateRef.current = { rows: listRows, selected, compose, link, settingsOpen, reply };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -470,6 +506,13 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const phoneReader = ctx.phone && !!place.uid;
   const loading = !!list?.loading;
   const listError = list?.error;
+  // Above the open conversation; on phones below it (the back button stays on top).
+  const teamPanel =
+    selected && selectedRow && snapshot.shares[selected.account] ? (
+      <Suspense fallback={null}>
+        <TeamPanel key={envelopeKey(selectedRow.messages[0])} accountId={selected.account} row={selectedRow} convKey={convKeys.get(selectedRow.key) ?? null} />
+      </Suspense>
+    ) : null;
 
   return (
     <div className="mail-workspace" data-reader={place.uid ? "" : undefined}>
@@ -546,16 +589,29 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               </button>
             </p>
           ) : null}
-          {rows.length === 0 && !loading && !listError ? (
-            <EmptyState size="sm" icon={<EnvelopeSimple />} title={results ? t("Nichts gefunden", "Nothing found") : t("Keine Mails", "No mail")} />
+          {teamShare && !results && (
+            <TeamViews view={teamView} rows={rows} inbox={snapshot.teams[place.account]?.inbox} keys={convKeys} me={ctx.userId} onView={(v) => runtime.setTeamView(place.account, v)} />
+          )}
+          {listRows.length === 0 && !loading && !listError ? (
+            <EmptyState
+              size="sm"
+              icon={<EnvelopeSimple />}
+              title={results ? t("Nichts gefunden", "Nothing found") : teamView !== "all" ? t("Keine Unterhaltungen in dieser Ansicht", "No conversations in this view") : t("Keine Mails", "No mail")}
+              text={teamView !== "all" && list?.more ? t("Gezählt werden die geladenen Mails.", "Only the loaded mail counts.") : undefined}
+            />
           ) : (
             <ul className="mail-list" ref={listRef} aria-busy={loading || undefined}>
-              {rows.map((row) => (
+              {listRows.map((row) => (
                 <MessageRow
                   key={row.key}
                   row={row}
                   unified={unified}
                   accounts={accounts}
+                  team={
+                    snapshot.shares[row.latest.account] ? (
+                      <TeamBadge item={teamItemOf(snapshot.teams[row.latest.account]?.inbox, convKeys, row)} latest={row.latest.date} members={snapshot.shares[row.latest.account].members} me={ctx.userId} />
+                    ) : undefined
+                  }
                   selected={!!selectedRow && row.key === selectedRow.key}
                   onOpen={open}
                   onMenu={(r, x, y, from) => setRowMenu({ row: r, x, y, from })}
@@ -579,6 +635,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       )}
       {(!ctx.phone || phoneReader) && (
         <section className="mail-reader-pane" aria-label={t("Mail", "Mail")}>
+          {!ctx.phone && teamPanel}
           {selected && selectedRow && selectedRow.messages.length > 1 ? (
             <Suspense
               fallback={
@@ -614,6 +671,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           ) : (
             <EmptyState size="sm" icon={<EnvelopeSimple />} title={t("Keine Mail ausgewählt", "No mail selected")} text={t("J und K gehen durch die Liste, C schreibt eine neue.", "J and K go through the list, C writes a new one.")} />
           )}
+          {ctx.phone && teamPanel}
         </section>
       )}
       {rowMenu && (

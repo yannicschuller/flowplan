@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { galleryMailVault, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -6659,6 +6659,48 @@ const mailScenes: Scene[] = [
       await page.getByRole("tab", { name: "Mail" }).click();
       await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
       await page.getByText("Shared by Grace Hopper").waitFor();
+    },
+  },
+  // The team inbox of a shared mailbox (#1442, docs/specs/mail.md "Team
+  // inbox"): the views over the list, rows with assignee and status, the
+  // open conversation's panel with an internal note; and the Mail tab's
+  // "assigned to you".
+  {
+    id: "mail-team-inbox",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: team inbox of a shared mailbox",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/team-views.tsx", "components/mail/team-inbox.tsx", "lib/mail-app/team-inbox.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
+      await openGalleryMail(page, ctx);
+      await page.evaluate(() => {
+        location.hash = "mail/gallery2/INBOX";
+      });
+      await page.locator(".mail-team-views").waitFor({ timeout: 20_000 });
+      await page.locator(".mail-row .mail-row-team").first().waitFor({ timeout: 20_000 });
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.locator(".mail-team").waitFor({ timeout: 20_000 });
+      await page.getByRole("button", { name: /Internal notes/ }).click();
+      await page.locator(".mail-team-notes li").first().waitFor();
+    },
+  },
+  {
+    id: "mail-team-assigned",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: conversations assigned to you in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/mail-sidebar.tsx", "components/mail/team-views.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("button", { name: "1 conversation assigned to you" }).waitFor({ timeout: 20_000 });
     },
   },
   // Mail cards in pages (docs/specs/mail.md "Mail cards"): the dialog of

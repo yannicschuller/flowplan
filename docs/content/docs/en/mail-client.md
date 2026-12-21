@@ -103,6 +103,8 @@ Shared, too, the server never sees the sign-in data: your browser encrypts the a
 
 **Manage sharing …** removes people. The mailbox then gets a new key right away. But who had it may already know the password: change it at the provider and enter it again under **Edit account** (with **Sign in with Microsoft**: sign in again and end old sessions). **Stop sharing** puts the account back into your vault; members can **leave** a mailbox.
 
+Assigning, statuses and internal notes: [Team inbox](/crm#team-inbox).
+
 Admins switch sharing off under **Mail** with **Allow sharing mailboxes** (default: on). Then nothing new is shared; existing shared mailboxes stay until their owners stop sharing.
 
 ## Notifications {since=0.15.1}
