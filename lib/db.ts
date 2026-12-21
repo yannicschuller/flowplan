@@ -2097,6 +2097,12 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Guest comments per link (lib/shared-content.ts): shared_comments.token,
+  // the share link (or record link) a comment was written through; its
+  // visitors see only those. Older comments (NULL) stay with the members.
+  // An older version ignores the column (and shows every guest comment on
+  // every link, as before), so no new number.
+  migrateSharedCommentTokens(d);
   // Publications switched off by their owner (#1413, lib/publication.ts
   // parkPublication): publication_parked keeps the address, password, end
   // date and settings aside, so switching on again brings back the same
@@ -2452,6 +2458,11 @@ export function migratePublicationSite(d: DatabaseSync) {
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migrateSharedCommentTokens(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(shared_comments)").all() as { name: string }[]).some((c) => c.name === "token"))
+    d.exec("ALTER TABLE shared_comments ADD COLUMN token TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS shared_comments_token ON shared_comments(token,page_id) WHERE token IS NOT NULL");
 }
 export function migratePublicationParked(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS publication_parked(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,token TEXT NOT NULL,space_id TEXT,include_children INTEGER NOT NULL DEFAULT 0,auto_children INTEGER NOT NULL DEFAULT 0,allow_copy INTEGER NOT NULL DEFAULT 1,external_link_icon INTEGER NOT NULL DEFAULT 1,appearance TEXT,password_hash TEXT,expires_at INTEGER,sidebar INTEGER NOT NULL DEFAULT 1,parked_at INTEGER NOT NULL);

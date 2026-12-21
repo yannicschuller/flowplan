@@ -3,12 +3,12 @@ import { moduleOff } from "./instance-modules";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { embedPageId } from "./page-embed";
 import { whiteboardSnapshotItems } from "./whiteboard";
-import { mapLinkPictures, mapPreviewPictures, previewPictures, type WhiteboardItem } from "./whiteboard-model";
+import { previewPictures } from "./whiteboard-model";
 import { createHash } from "node:crypto";
 import { imageFileId } from "./page-appearance";
 import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
-import { requirePage } from "./permissions";
+import { assertSharingRight, requirePageSharer } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, shieldsCover } from "./journal-extras";
 import { cleanHtml, cleanHtmlAsync } from "./document-server";
 import { checkShareProtection } from "./share-access";
@@ -181,8 +181,11 @@ export async function publishPage(
   // publication had (on for a new one).
   sidebar?: boolean,
   // Off: kept aside to come back (the owner's switch); false for a takedown.
-  { park = true }: { park?: boolean } = {},
+  // `takedown`: an administrator acting on a report (lib/content-reports.ts)
+  // only ends the publication and needs no sharing right on the page.
+  { park = true, takedown = false }: { park?: boolean; takedown?: boolean } = {},
 ) {
+  if (takedown && enabled) throw new Error("A takedown only ends a publication.");
   // Switched on again: the publication kept aside when it was switched off.
   // (A space's kept publication comes back with the space, lib/space-publication.ts.)
   const parkedRow = enabled && !page.public_token ? await parkedPublication(page.id) : undefined;
@@ -196,6 +199,8 @@ export async function publishPage(
   // publications, lib/journal-extras.ts); below a published page it stays
   // out with all its days.
   if (enabled && await inPinJournal(page)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+  // Only with an editing right of the person's own, not one a call gives.
+  if (!takedown) await assertSharingRight(user, page);
   // Workflow pages are never published, not even below a published page (#168).
   if (enabled && page.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.");
   const pinned = enabled && includeChildren ? (await pinJournalPageIds(page.workspace_id)) : new Set<string>();
@@ -215,7 +220,7 @@ export async function publishPage(
     // Like share links: nothing below a journal whose PIN the person has not entered.
     const locked = await lockedPageIds(user, page.workspace_id);
     for (const p of pages) {
-      await requirePage(user, p.id, true);
+      await requirePageSharer(user, p.id);
       if (locked.has(p.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
     }
   }
@@ -304,7 +309,7 @@ async function joinedSubPages(root: Page, publishedBy: string | null, descendant
   for (const p of candidates) {
     if (locked.has(p.id)) continue;
     try {
-      await requirePage(publisher, p.id, true);
+      await requirePageSharer(publisher, p.id);
       joined.push(p.id);
     } catch {
       // Not theirs to publish: stays private.
@@ -579,25 +584,6 @@ async function pageShowsFile(page: Page, fileId: string) {
     return { tagName, attribs };
   });
   return referenced.has(fileId);
-}
-// An element of a shared or published whiteboard as the link shows it:
-// its image and the pictures of its link card or table previews (#898)
-// only through the share, and only if publicFile serves them; others are
-// dropped (an image from a public HTTPS address stays).
-export async function publicBoardItem<T extends Pick<WhiteboardItem, "src" | "preview" | "links">>(token: string, item: T): Promise<T> {
-  const shown = new Map<string, string | undefined>();
-  for (const value of [item.src, ...previewPictures(item)]) {
-    const file = /^\/api\/files\/([\w-]+)$/.exec(value || "");
-    if (!file || shown.has(value!)) continue;
-    shown.set(value!, await publicFile(token, file[1]).then(() => `/api/share/${token}/files/${file[1]}`, () => undefined));
-  }
-  const out = { ...item };
-  if (item.src) out.src = shown.has(item.src) ? shown.get(item.src) : item.src;
-  // Previews show only files of the board, as on share links (lib/share-canvas.ts).
-  const picture = (value: string) => shown.get(value);
-  if (item.preview) out.preview = mapPreviewPictures(item.preview, picture) as T["preview"];
-  if (item.links) out.links = mapLinkPictures(item.links, picture) as T["links"];
-  return out;
 }
 // The published pages with the icons links to them show (#96): uploaded
 // pictures through the share's own file address, or none when the picture

@@ -4317,7 +4317,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Share a record",
     path: recordPath,
-    covers: ["components/record-share-dialog.tsx"],
+    covers: ["components/record-share-dialog.tsx", "components/share-links.tsx"],
     steps: async (page) => {
       const record = dialog(page, "Record");
       await record.getByRole("button", { name: "Share" }).first().click();
@@ -5103,7 +5103,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Share page",
     path: docPath,
-    covers: ["components/share-dialog.tsx"],
+    covers: ["components/share-dialog.tsx", "components/share-links.tsx"],
     steps: async (page, ctx) => {
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
