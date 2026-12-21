@@ -6,7 +6,8 @@ import { join } from "node:path";
 // CRM on a record (#1439, #1440) against the local fake IMAP/SMTP server
 // (tests/helpers/fake-mail-server.ts, see tests/browser/mail.spec.ts):
 // a contact with an e-mail property shows the mails with its address,
-// searched live in the browser (only Lena's, not the others); "Anhängen"
+// searched live in the browser (only Lena's and the answer to her in
+// Sent, not the others); "Anhängen"
 // stores what the card shows after the notice; "Verlauf" shows the live
 // and attached mail and takes a call; "Letzter Kontakt" is filled;
 // "Schreiben" opens a new mail to the address. Needs the specs'
@@ -110,15 +111,18 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     const record = page.getByRole("dialog", { name: "Eintrag" });
     await expect(record).toBeVisible();
 
-    // "Mail": Lena's two mails, searched in the browser; not the others.
+    // "Mail": Lena's two mails and the answer to her in Sent, searched in
+    // the browser; not the others.
     const mail = record.locator(".record-mail");
-    await expect(mail.locator(".record-mail-row")).toHaveCount(2, { timeout: 60_000 });
-    await expect(mail.getByText("Re: Angebot Website-Relaunch")).toBeVisible();
+    await expect(mail.locator(".record-mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await expect(mail.getByText("Angebot Website-Relaunch", { exact: true })).toBeVisible();
+    await expect(mail.getByText(/^an Lena Hoffmann/)).toBeVisible();
     await expect(mail.getByText("Retro am Donnerstag")).toHaveCount(0);
     expect(sql((db) => db.prepare("SELECT COUNT(*) AS n FROM record_entries WHERE row_id=?").get(ids.row) as { n: number }).n).toBe(0);
 
     // "Anhängen": the notice, then the card is stored with the record.
-    await mail.locator(".record-mail-row", { hasText: "Re: Angebot" }).getByRole("button", { name: "Anhängen" }).click();
+    // The newest: Lena's answer with the schedule.
+    await mail.locator(".record-mail-row").first().getByRole("button", { name: "Anhängen" }).click();
     const attach = page.getByRole("dialog", { name: "Mail an Eintrag anhängen" });
     await expect(attach.getByText(/unverschlüsselt mit dem Eintrag gespeichert/)).toBeVisible();
     await attach.getByRole("button", { name: "Anhängen" }).click();
