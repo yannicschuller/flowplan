@@ -393,3 +393,111 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Duplicates (#1444, components/contact-duplicates.tsx): one card per group,
+   the records side by side; the table scrolls sideways on phones. */
+.contact-duplicate {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.contact-duplicate-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+}
+.contact-duplicate-reason {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--hover);
+  font-size: var(--text-xs);
+  color: var(--secondary);
+}
+.contact-duplicate-scroll {
+  overflow-x: auto;
+}
+.contact-duplicate-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+.contact-duplicate-table th,
+.contact-duplicate-table td {
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.contact-duplicate-table thead th {
+  border-top: 0;
+  min-width: 160px;
+}
+.contact-duplicate-table tbody th {
+  font-weight: 500;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.contact-duplicate-table tr.differs th {
+  color: var(--text);
+}
+.contact-duplicate-keep,
+.contact-duplicate-choice,
+.carddav-property {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.contact-duplicate-keep > span {
+  display: grid;
+}
+.contact-duplicate-keep small {
+  font-weight: 400;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.contact-duplicate-value,
+.contact-duplicate-choice span {
+  overflow-wrap: anywhere;
+}
+.contact-duplicate-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.contact-duplicates-none {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* CardDAV: which properties the address book carries (#1444). */
+.carddav-properties {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.carddav-properties legend {
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.carddav-properties p {
+  margin: 0;
+}
+.carddav-property-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--space-1) var(--space-3);
+}
+.caldav-sync label.carddav-property {
+  display: flex;
+}
