@@ -2,10 +2,10 @@
 // "Mail einrichten" and "Mail entsperren" (docs/specs/mail.md, part 3): the
 // mail passphrase (with a strength hint) and the recovery key shown once,
 // like encrypted spaces; unlocking with the passphrase, a passkey (WebAuthn
-// PRF), Face ID / Touch ID / the fingerprint in the iPhone, iPad and
-// Android app (lib/app-biometric.ts) or the recovery key with a new
-// passphrase; and the reset when both are lost. Keys never leave the
-// browser.
+// PRF, with a hint where to set one up, components/mail/passkey-offer.tsx),
+// Face ID / Touch ID / the fingerprint in the iPhone, iPad and Android app
+// (lib/app-biometric.ts) or the recovery key with a new passphrase; and the
+// reset when both are lost. Keys never leave the browser.
 import { useState } from "react";
 import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, ScanSmiley, Warning, EnvelopeSimple } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
@@ -19,6 +19,7 @@ import { mailErrorText, useMail } from "./use-mail";
 import { passkeysPossible } from "./runtime";
 import { appDeviceLabel, useBiometricDevice } from "../app-unlock";
 import { showToast } from "../toast";
+import { PasskeyHint } from "./passkey-offer";
 
 type T = (de: string, en: string) => string;
 
@@ -288,6 +289,7 @@ export function MailUnlock() {
               {t("Mit Passkey entsperren", "Unlock with a passkey")}
             </Button>
           )}
+          {mode === "passphrase" && <PasskeyHint />}
         </form>
         <div className="mail-gate-links">
           <button type="button" className="text-button" onClick={() => setMode(mode === "passphrase" ? "recovery" : "passphrase")}>
