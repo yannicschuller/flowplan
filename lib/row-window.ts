@@ -8,8 +8,8 @@
 //
 // What needs every record of the view is answered here, never by the
 // browser from its window:
-//   - the number of records and the footer's calculations (`summaries`,
-//     columnSummary() over all of them, with the first window),
+//   - the number of records and the footer's calculations (`summaries=1`,
+//     columnSummary() over all of them, asked for after the window),
 //   - "select all" (`select=ids`: the ids and versions of all of them),
 //   - the CSV export (`format=csv`, written in chunks; with `content=1` a
 //     last column with each record's content as Markdown, #1096,
@@ -24,7 +24,7 @@ import { requirePage, pageRole } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { isEncryptedPage } from "./e2ee-server";
 import { visibleFields } from "./field-access";
-import { queryDatabaseRows } from "./database-query";
+import { queryDatabaseRows, type DatabaseQuery } from "./database-query";
 import { presentRows, rowsCursor, slimRow } from "./row-delta";
 import { calculationFor, columnSummary, type ColumnSummary } from "./database-summary";
 import { databaseCsv, type CsvContext } from "./database-csv";
@@ -36,8 +36,7 @@ import { ct } from "./content-locale";
 import { ROWS_BULK_MAX } from "./bulk-limits";
 import { headerNames } from "./table-database";
 import { contentMarkdown } from "./content-column";
-import { pageSizeOf } from "./table-pages";
-import type { Field, Identity, Page, Row, View } from "./types";
+import type { Field, Identity, Page, Role, Row, View } from "./types";
 
 // The largest window; the views ask for WINDOW_STEP at a time.
 export const WINDOW_MAX = 1000;
@@ -58,16 +57,20 @@ export type WindowRequest = {
   ids?: boolean;
   // One record by id (a record opened outside the loaded window).
   row?: string;
+  // Only the footer's calculations over every record of the view.
+  summaries?: boolean;
 };
 export type RowWindow = {
   total: number;
   offset: number;
   rows: Record<string, unknown>[];
   cursor: string;
-  // With the first window (every page of a table in pages, #1173): the
-  // footer's calculations over every record.
-  summaries?: Record<string, ColumnSummary | null>;
 };
+// The footer's calculations over every record of the view (`summaries=1`),
+// asked for after the window: they need every record, often computed –
+// 50,000 records with a formula and a rollup took 1.5 s, and the first
+// window waited for them (now 12 ms without).
+export type RowSummaries = { total: number; summaries: Record<string, ColumnSummary | null>; cursor: string };
 
 async function readable(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId);
@@ -97,7 +100,7 @@ const summarised = (view: View, field: Field) => {
   return choice ? choice !== "none" : ["number", "formula", "rollup"].includes(field.type);
 };
 
-export async function windowRows(user: Identity, pageId: string, request: WindowRequest): Promise<RowWindow | { ids: { id: string; version: number }[]; total: number; cursor: string }> {
+export async function windowRows(user: Identity, pageId: string, request: WindowRequest): Promise<RowWindow | RowSummaries | { ids: { id: string; version: number }[]; total: number; cursor: string }> {
   const { page, role, stored, fields } = await readable(user, pageId);
   // Read before the records: a change after it comes again with the next window.
   const cursor = await rowsCursor(user, page, role);
@@ -119,24 +122,50 @@ export async function windowRows(user: Identity, pageId: string, request: Window
     const found = await queryDatabaseRows(user, page, fields, view, { ...options, limit: ROWS_BULK_MAX + 1, stored: true });
     return { ids: found.rows.map((r) => ({ id: r.id, version: r.version })), total: found.total, cursor };
   }
+  if (request.summaries) return await viewSummaries(user, page, role, stored.version, fields, view, cursor, options);
   const offset = Math.max(0, Math.floor(request.offset || 0));
   const limit = Math.min(WINDOW_MAX, Math.max(1, Math.floor(request.limit || 200)));
-  // The first window carries the footer's calculations; a table shown in
-  // pages (#1173) every page, as any page may be the first one loaded.
-  const footer = (offset === 0 || !!pageSizeOf(view)) && view.type === "table" && fields.some((f) => summarised(view, f));
-  if (!footer) {
-    const found = await queryDatabaseRows(user, page, fields, view, { ...options, offset, limit, stored: true });
-    return { total: found.total, offset, rows: slim(await presentRows(user, page, found.rows, { only: true })), cursor };
-  }
-  // The footer needs every record of the view – only the cells it sums up
-  // where they need no computing; the window is a slice of them, sent with
-  // its stored cells.
-  const totalled = fields.filter((f) => summarised(view, f));
-  const found = await queryDatabaseRows(user, page, fields, view, { ...options, cells: totalled.map((f) => f.id) });
-  const summaries = Object.fromEntries(totalled.map((f) => [f.id, columnSummary(f, found.rows, calculationFor(view.calculations, f.id))]));
-  const ids = found.rows.slice(offset, offset + limit).map((r) => r.id);
-  const records = ids.length ? await storedRows(page.id, ids) : [];
-  return { total: found.total, offset, rows: slim(await presentRows(user, page, records, { only: true })), cursor, summaries };
+  const found = await queryDatabaseRows(user, page, fields, view, { ...options, offset, limit, stored: true });
+  return { total: found.total, offset, rows: slim(await presentRows(user, page, found.rows, { only: true })), cursor };
+}
+
+// Kept per reader, view and state of the records (the cursor moves with
+// every change this reader may see), for a minute at most: formulas with
+// now() change without one. A few views of a few databases at a time.
+const SUMMARIES_KEPT = 64;
+const SUMMARIES_TTL = 60_000;
+const keptSummaries = new Map<string, { at: number; value: RowSummaries }>();
+async function viewSummaries(
+  user: Identity,
+  page: Page,
+  role: Role | null,
+  version: unknown,
+  fields: Field[],
+  view: View,
+  cursor: string,
+  options: DatabaseQuery,
+): Promise<RowSummaries> {
+  const totalled = view.type === "table" ? fields.filter((f) => summarised(view, f)) : [];
+  // A rollup sums up records of related databases: their changes count too
+  // (one level; deeper ones wait for the minute).
+  const related = totalled.some((f) => f.type === "rollup" || f.type === "formula")
+    ? [...new Set(fields.flatMap((f) => (f.type === "relation" && f.relationPage && f.relationPage !== page.id ? [f.relationPage] : [])))].sort()
+    : [];
+  const seqs = related.length ? await all<{ page_id: string; seq: number; reset: number }>(`SELECT page_id,seq,reset FROM row_seq WHERE page_id IN ${sql.jsonValues()}`, JSON.stringify(related)) : [];
+  const key = JSON.stringify([page.id, user.id, role, version, cursor, view, options.query, options.searchIn ?? "", fields.map((f) => f.id), seqs.map((r) => `${r.page_id}:${r.seq}:${r.reset}`).sort()]);
+  const kept = keptSummaries.get(key);
+  if (kept && Date.now() - kept.at < SUMMARIES_TTL) return kept.value;
+  // Only the cells the footer sums up, computed where they must be.
+  const found = await queryDatabaseRows(user, page, fields, view, { ...options, cells: totalled.map((f) => f.id), computeOnly: totalled.map((f) => f.id), ...(totalled.length ? {} : { countOnly: true }) });
+  const value: RowSummaries = {
+    total: found.total,
+    summaries: Object.fromEntries(totalled.map((f) => [f.id, columnSummary(f, found.rows, calculationFor(view.calculations, f.id))])),
+    cursor,
+  };
+  keptSummaries.delete(key);
+  keptSummaries.set(key, { at: Date.now(), value });
+  while (keptSummaries.size > SUMMARIES_KEPT) keptSummaries.delete(keptSummaries.keys().next().value!);
+  return value;
 }
 // The ids of the records a view shows, in its order, filtered and searched
 // on the server (the server-side PDF of a view, #1205, lib/export-content.ts).
