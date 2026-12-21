@@ -8416,7 +8416,7 @@ export class FlowplanClient {
   }>("POST", `/api/pdf-files`, { json: body, idempotent: true }, options);
   }
 
-  /** Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview) */
+  /** Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 10 seconds, 30 previews per minute, one PDF at a time per person (a second one while yours is made or waiting answers 429). A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview) */
   async pdfTemplatePreview(body: {
     workspaceId?: string;
     databaseId?: string | null;

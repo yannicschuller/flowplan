@@ -480,6 +480,8 @@ const exact: Record<string, string> = {
   "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.": "The server does not have enough memory for this work. Please choose less at once.",
   "Der Server wird gerade neu gestartet. Bitte versuche es gleich noch einmal.": "The server is restarting. Please try again in a moment.",
   "Der Worker-Thread wurde beendet.": "The worker thread ended.",
+  // PDFs one after the other per person (lib/typst-pdf.ts).
+  "Es wird schon ein PDF für dich erstellt. Bitte warte, bis es fertig ist.": "A PDF is already being made for you. Please wait until it is done.",
   "Bei dir laufen schon mehrere Exporte oder Importe. Bitte warte, bis einer fertig ist.": "You already have several exports or imports running. Please wait until one has finished.",
   // Error signatures of the monitoring (lib/error-digest.ts).
   "Diese Fehlerart gibt es nicht mehr.": "This kind of error no longer exists.",

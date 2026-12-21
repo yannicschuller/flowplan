@@ -1797,6 +1797,7 @@
   "A PDF file goes into a document or into a record's Files property.": "Eine PDF-Datei kommt in ein Dokument oder in die Dateien-Eigenschaft eines Eintrags.",
   "A PDF file made by the server – no print dialog, the same everywhere. With sub-pages: a cover, a table of contents and every page as a chapter.": "Eine PDF-Datei, die der Server erstellt – ohne Druckdialog, überall gleich. Mit Unterseiten: Deckblatt, Inhaltsverzeichnis und jede Seite als Kapitel.",
   "A PDF file made by the server – no print dialog: a cover, a table of contents and every page of the space as a chapter. It holds what you may read – at most 200 pages.": "Eine PDF-Datei, die der Server erstellt – ohne Druckdialog: Deckblatt, Inhaltsverzeichnis und jede Seite des Bereichs als Kapitel. Enthalten ist, was du lesen darfst – höchstens 200 Seiten.",
+  "A PDF is already being made for you. Please wait until it is done.": "Es wird schon ein PDF für dich erstellt. Bitte warte, bis es fertig ist.",
   "A person": "Eine Person",
   "A photo matching the title, else a random one": "Ein Foto passend zum Titel, sonst ein zufälliges",
   "A picture or a PDF page (a planner page, say) becomes paper for sheets. Everyone in the workspace can use the template; whoever adds it can rename and delete it.": "Ein Bild oder eine PDF-Seite (z. B. eine Planerseite) wird Papier für Blätter. Alle im Arbeitsbereich können die Vorlage nutzen; wer sie erstellt, kann sie umbenennen und löschen.",

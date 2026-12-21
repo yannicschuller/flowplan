@@ -5615,7 +5615,7 @@ class FlowplanClient:
         return self._json("POST", "/api/pdf-files", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def pdf_template_preview(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
-        """Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview)"""
+        """Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 10 seconds, 30 previews per minute, one PDF at a time per person (a second one while yours is made or waiting answers 429). A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview)"""
         return self._bytes("POST", "/api/pdf-templates/preview", json_body=body, headers=headers)
 
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
