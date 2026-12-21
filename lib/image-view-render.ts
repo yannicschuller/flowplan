@@ -9,8 +9,10 @@ import { isPlainView, pixelCrop, type ImageView } from "./image-view";
 import { jpegInfo } from "./image-decode";
 import { sharpModule } from "./sharp-module";
 
-// Larger pictures are not decoded (about 100 megapixels).
+// Larger pictures are not decoded (about 100 megapixels), for a view asked
+// for in a request (lib/file-response.ts) not beyond about 40.
 const MAX_INPUT_PIXELS = 100_000_000;
+export const MAX_REQUEST_VIEW_PIXELS = 40_000_000;
 const RASTER = /^image\/(png|jpeg|gif|webp|avif)$/;
 export const viewableMime = (mime: string) => RASTER.test(mime);
 
@@ -23,27 +25,37 @@ export function turnedJpeg(bytes: Uint8Array) {
 }
 
 // The picture as the view shows it; JPEGs stay JPEGs, the rest becomes PNG
-// (the first frame of an animation).
-export async function drawImageView(bytes: Buffer, mime: string, view: ImageView): Promise<DrawnPicture | null> {
+// (the first frame of an animation). One sharp pipeline: the picture is
+// never held decoded as a whole beside its result. `maxPixels`: larger
+// pictures are not drawn (null, the caller uses the original).
+export async function drawImageView(bytes: Buffer, mime: string, view: ImageView, maxPixels = MAX_INPUT_PIXELS): Promise<DrawnPicture | null> {
   if (!viewableMime(mime)) return null;
   const sharp = await sharpModule();
   if (!sharp) return null;
   try {
-    // Upright, turned and mirrored first (sharp mirrors before it turns:
-    // a mirroring after a quarter turn is the other axis before it).
     const quarter = view.rotate === 90 || view.rotate === 270;
     const flop = quarter ? view.flipV : view.flipH,
       flip = quarter ? view.flipH : view.flipV;
-    let turned = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, animated: false, failOn: "error" }).autoOrient();
-    if (view.rotate) turned = turned.rotate(view.rotate);
-    if (flop) turned = turned.flop();
-    if (flip) turned = turned.flip();
-    const { data, info } = await turned.raw().toBuffer({ resolveWithObject: true });
-    // pixelCrop takes the size before the turn; the raw picture is turned.
-    const crop = quarter ? pixelCrop(view, info.height, info.width) : pixelCrop(view, info.width, info.height);
-    const cut = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).extract(crop);
+    let picture = sharp(bytes, { limitInputPixels: maxPixels, animated: false, failOn: "error" });
+    const meta = await picture.metadata();
+    const width = meta.autoOrient?.width ?? meta.width,
+      height = meta.autoOrient?.height ?? meta.height;
+    if (!width || !height || width * height > maxPixels) return null;
+    // pixelCrop takes the upright size and cuts the turned, mirrored
+    // picture. With a turn, sharp turns and mirrors before it cuts; without
+    // one it cuts first and mirrors after, so the cut is mirrored back.
+    const crop = pixelCrop(view, width, height);
+    if (!view.rotate) {
+      if (flop) crop.left = width - crop.left - crop.width;
+      if (flip) crop.top = height - crop.top - crop.height;
+    }
+    picture = picture.autoOrient();
+    if (view.rotate) picture = picture.rotate(view.rotate);
+    if (flop) picture = picture.flop();
+    if (flip) picture = picture.flip();
+    picture = picture.extract(crop);
     const jpeg = mime === "image/jpeg";
-    const out = jpeg ? await cut.jpeg({ quality: 90 }).toBuffer() : await cut.png().toBuffer();
+    const out = jpeg ? await picture.jpeg({ quality: 90 }).toBuffer() : await picture.png().toBuffer();
     return { bytes: out, mime: jpeg ? "image/jpeg" : "image/png", width: crop.width, height: crop.height };
   } catch {
     return null;

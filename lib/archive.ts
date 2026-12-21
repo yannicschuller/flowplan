@@ -25,6 +25,7 @@ import { hiddenFileIds } from "./row-files";
 import { lockedPageIds } from "./journal-extras";
 import { parseRecurrence, parseRepeat } from "./recurrence";
 import { quotaCheckpoint } from "./instance-ops";
+import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { instanceSettings } from "./instance-settings";
 import { mapFileCell } from "./file-cells";
 import { spaceColorSchema } from "./space-appearance";
@@ -1420,10 +1421,21 @@ async function importEntries(
   }
   const data = validateArchive(raw, entries),
     written: string[] = [];
+  // The importer's limits, as for an upload (lib/upload-request.ts): no
+  // file larger than they may upload (administrators restore backups
+  // under the instance's own limits), and the files and faces count
+  // against their storage.
+  if (!user.isAdmin) {
+    const maxMb = await maxUploadMbFor(user);
+    if (data.files.some((f) => f.size > maxMb * 1024 * 1024)) throw (await import("./upload-request")).uploadTooLarge(maxMb, user);
+  }
+  const importedBytes =
+    data.files.reduce((sum, f) => sum + f.size, 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
   try {
     return await transaction(async () => {
       await requireMember(user, wid, "editor");
       const quota = await quotaCheckpoint(wid);
+      await enforceUserStorage(user, importedBytes);
       const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
         rowMap = new Map(
           data.pages.flatMap(

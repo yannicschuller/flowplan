@@ -8,6 +8,8 @@ import { isRequired } from "@/lib/field-required";
 import { InlineText } from "./inline-text";
 import { fieldUnit, ratingMax, stripUnit } from "@/lib/field-format";
 import { parseNumber } from "@/lib/table-database";
+import { numberDraft, parseNumberInput } from "@/lib/number-input";
+import { useDecimalSeparator, useNotANumber } from "./number-text-input";
 import DateInput from "./date-input";
 import { useInlineCell } from "./inline-cell-editor";
 import { cellText } from "@/lib/database";
@@ -165,13 +167,27 @@ function CellInputBody({
   const sprints = useSprints();
   const inCell = useInlineCell();
   const rich = useRichTextEditor(f.type === "text" && !!formatted);
-  const [draft, setDraft] = useState(cellText(value));
+  // Numbers are typed as text (#1411): a decimal comma counts whatever the
+  // browser's language; what cannot be read is marked, never saved.
+  const decimal = useDecimalSeparator();
+  const notANumber = useNotANumber();
+  const isNumber = f.type === "number";
+  const shown = (v: unknown) => (isNumber ? numberDraft(v, decimal) : cellText(v));
+  const readNumber = (text: string) => (text.trim() === "" ? null : parseNumberInput(text, decimal));
+  const [draft, setDraft] = useState(() => shown(value));
   // What was typed into a plain field (commit "blur") and not saved yet.
   const unsaved = useRef<{ value: unknown } | null>(null);
   useEffect(() => {
-    setDraft(cellText(value));
+    // A number typed as "1,50" stays as typed when it is the value.
+    setDraft((d) => (isNumber && d.trim() !== "" && readNumber(d) === value ? d : shown(value)));
     unsaved.current = null;
-  }, [value]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, decimal]);
+  const numberInvalid = isNumber && draft.trim() !== "" && readNumber(draft) === null;
+  const numberInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    numberInput.current?.setCustomValidity(numberInvalid ? notANumber : "");
+  }, [numberInvalid, notANumber]);
   // Plain fields saved on blur: Enter saves too and, without a change, ends
   // the edit (a table cell closes) – as in the other cell editors.
   // Escape in an edited cell (#711) drops what was typed and ends the edit.
@@ -187,7 +203,7 @@ function CellInputBody({
     if (e.key !== "Enter" || commit !== "blur") return;
     e.preventDefault();
     e.currentTarget.blur();
-    if (draft === cellText(value)) onCancel?.();
+    if (isNumber ? !numberInvalid && readNumber(draft) === (value ?? null) : draft === cellText(value)) onCancel?.();
   };
   // They also save when they unmount: a record closed with Escape or a
   // click outside removes the field without a blur.
@@ -471,16 +487,18 @@ function CellInputBody({
               const n = stripped === text ? null : parseNumber(stripped);
               if (n === null) return;
               e.preventDefault();
-              setDraft(String(n));
+              setDraft(numberDraft(n, decimal));
               if (commit === "change") onChange(n);
               else unsaved.current = { value: n };
             }
           : undefined
       }
+      ref={isNumber ? numberInput : undefined}
+      inputMode={isNumber ? "decimal" : undefined}
+      aria-invalid={numberInvalid || undefined}
+      title={numberInvalid ? notANumber : undefined}
       type={
-        f.type === "number"
-          ? "number"
-          : f.type === "email"
+        f.type === "email"
             ? "email"
             : f.type === "url"
               ? "url"
@@ -488,38 +506,56 @@ function CellInputBody({
                 ? "tel"
                 : "text"
       }
-      step={f.type === "number" ? "any" : undefined}
       disabled={disabled}
       autoFocus={!!editing}
       value={draft}
       placeholder={placeholder ?? t("Leer", "Empty")}
       onChange={(e) => {
         setDraft(e.target.value);
-        const next =
-          f.type === "number"
-            ? e.target.value === ""
-              ? null
-              : Number(e.target.value)
-            : e.target.value;
+        if (isNumber && e.target.value.trim() !== "" && readNumber(e.target.value) === null) {
+          // Not a number: nothing is saved, the input says so.
+          unsaved.current = null;
+          return;
+        }
+        const next = isNumber ? readNumber(e.target.value) : e.target.value;
         if (commit === "change") onChange(next);
         else unsaved.current = { value: next };
       }}
       onKeyDown={enterSaves}
-      onBlur={() =>
-        blurred(
-          f.type === "number" ? (draft === "" ? null : Number(draft)) : draft,
-        )
-      }
+      onBlur={() => {
+        if (numberInvalid) {
+          unsaved.current = null;
+          return;
+        }
+        blurred(isNumber ? readNumber(draft) : draft);
+      }}
     />
   );
-  if (!unit) return input;
-  return (
-    <span className="number-unit-input">
-      {input}
-      <span className="number-unit" aria-hidden="true">
-        {unit}
-      </span>
+  // Outside a table cell the message shows under the input.
+  const error = numberInvalid && !inCell && (
+    <span className="field-error number-input-error" role="alert">
+      {notANumber}
     </span>
+  );
+  if (!unit)
+    return error ? (
+      <>
+        {input}
+        {error}
+      </>
+    ) : (
+      input
+    );
+  return (
+    <>
+      <span className="number-unit-input">
+        {input}
+        <span className="number-unit" aria-hidden="true">
+          {unit}
+        </span>
+      </span>
+      {error}
+    </>
   );
 }
 

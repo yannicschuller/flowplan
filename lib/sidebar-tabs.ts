@@ -238,3 +238,32 @@ export function unreadFirstOrder<T extends Pick<ChannelSummary, "kind" | "unread
   };
   return [...items.filter(unread), ...items.filter((c) => !unread(c))];
 }
+
+// How much of the tab names the row shows (components/sidebar-tabs.tsx,
+// measured on the row): "all" every tab named (the phone's drawer, when
+// every full name fits), "active" icons with the chosen tab's full name,
+// "icons" only icons (too narrow even for that). A name is never cut
+// short. Going to more names waits until there is SIDEBAR_TAB_LABELS_SLACK
+// px to spare, so a width right at the edge does not flip back and forth;
+// going to fewer happens at once (nothing may be cut).
+export type SidebarTabLabels = "all" | "active" | "icons";
+export const SIDEBAR_TAB_LABELS_SLACK = 12;
+const LABEL_RANK: Record<SidebarTabLabels, number> = { icons: 0, active: 1, all: 2 };
+export function sidebarTabLabels(o: { width: number; all: number; active: number; current: SidebarTabLabels | null }): SidebarTabLabels {
+  const fits = (need: number, mode: SidebarTabLabels) => o.width >= need + (o.current && LABEL_RANK[mode] > LABEL_RANK[o.current] ? SIDEBAR_TAB_LABELS_SLACK : 0);
+  if (fits(o.all, "all")) return "all";
+  if (fits(o.active, "active")) return "active";
+  return "icons";
+}
+
+// The width the row needs for each of them: every tab's padding and icon
+// (at least its minimum width), the gaps between, and the names' widths.
+// "active" counts the chosen tab's name (index `active`; -1: none).
+export function sidebarTabWidths(o: { names: readonly number[]; active: number; icon: number; padding: number; gap: number; between: number; min: number }) {
+  const bare = Math.max(o.min, o.padding + o.icon);
+  const named = (w: number) => Math.max(o.min, o.padding + o.icon + o.gap + w);
+  const gaps = o.between * Math.max(0, o.names.length - 1);
+  const all = o.names.reduce((sum, w) => sum + named(w), 0) + gaps;
+  const active = o.names.reduce((sum, w, i) => sum + (i === o.active ? named(w) : bare), 0) + gaps;
+  return { all: Math.ceil(all), active: Math.ceil(active) };
+}

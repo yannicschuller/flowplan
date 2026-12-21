@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "./i18n";
 import { useEditorEditable } from "./editor-editable";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
 import {
   NodeViewWrapper,
   NodeViewContent,
@@ -127,16 +127,25 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   }, [kind, text, view]);
 
   // The fade at the bottom of a collapsed block goes once it is scrolled to
-  // the end.
+  // the end. Looked at once the block comes into view, after the browser
+  // laid the page out (#1418): read while mounting, every collapsed block
+  // of a long page laid the whole page out once more.
   const wrapper = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(false);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const pre = wrapper.current?.querySelector<HTMLElement>("pre");
     if (!pre || !collapsed) return;
     const check = () => setAtEnd(pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4);
-    check();
+    let frame = 0;
+    const seen = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && check()) : null;
+    if (seen) seen.observe(pre);
+    else frame = requestAnimationFrame(check);
     pre.addEventListener("scroll", check, { passive: true });
-    return () => pre.removeEventListener("scroll", check);
+    return () => {
+      seen?.disconnect();
+      cancelAnimationFrame(frame);
+      pre.removeEventListener("scroll", check);
+    };
   }, [collapsed, text]);
 
   const digits = String(first + Math.max(0, lines - 1)).length;

@@ -36,6 +36,11 @@ export interface OutgoingMessage {
   references?: string[];
   date?: Date;
   messageId?: string;
+  /**
+   * Serial mail (#1441): the unsubscribe address, as List-Unsubscribe with
+   * one-click unsubscribing (RFC 8058, List-Unsubscribe-Post). https only.
+   */
+  listUnsubscribe?: string;
 }
 
 export interface BuiltMessage {
@@ -241,8 +246,12 @@ function serialize(part: Part): string {
   return `${head}\r\n\r\n${inner}--${part.boundary}--`;
 }
 
-/** Builds a complete RFC 5322 message, 7-bit clean (quoted-printable and base64). */
-export function buildMessage(message: OutgoingMessage): BuiltMessage {
+/**
+ * Builds a complete RFC 5322 message, 7-bit clean (quoted-printable and base64).
+ * `keepBcc` writes the Bcc header too: only for a draft, which keeps it to be
+ * sent later (never for a mail that goes out).
+ */
+export function buildMessage(message: OutgoingMessage, options: { keepBcc?: boolean } = {}): BuiltMessage {
   const messageId = message.messageId ?? newMessageId(message.from.address);
   const attachments = message.attachments ?? [];
   const inline = attachments.filter((a) => a.inline && a.contentId);
@@ -260,12 +269,17 @@ export function buildMessage(message: OutgoingMessage): BuiltMessage {
   const addressList = (list?: MailAddress[]) => (list ?? []).map(formatAddress).join(", ");
   if (message.to?.length) headers.push(["To", addressList(message.to)]);
   if (message.cc?.length) headers.push(["Cc", addressList(message.cc)]);
+  if (options.keepBcc && message.bcc?.length) headers.push(["Bcc", addressList(message.bcc)]);
   if (message.replyTo?.length) headers.push(["Reply-To", addressList(message.replyTo)]);
   headers.push(["Subject", encodeWords(message.subject)]);
   headers.push(["Message-ID", messageId]);
   const msgId = (value: string) => oneLine(value).trim();
   if (message.inReplyTo) headers.push(["In-Reply-To", msgId(message.inReplyTo)]);
   if (message.references?.length) headers.push(["References", message.references.map(msgId).join(" ")]);
+  if (message.listUnsubscribe && /^https:\/\/[^\s<>]+$/.test(message.listUnsubscribe)) {
+    headers.push(["List-Unsubscribe", `<${message.listUnsubscribe}>`]);
+    headers.push(["List-Unsubscribe-Post", "List-Unsubscribe=One-Click"]);
+  }
   headers.push(["MIME-Version", "1.0"]);
 
   const raw = `${headers.map(([name, value]) => foldHeader(name, value)).join("\r\n")}\r\n${serialize(body)}\r\n`;

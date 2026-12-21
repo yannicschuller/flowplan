@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Kontakte: CSV aus Google, Outlook oder Thunderbird landet in den passenden Eigenschaften, „Dubletten finden“ führt Einträge mit gleicher E-Mail, Telefonnummer oder ähnlichem Namen zusammen (Kommentare, Verlauf und Relationen bleiben), und CardDAV zeigt nur die angekreuzten Eigenschaften.",
+  "en": "Contacts: a CSV from Google, Outlook or Thunderbird lands in the matching properties, “Find duplicates” merges records with the same e-mail, phone number or a similar name (keeping comments, history and relations), and CardDAV shows only the properties you tick.",
+  "issues": [1444]
+}
