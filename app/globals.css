@@ -703,6 +703,10 @@ a.icon-button {
   border-radius: var(--radius-md);
   flex-shrink: 0;
   min-width: 0;
+  /* A tab's side padding and least width: on the row, so the measuring
+     (components/sidebar-tabs.tsx) reads the same whatever the row shows. */
+  --sidebar-tab-pad: 9px;
+  --sidebar-tab-min: 34px;
 }
 .sidebar-tab {
   position: relative;
@@ -711,9 +715,9 @@ a.icon-button {
   justify-content: center;
   gap: 6px;
   flex: 0 0 auto;
-  min-width: 34px;
+  min-width: var(--sidebar-tab-min);
   height: 28px;
-  padding: 0 9px;
+  padding: 0 var(--sidebar-tab-pad);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -722,6 +726,9 @@ a.icon-button {
   font-size: var(--text-md);
   cursor: pointer;
 }
+.sidebar-tab > svg {
+  flex-shrink: 0;
+}
 @media (hover: hover) {
   .sidebar-tab:hover {
     background: var(--hover);
@@ -729,16 +736,74 @@ a.icon-button {
   }
 }
 .sidebar-tab.active {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 0 auto;
   background: var(--blue-light);
   color: var(--blue);
   font-weight: 600;
 }
-.sidebar-tab-label {
+/* A tab's name: read out always, shown as the row's data-labels says
+   (measured by components/sidebar-tabs.tsx: "all", "active", "icons"; none
+   yet counts as "active"). Here the chosen tab's name, whole – the row
+   falls back to icons only rather than cut it; the phone's drawer shows
+   every name while they all fit (app/mobile-ux.css). */
+.sidebar-tab-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip-path: inset(50%);
   white-space: nowrap;
+}
+.sidebar-tabs:not([data-labels="icons"]) .sidebar-tab.active > .sidebar-tab-name {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+/* Icons only: the tabs share the row evenly, narrower than their least
+   width where the sidebar is that narrow (phones keep 40 px, mobile-ux.css). */
+.sidebar-tabs[data-labels="icons"] > .sidebar-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+/* The chosen tab's name comes in softly (not where every tab is named). */
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-tabs:not([data-labels="all"]) .sidebar-tab.active > .sidebar-tab-name {
+    animation: sidebar-tab-name-in var(--motion-slow) var(--ease-out);
+  }
+}
+@keyframes sidebar-tab-name-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-4px * var(--motion-move)));
+  }
+}
+/* An icon-only tab's name on keyboard focus (the mouse has the title);
+   not read out a second time ("/ ''"). */
+@media (hover: hover) {
+  .sidebar-tab:focus-visible::after {
+    content: attr(data-tip) / "";
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 50%;
+    z-index: 5;
+    transform: translateX(-50%);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .sidebar-tabs:not([data-labels="icons"]) .sidebar-tab.active:focus-visible::after {
+    content: none;
+  }
 }
 .sidebar-tab:focus-visible {
   outline: 2px solid var(--blue);
