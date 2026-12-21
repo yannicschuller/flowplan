@@ -8,7 +8,7 @@ Was der Server vom [Mail-Client](/mail-client) sieht und was nicht, wie Admins K
 
 **Mehr zum Thema:** [Mail-Client](/mail-client) · [Verschlüsselte Bereiche](/encrypted-spaces) · [Funktionen der Instanz](/instance-features) · [KI](/ai) · [Die Instanz verwalten](/administration)
 
-## Was der Server sieht – und was nicht {since=0.15.1}
+## Was der Server sieht – und was nicht {since=0.16.0}
 
 Browser können nicht selbst mit einem Mailserver sprechen. Flowplan leitet die Verbindung deshalb über den eigenen Server weiter (ein **Relay**) – aber verschlüsselt: Der Browser baut die TLS-Verbindung zum Mailserver selbst auf, der Server reicht nur die verschlüsselten Bytes durch.
 
@@ -26,11 +26,11 @@ Die Mailkonten einer Person stehen in ihrem **Mail-Tresor**: verschlüsselt im B
 > [!IMPORTANT]
 > Wie bei [verschlüsselten Bereichen](/encrypted-spaces) gilt: Eine Web-App führt den Code aus, den der Server ausliefert. Gegen eine Instanz, die absichtlich veränderten Code verteilt, schützt die Verschlüsselung nicht. Sie schützt gegen das Mitlesen auf dem Server, in Logs und in Sicherungen. Wer dem Betreiber einer Instanz gar nicht vertraut, verbindet dort keine Mailkonten.
 
-## KI für Mail {since=0.15.1}
+## KI für Mail {since=0.16.0}
 
 Mit **KI für Mail** (Standard: aus) kann eine Person aus einer Mail eine Zusammenfassung, Aufgaben oder einen Antwortentwurf machen lassen. Das geschieht nur auf Klick und nach einem Hinweis: Dann geht der Text dieser einen Mail über den Server an den [KI-Anbieter](/ai) der Instanz – für genau diese Aktion verlässt er also die Verschlüsselung. Ohne den Schalter bietet der Mail-Client keine KI an.
 
-## Anmeldung mit Microsoft, Gmail mit App-Passwort {since=0.15.1}
+## Anmeldung mit Microsoft, Gmail mit App-Passwort {since=0.16.0}
 
 Ohne weitere Einrichtung verbinden Personen ihre Konten mit IMAP und SMTP und einem Passwort (bei Gmail ein App-Passwort). Für **Mit Microsoft anmelden** tragen Admins die **Anwendungs-ID** einer eigenen App-Registrierung ein – die GUID, als öffentlicher Client (Plattform „Single-Page-Anwendung“, Umleitungs-URI `https://<deine Instanz>/mail/oauth`).
 
@@ -38,7 +38,7 @@ Die Anmeldung läuft ganz im Browser (OAuth mit PKCE); ein Client-Secret wird ni
 
 Eine Anmeldung mit Google gibt es bewusst nicht: Google verlangt für Web-Apps ein Client-Secret, der Tausch gegen das Token müsste dann über den Server laufen – und der Server sähe das Token. Gmail verbindet sich deshalb mit einem App-Passwort, das nur verschlüsselt im Tresor liegt.
 
-## Grenzen des Relays {since=0.15.1}
+## Grenzen des Relays {since=0.16.0}
 
 Damit das Relay kein offener Proxy wird, verbindet es nur zu den Mail-Ports **993** (IMAP), **465** und **587** (SMTP) und nur zu öffentlichen Adressen: Interne Netze, Loopback, Link-local (auch `169.254.169.254`), CGNAT, Multicast und reservierte Bereiche – auch als IPv4-in-IPv6 – sind immer gesperrt. Der Server löst den Hostnamen selbst auf und verbindet zu genau der geprüften Adresse.
 

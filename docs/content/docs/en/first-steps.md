@@ -32,7 +32,7 @@ Which settings you see depends on your [settings level](/settings#settings-level
 
 ## The interface
 
-- **Sidebar** on the left: workspace switcher, search, home, inbox, your spaces with the page tree, and below them templates, media, trash and settings. At the top: **New page** (++⌘ N++) and the search field (++⌘ K++); a section's **+** and **…** show on hover. {since=0.15.1}
+- **Sidebar** on the left: workspace switcher, search, home, inbox, your spaces with the page tree, and below them templates, media, trash and settings. At the top: **New page** (++⌘ N++) and the search field (++⌘ K++); a section's **+** and **…** show on hover. {since=0.16.0}
 - **Home**: recently edited pages, quick starts for a new idea or project, and all pages of your workspace – customizable with widgets (see [Customize your home page](#customize-your-home-page)).
 - **Header** of a page: path, share, comments, favourite and the **Page actions** menu (`…`).
 - **Path:** workspace → parent pages → page, and for an open record → database → record. Every part is a link (also into a new tab). The path follows the structure, not the way you came. When it gets long, **…** folds the middle – a click lists the hidden levels; on a phone only **…** and the current page remain. Pages you may not read do not appear: guests see the path from the page shared with them.
@@ -88,7 +88,7 @@ A page of figures and charts that several people look at together is a [dashboar
 
 ::: steps
 
-1. Click **+** next to a space in the sidebar or choose **New page** at the top of the sidebar or on the home screen {since=0.15.1}.
+1. Click **+** next to a space in the sidebar or choose **New page** at the top of the sidebar or on the home screen {since=0.16.0}.
 2. Enter a name at the top and choose the kind below it: **Document**, **Database**, **Whiteboard**, **Journal**, **Dashboard**, **Notebook**, **Workflow** or **From a template** (the arrow keys work too). A line below describes the chosen kind, a database or notebook shows its options right there, and **Space** sets where the page is created.
 3. **Create page** (on phones the buttons stay above the on-screen keyboard) and start writing. Everything is saved automatically, even without a connection.
 
@@ -125,7 +125,7 @@ If an idea doesn't fit, you'll get an honest answer, and often there's another w
 
 ### About Flowplan
 
-**Account in the workspace menu:** the workspace name at the top opens who is signed in, the workspaces, **Create workspace**, in the app **Switch instance …**, then **Workspace settings**, **Legal notice** and **Privacy policy** (if set up; they open outside the app), **About Flowplan**, **What's new** (an icon) and the theme; **Sign out** comes last, in red. {since=0.15.1}
+**Account in the workspace menu:** the workspace name at the top opens who is signed in, the workspaces, **Create workspace**, in the app **Switch instance …**, then **Workspace settings**, **Legal notice** and **Privacy policy** (if set up; they open outside the app), **About Flowplan**, **What's new** (an icon) and the theme; **Sign out** comes last, in red. {since=0.16.0}
 
 **Settings → Help & info → About Flowplan** (`/#settings/about`, also in the workspace menu at the top of the sidebar and with ++⌘/Ctrl K++ → “About Flowplan”) shows:
 

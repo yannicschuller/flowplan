@@ -43,7 +43,7 @@ Set it under **… → Status rules and done** when it should be different. Stat
 ## When is a record due?
 
 “My tasks”, due reminders (also the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **… → Status rules and done → Due date** you choose:
-- **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline” or “Échéance”, then “Termin” or “Valid until” –, else the first date property; if a calendar or timeline range starts there, its end, if set. {since=0.15.1} The option shows which one.
+- **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline” or “Échéance”, then “Termin” or “Valid until” –, else the first date property; if a calendar or timeline range starts there, its end, if set. {since=0.16.0} The option shows which one.
 - **A specific date property**, e.g. “Fin de validité” rather than “Date d'achat”.
 - **No due date**: records show without a date everywhere and trigger no reminders.
 
@@ -129,7 +129,7 @@ On a board, **View → WIP limits** sets a maximum per column, e.g. “In progre
 - When it holds more, the column is marked.
 - With **lock**, the column takes no further records – wherever they come from.
 
-## SLA {since=0.15.1}
+## SLA {since=0.16.0}
 
 **… → SLA (deadlines)** gives new records deadlines for the **first response** and the **resolution**, in **working time** (working days, hours, time zone, holidays).
 

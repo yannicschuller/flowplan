@@ -644,7 +644,7 @@ type PageData = DatabaseData & {
   };
   // Behind a journal PIN that was not entered yet – or a protected page
   // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; title?: string; icon?: string; digits?: number | null; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
   // An unlocked protected page (#950): its space, the protected page above
   // (or itself) and until when the space stays open.
   protection?: { spaceId: string; rootId: string; until: number | null };
@@ -6128,8 +6128,13 @@ export default function WorkspaceApp({
               run: () => void act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following }),
             },
             ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) }] : []),
-            { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
-            { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+            // Not for an end-to-end encrypted page, as in the page menu and Ctrl/⌘+P.
+            ...(!openPageData.encrypted
+              ? [
+                  { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
+                  { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+                ]
+              : []),
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
             ...(openPageData.page.kind === "document" && !openPageData.locked
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
@@ -8529,6 +8534,9 @@ export default function WorkspaceApp({
                   ) : data.locked ? (
                     <JournalLockScreen
                       journalId={data.locked.journalId}
+                      title={data.locked.title}
+                      icon={data.locked.icon}
+                      digits={data.locked.digits}
                       canReset={!!data.locked.canReset}
                       passkey={!!data.locked.passkey}
                       appUnlock={data.locked.appUnlock}

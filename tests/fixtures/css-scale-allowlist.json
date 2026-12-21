@@ -89,9 +89,9 @@
     "fontSize": 2
   },
   "app/globals.css": {
-    "radius": 96,
-    "fontSize": 1177,
-    "hex": 630
+    "radius": 95,
+    "fontSize": 1173,
+    "hex": 629
   },
   "app/group-access.css": {
     "fontSize": 5
@@ -188,9 +188,6 @@
   "app/print-options.css": {
     "fontSize": 10,
     "hex": 1
-  },
-  "app/protected-pages.css": {
-    "fontSize": 1
   },
   "app/qr-labels.css": {
     "hex": 7
