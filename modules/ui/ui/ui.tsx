@@ -29,6 +29,7 @@ import { noteLocked } from "@/modules/ui/unlock-signal";
 import { usingKeyboard } from "./input-modality";
 import { Dialog } from "@base-ui/react/dialog";
 import { keepKeysGoing, useEscapeLayer, useOutsidePressArmed, useUnmountOnClose } from "./escape-layers";
+import { useAboveModalMenus } from "./modal-menu";
 import {
   X,
   Cards,
@@ -283,6 +284,7 @@ export function Modal({
   });
   const unmount = useUnmountOnClose(open);
   const outsidePressCounts = useOutsidePressArmed(open);
+  useAboveModalMenus(open);
   const initialFocus = (): HTMLDivElement | false | null => {
     // An autoFocus field took it already: Radix then neither asks nor moves.
     if (content.current?.contains(document.activeElement)) return false;

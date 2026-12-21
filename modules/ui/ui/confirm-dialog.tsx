@@ -25,6 +25,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { keepKeysGoing, useOutsidePressArmed, useUnmountOnClose } from "@/modules/ui/ui/escape-layers";
+import { useAboveModalMenus } from "@/modules/ui/ui/modal-menu";
 
 // "danger": the confirming button red; "ask": the primary one; "prompt": a
 // text field above the buttons, its value the answer (null: cancelled).
@@ -168,6 +169,7 @@ export function ConfirmHost() {
   const prompt = question?.kind === "prompt";
   const unmount = useUnmountOnClose(!!question);
   const outsidePressCounts = useOutsidePressArmed(!!question);
+  useAboveModalMenus(!!question);
   // Base UI's initialFocus / finalFocus, doing what Radix's
   // onOpenAutoFocus / onCloseAutoFocus did here.
   const initialFocus = () => {
