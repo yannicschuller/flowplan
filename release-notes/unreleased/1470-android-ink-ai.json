@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Android-App: Handschrift wird auch auf Android auf dem Gerät erkannt (Suche, „In Text umwandeln“), und auf Geräten mit Gemini Nano laufen Schreibassistent und Zusammenfassungen auf dem Gerät. Die KI-Einstellungen nennen das Modell des Geräts (mit der nächsten Android-App).",
+  "en": "Android app: handwriting is recognised on the device on Android too (search, “Convert to text”), and on devices with Gemini Nano the writing assistant and summaries run on the device. The AI settings name the device's model (with the next Android app).",
+  "issues": [
+    1470
+  ]
+}
