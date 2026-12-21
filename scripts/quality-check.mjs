@@ -144,6 +144,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-15: My tasks' assign chip and the record bell (#1131, #1132) and renaming files (#1138) on every signed-in page put the workflow page at 1202.1 KB, 0.1 KB over its budget (measured 1177.8 on 2026-12-12) – no library slipped in: measured workflow 1202.1 KB.
 // 2026-12-15: the shared date picker (#1137: components/calendar-grid.tsx, date-picker.tsx, lib/date-grid.ts, about 3 KB on every signed-in page) – no library slipped in; the workflow page was already within 1 KB of its budget on main (1199.3 at 505479f9): measured workflow 1202.2 KB.
 // 2026-12-15: renaming uploaded files (#1138: lib/file-rename.ts, the rename prompt and inline field) and the shared date picker (#1137) together on main – no library slipped in: measured document 1477.5, settings section 1064.5 KB.
+// 2026-12-21: the mail client as a building block and the assistant's tenth question (#1437), on top of the app unlock (#1419) – no library slipped in, the document page had crept to its budget over the last pull requests: measured document 1517.0 KB.
 // 2026-12-16: Spanish (#1244: the language list), chat webhooks (#1234: the channel settings' Webhooks section and the webhook message look), the desktop notification test (#1241) and the sharing overview (#1232: its settings entry; the overview itself loads when it opens) – no library slipped in, the growth is spread over these features: measured document 1486.0, database 1163.3, workflow 1214.8, home 954.6, settings 989.2, settings section 1072.2, instance 988.6, monitoring 1006.8, push status 997.7 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
@@ -167,7 +168,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 const PAGES = [
   { path: "/login", measuredKb: 267.9 },
   { path: "/register", measuredKb: 267.9 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1486.0 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1517.0 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the

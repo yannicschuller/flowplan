@@ -138,10 +138,10 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     // The step: its heading first, then the questions.
     const heading = intro.getByRole("heading", { name: "Was brauchst du?", level: 2 });
     await expect(heading).toBeFocused();
-    // Nine questions until "Allein" skips the three about chat, calls and
+    // Ten questions until "Allein" skips the three about chat, calls and
     // guests.
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
-    await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(10);
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 10" })).toBeVisible();
+    await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(11);
     // The goal answered the first question already.
     await expect(intro.getByRole("checkbox", { name: "Lernen" })).toBeChecked();
     await expect(intro.getByRole("checkbox", { name: "Arbeit & Projekte" })).not.toBeChecked();
@@ -555,14 +555,14 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
     await expect(assistant.getByRole("alert")).toContainText("Die KI hat keine verwertbare Antwort geliefert");
     await assistant.locator(".assistant-tile", { hasText: "Lernen" }).click();
     await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
-    await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 9" })).toBeVisible();
+    await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 10" })).toBeVisible();
     await assistant.getByRole("button", { name: "Abbrechen" }).click();
 
     // AI off for the instance: no field.
     await command(admin, { action: "admin.ai", settings: { enabled: false } });
     await page.reload();
     await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
-    await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
+    await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 10" })).toBeVisible();
     await expect(assistant.getByRole("textbox")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
