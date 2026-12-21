@@ -2,7 +2,7 @@
 // What the sections of the administration share: /api/admin (loaded when a
 // section that needs it opens; the previous answer shows meanwhile),
 // commands with a reload, and errors.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BuildInfo } from "@/lib/build-info";
 import type { UpdateHint } from "@/lib/update-check";
 import type { User } from "@/lib/types";
@@ -173,20 +173,58 @@ type Ctx = AdminProps & {
 
 const AdminContext = createContext<Ctx | null>(null);
 
-export function AdminProvider({ children, mutate, onError }: AdminProps & { children: ReactNode }) {
-  const [data, setData] = useState<AdminData | null>(null);
+// The last answer of /api/admin, kept while the app runs (one per
+// administrator): settings opened again show it at once and load anew in
+// the background, instead of an empty outline. One request at a time; a
+// section that opens right after another asked (the screen asks as soon as
+// the address names an instance section, the section again when it mounts)
+// shares that request.
+const FRESH_MS = 2000;
+let kept: { userId: string; data: AdminData; at: number } | null = null;
+let pending: { userId: string; promise: Promise<AdminData> } | null = null;
+function fetchAdmin(userId: string) {
+  if (pending?.userId === userId) return pending.promise;
+  const promise = api<AdminData>("/api/admin").then(
+    (data) => {
+      kept = { userId, data, at: Date.now() };
+      return data;
+    },
+  );
+  const entry = { userId, promise };
+  pending = entry;
+  void promise.finally(() => {
+    if (pending === entry) pending = null;
+  }).catch(() => {});
+  return promise;
+}
+
+export function AdminProvider({ children, mutate, onError, userId }: AdminProps & { userId: string; children: ReactNode }) {
+  const [data, setData] = useState<AdminData | null>(() => (kept?.userId === userId ? kept.data : null));
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const load = useCallback(async () => {
     try {
-      setData(await api("/api/admin"));
+      // A change made meanwhile needs a new answer, not the one in flight.
+      if (pending?.userId === userId) await pending.promise.catch(() => {});
+      setData(await fetchAdmin(userId));
     } catch (e) {
       errorRef.current((e as Error).message);
     }
-  }, []);
+  }, [userId]);
   // A section that opens shows what was loaded before and fetches anew
-  // (changes made in another section or by another admin).
-  const ensure = useCallback(() => void load(), [load]);
+  // (changes made in another section or by another admin) – unless an
+  // answer is on its way or just arrived.
+  const ensure = useCallback(() => {
+    if (pending?.userId === userId) {
+      void pending.promise.then(setData, () => {});
+      return;
+    }
+    if (kept?.userId === userId && Date.now() - kept.at < FRESH_MS) {
+      setData(kept.data);
+      return;
+    }
+    void load();
+  }, [userId, load]);
   const act = useCallback(
     async (b: Record<string, unknown>) => {
       try {
@@ -199,7 +237,8 @@ export function AdminProvider({ children, mutate, onError }: AdminProps & { chil
     },
     [mutate, load],
   );
-  return <AdminContext.Provider value={{ mutate, onError, data, load, act, ensure }}>{children}</AdminContext.Provider>;
+  const value = useMemo(() => ({ mutate, onError, data, load, act, ensure }), [mutate, onError, data, load, act, ensure]);
+  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
 }
 
 export function useAdmin() {
@@ -207,6 +246,10 @@ export function useAdmin() {
   if (!ctx) throw new Error("useAdmin outside AdminProvider");
   return ctx;
 }
+
+// The administration's context, or null outside it (a person who is no
+// administrator).
+export const useAdminOrNull = () => useContext(AdminContext);
 
 // /api/admin for a section: null while it loads (show <AdminLoading/>).
 export function useAdminData() {

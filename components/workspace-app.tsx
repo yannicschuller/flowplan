@@ -572,7 +572,16 @@ const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
 // In the settings' own layout: the sidebar, a section's head and cards –
 // or the start page's head and tiles (#1354).
 const SettingsLoading = () => <SettingsScreenLoading home={typeof location !== "undefined" && !/^#(settings|admin)\/[^/]/.test(location.hash)} />;
-const Settings = dynamic(() => loadView(() => import("./settings")), { ssr: false, loading: SettingsLoading });
+// The section the address names loads together with the settings, not
+// after them (components/settings/registry.tsx preloadSection).
+const Settings = dynamic(
+  () => {
+    const parsed = typeof location === "undefined" ? null : parseSettingsHash(location.hash);
+    if (parsed?.section) void import("./settings/registry").then((m) => m.preloadSection(parsed.area, parsed.section)).catch(() => {});
+    return loadView(() => import("./settings"));
+  },
+  { ssr: false, loading: SettingsLoading },
+);
 // "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
 const TasksToDatabase = dynamic(() => import("./tasks-to-database"), { ssr: false });
 // "In Datenbank verschieben …" and files dropped on a database whose Files
@@ -3544,6 +3553,15 @@ export default function WorkspaceApp({
   const describeStepRef = useRef(describeStep);
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
+  // The settings' callbacks, stable: the settings are memoised and render
+  // again only when their data changes, not with every render of the app.
+  const settingsLatest = useRef({ switchWorkspace, chooseTheme });
+  settingsLatest.current = { switchWorkspace, chooseTheme };
+  const settingsExit = useCallback((id: string | null) => {
+    if (id) return settingsLatest.current.switchWorkspace(id);
+    window.location.assign("/");
+  }, []);
+  const settingsTheme = useCallback((choice: ThemeChoice) => settingsLatest.current.chooseTheme(choice), []);
   // The journal used last ("Journal: Heute", its shortcut).
   const usedJournal = data?.page.kind === "journal" ? data.page.id : data?.journalDay?.journalId || null;
   useEffect(() => {
@@ -8964,17 +8982,14 @@ export default function WorkspaceApp({
           {screen === "settings" && (
             <Settings
               key={boot.workspace.id}
-              onWorkspaceExit={(id) => {
-                if (id) return switchWorkspace(id);
-                window.location.assign("/");
-              }}
+              onWorkspaceExit={settingsExit}
               onRefresh={refresh}
               boot={boot}
               mutate={mutate}
               onError={notifyError}
               theme={theme}
-              setTheme={chooseTheme}
-              describePlace={describeStep}
+              setTheme={settingsTheme}
+              describePlace={describePlace}
             />
           )}
         </div>

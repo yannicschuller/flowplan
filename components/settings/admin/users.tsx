@@ -700,7 +700,7 @@ function useEdgeShadows() {
   return { ref: setEl, ...edges };
 }
 
-// Who is here, refreshed every 30 seconds while the list is open.
+// Who is here, refreshed every 30 seconds while the list is open and shown.
 function useLiveActivity() {
   const [live, setLive] = useState<{ now: number; users: Map<string, UserActivity> }>({ now: 0, users: new Map() });
   useEffect(() => {
@@ -718,13 +718,28 @@ function useLiveActivity() {
         });
       } catch {}
     };
-    // The first time shortly after opening, so this tab's own ping is in.
+    // The first time shortly after opening, so this tab's own ping is in;
+    // then every 30 seconds while the tab shows (hidden: paused, shown
+    // again: at once).
     const first = window.setTimeout(load, 1500);
-    const timer = window.setInterval(load, 30_000);
+    let timer: number | undefined;
+    const start = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(load, 30_000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+        start();
+      } else window.clearInterval(timer);
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stop = true;
       window.clearTimeout(first);
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
   return live;
