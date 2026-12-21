@@ -23,6 +23,24 @@ async function setup(page: Page, html: string, title: string) {
   return doc as { id: string };
 }
 
+// The start page with the app's code (the start page polls, so no
+// "networkidle" on phones).
+async function startPage(page: Page) {
+  await page.goto("/#home");
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(2500);
+}
+// Where the parts of the page are (for the message when something moved).
+const places = (page: Page) =>
+  page.evaluate(() => {
+    const top = (selector: string) => Math.round(document.querySelector(selector)?.getBoundingClientRect().top ?? -1);
+    const text = (needle: string) => {
+      const el = [...document.querySelectorAll(".document-editor p, .document-editor h2")].find((e) => e.textContent?.trim() === needle);
+      return Math.round(el?.getBoundingClientRect().top ?? -1);
+    };
+    return { wrapper: top(".editor-wrapper"), toolbar: top(".editor-wrapper .sk-toolbar, .editor-wrapper .editor-toolbar"), surface: top(".block-editor-surface"), editor: top(".document-editor"), heading: text("Vorschau"), first: text("Absatz 1"), third: text("Absatz 3") };
+  });
+
 test("the stored text shows while the editor loads, and stays in place when it arrives", async ({ page }, info) => {
   const html =
     "<h2>Vorschau</h2><p>Erster Absatz mit <strong>fettem</strong> Text.</p>" +
@@ -30,8 +48,7 @@ test("the stored text shows while the editor loads, and stays in place when it a
     Array.from({ length: 12 }, (_, i) => `<p>Absatz ${i + 1}</p>`).join("");
   const doc = await setup(page, html, `Vorschau ${info.project.name}`);
   // The start page first: the app's own code is loaded.
-  await page.goto("/#home");
-  await page.waitForLoadState("networkidle");
+  await startPage(page);
   // From here new code waits (the editor's chunks).
   const held: Route[] = [];
   let open = false;
@@ -48,17 +65,20 @@ test("the stored text shows while the editor loads, and stays in place when it a
   expect(held.length).toBeGreaterThan(0);
   if (shots) await page.screenshot({ path: `${shots}/document-preview-${info.project.name}.png` });
   const before = await preview.getByText("Absatz 3", { exact: true }).boundingBox();
+  const placesBefore = await places(page);
   open = true;
   for (const route of held.splice(0)) await route.continue();
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Absatz 3");
   await expect(preview).toHaveCount(0);
   await expect(page.locator("[data-document-preview-text]")).toHaveCount(0);
+  await page.waitForTimeout(500);
   const after = await editor.getByText("Absatz 3", { exact: true }).boundingBox();
+  const moved = `before ${JSON.stringify(placesBefore)}, after ${JSON.stringify(await places(page))}`;
   expect(before && after).toBeTruthy();
   // The text stays where it was (the toolbar's room and the gutter were kept).
   if (info.project.name === "desktop") {
-    expect(Math.abs(after!.y - before!.y), `moved from ${before!.y} to ${after!.y}`).toBeLessThanOrEqual(6);
+    expect(Math.abs(after!.y - before!.y), moved).toBeLessThanOrEqual(6);
     expect(Math.abs(after!.x - before!.x), `moved from ${before!.x} to ${after!.x}`).toBeLessThanOrEqual(6);
   }
 });
@@ -66,8 +86,7 @@ test("the stored text shows while the editor loads, and stays in place when it a
 test("a new, empty document keeps the editor's shape while it loads", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
   const doc = await setup(page, "<p></p>", "Leer");
-  await page.goto("/#home");
-  await page.waitForLoadState("networkidle");
+  await startPage(page);
   const held: Route[] = [];
   let open = false;
   await page.route("**/_next/static/chunks/**", (route) => (open ? route.continue() : void held.push(route)));
