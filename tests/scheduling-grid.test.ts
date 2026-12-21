@@ -16,8 +16,7 @@ const { nextFreeSlot, dayRange } = await import("../modules/scheduling/freebusy"
 const { statusAt } = await import("../modules/scheduling/calendar-status");
 const { applyAutoStatus } = await import("../modules/chat/chat-presence");
 const { googleShow, graphShow } = await import("../modules/calendar/calendar-sync");
-const { icsShow } = await import("../modules/calendar/caldav-client");
-const { icsOccurrences } = await import("../modules/calendar/ical-event");
+const { icsShow, icsOccurrences } = await import("../modules/calendar/ical-event");
 
 const { Temporal } = await import("@js-temporal/polyfill");
 const at = (iso: string) => Date.parse(iso);

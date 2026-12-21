@@ -92879,6 +92879,70 @@
         "modules/notifications/weekly-digest.ts"
       ],
       "note": "Not ported: the fork names the language natively (tests/ai-digest.test.ts expects 日本語)."
+    },
+    {
+      "from": "tests/ai-off.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-off.test.ts"
+      ],
+      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/."
+    },
+    {
+      "from": "tests/corners-pref.test.ts",
+      "names": [],
+      "to": [
+        "tests/corners-pref.test.ts"
+      ],
+      "note": "K-Note's control corner --radius-control follows the corners setting too, so the sharp and round blocks list it."
+    },
+    {
+      "from": "tests/formula-date-format-1385.test.ts",
+      "names": [],
+      "to": [
+        "tests/formula-date-format-1385.test.ts"
+      ],
+      "note": "The fork's fixed date format (2027-01-06, 2026-12-20 14:05) in two assertions."
+    },
+    {
+      "from": "tests/mail-card.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-card.test.ts"
+      ],
+      "note": "Sets the content language to German: the fork's default is Japanese."
+    },
+    {
+      "from": "tests/mcp-read-large.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-read-large.test.ts"
+      ],
+      "note": "Uses the fork's typed mcpResult helper instead of a cast of the MCP answer."
+    },
+    {
+      "from": "tests/publication-site.test.ts",
+      "names": [],
+      "to": [
+        "tests/publication-site.test.ts"
+      ],
+      "note": "The copy command runs inside withContentLocale(\"de\"): the fork's default content language is Japanese."
+    },
+    {
+      "from": "tests/scheduling-grid-ui.test.ts",
+      "names": [],
+      "to": [
+        "tests/scheduling-grid-ui.test.ts"
+      ],
+      "note": "Sets lang = \"de\": the fork's default language is Japanese and the test reads German texts."
+    },
+    {
+      "from": "tests/scheduling-grid.test.ts",
+      "names": [],
+      "to": [
+        "tests/scheduling-grid.test.ts"
+      ],
+      "note": "icsShow and icsOccurrences both from modules/calendar/ical-event.ts, where the fork keeps them."
     }
   ]
 }
