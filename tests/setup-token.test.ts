@@ -12,25 +12,36 @@ const { adminGroup, adminUserIds } = await import("../lib/auth");
 
 const ana = { name: "Ana", email: "ana@example.test", password: "ein-langes-passwort" };
 
-test("FLOWPLAN_SETUP_TOKEN: a short value or a placeholder counts as unset, with the warning", async () => {
+test("FLOWPLAN_SETUP_TOKEN: a placeholder counts as unset; a short value still protects, with a warning", async () => {
   const { setupToken, setupAllowed, setupWarning, unprotectedSetup } = auth;
   const before = process.env.FLOWPLAN_SETUP_TOKEN;
   assert.equal(await auth.firstAccount(), true);
   try {
-    for (const weak of ["1", "kurz-123", "change-me-setup-token", "changeme-0123456789abcdef", "my-placeholder-value-123", "token-from-the-example-file"]) {
-      process.env.FLOWPLAN_SETUP_TOKEN = weak;
-      assert.equal(setupToken(), "", weak);
-      assert.equal(unprotectedSetup(), true, weak);
+    for (const placeholder of ["change-me-setup-token", "changeme-0123456789abcdef", "my-placeholder-value-123", "token-from-the-example-file"]) {
+      process.env.FLOWPLAN_SETUP_TOKEN = placeholder;
+      assert.equal(setupToken(), "", placeholder);
+      assert.equal(unprotectedSetup(), true, placeholder);
       // Whoever reaches the address is warned about, like without a token.
       assert.match(await setupWarning(), /FLOWPLAN_SETUP_TOKEN is ignored/);
-      if (weak.length > 4) assert.ok(!(await setupWarning()).includes(weak), "the value stays out of the log");
+      assert.ok(!(await setupWarning()).includes(placeholder), "the value stays out of the log");
       // The value itself unlocks nothing special.
-      assert.equal(setupAllowed(weak), true);
+      assert.equal(setupAllowed(placeholder), true);
+    }
+    for (const short of ["1", "kurz-123"]) {
+      process.env.FLOWPLAN_SETUP_TOKEN = short;
+      // Still the gate: without it no first account.
+      assert.equal(setupToken(), short);
+      assert.equal(unprotectedSetup(), false);
+      assert.equal(setupAllowed("falsch"), false);
+      assert.equal(setupAllowed(short), true);
+      assert.match(await setupWarning(), /shorter than 16 characters/);
+      if (short.length > 4) assert.ok(!(await setupWarning()).includes(short), "the value stays out of the log");
     }
     process.env.FLOWPLAN_SETUP_TOKEN = "3f9c2a7d0e4b8a61c5d2";
     assert.equal(setupToken(), "3f9c2a7d0e4b8a61c5d2");
     assert.equal(unprotectedSetup(), false);
     assert.equal(setupAllowed("change-me-setup-token"), false);
+    assert.equal(await setupWarning(), "");
   } finally {
     process.env.FLOWPLAN_SETUP_TOKEN = before;
   }

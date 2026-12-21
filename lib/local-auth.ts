@@ -115,12 +115,18 @@ async function invited(email: string) {
 export const SETUP_TOKEN_MIN_LENGTH = 16;
 const PLACEHOLDER_TOKEN = /change-?me|placeholder|example/i;
 const configuredSetupToken = () => process.env.FLOWPLAN_SETUP_TOKEN?.trim() || "";
-export function weakSetupToken(value: string) {
-  return !!value && (value.length < SETUP_TOKEN_MIN_LENGTH || PLACEHOLDER_TOKEN.test(value));
+// A placeholder from an example file protects nothing (it is public), so it
+// counts as unset; a short token still protects the setup – treating it as
+// unset would leave the instance open – but the start log warns about it.
+export function placeholderSetupToken(value: string) {
+  return !!value && PLACEHOLDER_TOKEN.test(value);
+}
+export function shortSetupToken(value: string) {
+  return !!value && !placeholderSetupToken(value) && value.length < SETUP_TOKEN_MIN_LENGTH;
 }
 export function setupToken() {
   const token = configuredSetupToken();
-  return weakSetupToken(token) ? "" : token;
+  return placeholderSetupToken(token) ? "" : token;
 }
 // No setup token while the instance's address (APP_URL) is not this machine:
 // until the first account exists, whoever reaches the address first can
@@ -140,9 +146,11 @@ export function unprotectedSetup() {
 export const SETUP_TOKEN_PLACEHOLDER = "<your FLOWPLAN_SETUP_TOKEN>";
 const setupLink = () => `${appUrl().replace(/\/$/, "")}/register?setup=${SETUP_TOKEN_PLACEHOLDER}`;
 export async function setupWarning() {
+  if (shortSetupToken(configuredSetupToken()) && localLoginEnabled() && (await firstAccount()))
+    return `Flowplan: FLOWPLAN_SETUP_TOKEN is shorter than ${SETUP_TOKEN_MIN_LENGTH} characters and easy to guess. Replace it with a long random value (openssl rand -hex 24) before you create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
   if (!unprotectedSetup() || !(await firstAccount())) return "";
-  if (weakSetupToken(configuredSetupToken()))
-    return `Flowplan: FLOWPLAN_SETUP_TOKEN is ignored – it is shorter than ${SETUP_TOKEN_MIN_LENGTH} characters or a placeholder (generate one with: openssl rand -hex 24). Until the first account exists, anyone who reaches ${appUrl()} can create the administrator or restore a backup. Set a real FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
+  if (placeholderSetupToken(configuredSetupToken()))
+    return `Flowplan: FLOWPLAN_SETUP_TOKEN is ignored – it is a placeholder from an example file (generate one with: openssl rand -hex 24). Until the first account exists, anyone who reaches ${appUrl()} can create the administrator or restore a backup. Set a real FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
   return `Flowplan: no FLOWPLAN_SETUP_TOKEN is set and ${appUrl()} is not a local address. Until the first account exists, anyone who reaches this address can create the administrator or restore a backup. Set FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
 }
 // The note at start while the instance is not set up yet and
