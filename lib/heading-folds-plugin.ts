@@ -238,12 +238,16 @@ export function headingFoldsPlugin(key: string) {
         if (folded !== value.folded && sameSet(folded, value.folded)) folded = value.folded;
         // Typing inside a section leaves its headings and blocks as they
         // were: the decorations only move (no new arrows on every keystroke).
-        const moved = trn.docChanged && folded === value.folded && sameSections(value.sections, sections);
+        // A change that replaced what they stood on (Yjs replaces whole
+        // ranges when it syncs) drops them in the mapping: then they are
+        // drawn anew.
+        const mapped = trn.docChanged && folded === value.folded && sameSections(value.sections, sections) ? value.decorations.map(trn.mapping, trn.doc) : null;
+        const moved = !!mapped && mapped.find().length === value.decorations.find().length;
         return {
           sections,
           folded,
           decorations: moved
-            ? value.decorations.map(trn.mapping, trn.doc)
+            ? mapped!
             : trn.docChanged || folded !== value.folded
               ? buildDecorations(trn.doc, sections, folded)
               : value.decorations,

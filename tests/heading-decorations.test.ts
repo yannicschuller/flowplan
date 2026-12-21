@@ -75,6 +75,14 @@ test("fold arrows only move while typing inside a section, and are drawn anew wh
   assert.ok(sameSections(before.sections, typed.sections));
   const fresh = headingFoldsKey.getState(EditorState.create({ doc: state.doc, plugins: [headingFoldsPlugin("test")] }))!;
   assert.deepEqual(places(typed.decorations), places(fresh.decorations));
+  // Everything replaced by the same content (as Yjs does when it syncs):
+  // the arrows are there again, not lost in the mapping.
+  const fold = (st: EditorState) => headingFoldsKey.getState(st)!.decorations;
+  const count = fold(state).find().length;
+  assert.ok(count > 0);
+  state = state.apply(state.tr.replaceWith(0, state.doc.content.size, state.doc.content));
+  assert.equal(fold(state).find().length, count);
+  assert.deepEqual(places(fold(state)), places(headingFoldsKey.getState(EditorState.create({ doc: state.doc, plugins: [headingFoldsPlugin("test")] }))!.decorations));
   // A new block in a section changes it.
   state = state.apply(state.tr.split(4));
   assert.equal(sameSections(typed.sections, documentSections(state.doc)), false);
