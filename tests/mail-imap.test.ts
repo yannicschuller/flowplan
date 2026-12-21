@@ -334,6 +334,19 @@ test("message sets, flags and fetch items are checked before they reach the serv
   imap.close();
 });
 
+test("SEARCH HEADER: Message-ID and List-Id for snoozing and filter rules; a bad field name never reaches the server", async () => {
+  let sent = "";
+  const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => {
+    sent = cmd.text;
+    return `* SEARCH 7\r\n${cmd.tag} OK done\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  assert.deepEqual(await imap.search({ uid: "5:*", header: { name: "List-Id", value: "news.example.org" } }), [7]);
+  assert.match(sent, /UID SEARCH UID 5:\* HEADER List-Id "news\.example\.org"$/);
+  await assert.rejects(imap.search({ header: { name: "X\r\nA DELETE INBOX", value: "x" } }), /Not a header name/);
+  imap.close();
+});
+
 test("STATUS: counts of a mailbox that is not selected (the folder list's unread numbers)", async () => {
   let sent = "";
   const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => {

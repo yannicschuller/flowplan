@@ -335,6 +335,75 @@ and picker, the contacts, the settings' editors). Tests:
   the first property as name, every `email` property (without one: text
   properties holding an address) as address, at most 5 000, kept five
   minutes in memory.
+## Organising
+
+Code: `lib/mail-app/organise.ts` (vault part, rules, due work, times),
+`lib/mail-app/unsubscribe.ts`, `lib/mail-app/invite.ts` (pure,
+`tests/mail-organise.test.ts`), `components/mail/organise.ts` (the
+`Organiser`, loaded with the mail screen), `components/mail/organise-ui.tsx`
+and `components/mail/mail-extras.tsx` (dialogs and the reader's extras, each
+loaded on first use). Browser spec: the organising test in
+`tests/browser/mail.spec.ts`.
+
+Everything runs in the browser while the vault is unlocked; the server
+gets nothing new (no rule, no due time, no address). Maintainer's
+decision: no server-side scheduling, the limitation is stated in the
+interface and the docs.
+
+- **Vault:** `organise: { rules, scheduled, snoozed, followUps }` in the
+  vault contents (normalized like the rest; an older client that does not
+  know it drops it on its next write). Limits: 100 rules of 10 conditions,
+  50 scheduled sends, 300 snoozed entries, 200 reminders.
+- **Undo send:** as before (`undoSeconds`: 0, 5, 10, 20, 30).
+- **Send later:** the message is built and APPENDed to the account's
+  Drafts folder (`\Draft \Seen`); the vault keeps folder, UID, Message-ID,
+  the SMTP envelope (Bcc only there), subject and recipients for the list,
+  due time and the reminder days. The draft the editor saved goes. Due: the
+  tab claims the entry in the vault first (`claim: {by: tab id, at}`,
+  versioned write, so two tabs never both send; a claim older than 5
+  minutes is taken over), fetches the draft (by UID, else `SEARCH HEADER
+  Message-ID`), replaces its Date header and sends the bytes as they are
+  (`runtime.deliverRaw`: SMTP, a copy in Sent, \Answered), then deletes the
+  draft. A failure is kept on the entry and sent again only on a click.
+  A send due more than 10 minutes before the tab unlocked is not sent
+  without asking ("überfällig" bar).
+- **Snooze:** the messages (a row's in one folder) move into a folder named
+  "Zurückgestellt" or "Snoozed" (created in the interface's language when
+  missing); the vault keeps their Message-IDs, where they came from and the
+  due time. Due (or "Jetzt zurückholen"): `SEARCH HEADER Message-ID` in that
+  folder, `-FLAGS \Seen`, MOVE back.
+- **Reminder when no answer:** after sending, an entry with the Message-ID
+  and due time; due, `SEARCH HEADER In-Reply-To`/`References` in the inbox,
+  the archive and "All Mail" (and the cached inbox); none: shown as fired
+  until dismissed.
+- **Filter rules:** for one account or all (a move only for one). Each
+  condition is one `UID SEARCH` (FROM, TO, SUBJECT, TEXT, HEADER List-Id) –
+  the provider matches; "all" intersects, "any" unites. Plan: \Seen,
+  \Flagged and keywords first, then one MOVE per target; a message moved by
+  a rule is left to no later rule. Run on new inbox mail (`runtime.arrivals`)
+  and at unlock on the UIDs after a per-device marker in `localStorage`
+  (`flowplan-mail-rules:<user>:<account>` = `{v: UIDVALIDITY, u: UID}`, only
+  numbers); the first time from now on. "Auf vorhandene Mails anwenden": the
+  whole inbox. Labels are IMAP keywords (letters, digits, `_-.`), shown in
+  the list without the system ones.
+- **Search in all folders:** the cache over every folder at once, then
+  `SEARCH TEXT` per selectable folder (not \All), the newest 50 per folder;
+  a hit opens in its folder and the hits stay.
+- **Unsubscribe:** `List-Unsubscribe` (angle brackets only, mailto: and
+  https: without user info) and `List-Unsubscribe-Post`. mailto: a mail with
+  exactly the subject and body of the URL (RFC 6068) through the undo queue,
+  after a confirmation that names the address. https: opened in a new tab
+  with `noopener,noreferrer`. The RFC 8058 one-click POST is not sent: the
+  pages' CSP allows `connect-src`/`form-action` only to this origin, and the
+  link must not go to the server.
+- **Invitations:** a `text/calendar` part or `.ics` file is read in the
+  browser (`parseInvite`: the first VEVENT, TZID by IANA name, other names
+  and floating times in the person's zone; the server's reader in
+  `lib/caldav-client.ts` is Node-only). "In Kalender übernehmen": a database
+  the person may write to, its first view with a date (a calendar view
+  first), `row.create` with the title and the view's start/end
+  (`scheduleFields`): all-day as dates with an inclusive end, timed as UTC
+  to the minute, a date property without time gets the day. No iTIP answer.
 
 ## Shared mailboxes
 

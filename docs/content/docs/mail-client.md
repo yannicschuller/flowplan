@@ -1,5 +1,5 @@
 ---
-keywords: Mail, E-Mail, Mail-Client, Postfach, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, Datenschutz, Verschlüsselung, Relay, Passphrase, geteiltes Postfach, Mail-Karte
+keywords: Mail, E-Mail, Mail-Client, Postfach, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, Datenschutz, Verschlüsselung, Relay, Passphrase, geteiltes Postfach, Mail-Karte, Später senden, Zurückstellen, Filterregeln, Newsletter abmelden, Einladung
 ---
 
 # Mail-Client
@@ -66,7 +66,18 @@ Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffn
 
 **Verfassen** öffnet ein Fenster (auf dem Handy den ganzen Bildschirm). Bei **An**, **Cc** und **Bcc** schlägt Flowplan Personen deines Arbeitsbereichs und Adressen vor, an die du schon geschrieben hast. Anhänge ziehst du hinein oder wählst sie aus, zusammen bis 20 MB. Deine Signatur steht schon darin. Während du schreibst, speichert Flowplan den Entwurf im Ordner **Entwürfe** deines Kontos.
 
-Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab).
+Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab). Die Wartezeit stellst du unter **Senden rückgängig machen** ein.
+
+## Später senden, zurückstellen, filtern {since=0.15.1}
+
+Der Pfeil neben **Senden** bietet **Später senden …** (die Mail wartet in **Entwürfe**) und **Erinnern, wenn keine Antwort**. **Zurückstellen …** im Menü einer Mail parkt sie bis zur gewählten Zeit im Ordner **Zurückgestellt**. **Geplant** (die Uhr neben dem Zahnrad) zeigt, was wartet. **Mail-Einstellungen → Filterregeln …** markieren, labeln oder verschieben neue Mails im Posteingang nach Absender, Empfänger, Betreff, Text oder List-Id; **Auf vorhandene Mails anwenden** führt eine Regel einmal aus.
+
+> [!IMPORTANT]
+> Zeiten und Regeln stehen verschlüsselt in deinem Mail-Tresor; der Server kann nichts davon ausführen. Sie laufen nur, wenn ein Gerät **Flowplan offen und Mail entsperrt** hat; überfällige Mails gehen erst nach Rückfrage raus.
+
+## Newsletter und Einladungen {since=0.15.1}
+
+**Abmelden** über einem Newsletter schickt genau die verlangte Abmelde-Mail oder öffnet seine Abmeldeseite in einem neuen Tab. Abmelden mit einem Klick (RFC 8058) geht nicht: Flowplan-Seiten sprechen nur mit dem eigenen Server, und der bekommt den Link nie. Eine Kalendereinladung (`.ics`) erscheint als Karte; **In Kalender übernehmen** macht daraus einen Eintrag einer Datenbank mit Kalenderansicht.
 
 ## Signatur, Textbausteine und Kontakte {since=0.16.0}
 
@@ -76,7 +87,7 @@ Die **Signatur** legst du je Konto unter **Konto bearbeiten** fest, als Text ode
 
 ## Suchen {since=0.16.0}
 
-Das Suchfeld über der Liste durchsucht den Ordner: sofort die Mails, die schon auf dem Gerät liegen, danach der Mailserver selbst. Die Suche läuft ohne Umweg über Flowplan.
+Das Suchfeld über der Liste durchsucht den Ordner: sofort die Mails, die schon auf dem Gerät liegen, danach der Mailserver selbst. **In allen Ordnern suchen** nimmt jeden Ordner dazu. Die Suche läuft ohne Umweg über Flowplan.
 
 ## Mails in Flowplan verwenden {since=0.16.0}
 
@@ -120,7 +131,7 @@ Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten 
 - Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
 - IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Unverschlüsselte Verbindungen gibt es nicht.
 - Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
-- Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server.
+- Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server. Das gilt auch für **Später senden**, **Zurückstellen** und Filterregeln.
 
 ## Datenschutz und Relay {since=0.16.0}
 

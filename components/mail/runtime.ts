@@ -78,6 +78,7 @@ import { INBOX, UNIFIED } from "@/lib/mail-app/route";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
 import { CommandQueue } from "@/lib/mail-app/command-queue";
 import { mailCardHash } from "@/lib/mail-card";
+import { emptyOrganise, type OrganiseState } from "@/lib/mail-app/organise";
 import { setMailKnown, type MailCardOpen } from "@/lib/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/lib/mail-shares";
 
@@ -116,6 +117,8 @@ export type MailSnapshot = {
   settings: MailSettings;
   recents: MailVaultContents["recents"];
   snippets: MailVaultContents["snippets"];
+  // Rules, sends for later, snoozed mail, reminders (lib/mail-app/organise.ts).
+  organise: OrganiseState;
   folders: Record<string, FolderEntry[]>;
   // `${account}\0${path}` → unread messages.
   unread: Record<string, number>;
@@ -155,6 +158,8 @@ export type SendJob = {
   draft: { folder: string; uid: number } | null;
   // Answered mail: gets \Answered.
   answered: { folder: string; uid: number } | null;
+  // "Erinnern, wenn keine Antwort" after this many days (components/mail/organise.ts).
+  remindDays?: number;
 };
 
 export const listKey = (account: string, folder: string) => (account === UNIFIED ? UNIFIED : `${account}\u0000${folder}`);
@@ -262,6 +267,7 @@ export class MailRuntime {
       settings: emptyContents().settings,
       recents: [],
       snippets: [],
+      organise: emptyOrganise(),
       folders: {},
       unread: {},
       connections: {},
@@ -534,6 +540,7 @@ export class MailRuntime {
       settings: contents.settings,
       recents: contents.recents,
       snippets: contents.snippets,
+      organise: contents.organise,
     });
     this.startWatching();
     for (const account of contents.accounts) void this.refreshFolders(account.id).catch(() => undefined);
@@ -771,7 +778,7 @@ export class MailRuntime {
     this.body = vault;
     const contents = normalizeContents(await decryptVault(this.key, vault.data));
     this.contents = contents;
-    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, snippets: contents.snippets, passkeys: vault.prf.map((p) => p.credentialId), devices: devicesOf(vault) });
+    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, snippets: contents.snippets, organise: contents.organise, passkeys: vault.prf.map((p) => p.credentialId), devices: devicesOf(vault) });
   }
 
   // Locks: keys and contents leave memory, connections close. Mails still
@@ -801,7 +808,7 @@ export class MailRuntime {
     this.contents = emptyContents();
     this.flagEdits.clear();
     if (this.snapshot.phase === "unlocked")
-      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], snippets: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
+      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], snippets: [], organise: emptyOrganise(), folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
   }
 
   private async storeBody(body: VaultBody) {
@@ -837,7 +844,7 @@ export class MailRuntime {
           continue;
         }
         this.contents = next;
-        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents, snippets: next.snippets });
+        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents, snippets: next.snippets, organise: next.organise });
         return;
       }
       throw new Error("conflict");
@@ -1226,6 +1233,8 @@ export class MailRuntime {
     const before = this.lastSeenInbox.get(accountId);
     this.lastSeenInbox.set(accountId, Math.max(before ?? 0, top));
     if (before === undefined) return;
+    const arrived = fresh.filter((e) => e.uid > before);
+    if (arrived.length) for (const listener of this.arrivals) listener(accountId, arrived);
     const fresher = fresh.filter((e) => e.uid > before && isUnread(e));
     const account = this.account(accountId);
     if (fresher.length && account) this.onNewMail?.(account, fresher);
@@ -1510,6 +1519,7 @@ export class MailRuntime {
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
     void this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(() => undefined);
     if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) void this.openList(account.id, sent.path).catch(() => undefined);
+    for (const listener of this.sentListeners) listener(job, built.messageId);
     this.onSent?.(job);
   }
 
@@ -1538,6 +1548,64 @@ export class MailRuntime {
 
   ownAddresses() {
     return ownAddresses(this.snapshot.accounts);
+  }
+
+  // ---- For organising (components/mail/organise.ts) ----
+  // Filter rules, sending later, snoozing and reminders work through these:
+  // the same connections, queue and vault as everything else here.
+
+  // New mail in an inbox since the last look (all of it, read or not).
+  readonly arrivals = new Set<(accountId: string, envelopes: CachedEnvelope[]) => void>();
+  // A mail went out (its Message-ID).
+  readonly sentListeners = new Set<(job: SendJob, messageId: string) => void>();
+  vaultContents(): MailVaultContents {
+    return this.contents;
+  }
+  // One IMAP task of an account (in its queue), with `folder` selected first.
+  imapTask<T>(accountId: string, folder: string | null, work: (client: ImapClient) => Promise<T>, options: { priority?: boolean } = {}): Promise<T> {
+    return this.exclusive(
+      accountId,
+      async (client) => {
+        if (folder) await this.ensureSelected(client, accountId, folder);
+        return work(client);
+      },
+      options,
+    );
+  }
+  cacheOf(accountId: string): Promise<MailCache> {
+    return this.cacheFor(accountId);
+  }
+  // A list shown that a change elsewhere made stale is read again.
+  // The folder shown now is synced; another one is read again when opened.
+  reloadList(accountId: string, folder: string) {
+    const key = listKey(accountId, folder);
+    if (this.viewing.get(accountId) === folder && this.snapshot.lists[key]) void this.openList(accountId, folder).catch(() => undefined);
+    else if (this.snapshot.lists[key]) {
+      const lists = { ...this.snapshot.lists };
+      delete lists[key];
+      this.set({ lists });
+    }
+    if (folder === INBOX && this.snapshot.lists[UNIFIED] && this.viewing.get(accountId) === INBOX) void this.openUnified().catch(() => undefined);
+  }
+  // A whole message as it is (a mail sent later waits as a draft): SMTP to
+  // exactly these recipients, then a copy in "Gesendet" unless the provider
+  // files it and the answered mail marked – as sendNow does.
+  async deliverRaw(accountId: string, raw: Uint8Array, envelope: { from: string; to: string[] }, answered: { folder: string; uid: number } | null) {
+    const account = this.account(accountId);
+    if (!account) throw new Error("no-account");
+    if (!envelope.to.length) throw new SmtpError("recipient", "No recipients");
+    const smtp = await connectSmtp({ relayUrl: defaultRelayUrl(), host: account.smtp.host, port: account.smtp.port });
+    try {
+      await this.smtpLogin(smtp, account);
+      const result = await smtp.send(envelope.from, envelope.to, raw);
+      if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
+    } finally {
+      await smtp.quit().catch(() => undefined);
+    }
+    const sent = this.folderOf(account.id, "sent");
+    if (sent && !account.sentSavedByServer) await this.exclusive(account.id, (client) => client.append(sent.path, raw, { flags: ["\\Seen"] })).catch(() => undefined);
+    if (answered) await this.setFlag(account.id, answered.folder, [answered.uid], "\\Answered", true).catch(() => undefined);
+    if (sent) this.reloadList(account.id, sent.path);
   }
 
   // ---- Staying up to date ----

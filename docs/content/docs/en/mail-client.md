@@ -1,5 +1,5 @@
 ---
-keywords: mail, email, mail client, mailbox, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, privacy, encryption, relay, passphrase, shared mailbox, mail card
+keywords: mail, email, mail client, mailbox, IMAP, SMTP, Gmail, Outlook, Microsoft 365, OAuth, privacy, encryption, relay, passphrase, shared mailbox, mail card, send later, snooze, filter rules, unsubscribe, invitation
 ---
 
 # Mail client
@@ -66,7 +66,18 @@ Opened, read older mails are folded to a line; a click opens one, a click on its
 
 **Compose** opens a window (on phones the whole screen). For **To**, **Cc** and **Bcc** Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. While you write, Flowplan saves the draft in your account's **Drafts** folder.
 
-After **Send** (`Ctrl`/`⌘` + `Enter`) the mail waits a few seconds – 5 by default – and **Undo** takes it back. Then it goes out over SMTP, and a copy lands in **Sent** (with Gmail and Microsoft the provider files it itself).
+After **Send** (`Ctrl`/`⌘` + `Enter`) the mail waits a few seconds – 5 by default – and **Undo** takes it back. Then it goes out over SMTP, and a copy lands in **Sent** (with Gmail and Microsoft the provider files it itself). The wait is set under **Undo send**.
+
+## Send later, snooze, filter {since=0.15.1}
+
+The arrow next to **Send** offers **Send later …** (the mail waits in **Drafts**) and **Remind if no answer**. **Snooze …** in a mail's menu parks it in the **Snoozed** folder until the chosen time. **Scheduled** (the clock next to the gear) lists what waits. **Mail settings → Filter rules …** mark, flag, label or move new inbox mail by sender, recipient, subject, text or List-Id; **Apply to existing mail** runs a rule once.
+
+> [!IMPORTANT]
+> Times and rules are encrypted in your mail vault; the server can't act on them. They only run while a device has **Flowplan open and Mail unlocked**; overdue mail is sent only after asking.
+
+## Newsletters and invitations {since=0.15.1}
+
+**Unsubscribe** above a newsletter sends exactly the unsubscribe mail it asks for, or opens its unsubscribe page in a new tab. One-click unsubscribe (RFC 8058) isn't possible: Flowplan's pages only talk to their own server, which never gets the link. A calendar invitation (`.ics`) shows as a card; **Add to calendar** makes it a record of a database with a calendar view.
 
 ## Signature, text snippets and contacts {since=0.16.0}
 
@@ -76,7 +87,7 @@ Add **text snippets** in the mail settings. While writing, type `/` and the star
 
 ## Searching {since=0.16.0}
 
-The search field above the list searches the folder: at once the mail already on the device, then the mail server itself. The search doesn't go through Flowplan.
+The search field above the list searches the folder: at once the mail already on the device, then the mail server itself. **Search all folders** adds every folder. The search doesn't go through Flowplan.
 
 ## Using mail in Flowplan {since=0.16.0}
 
@@ -120,7 +131,7 @@ When the admins have switched on **AI for mail**, an open mail offers **Summariz
 - The mail server must support **TLS 1.3**; older servers that only speak TLS 1.2 can't be connected.
 - IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS). There are no unencrypted connections.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server.
+- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server. This holds for **Send later**, **Snooze** and filter rules, too.
 
 ## Privacy and the relay {since=0.16.0}
 

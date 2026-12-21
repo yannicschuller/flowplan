@@ -437,3 +437,129 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     mailClientOff();
   }
 });
+
+// Organising (docs/specs/mail.md "Organising"): "Abmelden" through the send
+// queue, an invitation's card, snoozing into "Zurückgestellt" and back, a
+// mail sent later from Drafts, filter rules on existing and on new mail,
+// and search in all folders. Times are chosen relative to now; nothing
+// depends on today's date.
+test("mail: unsubscribe, invitation card, snooze, send later, filter rules, search all folders", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The dialogs are the same on phones (as sheets).");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-organise.flowplan.test";
+  const fake = await startFake(host);
+  const date = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toUTCString().replace("GMT", "+0000");
+  fake.deliver(
+    "INBOX",
+    `From: Flowplan Newsletter <news@newsletter.test>\nTo: anna@${host}\nSubject: Tipps für den Jahreswechsel\nDate: ${date(60)}\nMessage-ID: <news-2@fake.test>\nList-Id: "Flowplan News" <news.newsletter.test>\nList-Unsubscribe: <mailto:leave@newsletter.test?subject=unsubscribe%2042>, <https://newsletter.test/u/42>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\nContent-Type: text/plain; charset=utf-8\n\nGute Vorsätze.\n`,
+  );
+  fake.deliver(
+    "INBOX",
+    `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Einladung: Planung Q1\nDate: ${date(30)}\nMessage-ID: <invite-1@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="inv"\n\n--inv\nContent-Type: text/plain; charset=utf-8\n\nBis dann!\n--inv\nContent-Type: text/calendar; charset=utf-8; method=REQUEST; name="invite.ics"\nContent-Disposition: attachment; filename="invite.ics"\n\nBEGIN:VCALENDAR\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:plan-q1@partner.test\nSUMMARY:Planung Q1\nLOCATION:Raum 2\nORGANIZER;CN=Lena Hoffmann:mailto:lena@partner.test\nDTSTART:20270114T090000Z\nDTEND:20270114T100000Z\nEND:VEVENT\nEND:VCALENDAR\n--inv--\n`,
+  );
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row", { hasText: "Einladung: Planung Q1" })).toBeVisible({ timeout: 60_000 });
+
+    // "Abmelden": a mail to the list's address with the subject it asks for, through the undo queue.
+    await list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" }).locator("a").click();
+    await expect(page.getByText("Newsletter „Flowplan News“")).toBeVisible();
+    await page.getByRole("button", { name: "Abmelden" }).click();
+    const unsubscribe = page.getByRole("dialog", { name: "Abmelden" });
+    await expect(unsubscribe).toContainText("leave@newsletter.test");
+    await unsubscribe.getByRole("button", { name: "Abmelde-Mail senden" }).click();
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    expect(fake.sent[0].to).toEqual(["leave@newsletter.test"]);
+    expect(fake.sent[0].data).toMatch(/Subject: unsubscribe 42/);
+
+    // An invitation: a card with "In Kalender übernehmen".
+    await list.locator(".mail-row", { hasText: "Einladung: Planung Q1" }).locator("a").click();
+    const card = page.getByRole("region", { name: "Einladung" });
+    await expect(card).toContainText("Planung Q1");
+    await expect(card).toContainText("Raum 2");
+    await card.getByRole("button", { name: "In Kalender übernehmen" }).click();
+    await expect(page.getByRole("dialog", { name: "In Kalender übernehmen" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Snooze: into "Zurückgestellt" (made now), listed under "Geplant", back on a click.
+    await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
+    await page.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitem", { name: "Zurückstellen …" }).click();
+    await page.getByRole("dialog", { name: "Zurückstellen bis …" }).getByRole("button", { name: /^Morgen früh/ }).click();
+    await expect(list.locator(".mail-row", { hasText: "Retro am Donnerstag" })).toHaveCount(0);
+    // "Zurückgestellt" in modified UTF-7 (the fake server has no UTF8=ACCEPT).
+    const snoozedBox = () => [...fake.mailboxes.values()].find((b) => b.path.endsWith("ckgestellt"));
+    await expect.poll(() => snoozedBox()?.messages.length ?? 0).toBe(1);
+    await page.getByRole("button", { name: /^Geplant/ }).click();
+    const planned = page.getByRole("dialog", { name: "Geplant" });
+    await expect(planned).toContainText("Retro am Donnerstag");
+    await planned.getByRole("button", { name: "Jetzt zurückholen" }).click();
+    const retro = () => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"));
+    await expect.poll(() => (retro() ? (retro()!.flags.includes("\\Seen") ? "read" : "unread") : "away"), { timeout: 30_000 }).toBe("unread");
+    expect(snoozedBox()!.messages).toHaveLength(0);
+    await page.keyboard.press("Escape");
+
+    // Send later: waits in Drafts (found by its text: the subject is encoded),
+    // listed under "Geplant", "Jetzt senden" sends it.
+    await page.getByRole("button", { name: "Verfassen" }).click();
+    const compose = page.getByTestId("mail-compose");
+    await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+    await compose.getByLabel("Betreff", { exact: true }).fill("Später gesendet");
+    await compose.getByLabel("Text der Mail").fill("Guten Morgen!");
+    await compose.getByRole("button", { name: "Weitere Sendeoptionen" }).click();
+    await page.getByRole("menuitem", { name: "Später senden …" }).click();
+    await page.getByRole("dialog", { name: "Später senden" }).getByRole("button", { name: /^Morgen früh/ }).click();
+    await expect(compose).toBeHidden();
+    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(1);
+    expect(fake.sent).toHaveLength(1);
+    await page.getByRole("button", { name: /^Geplant/ }).click();
+    await expect(planned).toContainText("Später gesendet");
+    await planned.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(2);
+    expect(fake.sent[1].to).toEqual(["jonas@team.test"]);
+    expect(fake.sent[1].data).toContain("Guten Morgen!");
+    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(0);
+    await expect(planned).not.toContainText("Später gesendet");
+    await page.keyboard.press("Escape");
+
+    // A rule: newsletters read, labelled and into the archive – the ones there, then a new one.
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    await page.getByRole("button", { name: "Filterregeln …" }).click();
+    const rules = page.getByRole("dialog", { name: "Filterregeln" });
+    await rules.getByRole("button", { name: "Neue Regel" }).click();
+    const editor = page.getByRole("dialog", { name: "Neue Regel" });
+    await editor.getByLabel("Text der Bedingung 1").fill("newsletter.test");
+    await editor.getByLabel("Als gelesen markieren").check();
+    await editor.getByLabel("Label (optional)").fill("Werbung");
+    await editor.getByLabel("Verschieben nach").selectOption({ label: "Archiv" });
+    await editor.getByRole("button", { name: "Regel speichern" }).click();
+    await expect(rules).toContainText("newsletter.test");
+    await rules.getByRole("button", { name: "Auf vorhandene Mails anwenden" }).click();
+    await expect(rules.getByText("Die Regel hat 2 Mails bearbeitet.")).toBeVisible({ timeout: 30_000 });
+    const archived = () => fake.mailboxes.get("Archive")!.messages.filter((m) => m.raw.toString().includes("newsletter.test"));
+    expect(archived()).toHaveLength(2);
+    for (const m of archived()) expect(m.flags).toEqual(expect.arrayContaining(["\\Seen", "Werbung"]));
+    await page.keyboard.press("Escape");
+    await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toHaveCount(0);
+    fake.deliver("INBOX", `From: Flowplan Newsletter <news@newsletter.test>\nTo: anna@${host}\nSubject: Noch ein Newsletter\nDate: ${new Date().toUTCString()}\nMessage-ID: <news-3@fake.test>\n\nMehr Tipps.\n`);
+    await expect.poll(() => archived().length, { timeout: 60_000 }).toBe(3);
+
+    // Search in all folders finds the archived newsletter from the inbox.
+    await page.getByLabel("In allen Ordnern suchen").check();
+    await page.getByRole("searchbox", { name: /suchen/ }).fill("Jahreswechsel");
+    await page.getByRole("searchbox", { name: /suchen/ }).press("Enter");
+    await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 30_000 });
+    await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toBeVisible();
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

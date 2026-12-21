@@ -6827,6 +6827,106 @@ const mailScenes: Scene[] = [
       await waitDialog(page, "Mail settings");
     },
   },
+  // Organising (docs/specs/mail.md "Organising"): a filter rule being
+  // written, "Scheduled" (empty: nothing is stored by the scene), choosing
+  // a time to send later and to snooze, "Unsubscribe" of the newsletter and
+  // the invitation's card with "Add to calendar".
+  {
+    id: "mail-rules",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: a filter rule",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/organise-ui.tsx", "components/mail/organise.ts", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await page.getByRole("button", { name: "Filter rules …" }).click();
+      await dialog(page, "Filter rules").getByRole("button", { name: "New rule" }).click();
+      const editor = dialog(page, "New rule");
+      await editor.getByLabel("Text of condition 1").fill("newsletter.test");
+      await editor.getByLabel("Mark as read").check();
+      await editor.getByLabel("Label (optional)").fill("Newsletter");
+      await editor.getByLabel("Move to").selectOption({ label: "Archive" });
+    },
+  },
+  {
+    id: "mail-scheduled",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: scheduled, snoozed and reminders",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/organise-ui.tsx", "components/mail/organise.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: /^Scheduled/ }).first().click();
+      await waitDialog(page, "Scheduled");
+    },
+  },
+  {
+    id: "mail-send-later",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: send later",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-compose.tsx", "components/mail/organise-ui.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      await page.getByTestId("mail-compose").getByRole("button", { name: "More send options" }).click();
+      await page.getByRole("menuitem", { name: "Send later …" }).click();
+      await waitDialog(page, "Send later");
+    },
+  },
+  {
+    id: "mail-snooze",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: snooze a mail",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-reader.tsx", "components/mail/organise-ui.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Snooze …" }).click();
+      await waitDialog(page, "Snooze until …");
+    },
+  },
+  {
+    id: "mail-unsubscribe",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: unsubscribe from a newsletter",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-extras.tsx", "components/mail/mail-reader.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "New in December" }).locator("a").click();
+      await page.getByRole("button", { name: "Unsubscribe" }).click();
+      await waitDialog(page, "Unsubscribe");
+    },
+  },
+  {
+    id: "mail-invite",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: an invitation as a card",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-extras.tsx", "components/mail/mail-reader.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).waitFor();
+    },
+  },
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
   // dialog with people and a workspace to choose, and a mailbox shared
   // with the gallery account under its own heading in the Mail tab.

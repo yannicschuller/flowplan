@@ -9,8 +9,12 @@
 // attachments (picker or drop, size checked), drafts saved to the account's
 // Drafts folder while writing, "Mit KI schreiben/verbessern" where the
 // administrators allow it. Sending waits the undo time (lib/mail-app/send-queue.ts).
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Paperclip, PaperPlaneTilt, Sparkle, Trash, X, CaretDown, Notepad } from "@phosphor-icons/react";
+import { Paperclip, PaperPlaneTilt, Sparkle, Trash, X, CaretDown, Notepad, ClockCountdown, BellSimpleZ } from "@phosphor-icons/react";
+import { REMIND_CHOICES } from "@/lib/mail-app/organise";
+import { MenuContent } from "../menu-sheet";
+import { safeCollisionPadding } from "../safe-area";
 import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount, type MailSnippet } from "@/lib/mail-app/accounts";
@@ -49,6 +53,8 @@ export type ComposeDraft = {
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
   showCc: boolean;
+  // "Erinnern, wenn keine Antwort" after this many days (0: no).
+  remindDays?: number;
 };
 
 let serial = 0;
@@ -200,8 +206,11 @@ export function MailCompose({
   initial,
   onClose,
   onSend,
+  onSchedule,
 }: {
   initial: ComposeDraft;
+  // "Später senden …": the time is chosen by the caller (components/mail/organise-ui.tsx).
+  onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => void;
   // Closed: sent, discarded or kept as a draft.
   onClose: () => void;
   // Queued for sending (the undo toast is the caller's).
@@ -336,17 +345,21 @@ export function MailCompose({
     if (added.length) update({ attachments: [...draftRef.current.attachments, ...added] });
   };
 
-  const send = () => {
+  const send = (later = false) => {
     if (!account) return setError(t("Bitte zuerst ein Konto hinzufügen.", "Please add an account first."));
     const built = draftMessage(draft, account);
     if (built.invalid.length) return setError(t(`Diese Adressen stimmen nicht: ${built.invalid.join(", ")}`, `These addresses are not valid: ${built.invalid.join(", ")}`));
     if (!built.recipients) return setError(t("Bitte mindestens einen Empfänger angeben.", "Please add at least one recipient."));
+    setError("");
     // An HTML signature: an HTML part with it in place of its text.
     if (account.signatureHtml.trim()) {
       const html = htmlWithSignature(draft.body, account, sanitizeMailHtml(account.signatureHtml, { allowRemote: true }).html);
       if (html) built.message.html = html;
     }
-    onSend(draft, built.message, account);
+    // Later: what is written goes into Drafts first (no autosave runs
+    // after it), the copy that waits there replaces it.
+    if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account));
+    else onSend(draft, built.message, account);
   };
 
   const discard = async () => {
@@ -524,9 +537,37 @@ export function MailCompose({
         </p>
       )}
       <footer className="mail-compose-foot">
-        <Button variant="primary" icon={<PaperPlaneTilt size={16} />} shortcut={formatCombo("Mod+Enter", appleOS(currentOS()))} onClick={send}>
+        <Button variant="primary" icon={<PaperPlaneTilt size={16} />} shortcut={formatCombo("Mod+Enter", appleOS(currentOS()))} onClick={() => send()}>
           {t("Senden", "Send")}
         </Button>
+        {onSchedule && (
+          <Dropdown.Root>
+            <Dropdown.Trigger asChild>
+              <IconButton label={t("Weitere Sendeoptionen", "More send options")} icon={<CaretDown size={16} />} pressed={!!draft.remindDays} />
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown mail-menu" align="start" side="top" sideOffset={4}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => send(true)}>
+                  <ClockCountdown />
+                  {t("Später senden …", "Send later …")}
+                </Dropdown.Item>
+                <Dropdown.Separator className="dropdown-separator" />
+                <Dropdown.Label className="dropdown-label">{t("Erinnern, wenn keine Antwort", "Remind if no answer")}</Dropdown.Label>
+                <Dropdown.RadioGroup value={String(draft.remindDays ?? 0)} onValueChange={(value) => update({ remindDays: Number(value) })}>
+                  {REMIND_CHOICES.map((days) => (
+                    <Dropdown.RadioItem key={days} value={String(days)} className="dropdown-item">
+                      <BellSimpleZ weight={(draft.remindDays ?? 0) === days ? "fill" : "regular"} />
+                      {days === 0 ? t("Nicht erinnern", "Don't remind") : days === 1 ? t("Nach 1 Tag", "After 1 day") : t(`Nach ${days} Tagen`, `After ${days} days`)}
+                    </Dropdown.RadioItem>
+                  ))}
+                </Dropdown.RadioGroup>
+              </MenuContent>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+        )}
+        {!!draft.remindDays && (
+          <span className="muted mail-compose-remind">{draft.remindDays === 1 ? t("Erinnerung nach 1 Tag", "Reminder after 1 day") : t(`Erinnerung nach ${draft.remindDays} Tagen`, `Reminder after ${draft.remindDays} days`)}</span>
+        )}
         <IconButton label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
         <IconButton
           label={t("Textbaustein einfügen", "Insert a text snippet")}

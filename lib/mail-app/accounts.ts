@@ -6,6 +6,7 @@
 // the vault is locked (auto-lock) live in lib/mail-app/prefs.ts. Pure, for
 // tests/mail-app.test.ts.
 import { UNIFIED } from "./route";
+import { emptyOrganise, normalizeOrganise, type OrganiseState } from "./organise";
 
 export type MailAuth =
   | { kind: "password"; password: string }
@@ -70,6 +71,9 @@ export type MailVaultContents = {
   settings: MailSettings;
   recents: RecentAddress[];
   snippets: MailSnippet[];
+  // Filter rules, mails to send later, snoozed mails and follow-up
+  // reminders (lib/mail-app/organise.ts).
+  organise: OrganiseState;
 };
 
 export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
@@ -83,7 +87,7 @@ export const MAX_SNIPPETS = 200;
 export const SNIPPET_NAME_MAX = 80;
 export const SNIPPET_TEXT_MAX = 5000;
 
-export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], snippets: [] });
+export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], snippets: [], organise: emptyOrganise() });
 
 // A new account's id: 12 random letters and digits (never "all", the
 // unified inbox's address).
@@ -177,6 +181,7 @@ export function normalizeContents(raw: unknown): MailVaultContents {
       out.snippets.push({ id, name, text: text(x.text, SNIPPET_TEXT_MAX) });
     }
   }
+  out.organise = normalizeOrganise(r.organise);
   return out;
 }
 

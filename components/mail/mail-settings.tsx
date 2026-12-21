@@ -6,7 +6,7 @@
 // long, passkeys), the passphrase and recovery key, images allowed per
 // sender, and deleting the vault.
 import { lazy, Suspense, useState } from "react";
-import { Fingerprint, Key, LockSimple, Trash } from "@phosphor-icons/react";
+import { Fingerprint, Funnel, Key, LockSimple, Trash } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
 import { UNDO_CHOICES } from "@/lib/mail-app/accounts";
 import { AUTO_LOCK_CHOICES, saveDevicePrefs, type DevicePrefs } from "@/lib/mail-app/prefs";
@@ -27,7 +27,7 @@ const ContactsSetting = lazy(() => import("./compose-helpers").then((m) => ({ de
 
 // `focus: "passkey"`: opened from the lock screen's hint, at the passkey
 // button (components/mail/passkey-offer.tsx).
-export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void; focus?: "passkey" }) {
+export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void; focus?: "passkey"; onRules?: () => void }) {
   const t = useT();
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
@@ -138,6 +138,21 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
           <SnippetsEditor />
           <ContactsSetting />
         </Suspense>
+        {onRules && (
+          <>
+            <h3>{t("Ordnen", "Organising")}</h3>
+            <p className="muted">
+              {snapshot.organise.rules.length === 1
+                ? t("1 Filterregel für neue Mails im Posteingang.", "1 filter rule for new mail in the inbox.")
+                : t(`${snapshot.organise.rules.length} Filterregeln für neue Mails im Posteingang.`, `${snapshot.organise.rules.length} filter rules for new mail in the inbox.`)}
+            </p>
+            <div className="mail-actions-row">
+              <Button icon={<Funnel size={16} />} onClick={onRules}>
+                {t("Filterregeln …", "Filter rules …")}
+              </Button>
+            </div>
+          </>
+        )}
 
         <h3>{t("Sperre und Schlüssel", "Lock and keys")}</h3>
         <label>
