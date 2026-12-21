@@ -93,6 +93,29 @@ test("the stored text shows while the editor loads, and stays in place when it a
   }
 });
 
+test("the first document on a device: the text starts where the editor's will (no measurement yet)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The default is for wide windows while editing.");
+  const html = "<h2>Erstes Mal</h2>" + Array.from({ length: 8 }, (_, i) => `<p>Zeile ${i + 1}</p>`).join("");
+  const doc = await setup(page, html, "Erstes Mal");
+  await startPage(page);
+  const held: Route[] = [];
+  let open = false;
+  await page.route("**/_next/static/chunks/**", (route) => (open ? route.continue() : void held.push(route)));
+  await page.evaluate((id) => (location.hash = `#page=${id}`), doc.id);
+  const preview = page.locator("[data-document-preview]");
+  await expect(preview).toContainText("Zeile 3");
+  const before = await preview.getByText("Zeile 3", { exact: true }).boundingBox();
+  const placesBefore = await places(page);
+  open = true;
+  for (const route of held.splice(0)) await route.continue();
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor).toContainText("Zeile 3");
+  await page.waitForTimeout(500);
+  const after = await editor.getByText("Zeile 3", { exact: true }).boundingBox();
+  const moved = `before ${JSON.stringify(placesBefore)}, after ${JSON.stringify(await places(page))}`;
+  expect(Math.abs(after!.y - before!.y), moved).toBeLessThanOrEqual(6);
+});
+
 test("a new, empty document keeps the editor's shape while it loads", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
   const doc = await setup(page, "<p></p>", "Leer");

@@ -32,8 +32,14 @@ function readOffsets(): Record<string, number> {
     return {};
   }
 }
+// Before the editor measured on this device: where its text starts in a
+// wide window while editing (the formatting toolbar, its margin and what
+// sits above the text; measured in the browser spec at 1280 px). Elsewhere
+// (phones, reading) the placeholder toolbar's room is used.
+const DEFAULT_OFFSETS: Record<string, number> = { "edit:wide": 90 };
 export function textOffset(editable: boolean): number | null {
-  const value = readOffsets()[offsetSlot(editable)];
+  const slot = offsetSlot(editable);
+  const value = readOffsets()[slot] ?? DEFAULT_OFFSETS[slot];
   return typeof value === "number" && value >= 0 && value < 400 ? value : null;
 }
 export function rememberTextOffset(editable: boolean, offset: number) {
