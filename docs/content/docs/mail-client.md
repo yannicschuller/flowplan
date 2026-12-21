@@ -119,6 +119,8 @@ Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt 
 
 **Freigabe verwalten …** entfernt Personen. Das Postfach bekommt dann sofort einen neuen Schlüssel. Wer es hatte, kann das Passwort aber schon kennen: Ändere es beim Anbieter und trage es unter **Konto bearbeiten** neu ein (bei **Mit Microsoft anmelden**: neu anmelden und alte Sitzungen beenden). **Teilen beenden** legt das Konto zurück in deinen Tresor; Mitglieder können ein Postfach **verlassen**.
 
+Zuweisen, Status und interne Notizen: [Team-Postfach](/crm#team-postfach).
+
 Admins schalten das Teilen unter **Mail** mit **Postfächer teilen erlauben** ab (Standard: an). Dann wird nichts Neues geteilt; bestehende geteilte Postfächer bleiben, bis ihre Eigentümer das Teilen beenden.
 
 ## Benachrichtigungen {since=0.16.0}

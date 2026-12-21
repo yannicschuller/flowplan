@@ -19,9 +19,11 @@ import {
   changePassphrase,
   createVault,
   decryptShare,
+  decryptShareInbox,
   decryptVault,
   DecryptError,
   encryptShare,
+  encryptShareInbox,
   ensureIdentity,
   newMailboxKey,
   openMailboxKey,
@@ -82,6 +84,8 @@ import { mailCardHash } from "@/lib/mail-card";
 import { emptyOrganise, type OrganiseState } from "@/lib/mail-app/organise";
 import { setMailKnown, type MailCardOpen } from "@/lib/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/lib/mail-shares";
+import type { ShareInbox } from "@/lib/mail-share-inbox";
+import { applyTeamOp, emptyTeamInbox, normalizeTeamInbox, pruneTeamInbox, type TeamInbox, type TeamOp, type TeamView } from "@/lib/mail-app/team-inbox";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
 export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
@@ -139,7 +143,12 @@ export type MailSnapshot = {
   // Shared with me but not sealed for my vault yet (someone who has it
   // seals it when they open mail).
   sharesWaiting: { shareId: string; owner: string }[];
+  // The team inbox of each shared mailbox (lib/mail-app/team-inbox.ts) by
+  // account id, and the view its list shows (this device, until locked).
+  teams: Record<string, TeamState>;
+  teamViews: Record<string, TeamView>;
 };
+export type TeamState = { inbox: TeamInbox; version: number; error: unknown };
 
 export type ShareMeta = {
   shareId: string;
@@ -149,6 +158,8 @@ export type ShareMeta = {
   people: MailSharePerson[];
   // People with access who have no mail vault yet.
   waiting: MailSharePerson[];
+  // Everyone with access (the team inbox assigns to them), by name.
+  members: MailSharePerson[];
 };
 type SharedEntry = { info: SharedMailboxInfo; key: MailboxKey; account: MailAccount };
 
@@ -278,6 +289,8 @@ export class MailRuntime {
       passkeyOffer: false,
       shares: {},
       sharesWaiting: [],
+      teams: {},
+      teamViews: {},
     };
     this.sendQueue = new UndoSendQueue<SendJob>((job) => this.sendNow(job), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
     this.sendQueue.subscribe(() => this.set({ sending: this.sendQueue.pending() }));
@@ -589,7 +602,7 @@ export class MailRuntime {
   private publishShares(waiting: { shareId: string; owner: string }[] = this.snapshot.sharesWaiting) {
     const shares: Record<string, ShareMeta> = {};
     for (const [id, e] of this.shared)
-      shares[id] = { shareId: e.info.id, role: e.info.role, owner: e.info.owner, workspace: e.info.workspace, people: e.info.people, waiting: e.info.waiting };
+      shares[id] = { shareId: e.info.id, role: e.info.role, owner: e.info.owner, workspace: e.info.workspace, people: e.info.people, waiting: e.info.waiting, members: membersOf(e.info) };
     this.set({ accounts: this.withShared(this.contents.accounts), shares, sharesWaiting: waiting });
   }
   shareOf(accountId: string): ShareMeta | null {
@@ -640,6 +653,10 @@ export class MailRuntime {
     // Watching anew only when the set of mailboxes changed.
     const sameSet = before.size === next.size && [...next.keys()].every((id) => before.has(id));
     if (!sameSet) this.restartWatching();
+    // The team inboxes: "dir zugewiesen" as soon as mail is unlocked.
+    for (const id of next.keys()) void this.loadTeam(id).catch(() => undefined);
+    const teams = Object.fromEntries(Object.entries(this.snapshot.teams).filter(([id]) => next.has(id)));
+    if (Object.keys(teams).length !== Object.keys(this.snapshot.teams).length) this.set({ teams });
     if (!housekeeping) return;
     let changed = false;
     for (const entry of next.values()) {
@@ -672,8 +689,74 @@ export class MailRuntime {
     const fresh = await newMailboxKey(entry.key.version + 1);
     const data = await encryptShare(fresh, entry.info.id, entry.account);
     const keys = await Promise.all(entry.info.holders.map(async (h) => ({ userId: h.userId, sealed: await sealMailboxKey(fresh, h.publicKey, entry.info.id) })));
-    await sharesPost({ action: "rotate", shareId: entry.info.id, keyVersion: fresh.version, baseVersion: entry.info.version, data, keys });
+    // The team inbox goes along, encrypted again with the new key.
+    const stored = await this.fetchTeam(entry);
+    const inbox = stored ? { baseVersion: stored.version, data: await encryptShareInbox(fresh, entry.info.id, stored.inbox) } : undefined;
+    await sharesPost({ action: "rotate", shareId: entry.info.id, keyVersion: fresh.version, baseVersion: entry.info.version, data, keys, inbox });
     return true;
+  }
+
+  // ---- The team inbox of shared mailboxes (#1442) ----
+
+  // The stored document, opened with the mailbox key (null: none yet).
+  private async fetchTeam(entry: SharedEntry): Promise<{ inbox: TeamInbox; version: number } | null> {
+    const response = await sharesRequest(undefined, `?inbox=${encodeURIComponent(entry.info.id)}`);
+    if (!response.ok) throw await vaultError(response);
+    const { inbox } = (await response.json()) as { inbox: ShareInbox | null };
+    if (!inbox) return null;
+    if (inbox.keyVersion !== entry.key.version) throw new DecryptError();
+    return { inbox: normalizeTeamInbox(await decryptShareInbox(entry.key, entry.info.id, inbox.data)), version: inbox.version };
+  }
+  // Read again: when mail is unlocked, a shared mailbox's list is opened or
+  // refreshed (no push from the server, by design).
+  async loadTeam(accountId: string): Promise<void> {
+    const entry = this.shared.get(accountId);
+    if (!entry) return;
+    const generation = this.generation;
+    try {
+      const stored = await this.fetchTeam(entry);
+      if (generation !== this.generation || !this.shared.has(accountId)) return;
+      this.setTeam(accountId, { inbox: stored?.inbox ?? emptyTeamInbox(), version: stored?.version ?? 0, error: null });
+    } catch (error) {
+      if (generation !== this.generation) return;
+      const before = this.snapshot.teams[accountId];
+      this.setTeam(accountId, { inbox: before?.inbox ?? emptyTeamInbox(), version: before?.version ?? 0, error });
+      throw error;
+    }
+  }
+  private setTeam(accountId: string, state: TeamState) {
+    this.set({ teams: { ...this.snapshot.teams, [accountId]: state } });
+  }
+  // A change (assign, status, note): applied to the newest document,
+  // encrypted with the mailbox key and saved with the version read; on a
+  // conflict (someone else saved meanwhile) read again and applied anew.
+  async changeTeam(accountId: string, op: TeamOp): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      const entry = this.shared.get(accountId);
+      if (!entry) throw new Error("no-share");
+      const state = this.snapshot.teams[accountId];
+      if (!state) {
+        if (attempt >= 2) throw new Error("no-team");
+        await this.loadTeam(accountId);
+        continue;
+      }
+      const next = pruneTeamInbox(applyTeamOp(state.inbox, op));
+      if (!next) throw Object.assign(new Error("team-full"), { status: 413 });
+      try {
+        const data = await encryptShareInbox(entry.key, entry.info.id, next);
+        const saved = await sharesPost<{ version: number }>({ action: "inbox.save", shareId: entry.info.id, keyVersion: entry.key.version, baseVersion: state.version, data });
+        this.setTeam(accountId, { inbox: next, version: saved.version, error: null });
+        return;
+      } catch (error) {
+        if ((error as { status?: number }).status !== 409 || attempt >= 2) throw error;
+        // A new mailbox key meanwhile: the shares first, then the document.
+        if (attempt === 1) await this.loadShares(false);
+        await this.loadTeam(accountId);
+      }
+    }
+  }
+  setTeamView(accountId: string, view: TeamView) {
+    this.set({ teamViews: { ...this.snapshot.teamViews, [accountId]: view } });
   }
 
   // Shares one of my own accounts: the account moves out of my vault into
@@ -811,7 +894,7 @@ export class MailRuntime {
     this.contents = emptyContents();
     this.flagEdits.clear();
     if (this.snapshot.phase === "unlocked")
-      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], snippets: [], organise: emptyOrganise(), folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
+      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], snippets: [], organise: emptyOrganise(), folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [], teams: {}, teamViews: {} });
   }
 
   private async storeBody(body: VaultBody) {
@@ -1106,6 +1189,7 @@ export class MailRuntime {
   async openList(account: string, folder: string) {
     if (account === UNIFIED) return this.openUnified();
     this.viewing.set(account, folder);
+    if (this.shared.has(account)) void this.loadTeam(account).catch(() => undefined);
     const key = listKey(account, folder);
     const current = this.snapshot.lists[key];
     if (!current) {
@@ -1684,6 +1768,13 @@ export class MailRuntime {
 }
 
 // ---- Helpers ----
+
+// Everyone with access to a shared mailbox, by name, without repeats.
+function membersOf(info: SharedMailboxInfo): MailSharePerson[] {
+  const out = new Map<string, MailSharePerson>([[info.owner.userId, info.owner]]);
+  for (const p of [...info.holders, ...info.pending, ...info.waiting, ...info.people]) if (!out.has(p.userId)) out.set(p.userId, { userId: p.userId, name: p.name });
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {

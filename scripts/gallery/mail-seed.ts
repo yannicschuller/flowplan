@@ -90,15 +90,40 @@ export async function openGalleryMail(page: Page, ctx: SceneContext, hash = "#ma
 // key pair (stored by the browser at unlock), the fake account is encrypted
 // with a mailbox key sealed for it, as the owner's browser would, and
 // GET /api/mail/shares returns it. Nothing of it is stored on the server.
-export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
-  const { encryptShare, newMailboxKey, sealMailboxKey } = await import("../../lib/mail-vault");
+//
+// `team`: its team inbox (#1442, lib/mail-app/team-inbox.ts), made for the
+// gallery account's user id and encrypted with the same mailbox key; GET
+// /api/mail/shares?inbox= returns it, saving is answered as if stored.
+export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext, options: { team?: (me: string, grace: string) => Promise<unknown> } = {}) {
+  const { encryptShare, encryptShareInbox, newMailboxKey, sealMailboxKey } = await import("../../lib/mail-vault");
   const shareId = "6a1f2c3d-4b5e-4f60-8a7b-9c0d1e2f3a4b";
+  const mailboxKey = newMailboxKey(1);
+  const graceId = "00000000-0000-4000-8000-00000000a001";
+  if (options.team) {
+    const team = options.team;
+    let version = 1;
+    await page.route(
+      (url) => url.pathname.endsWith("/api/mail/shares") && url.searchParams.has("inbox"),
+      async (route) => {
+        const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
+        await route.fulfill({ json: { inbox: { keyVersion: 1, version, data: await encryptShareInbox(await mailboxKey, shareId, await team(me, graceId)) } } });
+      },
+    );
+    await page.route(
+      (url) => url.pathname.endsWith("/api/mail/shares"),
+      async (route) => {
+        const body = route.request().method() === "POST" ? (route.request().postDataJSON() as { action?: string } | null) : null;
+        if (body?.action !== "inbox.save") return route.fallback();
+        await route.fulfill({ json: { version: ++version } });
+      },
+    );
+  }
   await page.route("**/api/mail/shares", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
+    if (route.request().method() !== "GET" || new URL(route.request().url()).search) return route.fallback();
     const stored = (await (await ctx.api.get("/api/mail/vault")).json()) as { vault: { identity?: { publicKey: string } } | null };
     const publicKey = stored.vault?.identity?.publicKey;
     if (!publicKey) return route.fulfill({ json: { shares: [] } });
-    const key = await newMailboxKey(1);
+    const key = await mailboxKey;
     const account = {
       id: "gallery2",
       email: GALLERY_MAIL.user,
@@ -112,7 +137,7 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
       signaturePlacement: "above",
       sentSavedByServer: false,
     };
-    const grace = { userId: "00000000-0000-4000-8000-00000000a001", name: "Grace Hopper" };
+    const grace = { userId: graceId, name: "Grace Hopper" };
     await route.fulfill({
       json: {
         shares: [
@@ -127,7 +152,7 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
             updatedAt: Date.now(),
             data: await encryptShare(key, shareId, account),
             myKey: await sealMailboxKey(key, publicKey, shareId),
-            people: [{ userId: "00000000-0000-4000-8000-00000000a002", name: "Ada Lovelace" }],
+            people: [{ userId: ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id as string) || "00000000-0000-4000-8000-00000000a002", name: "Ada Lovelace" }, { userId: "00000000-0000-4000-8000-00000000a003", name: "Alan Turing" }],
             holders: [],
             pending: [],
             waiting: [],
@@ -136,6 +161,23 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
       },
     });
   });
+}
+
+// The shared mailbox's team inbox for the scenes: the offer assigned to me
+// with a note of Grace's, the retro waiting on Grace, the newsletter done.
+export async function galleryTeamInbox(me: string, grace: string) {
+  const { applyTeamOp, conversationKey, emptyTeamInbox } = await import("../../lib/mail-app/team-inbox");
+  const at = Date.now();
+  const offer = await conversationKey("<offer-1@fake.test>");
+  const retro = await conversationKey("<retro-1@fake.test>");
+  const news = await conversationKey("<news-1@fake.test>");
+  let inbox = emptyTeamInbox();
+  inbox = applyTeamOp(inbox, { kind: "assign", key: offer, userId: me, at });
+  inbox = applyTeamOp(inbox, { kind: "note", key: offer, note: { id: "gallery-note-1", author: grace, text: "They asked for a discount last year – 5 % is fine, more only after a call.", at: at - 3_600_000 } });
+  inbox = applyTeamOp(inbox, { kind: "assign", key: retro, userId: grace, at });
+  inbox = applyTeamOp(inbox, { kind: "status", key: retro, status: "waiting", at });
+  inbox = applyTeamOp(inbox, { kind: "status", key: news, status: "done", at });
+  return inbox;
 }
 
 // A device with Touch ID / Windows Hello as far as the page can tell

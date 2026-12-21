@@ -540,6 +540,54 @@ mail). Relay limits count per person, as before.
 | The server operator | that a mailbox is shared, by whom, with whom and when it changed, sizes; never credentials, addresses or mail |
 | A malicious server | can hand out a wrong public key or modified JavaScript (as with encrypted spaces: not protected against) |
 
+## Team inbox
+
+Code: `lib/mail-app/team-inbox.ts` (the document, conversation keys, views),
+`lib/mail-share-inbox.ts` (storage, through `app/api/mail/shares/handler.ts`),
+`lib/mail-vault.ts` (`encryptShareInbox`), `components/mail/runtime.ts`
+(`loadTeam`, `changeTeam`, the `inbox` of `rotate`), `components/mail/team-views.tsx`
+(views, row badge), `components/mail/team-inbox.tsx` (the conversation's panel).
+Tests: `tests/mail-team-inbox.test.ts`, `tests/browser/mail-team.spec.ts`. Issue
+#1442; maintainer's decision: stored encrypted with the mailbox key.
+
+**Document.** One per shared mailbox: `{ v: 1, items: { <key>: { assignee,
+status, notes: [{ id, author, text, at }], at } } }` – `assignee` and `author`
+are user ids, `status` `open` | `waiting` | `done`, `at` the last change of
+assignee or status. `<key>`: 32 hex digits of SHA-256 over
+`flowplan:mail:team:v1:<root Message-ID>`; the root is the first References
+entry of any mail of the conversation, else what the oldest answers, else the
+oldest's own Message-ID – the same in every member's browser and folder. A
+mail newer than `at` shows a waiting or done conversation as open ("Neue
+Antwort"). Notes at most 2,000 characters, 50 per conversation; over about
+360,000 characters the conversations done longest ago go first. Encrypted as
+AES-256-GCM with the mailbox key, associated data
+`flowplan:mail:share-inbox:v1:<share>:<key version>`.
+
+**Table** (no new schema number): `mail_share_inbox(share_id, key_version,
+version, ciphertext, size, updated_at)`; deleted with the shared mailbox. Who
+wrote is not stored.
+
+**API.** `GET /api/mail/shares?inbox=<share>[&since=<version>]` → `{ inbox: {
+keyVersion, version, data } | null }` or `{ unchanged: true }` (everyone with
+access); `POST { action: "inbox.save", shareId, keyVersion, baseVersion, data }`
+→ `{ version }` (holders of the current key; `baseVersion` 0 creates; 512 KB;
+409 when stale – the browser reads again and applies its change anew).
+`rotate` must carry `inbox: { baseVersion, data }`, the document encrypted
+with the new key, when there is one (409 otherwise).
+
+**Interface.** In a shared mailbox the list has the views Alle, Meine, Nicht
+zugewiesen, Offen, Wartet, Erledigt (over the loaded mail); rows show
+assignee and status (also in "Alle Posteingänge"). Above the open
+conversation (on phones below) "Zugewiesen an", the status and "Interne
+Notiz". No push: the document is read when mail is unlocked and when a
+shared mailbox's list is opened or refreshed; then a notice and the Mail
+tab say how many conversations are assigned to me.
+
+**Threat model.** The server operator sees that a mailbox's team document
+changed, when and its size – not who changed it (beyond the request's
+session), whom it assigns, statuses, notes or which mail. Members see all of
+it; a removed member nothing after the next key.
+
 ## Mail cards
 
 Code: `lib/mail-card.ts` (attributes, HTML, Markdown, hashes),

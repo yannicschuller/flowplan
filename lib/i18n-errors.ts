@@ -38,6 +38,9 @@ const exact: Record<string, string> = {
   "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.": "Sharing mailboxes is switched off on this instance.",
   "Entsperre zuerst deinen Mail-Tresor.": "Unlock your mail vault first.",
   "Das Postfach ist zu groß.": "The mailbox is too large.",
+  // The team inbox of shared mailboxes (lib/mail-share-inbox.ts).
+  "Die Zuweisungen und Notizen dieses Postfachs sind zu groß.": "The assignments and notes of this mailbox are too large.",
+  "Die Zuweisungen und Notizen wurden inzwischen geändert.": "The assignments and notes were changed in the meantime.",
   "Höchstens 20 geteilte Postfächer je Person.": "At most 20 shared mailboxes per person.",
   "Höchstens 500 Personen je Postfach.": "At most 500 people per mailbox.",
   "Diese Person hat noch keinen Mail-Tresor.": "This person has no mail vault yet.",
