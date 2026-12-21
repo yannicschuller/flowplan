@@ -20,7 +20,9 @@ test("the stored text shows, inert, where the editor will draw it", () => {
   // The toolbar's room and the gutter of an editable editor.
   assert.match(shown, /class="sk-toolbar"/);
   assert.match(shown, /class="block-editor-surface with-block-handles"/);
-  assert.match(shown, /class="tiptap ProseMirror document-editor document-preview-text"/);
+  assert.match(shown, /class="tiptap document-editor document-preview-text"/);
+  // Not a ".ProseMirror": what looks for the editor's view never finds the copy.
+  assert.doesNotMatch(shown, /ProseMirror/);
   assert.ok(shown.includes(html), "the text as stored, task boxes included");
   // Read only: no toolbar, no gutter.
   const reading = render({ html, editable: false });
