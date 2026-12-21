@@ -5,7 +5,7 @@
 // already limited to what the person may see. The editing tools live in
 // components/home/home-editor.tsx and load only when needed.
 import { oneDayPerJournal } from "@/lib/journal-nav";
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { loadView } from "../view-fallback";
 import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
@@ -29,6 +29,8 @@ import {
   ClockCounterClockwise,
   MagnifyingGlass,
   X,
+  CaretLeft,
+  CaretRight,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
@@ -39,7 +41,7 @@ import { api, PageIcon } from "../ui";
 import { Sparkline } from "../sparkline";
 import { BarChart, ChartTable } from "../charts";
 import { formatNumber } from "@/lib/field-format";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { notificationLine } from "@/lib/notification-display";
 import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
@@ -50,12 +52,16 @@ import { useCaptureTargets } from "../capture-target";
 import { Select } from "../select";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
-import type { ActivityPeriod, HomeWidget, WidgetConfig } from "@/lib/home-layout-schema";
+import { RECENT_MAX, type ActivityPeriod, type HomeWidget, type WidgetConfig } from "@/lib/home-layout-schema";
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import type { TimeTarget } from "@/lib/time-targets";
 import { widgetIcon, widgetName } from "./meta";
-import { clockTime, dayHeading, greeting, longDate, relativeTime, trackedTime } from "./format";
+import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "./format";
+import { moveFocus } from "@/lib/date-grid";
+import { dayComplete, monthOfDay, shownDay, stepMonth } from "@/lib/home-month";
+import { monthGrid, weekdayOrder } from "@/lib/sidebar-month";
+import "@/app/home-month-row.css";
 
 // ---- What the widgets get from the start page ----
 
@@ -127,7 +133,7 @@ export function kindLabel(kind: string, t: (de: string, en: string) => string) {
 // Widgets drawn without a card: they open the page or are a row of cards.
 export function plainWidget(widget: HomeWidget) {
   if (widget.kind === "greeting" || widget.kind === "quick") return true;
-  if (widget.kind === "recent") return widget.config.style === "cards" || widget.size === "full";
+  if (widget.kind === "recent") return widget.config.style !== "list" || widget.size === "full";
   return widget.kind === "pages" && widget.size === "full";
 }
 // Shown only when there is something in it (outside the editor).
@@ -280,7 +286,7 @@ function ServerWidget({ widget }: { widget: HomeWidget }) {
     case "journal":
       return <JournalWidget widget={widget} config={widget.config} data={data} />;
     case "calendar":
-      return <CalendarWidget widget={widget} data={data} />;
+      return <CalendarWidget widget={widget} config={widget.config} data={data} />;
     case "database":
       return <DatabaseWidget widget={widget} config={widget.config} data={data} />;
     case "pinned":
@@ -335,7 +341,8 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       })
     : // One entry per journal (its latest day), not a run of days (#49).
       oneDayPerJournal([...env.pages].sort((a, b) => b.updated_at.localeCompare(a.updated_at))).map((page) => ({ page, at: page.updated_at }));
-  const shown = list.slice(0, config.max);
+  // Cards and the list show 12 at most, a row up to 24 (#1495).
+  const shown = list.slice(0, config.style === "row" ? config.max : Math.min(config.max, RECENT_MAX));
   const when = (at: string | number) =>
     typeof at === "number" ? relativeTime(new Date(at).toISOString(), env.clock, env.locale) : relativeTime(at, env.clock, env.locale);
   return (
@@ -355,34 +362,16 @@ function RecentWidget({ widget, config }: Props<"recent">) {
         )}
       </Heading>
       {!shown.length && <Empty>{viewed ? t("Noch nichts geöffnet.", "Nothing opened yet.") : t("Noch keine Seiten.", "No pages yet.")}</Empty>}
-      {config.style === "cards" ? (
+      {config.style === "row" ? (
+        <RecentRow label={widgetName(widget, t)} count={shown.length}>
+          {shown.map(({ page: p, at }, i) => (
+            <RecentCard key={p.id} page={p} index={i} note={`${viewed ? t("Angesehen", "Viewed") : t("Bearbeitet", "Edited")} ${when(at)}`} />
+          ))}
+        </RecentRow>
+      ) : config.style === "cards" ? (
         <div className="recent-grid">
           {shown.map(({ page: p, at }, i) => (
-            <button key={p.id} type="button" className="recent-card" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
-              <div className={`recent-illustration illustration-${i % 4}`}>
-                <PageIcon name={shownPageIcon(p.icon, p.kind)} size={38} />
-                {p.kind === "database" ? (
-                  <div className="mini-board" aria-hidden>
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                ) : (
-                  <div className="mini-document" aria-hidden>
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                )}
-              </div>
-              <div className="recent-card-title">
-                <PageIcon name={p.icon} />
-                <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
-              </div>
-              <small>
-                {viewed ? t("Angesehen", "Viewed") : t("Bearbeitet", "Edited")} {when(at)}
-              </small>
-            </button>
+            <RecentCard key={p.id} page={p} index={i} note={`${viewed ? t("Angesehen", "Viewed") : t("Bearbeitet", "Edited")} ${when(at)}`} />
           ))}
         </div>
       ) : (
@@ -397,6 +386,81 @@ function RecentWidget({ widget, config }: Props<"recent">) {
         </div>
       )}
     </>
+  );
+}
+
+// A page as a card with a picture of its kind (the cards and the row).
+function RecentCard({ page: p, index, note }: { page: Page; index: number; note: string }) {
+  const t = useT();
+  const env = useEnv();
+  return (
+    <button type="button" className="recent-card" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
+      <div className={`recent-illustration illustration-${index % 4}`}>
+        <PageIcon name={shownPageIcon(p.icon, p.kind)} size={38} />
+        {p.kind === "database" ? (
+          <div className="mini-board" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </div>
+        ) : (
+          <div className="mini-document" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
+      </div>
+      <div className="recent-card-title">
+        <PageIcon name={p.icon} />
+        <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
+      </div>
+      <small>{note}</small>
+    </button>
+  );
+}
+
+// "Zeile" (#1495): one line of cards that scrolls sideways – by touch,
+// trackpad or the two arrows at its edges, which show only while there is
+// more to see on their side. The cards snap into place.
+function RecentRow({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  const t = useT();
+  const track = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ start: false, end: false });
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => {
+      const next = { start: el.scrollLeft > 2, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 };
+      setMore((prior) => (prior.start === next.start && prior.end === next.end ? prior : next));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  }, [count]);
+  const page = (direction: -1 | 1) => {
+    const el = track.current;
+    if (!el) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: direction * Math.max(el.clientWidth * 0.8, 160), behavior: reduce ? "auto" : "smooth" });
+  };
+  return (
+    <div className={`recent-row${more.start ? " more-start" : ""}${more.end ? " more-end" : ""}`}>
+      <div ref={track} className="recent-row-track" role="group" aria-label={label}>
+        {children}
+      </div>
+      <button type="button" className="icon-button recent-row-arrow start" hidden={!more.start} aria-label={t("Nach links scrollen", "Scroll left")} title={t("Nach links scrollen", "Scroll left")} onClick={() => page(-1)}>
+        <CaretLeft size={16} aria-hidden />
+      </button>
+      <button type="button" className="icon-button recent-row-arrow end" hidden={!more.end} aria-label={t("Nach rechts scrollen", "Scroll right")} title={t("Nach rechts scrollen", "Scroll right")} onClick={() => page(1)}>
+        <CaretRight size={16} aria-hidden />
+      </button>
+    </div>
   );
 }
 
@@ -954,22 +1018,37 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
   );
 }
 
-function CalendarWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
+type AgendaItem = Record<string, any>;
+// One entry of the agenda, opened as the list opens it: its record, or the
+// task's page (and record).
+function AgendaEntry({ item: i }: { item: AgendaItem }) {
   const t = useT();
   const env = useEnv();
   const open = useOpen();
-  const items = (data.items || []) as Record<string, any>[];
+  return (
+    <li>
+      <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>
+        {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
+        <span>{i.title}</span>
+        <small>{i.calendar}</small>
+      </button>
+    </li>
+  );
+}
+function noCalendarHint(t: (de: string, en: string) => string) {
+  return t("Noch kein Kalender: eine Datenbank mit Kalenderansicht oder ein verbundener Kalender erscheint hier.", "No calendar yet: a database with a calendar view or a connected calendar shows up here.");
+}
+
+function CalendarWidget({ widget, config, data }: DataProps<"calendar">) {
+  const t = useT();
+  const env = useEnv();
+  if (config.display === "month") return <CalendarMonth widget={widget} config={config} data={data} />;
+  const items = (data.items || []) as AgendaItem[];
   const days = [...new Set(items.map((i) => String(i.day)))];
   return (
     <>
       <Heading widget={widget} />
-      {!items.length && (
-        <Empty>
-          {data.calendars
-            ? t("Keine Termine in diesem Zeitraum.", "No events in this period.")
-            : t("Noch kein Kalender: eine Datenbank mit Kalenderansicht oder ein verbundener Kalender erscheint hier.", "No calendar yet: a database with a calendar view or a connected calendar shows up here.")}
-        </Empty>
-      )}
+      {!items.length && <Empty>{data.calendars ? t("Keine Termine in diesem Zeitraum.", "No events in this period.") : noCalendarHint(t)}</Empty>}
       {days.map((day) => (
         <div key={day} className="home-agenda-day">
           <h3>{dayHeading(day, env.today, t)}</h3>
@@ -977,17 +1056,214 @@ function CalendarWidget({ widget, data }: { widget: HomeWidget; data: Record<str
             {items
               .filter((i) => i.day === day)
               .map((i, n) => (
-                <li key={`${i.title}:${n}`}>
-                  <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>
-                    {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
-                    <span>{i.title}</span>
-                    <small>{i.calendar}</small>
-                  </button>
-                </li>
+                <AgendaEntry key={`${i.title}:${n}`} item={i} />
               ))}
           </ul>
         </div>
       ))}
+    </>
+  );
+}
+
+// "Monat" (#1495): the month as a grid – the weeks start as the language's
+// calendars do (lib/i18n.ts weekStart), today stands out, a dot marks a day
+// with entries – paged by a month, and below it the entries of the day
+// picked (today at first). The grid is the sidebar calendar's
+// (lib/sidebar-month.ts), its keys those of the date pickers: the arrows
+// move by a day or a week (into the next month as well), Page Up/Down by a
+// month, Home/End to the week's ends, Enter picks. The start page's request
+// brings the month of today; another month, and a day whose entries did
+// not all fit in the answer (lib/home-month.ts), the widget asks for
+// itself – the same request, the same sources and permissions.
+type MonthAnswer = { month?: string; calendars?: number; total?: number; items?: AgendaItem[]; counts?: Record<string, number> };
+function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
+  const t = useT();
+  const env = useEnv();
+  const home = monthOfDay(env.today);
+  const [month, setMonth] = useState(home);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [focusDay, setFocusDay] = useState<string | null>(null);
+  const focusAfter = useRef(false);
+  const grid = useRef<HTMLTableElement>(null);
+  // Months and days the widget asked for itself, for the start page's
+  // answer they came with: a new one (reloaded) asks again.
+  type Cache = { source: Record<string, any>; months: Record<string, MonthAnswer | "failed">; days: Record<string, AgendaItem[] | "failed"> };
+  const [cache, setCache] = useState<Cache>({ source: data, months: {}, days: {} });
+  const fresh: Cache = cache.source === data ? cache : { source: data, months: {}, days: {} };
+  const remember = (patch: (c: Cache) => Partial<Cache>) =>
+    setCache((c) => {
+      const base = c.source === data ? c : { source: data, months: {}, days: {} };
+      return { ...base, ...patch(base) };
+    });
+  const own = (configPatch: Record<string, unknown>, today: string) =>
+    api<{ widgets: WidgetResult[] }>("/api/home/data", {
+      workspaceId: env.boot.workspace.id,
+      today,
+      zone: localZone(),
+      widgets: [{ id: widget.id, kind: "calendar", config: { ...config, ...configPatch } }],
+    }).then((answer) => {
+      const result = answer.widgets[0];
+      if (!result?.ok) throw new Error("failed");
+      return result.data;
+    });
+  const first = (data.month as string | undefined) ?? home;
+  const answer: MonthAnswer | "failed" | undefined = month === first ? (data as MonthAnswer) : fresh.months[month];
+  const asked = month !== first && !!fresh.months[month];
+  useEffect(() => {
+    if (month === first || asked) return;
+    let current = true;
+    own({ month }, env.today).then(
+      (found) => current && remember((c) => ({ months: { ...c.months, [month]: found as MonthAnswer } })),
+      () => current && remember((c) => ({ months: { ...c.months, [month]: "failed" } })),
+    );
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month, first, asked, data]);
+  useEffect(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    grid.current?.querySelector<HTMLElement>(`[data-date="${focusDay}"]`)?.focus();
+  }, [month, focusDay]);
+
+  const loaded = answer && answer !== "failed" ? answer : null;
+  const counts = loaded?.counts ?? {};
+  const day = shownDay(month, picked, env.today);
+  const fetchDay = day && loaded && !dayComplete(day, loaded.items ?? [], counts) && !fresh.days[day] ? day : null;
+  useEffect(() => {
+    if (!fetchDay) return;
+    let current = true;
+    own({ display: "list", range: "today", max: 10, month: undefined }, fetchDay).then(
+      (found) => current && remember((c) => ({ days: { ...c.days, [fetchDay]: ((found.items ?? []) as AgendaItem[]).filter((i) => i.day === fetchDay) } })),
+      () => current && remember((c) => ({ days: { ...c.days, [fetchDay]: "failed" } })),
+    );
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchDay, data]);
+  const dayItems: AgendaItem[] | null = !day || !loaded
+    ? null
+    : dayComplete(day, loaded.items ?? [], counts)
+      ? (loaded.items ?? []).filter((i) => i.day === day)
+      : Array.isArray(fresh.days[day])
+        ? (fresh.days[day] as AgendaItem[])
+        : null;
+  const failed = answer === "failed" || (!!day && fresh.days[day] === "failed");
+
+  const weeks = monthGrid(Number(month.slice(0, 4)), Number(month.slice(5, 7)), WEEK_START).weeks;
+  const monthDaysShown = weeks.flat().filter((d): d is string => !!d);
+  const tabStop = focusDay && monthDaysShown.includes(focusDay) ? focusDay : (day ?? monthDaysShown[0]);
+  const go = (to: string) => {
+    setMonth(to);
+    setFocusDay(null);
+  };
+  const keyDay = (e: ReactKeyboardEvent<HTMLElement>) => {
+    const from = (e.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
+    if (!from || e.altKey || e.ctrlKey || e.metaKey) return;
+    const next = moveFocus(from, e.key, { weekStart: WEEK_START, shift: e.shiftKey });
+    if (!next) return;
+    e.preventDefault();
+    setFocusDay(next);
+    const same = e.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"]`);
+    if (same) same.focus();
+    else {
+      focusAfter.current = true;
+      setMonth(monthOfDay(next));
+    }
+  };
+  const monthName = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
+  const weekday = (n: number) => new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "narrow", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + n)));
+  const weekdayLong = (n: number) => new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + n)));
+  const dayLabel = (d: string) => new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  const entries = (n: number) => (n === 1 ? t(", 1 Termin", ", 1 event") : t(`, ${n} Termine`, `, ${n} events`));
+  const nothing = !!loaded && !loaded.calendars && !loaded.total;
+  const headId = `home-month-${widget.id}`;
+  return (
+    <>
+      <Heading widget={widget} />
+      <div className="home-month">
+        <div className="home-month-head">
+          <h3 id={headId} aria-live="polite">
+            {monthName}
+          </h3>
+          {month !== home && (
+            <button type="button" className="text-button home-month-today" onClick={() => {
+                go(home);
+                setPicked(null);
+              }}>
+              {t("Heute", "Today")}
+            </button>
+          )}
+          <button type="button" className="icon-button" aria-label={t("Vorheriger Monat", "Previous month")} title={t("Vorheriger Monat", "Previous month")} onClick={() => go(stepMonth(month, -1))}>
+            <CaretLeft size={14} aria-hidden />
+          </button>
+          <button type="button" className="icon-button" aria-label={t("Nächster Monat", "Next month")} title={t("Nächster Monat", "Next month")} onClick={() => go(stepMonth(month, 1))}>
+            <CaretRight size={14} aria-hidden />
+          </button>
+        </div>
+        <table ref={grid} className={`home-month-grid${loaded ? "" : " loading"}`} aria-labelledby={headId} onKeyDown={keyDay}>
+          <thead>
+            <tr>
+              {weekdayOrder(WEEK_START).map((n) => (
+                <th key={n} scope="col" abbr={weekdayLong(n)}>
+                  {weekday(n)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((row, w) => (
+              <tr key={w}>
+                {row.map((d, n) => {
+                  if (!d) return <td key={n} />;
+                  const count = counts[d] ?? 0;
+                  return (
+                    <td key={n} className={`${d === env.today ? "today" : ""}${count ? " marked" : ""}${d === day ? " picked" : ""}`}>
+                      <button
+                        type="button"
+                        className="home-month-day"
+                        data-date={d}
+                        tabIndex={d === tabStop ? 0 : -1}
+                        onFocus={() => setFocusDay(d)}
+                        aria-label={`${dayLabel(d)}${count ? entries(count) : ""}`}
+                        aria-current={d === env.today ? "date" : undefined}
+                        aria-pressed={d === day}
+                        onClick={() => setPicked(d)}
+                      >
+                        <span>{Number(d.slice(8))}</span>
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {nothing ? (
+        <Empty>{noCalendarHint(t)}</Empty>
+      ) : (
+        <div className="home-agenda-day home-month-list" aria-live="polite">
+          {day && <h3>{dayHeading(day, env.today, t)}</h3>}
+          {failed ? (
+            <Empty>{t("Der Kalender konnte nicht geladen werden.", "The calendar could not be loaded.")}</Empty>
+          ) : !day ? (
+            <Empty>{t("Wähle einen Tag, um seine Termine zu sehen.", "Pick a day to see its events.")}</Empty>
+          ) : !dayItems ? (
+            <Loading />
+          ) : !dayItems.length ? (
+            <Empty>{t("An diesem Tag keine Termine.", "No events on this day.")}</Empty>
+          ) : (
+            <ul className="home-list">
+              {dayItems.map((i, n) => (
+                <AgendaEntry key={`${i.title}:${n}`} item={i} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </>
   );
 }

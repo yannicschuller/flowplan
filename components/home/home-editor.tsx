@@ -42,6 +42,8 @@ import {
   makeWidget,
   MAX_HOME_WIDGETS,
   MAX_LINKS,
+  RECENT_MAX,
+  RECENT_ROW_MAX,
   widgetConfigs,
   widgetSizes,
   type HomeAppearance,
@@ -711,8 +713,14 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       fields = (
         <>
           <Choice legend={t("Welche Seiten", "Which pages")} value={c.mode} options={[["edited", t("Zuletzt bearbeitet", "Recently edited")], ["viewed", t("Zuletzt angesehen", "Recently viewed")]]} onChange={(v) => set({ mode: v })} />
-          <Choice legend={t("Darstellung", "Display")} value={c.style} options={[["cards", t("Karten", "Cards")], ["list", t("Liste", "List")]]} onChange={(v) => set({ style: v })} />
-          <Count label={t("Anzahl", "Number")} value={c.max} min={2} max={12} onChange={(v) => set({ max: v })} />
+          <Choice
+            legend={t("Darstellung", "Display")}
+            value={c.style}
+            options={[["cards", t("Karten", "Cards")], ["list", t("Liste", "List")], ["row", t("Zeile", "Row")]]}
+            // A row holds up to 24 (#1495): picked, it starts with more.
+            onChange={(v) => set({ style: v, max: v === "row" ? RECENT_ROW_MAX : Math.min(c.max, RECENT_MAX) })}
+          />
+          <Count label={t("Anzahl", "Number")} value={c.max} min={2} max={c.style === "row" ? RECENT_ROW_MAX : RECENT_MAX} onChange={(v) => set({ max: v })} />
         </>
       );
       break;
@@ -969,7 +977,10 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
   const has = (c: { pageId: string; viewId: string }) => chosen.some((s) => s.pageId === c.pageId && (s.viewId || "") === c.viewId);
   return (
     <>
-      <Choice legend={t("Zeitraum", "Period")} value={config.range} options={[["today", t("Heute", "Today")], ["3days", t("Nächste 3 Tage", "Next 3 days")], ["week", t("Nächste 7 Tage", "Next 7 days")]]} onChange={(v) => set({ range: v })} />
+      <Choice legend={t("Darstellung", "Display")} value={config.display} options={[["list", t("Liste", "List")], ["month", t("Monat", "Month")]]} onChange={(v) => set({ display: v })} />
+      {config.display !== "month" && (
+        <Choice legend={t("Zeitraum", "Period")} value={config.range} options={[["today", t("Heute", "Today")], ["3days", t("Nächste 3 Tage", "Next 3 days")], ["week", t("Nächste 7 Tage", "Next 7 days")]]} onChange={(v) => set({ range: v })} />
+      )}
       <fieldset className="home-choice">
         <legend>{t("Kalender", "Calendars")}</legend>
         {!value && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
@@ -989,7 +1000,7 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
         ))}
       </fieldset>
       <Toggle label={t("Fällige Aufgaben mit anzeigen", "Show due tasks too")} checked={!!config.tasks} onChange={(v) => set({ tasks: v })} />
-      <Count label={t("Anzahl", "Number")} value={config.max} min={1} max={10} onChange={(v) => set({ max: v })} />
+      {config.display !== "month" && <Count label={t("Anzahl", "Number")} value={config.max} min={1} max={10} onChange={(v) => set({ max: v })} />}
     </>
   );
 }

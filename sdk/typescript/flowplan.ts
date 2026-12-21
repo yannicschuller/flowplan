@@ -5669,7 +5669,7 @@ export type CommandHomeSave = {
       config: {
         title?: string;
         mode?: "edited" | "viewed";
-        style?: "cards" | "list";
+        style?: "cards" | "list" | "row";
         max?: number;
       };
     } | {
@@ -5745,6 +5745,8 @@ export type CommandHomeSave = {
         }[];
         tasks?: boolean;
         max?: number;
+        display?: "list" | "month";
+        month?: string;
       };
     } | {
       id: string;

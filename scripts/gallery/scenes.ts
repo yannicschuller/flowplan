@@ -922,6 +922,47 @@ async function routeSidebarAgenda(page: Page) {
   await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings } }));
 }
 
+// The Agenda widget's month (#1495): October 2026 with events on a few
+// days, answered for the widget "agenda-month" (the start page's request
+// and the widget's own when it pages). Other months come back empty.
+async function routeHomeMonth(page: Page) {
+  const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+    type: "event",
+    title,
+    day,
+    start: from ? `${day}T${from}:00Z` : day,
+    end: to ? `${day}T${to}:00Z` : day,
+    timed: !!from,
+    calendar,
+    url: "#home",
+  });
+  const items = [
+    event("Team breakfast", "2026-10-02", "07:00", "08:00", "Team calendar"),
+    event("Company holiday planning", "2026-10-15", null, null, "Team calendar"),
+    event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
+    event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
+    event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
+    { type: "task", title: "Send the release notes", day: "2026-10-16", start: "2026-10-16", end: "2026-10-16", timed: false, calendar: "Tasks", url: "#home" },
+    event("Customer workshop", "2026-10-19", "08:00", "11:00", "Team calendar"),
+    event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
+    event("Autumn break", "2026-10-26", null, null, "Private"),
+  ];
+  await page.route("**/api/home/data", async (route) => {
+    const body = route.request().postDataJSON() as { widgets?: { id: string; kind: string; config?: { month?: string; display?: string } }[] } | null;
+    const widget = body?.widgets?.find((w) => w.id === "agenda-month");
+    if (!widget) return route.continue();
+    const month = widget.config?.month ?? "2026-10";
+    const shown = widget.config?.display === "month" ? (month === "2026-10" ? items : []) : [];
+    const counts: Record<string, number> = {};
+    for (const i of shown) counts[i.day] = (counts[i.day] ?? 0) + 1;
+    const others = (body?.widgets ?? []).filter((w) => w !== widget);
+    const rest = others.length ? ((await (await route.fetch({ postData: JSON.stringify({ ...body, widgets: others }) })).json()) as { widgets: unknown[] }).widgets : [];
+    return route.fulfill({
+      json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 3, total: shown.length, items: shown, counts } }, ...rest] },
+    });
+  });
+}
+
 // The meetings page through the sidebar (or, on a phone, its address).
 async function openMeetings(page: Page, ctx: SceneContext) {
   await ctx.open("#home");
@@ -2145,6 +2186,42 @@ const pages: Scene[] = [
       );
     },
   },
+  // The Agenda widget as a month and "Recently edited" as a row (#1495):
+  // the month's answer is given here around the gallery's fixed day
+  // (FIXED_TIME, 2026-10-15), so nothing depends on today's date; a day
+  // with entries is picked, and the row has more pages than fit. The second
+  // scene shows the two "Display" choices in the Agenda's settings.
+  ...([false, true] as const).map((settings) => ({
+    id: settings ? "home-month-settings" : "home-month-and-row",
+    group: settings ? ("Dialogs" as const) : ("Pages" as const),
+    title: settings ? "Start page: Agenda settings with the Month display" : "Start page: Agenda as a month, Recently edited as a row",
+    covers: ["components/home/widgets.tsx", "components/home/home-editor.tsx", "app/home-month-row.css", "lib/home-month.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      await routeHomeMonth(page);
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "recent-row", kind: "recent", size: "full", config: { mode: "edited", style: "row", max: 24 } },
+          { id: "agenda-month", kind: "calendar", size: "m", config: { display: "month", range: "week", sources: [], tasks: true, max: 8 } },
+          { id: "notes", kind: "notes", size: "m", config: {} },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-month-grid").waitFor();
+          await page.locator(".recent-row-track .recent-card").first().waitFor();
+          if (settings) {
+            await button(page, "Customize").click();
+            await page.getByRole("button", { name: "Settings of Agenda" }).click();
+            await waitDialog(page, "Agenda settings");
+            return;
+          }
+          await page.locator('.home-month-grid [data-date="2026-10-16"]').click();
+          await page.locator(".home-month-list").getByText("Release 2.4").waitFor();
+          await page.locator('.home-month-grid [data-date="2026-10-16"]').blur();
+        },
+      );
+    },
+  })),
   { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx"] },
   {
     id: "document-reading",
