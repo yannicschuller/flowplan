@@ -2128,6 +2128,11 @@ function migrate(d: DatabaseSync) {
   // older version ignores both (the PIN, the password and the passphrase
   // still open everything), so no new number.
   migrateAppUnlock(d);
+  // The properties a CardDAV address book carries (#1444, lib/carddav.ts):
+  // carddav_accesses.fields and carddav_profile_links.fields – a JSON list,
+  // NULL for all. An older version ignores the columns (and serves every
+  // property, as before), so no new number.
+  migrateCardDavFields(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2448,6 +2453,10 @@ export function migrateAppUnlock(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
   if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
     d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
+}
+export function migrateCardDavFields(d: DatabaseSync) {
+  for (const table of ["carddav_accesses", "carddav_profile_links"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
 }
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))

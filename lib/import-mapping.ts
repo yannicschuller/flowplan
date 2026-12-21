@@ -17,6 +17,10 @@
 //   values (17, 0042, PRJ-17) become the records' numbers (rows.import
 //   `ticketFloor`); optionally a new text property "<Spalte> (alt)" keeps
 //   them as written. Only for whoever may change the properties.
+// - A contacts database (#1444): the columns of address books' CSV exports
+//   ("Given Name", "E-mail Address", "Mobile Phone" …, lib/contact-csv.ts)
+//   go into their contact properties, a notes column into the content; the
+//   title then follows the names instead of taking the first column.
 // - A column can go into the record's content (#1096, "content"), one
 //   column at a time: its text becomes the document of each record (plain
 //   text a paragraph per line, Markdown converted; rows.import `contents`,
@@ -26,6 +30,7 @@
 import { foldName } from "./page-properties";
 import { detectColumnType, headerNames } from "./table-database";
 import { parseTicketNumber, planTicketNumbers } from "./ticket-takeover";
+import { contactColumnField, contactNoteColumn, hasContactFields } from "./contact-csv";
 import type { Field, FieldType } from "./types";
 
 // What Flowplan fills in itself: never a column's target.
@@ -69,6 +74,8 @@ const CONTENT = " content";
 export function proposeMapping(data: ImportRows, fields: readonly Field[], canCreate: boolean): ColumnMapping[] {
   const targets = importTargets(fields);
   const taken = new Set<string>();
+  const ids = new Set(fields.map((f) => f.id));
+  const contacts = hasContactFields(ids);
   const mappings = data.columns.map((column): ColumnMapping => {
     const values = data.rows.map((row) => row[column] ?? "");
     const detected = detectType(values);
@@ -80,6 +87,15 @@ export function proposeMapping(data: ImportRows, fields: readonly Field[], canCr
       taken.add(match.id);
       target = { kind: "field", fieldId: match.id };
     } else if (match) target = { kind: "skip" };
+    // An address book's column in a contacts database, once.
+    else if (contacts && contactColumnField(column, ids) && !taken.has(contactColumnField(column, ids)!)) {
+      const fieldId = contactColumnField(column, ids)!;
+      taken.add(fieldId);
+      target = targets.some((f) => f.id === fieldId) ? { kind: "field", fieldId } : { kind: "skip" };
+    } else if (contacts && contactNoteColumn(column) && !taken.has(CONTENT)) {
+      taken.add(CONTENT);
+      target = { kind: "content" };
+    }
     // The content column of an export, once.
     else if (CONTENT_COLUMNS.has(foldName(column)) && !taken.has(CONTENT)) {
       taken.add(CONTENT);
@@ -90,9 +106,11 @@ export function proposeMapping(data: ImportRows, fields: readonly Field[], canCr
   });
   // No column for the title: the first one without a property of its name
   // (not the content column).
+  // In a contacts database the names make the title.
   const title = fields[0];
-  if (title && targets.includes(title) && !taken.has(title.id)) {
-    const first = mappings.find((m) => !named(fields, m.column) && m.target.kind !== "content");
+  const byNames = contacts && (taken.has("firstName") || taken.has("lastName"));
+  if (title && targets.includes(title) && !taken.has(title.id) && !byNames) {
+    const first = mappings.find((m) => !named(fields, m.column) && m.target.kind !== "content" && m.target.kind !== "field");
     if (first) first.target = { kind: "field", fieldId: title.id };
   }
   return mappings;
