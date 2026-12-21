@@ -52,14 +52,16 @@ export function rememberTextOffset(editable: boolean, offset: number) {
   } catch {}
 }
 
-// The text alone, where the editor's view will be. Not a ".ProseMirror":
-// what looks for the editor's view (the app, its tests, print) never finds
-// this copy, which the editor's own view replaces; the few rules of that
-// class that shape the text are given to it in app/page-loading.css.
+// The text alone, where the editor's view will be. Neither ".ProseMirror"
+// nor ".tiptap" (the view's own classes, which the app, its tests and
+// print look for): nothing takes this copy for the editor, which replaces
+// it. It keeps .document-editor, the class the text's look hangs on; the
+// few rules of the view's classes that shape the text are its own in
+// app/page-loading.css.
 export function DocumentPreviewText({ html }: { html: string }) {
   return (
     <div>
-      <div className="tiptap document-editor document-preview-text" data-document-preview-text="" aria-hidden="true" inert dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="document-editor document-preview-text" data-document-preview-text="" aria-hidden="true" inert dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
 }
