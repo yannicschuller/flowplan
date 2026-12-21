@@ -13,7 +13,7 @@ import { ct } from "./content-locale";
 import { failuresSince } from "./local-auth";
 import { htmlState, stateHtml } from "./document-server";
 import { HttpError } from "./auth";
-import { isGuest, memberRole, pageRole } from "./permissions";
+import { isGuest, memberRole, pageRole, requirePage } from "./permissions";
 import { encryptedPageIds } from "./e2ee-server";
 import { calendarRange } from "./database-calendar";
 import { visibleRows } from "./row-access";
@@ -58,6 +58,8 @@ type SettingsRow = {
   template: string;
   trackers: string;
   lock_hash: string | null;
+  // Who set the PIN (NULL for PINs set before it was stored).
+  lock_set_by: string | null;
   ics_url: string | null;
   options: string;
 };
@@ -614,9 +616,11 @@ export async function setJournalLock(user: Identity, journal: Page, pin: string 
         journal.id,
       );
   }
+  // Whoever sets the PIN may later unlock with their passkey.
   await run(
-    "UPDATE journal_settings SET lock_hash=? WHERE page_id=?",
+    "UPDATE journal_settings SET lock_hash=?,lock_set_by=? WHERE page_id=?",
     pin ? pinHash(pinSchema.parse(pin)) : null,
+    pin ? user.id : null,
     journal.id,
   );
   await run("DELETE FROM journal_unlocks WHERE page_id=?", journal.id);
@@ -748,6 +752,42 @@ async function pinAttemptsAlert(user: Identity, journal: Page): Promise<[string,
       journal.id,
     ],
   ];
+}
+// Unlocking with a passkey instead of the PIN: only the person who set
+// the PIN – for a PIN set before that was stored, whoever created the
+// journal. Everybody else still enters the PIN. The device verifies the
+// person (Face ID, Touch ID, Windows Hello, device PIN), checked in
+// lib/local-auth.ts passkeyUnlock like the unlock of protected pages
+// (lib/protected-pages.ts). Without a PIN there is nothing to unlock.
+export const JOURNAL_NO_PIN = "Dieses Journal hat keine PIN.";
+export const JOURNAL_PASSKEY_SETTER_ONLY = "Mit einem Passkey entsperrt nur, wer die PIN gesetzt hat.";
+function pinSetter(journal: Page, row?: SettingsRow) {
+  if (!row?.lock_hash) return null;
+  return row.lock_set_by || journal.created_by || null;
+}
+export async function mayUnlockJournalWithPasskey(user: Identity, journal: Page) {
+  return !user.apiScope && pinSetter(journal, await settingsRow(journal.id)) === user.id;
+}
+// What the lock screen offers the person: the passkey button only to the
+// one who set the PIN, and only with a passkey in their account.
+export async function journalLockPasskey(user: Identity, journal: Page) {
+  return (await mayUnlockJournalWithPasskey(user, journal)) && !!(await one("SELECT 1 FROM passkeys WHERE user_id=? LIMIT 1", user.id));
+}
+// After the passkey was confirmed: the journal opens like with the right
+// PIN (15 minutes, the lock button ends it). Failed or cancelled passkeys
+// never count against the PIN's limits.
+export async function unlockJournalWithPasskey(user: Identity, journal: Page) {
+  const row = await settingsRow(journal.id);
+  if (!row?.lock_hash) throw new HttpError(409, JOURNAL_NO_PIN);
+  if (!(await mayUnlockJournalWithPasskey(user, journal))) throw new HttpError(403, JOURNAL_PASSKEY_SETTER_ONLY);
+  await unlockUntil(user, journal);
+}
+// The route's step (POST /api/auth/journal-passkey) once the passkey is
+// verified: the journal by its id, readable for the person.
+export async function unlockJournalPageWithPasskey(user: Identity, pageId: string) {
+  const journal = await requirePage(user, pageId);
+  if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
+  await unlockJournalWithPasskey(user, journal);
 }
 export async function lockJournalNow(user: Identity, journal: Page) {
   await run("DELETE FROM journal_unlocks WHERE user_id=? AND page_id=?", user.id, journal.id);

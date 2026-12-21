@@ -198,6 +198,70 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
   }
 });
 
+// Passkeys made easy to find (components/mail/passkey-offer.tsx): the lock
+// screen's hint, the offer after unlocking with the passphrase, a passkey
+// without the PRF extension refused with a clear message, and "Nicht mehr
+// fragen" kept on this device. The headless browser has no built-in
+// authenticator (and WebAuthn refuses the test server's IP address as the
+// relying party), so the page is told it has one and the new passkey comes
+// back without a PRF result – the unlock with a working passkey is covered
+// by tests/mail-vault.test.ts.
+test("mail: the passkey hint on the lock screen, the offer after unlocking, \"Nicht mehr fragen\"", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The same screens on phones.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-passkey.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await page.addInitScript(() => {
+      const credential = window.PublicKeyCredential as unknown as Record<string, unknown> | undefined;
+      if (credential) credential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
+      // A passkey whose authenticator gives no PRF output.
+      navigator.credentials.create = () =>
+        Promise.resolve({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) } as unknown as Credential);
+      navigator.credentials.get = () =>
+        Promise.resolve({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) } as unknown as Credential);
+    });
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    // Not right after setting up.
+    await expect(page.getByTestId("mail-passkey-offer")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
+    const hint = page.getByTestId("mail-passkey-hint");
+    await expect(hint).toContainText("Schneller entsperren mit");
+    await expect(page.getByRole("button", { name: "Mit Passkey entsperren" })).toHaveCount(0);
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    const offer = page.getByTestId("mail-passkey-offer");
+    await expect(offer).toContainText(/Nächstes Mal mit .+ entsperren\?/, { timeout: 30_000 });
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+
+    // No PRF: a clear message, nothing stored, the offer stays.
+    await offer.getByRole("button", { name: "Einrichten" }).click();
+    await expect(offer.getByRole("alert")).toHaveText("Dieser Passkey kann den Tresor nicht öffnen (keine PRF-Unterstützung).");
+    await offer.getByRole("button", { name: "Nicht mehr fragen" }).click();
+    await expect(offer).toHaveCount(0);
+
+    // Declined on this device: no offer and no hint any more.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await expect(hint).toHaveCount(0);
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await expect(offer).toHaveCount(0);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
 test("mail on a phone: the list, then the reader as its own screen, writing in full screen", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "mobile", "The desktop has its own test above.");
