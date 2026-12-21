@@ -2315,6 +2315,17 @@ export default function WorkspaceApp({
     },
     [mutate, notifyError],
   );
+  // The page title, saved while one types (#1408, components/title-save.ts).
+  const saveTitle = useCallback((title: string, id: string) => act({ action: "page.update", pageId: id, patch: { title } }), [act]);
+  // "Speichern …" while a title change waits; back to saved only from there,
+  // so the editor's own state of the text is not covered.
+  const titleState = useCallback(
+    (state: "saving" | "saved" | "failed") => {
+      if (state !== "saved") setStatus(state);
+      else if (saveStatus.get() === "saving") setStatus("saved");
+    },
+    [setStatus, saveStatus],
+  );
   // "Jetzt sperren" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
@@ -8379,7 +8390,8 @@ export default function WorkspaceApp({
                         ? () => setCommentsCompose((n) => n + 1)
                         : undefined
                     }
-                    onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                    onTitle={saveTitle}
+                    onTitleState={titleState}
                     aiTitle={
                       data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
                         ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
@@ -8521,7 +8533,8 @@ export default function WorkspaceApp({
                               page={data.page}
                               readOnly={!editable}
                               kindOff={kindOff}
-                              onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                              onTitle={saveTitle}
+                    onTitleState={titleState}
                               title={
                                 data.encrypted?.encryptTitles ? (
                                   <EncryptedTitleInput
@@ -8672,7 +8685,8 @@ export default function WorkspaceApp({
                           readOnly={!editable}
                           kindOff={kindOff}
                           onIcon={editable ? () => setIconPicker(true) : undefined}
-                          onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                          onTitle={saveTitle}
+                    onTitleState={titleState}
                         />
                       }
                       more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
