@@ -76,8 +76,9 @@ test("no handles for blocks in a closed toggle: each visible block shows its own
   await page.reload();
   await expect(editor.getByText("Ende", { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(history).not.toHaveAttribute("open", "");
-  // Let the picture load in the closed toggle, as after a real reload.
-  await expect.poll(() => history.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalHeight > 0)).toBe(true);
+  // The picture in the closed toggle is lazy: it loads when the toggle
+  // opens (below). Its rectangle is laid out all the same.
+  await expect(history.locator("img")).toHaveAttribute("loading", "lazy");
 
   const handles = page.locator(".document-block-handle");
   await expect(handles).not.toHaveCount(0);
@@ -103,6 +104,31 @@ test("no handles for blocks in a closed toggle: each visible block shows its own
   }
   await editor.locator(":scope > details.toggle-block >> nth=1 >> :scope > summary .toggle-title").hover();
   await page.screenshot({ path: `${RESULTS}/block-handles-closed-toggle.png`, clip: { x: 0, y: 0, width: 1440, height: 600 } });
+
+  // Opened, the picture loads (lazy) and moves what follows: the handles are
+  // measured anew – each block's own handle beside its first line, also
+  // below the picture and below the toggle.
+  await history.locator(":scope > summary .toggle-title").hover();
+  await history.locator(":scope > summary").getByRole("button", { name: "Aufklappen" }).click();
+  await expect(history).toHaveAttribute("open", "");
+  await expect.poll(() => history.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalHeight > 0)).toBe(true);
+  await expect.poll(async () => (await history.locator("img").boundingBox())?.height ?? 0).toBeGreaterThan(100);
+  const opened: [string, string][] = [
+    ["Absatz · Versteckt eins", ':scope > details.toggle-block >> nth=0 >> p:has-text("Versteckt eins")'],
+    ["Absatz · Versteckt zwei", ':scope > details.toggle-block >> nth=0 >> p:has-text("Versteckt zwei")'],
+    ["Absatz · Meeting September 14, 2026 9:00 AM", ':scope > p:has-text("Meeting September")'],
+    ["Toggle · HISTORY II", ":scope > details.toggle-block >> nth=1 >> :scope > summary"],
+    ["Absatz · Ende", ':scope > p:has-text("Ende")'],
+  ];
+  for (const [label, line] of opened) {
+    await editor.locator(line).hover();
+    const shown = page.locator(".document-block-handle.hovered");
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAttribute("aria-label", `Blockaktionen: ${label}`);
+    const box = (await shown.boundingBox())!;
+    const text = (await editor.locator(line).boundingBox())!;
+    expect(Math.abs(box.y + box.height / 2 - (text.y + Math.min(text.height, 28) / 2)), label).toBeLessThan(8);
+  }
   expect(errors).toEqual([]);
 });
 

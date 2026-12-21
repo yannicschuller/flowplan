@@ -518,6 +518,9 @@ export function DocumentBlockControls({
       childList: true,
       attributes: true,
     });
+    // A picture that loads later (lazy, e.g. once its toggle opens) moves
+    // what follows it: the handles are measured anew (load does not bubble).
+    editor.view.dom.addEventListener("load", refresh, true);
     editor.on("transaction", transaction);
     window.addEventListener("resize", refresh);
     window.addEventListener("scroll", refresh, true);
@@ -541,6 +544,7 @@ export function DocumentBlockControls({
       editor.off("transaction", transaction);
       window.removeEventListener("resize", refresh);
       window.removeEventListener("scroll", refresh, true);
+      editor.view.dom.removeEventListener("load", refresh, true);
       dragging.current = null;
     };
   }, [editor]);
