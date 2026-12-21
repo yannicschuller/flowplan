@@ -121,6 +121,10 @@ jobs:
           exit 1
       - name: Seed
         run: node scripts/site-media/seed.mjs
+      # record() and encode.sh need ffmpeg (H.264, VP9, WebP).
+      - name: ffmpeg
+        if: ${{ inputs.mail_clip }}
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
       - name: Mail clip
         if: ${{ inputs.mail_clip }}
         run: |
