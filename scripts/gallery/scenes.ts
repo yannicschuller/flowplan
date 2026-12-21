@@ -1022,6 +1022,42 @@ async function givenUpMail(page: Page) {
   });
 }
 
+// Sicherheit with a credential-stuffing incident whose address is already
+// blocked: the server's own overview with the incident and its address row
+// added (the gallery's server sees no attacks). The card shows "Address
+// blocked until …" and "Unblock" in place of "Block address".
+async function blockedIncident(page: Page) {
+  const at = Date.UTC(2026, 9, 15, 7, 10);
+  const blocked = { address: { id: "00000000-0000-4000-8000-0000000015b2", until: at + 24 * 3_600_000 }, network: null };
+  const incident = {
+    id: "00000000-0000-4000-8000-0000000015b1",
+    rule: "credential_stuffing",
+    severity: "critical",
+    actor: null,
+    network: "203.0.113.0/24",
+    address: "a1b2c3d4e5f6",
+    detail: "203.0.113.0/24: 5",
+    firstAt: at,
+    lastAt: at + 4 * 60_000,
+    count: 1,
+    resolvedAt: null,
+    resolvedBy: null,
+    blocked,
+  };
+  await page.route(
+    (url) => url.pathname === "/api/admin/security" && !url.search,
+    async (route) => {
+      if (route.request().method() !== "GET") return await route.fallback();
+      const response = await route.fetch();
+      const d = await response.json();
+      d.summary = { ...d.summary, openIncidents: d.summary.openIncidents + 1, criticalIncidents: d.summary.criticalIncidents + 1, blocks: d.summary.blocks + 1 };
+      d.incidents = { ...d.incidents, items: [incident, ...d.incidents.items], total: d.incidents.total + 1, open: d.incidents.open + 1 };
+      d.addresses = [{ network: incident.network, address: incident.address, failures: 12, accounts: 5, refused: 0, lastAt: incident.lastAt, blocked }, ...d.addresses];
+      await route.fulfill({ response, json: d });
+    },
+  );
+}
+
 // While a page opens (#1354): the placeholder in the shape of the page that
 // comes, held on screen by a request that never answers – the page's data,
 // or the instance's data an administration section waits for. Opened from the start page (not by a reload), as
@@ -1844,6 +1880,21 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/mail");
       await button(page, "Discard all").click();
       await page.getByRole("alertdialog").last().waitFor();
+    },
+  },
+  // Sicherheit (#settings/instance/threats): an incident whose address was
+  // blocked from its card – the badge with "Unblock" in place of the button.
+  {
+    id: "admin-threats-blocked-address",
+    group: "Admin",
+    title: "Security: incident with a blocked address",
+    covers: ["components/settings/admin/security-center.tsx"],
+    steps: async (page, ctx) => {
+      await blockedIncident(page);
+      await ctx.open("#settings/instance/threats/incidents");
+      const card = page.locator(".security-incident").filter({ hasText: "Address blocked" }).first();
+      await card.waitFor({ timeout: 20_000 });
+      await card.scrollIntoViewIfNeeded();
     },
   },
   {
