@@ -80,6 +80,31 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* The ways out below the form: one size, left aligned, the icon on the
+   first line, wrapping under the text rather than centred. */
+.mail-gate-links .text-button {
+  font-size: var(--text-sm);
+  text-align: left;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+.mail-gate-links .text-button svg {
+  flex: none;
+  margin-top: 2px;
+}
+/* The hint's action reads as a link inside its sentence. */
+.mail-passkey-hint .text-button {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  color: var(--accent);
+  text-align: left;
+}
+.mail-passkey-hint .text-button:hover {
+  text-decoration: underline;
 }
 .mail-form {
   display: flex;
@@ -94,6 +119,16 @@
 }
 .mail-form .ui-button {
   align-self: flex-start;
+}
+/* Phones: the unlock buttons across the card, in reach of the thumb. */
+@media (max-width: 767.98px) {
+  .mail-gate {
+    padding: var(--space-6) var(--space-4);
+  }
+  .mail-gate-card .mail-form > .ui-button {
+    align-self: stretch;
+    justify-content: center;
+  }
 }
 .mail-form-pair {
   display: grid;
