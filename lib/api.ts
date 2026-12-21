@@ -367,6 +367,7 @@ import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "./today-favorites";
 import { all, one, run, id, transaction, transactionKeepingRefusals, audit, db, nowText, sql, lockMembership } from "./db";
 import { convertFormattedValues } from "./formatted-text";
+import { applyOptionConversions, prepareOptionConversions } from "./select-conversion-server";
 import { applyOptionRenames } from "./option-renames-server";
 import { optionRenamesSchema } from "./option-renames";
 import { colorOptions, fillOptionColors, withOptionColors } from "./option-colors";
@@ -3684,6 +3685,9 @@ async function runCommand(
         prepareSubtaskFields(await write(), fields, await databaseSettings(pid()));
         // Multi-selects with the workspace's tags as options (#79).
         await prepareTagFields(user, await write(), fields, d.fields);
+        // A text property that becomes a select or multi-select (#1410):
+        // its values become the options (before they get their colours).
+        const optionConversions = await prepareOptionConversions(user, await write(), d.fields, fields);
         // Option colours (#242): new options get the next colour, renamed
         // ones keep theirs.
         colorOptions(fields, d.fields, optionRenamesSchema.parse(b.optionRenames ?? []));
@@ -3742,6 +3746,8 @@ async function runCommand(
         await convertFormattedValues(pid(), d.fields, fields);
         // "Mehrere Personen" switched on or off (#535): lists or the first person.
         await convertPersonValues(pid(), d.fields, fields);
+        // …and the records' values take the options' spelling (#1410).
+        await applyOptionConversions(pid(), optionConversions, fields);
         // "Vorhandene Nummern übernehmen" (#1087): a text or number property
         // that becomes the ticket number gives the records its values as
         // their numbers; `copyName` keeps the old values in a new text

@@ -26,7 +26,7 @@ Eine Formularansicht sammelt Antworten direkt als Einträge in der Datenbank –
 
 :::
 
-Pflichtfelder und Eingabetypen prüft Flowplan im Browser und auf dem Server. Dateien-Eigenschaften erlauben Uploads im Formular.
+Pflichtfelder und Eingabetypen prüft Flowplan im Browser und auf dem Server. {since=0.15.1} Zahlenfragen nehmen Dezimalkomma und -punkt, unabhängig von der Sprache des Browsers („199,99“ bleibt 199,99, siehe [Zahlen eingeben](/database-properties#eigenschaften)); was keine Zahl ist, wird markiert und nicht abgeschickt. Dateien-Eigenschaften erlauben Uploads im Formular.
 
 **Formatierte Beschreibungen** {since=0.9.8}: Die Beschreibung des Formulars und die Hilfetexte der Fragen sind kleine Editoren. Markierter Text bekommt über eine kleine Leiste **fett**, *kursiv*, unterstrichen, durchgestrichen, `Code`, einen Link (http, https oder mailto) oder eine Textfarbe; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ und ++⌘ K++ gehen auch. <kbd>Enter</kbd> beginnt eine neue Zeile. So erscheint es im Formular in Flowplan und im veröffentlichten Formular; bisherige Beschreibungen bleiben, wie sie sind.
 

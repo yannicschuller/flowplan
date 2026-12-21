@@ -49861,3 +49861,12 @@ td > span > .required-missing:only-child {
     margin-left: 0;
   }
 }
+/* A number that cannot be read (#1411, components/number-text-input.tsx):
+   marked, never saved. */
+input[inputmode="decimal"][aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.number-input-error {
+  display: block;
+}

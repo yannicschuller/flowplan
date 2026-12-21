@@ -12,7 +12,7 @@ A database's property types at a glance, colours for select options, formatted t
 | Type | Content |
 | --- | --- |
 | Text | Formatted text: bold, italic, strikethrough, code, links, line breaks (see below) |
-| Number | Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …) |
+| Number | Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …); typed with a decimal comma or point {since=0.15.1} |
 | Date | With or without time and end date, time zone, personal reminders, recurrence |
 | Select, multi-select | Options with a colour each ([see below](#option-colours)), e.g. for status or tags |
 | Checkbox, checklist | Tick off; checklists with several items and progress |
@@ -69,14 +69,15 @@ In a property's settings, switch on **Required – Cannot be empty**. It's avail
 
 ### Finding and creating options {since=0.11.1}
 
-With many options there is no more scrolling: click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.
+Click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.
 
 - **Typing filters:** case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, <kbd>Enter</kbd> picks, <kbd>Esc</kbd> closes without a change. On a phone, tap the option.
-- **New option:** if what you typed does not exist yet, the list shows **Create “…”** – <kbd>Enter</kbd> or a tap adds the option to the property (with the next colour in turn, as in the settings) and sets it on the record right away. No detour through the column header needed.
+- **New option:** if what you typed does not exist yet, the list shows **Create “…”** – <kbd>Enter</kbd> or a tap adds the option to the property (with the next colour in turn, as in the settings) and sets it on the record right away.
 - **Multi-select:** the list stays open after each pick so you can look for the next option. <kbd>Esc</kbd> closes.
 - **Deselecting:** what is chosen shows as chips above the search field when it opens – even with long lists, without scrolling. ✕ on a chip removes the value. With the keyboard: <kbd>Backspace</kbd> in the empty search field removes the last chosen value (for a select it clears the field); <kbd>←</kbd> goes from the empty search field to the chips, <kbd>←</kbd> and <kbd>→</kbd> move between them, <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the chip you are on. Like any change to a record, it can be undone.
 - **Who can create:** only people who may change the database's properties. Everyone else who edits records (for example in a [linked database](/views#linked-databases)) only finds existing options; readers change nothing.
 - An option that exists in another spelling (“done” next to “Done”) is not created twice – the existing one is picked. Options are at most 100 characters long.
+- **From text:** {since=0.15.1} a text property turned into a select brings its values as options.
 
 ### Option colours
 

@@ -3297,6 +3297,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Advanced filter",
     path: dbPath,
+    covers: ["components/database-filter-editor.tsx"],
     steps: async (page) => {
       await page.getByRole("button", { name: /^Filter/ }).first().click();
       await button(page, "Advanced …").first().click();
@@ -3371,6 +3372,69 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Edit property");
     },
   },
+  // A text property becoming a select (#1410): the dialog shows the
+  // records' values as options before saving.
+  {
+    id: "database-text-to-select",
+    group: "Databases",
+    title: "Property settings – text becomes a select",
+    devices: ["desktop"],
+    covers: ["components/database-view.tsx", "components/field-default-editor.tsx", "lib/select-conversion.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Order", type: "text" },
+          { id: "status", name: "Status", type: "text" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      for (const [title, status] of [["Paper", "Ordered"], ["Toner", "Delivered"], ["Chairs", "requested"], ["Desk", "Requested"], ["Lamp", "Cancelled"]])
+        await ctx.command({ action: "row.create", pageId: db, cells: { title, status } });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("combobox", { name: "Property type" }).selectOption("select");
+      await page.getByText("The records' current values become options").waitFor();
+    },
+  },
+  // A number typed with a decimal comma in a public form (#1411) and one
+  // that is no number: marked, with its message.
+  {
+    id: "form-public-number",
+    group: "Public",
+    title: "Form (public) – numbers with a decimal comma",
+    signedOut: true,
+    covers: ["components/cell-input.tsx", "components/number-text-input.tsx", "components/form-questions.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Expenses" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "What for", type: "text" },
+          { id: "amount", name: "Amount", type: "number" },
+          { id: "km", name: "Kilometres", type: "number" },
+        ],
+        views: database.views.some((v: { type: string }) => v.type === "form")
+          ? database.views
+          : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+      });
+      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true, config: { title: "Submit an expense" } });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+      await ctx.open(`/forms/${token}`);
+      await page.getByRole("textbox", { name: "What for" }).fill("Train to Hamburg");
+      await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
+      await page.getByRole("textbox", { name: "Kilometres" }).fill("12 km?");
+      await page.locator(".number-input-error").waitFor();
+    },
+  },
   {
     id: "database-formula-date-calendar",
     group: "Databases",
@@ -3419,6 +3483,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Edit an automation rule",
     path: dbPath,
+    covers: ["components/database-automations.tsx"],
     steps: async (page) => {
       await button(page, "More tools").first().click();
       await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
