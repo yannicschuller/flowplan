@@ -2088,7 +2088,7 @@ const pages: Scene[] = [
       await loaded(page);
     },
   },
-  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, steps: loaded },
+  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
   { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx"], steps: loaded },
@@ -5216,7 +5216,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Keyboard shortcuts",
     path: "#home",
-    covers: ["components/keyboard-shortcuts.tsx"],
+    covers: ["components/keyboard-shortcuts.tsx", "components/shortcut-labels.ts"],
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Keyboard shortcuts");
       await waitDialog(page, "Keyboard shortcuts");
