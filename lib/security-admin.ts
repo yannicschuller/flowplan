@@ -675,6 +675,8 @@ export async function securityAction(admin: Identity, input: unknown, requestHea
       break;
     }
     case "publication.end":
+      // Ended by an administrator: nothing kept to switch on again (#1413).
+      await run("DELETE FROM publication_parked WHERE page_id=?", b.pageId);
       if ((await run("UPDATE pages SET public_token=NULL WHERE id=?", b.pageId)).changes)
         securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `publication ended ${b.pageId}` });
       break;

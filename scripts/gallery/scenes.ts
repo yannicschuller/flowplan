@@ -2725,7 +2725,7 @@ const editorScenes: Scene[] = [
     id: "page-comments-add",
     group: "Documents & editor",
     title: "Page comments above the text: “Add a comment” in the header",
-    covers: ["components/page-chrome.tsx", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
+    covers: ["components/page-chrome.tsx", "components/title-save.ts", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
       await commentsAbove(page, ctx, id);
@@ -4349,7 +4349,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Share a record",
     path: recordPath,
-    covers: ["components/record-share-dialog.tsx"],
+    covers: ["components/record-share-dialog.tsx", "components/share-links.tsx"],
     steps: async (page) => {
       const record = dialog(page, "Record");
       await record.getByRole("button", { name: "Share" }).first().click();
@@ -5135,7 +5135,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Share page",
     path: docPath,
-    covers: ["components/share-dialog.tsx"],
+    covers: ["components/share-dialog.tsx", "components/share-links.tsx"],
     steps: async (page, ctx) => {
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
@@ -5157,6 +5157,24 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Share page");
       await page.getByRole("tab", { name: /Web/ }).click();
       await page.getByRole("switch", { name: "Side bar with all published pages" }).waitFor();
+    },
+  },
+  // Switching "Publish on the web" off asks first (#1413): every link
+  // already sent stops working; on again brings back the same address.
+  {
+    id: "share-web-unpublish",
+    group: "Dialogs",
+    title: "Share page: stop publishing asks first",
+    covers: ["components/share-dialog.tsx", "components/space-publish-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Client delivery" });
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      await waitDialog(page, "Share page");
+      await page.getByRole("tab", { name: /Web/ }).click();
+      await page.getByRole("switch", { name: "Publish on the web" }).click();
+      await page.getByRole("alertdialog").waitFor();
     },
   },
   // "Publish on the web …" of a space: the whole space as one website,
@@ -5953,6 +5971,26 @@ const publicScenes: Scene[] = [
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
   { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
+  // Copying a publication with a page a copy cannot hold (#1414): the
+  // copy names it before it opens. The command's answer is set here, so
+  // the gallery's workspace gets no copy.
+  {
+    id: "publication-copy-skipped",
+    group: "Public",
+    title: "Copy a publication: pages left out",
+    covers: ["components/publication-copy.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/command", (route) => {
+        const body = route.request().postDataJSON() as { action?: string } | null;
+        if (body?.action !== "publication.copy") return route.continue();
+        return route.fulfill({ json: { id: ctx.ids.workspaceId, pages: 3, skipped: [{ title: "Team dashboard", kind: "dashboard" }] } });
+      });
+      await ctx.open(`/share/${ctx.ids.publicDocToken}`);
+      await button(page, "Copy to my workspace").click();
+      await button(page, "Create copy").click();
+      await page.locator(".publication-copy-done").waitFor();
+    },
+  },
   // A published deck: its cards to browse (one turned over) and the
   // practice without an account (state in the browser only).
   {

@@ -61,11 +61,12 @@ test("a new publication takes the publisher's setting; the dialog's switch chang
   await publish(a, { includeChildren: true });
   assert.equal(await linkIcon(a), false);
 
-  // Unpublished and published again: the person's setting once more.
+  // Unpublished and published again: the publication comes back with its
+  // own choice (#1413, lib/publication.ts parkPublication).
   await command(owner, { action: "page.publish", pageId: a, enabled: false });
   assert.equal(await one("SELECT 1 FROM publications WHERE page_id=?", a), undefined);
   await publish(a);
-  assert.equal(await linkIcon(a), true);
+  assert.equal(await linkIcon(a), false);
 });
 
 test("only a boolean is accepted", async () => {
