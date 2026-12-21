@@ -38,3 +38,11 @@ The dashboard **Sales dashboard** shows across the deals:
 Everyone sees in the dashboard only what they may see in the deals. If dashboards are switched off for the workspace, the template creates the three databases only.
 
 The template is only created with a connection to the server and is not available as a marketplace package.
+
+## Bring in and keep up contacts {since=0.16.0}
+
+A CRM is only as good as its contacts. In a [contacts database](/contacts):
+
+- **Import**: address books as vCard (`.vcf`) through **Contacts → Import vCard** or as CSV through **Import**; Flowplan matches the usual columns of Google, Outlook and Thunderbird to the contact properties ([Import CSV](/contacts#import-csv)). When the company is a relation to the companies database, the import finds the company by its name; the vCard import adds missing ones.
+- **Duplicates**: **Contacts → Find duplicates** shows records with the same e-mail, the same phone number or a similar name and merges them – per property the value you pick; comments, history, notes and relations (to deals, for instance) move to the record that stays ([Find and merge duplicates](/contacts#find-and-merge-duplicates)).
+- **On the phone**: **Contacts → Subscribe as address book (CardDAV)** brings the contacts read-only into Apple Contacts, Thunderbird or DAVx⁵, with a password of its own and only the properties you tick ([CardDAV](/contacts#subscribe-as-an-address-book-carddav)).

@@ -38,3 +38,11 @@ Das Dashboard **Vertriebs-Dashboard** zeigt über die Deals:
 Jede Person sieht im Dashboard nur, was sie in den Deals sehen darf. Sind Dashboards für den Arbeitsbereich ausgeschaltet, legt die Vorlage nur die drei Datenbanken an.
 
 Die Vorlage entsteht nur mit Verbindung zum Server und gibt es nicht als Marketplace-Paket.
+
+## Kontakte übernehmen und pflegen {since=0.16.0}
+
+Ein CRM ist nur so gut wie seine Kontakte. In einer [Kontakte-Datenbank](/contacts):
+
+- **Import**: Adressbücher als vCard (`.vcf`) über **Kontakte → vCard importieren** oder als CSV über **Importieren**; die üblichen Spalten von Google, Outlook und Thunderbird ordnet Flowplan den Kontakt-Eigenschaften zu ([CSV importieren](/contacts#csv-importieren)). Ist die Firma eine Relation zur Firmen-Datenbank, findet der Import die Firma über ihren Namen; der vCard-Import legt fehlende an.
+- **Dubletten**: **Kontakte → Dubletten finden** zeigt Einträge mit gleicher E-Mail, gleicher Telefonnummer oder ähnlichem Namen und führt sie zusammen – je Eigenschaft der Wert, den du wählst; Kommentare, Verlauf, Notizen und Relationen (etwa zu Deals) kommen zum bleibenden Eintrag ([Dubletten finden und zusammenführen](/contacts#dubletten-finden-und-zusammenfuehren)).
+- **Auf dem Telefon**: **Kontakte → Als Adressbuch abonnieren (CardDAV)** bringt die Kontakte nur lesend in Apple Kontakte, Thunderbird oder DAVx⁵, mit eigenem Passwort und nur den Eigenschaften, die du ankreuzt ([CardDAV](/contacts#als-adressbuch-abonnieren-carddav)).

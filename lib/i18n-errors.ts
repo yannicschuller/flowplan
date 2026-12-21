@@ -933,6 +933,10 @@ const exact: Record<string, string> = {
   "Dieser Datenbankstand ist nicht mehr vorhanden – bitte die Übertragung neu starten.": "This database snapshot no longer exists – please restart the transfer.",
   // Contacts databases, LDAP import, vCard, CardDAV (lib/contacts*.ts, lib/carddav.ts).
   "Das ist keine Kontakte-Datenbank.": "This is not a contacts database.",
+  // Duplicates of a contacts database (#1444, lib/contact-duplicates.ts).
+  "Wähle mindestens zwei Kontakte zum Zusammenführen.": "Choose at least two contacts to merge.",
+  "Höchstens 20 Kontakte auf einmal zusammenführen.": "Merge at most 20 contacts at once.",
+  "Ein Kontakt aus dem LDAP-Verzeichnis kann nur der bleibende sein.": "A contact from the LDAP directory can only be the one that stays.",
   "Diese Eigenschaft kommt aus dem LDAP-Verzeichnis und kann nur dort geändert werden.": "This property comes from the LDAP directory and can only be changed there.",
   "Bitte einen gültigen Basis-DN angeben.": "Please enter a valid base DN.",
   "Der LDAP-Filter ist ungültig.": "The LDAP filter is invalid.",

@@ -393,3 +393,162 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Duplicates (#1444, components/contact-duplicates.tsx): one card per group,
+   the records side by side; the table scrolls sideways on phones. */
+.contact-duplicate {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.contact-duplicate-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+}
+.contact-duplicate-reason {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--hover);
+  font-size: var(--text-xs);
+  color: var(--secondary);
+}
+/* Per property one row: the label, then one option per record – radio
+   and value together, all of equal width; a value that is the same
+   everywhere once across them. Phones stack the options under the label. */
+.contact-duplicate-rows {
+  display: grid;
+  gap: var(--space-2);
+}
+.contact-duplicate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+}
+.contact-duplicate-head {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.contact-duplicate-label {
+  padding-top: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--secondary);
+}
+.contact-duplicate-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.contact-duplicate-option,
+.contact-duplicate-same {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  font-size: var(--text-md);
+  overflow-wrap: break-word;
+}
+/* A label: not the global column layout with its bottom margin. */
+.contact-duplicate-option {
+  flex-direction: row;
+  margin: 0;
+  cursor: pointer;
+}
+.contact-duplicate-option.static {
+  cursor: default;
+}
+.contact-duplicate-option.chosen {
+  border-color: var(--accent);
+}
+/* The radio at its own size, not the width and padding of text fields. */
+.contact-duplicate-option input[type="radio"] {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--blue);
+}
+.contact-duplicate-option > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.contact-duplicate-same {
+  grid-column: 1 / -1;
+  border-style: dashed;
+  color: var(--secondary);
+}
+.contact-duplicate-record {
+  display: grid;
+}
+.contact-duplicate-record small {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .contact-duplicate-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .contact-duplicate-label {
+    padding-top: 0;
+  }
+  .contact-duplicate-options {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
+}
+.contact-duplicate-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.contact-duplicates-none {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* CardDAV: which properties the address book carries (#1444). */
+.carddav-properties {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.carddav-properties legend {
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.carddav-properties p {
+  margin: 0;
+}
+.carddav-property-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--space-1) var(--space-3);
+}
+.caldav-sync label.carddav-property {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
