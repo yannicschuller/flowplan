@@ -286,6 +286,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mail_shares.owner_id": "move",
   "mail_share_people.user_id": "move",
   "mail_share_keys.user_id": "move",
+  // Serial mail sent (#1441, lib/serial-mail.ts): the history of a record.
+  "serial_mail_sends.user_id": "move",
   // Device calendars (lib/device-calendars.ts): the links move along; where
   // both synced the same calendar of the same device, the target's stays.
   "device_calendar_links.user_id": "move",
