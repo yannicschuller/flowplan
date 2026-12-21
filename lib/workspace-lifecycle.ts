@@ -50,6 +50,7 @@ async function revokePage(pageId: string) {
     pageId,
   );
   await run("DELETE FROM publications WHERE page_id=?", pageId);
+  await run("DELETE FROM publication_parked WHERE page_id=?", pageId);
   await dropLiveProjectionsOfRoot(pageId);
   await run("DELETE FROM share_links WHERE root_id=?", pageId);
   await run("DELETE FROM share_link_pages WHERE page_id=?", pageId);
