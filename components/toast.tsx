@@ -22,6 +22,7 @@ import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { eventMatches } from "@/lib/keymap";
 import { tr } from "@/lib/locale-tag";
+import { isUndoSink } from "@/lib/system-undo";
 
 export type ToastTone = "info" | "error" | "undo";
 export type ToastInput = {
@@ -81,7 +82,7 @@ function subscribe(listener: () => void) {
 
 // Typing somewhere: Mod+Z belongs to that field.
 const typingIn = (el: Element | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  el instanceof HTMLElement && !isUndoSink(el) && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 export function Toaster() {
   const t = useT();
