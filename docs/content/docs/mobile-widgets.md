@@ -137,6 +137,8 @@ Eine Mitteilung lange drücken (oder herunterziehen) zeigt ihre Knöpfe. Sie erl
 
 **Erinnerungen ohne Push:** Schickt deine Instanz keine Mitteilungen an die App (von den Betreibern abgeschaltet oder eine Testversion ohne Push), erinnert die App selbst an deine Aufgaben – um 9:00 Uhr am Tag, an dem eine Aufgabe fällig ist, sofern Mitteilungen für Flowplan erlaubt sind. Sie nimmt die Aufgaben, die die App aus ihrer Übersicht kennt (die nächsten acht).
 
+Apple Watch und Wear OS: [Uhren](/watches).
+
 ## Live-Aktivitäten und laufende Mitteilungen
 
 Auf dem iPhone erscheinen laufende Vorgänge auf dem Sperrbildschirm und in der Dynamic Island, auf Android als Mitteilung (auf Android 16 als Live-Update):

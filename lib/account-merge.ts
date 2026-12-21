@@ -94,6 +94,13 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Unlocking with biometrics in the app (lib/app-unlock.ts): bound to a
   // session, which the merge ends anyway.
   "app_unlock_keys.user_id": "drop",
+  // The Apple Watch (#1471, lib/watch-tokens.ts): its token is bound to a
+  // session of the source (gone with it), its pins name the source's
+  // choices, the action log and audio are short-lived.
+  "watch_tokens.user_id": "drop",
+  "watch_pins.user_id": "drop",
+  "watch_action_log.user_id": "drop",
+  "watch_audio.user_id": "drop",
   // Emergency access (#281): designations of and for the source end; the
   // target names its own trusted contacts again.
   "emergency_contacts.holder_id": "drop",

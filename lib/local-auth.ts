@@ -663,7 +663,7 @@ export async function verifyEmail(token: string, registrant?: string | null, sig
     await db.tx(async () => {
       await run("UPDATE local_accounts SET password_hash='',email_verified=1 WHERE user_id=?", userId);
       await run("UPDATE users SET email_verified=1 WHERE id=?", userId);
-      for (const table of ["sessions", "passkeys", "api_tokens", "mobile_devices", "app_devices", "app_unlock_keys", "user_totp", "user_identities"])
+      for (const table of ["sessions", "passkeys", "api_tokens", "mobile_devices", "watch_tokens", "app_devices", "app_unlock_keys", "user_totp", "user_identities"])
         await run(`DELETE FROM ${table} WHERE user_id=?`, userId);
     });
     await (await import("./unconfirmed-deletion")).keepConfirmed(userId);

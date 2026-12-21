@@ -169,6 +169,11 @@ const PERSONAL = [
   "device_calendar_links",
   "app_devices",
   "app_unlock_keys",
+  // The Apple Watch (#1471): tokens, pins, action log, voice notes in flight.
+  "watch_tokens",
+  "watch_pins",
+  "watch_action_log",
+  "watch_audio",
   "idempotency_keys",
   "push_tests",
   "background_jobs",

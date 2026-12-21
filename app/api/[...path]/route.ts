@@ -96,6 +96,7 @@ import * as mobileIntentsAction from "../mobile/intents/[action]/handler";
 import * as mobileNotifications from "../mobile/notifications/handler";
 import * as mobileShareAction from "../mobile/share/[action]/handler";
 import * as mobileWidgetsAction from "../mobile/widgets/[action]/handler";
+import * as watchAction from "../watch/[action]/handler";
 import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
@@ -250,6 +251,7 @@ const routes = apiRoutes([
   ["time-reports", timeReports],
   ["transcribe/[...path]", transcribePath],
   ["uploads/[[...path]]", uploadsPath],
+  ["watch/[action]", watchAction],
   ["webhooks/livekit", webhooksLivekit],
   ["webhooks/slack/[id]", webhooksSlackId],
   ["whiteboards/[id]/comments", whiteboardsIdComments],

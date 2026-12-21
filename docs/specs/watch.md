@@ -1,6 +1,6 @@
 # Watch API (#1471) – contract
 
-Status: **contract v1**, implemented on the server branch `feat/watch-api`
+Status: **contract v1**, implemented (pinning: API only, used by the iPhone app; the web settings list and unpin) on the server branch `feat/watch-api`
 (`lib/watch*.ts`, `app/api/watch/[action]/handler.ts`). The watchOS app
 (flowplan-app) and the Android phone app's watch-friendly notifications code
 against this file. A change of a shape here changes all three.
@@ -121,7 +121,7 @@ the property's type must be one of `checkbox`, `select`, `status`,
 be pinned (409).
 
 ```json
-Pin = { "id": "uuid", "kind": "field" | "view" | "habits", "pageId", "rowId"?: "uuid", "viewId"?: "…", "fieldId"?: "…", "label": "…", "createdAt": 0 }
+Pin = { "id": "uuid", "kind": "field" | "view" | "habits", "pageId", "rowId"?: "uuid", "viewId"?: "…", "fieldId"?: "…", "label": "…", "createdAt": 0, "database": "Health", "field": "Water" }   // names only in GET (empty when no longer readable)
 ```
 
 ### DELETE /api/watch/pins?id=<pin id> → `{ "ok": true }`
@@ -165,10 +165,11 @@ Answers with `ETag: "w1-<hash>"` and `Cache-Control: private, no-cache`;
       "calendar": "Team calendar", "url": "/#page=…" }
   ],
 
-  "timer": null | { "start": 1766300000000, "title": "Offer", "database": "Projects", "url": "/#…" },
+  "timer": null | { "start": 1766300000000, "pageId", "rowId", "fieldId", "title": "Offer", "database": "Projects", "url": "/#…" },
   "recentTimers": [ { "pageId", "rowId", "fieldId", "title", "database" } ],   // ≤ 5, to start again
 
-  "focus": null | { "phase": "focus" | "break", "startedAt": 0, "focusEndsAt": 0, "breakEndsAt": 0, "title"?: "…" },
+  "focus": { "phase": "idle" | "focus" | "break", "startedAt": 0 | null, "focusEndsAt": 0 | null, "breakEndsAt": 0 | null,
+             "task": null | { "title", "database", "url" } },
 
   "chat": {
     "unread": 4,
@@ -249,7 +250,7 @@ missing (401), the limit is reached (429) or the instance is read-only (423).
 |---|---|---|
 | `task.done` | `task` (id from the snapshot), `done?: true` (false reopens) | `done` |
 | `task.postpone` | `task`, `until`: `"tomorrow"` \| `"nextWeek"` (next Monday) \| `YYYY-MM-DD` | `due` |
-| `capture` | `text` (1–2000; first line the title, the rest its text), `target`: `"inbox"` \| `"task"`, `workspaceId?` (task: default the first workspace), `audioId?` (from `POST /api/watch/audio`), `targetId?`, `parse?: true` (task: read "tomorrow 3pm", #tag …) | `pageId`, `rowId?`, `url` |
+| `capture` | `text` (1–2000; first line the title, the rest its text), `target`: `"inbox"` \| `"task"`, `workspaceId?` (task: default the first workspace), `audioId?` (from `POST /api/watch/audio`), `targetId?` (inbox/voice: a database or document instead of the inbox); a task's text is read like "Add task" reads it ("tomorrow 3pm", "!1h", #tag) | `pageId`, `rowId?`, `url` |
 | `timer.start` | `pageId`, `rowId`, `fieldId` (from `recentTimers`) | `timer` |
 | `timer.stop` | – | `timer: null` |
 | `focus.start` | `minutes?` (1–180, 25), `breakMinutes?` (0–60, 5), `pageId?`, `rowId?`, `fieldId?` | `focus` |
