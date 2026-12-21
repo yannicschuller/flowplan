@@ -112,7 +112,7 @@ import { DEFAULT_DIAGRAM } from "@/lib/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "./drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/lib/drawio-prefs";
 import { DocumentBlockControls } from "./document-block-controls";
-import { DocumentPreviewText, previewable } from "./document-preview";
+import { DocumentPreviewText, previewable, rememberTextOffset } from "./document-preview";
 import { renameFileAt } from "./file-rename";
 import {
   BlockShortcuts,
@@ -1555,6 +1555,18 @@ function DocumentEditor({
   useEffect(() => {
     if (!commentsShown && editor) setCommentHighlights(editor, [], null);
   }, [commentsShown, editor]);
+  // Where the text starts below the editor's frame, for the stored text
+  // shown while the editor loads next time (components/document-preview.tsx).
+  useEffect(() => {
+    if (!editor || embedded || rowId) return;
+    const frame = requestAnimationFrame(() => {
+      if (editor.isDestroyed) return;
+      const writing = editor.view.dom.closest(".document-writing-surface"),
+        surface = editor.view.dom.closest(".block-editor-surface");
+      if (writing && surface) rememberTextOffset(editable, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, embedded, rowId, editable]);
   // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
   // node views as it unmounts, while the editor is still alive (it is
   // destroyed a tick later) – ProseMirror then draws the whole old document

@@ -8,7 +8,7 @@
 // The HTML is the server's own rendering of the document (lib/document-server.ts
 // stateHtml, through cleanHtml), as for read-only documents; encrypted pages
 // have none (their editor is EncryptedPage) and keep the placeholder.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { tr } from "@/lib/locale-tag";
 
 export type DocumentPreviewInfo = { html: string; editable: boolean } | null;
@@ -17,6 +17,33 @@ export const DocumentPreviewContext = createContext<DocumentPreviewInfo>(null);
 // Whether stored HTML has something to show (a new page is "<p></p>").
 export function previewable(html: string | null | undefined): html is string {
   return !!html && html.replace(/<p><\/p>|<p><br\s*\/?><\/p>|\s/g, "") !== "";
+}
+
+// Where the text starts below the editor's frame (its toolbar, the bars
+// above the text), as the editor last measured it on this device for this
+// kind of window: the preview keeps that room, so the text does not move
+// when the editor arrives. Unknown: the placeholder toolbar's room.
+const OFFSET_KEY = "flowplan:document-text-offset";
+const offsetSlot = (editable: boolean) => `${editable ? "edit" : "read"}:${typeof window !== "undefined" && window.innerWidth >= 768 ? "wide" : "narrow"}`;
+function readOffsets(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(OFFSET_KEY) || "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+export function textOffset(editable: boolean): number | null {
+  const value = readOffsets()[offsetSlot(editable)];
+  return typeof value === "number" && value >= 0 && value < 400 ? value : null;
+}
+export function rememberTextOffset(editable: boolean, offset: number) {
+  if (!(offset >= 0 && offset < 400)) return;
+  const rounded = Math.round(offset);
+  const all = readOffsets();
+  if (all[offsetSlot(editable)] === rounded) return;
+  try {
+    localStorage.setItem(OFFSET_KEY, JSON.stringify({ ...all, [offsetSlot(editable)]: rounded }));
+  } catch {}
 }
 
 // The text alone, where the editor's view will be.
@@ -30,14 +57,25 @@ export function DocumentPreviewText({ html }: { html: string }) {
 
 // The editor's frame with the text, while its code loads.
 export function DocumentPreview({ html, editable }: { html: string; editable: boolean }) {
+  const offset = textOffset(editable);
   return (
     <div className="editor-wrapper document-preview" data-document-preview="" role="status" aria-busy="true" inert>
       <span className="sr-only">{tr("Dokument wird geöffnet …", "Opening document …")}</span>
       <div className="document-writing-surface">
-        {editable && (
-          <div className="sk-toolbar" aria-hidden="true">
-            <span className="sk" />
+        {offset !== null ? (
+          <div className="document-preview-room" style={{ "--preview-room": `${offset}px` } as CSSProperties} aria-hidden="true">
+            {editable && (
+              <div className="sk-toolbar">
+                <span className="sk" />
+              </div>
+            )}
           </div>
+        ) : (
+          editable && (
+            <div className="sk-toolbar" aria-hidden="true">
+              <span className="sk" />
+            </div>
+          )
         )}
         <div className={`block-editor-surface${editable ? " with-block-handles" : ""}`}>
           <DocumentPreviewText html={html} />

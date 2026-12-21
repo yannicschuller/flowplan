@@ -417,3 +417,10 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
 .document-preview-text {
   cursor: progress;
 }
+/* The room above the text as the editor last had it (textOffset). */
+.document-preview-room {
+  height: var(--preview-room);
+}
+.document-preview-room > .sk-toolbar {
+  margin-bottom: 0;
+}

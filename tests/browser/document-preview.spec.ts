@@ -38,7 +38,11 @@ const places = (page: Page) =>
       const el = [...document.querySelectorAll(".document-editor p, .document-editor h2")].find((e) => e.textContent?.trim() === needle);
       return Math.round(el?.getBoundingClientRect().top ?? -1);
     };
-    return { wrapper: top(".editor-wrapper"), toolbar: top(".editor-wrapper .sk-toolbar, .editor-wrapper .editor-toolbar"), surface: top(".block-editor-surface"), editor: top(".document-editor"), heading: text("Vorschau"), first: text("Absatz 1"), third: text("Absatz 3") };
+    const box = (selector: string) => {
+      const r = document.querySelector(selector)?.getBoundingClientRect();
+      return r ? `${Math.round(r.top)}-${Math.round(r.bottom)}` : "";
+    };
+    return { h2: box(".document-editor h2"), task: box(".document-editor ul[data-type=taskList]"), li: box(".document-editor ul[data-type=taskList] > li"), p1: box(".document-editor > p"), wrapper: top(".editor-wrapper"), toolbar: top(".editor-wrapper .sk-toolbar, .editor-wrapper .editor-toolbar"), surface: top(".block-editor-surface"), editor: top(".document-editor"), heading: text("Vorschau"), first: text("Absatz 1"), third: text("Absatz 3") };
   });
 
 test("the stored text shows while the editor loads, and stays in place when it arrives", async ({ page }, info) => {
@@ -47,7 +51,11 @@ test("the stored text shows while the editor loads, and stays in place when it a
     '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Erledigt</p></li><li data-type="taskItem" data-checked="false"><p>Offen</p></li></ul>' +
     Array.from({ length: 12 }, (_, i) => `<p>Absatz ${i + 1}</p>`).join("");
   const doc = await setup(page, html, `Vorschau ${info.project.name}`);
-  // The start page first: the app's own code is loaded.
+  // Opened once with the editor: it notes where its text starts (the
+  // preview keeps that room). Then the app anew, from the start page.
+  await page.goto(`/#page=${doc.id}`);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toContainText("Absatz 3");
+  await page.waitForTimeout(500);
   await startPage(page);
   // From here new code waits (the editor's chunks).
   const held: Route[] = [];
