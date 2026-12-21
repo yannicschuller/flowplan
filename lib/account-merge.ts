@@ -91,6 +91,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mobile_devices.user_id": "drop",
   // Device keys of the apps (lib/app-devices.ts): registered again at the next sign-in.
   "app_devices.user_id": "drop",
+  // Unlocking with biometrics in the app (lib/app-unlock.ts): bound to a
+  // session, which the merge ends anyway.
+  "app_unlock_keys.user_id": "drop",
   // Emergency access (#281): designations of and for the source end; the
   // target names its own trusted contacts again.
   "emergency_contacts.holder_id": "drop",

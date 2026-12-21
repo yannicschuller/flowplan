@@ -26,6 +26,9 @@ import {
   type JournalSettings,
 } from "./journal-parts";
 import { deviceOffline, isTransient } from "./ui";
+import { localDay } from "./journal-day";
+
+export { localDay, localZone } from "./journal-day";
 
 export type JournalDay = {
   id: string;
@@ -38,20 +41,6 @@ export type JournalDay = {
   words?: number;
   excerpt?: string;
 };
-// The user's local calendar day; a new journal day starts at local midnight.
-export function localDay(date = new Date()) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-// The user's time zone, sent with journal.roll: which day "An diesem Tag
-// erledigt" covers when the day before is judged empty (lib/journal.ts).
-export function localZone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-}
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 export const shiftDay = (day: string, days: number) => {
   const d = utc(day);
