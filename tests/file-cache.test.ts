@@ -80,3 +80,14 @@ test("the tag changes with the name, the stored bytes and the view", async () =>
   utimesSync(join(dir, "uploads", fid), later, later);
   assert.equal((await get("", { "If-None-Match": tag })).status, 200);
 });
+
+test("the app's header rules let files keep their own caching (a later rule wins over /api's no-store)", async () => {
+  const config = (await import("../next.config")).default as { headers: () => Promise<{ source: string; headers: { key: string; value: string }[] }[]> };
+  const rules = await config.headers();
+  const cacheOf = (source: string) => rules.filter((r) => r.source === source).flatMap((r) => r.headers.filter((h) => h.key === "Cache-Control").map((h) => h.value));
+  const apiIndex = rules.findIndex((r) => r.source === "/api/:path*");
+  for (const source of ["/api/files/:id([0-9a-f-]{36})", "/api/share/:token/files/:fileId([0-9a-f-]{36})"]) {
+    assert.deepEqual(cacheOf(source), [FILE_CACHE_CONTROL]);
+    assert.ok(rules.findIndex((r) => r.source === source) > apiIndex, `${source} comes after the /api rule`);
+  }
+});
