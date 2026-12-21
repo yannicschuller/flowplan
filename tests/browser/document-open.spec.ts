@@ -92,7 +92,7 @@ test("pictures load lazily, and an unchanged picture answers 304", async ({ page
     below = await upload("unten.jpg");
   // One at the top, one far below the first screen.
   const filler = Array.from({ length: 120 }, (_, i) => `<p>Absatz ${i}</p>`).join("");
-  await withText(page, command, doc.id, `<img src="${file.url}"><p>Oben</p>${filler}<img src="${below.url}"><p>Unten</p>`);
+  await withText(page, command, doc.id, `<p>Oben</p><img src="${file.url}">${filler}<img src="${below.url}"><p>Unten</p>`);
   const fetched: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
