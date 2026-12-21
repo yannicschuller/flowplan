@@ -2103,6 +2103,12 @@ function migrate(d: DatabaseSync) {
   // An older version ignores the column (and shows every guest comment on
   // every link, as before), so no new number.
   migrateSharedCommentTokens(d);
+  // Unlocking a journal's PIN with a passkey (docs/content/docs/journal.md,
+  // lib/journal-extras.ts): journal_settings.lock_set_by – who set the PIN;
+  // only they may unlock with their passkey. NULL for PINs set earlier (the
+  // journal's creator counts then). An older version ignores the column, so
+  // no new number.
+  migrateJournalLockSetter(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2418,6 +2424,10 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_mappings(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,scope TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,scope,kind));
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
+}
+export function migrateJournalLockSetter(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
+    d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
 }
 export function migratePublicationSite(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);
