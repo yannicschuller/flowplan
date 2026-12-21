@@ -2,7 +2,8 @@
 // "Mail einrichten" and "Mail entsperren" (docs/specs/mail.md, part 3): the
 // mail passphrase (with a strength hint) and the recovery key shown once,
 // like encrypted spaces; unlocking with the passphrase, a passkey (WebAuthn
-// PRF) or the recovery key with a new passphrase; and the reset when both
+// PRF) or the recovery key with a new passphrase (with a hint where to set
+// up a passkey, components/mail/passkey-offer.tsx); and the reset when both
 // are lost. Keys never leave the browser.
 import { useState } from "react";
 import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, Warning, EnvelopeSimple } from "@phosphor-icons/react";
@@ -15,6 +16,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { Button, EmptyState } from "../ui-kit";
 import { mailErrorText, useMail } from "./use-mail";
 import { passkeysPossible } from "./runtime";
+import { PasskeyHint } from "./passkey-offer";
 
 type T = (de: string, en: string) => string;
 
@@ -258,6 +260,7 @@ export function MailUnlock() {
               {t("Mit Passkey entsperren", "Unlock with a passkey")}
             </Button>
           )}
+          {mode === "passphrase" && <PasskeyHint />}
         </form>
         <div className="mail-gate-links">
           <button type="button" className="text-button" onClick={() => setMode(mode === "passphrase" ? "recovery" : "passphrase")}>
