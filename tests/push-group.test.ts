@@ -18,7 +18,7 @@ test("push group: the conversation of a chat message, else the page's workspace,
   // Only plain ids.
   assert.equal(pushGroup({ page_id: null, link: "#chat/a b/m" }, null), null);
   assert.equal(pushGroup({ page_id: "p", link: null }, "x y"), null);
-  assert.equal(pushGroup({ page_id: "p", link: null }, "x".repeat(61)), null);
+  assert.equal(pushGroup({ page_id: "p", link: null }, "x".repeat(57)), null);
 });
 
 test("push group: sent with the relay alert's data, with the page's workspace", () => {
