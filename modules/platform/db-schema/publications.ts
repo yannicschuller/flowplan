@@ -13,4 +13,6 @@ export const publicationsTable = pgTable("publications", {
   password_hash: text(),
   expires_at: bigint({ mode: "number" }),
   appearance: text(),
+  space_id: text(),
+  sidebar: bigint({ mode: "number" }).notNull().default(sql`1`),
 });

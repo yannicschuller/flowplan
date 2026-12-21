@@ -10,4 +10,5 @@ export const calendarSyncItemsTable = pgTable("calendar_sync_items", {
   attendees: text().notNull().default(sql`'[]'`),
   synced_at: bigint({ mode: "number" }).notNull(),
   etag: text(),
+  free_busy: text(),
 }, (t) => [primaryKey({ columns: [t.mapping_id, t.row_id] })]);

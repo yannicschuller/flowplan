@@ -32,6 +32,8 @@ export const usersTable = pgTable("users", {
   formatting_toolbar: text(),
   toolbar_layout: text(),
   motion: text(),
+  corners: text(),
+  install_hint: bigint({ mode: "number" }),
   full_width_pages: bigint({ mode: "number" }),
   comment_margin: bigint({ mode: "number" }),
   whiteboard_canvas: text(),

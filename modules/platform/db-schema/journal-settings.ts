@@ -9,4 +9,5 @@ export const journalSettingsTable = pgTable("journal_settings", {
   lock_hash: text(),
   ics_url: text(),
   options: text().notNull().default(sql`'{}'`),
+  lock_set_by: text(),
 });
