@@ -68,6 +68,7 @@ import {
   type ListedEnvelope,
   type SpecialUse,
 } from "@/lib/mail-app/inbox";
+import { FlagEdits } from "@/lib/mail-app/flag-edits";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
 import { CommandQueue } from "@/lib/mail-app/command-queue";
@@ -213,6 +214,8 @@ export class MailRuntime {
   private shared = new Map<string, SharedEntry>();
   readonly sendQueue: UndoSendQueue<SendJob>;
   onNewMail: ((account: MailAccount, envelopes: CachedEnvelope[]) => void) | null = null;
+  // Read/unread/flagged changes a folder sync running meanwhile must not undo.
+  private flagEdits = new FlagEdits();
   onSendFailed: ((job: SendJob, error: unknown) => void) | null = null;
   onSent: ((job: SendJob) => void) | null = null;
 
@@ -705,6 +708,7 @@ export class MailRuntime {
     this.key = null;
     this.cacheKeys = null;
     this.contents = emptyContents();
+    this.flagEdits.clear();
     if (this.snapshot.phase === "unlocked")
       this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
   }
@@ -1063,6 +1067,7 @@ export class MailRuntime {
     const key = listKey(account, folder);
     const cache = await this.cacheFor(account);
     const limit = this.limit(key);
+    const since = this.flagEdits.mark();
     const result = await this.exclusive(account, async (client) => {
       const status = await this.ensureSelected(client, account, folder);
       await cache.putSyncState(folder, { uidValidity: status.uidValidity ?? 0, uidNext: status.uidNext, syncedAt: Date.now() });
@@ -1094,12 +1099,17 @@ export class MailRuntime {
       const unseen = status.exists ? (await client.search({ seen: false })).length : 0;
       return { all, page, fresh, flagChanges, unseen };
     });
-    if (result.fresh.length) await cache.putEnvelopes(folder, result.fresh);
-    if (result.flagChanges.length) await cache.updateFlags(folder, result.flagChanges);
-    this.setUnread(account, folder, result.unseen);
+    // A change made here meanwhile (marked read in the list, say) is newer
+    // than what the server answered: it stays, in the cache and the list.
+    const touched = this.flagEdits.touched(key, since);
+    const own = (uid: number, flags: string[]) => (touched ? this.flagEdits.apply(key, since, uid, flags) : flags);
+    if (result.fresh.length) await cache.putEnvelopes(folder, touched ? result.fresh.map((e) => ({ ...e, flags: own(e.uid, e.flags) })) : result.fresh);
+    if (result.flagChanges.length) await cache.updateFlags(folder, result.flagChanges.map((c) => ({ uid: c.uid, flags: own(c.uid, c.flags) })));
+    // The unread count then keeps the one counted with the change.
+    if (!touched) this.setUnread(account, folder, result.unseen);
     const envelopes = await cache.getEnvelopes(folder);
     const pageSet = new Set(result.page);
-    const listed = envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder }));
+    const listed = envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) }));
     this.setList(key, { envelopes: listed, loading: false, error: null, more: result.all.length > limit });
     if (folder === INBOX) {
       this.announce(account, result.fresh);
@@ -1264,6 +1274,7 @@ export class MailRuntime {
     if (!uids.length) return;
     const before = new Map<number, string[]>();
     for (const list of Object.values(this.snapshot.lists)) for (const e of list.envelopes) if (e.account === account && e.folder === folder && uids.includes(e.uid)) before.set(e.uid, e.flags);
+    const edit = this.flagEdits.begin(listKey(account, folder), uids, flag, on);
     this.patchEnvelopes(account, folder, uids, (e) => ({ ...e, flags: withFlag(e.flags, flag, on) }));
     if (flag === "\\Seen") {
       const delta = [...before.values()].filter((flags) => flags.some((f) => f.toLowerCase() === "\\seen") === on).length;
@@ -1277,7 +1288,9 @@ export class MailRuntime {
       });
       const cache = await this.cacheFor(account);
       await cache.updateFlags(folder, uids.map((uid) => ({ uid, flags: withFlag(before.get(uid) ?? [], flag, on) })));
+      edit.done();
     } catch (error) {
+      edit.drop();
       this.patchEnvelopes(account, folder, uids, (e) => ({ ...e, flags: before.get(e.uid) ?? e.flags }));
       throw error;
     }

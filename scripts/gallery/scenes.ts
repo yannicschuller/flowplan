@@ -4692,6 +4692,31 @@ const journalScenes: Scene[] = [
     },
   },
   {
+    // The lock screen of a journal with a PIN, as the person who set it sees
+    // it: the PIN, and "Unlock with passkey" (components/passkey-unlock.ts).
+    // The seeded account has no passkey: the server's answer says it has.
+    id: "journal-lock-passkey",
+    group: "Journal",
+    title: "Journal locked with a PIN (passkey)",
+    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/protected-lock.tsx"],
+    steps: async (page, ctx) => {
+      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+      await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+      await ctx.command({ action: "journal.relock", pageId: journal });
+      await page.route(
+        (url) => url.pathname === `/api/pages/${journal}`,
+        async (route) => {
+          const response = await route.fetch();
+          const data = await response.json();
+          if (data.locked) data.locked.passkey = true;
+          await route.fulfill({ response, json: data });
+        },
+      );
+      await ctx.open(`#page=${journal}`);
+      await button(page, "Unlock with passkey").waitFor();
+    },
+  },
+  {
     // The "Days" tab: how new days are named (#560, #571).
     id: "journal-settings-days",
     group: "Journal",

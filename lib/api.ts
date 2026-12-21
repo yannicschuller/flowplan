@@ -170,6 +170,7 @@ import {
   pageLock,
   journalUnlock,
   mayResetJournalLock,
+  journalLockPasskey,
   journalOf,
   journalSettings,
   journalSidebarModes,
@@ -848,6 +849,9 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   // so the bar opens in the right state without a jump.
   return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
+async function journalLockInfo(user: Identity, journal: Page) {
+  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal) };
+}
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
   const role = await pageRole(user, p);
@@ -861,10 +865,11 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     return {
       page: p,
       role,
-      // Owners of the workspace may reset the PIN from the lock screen.
+      // Owners of the workspace may reset the PIN from the lock screen;
+      // whoever set it may unlock with their passkey.
       locked: lock.protectedSpace
         ? { journalId: "", protected: await protectedLockInfo(user, lock.protectedSpace) }
-        : { journalId: lockedBy, canReset: await mayResetJournalLock(user, (await one<Page>("SELECT * FROM pages WHERE id=?", lockedBy))!) },
+        : await journalLockInfo(user, (await one<Page>("SELECT * FROM pages WHERE id=?", lockedBy))!),
       comments: [],
       snapshots: [],
       present: [],
