@@ -34,11 +34,77 @@
 .mail-gate-icon {
   color: var(--secondary);
 }
+/* The lock screen's hint, and the offer above the mail after unlocking
+   with the passphrase (components/mail/passkey-offer.tsx). */
+.mail-passkey-hint {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: var(--text-sm);
+}
+.mail-passkey-hint svg {
+  flex: none;
+  margin-top: 2px;
+}
+.mail-passkey-offer {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.mail-passkey-offer-icon {
+  flex: none;
+  color: var(--secondary);
+}
+.mail-passkey-offer-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mail-passkey-offer-body p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.mail-passkey-offer .mail-passkey-offer-title {
+  font-weight: 600;
+  font-size: var(--text-base);
+}
 .mail-gate-links {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* The ways out below the form: one size, left aligned, the icon on the
+   first line, wrapping under the text rather than centred. */
+.mail-gate-links .text-button {
+  font-size: var(--text-sm);
+  text-align: left;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+.mail-gate-links .text-button svg {
+  flex: none;
+  margin-top: 2px;
+}
+/* The hint's action reads as a link inside its sentence. */
+.mail-passkey-hint .text-button {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  color: var(--accent);
+  text-align: left;
+}
+.mail-passkey-hint .text-button:hover {
+  text-decoration: underline;
 }
 .mail-form {
   display: flex;
@@ -53,6 +119,16 @@
 }
 .mail-form .ui-button {
   align-self: flex-start;
+}
+/* Phones: the unlock buttons across the card, in reach of the thumb. */
+@media (max-width: 767.98px) {
+  .mail-gate {
+    padding: var(--space-6) var(--space-4);
+  }
+  .mail-gate-card .mail-form > .ui-button {
+    align-self: stretch;
+    justify-content: center;
+  }
 }
 .mail-form-pair {
   display: grid;
@@ -83,6 +159,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+/* The apps that unlock the vault with Face ID, Touch ID or the fingerprint
+   (components/mail/mail-settings.tsx). */
+.mail-app-devices {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mail-app-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
 }
 .mail-warning,
 .mail-note,

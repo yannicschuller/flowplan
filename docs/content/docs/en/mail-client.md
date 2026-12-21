@@ -14,7 +14,7 @@ The mail client is **off** on every instance at first. Admins switch it on under
 
 Switched off, there is no tab, and the server answers every request to the mail client with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.
 
-Mail is also a building block, **Email**, with the same cards as the other features: off under **Settings → Instance → Features of this instance**, it is off as with the switch above ([Features of the instance](/instance-features)); workspace owners hide the tab for their workspace, and everyone hides it for themselves under **Settings → Features** ([Show and hide features](/settings#show-and-hide-features)). The [feature assistant](/feature-assistant) asks **Do you want to read your email in Flowplan?** when you start. Hiding it deletes nothing: the vault and the accounts stay.
+Mail is also a building block, **Email**: off under **Settings → Instance → Features of this instance**, it is off as with the switch above ([Features of the instance](/instance-features)); owners hide it for their workspace, everyone for themselves under **Settings → Features**. The [feature assistant](/feature-assistant) asks about it when you start. Hiding deletes nothing.
 
 ## Setting up mail {since=0.15.1}
 
@@ -25,6 +25,10 @@ Open the **Mail** tab in the sidebar (or **Open mail** in the search). The first
 3. **Add account** connects your first mailbox.
 
 After a reload and after a while without activity, mail is **locked**: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. How many minutes until mail locks itself is set in the **Mail settings** (the gear), 30 minutes by default. There you also change the passphrase, create a new recovery key, add a **passkey to unlock** or delete the vault.
+
+**Unlock faster with Touch ID, Face ID or Windows Hello:** if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: **Unlock with … next time?**. **Set up** creates a passkey on this device that opens the vault; from then on the lock screen shows **Unlock with a passkey**. **Later** asks again at the next unlock, **Don't ask again** is remembered on this device for you. Without WebAuthn's PRF extension Flowplan says so, and the passphrase stays the way in. The iPhone and Android app does not ask: its web view cannot use such passkeys.
+
+In the app for iPhone, iPad and Android, whose window offers no passkeys, **Face ID**, **Touch ID** or the **fingerprint** open the vault: when unlocking with the passphrase, tick **Unlock with Face ID in this app from now on**, or choose **Unlock with Face ID in this app** in the mail settings. The app keeps a random key behind the device's biometrics that opens the vault key – the server never sees it. The mail settings list the apps; **Remove** takes an app's access away.
 
 ## Adding accounts {since=0.15.1}
 
@@ -38,15 +42,15 @@ Flowplan knows these providers and fills in the servers itself.
 
 | Provider | Sign-in |
 | --- | --- |
-| **Gmail**, Google Workspace | App password: switch on 2-Step Verification, create one at `myaccount.google.com/apppasswords`, IMAP on in the Gmail settings. Workspace addresses: **Set up manually** with `imap.gmail.com` and `smtp.gmail.com`. |
-| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Sign in with Microsoft** – Microsoft usually no longer accepts plain passwords for mail programs. Only when the admins have entered an application ID; with Microsoft 365 the organisation must allow IMAP and SMTP. |
+| **Gmail**, Google Workspace | App password (2-Step Verification on, then `myaccount.google.com/apppasswords`); IMAP on in the Gmail settings. Workspace: **Set up manually**. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Sign in with Microsoft** (Microsoft mostly refuses plain passwords), once the admins have entered an application ID. |
 | **iCloud** | App password from `account.apple.com` (Sign-In and Security). |
 | **Yahoo**, **Fastmail** | App password. |
 | **GMX**, **WEB.DE** | Your password; first switch on POP3/IMAP in the web mail settings. |
 | **Posteo**, **mailbox.org**, **Telekom** | Your password (Telekom: the e-mail password). |
-| **Your own server** | **Set up manually**: IMAP on 993, SMTP on 465 or 587, TLS 1.3. |
+| **Your own server** | **Set up manually** (see [Limits](#limits)). |
 
-A server that only accepts connections from a company network or VPN can't be reached: the connection comes from the Flowplan server.
+A server reachable only from a company network or VPN can't be connected.
 
 ## Reading mail {since=0.15.1}
 
@@ -97,9 +101,9 @@ What the card shows is stored like ordinary page content and visible to everyone
 
 Share an account you connected with single people or a whole workspace: **…** next to the account → **Share …**. Everyone with access reads the mail, sends as this address, moves and flags mail. Only the person who shared it changes, shares on and deletes it.
 
-Shared mailboxes appear in the **Mail** tab under **Shared mailboxes**, with “Shared by …” or “Shared with …”; **All inboxes** includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it. The relay's limits still count per person.
+Shared mailboxes appear in the **Mail** tab under **Shared mailboxes**, with “Shared by …” or “Shared with …”; **All inboxes** includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it.
 
-Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault yet get access once they have set up mail and someone with access opens mail – new members of a shared workspace as well. Guests never.
+Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault get access once they have set up mail and someone with access opens mail. Guests never.
 
 **Manage sharing …** removes people. The mailbox then gets a new key right away. But who had it may already know the password: change it at the provider and enter it again under **Edit account** (with **Sign in with Microsoft**: sign in again and end old sessions). **Stop sharing** puts the account back into your vault; members can **leave** a mailbox.
 
@@ -115,9 +119,9 @@ When the admins have switched on **AI for mail**, an open mail offers **Summariz
 
 **AI for mail** is off by default. Only on a click does the text of that one mail go through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption.
 
-## Offline and on several devices {since=0.15.1}
+## Offline {since=0.15.1}
 
-Mail needs a connection: the browser reaches the mail server only through the Flowplan server. Lists and opened mails stay cached on the device, encrypted with a key from your vault, so folders open at once – but offline there is no new mail and nothing is sent. On another device you unlock with the same passphrase or a passkey; **Delete the vault** also clears the device's cache.
+Mail needs a connection to the Flowplan server. Lists and opened mails stay cached on the device, encrypted, so folders open at once; offline there is no new mail and nothing is sent. **Delete the vault** also clears the cache.
 
 ## Limits {since=0.15.1}
 
@@ -146,9 +150,9 @@ A person's mail accounts are kept in their **mail vault**: encrypted in the brow
 
 ## Signing in with Microsoft, Gmail with an app password {since=0.15.1}
 
-Without further setup, people connect their accounts with IMAP and SMTP and a password (an app password for Gmail). For **Sign in with Microsoft**, admins enter the **application ID** of an app registration of their own – the GUID, as a public client (platform “single-page application”, redirect URI `https://<your instance>/mail/oauth`).
+For **Sign in with Microsoft**, admins enter the **application ID** of an app registration of their own – the GUID, as a public client (platform “single-page application”, redirect URI `https://<your instance>/mail/oauth`).
 
-The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is never needed and cannot be entered. Only with an application ID does the pages' Content Security Policy allow requests to `https://login.microsoftonline.com`.
+The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is never needed and cannot be entered.
 
 There is deliberately no sign-in with Google: Google wants a client secret for web apps, so the exchange for the token would have to go through the server – and the server would see the token. Gmail therefore connects with an app password, which is kept only encrypted in the vault.
 

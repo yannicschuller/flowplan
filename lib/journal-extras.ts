@@ -13,6 +13,7 @@ import { ct } from "./content-locale";
 import { failuresSince } from "./local-auth";
 import { htmlState, stateHtml } from "./document-server";
 import { HttpError } from "./auth";
+import { appUnlockInfo, dropAppUnlockTarget } from "./app-unlock";
 import { isGuest, memberRole, pageRole, requirePage } from "./permissions";
 import { encryptedPageIds } from "./e2ee-server";
 import { calendarRange } from "./database-calendar";
@@ -624,6 +625,8 @@ export async function setJournalLock(user: Identity, journal: Page, pin: string 
     journal.id,
   );
   await run("DELETE FROM journal_unlocks WHERE page_id=?", journal.id);
+  // Face ID in the app (lib/app-unlock.ts) was set up with the old PIN.
+  await dropAppUnlockTarget({ kind: "journal", id: journal.id });
   if (pin) await unlockUntil(user, journal);
   return { revoked: pin ? (await revokePublicAccess(user, journal)) : 0 };
 }
@@ -773,21 +776,37 @@ export async function mayUnlockJournalWithPasskey(user: Identity, journal: Page)
 export async function journalLockPasskey(user: Identity, journal: Page) {
   return (await mayUnlockJournalWithPasskey(user, journal)) && !!(await one("SELECT 1 FROM passkeys WHERE user_id=? LIMIT 1", user.id));
 }
+// Face ID, Touch ID or the fingerprint in the app (lib/app-unlock.ts): the
+// same rule as the passkey – only whoever set the PIN.
+export async function journalAppUnlock(user: Identity, journal: Page) {
+  return await appUnlockInfo(user, { kind: "journal", id: journal.id }, await mayUnlockJournalWithPasskey(user, journal));
+}
 // After the passkey was confirmed: the journal opens like with the right
 // PIN (15 minutes, the lock button ends it). Failed or cancelled passkeys
 // never count against the PIN's limits.
-export async function unlockJournalWithPasskey(user: Identity, journal: Page) {
+export async function unlockJournalWithPasskey(user: Identity, journal: Page, setterOnly = JOURNAL_PASSKEY_SETTER_ONLY) {
   const row = await settingsRow(journal.id);
   if (!row?.lock_hash) throw new HttpError(409, JOURNAL_NO_PIN);
-  if (!(await mayUnlockJournalWithPasskey(user, journal))) throw new HttpError(403, JOURNAL_PASSKEY_SETTER_ONLY);
+  if (!(await mayUnlockJournalWithPasskey(user, journal))) throw new HttpError(403, setterOnly);
   await unlockUntil(user, journal);
 }
 // The route's step (POST /api/auth/journal-passkey) once the passkey is
-// verified: the journal by its id, readable for the person.
-export async function unlockJournalPageWithPasskey(user: Identity, pageId: string) {
+// verified: the journal by its id, readable for the person. The same for
+// Face ID in the app (POST /api/auth/journal-app-unlock, lib/app-unlock.ts).
+export async function unlockJournalPageWithPasskey(user: Identity, pageId: string, setterOnly = JOURNAL_PASSKEY_SETTER_ONLY) {
   const journal = await requirePage(user, pageId);
   if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
-  await unlockJournalWithPasskey(user, journal);
+  await unlockJournalWithPasskey(user, journal, setterOnly);
+}
+export const JOURNAL_APP_SETTER_ONLY = "Mit Biometrie entsperrt nur, wer die PIN gesetzt hat.";
+// Setting up Face ID in the app for a journal (POST
+// /api/auth/app-unlock-register): only whoever set the PIN, and only with
+// the PIN – checked under its limits like at the lock screen.
+export async function proveJournalPin(user: Identity, pageId: string, pin: string) {
+  const journal = await requirePage(user, pageId);
+  if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
+  if (!(await mayUnlockJournalWithPasskey(user, journal))) throw new HttpError(403, JOURNAL_APP_SETTER_ONLY);
+  await unlockJournal(user, journal, pin);
 }
 export async function lockJournalNow(user: Identity, journal: Page) {
   await run("DELETE FROM journal_unlocks WHERE user_id=? AND page_id=?", user.id, journal.id);

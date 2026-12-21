@@ -2,10 +2,12 @@
 // "Mail einrichten" and "Mail entsperren" (docs/specs/mail.md, part 3): the
 // mail passphrase (with a strength hint) and the recovery key shown once,
 // like encrypted spaces; unlocking with the passphrase, a passkey (WebAuthn
-// PRF) or the recovery key with a new passphrase; and the reset when both
-// are lost. Keys never leave the browser.
+// PRF, with a hint where to set one up, components/mail/passkey-offer.tsx),
+// Face ID / Touch ID / the fingerprint in the iPhone, iPad and Android app
+// (lib/app-biometric.ts) or the recovery key with a new passphrase; and the
+// reset when both are lost. Keys never leave the browser.
 import { useState } from "react";
-import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, Warning, EnvelopeSimple } from "@phosphor-icons/react";
+import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, ScanSmiley, Warning, EnvelopeSimple } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
 import { passphraseStrength } from "@/lib/mail-app/prefs";
 import { useT } from "../i18n";
@@ -15,6 +17,9 @@ import { confirmDanger } from "../confirm-dialog";
 import { Button, EmptyState } from "../ui-kit";
 import { mailErrorText, useMail } from "./use-mail";
 import { passkeysPossible } from "./runtime";
+import { appDeviceLabel, useBiometricDevice } from "../app-unlock";
+import { showToast } from "../toast";
+import { PasskeyHint } from "./passkey-offer";
 
 type T = (de: string, en: string) => string;
 
@@ -201,7 +206,22 @@ export function MailUnlock() {
     [recovery, setRecovery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [resetOpen, setResetOpen] = useState(false);
+    [resetOpen, setResetOpen] = useState(false),
+    [offer, setOffer] = useState(false);
+  // In the app: Face ID where this app's entry is in the vault, else the
+  // offer to set it up with the next passphrase unlock.
+  const device = useBiometricDevice(true);
+  const appReady = !!device && device.slots.includes("mail") && snapshot.devices.length > 0;
+  const unlockWithPassphrase = async () => {
+    await runtime.unlock(passphrase);
+    if (offer && device && !appReady)
+      await runtime
+        .addAppDevice(appDeviceLabel())
+        .then(() => showToast({ text: t(`${device.name} ist eingerichtet.`, `${device.name} is set up.`) }))
+        .catch((err: unknown) => {
+          if (!(err instanceof Error && err.message === "cancelled")) showToast({ tone: "error", text: mailErrorText(err, t) });
+        });
+  };
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -224,7 +244,7 @@ export function MailUnlock() {
           className="mail-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => (mode === "passphrase" ? runtime.unlock(passphrase) : runtime.recover(recovery, passphrase)));
+            void run(() => (mode === "passphrase" ? unlockWithPassphrase() : runtime.recover(recovery, passphrase)));
           }}
         >
           {mode === "recovery" && (
@@ -245,6 +265,12 @@ export function MailUnlock() {
             />
           </label>
           {mode === "recovery" && <StrengthMeter passphrase={passphrase} />}
+          {mode === "passphrase" && device && !appReady && (
+            <label className="checkbox-label mail-check">
+              <input type="checkbox" checked={offer} onChange={(e) => setOffer(e.target.checked)} />
+              {t(`In dieser App künftig mit ${device.name} entsperren`, `Unlock with ${device.name} in this app from now on`)}
+            </label>
+          )}
           {error && (
             <p className="form-error" role="alert">
               {error}
@@ -253,11 +279,17 @@ export function MailUnlock() {
           <Button type="submit" variant="primary" loading={busy}>
             {t("Entsperren", "Unlock")}
           </Button>
+          {mode === "passphrase" && device && appReady && (
+            <Button icon={device.face ? <ScanSmiley size={16} /> : <Fingerprint size={16} />} disabled={busy} onClick={() => void run(() => runtime.unlockWithApp())}>
+              {t(`Mit ${device.name} entsperren`, `Unlock with ${device.name}`)}
+            </Button>
+          )}
           {mode === "passphrase" && snapshot.passkeys.length > 0 && passkeysPossible() && (
             <Button icon={<Fingerprint size={16} />} disabled={busy} onClick={() => void run(() => runtime.unlockWithPasskey())}>
               {t("Mit Passkey entsperren", "Unlock with a passkey")}
             </Button>
           )}
+          {mode === "passphrase" && <PasskeyHint />}
         </form>
         <div className="mail-gate-links">
           <button type="button" className="text-button" onClick={() => setMode(mode === "passphrase" ? "recovery" : "passphrase")}>

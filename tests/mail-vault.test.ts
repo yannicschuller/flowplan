@@ -173,3 +173,63 @@ test("Content Security Policy: the ISPDB, Microsoft's token endpoint only with a
   assert.equal(connect(contentSecurityPolicy("n", false)), "connect-src 'self'");
   assert.equal(connect(contentSecurityPolicy("n", false, [], true, [], { google: true }, ["wss://flowplan.example.test", "https://login.microsoftonline.com"])), "connect-src 'self' wss://flowplan.example.test https://login.microsoftonline.com");
 });
+
+test("vault: apps unlock with the secret they keep behind their biometrics; removing the entry revokes", async () => {
+  const { key, body } = await vault.createVault("my mail passphrase", ACCOUNTS);
+  assert.deepEqual(body.devices, []);
+  const phone = new Uint8Array(randomBytes(32)),
+    tablet = new Uint8Array(randomBytes(32));
+  const one1 = await vault.addDevice(body, key, phone, "Flowplan app · iPhone", 1000);
+  const two = await vault.addDevice(one1.body, key, tablet, "Flowplan app · iPad");
+  assert.notEqual(one1.id, two.id);
+  assert.match(one1.id, /^[A-Za-z0-9_-]{22}$/);
+  assert.deepEqual(
+    two.body.devices!.map((d) => [d.label, d.wrap.alg]),
+    [
+      ["Flowplan app · iPhone", "HKDF-SHA256/AES-256-GCM"],
+      ["Flowplan app · iPad", "HKDF-SHA256/AES-256-GCM"],
+    ],
+  );
+  assert.equal(two.body.devices![0].createdAt, 1000);
+  // Each app's secret finds its own entry.
+  const viaPhone = await vault.unlockWithDevice(two.body, phone);
+  assert.equal(viaPhone.id, one1.id);
+  assert.deepEqual(await vault.decryptVault(viaPhone.key, body.data), ACCOUNTS);
+  assert.equal((await vault.unlockWithDevice(two.body, tablet)).id, two.id);
+  // A wrong secret, or a PRF output, opens nothing (its own HKDF info).
+  await assert.rejects(() => vault.unlockWithDevice(two.body, new Uint8Array(randomBytes(32))), vault.DecryptError);
+  const withPrf = await vault.addPrf(two.body, key, "cred-1", new Uint8Array(32), phone);
+  await assert.rejects(() => vault.unlockWithPrf(withPrf, "cred-1", tablet), vault.DecryptError);
+  assert.notDeepEqual(withPrf.prf[0].wrap, withPrf.devices![0].wrap);
+  // Removed: that app is out, the other stays.
+  const removed = vault.removeDevice(two.body, one1.id);
+  await assert.rejects(() => vault.unlockWithDevice(removed, phone), vault.DecryptError);
+  assert.equal((await vault.unlockWithDevice(removed, tablet)).id, two.id);
+  // Only 32-byte secrets, at most MAIL_VAULT_MAX_DEVICES.
+  await assert.rejects(() => vault.addDevice(body, key, new Uint8Array(16), "x"), /32 bytes/);
+  let many = body;
+  for (let i = 0; i < vault.MAIL_VAULT_MAX_DEVICES; i++) many = (await vault.addDevice(many, key, new Uint8Array(randomBytes(32)), `App ${i}`)).body;
+  await assert.rejects(() => vault.addDevice(many, key, phone, "one more"), /At most/);
+  // Stored by the server; a browser of an older build (no `devices`) keeps them.
+  const { getMailVault } = await import("../lib/mail-vault-server");
+  const carla = { id: id() };
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", carla.id, carla.id, "Carla", "carla@example.test");
+  await putMailVault(carla, { baseVersion: null, ...two.body });
+  assert.deepEqual((await getMailVault(carla))!.devices, two.body.devices);
+  const { devices: _left, ...older } = two.body;
+  await putMailVault(carla, { baseVersion: 1, ...older });
+  assert.deepEqual((await getMailVault(carla))!.devices, two.body.devices);
+  await putMailVault(carla, { baseVersion: 2, ...removed });
+  assert.deepEqual((await getMailVault(carla))!.devices!.map((d) => d.id), [two.id]);
+  await putMailVault(carla, { baseVersion: 3, ...removed, devices: [] });
+  assert.deepEqual((await getMailVault(carla))!.devices, []);
+  // Shapes: unique ids, bounded.
+  for (const bad of [
+    { ...removed, devices: [...two.body.devices!, two.body.devices![0]] },
+    { ...removed, devices: [{ ...two.body.devices![0], label: "x".repeat(101) }] },
+    { ...removed, devices: [{ ...two.body.devices![0], extra: 1 }] },
+    { ...removed, devices: [{ ...two.body.devices![0], id: "no spaces" }] },
+  ])
+    await assert.rejects(() => putMailVault(carla, { baseVersion: 4, ...bad }));
+  await assert.rejects(() => putMailVault(carla, { baseVersion: 4, ...many, devices: [...many.devices!, two.body.devices![0]] }));
+});

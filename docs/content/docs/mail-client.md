@@ -14,7 +14,7 @@ Der Mail-Client ist auf jeder Instanz zunächst **aus**. Admins schalten ihn unt
 
 Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den Mail-Client mit „nicht gefunden“. Die Umgebungsvariable `FLOWPLAN_MAIL_CLIENT=off` schaltet ihn fest aus, auch wenn er in den Einstellungen an ist. Demo-Konten bekommen den Mail-Client nie, ebenso Konten, die die Zwei-Faktor-Anmeldung noch einrichten müssen.
 
-Mail ist außerdem ein Baustein, **E-Mail**, mit denselben Karten wie die anderen Funktionen: Unter **Einstellungen → Instanz → Funktionen dieser Instanz** ausgeschaltet, ist er aus wie mit dem Schalter oben ([Funktionen der Instanz](/instance-features)); Eigentümer blenden den Tab für ihren Arbeitsbereich aus, und jede Person blendet ihn unter **Einstellungen → Funktionen** für sich aus ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). Der [Funktions-Assistent](/feature-assistant) fragt zum Start **Möchtest du deine E-Mails in Flowplan lesen?**. Ausblenden löscht nichts: Tresor und Konten bleiben.
+Mail ist außerdem ein Baustein, **E-Mail**: Unter **Einstellungen → Instanz → Funktionen dieser Instanz** ausgeschaltet, ist er aus wie mit dem Schalter oben ([Funktionen der Instanz](/instance-features)); Eigentümer blenden ihn für ihren Arbeitsbereich aus, jede Person für sich unter **Einstellungen → Funktionen**. Der [Funktions-Assistent](/feature-assistant) fragt zum Start danach. Ausblenden löscht nichts.
 
 ## Mail einrichten {since=0.15.1}
 
@@ -25,6 +25,10 @@ Mail ist außerdem ein Baustein, **E-Mail**, mit denselben Karten wie die andere
 3. Mit **Konto hinzufügen** verbindest du dein erstes Postfach.
 
 Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den **Mail-Einstellungen** (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
+
+**Schneller entsperren mit Touch ID, Face ID oder Windows Hello:** Hat dein Gerät eine eingebaute Anmeldung per Fingerabdruck oder Gesicht, fragt Flowplan nach dem Entsperren mit der Passphrase einmal **Nächstes Mal mit … entsperren?**. **Einrichten** legt auf diesem Gerät einen Passkey an, der den Tresor öffnet; danach erscheint auf dem Sperrbildschirm **Mit Passkey entsperren**. **Später** fragt beim nächsten Entsperren wieder, **Nicht mehr fragen** merkt sich das Gerät für dich. Ohne die PRF-Erweiterung von WebAuthn sagt Flowplan das, und die Passphrase bleibt der Weg. In der iPhone- und Android-App fragt Flowplan nicht: Ihre Web-Ansicht kann solche Passkeys nicht nutzen.
+
+In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, öffnen **Face ID**, **Touch ID** oder der **Fingerabdruck** den Tresor: beim Entsperren mit der Passphrase **In dieser App künftig mit Face ID entsperren** ankreuzen oder in den Mail-Einstellungen **In dieser App mit Face ID entsperren** wählen. Die App bewahrt einen zufälligen Schlüssel hinter der Biometrie des Geräts auf, der den Tresorschlüssel öffnet – der Server sieht ihn nie. Die Mail-Einstellungen listen die Apps; **Entfernen** nimmt einer App den Zugang.
 
 ## Konten hinzufügen {since=0.15.1}
 
@@ -38,15 +42,15 @@ Diese Anbieter kennt Flowplan und trägt die Server selbst ein.
 
 | Anbieter | Anmeldung |
 | --- | --- |
-| **Gmail**, Google Workspace | App-Passwort: Bestätigung in zwei Schritten einschalten, unter `myaccount.google.com/apppasswords` eins erstellen, IMAP in den Gmail-Einstellungen an. Adressen von Workspace: **Manuell einrichten** mit `imap.gmail.com` und `smtp.gmail.com`. |
-| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Mit Microsoft anmelden** – einfache Passwörter nimmt Microsoft für Mailprogramme meist nicht mehr an. Nur wenn die Admins eine Anwendungs-ID eingetragen haben; bei Microsoft 365 muss die Organisation IMAP und SMTP erlauben. |
+| **Gmail**, Google Workspace | App-Passwort (Bestätigung in zwei Schritten an, dann `myaccount.google.com/apppasswords`); IMAP in den Gmail-Einstellungen an. Workspace: **Manuell einrichten**. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Mit Microsoft anmelden** (einfache Passwörter lehnt Microsoft meist ab), sobald die Admins eine Anwendungs-ID eingetragen haben. |
 | **iCloud** | App-Passwort von `account.apple.com` (Anmeldung und Sicherheit). |
 | **Yahoo**, **Fastmail** | App-Passwort. |
 | **GMX**, **WEB.DE** | Dein Passwort; vorher POP3/IMAP in den Einstellungen des Webmailers einschalten. |
 | **Posteo**, **mailbox.org**, **Telekom** | Dein Passwort (Telekom: das E-Mail-Passwort). |
-| **Eigener Server** | **Manuell einrichten**: IMAP auf 993, SMTP auf 465 oder 587, TLS 1.3. |
+| **Eigener Server** | **Manuell einrichten** (siehe [Grenzen](#grenzen)). |
 
-Einen Server, der nur Verbindungen aus dem Firmennetz oder einem VPN annimmt, erreicht Flowplan nicht: Die Verbindung kommt vom Flowplan-Server.
+Ein Server, der nur aus dem Firmennetz oder VPN erreichbar ist, lässt sich nicht verbinden.
 
 ## Mails lesen {since=0.15.1}
 
@@ -97,9 +101,9 @@ Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für all
 
 Ein Konto, das du verbunden hast, teilst du mit einzelnen Personen oder einem ganzen Arbeitsbereich: **…** neben dem Konto → **Teilen …**. Alle mit Zugriff lesen die Mails, senden als diese Adresse, verschieben und markieren Mails. Ändern, weiter teilen und löschen darf nur, wer es geteilt hat.
 
-Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Gesendet wird als die Adresse des Postfachs, wer gesendet hat, speichert Flowplan nicht. Die Grenzen des Relays zählen weiter je Person.
+Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Gesendet wird als die Adresse des Postfachs, wer gesendet hat, speichert Flowplan nicht.
 
-Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang, sobald die Person Mail eingerichtet hat und jemand mit Zugriff Mail öffnet – ebenso neue Mitglieder eines geteilten Arbeitsbereichs. Gäste nie.
+Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang, sobald die Person Mail eingerichtet hat und jemand mit Zugriff Mail öffnet. Gäste nie.
 
 **Freigabe verwalten …** entfernt Personen. Das Postfach bekommt dann sofort einen neuen Schlüssel. Wer es hatte, kann das Passwort aber schon kennen: Ändere es beim Anbieter und trage es unter **Konto bearbeiten** neu ein (bei **Mit Microsoft anmelden**: neu anmelden und alte Sitzungen beenden). **Teilen beenden** legt das Konto zurück in deinen Tresor; Mitglieder können ein Postfach **verlassen**.
 
@@ -115,9 +119,9 @@ Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten 
 
 **KI für Mail** ist standardmäßig aus. Nur auf Klick geht der Text dieser einen Mail über den Server an den [KI-Anbieter](/ai) der Instanz – für genau diese Aktion verlässt er die Verschlüsselung.
 
-## Offline und auf mehreren Geräten {since=0.15.1}
+## Offline {since=0.15.1}
 
-Mail braucht eine Verbindung: Der Browser erreicht den Mailserver nur über den Flowplan-Server. Listen und geöffnete Mails bleiben auf dem Gerät zwischengespeichert, verschlüsselt mit einem Schlüssel aus deinem Tresor, darum öffnen sich Ordner sofort – offline gibt es aber keine neuen Mails, und nichts wird gesendet. Auf einem anderen Gerät entsperrst du mit derselben Passphrase oder einem Passkey; **Tresor löschen** leert auch den Zwischenspeicher des Geräts.
+Mail braucht eine Verbindung zum Flowplan-Server. Listen und geöffnete Mails bleiben verschlüsselt auf dem Gerät zwischengespeichert, Ordner öffnen sich daher sofort; offline gibt es keine neuen Mails, und nichts wird gesendet. **Tresor löschen** leert auch den Zwischenspeicher.
 
 ## Grenzen {since=0.15.1}
 
@@ -146,9 +150,9 @@ Die Mailkonten einer Person stehen in ihrem **Mail-Tresor**: verschlüsselt im B
 
 ## Anmeldung mit Microsoft, Gmail mit App-Passwort {since=0.15.1}
 
-Ohne weitere Einrichtung verbinden Personen ihre Konten mit IMAP und SMTP und einem Passwort (bei Gmail ein App-Passwort). Für **Mit Microsoft anmelden** tragen Admins die **Anwendungs-ID** einer eigenen App-Registrierung ein – die GUID, als öffentlicher Client (Plattform „Single-Page-Anwendung“, Umleitungs-URI `https://<deine Instanz>/mail/oauth`).
+Für **Mit Microsoft anmelden** tragen Admins die **Anwendungs-ID** einer eigenen App-Registrierung ein – die GUID, als öffentlicher Client (Plattform „Single-Page-Anwendung“, Umleitungs-URI `https://<deine Instanz>/mail/oauth`).
 
-Die Anmeldung läuft ganz im Browser (OAuth mit PKCE); ein Client-Secret wird nie gebraucht und lässt sich nicht eintragen. Erst mit einer Anwendungs-ID erlaubt die Content Security Policy der Seiten Anfragen an `https://login.microsoftonline.com`.
+Die Anmeldung läuft ganz im Browser (OAuth mit PKCE); ein Client-Secret wird nie gebraucht und lässt sich nicht eintragen.
 
 Eine Anmeldung mit Google gibt es bewusst nicht: Google verlangt für Web-Apps ein Client-Secret, der Tausch gegen das Token müsste dann über den Server laufen – und der Server sähe das Token. Gmail verbindet sich deshalb mit einem App-Passwort, das nur verschlüsselt im Tresor liegt.
 
