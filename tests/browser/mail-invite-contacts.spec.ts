@@ -124,7 +124,9 @@ test("mail: an invitation's attendees are matched with contacts and linked to th
     await row.locator("a").click();
     await page.getByRole("region", { name: "Einladung" }).getByRole("button", { name: "In Kalender übernehmen" }).click();
     const dialog = page.getByRole("dialog", { name: "In Kalender übernehmen" });
-    await dialog.getByLabel("Datenbank", { exact: true }).selectOption(meetings);
+    await expect(dialog).toBeVisible();
+    // The label also holds the chosen option's text (components/select.tsx).
+    await dialog.getByLabel(/^Datenbank/).selectOption(meetings);
     await dialog.getByLabel("Kontakte-Datenbank").selectOption(contacts);
 
     // No relation yet: added from the dialog.

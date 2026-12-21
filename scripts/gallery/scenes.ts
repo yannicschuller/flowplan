@@ -6652,7 +6652,7 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
       await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).click();
       const add = dialog(page, "Add to calendar");
-      await add.getByLabel("Database", { exact: true }).selectOption(meetings);
+      await add.getByLabel(/^Database/).selectOption(meetings);
       await add.getByLabel("Contacts database").selectOption(clients);
       await add.getByRole("button", { name: "Add as contact" }).waitFor();
       await add.getByRole("checkbox", { name: /Lena Hoffmann/ }).waitFor();
