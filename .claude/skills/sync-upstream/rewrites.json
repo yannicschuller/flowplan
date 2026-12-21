@@ -74418,7 +74418,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px)."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",
@@ -93353,7 +93353,7 @@
       "to": [
         "tests/browser/formula-date-format.spec.ts"
       ],
-      "note": "No raised test.setTimeout (anti-slop/no-flake-masking)."
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the column head opens a menu, \"Eigenschaft bearbeiten\" opens the dialog; the standard date format is ISO (\"2027-09-24\"), so the formatted result is checked as a .date-cell (none before the format)."
     },
     {
       "from": "tests/browser/sidebar-tab-loading.spec.ts",
@@ -93757,6 +93757,22 @@
         "tests/mail-open-speed.test.ts"
       ],
       "note": "Strict lint: waits on a first-task-running deferred instead of fixed sleeps."
+    },
+    {
+      "from": "tests/browser/desktop-titlebar.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/desktop-titlebar.spec.ts"
+      ],
+      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules."
+    },
+    {
+      "from": "app/desktop-chrome.css",
+      "names": [],
+      "to": [
+        "app/desktop-chrome.css"
+      ],
+      "note": "#1374 overlay title bar: K-Note's sidebar head is .sidebar-toolbar (upstream renamed its own to .sidebar-top) and its top bar's padding floor is 14 px (upstream 27 px)."
     }
   ]
 }

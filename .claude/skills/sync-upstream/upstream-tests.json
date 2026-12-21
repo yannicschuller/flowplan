@@ -3022,6 +3022,10 @@
       "upstream": "3e03c3d01b0b050ec646fe5cbcaf6d41491dc3ac",
       "fork": "cb6402375b029bbf57e1ef614ea17aa8e403b9a3"
     },
+    "tests/browser/desktop-titlebar.spec.ts": {
+      "upstream": "7b452a33f9185767167b975e7fb506d3f112e83a",
+      "fork": "326143a699300afdb36875b48cd278f6bd2f74f4"
+    },
     "tests/browser/device-ai.spec.ts": {
       "upstream": "e18363276482552e205f6d890a5c0e07956b9dfa",
       "fork": "88018d07dc010d290668dd072716fdada1432b31"
@@ -3276,7 +3280,7 @@
     },
     "tests/browser/formula-date-format.spec.ts": {
       "upstream": "a919a130a5d77c4af07cacca2646e84a5d2e8033",
-      "fork": "ffba870f3b6c2d2d643ddb2c1893f686d102f047"
+      "fork": "3fe7d93682664e575d1ef3ffd12d7db7e560e023"
     },
     "tests/browser/formula-link.spec.ts": {
       "upstream": "179e21317aba5afe6b085a7ac7dc8ef6be333363",
@@ -5936,7 +5940,7 @@
     },
     "tests/desktop-chrome.test.ts": {
       "upstream": "8b57f475b83b9ba0d055981175f98c0a27d343c7",
-      "fork": "68c5893869f71e061cd6cd36e4c0fd5d2f6a483a"
+      "fork": "83dcbb07709e2d104d0f4389c8c1e2b070d7fe68"
     },
     "tests/desktop-identity.test.ts": {
       "upstream": "907440066b21ee2d1205a71d848241fefb2062d9",

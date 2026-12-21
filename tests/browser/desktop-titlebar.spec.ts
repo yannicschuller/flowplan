@@ -33,7 +33,7 @@ const probe = (page: Page) =>
     return {
       region: region(topbar),
       buttonRegion: region(Array.from(topbar.querySelectorAll("button")).find((b) => b.getClientRects().length > 0) || null),
-      sidebarRegion: region(document.querySelector("aside.sidebar .sidebar-top")),
+      sidebarRegion: region(document.querySelector("aside.sidebar .sidebar-toolbar")),
       padding: parseFloat(getComputedStyle(topbar).paddingRight),
       controls: root.getPropertyValue("--desktop-titlebar-controls").trim(),
       color: root.getPropertyValue("--desktop-titlebar-color").trim(),
@@ -66,7 +66,7 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   expect(browser.region).not.toBe("drag");
   expect(browser.controls).toBe("");
   expect(browser.color).toBe("");
-  expect(browser.padding).toBe(27);
+  expect(browser.padding).toBe(14);
 
   // The app with the overlay: the top bar and the sidebar's head drag the
   // window, the buttons in them do not.
@@ -78,14 +78,14 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   // The window buttons' room comes from env(titlebar-area-*), which only
   // the app's window has: a browser substitutes the fallbacks (0 px room).
   expect(light.controls.replace(/\s+/g, " ")).toBe("max(0px, calc(100vw - 0px - 100vw))");
-  expect(light.padding).toBe(27);
+  expect(light.padding).toBe(14);
   // The buttons' colours: the look's own background and text.
-  expect(light.color.toLowerCase()).toBe("#fcfbf8");
-  expect(light.symbol.toLowerCase()).toBe("#1d1c22");
+  expect(light.color.toLowerCase()).toBe("#fff");
+  expect(light.symbol.toLowerCase()).toBe("#252522");
   await setFrame(page, { titlebar: "overlay", theme: "dark" });
   const dark = await probe(page);
-  expect(dark.color.toLowerCase()).toBe("#16151b");
-  expect(dark.symbol.toLowerCase()).toBe("#ecebf1");
+  expect(dark.color.toLowerCase()).toBe("#202020");
+  expect(dark.symbol.toLowerCase()).toBe("#f0efed");
 
   // The update button's room adds to the window buttons'.
   await setFrame(page, { titlebar: "overlay", insetRight: 48, theme: "light" });
@@ -99,8 +99,11 @@ test("the desktop app's overlay title bar: drag area, room for the window button
 
   // The rule itself, as the stylesheet has it: the room from env().
   const rule = await page.evaluate(() => {
+    // K-Note: the legacy sheets sit in @layer legacy, so the rule is looked for in nested rules too.
+    const rules = (list: CSSRuleList): CSSRule[] =>
+      Array.from(list).flatMap((r) => (r instanceof CSSGroupingRule ? rules(r.cssRules) : [r]));
     for (const sheet of Array.from(document.styleSheets))
-      for (const r of Array.from(sheet.cssRules))
+      for (const r of rules(sheet.cssRules))
         if (r instanceof CSSStyleRule && r.selectorText.includes('data-desktop-titlebar="overlay"') && r.selectorText.trim().endsWith(".topbar"))
           return r.style.getPropertyValue("padding-right");
     return "";

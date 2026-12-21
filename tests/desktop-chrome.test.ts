@@ -71,7 +71,7 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
   // colours for the buttons; a docked panel's head takes the room instead.
   assert.match(css, /--desktop-titlebar-controls: max\(0px, calc\(100vw - env\(titlebar-area-x, 0px\) - env\(titlebar-area-width, 100vw\)\)\);/);
   assert.match(css, /--desktop-titlebar-color: var\(--bg\);\s*--desktop-titlebar-symbol-color: var\(--text\);/);
-  assert.match(css, /html\[data-desktop-titlebar="overlay"\]:not\(\[data-desktop-fullscreen\]\) \.topbar \{\s*padding-right: max\(27px, calc\(var\(--desktop-titlebar-controls\) \+ var\(--desktop-titlebar-inset-right\)\)\);/);
+  assert.match(css, /html\[data-desktop-titlebar="overlay"\]:not\(\[data-desktop-fullscreen\]\) \.topbar \{\s*padding-right: max\(14px, calc\(var\(--desktop-titlebar-controls\) \+ var\(--desktop-titlebar-inset-right\)\)\);/);
   assert.match(css, /:is\(\.ask-panel-head, \.side-panel-head\) \{\s*-webkit-app-region: drag;\s*padding-right: max\(10px, calc\(var\(--desktop-titlebar-controls\)/);
   // No style attributes anywhere (strict CSP): the app sets the properties through the CSSOM.
   assert.doesNotMatch(read("modules/ui/desktop-chrome.ts"), /style/);

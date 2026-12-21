@@ -82,16 +82,16 @@ html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) {
   --desktop-titlebar-color: var(--bg);
   --desktop-titlebar-symbol-color: var(--text);
 }
-html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) :is(.topbar, .sidebar-top, .doclist-head) {
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) :is(.topbar, .sidebar-toolbar, .doclist-head) {
   -webkit-app-region: drag;
 }
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
-  :is(.topbar, .sidebar-top, .doclist-head, .ask-panel-head, .side-panel-head)
+  :is(.topbar, .sidebar-toolbar, .doclist-head, .ask-panel-head, .side-panel-head)
   :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
   -webkit-app-region: no-drag;
 }
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .topbar {
-  padding-right: max(27px, calc(var(--desktop-titlebar-controls) + var(--desktop-titlebar-inset-right)));
+  padding-right: max(14px, calc(var(--desktop-titlebar-controls) + var(--desktop-titlebar-inset-right)));
 }
 /* From 768 px a docked panel ("KI fragen", a record or PDF beside the
    page) is the right column: its head is under the window buttons, and
@@ -104,7 +104,7 @@ html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .topbar {
   html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
     .app-shell:is(.ask-open, :has(> .side-dock-root > .side-panel))
     .topbar {
-    padding-right: max(27px, var(--desktop-titlebar-inset-right));
+    padding-right: max(14px, var(--desktop-titlebar-inset-right));
   }
 }
 /* The sign-in pages: their background is the drag area, as with the
