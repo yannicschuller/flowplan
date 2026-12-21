@@ -62,7 +62,7 @@ type PaneData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
   dashboard?: import("./dashboard-view").DashboardPayload;
   notebook?: import("@/lib/notebook").NotebookPayload;
-  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; protected?: import("./protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
   journal?: unknown;
   properties?: import("@/lib/page-properties").PageMeta;
   propertiesCollapsed?: boolean | null;
@@ -389,7 +389,7 @@ export function SplitPane({
   // Locked (#950, a journal PIN): the lock screen, whatever the kind – a
   // locked database comes without its rows.
   else if (data.locked?.protected) body = <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />;
-  else if (data.locked) body = <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} onUnlocked={reload} />;
+  else if (data.locked) body = <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} appUnlock={data.locked.appUnlock} onUnlocked={reload} />;
   else if (data.page.kind === "database") {
     const waiting = offlineQueue.queue.filter((c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload").length;
     body = (

@@ -28,6 +28,7 @@ import { isGuest, memberRole, pageRole, spaceRole } from "./permissions";
 import { keepUntil } from "./read-memo";
 import type { Identity, Page, Space } from "./types";
 import { PROTECTABLE_KINDS } from "./protected-kinds";
+import { appUnlockInfo, dropAppUnlockTarget } from "./app-unlock";
 import { closeUnlockedStreams } from "./unlock-streams";
 import { pagesChanged } from "./workspace-live";
 
@@ -300,6 +301,8 @@ export async function setSpaceProtection(user: Identity, spaceId: string, next: 
   if (protection && !reset) await checkAttempt(user, space, protection.hash, current || "", "Das bisherige Schutzpasswort stimmt nicht.");
   if (reset && !user.stepUp) throw new HttpError(403, PROTECTION_RESET_STEP_UP);
   if (!protection && next === null) return { set: false, unprotected: 0 };
+  // Face ID in the app (lib/app-unlock.ts) was set up with the old password.
+  await dropAppUnlockTarget({ kind: "space", id: space.id });
   let unprotected = 0;
   if (next === null) {
     if (reset) {
@@ -541,6 +544,8 @@ export async function protectedLockInfo(user: Identity, spaceId: string) {
     spaceName: space?.name ?? "",
     password: !!protection,
     passkey: !user.apiScope && !!(await one("SELECT 1 FROM passkeys WHERE user_id=? LIMIT 1", user.id)),
+    // Face ID, Touch ID or the fingerprint in the app (lib/app-unlock.ts).
+    appUnlock: await appUnlockInfo(user, { kind: "space", id: spaceId }, !!protection),
     canReset: !!space && !!protection && (await mayResetProtection(user, space)),
     canManage: !!space && (await mayManageProtection(user, space)),
   };

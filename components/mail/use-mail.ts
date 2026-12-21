@@ -114,6 +114,14 @@ export function mailErrorText(error: unknown, t: T, boot?: Pick<MailClientBoot, 
     }
   }
   if (error instanceof OAuthError) return t("Die Anmeldung beim Anbieter ist fehlgeschlagen oder abgelaufen. Bitte erneut anmelden.", "Signing in with the provider failed or expired. Sign in again.");
+  // Face ID in the app (lib/app-biometric.ts, runtime.unlockWithApp).
+  if (error instanceof Error && error.message === "cancelled") return t("Abgebrochen.", "Cancelled.");
+  if (error instanceof Error && error.message === "app-key-missing")
+    return t("Die Biometrie dieses Geräts hat sich geändert. Entsperre mit der Passphrase und richte es neu ein.", "This device's biometrics changed. Unlock with the passphrase and set it up again.");
+  if (error instanceof Error && error.message === "app-key-revoked")
+    return t("Diese App wurde aus dem Mail-Tresor entfernt. Entsperre mit der Passphrase.", "This app was removed from the mail vault. Unlock with the passphrase.");
+  if (error instanceof Error && (error.message === "app-key-failed" || error.message === "app-unavailable"))
+    return t("Das Entsperren mit Biometrie hat nicht geklappt.", "Unlocking with biometrics did not work.");
   if (error instanceof Error && error.message === "prf-unsupported")
     return t("Dieser Passkey kann den Tresor nicht öffnen (keine PRF-Unterstützung).", "This passkey can't open the vault (no PRF support).");
   const status = (error as { status?: number })?.status;
