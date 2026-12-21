@@ -129,7 +129,8 @@ async function mailScene(page: Page, lang: Lang, server: FakeMailServer) {
     await sleep(500);
     await typeText(page, t("Mache ich – du hast sie morgen um 9. ", "Will do – you'll have it by 9 tomorrow. "), 1500);
     await sleep(400);
-    await clickOn(page, compose.getByRole("button", { name: exact("Senden", "Send") }).first(), 600);
+    // The button carries its shortcut in its name ("Senden Ctrl + Enter").
+    await clickOn(page, compose.getByRole("button", { name: /^(Senden|Send)\b/ }).first(), 600);
     await sleep(1600);
     await glide(page, 1150, 740, 600);
     await sleep(1200);
