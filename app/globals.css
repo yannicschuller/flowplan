@@ -19121,6 +19121,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border-radius: var(--radius-lg);
   color: var(--secondary);
 }
+/* Straight inside a card (no padded body around it): it keeps the card's
+   side padding instead of touching the card's edge. */
+.setting-group > .settings-empty {
+  margin: 0 22px 16px;
+}
 .settings-empty-icon {
   display: grid;
   place-items: center;
