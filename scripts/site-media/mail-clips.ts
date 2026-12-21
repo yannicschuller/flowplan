@@ -74,7 +74,8 @@ async function freshVault(page: Page, lang: Lang, password: string) {
     v: 1,
     accounts: [
       {
-        id: `clip-${lang}`,
+        // The account id: lowercase letters and digits only (lib/mail-app/accounts.ts).
+        id: `clip${lang}`,
         email: me.address,
         name: me.name,
         label: "",
