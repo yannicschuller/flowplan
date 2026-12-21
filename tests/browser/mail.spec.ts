@@ -4,6 +4,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // The mail client end to end (docs/specs/mail.md, modules/mail/ui): set up
 // the vault (passphrase, recovery key), add an account by hand, read (HTML
@@ -19,7 +20,7 @@ import { join } from "node:path";
 // (32768–60999), where an outgoing connection could already hold them.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
 const PASSPHRASE = "Pferd Batterie Heftklammer";
 const PASSWORD = "imap-geheim-1";
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -65,8 +66,8 @@ async function startFake(host: string) {
 }
 
 async function setUpMail(page: Page, host: string, caPem: string) {
-  // The newsletter's remote picture, once allowed: answered here, never fetched.
-  await page.route("https://tracker.newsletter.test/**", (route) => route.fulfill({ status: 204 }));
+  // The newsletter's remote picture, once allowed: blocked here, never fetched.
+  await page.route("https://tracker.newsletter.test/**", (route) => route.abort("blockedbyclient"));
   await page.addInitScript((pem) => {
     Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
   }, caPem);
@@ -181,7 +182,7 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(list.locator(".mail-row", { hasText: "Kurze Frage" }))
       .toBeVisible({ timeout: 30_000 })
       .catch((error) => {
-        throw new Error(`${(error as Error).message}\nIMAP: ${fake.log.slice(-25).join(" | ")}`);
+        throw new Error(`${error instanceof Error ? error.message : String(error)}\nIMAP: ${fake.log.slice(-25).join(" | ")}`);
       });
 
     // After a reload the vault is locked; the passphrase opens it again.

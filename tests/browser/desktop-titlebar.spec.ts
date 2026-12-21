@@ -25,8 +25,8 @@ const probe = (page: Page) =>
   page.evaluate((): Probe => {
     const region = (el: Element | null) => {
       if (!el) return "missing";
-      const style = getComputedStyle(el) as CSSStyleDeclaration & { webkitAppRegion?: string; appRegion?: string };
-      return style.getPropertyValue("-webkit-app-region") || style.webkitAppRegion || style.appRegion || "";
+      const style = getComputedStyle(el);
+      return style.getPropertyValue("-webkit-app-region") || style.getPropertyValue("app-region") || "";
     };
     const topbar = document.querySelector(".topbar")!;
     const root = getComputedStyle(document.documentElement);

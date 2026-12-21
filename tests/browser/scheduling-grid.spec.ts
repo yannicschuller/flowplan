@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
@@ -55,7 +56,7 @@ async function accounts(page: Page, browser: Browser) {
       headers: { origin },
     });
     expect(r.ok(), await r.text()).toBe(true);
-    return (await r.json()).id as string;
+    return z.object({ id: z.string() }).parse(await r.json()).id;
   };
   return { org, context, plan, names: { mara: `Mara ${suffix}`, ben: `Ben ${suffix}` } };
 }

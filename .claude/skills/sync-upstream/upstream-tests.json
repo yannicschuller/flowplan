@@ -2562,6 +2562,10 @@
       "upstream": "3678f3dfa576f0290b9bdb319dba2e6c26fa8f6b",
       "fork": "b4eb133d8d8c610eee20cd45798f60b4ad476cd8"
     },
+    "tests/browser/app-unlock.spec.ts": {
+      "upstream": "e81da645c44ec9f78f82dfa554943446813b33bc",
+      "fork": "626fef152f6f9d421465d6bf679f02c0e1524c6a"
+    },
     "tests/browser/ask-ai-plan.spec.ts": {
       "upstream": "3e2b121fd4a29872c490b3022ce10df1d1784c13",
       "fork": "ab5611fc89e20a05a05cefad6654afaabfcbbe70"
@@ -3024,7 +3028,7 @@
     },
     "tests/browser/desktop-titlebar.spec.ts": {
       "upstream": "7b452a33f9185767167b975e7fb506d3f112e83a",
-      "fork": "326143a699300afdb36875b48cd278f6bd2f74f4"
+      "fork": "db17d50d72413b98f1c1f72ed33373a2fe995087"
     },
     "tests/browser/device-ai.spec.ts": {
       "upstream": "e18363276482552e205f6d890a5c0e07956b9dfa",
@@ -3280,7 +3284,7 @@
     },
     "tests/browser/formula-date-format.spec.ts": {
       "upstream": "a919a130a5d77c4af07cacca2646e84a5d2e8033",
-      "fork": "3fe7d93682664e575d1ef3ffd12d7db7e560e023"
+      "fork": "cd693003501035447195cb56151065fcd1918285"
     },
     "tests/browser/formula-link.spec.ts": {
       "upstream": "179e21317aba5afe6b085a7ac7dc8ef6be333363",
@@ -3664,11 +3668,11 @@
     },
     "tests/browser/mail-share.spec.ts": {
       "upstream": "7bbccd958eacbab714640556cc62044fadab7ada",
-      "fork": "55a2d1f97ea51ea49a21d7f908bd8eeeb91cb76d"
+      "fork": "3c30917988b3f63bb378afef0c01c2a2973d0a9f"
     },
     "tests/browser/mail.spec.ts": {
       "upstream": "0ae036d241f09b19228e9261bc2f21354f27ff0f",
-      "fork": "12dcb391cb05077d8572f2db91312f533bc5625b"
+      "fork": "7165eabb0a154fad4f4ac1882cf92f61e5d28274"
     },
     "tests/browser/markdown-export.spec.ts": {
       "upstream": "09095c29c18343d727820902ce1692ef9b3cf9b9",
@@ -4466,6 +4470,10 @@
       "upstream": "2c367797ea1c00a593ffb9ae29a97bc21e51ef39",
       "fork": "52a862f825f169d73984c7c287e3fd047ea247d5"
     },
+    "tests/browser/scheduling-grid.spec.ts": {
+      "upstream": "4f71ffebf7a246ebdf740cf596cf5f3848c1a996",
+      "fork": "00e8c9877bc58f57c4e3f08e0d983b729a741d94"
+    },
     "tests/browser/scroll-past-end.spec.ts": {
       "upstream": "470d6c7c88bae98d8462b2603b5e19249d37b706",
       "fork": "dee02c4b1cc836333525468e681ef26ad6c84215"
@@ -4508,7 +4516,7 @@
     },
     "tests/browser/settings-calendar-list.spec.ts": {
       "upstream": "0b5fb94810f87b7f310fda2f584156cec6604f0f",
-      "fork": "8ea5c35020373b71fbf85039977c240c14c3f57d"
+      "fork": "fa08c30b4735ea6e83cc4a66ff328a867f1d5252"
     },
     "tests/browser/settings-confirmations.spec.ts": {
       "upstream": "48ba4b888185d36536b38332c60e910a8be18388",
@@ -4612,7 +4620,7 @@
     },
     "tests/browser/sidebar-calendar-agenda.spec.ts": {
       "upstream": "b6fa27f57d8a7ef812ea9978ee9386a9b7178398",
-      "fork": "e47c4a373647323648e91603df6b894f69a280ae"
+      "fork": "531c0e8e8209e21213ca97eeb7d0843039097175"
     },
     "tests/browser/sidebar-collapsed-reload.spec.ts": {
       "upstream": "dd72225b47538c10c238fb876c0015062f3b27f6",
@@ -4648,7 +4656,7 @@
     },
     "tests/browser/sidebar-tab-loading.spec.ts": {
       "upstream": "7b994874b3f7f5cd0bd8a279e8da676262ea606a",
-      "fork": "8049fed63b7503e9db29302c579562569132c109"
+      "fork": "025e83063727e52fef8610b77f2946b56be7746c"
     },
     "tests/browser/sidebar-tabs-arrange.spec.ts": {
       "upstream": "9c0479d16ec8df8be5c44f8455be8aac79eddc5f",

@@ -92919,22 +92919,6 @@
       "note": "Strict lint: load via useAbortableTask; no-void handler."
     },
     {
-      "from": "tests/browser/settings-calendar-list.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/settings-calendar-list.spec.ts"
-      ],
-      "note": "Context options without conditional spread; no raised timeout."
-    },
-    {
-      "from": "tests/browser/sidebar-calendar-agenda.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/sidebar-calendar-agenda.spec.ts"
-      ],
-      "note": "Cleanup failure noted on the test; no raised timeouts. K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings, the tab id), dates read 2031-03-12 (Mittwoch)."
-    },
-    {
       "from": "modules/shared/corners-pref.ts",
       "names": [
         "*"
@@ -93233,15 +93217,7 @@
       "to": [
         "tests/browser/formula-date-format.spec.ts"
       ],
-      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the column head opens a menu, \"Eigenschaft bearbeiten\" opens the dialog; the standard date format is ISO (\"2027-09-24\"), so the formatted result is checked as a .date-cell (none before the format)."
-    },
-    {
-      "from": "tests/browser/sidebar-tab-loading.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/sidebar-tab-loading.spec.ts"
-      ],
-      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings), the first tab is Start."
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the column head opens a menu, \"Eigenschaft bearbeiten\" opens the dialog; the standard date format is ISO (\"2027-09-24\"), so the formatted result is checked as a .date-cell (none before the format). Strict lint: the command helper takes a generic input with a string action."
     },
     {
       "from": "modules/mail/ui/account-dialog.tsx",
@@ -93567,22 +93543,6 @@
       "note": "Strict lint: e2e root set with Object.assign(window, …); passkey stub via \"PublicKeyCredential\" in window, no casts."
     },
     {
-      "from": "tests/browser/mail.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/mail.spec.ts"
-      ],
-      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build."
-    },
-    {
-      "from": "tests/browser/mail-share.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/mail-share.spec.ts"
-      ],
-      "note": "Strict lint: window global via Object.assign, no cast. K-Note offers Mail as a \"+\" preset tab: the first visit adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking)."
-    },
-    {
       "from": "tests/mail-app.test.ts",
       "names": [],
       "to": [
@@ -93604,7 +93564,7 @@
       "to": [
         "tests/browser/desktop-titlebar.spec.ts"
       ],
-      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules."
+      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration."
     },
     {
       "from": "app/desktop-chrome.css",
@@ -93797,6 +93757,62 @@
         "tests/scheduling-status.test.ts"
       ],
       "note": "Strict lint: the command helper takes a generic input, created ids come through createdResult, the cells are typed and the busy block is a typed tuple."
+    },
+    {
+      "from": "tests/browser/settings-calendar-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-calendar-list.spec.ts"
+      ],
+      "note": "Context options without conditional spread; no raised timeout. Strict lint: the mapping extras are typed and the sync request body is parsed with zod."
+    },
+    {
+      "from": "tests/browser/sidebar-calendar-agenda.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-calendar-agenda.spec.ts"
+      ],
+      "note": "Cleanup failure noted on the test; no raised timeouts. K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings, the tab id), dates read 2031-03-12 (Mittwoch). Strict lint: the meeting extras are typed, the request body and the bootstrap are parsed with zod."
+    },
+    {
+      "from": "tests/browser/sidebar-tab-loading.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tab-loading.spec.ts"
+      ],
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings), the first tab is Start. Strict lint: the request body is parsed with zod."
+    },
+    {
+      "from": "tests/browser/mail.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mail.spec.ts"
+      ],
+      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture)."
+    },
+    {
+      "from": "tests/browser/mail-share.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mail-share.spec.ts"
+      ],
+      "note": "Strict lint: window global via Object.assign, no cast. K-Note offers Mail as a \"+\" preset tab: the first visit adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking). Strict lint: the e2e hosts file and the SQLite rows are parsed with zod."
+    },
+    {
+      "from": "tests/browser/app-unlock.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/app-unlock.spec.ts"
+      ],
+      "note": "Strict lint: the command helper takes a generic input with a string action instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/scheduling-grid.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/scheduling-grid.spec.ts"
+      ],
+      "note": "Strict lint: the created meeting's id is parsed with zod."
     }
   ]
 }

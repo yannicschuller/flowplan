@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
 import { switchOn } from "./workspace-modules";
 
 // The sidebar's Calendar tab, "agenda first" (modules/scheduling/ui/sidebar-calendar.tsx):
@@ -25,7 +26,7 @@ test.afterEach(async ({ page }) => {
 
 const NOW = new Date("2031-03-12T10:00:00+01:00");
 const at = (local: string) => Date.parse(`${local}+01:00`);
-const meeting = (id: string, title: string, start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+const meeting = (id: string, title: string, start: string, minutes: number, extra: { call?: boolean; callRunning?: boolean } = {}) => ({
   id,
   title,
   start: at(start),
@@ -51,7 +52,7 @@ async function answer(page: Page, empty = false) {
         { type: "event", title: "Workshop", day: "2031-03-17", start: "2031-03-17T08:00:00Z", end: "2031-03-17T11:00:00Z", timed: true, calendar: "Team", url: "#home" },
       ];
   await page.route("**/api/home/data", (route) => {
-    const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+    const body = z.looseObject({ widgets: z.array(z.looseObject({ id: z.string() })).optional() }).nullable().parse(route.request().postDataJSON());
     const widget = body?.widgets?.find((w) => w.id === "sidebar-agenda" || w.id === "sidebar-day");
     if (!widget) return route.continue();
     return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 2, total: items.length } }] } });
@@ -69,8 +70,8 @@ async function openTab(page: Page, empty = false) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
-  const boot = await (await page.request.get("/api/bootstrap")).json();
-  restore = await switchOn(page.request, boot.workspace.id as string, ["scheduling", "calls"]);
+  const boot = z.looseObject({ workspace: z.looseObject({ id: z.string() }) }).parse(await (await page.request.get("/api/bootstrap")).json());
+  restore = await switchOn(page.request, boot.workspace.id, ["scheduling", "calls"]);
   await page.clock.setFixedTime(NOW);
   await answer(page, empty);
   await page.goto("/#home");

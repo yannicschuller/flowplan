@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // Switching the sidebar's tabs (#1082) never shows an empty panel: while a
@@ -27,7 +28,7 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   const held = new Promise<void>((r) => (release = r));
   let asked = 0;
   await page.route("**/api/home/data", async (route) => {
-    const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+    const body = z.looseObject({ widgets: z.array(z.looseObject({ id: z.string() })).optional() }).nullable().parse(route.request().postDataJSON());
     if (!body?.widgets?.some((w) => w.id === "sidebar-agenda")) return route.continue();
     asked++;
     await held;

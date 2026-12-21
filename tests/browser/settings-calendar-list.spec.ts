@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContextOptions } from "@playwri
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // Settings → Kalender & Issues as one list (modules/calendar/ui/calendar-connections.tsx,
 // modules/calendar/ui/device-calendars-settings.tsx, modules/calendar/ui/caldav-profile.tsx):
@@ -37,7 +38,7 @@ async function account(browser: Browser, phone: boolean) {
 }
 
 const hour = 3_600_000;
-const mapping = (id: string, connectionId: string, pageTitle: string, calendarName: string, extra: Record<string, unknown> = {}) => ({
+const mapping = (id: string, connectionId: string, pageTitle: string, calendarName: string, extra: { lastError?: string; failures?: number; nextAt?: number } = {}) => ({
   id,
   connectionId,
   pageId: randomUUID(),
@@ -67,7 +68,7 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
     page.on("pageerror", (e) => errors.push(e.message));
     const synced: string[] = [];
     await page.route("**/api/calendar-sync/run", async (route) => {
-      synced.push((route.request().postDataJSON() as { id: string }).id);
+      synced.push(z.looseObject({ id: z.string() }).parse(route.request().postDataJSON()).id);
       await route.fulfill({ json: { ok: true } });
     });
     await page.route("**/api/calendar-sync/status", (route) =>

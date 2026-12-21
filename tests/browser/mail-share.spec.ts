@@ -4,6 +4,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // Shared mailboxes and mail cards end to end (docs/specs/mail.md "Shared
 // mailboxes", "Mail cards"): Anna shares her account with Ben (who has no
@@ -15,7 +16,9 @@ import { join } from "node:path";
 // build and openssl.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
+const idRow = z.object({ id: z.string() });
+const countRow = z.object({ n: z.number() });
 const HOST = "mail-share.flowplan.test";
 const PASSPHRASE = "Pferd Batterie Heftklammer";
 const PASSWORD = "imap-geheim-share";
@@ -66,8 +69,8 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
     // Ben is in Anna's workspace; a document for the mail card.
     const { workspace, space } = sql((db) => {
-      const w = db.prepare("SELECT workspace_id FROM members WHERE user_id=?").get(anna) as { workspace_id: string };
-      const s = db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY rowid LIMIT 1").get(w.workspace_id) as { id: string };
+      const w = z.object({ workspace_id: z.string() }).parse(db.prepare("SELECT workspace_id FROM members WHERE user_id=?").get(anna));
+      const s = idRow.parse(db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY rowid LIMIT 1").get(w.workspace_id));
       const ben = randomUUID();
       db.prepare("INSERT INTO users(id,subject,name,email,email_verified,onboarded_at) VALUES(?,?,?,?,1,?)").run(ben, `local:${ben}`, "Ben Bekommt", `${ben.slice(0, 8)}@example.test`, Date.now());
       db.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(w.workspace_id, ben);
@@ -105,7 +108,7 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await expect(add).toBeHidden({ timeout: 60_000 });
     await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
     // The vault got its key pair at unlock.
-    await expect.poll(() => sql((db) => (db.prepare("SELECT public_key FROM mail_vault WHERE user_id=?").get(anna) as { public_key: string | null }).public_key)).toBeTruthy();
+    await expect.poll(() => sql((db) => z.object({ public_key: z.string().nullable() }).parse(db.prepare("SELECT public_key FROM mail_vault WHERE user_id=?").get(anna)).public_key)).toBeTruthy();
 
     // Share with Ben.
     await page.getByRole("tab", { name: "Mail" }).click();
@@ -123,8 +126,8 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     // The server: ciphertext and sealed keys only; Ben waits for his key.
     const stored = sql((db) => ({
       shares: JSON.stringify(db.prepare("SELECT * FROM mail_shares WHERE owner_id=?").all(anna)),
-      people: (db.prepare("SELECT COUNT(*) AS n FROM mail_share_people p JOIN mail_shares s ON s.id=p.share_id WHERE s.owner_id=?").get(anna) as { n: number }).n,
-      keys: (db.prepare("SELECT COUNT(*) AS n FROM mail_share_keys k JOIN mail_shares s ON s.id=k.share_id WHERE s.owner_id=?").get(anna) as { n: number }).n,
+      people: countRow.parse(db.prepare("SELECT COUNT(*) AS n FROM mail_share_people p JOIN mail_shares s ON s.id=p.share_id WHERE s.owner_id=?").get(anna)).n,
+      keys: countRow.parse(db.prepare("SELECT COUNT(*) AS n FROM mail_share_keys k JOIN mail_shares s ON s.id=k.share_id WHERE s.owner_id=?").get(anna)).n,
       vault: JSON.stringify(db.prepare("SELECT * FROM mail_vault WHERE user_id=?").get(anna)),
     }));
     expect(stored.shares).not.toContain(PASSWORD);
@@ -146,7 +149,7 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await page.getByRole("alertdialog").getByRole("button", { name: "Teilen beenden" }).click();
     await expect(sidebar.getByRole("heading", { name: "Geteilte Postfächer" })).toBeHidden({ timeout: 30_000 });
     // The account goes back into Anna's vault first, then the share is deleted.
-    await expect.poll(() => sql((db) => (db.prepare("SELECT COUNT(*) AS n FROM mail_shares WHERE owner_id=?").get(anna) as { n: number }).n)).toBe(0);
+    await expect.poll(() => sql((db) => countRow.parse(db.prepare("SELECT COUNT(*) AS n FROM mail_shares WHERE owner_id=?").get(anna)).n)).toBe(0);
     await page.keyboard.press("Escape");
 
     // A mail card: inserted into the document, opening the mail again.
@@ -159,13 +162,13 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
     await page.getByRole("menuitem", { name: "In Seite einfügen …" }).click();
     const insert = page.getByRole("dialog", { name: "In Seite einfügen" });
     await expect(insert.getByRole("checkbox", { name: "Kurzen Auszug des Textes zeigen" })).not.toBeChecked();
-    const notes = sql((db) => (db.prepare("SELECT id FROM pages WHERE title='Mail-Notizen' AND workspace_id=?").get(workspace) as { id: string }).id);
+    const notes = sql((db) => idRow.parse(db.prepare("SELECT id FROM pages WHERE title='Mail-Notizen' AND workspace_id=?").get(workspace)).id);
     await insert.locator("select").selectOption(notes);
     await insert.getByRole("button", { name: "Einfügen" }).click();
     const card = page.locator(".document-editor .mail-card", { hasText: "Retro am Donnerstag" });
     await expect(card).toBeVisible({ timeout: 30_000 });
     // Only what the card shows is in the page.
-    const html = sql((db) => (db.prepare("SELECT d.html FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.title='Mail-Notizen' AND p.workspace_id=?").get(workspace) as { html: string }).html);
+    const html = sql((db) => z.object({ html: z.string() }).parse(db.prepare("SELECT d.html FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.title='Mail-Notizen' AND p.workspace_id=?").get(workspace)).html);
     expect(html).toContain("data-mail-card");
     expect(html).not.toContain("Notizen der letzten Retro");
     await card.getByRole("button", { name: "Mail öffnen" }).click();
