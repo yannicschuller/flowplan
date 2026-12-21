@@ -12667,6 +12667,41 @@ tr.order-drop-after > td {
 .database-list-group .database-group-header {
   background: var(--surface);
 }
+.gallery-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 6px;
+}
+.database-gallery-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.database-gallery-group[data-collapsed] {
+  gap: 0;
+}
+.database-gallery-group .database-group-header {
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.database-gallery-group .database-group-header .group-toggle .tag {
+  font-weight: 500;
+}
+.database-gallery-group .gallery {
+  padding-top: 0;
+}
+.database-gallery-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.database-gallery-subgroup .database-subgroup-header {
+  background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+}
 @media (max-width: 600px) {
   .database-list-group .database-group-header {
     flex-wrap: wrap;
@@ -37242,6 +37277,15 @@ td.ai-filled {
 .database-toolbar .toolbar-chip.active.open,
 .database-tab-tools .toolbar-chip.active:hover {
   background: var(--hover);
+}
+.database-toolbar .gallery-group-chip > .toolbar-chip.active {
+  color: var(--blue);
+  background: var(--blue-light);
+  border-color: var(--blue);
+}
+.database-toolbar .gallery-group-chip > .toolbar-chip.active:hover,
+.database-toolbar .gallery-group-chip > .toolbar-chip.active.open {
+  background: color-mix(in srgb, var(--blue-light) 85%, var(--blue));
 }
 .toolbar-chip-icon {
   width: var(--control-sm);

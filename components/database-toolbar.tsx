@@ -95,7 +95,7 @@ export function DatabaseToolbarChips({
   // Reading (and anyone who may not change the view): Group, Properties
   // and the view's settings would only open disabled panels – they are left
   // out instead (#1347); filter, sort and search stay to look at.
-  const groupable = editable && ["table", "list", "board"].includes(view.type);
+  const groupable = editable && ["table", "list", "board", "gallery"].includes(view.type);
   // A study view orders its cards by the schedule and studies its filtered
   // rows whatever is searched: sorting and searching do nothing there.
   const study = view.type === "study";
@@ -149,6 +149,7 @@ export function DatabaseToolbarChips({
           label={group.label}
           name={name(t("Gruppieren", "Group||action"), group)}
           active={group.active}
+          className={view.type === "gallery" && group.active ? "gallery-group-chip" : undefined}
           panelLabel={t("Gruppierung", "Grouping")}
           panelClassName="group-chip-popover"
           open={groupOpen}

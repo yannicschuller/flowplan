@@ -137,7 +137,7 @@ export function configuredGroups(groups: DatabaseGroup[], view: View) {
     (g) =>
       !(
         view.groupSettings?.hideEmpty ??
-        (view.type === "table" || view.type === "list")
+        (view.type === "table" || view.type === "list" || view.type === "gallery")
       ) || g.rows.length,
   );
   const withCards = boardCardOrder(visible, view);

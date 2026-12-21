@@ -71,6 +71,14 @@ test("table/list groups retain configured options, deduplicate memberships and h
   assert.equal(
     configuredGroups(groups, {
       ...view,
+      type: "gallery",
+      groupSettings: undefined,
+    }).length,
+    2,
+  );
+  assert.equal(
+    configuredGroups(groups, {
+      ...view,
       type: "board",
       groupSettings: undefined,
     }).length,

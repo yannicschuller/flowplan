@@ -2110,7 +2110,7 @@ function DatabaseViewBody({
   }
   const allGroups = databaseGroups(shown, groupField, related, members);
   const groups = configuredGroups(allGroups, view);
-  const grouped = !!groupField && ["table", "list"].includes(view.type);
+  const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
     hideEmpty: view.type !== "board",
     sort: "manual" as const,
@@ -4850,7 +4850,20 @@ function DatabaseViewBody({
               transform: collapsed(group.key) ? undefined : "rotate(90deg)",
             }}
           />
-          <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>
+          <span
+            className={
+              group.missing
+                ? "group-missing"
+                : view.type === "gallery" &&
+                    groupField &&
+                    (groupField.type === "select" || groupField.type === "multiselect") &&
+                    group.value !== null
+                  ? choiceChipClass(groupField, group.label, (name) => tagByName(tagOptions.tags, name).color)
+                  : undefined
+            }
+          >
+            {group.label}
+          </span>
           <span className="muted">{group.rows.length}</span>
         </button>
         <span className="group-summary">{summaries(group.rows)}</span>
@@ -5947,7 +5960,7 @@ function DatabaseViewBody({
       />
       {/* A table's are on the tab row (#1347); on phones, which show no tab
           row, still here. */}
-      {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && (
+      {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && view.type !== "gallery" && (
         <div className="group-view-toolbar">
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
@@ -6752,14 +6765,63 @@ function DatabaseViewBody({
           }}
         />
       )}
-      {view.type === "gallery" && (
-        <div className={`gallery gallery-size-${galleryConfig.size}`}>
-          {shown.slice(0, rowLimit).map((r) => card(r))}
-          {shown.length > rowLimit && (
-            <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
-          )}
-        </div>
-      )}
+      {view.type === "gallery" &&
+        (grouped ? (
+          <div className="gallery-groups">
+            {groups.map((g) => (
+              <section
+                key={g.key}
+                className="database-gallery-group"
+                data-collapsed={collapsed(g.key) || undefined}
+              >
+                {groupHeader(g)}
+                {!collapsed(g.key) &&
+                  (subField ? (
+                    (subgroups.get(g.key) || []).map((sub) => {
+                      const subKey = nestedKey(g.key, sub.key);
+                      const subLimit = groupLimits[subKey] ?? ROW_STEP;
+                      return (
+                        <div key={sub.key} className="database-gallery-subgroup">
+                          {subgroupHeader(g, sub)}
+                          {!subCollapsed(g.key, sub.key) &&
+                            (deeperFields.length ? (
+                              deepCards(sub.rows, [g, sub], subKey)
+                            ) : (
+                              <div className={`gallery gallery-size-${galleryConfig.size}`}>
+                                {sub.rows.slice(0, subLimit).map((r) => card(r, subKey))}
+                                {sub.rows.length > subLimit && (
+                                  <MoreRows
+                                    remaining={sub.rows.length - subLimit}
+                                    onMore={() => setGroupLimits((l) => ({ ...l, [subKey]: (l[subKey] ?? ROW_STEP) + ROW_STEP }))}
+                                  />
+                                )}
+                              </div>
+                            ))}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className={`gallery gallery-size-${galleryConfig.size}`}>
+                      {g.rows.slice(0, groupLimits[g.key] ?? ROW_STEP).map((r) => card(r, g.key))}
+                      {g.rows.length > (groupLimits[g.key] ?? ROW_STEP) && (
+                        <MoreRows
+                          remaining={g.rows.length - (groupLimits[g.key] ?? ROW_STEP)}
+                          onMore={() => setGroupLimits((l) => ({ ...l, [g.key]: (l[g.key] ?? ROW_STEP) + ROW_STEP }))}
+                        />
+                      )}
+                    </div>
+                  ))}
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className={`gallery gallery-size-${galleryConfig.size}`}>
+            {shown.slice(0, rowLimit).map((r) => card(r))}
+            {shown.length > rowLimit && (
+              <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
+            )}
+          </div>
+        ))}
       {view.type === "list" && (
         <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
           {viewEditable && shown.length > 0 && (
@@ -7540,7 +7602,7 @@ function DatabaseViewBody({
                     )}
                   </SettingsGroup>
                 )}
-                {subField && ["table", "list", "board"].includes(view.type) && (
+                {subField && ["table", "list", "board", "gallery"].includes(view.type) && (
                   <SettingsGroup title={t("Weitere Gruppenebenen", "Further group levels")}>
                     {Array.from({ length: Math.min(3, deeperFields.length + 1) }, (_, i) => {
                       const used = new Set([groupField!.id, subField.id, ...deeperFields.slice(0, i).map((f) => f.id)]);
