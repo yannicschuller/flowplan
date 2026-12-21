@@ -6618,6 +6618,37 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-attachment").first().waitFor();
     },
   },
+  // Conversations (docs/specs/mail.md "Conversations"): the offer's two
+  // mails in one row with its count; opened, the older one folded to a
+  // line, the newest open with its own actions.
+  {
+    id: "mail-thread-list",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: conversations in the list",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["lib/mail-app/threads.ts", "lib/mail-app/inbox.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator(".mail-row-count").waitFor();
+    },
+  },
+  {
+    id: "mail-conversation",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a conversation open",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-thread.tsx", "components/mail/mail-reader.tsx", "lib/mail-app/quotes.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.locator(".mail-thread .mail-thread-line").first().waitFor();
+      await page.locator(".mail-thread .mail-text").first().waitFor({ timeout: 20_000 });
+    },
+  },
   {
     id: "mail-images",
     instanceSettings: MAIL_ON,
@@ -6661,6 +6692,46 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
       await page.getByRole("button", { name: /^Reply/ }).first().click();
       await page.getByTestId("mail-compose").waitFor();
+    },
+  },
+  // A reply with the account's HTML signature below the quote and the
+  // text snippets after "/" (components/mail/compose-helpers.tsx).
+  {
+    id: "mail-compose-signature",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: a reply with signature and text snippets",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-compose.tsx", "components/mail/compose-helpers.tsx", "lib/mail-app/compose.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      const compose = page.getByTestId("mail-compose");
+      const body = compose.getByLabel("Text of the mail");
+      await body.press("Control+Home");
+      await body.pressSequentially("Sure. /");
+      await compose.getByRole("option", { name: /thanks/ }).waitFor();
+    },
+  },
+  {
+    id: "mail-signature",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: an account's HTML signature",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/account-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Edit account" }).click();
+      await waitDialog(page, "Edit account");
+      const edit = dialog(page, "Edit account");
+      await edit.locator(".mail-signature-preview").scrollIntoViewIfNeeded();
     },
   },
   {
@@ -6749,7 +6820,7 @@ const mailScenes: Scene[] = [
     title: "Mail: settings",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-settings.tsx", ...MAIL_FILES],
+    covers: ["components/mail/mail-settings.tsx", "components/mail/compose-helpers.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();

@@ -215,10 +215,12 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   `#mail/all/INBOX/<account>-<uid>` (`lib/mail-app/route.ts`). Never sent to
   the server.
 - **Vault contents** (`lib/mail-app/accounts.ts`): accounts (IMAP 993, SMTP
-  465/587, password or OAuth refresh token, signature, whether the provider
+  465/587, password or OAuth refresh token, signature as text and optionally
+  HTML with its place above or below the quote, whether the provider
   files sent mail itself), settings with personal data (senders whose images
   load, "KI-Hinweis nicht mehr zeigen", open = read, undo seconds,
-  notifications) and the recent recipients. Settings without personal data
+  notifications, the contacts database's id), the recent recipients and the
+  text snippets. Settings without personal data
   that must work while locked (auto-lock, conversations) are kept per person
   in `localStorage` (`lib/mail-app/prefs.ts`).
 - **Runtime** (`components/mail/runtime.ts`): one IMAP connection per account
@@ -274,6 +276,65 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   token. Gmail uses an app password; the setup shows how to make one. A
   `mailClientGoogleId` stored by an earlier beta is ignored, and settings
   files that carry it still import.
+
+## Conversations
+
+Code: `lib/mail-app/threads.ts` (grouping), `lib/mail-app/inbox.ts`
+(`threadRows`), `lib/mail-app/quotes.ts` (quote folding),
+`components/mail/mail-thread.tsx` (the view, loaded when the first
+conversation of more than one mail opens). Tests: `tests/mail-threads.test.ts`,
+`tests/browser/mail.spec.ts`. Maintainer's decision: one row per thread with
+count and participants, a conversation view, on by default ("Als
+Unterhaltungen anzeigen", per person in `localStorage`, `DevicePrefs.threads`).
+
+- **Grouping** per account and list (the unified inbox groups per account):
+  union of Message-ID, In-Reply-To and References (fetched with the envelope
+  as `BODY.PEEK[HEADER.FIELDS (REFERENCES)]`, kept in the device cache, the
+  newest 30 ids); a parent outside the list still joins its replies. Where
+  the server announces `THREAD=REFERENCES`, `UID THREAD REFERENCES UTF-8 UID
+  <page>` after each sync adds its groups (kept in memory per list, never
+  stored). Without a link, a reply or forward (subject with a prefix) joins
+  the newest conversation with the same normalised subject if that one's last
+  mail is at most 14 days older (`THREAD_WINDOW_MS`); a subject without prefix
+  starts a conversation of its own.
+- **Row:** the newest mail's subject, date and snippet, the senders in order,
+  the count, unread when any is. Read, flag, move, archive and delete from
+  the row (menu) act on all its mails; "Als ungelesen" on the newest.
+- **View:** the mails oldest first; open are the newest, the one in the
+  address and the unread ones, the others one line (sender, start of the
+  text, date). Each open mail is the reader in its embedded form: the sender
+  as heading (folds it), its own bar acting on that mail (archived alone, the
+  view keeps the rest), the trailing quote folded behind "…": in text the
+  ">" lines at the end with the line that introduces them ("On … wrote:",
+  "Am … schrieb …:", …) or an Outlook header block; in HTML the containers of
+  Gmail, Outlook, Apple Mail, Thunderbird and Yahoo or a last `<blockquote>`
+  with nothing after it – never when nothing would be left. Folding works on
+  the sanitized HTML before it goes into the sandboxed frame.
+
+## Writing
+
+Code: `lib/mail-app/compose.ts` (pure), `components/mail/mail-compose.tsx`,
+`components/mail/compose-helpers.tsx` (loaded on first use: the snippet list
+and picker, the contacts, the settings' editors). Tests:
+`tests/mail-threads.test.ts`, `tests/browser/mail.spec.ts`.
+
+- **Signature** per account: text, or HTML (`signatureHtml`, sanitized with
+  `sanitizeMailHtml` when saved and again when sent; its text, from the DOM,
+  in `signature`). In new mail at the end; in replies and forwards right
+  below one's own text and above the quote, or at the very end
+  (`signaturePlacement`). With an HTML signature the mail gets an HTML part:
+  the text as simple HTML ("> " lines as blockquotes) with the signature block
+  replaced by the HTML one – only while the block is unchanged in the text.
+- **Text snippets** (`snippets` in the vault, at most 200, name 80 and text
+  5 000 characters): "/" at the start of a line or after a space and the
+  start of a name lists them below the text (arrows, Enter or Tab, Escape);
+  the footer's "Textbaustein einfügen" opens a search.
+- **Recipients:** recent addresses (vault), the workspace's people, and the
+  records of a database chosen in the settings (`settings.contactsDatabase`,
+  only the id in the vault): read with `GET /api/pages/<id>` like any page,
+  the first property as name, every `email` property (without one: text
+  properties holding an address) as address, at most 5 000, kept five
+  minutes in memory.
 
 ## Shared mailboxes
 

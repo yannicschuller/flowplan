@@ -643,9 +643,11 @@ export class ImapClient {
   }
 
   /** The common list view data for a range of UIDs. */
-  fetchEnvelopes(uids: string, options: { changedSince?: bigint; bodyStructure?: boolean } = {}): Promise<FetchedMessage[]> {
+  fetchEnvelopes(uids: string, options: { changedSince?: bigint; bodyStructure?: boolean; references?: boolean } = {}): Promise<FetchedMessage[]> {
     const items = ["UID", "FLAGS", "INTERNALDATE", "RFC822.SIZE", "ENVELOPE"];
     if (options.bodyStructure) items.push("BODYSTRUCTURE");
+    // The References header for conversations (ENVELOPE has In-Reply-To only).
+    if (options.references) items.push(REFERENCES_ITEM);
     if (options.changedSince !== undefined && this.has("CONDSTORE")) items.push("MODSEQ");
     return this.fetch(uids, items, options);
   }
@@ -696,6 +698,25 @@ export class ImapClient {
       }
     }
     return uids;
+  }
+
+  /**
+   * UID THREAD (RFC 5256) with REFERENCES where the server offers it:
+   * the conversations among `uids` as lists of UIDs, each in the server's
+   * order (parents before replies). Null without THREAD=REFERENCES.
+   */
+  async thread(uids: string): Promise<number[][] | null> {
+    if (!this.has("THREAD=REFERENCES")) return null;
+    const { untagged } = await this.run("THREAD", [`UID THREAD REFERENCES UTF-8 UID ${assertSet(uids)}`]);
+    const out: number[][] = [];
+    for (const response of untagged) {
+      if (response.kind !== "data" || response.name !== "THREAD") continue;
+      for (const token of response.tokens) {
+        const group = threadUids(token);
+        if (group.length) out.push(group);
+      }
+    }
+    return out;
   }
 
   /** UID STORE: "+" adds, "-" removes, "" replaces the flags. */
@@ -844,4 +865,16 @@ function base64(text: string): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
+}
+
+/** The fetch item of the References header (fetchEnvelopes with `references`). */
+export const REFERENCES_ITEM = "BODY.PEEK[HEADER.FIELDS (REFERENCES)]";
+
+// All UIDs of one THREAD tree "(3 6 (4 23)(44 7 96))", depth first.
+function threadUids(token: ImapToken): number[] {
+  if (token.type !== "list") {
+    const value = num(token);
+    return value === null ? [] : [value];
+  }
+  return token.items.flatMap(threadUids);
 }

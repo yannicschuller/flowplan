@@ -1,9 +1,11 @@
 "use client";
 // "Mail-Einstellungen" (docs/specs/mail.md, part 3): reading and sending
-// (open = read, undo time, notifications, conversations), the lock (after how
+// (open = read, undo time, notifications, conversations), writing (text
+// snippets, the contacts database; their editors load with the dialog,
+// ./compose-helpers.tsx), the lock (after how
 // long, passkeys), the passphrase and recovery key, images allowed per
 // sender, and deleting the vault.
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Fingerprint, Key, LockSimple, Trash } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
 import { UNDO_CHOICES } from "@/lib/mail-app/accounts";
@@ -19,6 +21,9 @@ import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
 import { passkeysPossible } from "./runtime";
 import { appDeviceLabel, useBiometricDevice } from "../app-unlock";
 import { devicePrefs, setDevicePrefs } from "./background";
+
+const SnippetsEditor = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetsEditor })));
+const ContactsSetting = lazy(() => import("./compose-helpers").then((m) => ({ default: m.ContactsSetting })));
 
 // `focus: "passkey"`: opened from the lock screen's hint, at the passkey
 // button (components/mail/passkey-offer.tsx).
@@ -87,7 +92,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
         </label>
         <label className="checkbox-label mail-check">
           <input type="checkbox" checked={prefs.threads} onChange={(e) => changePrefs({ threads: e.target.checked })} />
-          {t("Als Unterhaltungen gruppieren", "Group as conversations")}
+          {t("Als Unterhaltungen anzeigen", "Show as conversations")}
         </label>
         <label>
           {t("Senden rückgängig machen", "Undo send")}
@@ -124,6 +129,15 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
             </button>
           </p>
         )}
+
+        <h3>{t("Schreiben", "Writing")}</h3>
+        <Suspense fallback={<p className="muted">{t("Wird geladen …", "Loading …")}</p>}>
+          <p className="muted mail-setting-note">
+            {t("Textbausteine fügst du beim Schreiben mit „/“ und ihrem Namen ein. Sie liegen verschlüsselt in deinem Mail-Tresor.", "Insert text snippets while writing with “/” and their name. They are kept encrypted in your mail vault.")}
+          </p>
+          <SnippetsEditor />
+          <ContactsSetting />
+        </Suspense>
 
         <h3>{t("Sperre und Schlüssel", "Lock and keys")}</h3>
         <label>

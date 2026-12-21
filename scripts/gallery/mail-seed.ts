@@ -49,12 +49,20 @@ export function galleryMailVault(ctx: SceneContext) {
           imap: { host: GALLERY_MAIL_HOST, port: 993, user: GALLERY_MAIL.user },
           smtp: { host: GALLERY_MAIL_HOST, port: 465, user: GALLERY_MAIL.user },
           auth: { kind: "password", password: GALLERY_MAIL.password },
-          signature: "Ada",
+          // An HTML signature (its text in `signature`), below the quote.
+          signature: "Ada Lovelace\nAnalytical Engines Ltd.",
+          signatureHtml: '<p><b>Ada Lovelace</b><br><span style="color:#6b7280">Analytical Engines Ltd.</span></p>',
+          signaturePlacement: "below",
           sentSavedByServer: false,
         },
       ],
-      settings: { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: false, undoSeconds: 5, notify: false },
+      settings: { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: false, undoSeconds: 5, notify: false, contactsDatabase: null },
       recents: [],
+      snippets: [
+        { id: "snipthanks1", name: "thanks", text: "Thanks a lot, I'll get back to you by Friday." },
+        { id: "snipcall001", name: "call", text: "Does Tuesday at 10:00 work for a short call?" },
+        { id: "snipaddress", name: "address", text: "Analytical Engines Ltd., 12 St James's Square, London" },
+      ],
     });
     const response = await ctx.api.put("/api/mail/vault", { headers: { origin: ctx.origin }, data: { baseVersion: null, ...body } });
     if (!response.ok() && response.status() !== 409) throw new Error(`mail vault: ${response.status()} ${(await response.text()).slice(0, 200)}`);
@@ -100,6 +108,8 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
       smtp: { host: GALLERY_MAIL_HOST, port: 465, user: GALLERY_MAIL.user },
       auth: { kind: "password", password: GALLERY_MAIL.password },
       signature: "",
+      signatureHtml: "",
+      signaturePlacement: "above",
       sentSavedByServer: false,
     };
     const grace = { userId: "00000000-0000-4000-8000-00000000a001", name: "Grace Hopper" };
