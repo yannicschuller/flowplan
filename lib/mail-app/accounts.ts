@@ -58,8 +58,11 @@ export type MailSettings = {
 };
 
 // A text snippet ("Textbaustein"), inserted in the editor with "/" and its
-// name or from the picker.
-export type MailSnippet = { id: string; name: string; text: string };
+// name or from the picker. With a subject it is a mail template
+// ("Vorlage", #1441): inserting it also fills an empty subject, and serial
+// mail starts from it. Text and subject may hold placeholders from a
+// record ({First name}, {Company|there}, lib/mail-app/placeholders.ts).
+export type MailSnippet = { id: string; name: string; text: string; subject?: string };
 
 // Addresses one wrote to, for the autocomplete (lib/mail-app/addresses.ts).
 export type RecentAddress = { address: string; name: string; at: number; count: number };
@@ -82,6 +85,7 @@ export const SIGNATURE_HTML_MAX = 20_000;
 export const MAX_SNIPPETS = 200;
 export const SNIPPET_NAME_MAX = 80;
 export const SNIPPET_TEXT_MAX = 5000;
+export const SNIPPET_SUBJECT_MAX = 300;
 
 export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], snippets: [] });
 
@@ -174,7 +178,8 @@ export function normalizeContents(raw: unknown): MailVaultContents {
       const name = text(x.name, SNIPPET_NAME_MAX).trim();
       if (!id || !name || seen.has(id) || out.snippets.length >= MAX_SNIPPETS) continue;
       seen.add(id);
-      out.snippets.push({ id, name, text: text(x.text, SNIPPET_TEXT_MAX) });
+      const subject = text(x.subject, SNIPPET_SUBJECT_MAX).replace(/[\r\n]+/g, " ").trim();
+      out.snippets.push(subject ? { id, name, text: text(x.text, SNIPPET_TEXT_MAX), subject } : { id, name, text: text(x.text, SNIPPET_TEXT_MAX) });
     }
   }
   return out;

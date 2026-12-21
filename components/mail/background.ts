@@ -54,7 +54,9 @@ export function installMailBackground(runtime: MailRuntime) {
   for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(type, touch, { passive: true, capture: true });
   setInterval(() => {
     const minutes = devicePrefs(runtime.userId).autoLockMinutes;
-    if (!minutes || !runtime.unlocked) return;
+    // A serial mail run (runtime.hold()) keeps it open, and counts as activity.
+    if (runtime.held) touch();
+    if (!minutes || !runtime.unlocked || runtime.held) return;
     if (Date.now() - last > minutes * 60_000) runtime.lock();
   }, 20_000);
   // Mails still in their undo time go out before the page closes; the

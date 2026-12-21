@@ -2103,6 +2103,13 @@ function migrate(d: DatabaseSync) {
   // journal's creator counts then). An older version ignores the column, so
   // no new number.
   migrateJournalLockSetter(d);
+  // Serial mail (#1441, docs/specs/mail.md "Serial mail", lib/serial-mail.ts):
+  // serial_mail_sends, one row per mail of a run – the record, who sent it,
+  // the subject once sent, the hash of its unsubscribe link and the
+  // checkbox an unsubscribe ticks. The record's timeline reads it. An older
+  // version ignores the table (its unsubscribe links then lead nowhere), so
+  // no new number.
+  migrateSerialMail(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2422,6 +2429,13 @@ export function migrateAiResults(d: DatabaseSync) {
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+}
+export function migrateSerialMail(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS serial_mail_sends(id TEXT PRIMARY KEY,run_id TEXT NOT NULL,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,address TEXT NOT NULL,subject TEXT,token_hash TEXT NOT NULL,unsubscribe_field TEXT NOT NULL,created_at INTEGER NOT NULL,sent_at INTEGER,unsubscribed_at INTEGER);
+    CREATE UNIQUE INDEX IF NOT EXISTS serial_mail_sends_token ON serial_mail_sends(token_hash);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_row ON serial_mail_sends(row_id);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_page ON serial_mail_sends(page_id,unsubscribed_at);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_user ON serial_mail_sends(user_id,created_at);`);
 }
 export function migratePublicationSite(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);

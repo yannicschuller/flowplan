@@ -1401,7 +1401,30 @@ export class MailRuntime {
     return this.sendQueue.enqueue(job, seconds * 1000);
   }
 
-  private async sendNow(job: SendJob) {
+  // Serial mail (#1441, components/mail/serial-mail-dialog.tsx): one mail
+  // at once, without the undo window; a failure is thrown to the caller.
+  // The copy goes to "Gesendet" as usual; the recipients are not added to
+  // the recent addresses (one vault write per mail of a run would be too
+  // many) and no list is reloaded.
+  sendSerial(job: SendJob) {
+    return this.sendNow(job, { serial: true });
+  }
+  // While a serial mail run goes on, the auto-lock waits (./background.ts):
+  // nobody types while it sends. The returned function ends the hold.
+  private holds = 0;
+  get held() {
+    return this.holds > 0;
+  }
+  hold() {
+    this.holds++;
+    let done = false;
+    return () => {
+      if (!done) this.holds--;
+      done = true;
+    };
+  }
+
+  private async sendNow(job: SendJob, options: { serial?: boolean } = {}) {
     const account = this.account(job.accountId);
     if (!account) throw new Error("no-account");
     const built = buildMessage({ ...job.message, date: new Date() });
@@ -1422,6 +1445,7 @@ export class MailRuntime {
       await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(() => undefined);
     if (job.draft) await this.discardDraft(account.id, job.draft).catch(() => undefined);
     if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
+    if (options.serial) return;
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
     void this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(() => undefined);
     if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) void this.openList(account.id, sent.path).catch(() => undefined);
