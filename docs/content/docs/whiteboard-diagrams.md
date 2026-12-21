@@ -10,7 +10,7 @@ Auf dem Whiteboard: Mindmaps per Tab, Formenbibliotheken für Flussdiagramme und
 
 Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: Rechts entsteht ein verbundener Zweig, der sofort beschriftet werden kann. <kbd>Tab</kbd> am neuen Zweig verzweigt weiter, ++⌥ Enter++ legt ein Geschwister an. Die Mindmap ordnet sich dabei selbst: Zweige stehen rechts neben ihrem Elternteil, gleichmäßig verteilt und mittig ausgerichtet. **Mindmap anordnen** in der Leiste eines Elements ordnet den ganzen Baum neu. Tippen auf einem ausgewählten Zettel beginnt direkt mit dem Schreiben.
 
-### Mindmap mit Ebenen {since=0.15.1}
+### Mindmap mit Ebenen {since=0.16.0}
 
 **Mindmap** unter **+** beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, **Tastenkürzel** unten rechts alle Tasten.
 

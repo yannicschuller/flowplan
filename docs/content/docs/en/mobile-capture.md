@@ -104,7 +104,7 @@ More: [on-device AI](/ai#on-device-ai-apple).
 
 ## Calendars in Apple Calendar
 
-**Settings → Calendars & issues → On iPhone, iPad and Mac**: open **Choose calendar views** {since=0.15.1}, choose views and tap **Set up in Apple Calendar**. The app opens a configuration profile in Safari; confirm the download, then install it under **Settings → Profile Downloaded** (on the Mac: System Settings → Profiles). Each view becomes a CalDAV account in Apple Calendar, in both directions – see [Sync both ways](/views#sync-both-ways-caldav). On a computer the page shows a QR code instead; scan it with the iPhone's camera. The link works once and for ten minutes.
+**Settings → Calendars & issues → On iPhone, iPad and Mac**: open **Choose calendar views** {since=0.16.0}, choose views and tap **Set up in Apple Calendar**. The app opens a configuration profile in Safari; confirm the download, then install it under **Settings → Profile Downloaded** (on the Mac: System Settings → Profiles). Each view becomes a CalDAV account in Apple Calendar, in both directions – see [Sync both ways](/views#sync-both-ways-caldav). On a computer the page shows a QR code instead; scan it with the iPhone's camera. The link works once and for ten minutes.
 
 ## iPad: windows, keyboard and Handoff
 

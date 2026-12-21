@@ -31,6 +31,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { api, Modal, showNotice } from "./ui";
+import { LockScreenIcon, PinField } from "./lock-screen";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import { post, StepUpDialog, type Pending } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
@@ -1511,12 +1512,21 @@ export function JournalDayBar({
 
 export function JournalLockScreen({
   journalId,
+  title = "",
+  icon,
+  digits,
   canReset = false,
   passkey = false,
   appUnlock,
   onUnlocked,
 }: {
   journalId: string;
+  // The journal's title and icon for the heading (without them: "Dieses
+  // Journal ist gesperrt" and the lock).
+  title?: string;
+  icon?: string;
+  // How many digits the PIN has (null: set before that was kept).
+  digits?: number | null;
   // Owners of the workspace remove a PIN nobody knows any more.
   canReset?: boolean;
   // Whoever set the PIN (and has a passkey) may unlock with it instead,
@@ -1533,6 +1543,7 @@ export function JournalLockScreen({
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(0);
   const [passkeyHere, setPasskeyHere] = useState(false);
   // The WebAuthn helper loads only for the one who may use it.
   useEffect(() => {
@@ -1564,6 +1575,24 @@ export function JournalLockScreen({
       await onUnlocked();
     } catch (err) {
       if (!(err instanceof AppUnlockCancelled)) setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // The PIN, sent once its last box is filled (or with Enter).
+  const submit = async (entered: string) => {
+    // Enter before the last box would only cost an attempt.
+    if (busy || entered.length < 4 || (digits && entered.length !== digits)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/command", { action: "journal.unlock", pageId: journalId, pin: entered });
+      if (offer && app.canOffer && appUnlock) await acceptAppUnlockOffer({ kind: "journal", id: journalId }, { pin: entered }, appUnlock, app.stored, app.name);
+      await onUnlocked();
+    } catch (err) {
+      setError(message(err));
+      setPin("");
+      setShake((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -1604,53 +1633,50 @@ export function JournalLockScreen({
       method="post"
       action="/api/auth/no-script"
       className="journal-lock"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        setBusy(true);
-        setError("");
-        try {
-          await api("/api/command", { action: "journal.unlock", pageId: journalId, pin });
-          if (offer && app.canOffer && appUnlock) await acceptAppUnlockOffer({ kind: "journal", id: journalId }, { pin }, appUnlock, app.stored, app.name);
-          await onUnlocked();
-        } catch (err) {
-          setError(message(err));
-          setPin("");
-        } finally {
-          setBusy(false);
-        }
+        void submit(pin);
       }}
     >
-      <LockKey size={36} weight="duotone" />
-      <h2>{t("Dieses Journal ist gesperrt", "This journal is locked")}</h2>
+      <LockScreenIcon icon={icon} />
+      <h2>{title.trim() ? t(`${title.trim()} ist gesperrt`, `${title.trim()} is locked`) : t("Dieses Journal ist gesperrt", "This journal is locked")}</h2>
       <p>{t("Gib die PIN ein, um die Einträge zu sehen.", "Enter the PIN to see the entries.")}</p>
-      <input
-        type="password"
-        inputMode="numeric"
-        autoComplete="off"
-        autoFocus
-        aria-label="PIN"
+      <PinField
         value={pin}
-        onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+        onChange={(next) => {
+          setPin(next);
+          if (next) setError("");
+        }}
+        onComplete={(entered) => void submit(entered)}
+        length={digits}
+        label="PIN"
+        busy={busy}
+        shake={shake}
+        describedBy={error ? "journal-lock-error" : undefined}
+        autoFocus
       />
-      {error && <p className="journal-lock-error" role="alert">{error}</p>}
+      {error && (
+        <p className="journal-lock-error" id="journal-lock-error" role="alert">
+          {error}
+        </p>
+      )}
       {app.canOffer && <AppUnlockOffer name={app.name} checked={offer} onChange={setOffer} />}
-      <button type="submit" className="button primary" disabled={busy || pin.length < 4}>
-        {t("Entsperren", "Unlock")}
-      </button>
-      {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} disabled={busy} onClick={() => void withApp()} />}
+      {/* The PIN goes by itself once its last box is filled; a PIN set
+          before its length was kept needs the button (or Enter). */}
+      {!digits && (
+        <button type="submit" className={`button${app.canUnlock || passkeyHere ? "" : " primary"}`} disabled={busy || pin.length < 4}>
+          {t("Entsperren", "Unlock")}
+        </button>
+      )}
+      {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} primary disabled={busy} onClick={() => void withApp()} />}
       {passkeyHere && (
-        <button type="button" className="button" disabled={busy} onClick={() => void withPasskey()}>
+        <button type="button" className={`button${app.canUnlock ? "" : " primary"}`} disabled={busy} onClick={() => void withPasskey()}>
           <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}
         </button>
       )}
       {canReset && (
-        <button
-          type="button"
-          className="button compact"
-          disabled={busy}
-          onClick={() => void reset()}
-        >
-          {t("PIN zurücksetzen", "Reset PIN")}
+        <button type="button" className="lock-screen-link" disabled={busy} onClick={() => void reset()}>
+          {t("PIN vergessen?", "Forgot PIN?")}
         </button>
       )}
     </form>

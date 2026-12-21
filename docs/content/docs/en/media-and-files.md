@@ -54,7 +54,7 @@ The file must be shared with **Anyone with the link**, or the reader is signed i
 
 **Google Maps** and **My Maps** work the same way: paste the code from **Share → Embed a map** or its address, or your map's link from My Maps. {since=0.15.0}
 
-### Nextcloud embeds {since=0.15.1}
+### Nextcloud embeds {since=0.16.0}
 
 Public share links of the Nextcloud servers listed under **Settings → Instance → Extensions & domains → Nextcloud servers** become a card when pasted alone into an empty line or added with `/embed`. Only **Load from Nextcloud** makes Flowplan fetch the file (up to 50 MB) and show it in its own viewers: PDF, image, Office preview or text. Link one file, also inside a shared folder. A share's password is asked on the card, sent once and never stored. **Always load Nextcloud embeds** works like Google's; published pages load only on a click.
 
