@@ -68,7 +68,22 @@ async function fixture(page: Page, kind: string, count: number) {
   });
   return { id: db.id as string, name, command };
 }
-const tableRows = (page: Page) => page.locator(".data-table tbody tr:not(.more-rows-row)");
+const tableRows = (page: Page) => page.locator(".data-table tbody tr[data-row-id]");
+// A long table draws only the rows near the visible part (#1417): scrolled
+// to its end (as by dragging the scrollbar) until the last record is drawn,
+// the windows it needs loaded on the way.
+async function scrollToLast(page: Page, title: string) {
+  const last = tableRows(page).filter({ hasText: title });
+  await expect
+    .poll(
+      async () => {
+        await page.locator(".data-table tr.virtual-spacer").last().evaluate((el) => el.scrollIntoView({ block: "end" }));
+        return last.isVisible();
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+}
 
 test("above the threshold a table loads windows of the view from the server", async ({ page }) => {
   test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
@@ -85,23 +100,20 @@ test("above the threshold a table loads windows of the view from the server", as
   // The page came without records.
   expect(answer.rows).toEqual([]);
   expect(answer.rowsPaged.total).toBe(450);
-  // The first window, in the view's order (Menge ascending).
-  await expect(tableRows(page)).toHaveCount(200);
+  // The first window, in the view's order (Menge ascending): its rows near
+  // the visible part drawn (#1417).
   await expect(tableRows(page).first()).toContainText("Zeile 450");
+  expect(await tableRows(page).count()).toBeLessThan(150);
   // The count and the footer's sum are of every record.
   await expect(page.locator(".record-count")).toHaveText("450 Einträge");
   await expect(page.locator(".column-calculations")).toContainText(`Menge: Σ ${(450 * 451) / 2}`.replace(/\B(?=(\d{3})+(?!\d))/g, "."));
-  // Scrolling loads the next window.
-  await page.locator(".more-rows").last().scrollIntoViewIfNeeded();
-  await expect(tableRows(page)).toHaveCount(400);
-  expect(windows.some((w) => w.includes("offset=200"))).toBe(true);
   // "Select all" (lib/table-selection.ts): the header box takes the records
   // loaded so far; the selection bar offers every record of the view, which
   // come from the server.
   const selectAll = page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" });
   const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge" });
   await selectAll.check();
-  await expect(bar).toContainText("400 geladene Einträge ausgewählt");
+  await expect(bar).toContainText("200 geladene Einträge ausgewählt");
   expect(windows.some((w) => w.includes("select=ids"))).toBe(false);
   await bar.getByRole("button", { name: "Alle 450 auswählen", exact: true }).click();
   await expect(bar).toContainText("Alle 450 ausgewählt");
@@ -110,6 +122,11 @@ test("above the threshold a table loads windows of the view from the server", as
   // Unticked with every record selected: the whole selection goes.
   await selectAll.uncheck();
   await expect(bar).not.toBeVisible();
+  // Scrolling to the end loads the windows up to the last record, and the
+  // table still draws only a bounded number of rows (#1417).
+  await scrollToLast(page, "Zeile 001");
+  expect(windows.some((w) => w.includes("offset=200"))).toBe(true);
+  expect(await tableRows(page).count()).toBeLessThan(150);
   // The CSV export: every record of the view, written by the server.
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportieren", exact: true }).click();
@@ -125,7 +142,8 @@ test("above the threshold a table loads windows of the view from the server", as
   await expect(page.locator(".record-count")).toHaveText("10 Einträge");
   expect(windows.some((w) => w.includes("q=Zeile+12"))).toBe(true);
   await searchView(page, "");
-  await expect(tableRows(page)).toHaveCount(200);
+  await expect(page.locator(".record-count")).toHaveText("450 Einträge");
+  await expect(tableRows(page).first()).toContainText("Zeile 450");
   // A change elsewhere: the window loads anew and shows it.
   const first = (await (await page.request.get(`/api/pages/${db.id}/rows?view=table&limit=1`)).json()).rows[0];
   await db.command({ action: "row.update", pageId: db.id, rowId: first.id, version: first.version, cells: { title: "Zeile 450 geändert", n: first.cells.n, status: first.cells.status } });
@@ -142,7 +160,7 @@ test("a filter set in the view loads its result from the server (#1169)", async 
   const db = await fixture(page, "Filter", 450);
   await page.goto(`/#page=${db.id}`);
   // The first window (Menge ascending): "Zeile 450" to "Zeile 251".
-  await expect(tableRows(page)).toHaveCount(200);
+  await expect(tableRows(page).first()).toContainText("Zeile 450");
   await expect(page.locator(".record-count")).toHaveText("450 Einträge");
   // "Zeile 100" to "Zeile 199": none of them in the loaded window.
   await openAdvancedFilter(page);
@@ -175,10 +193,8 @@ test("a filter set in the view loads its result from the server (#1169)", async 
   });
   // Changed elsewhere (another tab): the window loads the stored view.
   await expect(page.locator(".record-count")).toHaveText("225 Einträge", { timeout: 15_000 });
-  await expect(tableRows(page)).toHaveCount(200);
   await expect(tableRows(page).first()).toContainText("Zeile 001");
-  await page.locator(".more-rows").last().scrollIntoViewIfNeeded();
-  await expect(tableRows(page)).toHaveCount(225);
+  await scrollToLast(page, "Zeile 449");
 });
 
 test("another tab gets only what changed", async ({ browser, page }) => {

@@ -24140,6 +24140,13 @@ button.task-assignee {
   position: sticky;
   left: 0;
 }
+/* The rows of a long table that are not drawn (#1417,
+   components/virtual-rows.tsx): one empty row of their height (set on the
+   cell, without padding or border). */
+.data-table tbody tr.virtual-spacer > td,
+.data-table tbody tr.virtual-spacer:hover > td {
+  background: none;
+}
 /* A large database's records on their way (components/row-window.ts). */
 .database-loading {
   margin: 16px 10px;

@@ -400,6 +400,7 @@ import { useRowWindow, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
 import { requestPrint } from "./print-dialog";
+import { VirtualRows, VIRTUAL_MIN, revealRow, virtualDrawn } from "./virtual-rows";
 import { exportName } from "@/lib/export-name";
 import { PDF_MAX_RECORDS } from "@/lib/print-options";
 import { PullToRefresh } from "./pull-to-refresh-lazy";
@@ -517,7 +518,10 @@ function rowBoxes(root: HTMLElement) {
   let rects: Map<HTMLElement, Box> | null = null;
   let origin = { left: 0, top: 0 };
   let moved = false;
+  // A long table draws other rows as it scrolls (#1417): measured anew.
+  let drawn = virtualDrawn();
   const measure = () => {
+    drawn = virtualDrawn();
     const next = new Map<HTMLElement, Box>();
     for (const el of root.querySelectorAll<HTMLElement>("[data-row-id]")) {
       const r = el.getBoundingClientRect();
@@ -543,7 +547,7 @@ function rowBoxes(root: HTMLElement) {
   return {
     measure,
     /** All records' boxes. */
-    all: () => (rects ? current(rects) : measure()),
+    all: () => (rects && drawn === virtualDrawn() ? current(rects) : measure()),
     /** One record's box (read from the layout while the boxes are out of date). */
     of: (el: HTMLElement): Box => (rects && current(rects).get(el)) || el.getBoundingClientRect(),
     /** Something scrolled (a scroll event's target). */
@@ -1114,6 +1118,8 @@ function DatabaseViewBody({
     cardPositions = useRef(new Map<string, { x: number; y: number }>()),
     cardWidth = useRef(0),
     cardView = useRef(""),
+    // virtualDrawn() at the last census: a long table drew other rows since.
+    cardDrawn = useRef(0),
     lastMove = useRef(0),
     lastMovedId = useRef<string | null>(null);
   const [orderStatus, setOrderStatus] = useState("");
@@ -1528,6 +1534,13 @@ function DatabaseViewBody({
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
+  // A long table draws only the rows near the visible part (#1417,
+  // components/virtual-rows.tsx); the other views draw in steps.
+  const virtual = view.type === "table" && !phoneCards && shownCount > VIRTUAL_MIN;
+  // A window of a large database: the records it has not loaded yet,
+  // loaded as the drawn rows near them.
+  const unloaded = paging.window && !pageSize ? Math.max(0, shownCount - data.rows.length) : 0;
+  const loadUntil = paging.loadMore;
   // The page shown (#1173): kept inside the pages there are (records went
   // away); a window holds exactly its page, else it is cut from the rest.
   const pageNow = pageSize ? clampPage(pageIndex, shownCount, pageSize) : 0;
@@ -2211,6 +2224,7 @@ function DatabaseViewBody({
     pendingStep.current = null;
     setRowId(id, undefined, undefined, undefined, true);
     // The view behind (a side peek beside it) shows where it is.
+    revealRow(boardRef.current, id);
     boardRef.current?.querySelector(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   const stepNext = stepPosition?.next
@@ -3118,6 +3132,9 @@ function DatabaseViewBody({
       next = new Map<string, { x: number; y: number }>(),
       previous = cardView.current === view.id ? cardPositions.current : new Map<string, { x: number; y: number }>();
     cardView.current = view.id;
+    // Rows a long table drew on scrolling (#1417) are not new records.
+    const scrolledIn = cardDrawn.current !== virtualDrawn();
+    cardDrawn.current = virtualDrawn();
     const fresh: HTMLElement[] = [];
     for (const el of items) {
       const id = el.dataset.rowId!,
@@ -3151,7 +3168,7 @@ function DatabaseViewBody({
     }
     // Records that came in (a filter loosened, someone else added one)
     // fade in; not a whole page of them.
-    if (fresh.length <= 20) for (const el of fresh) appear(el);
+    if (fresh.length <= 20 && !scrolledIn) for (const el of fresh) appear(el);
     cardPositions.current = next;
     // Only after a render that can move records (#777) – not for a drop
     // hint, a menu or a dialog. A changed width is noticed inside.
@@ -4572,12 +4589,31 @@ function DatabaseViewBody({
       </span>
     ));
   }
+  // The rows of a table (a group's, or all of them): drawn near the visible
+  // part only once the table is long (#1417). Kept drawn: the open record
+  // and the row of the edited cell or lifted handle. `more`: a window of a
+  // large database stands for more records than it has loaded.
+  function virtualRows(rows: Row[], render: (r: Row) => ReactNode, key?: string, more = 0) {
+    return (
+      <VirtualRows
+        key={key}
+        on={virtual}
+        keys={rows.map((r) => r.id)}
+        total={rows.length + more}
+        render={(i) => render(rows[i])}
+        colSpan={Math.max(1, visibleFields.length + (editable ? 2 : 0))}
+        keep={[selected?.id, editingCell?.rowId, keyLift?.rowId]}
+        onNeed={more ? loadUntil : undefined}
+      />
+    );
+  }
   function nestedRows(
     group: DatabaseGroup,
     render: (r: Row, key: string) => ReactNode,
     table: boolean,
   ) {
     const list = subgroups.get(group.key);
+    if (!list && table) return virtualRows(group.rows, (r) => render(r, group.key));
     if (!list) {
       const limit = groupLimits[group.key] ?? ROW_STEP;
       return (
@@ -4628,7 +4664,7 @@ function DatabaseViewBody({
     key: string,
   ): ReactNode {
     const field = deeperFields[path.length - 2];
-    if (!field) return rows.map((r) => render(r, key));
+    if (!field) return table ? virtualRows(rows, (r) => render(r, key), key) : rows.map((r) => render(r, key));
     return databaseGroups(rows, field, related, members)
       .filter((g) => g.rows.length)
       .map((g) => {
@@ -6241,20 +6277,18 @@ function DatabaseViewBody({
             ) : (
               <tbody>
                 {treeParent
-                  ? onPage(treeOrder(shown, treeParent, treeCollapsed))
-                      .slice(0, rowLimit)
-                      .map((x) => tableRow(x.row, undefined, { depth: x.depth, children: x.children }))
-                  : onPage(shown).slice(0, rowLimit).map((r) => tableRow(r))}
-                {shown.length > rowLimit && (
-                  <MoreRows
-                    table
-                    auto
-                    colSpan={Math.max(1, visibleFields.length + (editable ? 2 : 0))}
-                    remaining={shown.length - rowLimit}
-                    onMore={() => setRowLimit((l) => l + ROW_STEP)}
-                  />
-                )}
-                {paging.window && !pageSize && shownCount > data.rows.length && (
+                  ? (() => {
+                      const tree = onPage(treeOrder(shown, treeParent, treeCollapsed));
+                      const depth = new Map(tree.map((x) => [x.row.id, x]));
+                      return virtualRows(
+                        tree.map((x) => x.row),
+                        (r) => tableRow(r, undefined, { depth: depth.get(r.id)!.depth, children: depth.get(r.id)!.children }),
+                        undefined,
+                        unloaded,
+                      );
+                    })()
+                  : virtualRows(onPage(shown), (r) => tableRow(r), undefined, unloaded)}
+                {!virtual && paging.window && !pageSize && shownCount > data.rows.length && (
                   <MoreRows
                     table
                     auto

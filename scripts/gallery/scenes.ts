@@ -3018,7 +3018,7 @@ const databaseScenes: Scene[] = [
     id: "database-group-totals",
     group: "Databases",
     title: "Grouped table: totals and selection",
-    covers: ["components/database-view.tsx"],
+    covers: ["components/database-view.tsx", "components/virtual-rows.tsx"],
     // Phones open a database as cards.
     devices: ["desktop"],
     steps: async (page, ctx) => {

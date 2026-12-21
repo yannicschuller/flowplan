@@ -5,6 +5,7 @@ import { applyPrintOptions, printOptionsCss, type PrintOptions } from "@/lib/pri
 import { nativeApp } from "@/lib/native-app";
 import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printWay, styleText, type AppPrintRequest } from "@/lib/print-way";
 import { showToast } from "./toast";
+import { withAllRows } from "./virtual-rows";
 // Printing (and "Save as PDF"): the page content alone, as a lean copy –
 // Safari lays out the whole app before showing its print dialog, which takes
 // long. Started after the menu has closed – Safari ignores print() while a
@@ -259,7 +260,11 @@ async function inlineImages(root: HTMLElement, budget = 30 * 1024 * 1024) {
 const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 // A copy of the page content that prints like the original.
+// A long table draws only its visible rows (#1417): the copy has all of them.
 function leanCopy(source: HTMLElement, doc: Document, options?: PrintOptions) {
+  return withAllRows(source, () => copyOf(source, doc, options));
+}
+function copyOf(source: HTMLElement, doc: Document, options?: PrintOptions) {
   const copy = source.cloneNode(true) as HTMLElement;
   // Drawings on a canvas do not survive copying: as pictures instead.
   const canvases = source.querySelectorAll("canvas");
