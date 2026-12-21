@@ -1,0 +1,1 @@
+{ "section": "fixes", "de": "Überwachung: In der Karte „System“ überlagern lange Werte (Objektspeicher, Warteschlangen) nicht mehr die Bezeichnungen.", "en": "Monitoring: long values in the System card (object storage, queues) no longer overlap their labels." }

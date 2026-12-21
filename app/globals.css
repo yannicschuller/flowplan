@@ -20456,6 +20456,16 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: 13px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* A long value (an address, the queues) wraps instead of pushing the label
+   column to nothing: the label keeps its own width, the value takes the rest. */
+.setting-row:has(> .setting-control > .mon-value) {
+  grid-template-columns: minmax(min(40%, 11rem), max-content) minmax(0, 1fr);
+}
+.setting-row:has(> .setting-control > .mon-value) > .setting-control {
+  justify-self: end;
+  min-width: 0;
 }
 @container main (max-width: 767.98px) {
   .kpi strong {
