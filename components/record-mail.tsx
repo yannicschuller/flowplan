@@ -18,7 +18,7 @@ import { mailDirection } from "@/lib/record-mail";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
 import type { MailCardAttrs } from "@/lib/mail-card";
 import type { RecordEntry } from "@/lib/record-entries";
-import { changeRecordEntries, useRecordEntries } from "./record-entries-store";
+import { changeRecordEntries, useRecordHistory } from "./record-entries-store";
 import { useLiveMails } from "./record-mail-live";
 import "@/app/record-crm.css";
 
@@ -62,7 +62,7 @@ export function RecordMail({ pageId, rowId, refreshKey, addresses, editable }: {
   const t = useT();
   const [refresh, setRefresh] = useState(0);
   const live = useLiveMails(addresses, refresh);
-  const { entries } = useRecordEntries(pageId, rowId, refreshKey);
+  const entries = useRecordHistory(pageId, rowId, refreshKey).data?.entries;
   const [attach, setAttach] = useState<ListedEnvelope | null>(null);
   const [all, setAll] = useState(false);
   const attached = useMemo(() => (entries ?? []).filter((e): e is RecordEntry & { mail: MailCardAttrs } => e.kind === "mail" && !!e.mail), [entries]);

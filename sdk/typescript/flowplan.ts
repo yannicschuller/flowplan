@@ -627,7 +627,7 @@ export type Page = {
 export type Field = {
   id: string;
   name: string;
-  type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla";
+  type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step";
   options?: string[];
   tagOptions?: boolean;
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -4558,7 +4558,7 @@ export type CommandDatabaseUpdate = {
   fields: ({
     id: string;
     name: string;
-    type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla";
+    type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step";
     options?: string[];
     tagOptions?: boolean;
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;

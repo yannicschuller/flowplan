@@ -4,9 +4,9 @@
 // same icons mark the property chips of My tasks, its "Aufgabe hinzufügen …"
 // and the start page's widget (#1121, PropertyChipIcon).
 import {
-  ArrowUpRight, At, Bell, CalendarBlank, CaretCircleDown, ChartPieSlice, CheckSquare, Circle, Clock, Function as FunctionIcon, Hash,
+  ArrowUpRight, ArrowBendDownRight, At, Bell, CalendarBlank, CaretCircleDown, ChartPieSlice, CheckSquare, Circle, Clock, Function as FunctionIcon, Hash,
   LinkSimple, ListBullets, ListChecks, MagnifyingGlass, Paperclip, PersonSimpleRun, Phone, Quotes, Repeat, Sparkle, TextT, Ticket, Timer, TrafficSignal, User,
-  UserCircle, type Icon,
+  UserCircle, ChatsCircle, type Icon,
 } from "@phosphor-icons/react";
 import type { Field, FieldType } from "@/lib/types";
 
@@ -36,6 +36,8 @@ export const FIELD_TYPE_ICONS: Record<FieldType, Icon> = {
   sprint: PersonSimpleRun,
   aliases: Quotes,
   sla: TrafficSignal,
+  last_contact: ChatsCircle,
+  next_step: ArrowBendDownRight,
 };
 // A type without an icon of its own (none today): a neutral one – the plain
 // circle the shell already carries (CircleDashed would add its paths to

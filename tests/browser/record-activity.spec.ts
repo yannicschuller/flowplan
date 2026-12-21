@@ -1,6 +1,7 @@
 // The record's activity beside its comments (#1091, components/record-activity.tsx):
 // "Aktivität" lists the property changes (old → new) and the creation,
-// grouped by day; "Alles" adds the comments; the choice stays on reload.
+// grouped by day; "Verlauf" adds the comments (#1440: and the rest of the
+// record's history); the choice stays on reload.
 import { test, expect, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -48,12 +49,12 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   await expect(feed.getByText("hat den Eintrag erstellt")).toBeVisible();
   // Activity alone: no comments, no composer.
   await expect(feed.getByText("Entwurf liegt bereit.")).toHaveCount(0);
-  await record.getByRole("button", { name: "Alles", exact: true }).click();
+  await record.getByRole("button", { name: "Verlauf", exact: true }).click();
   await expect(feed.getByText("Entwurf liegt bereit.")).toBeVisible();
   await expect(feed.locator(".activity-entry").first()).toBeVisible();
   if (shots) await feed.screenshot({ path: `${shots}/1091-activity.png` });
   // Remembered on this device.
   await page.reload();
-  await expect(page.getByRole("dialog", { name: "Eintrag" }).getByRole("button", { name: "Alles", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog", { name: "Eintrag" }).getByRole("button", { name: "Verlauf", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

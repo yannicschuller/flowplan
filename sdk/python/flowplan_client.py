@@ -422,7 +422,7 @@ Page = TypedDict("Page", {
 Field = TypedDict("Field", {
     "id": Required[str],
     "name": Required[str],
-    "type": Required[Literal["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "checklist", "person", "relation", "rollup", "formula", "created_at", "updated_at", "created_by", "updated_by", "files", "id", "progress", "time", "sprint", "aliases", "sla"]],
+    "type": Required[Literal["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "checklist", "person", "relation", "rollup", "formula", "created_at", "updated_at", "created_by", "updated_by", "files", "id", "progress", "time", "sprint", "aliases", "sla", "last_contact", "next_step"]],
     "options": list[str],
     "tagOptions": bool,
     "optionColors": dict[str, Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"]],

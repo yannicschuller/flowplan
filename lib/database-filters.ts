@@ -185,7 +185,8 @@ export function transformFilterGroup(
     }),
   };
 }
-const dateTypes = ["date", "created_at", "updated_at"];
+// Last contact and Next step (CRM, #1440) are dates the server fills in.
+export const dateTypes = ["date", "created_at", "updated_at", "last_contact", "next_step"];
 // Conditions that compare a date property by calendar day. On timestamps
 // (Created time, Edited time, dates with a time) the day is taken in the
 // condition's time zone (#176).
@@ -285,7 +286,7 @@ export function matches(
     case "not_in_relative": {
       if (
         field &&
-        !["date", "created_at", "updated_at", "formula", "rollup"].includes(
+        ![...dateTypes, "formula", "rollup"].includes(
           field.type,
         )
       )
@@ -411,7 +412,7 @@ export const operatorNames: Record<Filter["op"], string> = {
 };
 export function operatorsFor(field?: Field): Filter["op"][] {
   const common: Filter["op"][] = ["eq", "neq", "empty", "notempty"];
-  if (field && ["date", "created_at", "updated_at"].includes(field.type))
+  if (field && dateTypes.includes(field.type))
     return [
       "eq",
       "neq",

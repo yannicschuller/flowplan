@@ -488,6 +488,8 @@ const fieldNames: Record<FieldType, [string, string]> = {
   sprint: ["Sprint", "Sprint"],
   aliases: ["Aliasse (andere Namen)", "Aliases (other names)"],
   sla: ["SLA (Ampel)", "SLA (traffic light)"],
+  last_contact: ["Letzter Kontakt", "Last contact"],
+  next_step: ["Nächster Schritt", "Next step"],
 };
 type RowMove = {
   viewId: string;
@@ -599,6 +601,8 @@ const viewTypeHints: Record<View["type"], [string, string]> = {
 const computedTypes = [
   "id",
   "progress",
+  "last_contact",
+  "next_step",
   "time",
   "formula",
   "rollup",
@@ -3809,6 +3813,15 @@ function DatabaseViewBody({
               </span>
             );
           })}
+        </span>
+      );
+    }
+    // CRM (#1440, lib/record-contact.ts): dates the server fills in.
+    if ((f.type === "last_contact" || f.type === "next_step") && typeof v === "string" && v) {
+      return (
+        <span className="date-cell">
+          <CalendarBlank size={14} />
+          <span className="date-cell-text">{formatFieldDate(v, f)}</span>
         </span>
       );
     }
@@ -9178,6 +9191,8 @@ function DatabaseViewBody({
             rowId={selected.id}
             refreshKey={selected.version}
             comments={data.comments.filter((c) => c.row_id === selected.id)}
+            addresses={mailAvailable() ? recordMailAddresses : []}
+            editable={selectedEditable}
             renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
             composer={
               /* Formatted, with attachments and page mentions (#450);

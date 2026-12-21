@@ -305,6 +305,8 @@ export async function applyPageTemplate(
                 "progress",
                 "time",
                 "sla",
+                "last_contact",
+                "next_step",
               ].includes(f.type) && Object.hasOwn(values, f.id),
           ), async (f) => {
             let value = values[f.id];

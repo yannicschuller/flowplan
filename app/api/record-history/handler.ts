@@ -1,6 +1,7 @@
 // A record's history (CRM, #1439/#1440): the entries stored with it –
-// calls, meetings, notes and mails attached on purpose (lib/record-entries.ts).
-//   GET  ?page=P&row=R                      { entries }
+// calls, meetings, notes and mails attached on purpose (lib/record-entries.ts) –
+// and what else its History shows (lib/record-history.ts).
+//   GET  ?page=P&row=R                      { entries, linked, tasks, lastContact, nextStep }
 //   POST { action: "add", pageId, rowId, kind, at, text }
 //   POST { action: "update", pageId, rowId, entryId, at?, text? }
 //   POST { action: "delete", pageId, rowId, entryId }
@@ -15,7 +16,8 @@ import { allow } from "@/lib/action-limits";
 import { withRequestLocale } from "@/lib/content-locale";
 import { readJsonLimited } from "@/lib/request-body";
 import { requireMailClient } from "@/lib/mail-client-config";
-import { addRecordEntry, attachRecordMail, deleteRecordEntry, ENTRY_TEXT_MAX, recordEntries, updateRecordEntry } from "@/lib/record-entries";
+import { addRecordEntry, attachRecordMail, deleteRecordEntry, ENTRY_TEXT_MAX, updateRecordEntry } from "@/lib/record-entries";
+import { recordHistory } from "@/lib/record-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +48,7 @@ export const GET = withRequestLocale(async (req: Request) => {
     const url = new URL(req.url);
     const pageId = uuid.parse(url.searchParams.get("page"));
     const rowId = uuid.parse(url.searchParams.get("row"));
-    return NextResponse.json({ entries: await recordEntries(user, pageId, rowId) }, noStore);
+    return NextResponse.json(await recordHistory(user, pageId, rowId), noStore);
   } catch (e) {
     return failure(e);
   }

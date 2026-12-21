@@ -4,5 +4,6 @@
   "mail-gallery.flowplan.test": { "993": 24951, "465": 24952 },
   "mail-share.flowplan.test": { "993": 24961, "465": 24962 },
   "mail-menu.flowplan.test": { "993": 24971, "465": 24972 },
-  "mail-passkey.flowplan.test": { "993": 24981, "465": 24982 }
+  "mail-passkey.flowplan.test": { "993": 24981, "465": 24982 },
+  "mail-crm.flowplan.test": { "993": 24991, "465": 24992 }
 }

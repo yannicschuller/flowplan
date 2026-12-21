@@ -1,6 +1,6 @@
 {
   "views": 12,
-  "fieldTypes": 25,
+  "fieldTypes": 27,
   "questionTypes": 19,
   "languages": 10,
   "calloutTypes": 5,
@@ -47,7 +47,9 @@
       "time",
       "sprint",
       "aliases",
-      "sla"
+      "sla",
+      "last_contact",
+      "next_step"
     ],
     "questionTypes": [
       "short",

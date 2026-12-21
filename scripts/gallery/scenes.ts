@@ -3735,8 +3735,8 @@ const databaseScenes: Scene[] = [
       await record.getByRole("button", { name: "Next record", exact: true }).waitFor();
     },
   },
-  // The record's activity beside its comments (#1091): "Alles" shows the
-  // changes (old → new) and a comment, grouped by day.
+  // The record's activity beside its comments (#1091): "Verlauf" (#1440)
+  // shows the changes (old → new) and a comment, grouped by day.
   {
     id: "record-activity",
     group: "Databases",
@@ -3768,7 +3768,7 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}&row=${row.id}`);
       const record = dialog(page, "Record");
       await record.waitFor();
-      await record.getByRole("button", { name: "All", exact: true }).click();
+      await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
@@ -6468,6 +6468,67 @@ async function crmContact(ctx: SceneContext) {
 }
 
 const mailScenes: Scene[] = [
+  {
+    // "Letzter Kontakt" and "Nächster Schritt" (#1440) as table columns,
+    // and the advanced filter offering the date conditions for them.
+    id: "crm-properties",
+    instanceSettings: MAIL_ON,
+    group: "Databases",
+    title: "CRM – last contact and next step",
+    devices: ["desktop"],
+    covers: ["components/field-type-icon.tsx", "components/database-filter-editor.tsx", "components/database-view.tsx", "lib/record-contact-server.ts"],
+    steps: async (page, ctx) => {
+      const { db, row } = await crmContact(ctx);
+      await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind: "call", at: "2026-11-05T14:30:00.000Z", text: "Quote" } });
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Ben Okafor", company: "Okafor & Partner", email: "ben@okafor.example" } });
+      const read = async () => (await (await ctx.api.get(`/api/pages/${db}`)).json()).database;
+      const database = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [...database.fields, { id: "last", name: "Last contact", type: "last_contact" }, { id: "next", name: "Next step", type: "next_step" }],
+        views: database.views,
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".date-cell").first().waitFor();
+      await page.getByRole("button", { name: /^Filter/ }).first().click();
+      await button(page, "Advanced …").first().click();
+      await waitDialog(page, "Edit filters");
+    },
+  },
+  {
+    // "Verlauf" on a contact (#1440): a call and a note typed on the record,
+    // the attached mail, a meeting of another database that links it, last
+    // contact and next step above; locked mail adds the live mails later.
+    id: "record-history",
+    instanceSettings: MAIL_ON,
+    group: "Databases",
+    title: "Record – history of a contact",
+    covers: ["components/record-history.tsx", "components/record-activity.tsx", "lib/record-contact.ts", "app/record-crm.css"],
+    steps: async (page, ctx) => {
+      const { db, row } = await crmContact(ctx);
+      const entry = (kind: string, at: string, text: string) => ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind, at, text } });
+      await entry("call", "2026-11-05T14:30:00.000Z", "Talked through the quote; she wants a second option without the shop.");
+      await entry("note", "2026-11-06T08:00:00.000Z", "Prefers short mails, decides with her partner.");
+      const meetings = await ctx.fixture({ kind: "database", title: "Meetings" });
+      const { database } = await (await ctx.api.get(`/api/pages/${meetings}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: meetings,
+        version: database.version,
+        fields: [...database.fields, { id: "when", name: "When", type: "date" }, { id: "contact", name: "Contact", type: "relation", relationPage: db }],
+        views: database.views,
+      });
+      await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2026-11-12T10:00", contact: [row] } });
+      await ctx.open(`#page=${db}&row=${row}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.getByRole("button", { name: "History", exact: true }).click();
+      await record.locator(".record-history .history-entry").first().waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
   {
     // "Mail" on a contact (#1439): locked mail offers to unlock; the mail
     // attached on purpose shows as a card for everyone with the record.

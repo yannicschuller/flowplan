@@ -28,6 +28,7 @@ import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { reportTaskFailure, runTaskActions } from "./automation-task";
 import { slaRowChanged, slaRowCreated } from "./sla-server";
+import { contactLinksChanged, contactRowCreated } from "./record-contact-server";
 
 type Cells = Record<string, unknown>;
 type Event = "created" | "form" | "updated" | "overdue" | "sla";
@@ -160,6 +161,8 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   // SLA tracking (#1264, lib/sla-server.ts): after the rules, so a status
   // they set counts too.
   await slaRowChanged(page, rowId, before);
+  // "Letzter Kontakt" / "Nächster Schritt" of the records it links (#1440).
+  await contactLinksChanged(page.id, props, before, after);
   // The issue sync (lib/issue-sync.ts) pushes the change.
   await queueIssuePush(page.id, rowId);
 }
@@ -169,6 +172,8 @@ export async function rowCreated(user: Identity | null, page: Page, rowId: strin
   await runInlineWorkflows({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
   // SLA tracking (#1264): the record's clock starts.
   await slaRowCreated(page, rowId);
+  // "Letzter Kontakt" / "Nächster Schritt" of the records it links (#1440).
+  await contactRowCreated(page.id, rowId);
   await queueIssuePush(page.id, rowId);
 }
 

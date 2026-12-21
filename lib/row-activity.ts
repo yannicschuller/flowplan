@@ -45,7 +45,7 @@ const LIST_MAX = 50;
 // Entries a deleted record takes to the trash.
 const TRASH_MAX = 1000;
 // Values Flowplan works out itself: no change of the person's.
-const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
+const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
 
 // "reply_sent" / "reply_received": a reply to the requester went out by
 // e-mail, or their answer came in (#1093, lib/requester-mail.ts).

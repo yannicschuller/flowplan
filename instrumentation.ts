@@ -105,6 +105,9 @@ export async function register() {
     // SLA tracking (#1264): records crossing "at risk" or "missed", every minute.
     const { startSlaWorker } = await import("./lib/sla-server");
     startSlaWorker(() => void dispatchPush());
+    // CRM (#1440): "Letzter Kontakt" / "Nächster Schritt", every few minutes.
+    const { startRecordContactWorker } = await import("./lib/record-contact-server");
+    startRecordContactWorker();
     // Workflows (#168): the queue of steps, the event dispatcher, schedules.
     const { startWorkflowWorker } = await import("./lib/workflows/queue");
     startWorkflowWorker();

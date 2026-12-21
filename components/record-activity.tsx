@@ -1,10 +1,14 @@
 "use client";
-// The record's comments and its activity (#1091, lib/row-activity.ts):
-// "Kommentare | Aktivität | Alles" above the comments. The activity is read
-// when it is shown, oldest at the top like the comments, grouped by day;
-// "Ältere laden" fetches the next page. The choice is remembered on this
-// device only.
+// The record's comments, its activity (#1091, lib/row-activity.ts) and its
+// history (CRM, #1440): "Kommentare | Aktivität | Verlauf" above the
+// comments. The activity is read when it is shown, oldest at the top like
+// the comments, grouped by day; "Ältere laden" fetches the next page.
+// "Verlauf" adds to comments and changes what happened with the record –
+// mails, calls, meetings, notes, appointments and tasks
+// (components/record-history.tsx, loaded when first shown). The choice is
+// remembered on this device only ("Alles" of before counts as "Verlauf").
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
@@ -16,18 +20,59 @@ import { clockTime, localDay } from "./home/format";
 import type { ActivityEntry, ActivityPage, ActivityValue } from "@/lib/row-activity";
 import type { Comment } from "@/lib/types";
 
-export type RecordFeedMode = "comments" | "activity" | "all";
+const RecordHistory = dynamic(() => import("./record-history"), { ssr: false, loading: () => null });
+
+export type RecordFeedMode = "comments" | "activity" | "history";
 const MODE_KEY = "flowplan-record-feed";
 function storedMode(): RecordFeedMode {
   try {
     const v = localStorage.getItem(MODE_KEY);
-    return v === "activity" || v === "all" ? v : "comments";
+    return v === "activity" ? v : v === "history" || v === "all" ? "history" : "comments";
   } catch {
     return "comments";
   }
 }
 
-type Item = { at: number; key: string; node: ReactNode };
+export type FeedItem = { at: number; key: string; node: ReactNode };
+
+// The items by day, oldest first; each day under its name.
+export function FeedDays({ items }: { items: FeedItem[] }) {
+  const t = useT();
+  const days = useMemo(() => {
+    const out: { day: string; items: FeedItem[] }[] = [];
+    for (const item of [...items].sort((a, b) => a.at - b.at)) {
+      const day = localDay(new Date(item.at));
+      if (out.at(-1)?.day !== day) out.push({ day, items: [] });
+      out.at(-1)!.items.push(item);
+    }
+    return out;
+  }, [items]);
+  const today = localDay();
+  const yesterday = localDay(new Date(Date.now() - 864e5));
+  const tomorrow = localDay(new Date(Date.now() + 864e5));
+  const dayName = (day: string) =>
+    day === today
+      ? t("Heute", "Today")
+      : day === yesterday
+        ? t("Gestern", "Yesterday")
+        : day === tomorrow
+          ? t("Morgen", "Tomorrow")
+          : new Date(`${day}T12:00:00`).toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
+  return (
+    <>
+      {days.map((d) => (
+        <section key={d.day} className="record-feed-day" aria-label={dayName(d.day)}>
+          <h4>{dayName(d.day)}</h4>
+          <ul>
+            {d.items.map((item) => (
+              <li key={item.key}>{item.node}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
 
 export function RecordActivity({
   pageId,
@@ -36,6 +81,8 @@ export function RecordActivity({
   comments,
   renderComment,
   composer,
+  addresses = [],
+  editable = false,
 }: {
   pageId: string;
   rowId: string;
@@ -44,6 +91,10 @@ export function RecordActivity({
   comments: Comment[];
   renderComment: (comment: Comment, time?: string) => ReactNode;
   composer: ReactNode;
+  // The record's e-mail addresses (lib/record-mail.ts), for its mails in "Verlauf".
+  addresses?: string[];
+  // May add calls, meetings and notes.
+  editable?: boolean;
 }) {
   const t = useT();
   const [mode, setMode] = useState<RecordFeedMode>(storedMode);
@@ -88,45 +139,27 @@ export function RecordActivity({
   };
 
   const items = useMemo(() => {
-    const list: Item[] = [];
+    const list: FeedItem[] = [];
     if (mode !== "activity")
       for (const c of comments) {
         const at = Date.parse(sqlTimestampToIso(c.created_at));
-        list.push({ at: Number.isFinite(at) ? at : 0, key: `c${c.id}`, node: renderComment(c, mode === "all" ? clockTime(new Date(at).toISOString()) : undefined) });
+        list.push({ at: Number.isFinite(at) ? at : 0, key: `c${c.id}`, node: renderComment(c, mode === "history" ? clockTime(new Date(at).toISOString()) : undefined) });
       }
     if (mode !== "comments") for (const e of entries || []) list.push({ at: Date.parse(e.at), key: `a${e.id}`, node: <ActivityLine entry={e} /> });
     // Oldest first, like the comments; the newest next to the composer.
     return list.sort((a, b) => a.at - b.at);
   }, [mode, comments, entries, renderComment]);
 
-  const days = useMemo(() => {
-    const out: { day: string; items: Item[] }[] = [];
-    for (const item of items) {
-      const day = localDay(new Date(item.at));
-      if (out.at(-1)?.day !== day) out.push({ day, items: [] });
-      out.at(-1)!.items.push(item);
-    }
-    return out;
-  }, [items]);
-  const today = localDay();
-  const yesterday = localDay(new Date(Date.now() - 864e5));
-  const dayName = (day: string) =>
-    day === today
-      ? t("Heute", "Today")
-      : day === yesterday
-        ? t("Gestern", "Yesterday")
-        : new Date(`${day}T12:00:00`).toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
-
   return (
     <div className="settings-section record-feed">
       <div className="record-feed-head">
-        <h3>{mode === "activity" ? t("Aktivität", "Activity") : mode === "all" ? t("Kommentare und Aktivität", "Comments and activity") : t("Kommentare", "Comments")}</h3>
+        <h3>{mode === "activity" ? t("Aktivität", "Activity") : mode === "history" ? t("Verlauf", "History") : t("Kommentare", "Comments")}</h3>
         <div className="segmented record-feed-switch" role="group" aria-label={t("Anzeigen", "Show")}>
           {(
             [
               ["comments", t("Kommentare", "Comments")],
               ["activity", t("Aktivität", "Activity")],
-              ["all", t("Alles", "All")],
+              ["history", t("Verlauf", "History")],
             ] as const
           ).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={mode === value} className={mode === value ? "selected" : ""} onClick={() => choose(value)}>
@@ -146,17 +179,14 @@ export function RecordActivity({
           )}
           {failed && <p className="muted">{t("Die Aktivität ließ sich nicht laden.", "The activity could not be loaded.")}</p>}
           {entries === null && !failed && <p className="muted">{t("Lädt …", "Loading …")}</p>}
-          {entries !== null && !days.length && <p className="muted">{t("Noch keine Aktivität.", "No activity yet.")}</p>}
-          {days.map((d) => (
-            <section key={d.day} className="record-feed-day" aria-label={dayName(d.day)}>
-              <h4>{dayName(d.day)}</h4>
-              <ul>
-                {d.items.map((item) => (
-                  <li key={item.key}>{item.node}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {mode === "history" ? (
+            <RecordHistory pageId={pageId} rowId={rowId} refreshKey={refreshKey} base={items} loaded={entries !== null} addresses={addresses} editable={editable} />
+          ) : (
+            <>
+              {entries !== null && !items.length && <p className="muted">{t("Noch keine Aktivität.", "No activity yet.")}</p>}
+              <FeedDays items={items} />
+            </>
+          )}
         </>
       )}
       {mode !== "activity" && composer}

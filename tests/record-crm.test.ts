@@ -119,3 +119,96 @@ test("API: reading and writing the entries, attaching mail only with the mail cl
   assert.equal((await call("POST", owner, { action: "attachMail", pageId: contacts, rowId: anna, card })).status, 200);
   assert.equal((await call("POST", owner, { action: "delete", pageId: contacts, rowId: anna, entryId: added.body.id })).status, 200);
 });
+
+// ---- History, last contact and next step (#1440) ----
+const { lastContact, nextStep, instantOf } = await import("../lib/record-contact");
+const { refreshRecordContacts, processRecordContacts } = await import("../lib/record-contact-server");
+const { recordHistory } = await import("../lib/record-history");
+const { operatorsFor, matchesFilterGroup } = await import("../lib/database-filters");
+
+test("last contact and next step from their sources (pure)", () => {
+  const now = Date.parse("2026-11-20T12:00:00Z");
+  const appointment = (date: string, extra: Partial<{ task: boolean; done: boolean; title: string }> = {}) => ({ pageId: "p", rowId: date, title: extra.title ?? date, date, task: false, done: false, ...extra });
+  const sources = {
+    entries: [{ at: Date.parse("2026-11-10T09:00:00Z") }, { at: Date.parse("2026-11-25T09:00:00Z") }],
+    linked: [appointment("2026-11-18T15:00"), appointment("2026-11-22"), appointment("2026-11-21T08:00:00Z", { task: true, title: "Angebot senden" }), appointment("2026-11-01", { task: true, done: true })],
+    tasks: [{ text: "Nachfassen", due: "2026-11-30", checked: false }, { text: "Alt", due: "2026-11-02", checked: true }],
+  };
+  // The entry in the future does not count; the appointment that began does.
+  assert.equal(lastContact(sources, now), "2026-11-18T15:00");
+  assert.deepEqual(nextStep(sources, now), { date: "2026-11-21T08:00:00Z", title: "Angebot senden", kind: "task", pageId: "p", rowId: "2026-11-21T08:00:00Z" });
+  // An open task overdue is still the next step; done ones never are.
+  assert.equal(nextStep({ entries: [], linked: [], tasks: [{ text: "Überfällig", due: "2026-11-01", checked: false }] }, now)?.title, "Überfällig");
+  assert.equal(nextStep({ entries: [], linked: [], tasks: [{ text: "Fertig", due: "2026-12-01", checked: true }] }, now), null);
+  // A day alone counts as begun once it is over; today is still to come.
+  assert.equal(lastContact({ entries: [], linked: [appointment("2026-11-20")], tasks: [] }, now), null);
+  assert.equal(nextStep({ entries: [], linked: [appointment("2026-11-20")], tasks: [] }, now)?.date, "2026-11-20");
+  assert.equal(lastContact({ entries: [{ at: Date.parse("2026-11-19T10:30:00Z") }], linked: [], tasks: [] }, now), "2026-11-19T10:30:00Z");
+  assert.ok(Number.isNaN(instantOf("gestern")));
+});
+
+test("the properties: filled by the server, refreshed by entries and linked appointments, filtered like dates", async () => {
+  // Contacts get both properties; a calendar of meetings links them.
+  const fieldsNow = (await database(contacts)).fields;
+  await act({
+    action: "database.update",
+    pageId: contacts,
+    version: (await database(contacts)).version,
+    fields: [...fieldsNow, { id: "last", name: "Letzter Kontakt", type: "last_contact" }, { id: "next", name: "Nächster Schritt", type: "next_step" }],
+    views: (await database(contacts)).views,
+  });
+  const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
+  // Filled at once when the property is added (from the entries of the tests above).
+  assert.match(String((await cellsOf(anna)).last), /^2026-11-\d\dT\d\d:\d\d:\d\dZ$/);
+  const meetings = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Termine" })).id as string;
+  const meetingFields: Field[] = [
+    { id: "title", name: "Titel", type: "text" },
+    { id: "when", name: "Wann", type: "date" },
+    { id: "who", name: "Kontakt", type: "relation", relationPage: contacts },
+  ];
+  await act({ action: "database.update", pageId: meetings, version: (await database(meetings)).version, fields: meetingFields, views: (await database(meetings)).views });
+  const future = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  const meeting = (await act({ action: "row.create", pageId: meetings, cells: { title: "Workshop", when: future, who: [anna] } })).id as string;
+  // The new record that links Anna gave her a next step.
+  assert.equal((await cellsOf(anna)).next, future);
+  // Moving it into the past makes it the last contact once the day is over.
+  const past = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+  const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", meeting))!.version;
+  await act({ action: "row.update", pageId: meetings, rowId: meeting, version, cells: { when: past } });
+  assert.equal((await cellsOf(anna)).next, undefined);
+  // A call today is newer than that day.
+  const call = await entries.addRecordEntry(owner.identity, { pageId: contacts, rowId: anna, kind: "call", at: new Date().toISOString(), text: "Kurz telefoniert" });
+  assert.equal((await cellsOf(anna)).last, `${call.at.slice(0, 19)}Z`);
+  await entries.deleteRecordEntry(owner.identity, { pageId: contacts, rowId: anna, entryId: call.id });
+  // The round finds nothing more to do; values do not change on their own.
+  assert.equal(await processRecordContacts(), 0);
+  assert.equal(await refreshRecordContacts(contacts), 0);
+  // Not typed: a write of the property is ignored like any computed one.
+  const v = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", anna))!.version;
+  await act({ action: "row.update", pageId: contacts, rowId: anna, version: v, cells: { next: "2030-01-01" } }).catch(() => undefined);
+  assert.notEqual((await cellsOf(anna)).next, "2030-01-01");
+  // Filters treat them as dates.
+  const lastField = (await database(contacts)).fields.find((f) => f.id === "last")!;
+  assert.ok(operatorsFor(lastField).includes("before"));
+  assert.ok(operatorsFor(lastField).includes("in_relative"));
+  const cells = await cellsOf(anna);
+  const rule = (op: string, value: string) => ({ kind: "group" as const, join: "and" as const, rules: [{ kind: "condition" as const, field: "last", op, value, timeZone: "UTC" }] });
+  assert.equal(matchesFilterGroup(cells, rule("after", "2026-01-01") as never, [lastField]), true);
+  assert.equal(matchesFilterGroup(cells, rule("before", "2026-01-01") as never, [lastField]), false);
+  // Filled values are no changes in the record's activity.
+  const { drainRowActivity } = await import("../lib/row-activity");
+  await drainRowActivity();
+  assert.equal((await all("SELECT id FROM row_activity WHERE row_id=? AND field_id IN ('last','next')", anna)).length, 0);
+});
+
+test("the history: entries, linked appointments the reader may see, tasks; next step with its title", async () => {
+  const meetings = (await one<{ id: string }>("SELECT id FROM pages WHERE title='Termine' AND workspace_id=?", wid))!.id;
+  const later = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  await act({ action: "row.create", pageId: meetings, cells: { title: "Angebot besprechen", when: later, who: [anna] } });
+  const history = await recordHistory(viewer.identity, contacts, anna);
+  assert.ok(history.entries.some((e) => e.kind === "mail"));
+  assert.ok(history.linked.some((l) => l.title === "Angebot besprechen" && l.database === "Termine" && !l.task));
+  assert.equal(history.nextStep?.title, "Angebot besprechen");
+  assert.ok(history.lastContact);
+  await assert.rejects(recordHistory(stranger.identity, contacts, anna), (e: { status?: number }) => e.status === 403 || e.status === 404);
+});

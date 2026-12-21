@@ -131,3 +131,83 @@
 .record-mail-form .mail-card {
   margin: 0;
 }
+/* The History tab (#1440, components/record-history.tsx). */
+.history-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.history-summary dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-weight: 600;
+}
+.history-summary dd {
+  margin: 0;
+  color: var(--text);
+}
+.record-history .record-mail-locked {
+  margin: 0 0 var(--space-3);
+}
+.history-manual {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.history-manual > .history-entry {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.history-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.history-text {
+  display: block;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.history-done {
+  text-decoration: line-through;
+}
+.record-mail-open.history-mail {
+  width: 100%;
+  padding-left: 0;
+  font-size: var(--text-sm);
+}
+.history-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.history-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+/* The global label is a column with a bottom margin: keep the column, drop the margin. */
+.history-form label {
+  margin-bottom: 0;
+  font-size: var(--text-sm);
+}
+.history-form-when input {
+  max-width: 260px;
+}
+.history-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

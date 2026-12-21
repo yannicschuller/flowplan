@@ -14,6 +14,7 @@ import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requireRow } from "./row-documents";
 import { mailCardAttrs, type MailCardAttrs } from "./mail-card";
+import { refreshRecordContacts } from "./record-contact-server";
 import type { Identity } from "./types";
 
 export const ENTRY_KINDS = ["call", "meeting", "note", "mail"] as const;
@@ -114,6 +115,7 @@ export async function addRecordEntry(user: Identity, input: { pageId: string; ro
     now,
     now,
   );
+  await refreshRecordContacts(page.id, [input.rowId]);
   return present(await entryOf(input.rowId, entryId))!;
 }
 
@@ -146,23 +148,26 @@ export async function attachRecordMail(user: Identity, input: { pageId: string; 
     now,
     now,
   );
+  await refreshRecordContacts(page.id, [input.rowId]);
   return present(await entryOf(input.rowId, entryId))!;
 }
 
 // Changes the time or text of a call, meeting or note.
 export async function updateRecordEntry(user: Identity, input: { pageId: string; rowId: string; entryId: string; at?: string; text?: string }): Promise<RecordEntry> {
-  await requireRow(user, input.pageId, input.rowId, true);
+  const { page } = await requireRow(user, input.pageId, input.rowId, true);
   const e = await entryOf(input.rowId, input.entryId);
   if (e.kind === "mail") throw new HttpError(400, "Ungültige Eingabe.");
   const at = input.at === undefined ? Number(e.at) : validAt(input.at);
   const text = input.text === undefined ? e.text : cleanText(input.text);
   await run("UPDATE record_entries SET at=?,text=?,updated_at=? WHERE id=?", at, text, Date.now(), e.id);
+  await refreshRecordContacts(page.id, [input.rowId]);
   return present(await entryOf(input.rowId, e.id))!;
 }
 
 export async function deleteRecordEntry(user: Identity, input: { pageId: string; rowId: string; entryId: string }) {
-  await requireRow(user, input.pageId, input.rowId, true);
+  const { page } = await requireRow(user, input.pageId, input.rowId, true);
   const e = await entryOf(input.rowId, input.entryId);
   await run("DELETE FROM record_entries WHERE id=?", e.id);
+  await refreshRecordContacts(page.id, [input.rowId]);
   return { ok: true };
 }
