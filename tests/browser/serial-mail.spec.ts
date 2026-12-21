@@ -82,8 +82,6 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The dialog is the same on phones; one run is enough.");
   test.setTimeout(420_000);
-  const started = Date.now();
-  const mark = (what: string) => console.log(`serial-mail spec: ${what} after ${Math.round((Date.now() - started) / 1000)} s`);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const { FakeMailServer } = await import("../helpers/fake-mail-server");
@@ -95,7 +93,6 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     page.on("pageerror", (e) => errors.push(e.message));
     await signedInPerson(page);
     await setUpMail(page, fake.caPem);
-    mark("mail set up");
 
     const boot = await (await page.request.get("/api/bootstrap")).json();
     const command = async (data: Record<string, unknown>) => {
@@ -126,20 +123,11 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await page.reload();
     await page.getByRole("button", { name: "An diese Ansicht senden …" }).click();
     const dialog = page.getByRole("dialog", { name: /^An diese Ansicht senden/ });
-    // What the page shows when the dialog is not as expected (CI has no screenshots here).
-    await dialog
-      .getByLabel("Mail-Passphrase")
-      .waitFor({ timeout: 30_000 })
-      .catch(async (e) => {
-        console.log("serial-mail dialogs:", JSON.stringify(await page.getByRole("dialog").allInnerTexts()), "errors:", JSON.stringify(errors));
-        throw e;
-      });
     await dialog.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await dialog.getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(dialog.getByTestId("serial-mail-count")).toContainText("2 Empfänger", { timeout: 30_000 });
     await expect(dialog.getByTestId("serial-mail-count")).toContainText("1 ohne Adresse");
 
-    mark("recipients listed");
     await dialog.getByLabel("Betreff", { exact: true }).fill("Neuigkeiten für {Firma|dich}");
     await dialog.getByTestId("serial-mail-text").fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
     await dialog.getByLabel("Pause zwischen Mails (Sekunden)").fill("2");
@@ -148,7 +136,6 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await expect(dialog.getByTestId("serial-mail-preview-text")).toContainText("Hier abmelden:");
     await dialog.getByRole("button", { name: "Nächste Person" }).click();
     await expect(dialog.getByTestId("serial-mail-preview-subject")).toHaveText("Neuigkeiten für dich");
-    mark("preview checked");
     // A typo in a placeholder holds sending back.
     // (By its test id: a filled field's label reads with its value.)
     await dialog.getByTestId("serial-mail-text").fill("Hallo {Vornam},");
@@ -156,7 +143,6 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await dialog.getByTestId("serial-mail-text").fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
 
     await dialog.getByRole("button", { name: "An 2 Personen senden" }).click();
-    mark("sending");
     await expect(dialog.getByTestId("serial-mail-progress")).toHaveText("2 von 2 gesendet", { timeout: 60_000 });
     await expect(dialog.getByText("Fertig.")).toBeVisible();
 
