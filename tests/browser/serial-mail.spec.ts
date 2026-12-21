@@ -141,7 +141,7 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
 
     mark("recipients listed");
     await dialog.getByLabel("Betreff", { exact: true }).fill("Neuigkeiten für {Firma|dich}");
-    await dialog.getByLabel("Text", { exact: true }).fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
+    await dialog.getByTestId("serial-mail-text").fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
     await dialog.getByLabel("Pause zwischen Mails (Sekunden)").fill("2");
     await expect(dialog.getByTestId("serial-mail-preview-subject")).toHaveText("Neuigkeiten für Acme");
     await expect(dialog.getByTestId("serial-mail-preview-text")).toContainText("Hallo Lena,");
@@ -150,15 +150,10 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await expect(dialog.getByTestId("serial-mail-preview-subject")).toHaveText("Neuigkeiten für dich");
     mark("preview checked");
     // A typo in a placeholder holds sending back.
-    await dialog
-      .getByLabel("Text", { exact: true })
-      .fill("Hallo {Vornam},", { timeout: 20_000 })
-      .catch(async (e) => {
-        console.log("serial-mail dialogs:", JSON.stringify(await page.getByRole("dialog").allInnerTexts()), "errors:", JSON.stringify(errors));
-        throw e;
-      });
+    // (By its test id: a filled field's label reads with its value.)
+    await dialog.getByTestId("serial-mail-text").fill("Hallo {Vornam},");
     await expect(dialog.getByRole("button", { name: "An 2 Personen senden" })).toBeDisabled();
-    await dialog.getByLabel("Text", { exact: true }).fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
+    await dialog.getByTestId("serial-mail-text").fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
 
     await dialog.getByRole("button", { name: "An 2 Personen senden" }).click();
     mark("sending");

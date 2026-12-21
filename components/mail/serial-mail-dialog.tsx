@@ -389,7 +389,7 @@ export default function SerialMailDialog({
         </label>
         <label>
           {t("Text", "Text")}
-          <textarea ref={textRef} rows={8} value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)} placeholder={t("Hallo {Vorname|zusammen},", "Hello {First name|there},")} />
+          <textarea ref={textRef} data-testid="serial-mail-text" rows={8} value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)} placeholder={t("Hallo {Vorname|zusammen},", "Hello {First name|there},")} />
         </label>
         <div className="serial-mail-chips" role="group" aria-label={t("Platzhalter einfügen", "Insert a placeholder")}>
           {list.fields.slice(0, 24).map((f) => (
