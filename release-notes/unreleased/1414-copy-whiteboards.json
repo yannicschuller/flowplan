@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Eine Veröffentlichung mit Whiteboards oder Notizbüchern lässt sich wieder in den eigenen Arbeitsbereich kopieren. Seitenarten, die sich nicht kopieren lassen, bleiben weg und werden danach genannt, statt die ganze Kopie mit einem Fehler abzubrechen.",
+  "en": "A publication with whiteboards or notebooks can be copied into your own workspace again. Kinds of pages that can't be copied are left out and named afterwards instead of the whole copy failing with an error.",
+  "issues": [1414]
+}

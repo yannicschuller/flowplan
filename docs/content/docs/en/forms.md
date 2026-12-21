@@ -30,7 +30,7 @@ Flowplan checks required fields and input types in the browser and on the server
 
 **Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form; existing descriptions stay as they are.
 
-### Long text with formatting and pictures {since=0.15.1}
+### Long text with formatting and pictures {since=0.16.0}
 
 A long text question can take formatted text and pictures, like a record's document. Switch on **Formatting and pictures** at the question in **Design form**; new long text questions have it on, existing forms keep their plain text field until you switch it on.
 

@@ -46,3 +46,16 @@ export function absoluteCssUrls(css: string, sheetUrl: string): string {
 
 // A style sheet's text inside a <style> element: no "</style" can end it early.
 export const styleText = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1");
+
+// What an end-to-end encrypted page shows (components/encrypted-editor.tsx).
+// Its decrypted content stays in the browser: the "browser" way stores the
+// copy on the server, so it is not taken for such content.
+export const ENCRYPTED_CONTENT_SELECTOR = ".e2ee-document, .e2ee-editor";
+type Queryable = { matches(selector: string): boolean; querySelector(selector: string): unknown; closest(selector: string): unknown };
+export function holdsEncryptedContent(source: Queryable): boolean {
+  return source.matches(ENCRYPTED_CONTENT_SELECTOR) || !!source.querySelector(ENCRYPTED_CONTENT_SELECTOR) || !!source.closest(ENCRYPTED_CONTENT_SELECTOR);
+}
+// Whether printing `source` this way would send its content to the server.
+export function printUploadsContent(way: PrintWay, source: Queryable): boolean {
+  return way === "browser" && holdsEncryptedContent(source);
+}

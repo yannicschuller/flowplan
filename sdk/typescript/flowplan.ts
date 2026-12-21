@@ -935,11 +935,11 @@ export type Comment = {
     from: string | null;
     original?: string;
   };
-  /** Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it */
+  /** Since 0.16.0 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it */
   importedAuthor?: string;
-  /** Since 0.15.1 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it */
+  /** Since 0.16.0 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it */
   internal?: boolean;
-  /** Since 0.15.1 (#1285): an imported system line of the other tool */
+  /** Since 0.16.0 (#1285): an imported system line of the other tool */
   system?: boolean;
 };
 
@@ -1015,6 +1015,10 @@ export type PageData = {
   /** Present when a journal PIN hides the content */
   locked?: {
     journalId?: string;
+    title?: string;
+    icon?: string;
+    /** Digits of the PIN (null: set before the length was kept) */
+    digits?: number | null;
   };
   [key: string]: unknown;
 };
@@ -3594,7 +3598,7 @@ export type CommandRowRepeatResult = {
   ok: true;
 };
 
-/** Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.15.1, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`. */
+/** Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.16.0, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`. */
 export type CommandDatabaseSettings = {
   action: "database.settings";
   pageId: string;
@@ -4818,7 +4822,7 @@ export type CommandDatabaseUpdateResult = {
   [key: string]: unknown;
 };
 
-/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.15.1, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
+/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
 export type CommandRowCreate = {
   action: "row.create";
   /** Page ID of the database */
@@ -4831,18 +4835,18 @@ export type CommandRowCreate = {
   rowId?: string;
   /** IANA time zone for the day of `now` defaults and template placeholders (default UTC) */
   timeZone?: string;
-  /** Since 0.15.1 (#1263): update the record with the same key instead of adding one */
+  /** Since 0.16.0 (#1263): update the record with the same key instead of adding one */
   match?: {
     /** The key property: text, number, date, select, URL, e-mail or phone (e.g. an "External ID" text property) */
     fieldId: string;
     /** Create the record when no record has the key (default true); false answers 404 */
     addMissing?: boolean;
   };
-  /** Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only */
+  /** Since 0.16.0 (#1263): the original creation time (ISO 8601), API tokens with write access only */
   createdAt?: string;
-  /** Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it */
+  /** Since 0.16.0 (#1263): keep this ticket number (17 or PRJ-17) when no record has it */
   ticketNumber?: string | number;
-  /** Since 0.15.1 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed. */
+  /** Since 0.16.0 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed. */
   notes?: ({
     /** The note in Markdown (paragraphs, lists, quotes, code, bold, italic, strikethrough, links; headings become bold lines) */
     text: string;
@@ -4865,7 +4869,7 @@ export type CommandRowCreateResult = {
   status?: "created" | "updated" | "unchanged";
   /** The kept `ticketNumber` */
   number?: number;
-  /** Since 0.15.1 (#1285): what became of the notes */
+  /** Since 0.16.0 (#1285): what became of the notes */
   notes?: {
     created: number;
     /** Notes whose `externalId` the record already had */
@@ -5089,15 +5093,15 @@ export type CommandRowsImport = {
     /** Add rows whose key no record has (default true); false skips them */
     addMissing?: boolean;
   };
-  /** #1268 (since 0.15.1): link relations by another property of their database instead of by record id. Maps a relation property's id to the id of a property of the database it points to (text, number, select, URL, e-mail, phone or ticket number; one you may read). The rows' cells of that relation property then hold values of that property: a text (split at commas, as a CSV cell; a value with a comma that a record has stays whole) or a list of texts. Compared as the key of `match` (text without formatting, white space trimmed, letter case counting; a ticket number as `PRJ-17` or `17`), except e-mail addresses: letter case and a leading `mailto:` do not count. Each value that exactly one record you may read has links that record; values that no record or several records have leave their link out and are counted in `relations`. Never creates records in the other database. At most 50 relation properties. Preview with `rows.import.relations`. */
+  /** #1268 (since 0.16.0): link relations by another property of their database instead of by record id. Maps a relation property's id to the id of a property of the database it points to (text, number, select, URL, e-mail, phone or ticket number; one you may read). The rows' cells of that relation property then hold values of that property: a text (split at commas, as a CSV cell; a value with a comma that a record has stays whole) or a list of texts. Compared as the key of `match` (text without formatting, white space trimmed, letter case counting; a ticket number as `PRJ-17` or `17`), except e-mail addresses: letter case and a leading `mailto:` do not count. Each value that exactly one record you may read has links that record; values that no record or several records have leave their link out and are counted in `relations`. Never creates records in the other database. At most 50 relation properties. Preview with `rows.import.relations`. */
   relationMatch?: Record<string, string>;
   /** #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`). */
   ticketFloor?: number;
-  /** Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number. */
+  /** Since 0.16.0 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number. */
   keepTicketNumbers?: boolean;
-  /** Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`). */
+  /** Since 0.16.0 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`). */
   createdAt?: (string | null)[];
-  /** Since 0.15.1 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes. */
+  /** Since 0.16.0 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes. */
   notes?: (({
     /** The note in Markdown (paragraphs, lists, quotes, code, bold, italic, strikethrough, links; headings become bold lines) */
     text: string;
@@ -5112,7 +5116,7 @@ export type CommandRowsImport = {
     /** The note's id in the other tool: a note whose id the record already has is skipped */
     externalId?: string | number | null;
   })[] | null)[];
-  /** Since 0.15.1 (#1263): answer `results`, what became of each row */
+  /** Since 0.16.0 (#1263): answer `results`, what became of each row */
   report?: boolean;
 };
 
@@ -5157,7 +5161,7 @@ export type CommandRowsImportResult = {
     reason?: "duplicateInFile" | "duplicateInDatabase" | "noKey" | "readOnly" | "notAdded" | "ticketTaken" | "ticketInvalid";
     /** The ticket number kept */
     number?: number;
-    /** Since 0.15.1 (#1285): what became of the notes */
+    /** Since 0.16.0 (#1285): what became of the notes */
     notes?: {
       created: number;
       /** Notes whose `externalId` the record already had */
@@ -5183,7 +5187,7 @@ export type CommandRowsImportMatchResult = {
   ambiguousKeys: string[];
 };
 
-/** Preview the links of a relation column matched by another property. #1268 (since 0.15.1): needs edit rights on the database and write access to the relation property; the database it points to must be one you may read. For the cells of a file's relation column (`values`, as `rows.import` with `relationMatch` reads them) and a property of the other database (`propertyId`), answers how many values exactly one record you may read has (`matched`), how many none (`missing`) and how many several (`ambiguous`), each value counted once, with the first 20 of the values not found and not clear. Changes nothing. */
+/** Preview the links of a relation column matched by another property. #1268 (since 0.16.0): needs edit rights on the database and write access to the relation property; the database it points to must be one you may read. For the cells of a file's relation column (`values`, as `rows.import` with `relationMatch` reads them) and a property of the other database (`propertyId`), answers how many values exactly one record you may read has (`matched`), how many none (`missing`) and how many several (`ambiguous`), each value counted once, with the first 20 of the values not found and not clear. Changes nothing. */
 export type CommandRowsImportRelations = {
   action: "rows.import.relations";
   /** Page ID of the database */
@@ -5203,7 +5207,7 @@ export type CommandRowsImportRelationsResult = {
   ambiguousValues: string[];
 };
 
-/** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). Since 0.15.1 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as "Name (imported)" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`). */
+/** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). Since 0.16.0 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as "Name (imported)" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`). */
 export type CommandCommentCreate = {
   action: "comment.create";
   pageId: string;
@@ -5212,22 +5216,22 @@ export type CommandCommentCreate = {
   content?: Record<string, unknown>;
   /** `external_reply`: send to the record's requester by e-mail (#1093) */
   kind?: "internal" | "external_reply";
-  /** Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only */
+  /** Since 0.16.0 (#1263): the comment's original time (ISO 8601), API tokens with write access only */
   createdAt?: string;
-  /** Since 0.15.1 (#1263): the original author's name, shown as "Name (imported)" */
+  /** Since 0.16.0 (#1263): the original author's name, shown as "Name (imported)" */
   authorName?: string;
-  /** Since 0.15.1 (#1285): an imported internal note – marked "Internal", never shown to the workspace's guests; API tokens with write access only */
+  /** Since 0.16.0 (#1285): an imported internal note – marked "Internal", never shown to the workspace's guests; API tokens with write access only */
   internal?: boolean;
-  /** Since 0.15.1 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only */
+  /** Since 0.16.0 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only */
   system?: boolean;
-  /** Since 0.15.1 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true` */
+  /** Since 0.16.0 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true` */
   externalId?: string | number;
 };
 
 export type CommandCommentCreateResult = {
   id: string;
   kind?: "external_reply";
-  /** Since 0.15.1 (#1285): `externalId` was imported before */
+  /** Since 0.16.0 (#1285): `externalId` was imported before */
   skipped?: true;
 };
 
@@ -7103,7 +7107,7 @@ export class FlowplanClient {
   }>("GET", `/api/ai/quota`, {}, options);
   }
 
-  /** Your time format and the clock it resolves to — Since 0.15.1 (#1276). `clock`: your setting under Settings → Appearance & language → Time format (`auto`, `24` or `12`). `hours24`: the clock the server uses for you now – your setting; on `auto` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; `null` when none is known. With a personal API token, the session or an app's device token. Answered with `Cache-Control: no-store`. (GET /api/me/clock) */
+  /** Your time format and the clock it resolves to — Since 0.16.0 (#1276). `clock`: your setting under Settings → Appearance & language → Time format (`auto`, `24` or `12`). `hours24`: the clock the server uses for you now – your setting; on `auto` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; `null` when none is known. With a personal API token, the session or an app's device token. Answered with `Cache-Control: no-store`. (GET /api/me/clock) */
   async myClock(options?: RequestOptions): Promise<{
     clock: "auto" | "12" | "24";
     hours24: boolean | null;
@@ -7114,7 +7118,7 @@ export class FlowplanClient {
   }>("GET", `/api/me/clock`, {}, options);
   }
 
-  /** Report the clock of your device — Since 0.15.1 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute. (PUT /api/me/device-clock) */
+  /** Report the clock of your device — Since 0.16.0 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute. (PUT /api/me/device-clock) */
   async reportDeviceClock(body: {
     hours24: boolean;
   }, options?: RequestOptions): Promise<void> {
@@ -7644,7 +7648,7 @@ export class FlowplanClient {
   }>("GET", `/api/pages/${encodeURIComponent(pageId)}/rows/${encodeURIComponent(rowId)}/activity`, { query }, options);
   }
 
-  /** The SLA of a record — Since 0.15.1 (#1264). For whoever may read the record and the database's SLA property. `enabled`: the database tracks SLA; `tracked`: the record has a clock (records created before SLA was switched on have none). `state` (`ok`, `risk`, `missed`, `paused`, `met`; null without a target), `active` the target that counts now (`response` until the first response, then `resolution`), `left` its working time left in ms (negative: overdue by), `running` whether it counts down (not paused or finished), `due` the moment it runs out if nothing pauses it, the times the clock `startedAt`, was answered (`respondedAt`), resolved (`resolvedAt`) and is paused since (`pausedSince`), and per target (`targets.response`, `targets.resolution`) the `target` and `left` in ms and whether it is `done`, `met`, `missed` or at `risk`. (GET /api/pages/{pageId}/rows/{rowId}/sla) */
+  /** The SLA of a record — Since 0.16.0 (#1264). For whoever may read the record and the database's SLA property. `enabled`: the database tracks SLA; `tracked`: the record has a clock (records created before SLA was switched on have none). `state` (`ok`, `risk`, `missed`, `paused`, `met`; null without a target), `active` the target that counts now (`response` until the first response, then `resolution`), `left` its working time left in ms (negative: overdue by), `running` whether it counts down (not paused or finished), `due` the moment it runs out if nothing pauses it, the times the clock `startedAt`, was answered (`respondedAt`), resolved (`resolvedAt`) and is paused since (`pausedSince`), and per target (`targets.response`, `targets.resolution`) the `target` and `left` in ms and whether it is `done`, `met`, `missed` or at `risk`. (GET /api/pages/{pageId}/rows/{rowId}/sla) */
   async rowSla(pageId: string, rowId: string, options?: RequestOptions): Promise<{
     enabled: boolean;
     tracked?: boolean;
@@ -9386,7 +9390,7 @@ export class FlowplanClient {
   }>("POST", `/api/workflow-approvals/${encodeURIComponent(approvalId)}`, { json: body }, options);
   }
 
-  /** Bring a calendar of a phone or Mac into a database — Since 0.15.1. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
+  /** Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
   async deviceCalendarSync(body: {
     workspaceId: string;
     source: {
@@ -9441,7 +9445,7 @@ export class FlowplanClient {
   }>("POST", `/api/device-calendars/sync`, { json: body }, options);
   }
 
-  /** The caller's device calendars — Since 0.15.1. Every calendar of the caller's devices that is brought into a database, with the last sync and the number of events. Answered with `Cache-Control: no-store`. (GET /api/device-calendars) */
+  /** The caller's device calendars — Since 0.16.0. Every calendar of the caller's devices that is brought into a database, with the last sync and the number of events. Answered with `Cache-Control: no-store`. (GET /api/device-calendars) */
   async deviceCalendarLinks(options?: RequestOptions): Promise<({
     deviceId: string;
     deviceName: string;
@@ -9474,7 +9478,7 @@ export class FlowplanClient {
   })[]>("GET", `/api/device-calendars`, {}, options);
   }
 
-  /** Disconnect a device calendar — Since 0.15.1. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars) */
+  /** Disconnect a device calendar — Since 0.16.0. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars) */
   async deviceCalendarUnlink(body: {
     deviceId: string;
     calendarId: string;
@@ -9490,7 +9494,7 @@ export class FlowplanClient {
   }>("DELETE", `/api/device-calendars`, { json: body }, options);
   }
 
-  /** Disconnect a device calendar (POST) — Since 0.15.1. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink) */
+  /** Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink) */
   async deviceCalendarUnlinkPost(body: {
     deviceId: string;
     calendarId: string;

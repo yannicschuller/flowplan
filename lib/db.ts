@@ -2097,12 +2097,37 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Guest comments per link (lib/shared-content.ts): shared_comments.token,
+  // the share link (or record link) a comment was written through; its
+  // visitors see only those. Older comments (NULL) stay with the members.
+  // An older version ignores the column (and shows every guest comment on
+  // every link, as before), so no new number.
+  migrateSharedCommentTokens(d);
+  // Publications switched off by their owner (#1413, lib/publication.ts
+  // parkPublication): publication_parked keeps the address, password, end
+  // date and settings aside, so switching on again brings back the same
+  // publication. No reader of publications sees it. An older version
+  // ignores the table (and publishes anew, as before), so no new number.
+  migratePublicationParked(d);
+  // Whether a passkey verifies the person (lib/two-factor-policy.ts):
+  // passkeys.user_verified – NULL unknown (added before), 0 not seen,
+  // 1 seen at registration or sign-in. An older version ignores the
+  // column (and counts every passkey as before), so no new number.
+  migratePasskeyVerification(d);
   // Unlocking a journal's PIN with a passkey (docs/content/docs/journal.md,
   // lib/journal-extras.ts): journal_settings.lock_set_by – who set the PIN;
   // only they may unlock with their passkey. NULL for PINs set earlier (the
   // journal's creator counts then). An older version ignores the column, so
   // no new number.
   migrateJournalLockSetter(d);
+  // Unlocking in the iPhone, iPad and Android app with Face ID, Touch ID or
+  // the fingerprint (lib/app-unlock.ts, lib/mail-vault.ts): app_unlock_keys
+  // – per session the SHA-256 of the secret the app keeps behind the
+  // biometrics and the journals and spaces it opens – and
+  // mail_vault.wrapped_key_devices, the vault key wrapped for such apps. An
+  // older version ignores both (the PIN, the password and the passphrase
+  // still open everything), so no new number.
+  migrateAppUnlock(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2419,6 +2444,11 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
 }
+export function migrateAppUnlock(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
+  if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
+    d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
+}
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
@@ -2428,6 +2458,15 @@ export function migratePublicationSite(d: DatabaseSync) {
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migrateSharedCommentTokens(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(shared_comments)").all() as { name: string }[]).some((c) => c.name === "token"))
+    d.exec("ALTER TABLE shared_comments ADD COLUMN token TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS shared_comments_token ON shared_comments(token,page_id) WHERE token IS NOT NULL");
+}
+export function migratePublicationParked(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS publication_parked(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,token TEXT NOT NULL,space_id TEXT,include_children INTEGER NOT NULL DEFAULT 0,auto_children INTEGER NOT NULL DEFAULT 0,allow_copy INTEGER NOT NULL DEFAULT 1,external_link_icon INTEGER NOT NULL DEFAULT 1,appearance TEXT,password_hash TEXT,expires_at INTEGER,sidebar INTEGER NOT NULL DEFAULT 1,parked_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS publication_parked_space ON publication_parked(space_id) WHERE space_id IS NOT NULL;`);
 }
 export function migrateCalendarSyncShow(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))
@@ -4208,6 +4247,10 @@ export function migrateCallFeatures(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_attendance_person ON call_attendance(person_id);
     CREATE TABLE IF NOT EXISTS call_history_rings(call_id TEXT NOT NULL REFERENCES call_history(call_id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,by_id TEXT,at INTEGER NOT NULL,declined INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(call_id,user_id));
     CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id);`);
+}
+export function migratePasskeyVerification(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(passkeys)").all() as { name: string }[]).some((c) => c.name === "user_verified"))
+    d.exec("ALTER TABLE passkeys ADD COLUMN user_verified INTEGER");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

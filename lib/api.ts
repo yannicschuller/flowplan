@@ -171,6 +171,8 @@ import {
   journalUnlock,
   mayResetJournalLock,
   journalLockPasskey,
+  journalAppUnlock,
+  journalPinDigits,
   journalOf,
   journalSettings,
   journalSidebarModes,
@@ -401,6 +403,7 @@ import {
   canJoinGroup,
   writableSpaceIds,
   callShareOnly,
+  assertSharingRight,
 } from "./permissions";
 import {
   createPage,
@@ -850,7 +853,16 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
 async function journalLockInfo(user: Identity, journal: Page) {
-  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal) };
+  return {
+    journalId: journal.id,
+    // The lock screen's heading and icon, and how many boxes the PIN has.
+    title: journal.title,
+    icon: journal.icon,
+    digits: await journalPinDigits(journal.id),
+    canReset: await mayResetJournalLock(user, journal),
+    passkey: await journalLockPasskey(user, journal),
+    appUnlock: await journalAppUnlock(user, journal),
+  };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
@@ -4908,9 +4920,12 @@ async function runCommand(
       case "record.publication.protect":
         result = await recordShareCommand(user, action, b);
         break;
-      case "publication.protect":
-        await protectPublication(await write(), protectionChanges(b));
+      case "publication.protect": {
+        const p = await write();
+        await assertSharingRight(user, p);
+        await protectPublication(p, protectionChanges(b));
         break;
+      }
       case "page.publish": {
         const p = await write();
         const enabled = z.boolean().parse(b.enabled);
@@ -4918,9 +4933,11 @@ async function runCommand(
           user,
           p,
           enabled,
-          z.boolean().optional().parse(b.includeChildren) ?? false,
-          z.boolean().optional().parse(b.allowCopy) ?? true,
-          z.boolean().optional().parse(b.autoChildren) ?? false,
+          // Not given: what the publication had when it was switched off
+          // (#1413, lib/publication.ts), else the defaults.
+          z.boolean().optional().parse(b.includeChildren),
+          z.boolean().optional().parse(b.allowCopy),
+          z.boolean().optional().parse(b.autoChildren),
           z.boolean().optional().parse(b.externalLinkIcon),
           // Page icon, font and done tasks for visitors (#526).
           b.appearance === undefined ? undefined : publicAppearanceSchema.parse(b.appearance),
@@ -4984,6 +5001,8 @@ async function runCommand(
           internal = b.internal === undefined ? (previous?.internal ?? 1) : b.internal ? 1 : 0;
         // No public form in a journal with a PIN (lib/journal-extras.ts).
         if (enabled && !internal && await inPinJournal({ id: pid() })) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+        // A public form is a link that outlives a call: not on a call's right alone.
+        if (enabled && !internal) await assertSharingRight(user, formPage);
         // A form that becomes public counts against who may share publicly
         // (#819, lib/public-sharing.ts); one that stays public does not.
         if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user, formPage.workspace_id);
