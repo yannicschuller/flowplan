@@ -4913,9 +4913,11 @@ async function runCommand(
           user,
           p,
           enabled,
-          z.boolean().optional().parse(b.includeChildren) ?? false,
-          z.boolean().optional().parse(b.allowCopy) ?? true,
-          z.boolean().optional().parse(b.autoChildren) ?? false,
+          // Not given: what the publication had when it was switched off
+          // (#1413, lib/publication.ts), else the defaults.
+          z.boolean().optional().parse(b.includeChildren),
+          z.boolean().optional().parse(b.allowCopy),
+          z.boolean().optional().parse(b.autoChildren),
           z.boolean().optional().parse(b.externalLinkIcon),
           // Page icon, font and done tasks for visitors (#526).
           b.appearance === undefined ? undefined : publicAppearanceSchema.parse(b.appearance),

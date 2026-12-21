@@ -645,6 +645,8 @@ export async function revokePublicAccess(user: Identity, journal: Page, action =
     `${JOURNAL_TREE} SELECT p.id FROM pages p WHERE p.id IN (SELECT id FROM tree) AND (p.public_token IS NOT NULL OR EXISTS(SELECT 1 FROM publications u WHERE u.page_id=p.id))`,
     journal.id,
   );
+  // A publication switched off earlier does not come back either (#1413).
+  await run(`${JOURNAL_TREE} DELETE FROM publication_parked WHERE page_id IN (SELECT id FROM tree)`, journal.id);
   for (const page of published) {
     await run("DELETE FROM publication_pages WHERE root_id=?", page.id);
     await run("DELETE FROM publications WHERE page_id=?", page.id);
