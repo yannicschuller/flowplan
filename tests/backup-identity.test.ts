@@ -107,7 +107,7 @@ test("a scheduled backup restores to the same rows; its run is stored as exact J
   );
   assert.equal(
     (await one<{ value: string }>("SELECT value FROM instance_state WHERE key='scheduledBackupRuns'"))!.value,
-    JSON.stringify((await backupRuns()).map(({ at, target, name, bytes, error }) => ({ at, target, name, bytes, error }))),
+    JSON.stringify((await backupRuns()).map(({ at, target, name, bytes, error, ms }) => ({ at, target, name, bytes, error, ms }))),
   );
   const result = await runScheduledBackup(Date.UTC(2026, 10, 6, 3, 0));
   assert.equal(result.error, null);

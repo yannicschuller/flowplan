@@ -78,12 +78,18 @@ test("a failed sync reports a safe error and waits for the latest status before 
     return win.Response.json({ ...status, mappings: [{ id: "m", connectionId: "Work", calendarId: "id", pageTitle: reads === 1 ? "Before" : "After" }] });
   };
   await mount(t, h(CalendarConnections, { onError: (message) => errors.push(message) }));
-  await act(async () => button("Sync now").click());
+  // "Sync now" sits in the account's ⋯ menu; while the status reloads the menu is locked.
+  const menu = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'))
+    .find((node) => node.closest("li")?.textContent.includes("Work"));
+  await act(async () => menu()?.click());
+  const sync = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((node) => node.textContent.trim() === "Sync now");
+  assert.ok(sync, "Sync now");
+  await act(async () => sync.click());
   assert.deepEqual(errors, ["That did not work. Try again."]);
   assert.equal(reads, 2);
-  assert.equal(button("Sync now").disabled, true);
+  assert.equal(menu()?.disabled, true);
   await act(async () => { window.dispatchEvent(new Event(CALENDAR_CHANGED_EVENT)); });
-  assert.equal(button("Sync now").disabled, false);
+  assert.equal(menu()?.disabled, false);
   await act(async () => late.resolve(win.Response.json(status)));
   assert.match(document.body.textContent, /After/);
 });
