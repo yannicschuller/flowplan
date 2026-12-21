@@ -2,15 +2,13 @@
 // The lock screen of a protected page (#950, lib/protected-pages.ts):
 // the space's protection password, or a passkey of the person – Face ID,
 // Touch ID, Windows Hello or the fingerprint, where the browser offers
-// passkeys for this instance. The iPhone, iPad and Android app and the
-// desktop app on macOS and Linux have no passkeys in their window
-// (lib/native-app.ts): there only the password. Workspace owners remove a
+// passkeys for this instance (components/passkey-unlock.ts, shared with
+// the journal PIN): elsewhere only the password. Workspace owners remove a
 // password nobody knows any more, confirmed once more (lib/step-up.ts).
 // Loaded only when a protected page is opened locked.
 import { useEffect, useState } from "react";
 import { Fingerprint, LockKey } from "@phosphor-icons/react";
-import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
-import { appPasskeysInBrowser, desktopPasskeysInBrowser } from "@/lib/native-app";
+import { passkeyUsableHere, unlockWithPasskey } from "./passkey-unlock";
 import type { StepUpMethods } from "@/lib/step-up";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
@@ -31,12 +29,6 @@ export type ProtectedLockInfo = {
   canManage: boolean;
 };
 const message = (e: unknown) => (e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work."));
-// Whether a passkey can be used in this window: a browser with WebAuthn,
-// not the app's web view or a desktop window without an authenticator.
-export function passkeyUsableHere() {
-  if (typeof window === "undefined" || !browserSupportsWebAuthn()) return false;
-  return !appPasskeysInBrowser() && !desktopPasskeysInBrowser();
-}
 
 export default function ProtectedLockScreen({ info, onUnlocked }: { info: ProtectedLockInfo; onUnlocked: () => Promise<unknown> | void }) {
   const t = useT();
@@ -59,17 +51,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
       setBusy("");
     }
   };
-  const withPasskey = () =>
-    run("passkey", async () => {
-      const options = await post<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("protection-passkey-options");
-      let passkey: unknown;
-      try {
-        passkey = await startAuthentication({ optionsJSON: options });
-      } catch {
-        throw new Error(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
-      }
-      await post("protection-passkey", { spaceId: info.spaceId, passkey });
-    });
+  const withPasskey = () => run("passkey", async () => await unlockWithPasskey("protection-passkey", { spaceId: info.spaceId }));
   const reset = async () => {
     if (
       !(await confirmDanger(
