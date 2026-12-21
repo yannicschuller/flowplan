@@ -110,9 +110,19 @@ function firstAddress(value: unknown): string {
   }
   return "";
 }
+// The text outside of tags, without any "<" or ">" (one pass).
+function withoutTags(value: string) {
+  let out = "",
+    inTag = false;
+  for (const ch of value) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
 const titleText = (value: unknown) =>
-  (typeof value === "string" ? value : typeof value === "number" ? String(value) : "")
-    .replace(/<[^>]*>/g, "")
+  withoutTags(typeof value === "string" ? value : typeof value === "number" ? String(value) : "")
     .replace(/[*_~`[\]\\]/g, "")
     .split("\n")[0]
     .trim()
