@@ -3,12 +3,14 @@
 // the space's protection password, or a passkey of the person – Face ID,
 // Touch ID, Windows Hello or the fingerprint, where the browser offers
 // passkeys for this instance (components/passkey-unlock.ts, shared with
-// the journal PIN): elsewhere only the password. Workspace owners remove a
+// the journal PIN); in the iPhone, iPad and Android app Face ID, Touch ID
+// or the fingerprint once set up there (components/app-unlock.tsx). Workspace owners remove a
 // password nobody knows any more, confirmed once more (lib/step-up.ts).
 // Loaded only when a protected page is opened locked.
 import { useEffect, useState } from "react";
 import { Fingerprint, LockKey } from "@phosphor-icons/react";
 import { passkeyUsableHere, unlockWithPasskey } from "./passkey-unlock";
+import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import type { StepUpMethods } from "@/lib/step-up";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
@@ -25,6 +27,9 @@ export type ProtectedLockInfo = {
   password: boolean;
   // The person has a passkey to unlock with.
   passkey: boolean;
+  // Face ID, Touch ID or the fingerprint in the app (lib/app-unlock.ts);
+  // missing from an instance before it.
+  appUnlock?: AppUnlockInfo;
   canReset: boolean;
   canManage: boolean;
 };
@@ -38,6 +43,8 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
     [passkeyHere, setPasskeyHere] = useState(false),
     [stepUp, setStepUp] = useState<{ pending: Pending; methods: StepUpMethods } | null>(null);
   useEffect(() => setPasskeyHere(info.passkey && info.password && passkeyUsableHere()), [info.passkey, info.password]);
+  const app = useAppUnlock(info.password ? info.appUnlock : undefined);
+  const [offer, setOffer] = useState(false);
   const run = async (key: string, work: () => Promise<unknown>) => {
     setBusy(key);
     setError("");
@@ -45,6 +52,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
       await work();
       await onUnlocked();
     } catch (e) {
+      if (e instanceof AppUnlockCancelled) return;
       setError(message(e));
       setPassword("");
     } finally {
@@ -52,6 +60,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
     }
   };
   const withPasskey = () => run("passkey", async () => await unlockWithPasskey("protection-passkey", { spaceId: info.spaceId }));
+  const withApp = () => run("app", async () => await unlockWithApp({ kind: "space", id: info.spaceId }));
   const reset = async () => {
     if (
       !(await confirmDanger(
@@ -94,7 +103,10 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
         className="journal-lock protected-lock"
         onSubmit={(e) => {
           e.preventDefault();
-          void run("password", async () => await api("/api/command", { action: "protection.unlock", spaceId: info.spaceId, password }));
+          void run("password", async () => {
+            await api("/api/command", { action: "protection.unlock", spaceId: info.spaceId, password });
+            if (offer && app.canOffer && info.appUnlock) await acceptAppUnlockOffer({ kind: "space", id: info.spaceId }, { password }, info.appUnlock, app.stored, app.name);
+          });
         }}
       >
         <LockKey size={36} weight="duotone" aria-hidden />
@@ -121,9 +133,11 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
                 {error}
               </p>
             )}
+            {app.canOffer && <AppUnlockOffer name={app.name} checked={offer} onChange={setOffer} />}
             <button type="submit" className="button primary" disabled={!!busy || !password}>
               {t("Entsperren", "Unlock")}
             </button>
+            {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} disabled={!!busy} onClick={() => void withApp()} />}
             {passkeyHere && (
               <button type="button" className="button" disabled={!!busy} onClick={() => void withPasskey()}>
                 <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}
