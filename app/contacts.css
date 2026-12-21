@@ -460,8 +460,10 @@
   font-size: var(--text-md);
   overflow-wrap: break-word;
 }
+/* A label: not the global column layout with its bottom margin. */
 .contact-duplicate-option {
   flex-direction: row;
+  margin: 0;
   cursor: pointer;
 }
 .contact-duplicate-option.static {
@@ -470,12 +472,19 @@
 .contact-duplicate-option.chosen {
   border-color: var(--accent);
 }
-.contact-duplicate-option input {
+/* The radio at its own size, not the width and padding of text fields. */
+.contact-duplicate-option input[type="radio"] {
   flex: none;
+  width: auto;
+  height: auto;
   margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--blue);
 }
 .contact-duplicate-option > span {
+  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .contact-duplicate-same {
   grid-column: 1 / -1;

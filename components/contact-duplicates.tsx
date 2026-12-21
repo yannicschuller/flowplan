@@ -87,7 +87,7 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
           </div>
         </div>
         {shown.map((f) => {
-          const shownValue = (r: DuplicateRecord) => (f.type === "relation" && r.values[f.id] ? t(`${r.values[f.id]} verknüpft`, `${r.values[f.id]} linked`) : r.values[f.id] || "–");
+          const shownValue = (r: DuplicateRecord) => (f.type === "relation" && r.values[f.id] ? t(`${r.values[f.id]} verknüpft`, `${r.values[f.id]} linked`) : r.values[f.id] || t("(leer)", "(empty)"));
           return (
             <div key={f.id} className="contact-duplicate-row">
               <span className="contact-duplicate-label">{f.name}</span>
