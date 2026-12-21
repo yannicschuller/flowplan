@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import type { JsonValue } from "../../modules/shared/json-value";
+import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
 
 // The UI gallery (scripts/gallery/run.ts): every page, dialog, menu and
 // popover of the app on one local HTML page, to spot what does not fit.
@@ -102,5 +102,5 @@ export type Scene = {
   e2eBuild?: boolean;
   // Instance settings switched on only while these scenes run (after all
   // others, scripts/gallery/run.ts), e.g. { mailClient: true }.
-  instanceSettings?: Record<string, unknown>;
+  instanceSettings?: JsonMembers;
 };

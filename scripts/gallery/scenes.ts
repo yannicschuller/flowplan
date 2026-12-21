@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import type { JsonValue } from "../../modules/shared/json-value";
+import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
 import { galleryMailVault, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../modules/document-model/mail-card";
 
@@ -112,6 +112,8 @@ function exampleFlowletZip(name: string): Promise<Buffer> {
     zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
   });
 }
+// The home widgets a request of /api/home/data asks for.
+const homeWidgets = z.object({ widgets: z.array(z.object({ id: z.string() })).optional() });
 const flowletInfo = z.object({ id: z.string(), kind: z.literal("bundle"), name: z.string(), hash: z.string() });
 type FlowletInfo = z.infer<typeof flowletInfo>;
 async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<FlowletInfo> {
@@ -509,7 +511,7 @@ async function publishedSite(ctx: SceneContext) {
     title: "Team handbook",
     html: "<p>Everything new colleagues need in their first weeks: where things are, who to ask and how we work. The coffee machine is on the second floor.</p>",
   });
-  const create = async (title: string, parentId: string) => (await ctx.command({ action: "page.create", workspaceId, spaceId, parentId, title })).id as string;
+  const create = async (title: string, parentId: string) => z.object({ id: z.string() }).parse(await ctx.command({ action: "page.create", workspaceId, spaceId, parentId, title })).id;
   const onboarding = await create("Onboarding", root);
   const current = await ctx.fixture({
     title: "First day",
@@ -521,7 +523,7 @@ async function publishedSite(ctx: SceneContext) {
   for (const title of ["Expenses", "Holidays", "Working from home"]) await create(title, processes);
   await create("Contacts", root);
   await ctx.command({ action: "page.publish", pageId: root, enabled: true, includeChildren: true });
-  const token = (await (await ctx.api.get(`/api/pages/${root}`)).json()).page.public_token as string;
+  const token = z.object({ page: z.object({ public_token: z.string() }) }).parse(await (await ctx.api.get(`/api/pages/${root}`)).json()).page.public_token;
   await ctx.open(`/share/${token}/${current}`);
 }
 // The Anki deck of the import tests (tests/helpers/anki.fixture.ts) with
@@ -897,13 +899,13 @@ async function routeSidebarAgenda(page: Page) {
     event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
   ];
   await page.route("**/api/home/data", (route) => {
-    const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+    const body = homeWidgets.safeParse(route.request().postDataJSON()).data;
     const widget = body?.widgets?.find((w) => w.id === "sidebar-agenda" || w.id === "sidebar-day");
     if (!widget) return route.continue();
     return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 3, total: items.length } }] } });
   });
   const at = (iso: string) => Date.parse(iso);
-  const meeting = (id: string, title: string, start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+  const meeting = (id: string, title: string, start: string, minutes: number, extra: JsonMembers = {}) => ({
     id,
     title,
     start: at(start),
@@ -1166,7 +1168,7 @@ const pages: Scene[] = [
     realTime: true,
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
+      const me = z.object({ user: z.object({ id: z.string() }).nullish() }).parse(await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "";
       const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });
       const { database } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
       await ctx.command({
@@ -1186,8 +1188,8 @@ const pages: Scene[] = [
       const start = Math.floor(Date.now() / hour) * hour;
       await ctx.command({ action: "row.create", pageId, cells: { title: "Workshop", start: minute(start), end: minute(start + 3 * hour), people: [me] } });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      const known = z.object({ id: z.string() }).optional().parse(list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha"));
+      const channel = known ?? z.object({ id: z.string() }).parse(await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" }));
       await ctx.open(`#chat/${channel.id}`);
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
@@ -1602,7 +1604,7 @@ const pages: Scene[] = [
     ],
     steps: async (page, ctx) => {
       await page.route("**/api/home/data", (route) => {
-        const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+        const body = homeWidgets.safeParse(route.request().postDataJSON()).data;
         // Never answered: the placeholder stays for the screenshot.
         if (!body?.widgets?.some((w) => w.id === "sidebar-agenda")) return route.continue();
       });
@@ -3586,7 +3588,7 @@ const databaseScenes: Scene[] = [
           ],
         },
       });
-      const { databaseId } = (await answer.json()) as { databaseId: string };
+      const { databaseId } = z.object({ databaseId: z.string() }).parse(await answer.json());
       await ctx.open(`#page=${databaseId}&view=table`);
       await page.locator(".device-calendar-notice").waitFor();
     },
@@ -3605,7 +3607,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const hour = 3_600_000,
         now = Date.now();
-      const mapping = (id: string, connectionId: string, pageTitle: string, viewName: string, calendarName: string, extra: Record<string, unknown> = {}) => ({
+      const mapping = (id: string, connectionId: string, pageTitle: string, viewName: string, calendarName: string, extra: JsonMembers = {}) => ({
         id,
         connectionId,
         pageId: "00000000-0000-4000-8000-00000000c001",
@@ -5090,7 +5092,7 @@ const dialogScenes: Scene[] = [
     covers: ["modules/publishing/ui/space-publish-dialog.tsx", "modules/app-shell/ui/workspace-app.tsx"],
     steps: async (page, ctx) => {
       const name = `Company wiki ${ctx.variant.id}`;
-      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, private: true })).id as string;
+      const spaceId = z.object({ id: z.string() }).parse(await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, private: true })).id;
       for (const title of ["Welcome", "Handbook", "Policies"]) await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, title });
       await ctx.command({ action: "space.publish", spaceId, enabled: true });
       await ctx.open("#home");

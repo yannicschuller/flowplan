@@ -88992,12 +88992,17 @@
     {
       "from": "scripts/gallery/scenes.ts",
       "names": [
-        "frozenTable"
+        "frozenTable",
+        "publishedSite",
+        "routeSidebarAgenda",
+        "pages",
+        "databaseScenes",
+        "dialogScenes"
       ],
       "to": [
         "scripts/gallery/scenes.ts"
       ],
-      "note": "Strict lint (upstream 6646aa83): the database read for the scene is parsed with zod (version, fields with an id) instead of casting the title id."
+      "note": "Strict lint (upstream 6646aa83): the database read for the scene is parsed with zod (version, fields with an id) instead of casting the title id. Strict lint: answers and request bodies are parsed with zod (homeWidgets, ids, databaseId), extras are JsonMembers."
     },
     {
       "from": "tests/table-freeze-pages.test.ts",
@@ -89134,12 +89139,13 @@
     {
       "from": "scripts/gallery/run.ts",
       "names": [
-        "shortError"
+        "shortError",
+        "main"
       ],
       "to": [
         "scripts/gallery/run.ts"
       ],
-      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches. Strict lint: the scene's instance settings go through parsedJson/jsonMembers and the admin answer through zod (adminSettings)."
     },
     {
       "from": "scripts/litestream-replica-reset.mjs",
@@ -93489,12 +93495,14 @@
     {
       "from": "scripts/gallery/mail-seed.ts",
       "names": [
-        "*"
+        "*",
+        "HOSTS",
+        "routeGallerySharedMailbox"
       ],
       "to": [
         "scripts/gallery/mail-seed.ts"
       ],
-      "note": "Strict lint: e2e root set with Object.assign(window, …); passkey stub via \"PublicKeyCredential\" in window, no casts."
+      "note": "Strict lint: e2e root set with Object.assign(window, …); passkey stub via \"PublicKeyCredential\" in window, no casts. Strict lint: the e2e hosts fixture and the stored vault answer are parsed with zod."
     },
     {
       "from": "tests/mail-app.test.ts",
@@ -93920,6 +93928,16 @@
         "modules/onboarding/ui/migration-terms.tsx"
       ],
       "note": "Strict lint: the tool select's value is looked up in MIGRATION_SOURCES instead of a cast."
+    },
+    {
+      "from": "scripts/gallery/types.ts",
+      "names": [
+        "Scene"
+      ],
+      "to": [
+        "scripts/gallery/types.ts"
+      ],
+      "note": "Strict lint: instanceSettings is JsonMembers."
     }
   ]
 }

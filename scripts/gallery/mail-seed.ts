@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { FakeMailServer, sampleMessages } from "../../tests/helpers/fake-mail-server";
 import { hasOpenssl } from "../../tests/helpers/mail-net";
 import { createVault } from "../../modules/mail/mail-vault";
@@ -15,7 +16,8 @@ import type { SceneContext } from "./types";
 // leaves them out.
 
 export const GALLERY_MAIL_HOST = "mail-gallery.flowplan.test";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
+const storedVault = z.object({ vault: z.object({ identity: z.object({ publicKey: z.string() }).optional() }).nullable() });
 export const GALLERY_MAIL = { user: `ada@${GALLERY_MAIL_HOST}`, password: "gallery-imap-1", passphrase: "gallery mail passphrase" };
 
 let server: FakeMailServer | null = null;
@@ -87,7 +89,7 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
   const shareId = "6a1f2c3d-4b5e-4f60-8a7b-9c0d1e2f3a4b";
   await page.route("**/api/mail/shares", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    const stored = (await (await ctx.api.get("/api/mail/vault")).json()) as { vault: { identity?: { publicKey: string } } | null };
+    const stored = storedVault.parse(await (await ctx.api.get("/api/mail/vault")).json());
     const publicKey = stored.vault?.identity?.publicKey;
     if (!publicKey) return route.fulfill({ json: { shares: [] } });
     const key = await newMailboxKey(1);

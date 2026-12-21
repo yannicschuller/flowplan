@@ -16,6 +16,7 @@ import { request, type Browser, type BrowserContext, type Page } from "@playwrig
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { z } from "zod";
 // @ts-ignore – plain JavaScript modules
 import { hasBuild, startProductionServer } from "../production-server.mjs";
 // @ts-ignore
@@ -24,13 +25,14 @@ import { FIXED_TIME } from "../../tests/visual/shared";
 import { SCENES } from "./scenes";
 import { commandFor, seedGallery } from "./seed";
 import { galleryMailEnv, startGalleryMail } from "./mail-seed";
-import type { JsonValue } from "../../modules/shared/json-value";
+import { jsonMembers, parsedJson } from "../../modules/shared/json-value";
 import { writeReport, type Shot } from "./report";
 import { compareWithPrevious, processShots, writeSiteFiles } from "./site";
 import type { Manifest } from "./compare";
 import { GROUPS, type Device, type Ids, type Scene, type SceneContext, type Theme, type Variant } from "./types";
 
 const root = process.cwd();
+const adminSettings = z.object({ settings: z.record(z.string(), parsedJson).optional() });
 
 type Options = {
   only: string[];
@@ -430,8 +432,8 @@ async function main() {
     await runAll(jobs.filter((j) => !j.scene.instanceSettings));
     const sets = [...new Set(jobs.filter((j) => j.scene.instanceSettings).map((j) => JSON.stringify(j.scene.instanceSettings)))];
     for (const set of sets) {
-      const settings = JSON.parse(set) as Record<string, JsonValue>;
-      const before = ((await (await api.get("/api/admin")).json().catch(() => ({}))) as { settings?: Record<string, JsonValue> }).settings ?? {};
+      const settings = jsonMembers(parsedJson.parse(JSON.parse(set)));
+      const before = adminSettings.parse(await (await api.get("/api/admin")).json().catch(() => ({}))).settings ?? {};
       const restore = Object.fromEntries(Object.keys(settings).flatMap((k) => (k in before ? [[k, before[k]]] : [])));
       await command({ action: "admin.settings", settings }).catch((e) => console.warn(`Gallery: settings for ${set} not applied (${String(e.message).slice(0, 120)})`));
       try {
