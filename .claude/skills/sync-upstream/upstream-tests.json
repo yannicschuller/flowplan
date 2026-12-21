@@ -3672,7 +3672,7 @@
     },
     "tests/browser/mail.spec.ts": {
       "upstream": "0ae036d241f09b19228e9261bc2f21354f27ff0f",
-      "fork": "7165eabb0a154fad4f4ac1882cf92f61e5d28274"
+      "fork": "f6e3df9a1d10bb357af68dd2ac9549ba55b04419"
     },
     "tests/browser/markdown-export.spec.ts": {
       "upstream": "09095c29c18343d727820902ce1692ef9b3cf9b9",
@@ -4236,7 +4236,7 @@
     },
     "tests/browser/profile-switcher.spec.ts": {
       "upstream": "64f75f9e7854ee800b0927670970c7471ddae445",
-      "fork": "bab155a07e000c1f11d8ed7957463670defa77f6"
+      "fork": "050b8ae568c641d4eaeb5bd3a090199b974c8115"
     },
     "tests/browser/properties-right.spec.ts": {
       "upstream": "806c39934c2538661e41cc7b5df94e4134f43faa",

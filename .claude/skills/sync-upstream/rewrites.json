@@ -75303,7 +75303,7 @@
       "to": [
         "tests/browser/profile-switcher.spec.ts"
       ],
-      "note": "Use guarded object spreads for the profile switcher bridge callback in Playwright setup. Preserve the none, profiles and switcher modes while exposing the call log and optional native bridge. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "Use guarded object spreads for the profile switcher bridge callback in Playwright setup. Preserve the none, profiles and switcher modes while exposing the call log and optional native bridge. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). K-Note keeps its workspace menu order (#1374 not taken): the theme entry follows \"Instanz wechseln …\", the workspace settings are the menu's first \"Einstellungen\"."
     },
     {
       "from": "tests/browser/calls.spec.ts",
@@ -93750,7 +93750,7 @@
       "to": [
         "tests/browser/mail.spec.ts"
       ],
-      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture)."
+      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture). The passkey without PRF has PublicKeyCredential.prototype, because the client now checks the created credential with instanceof (strict lint, modules/mail/ui/runtime.ts)."
     },
     {
       "from": "tests/browser/mail-share.spec.ts",

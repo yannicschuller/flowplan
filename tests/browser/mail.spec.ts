@@ -219,8 +219,10 @@ test("mail: the passkey hint on the lock screen, the offer after unlocking, \"Ni
   try {
     await page.addInitScript(() => {
       if ("PublicKeyCredential" in window) window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
-      // A passkey whose authenticator gives no PRF output.
-      const passkeyWithoutPrf = () => Promise.resolve({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) });
+      // A passkey whose authenticator gives no PRF output: a PublicKeyCredential
+      // (the client checks it with instanceof) with its own id and no extension results.
+      const passkeyWithoutPrf = () =>
+        Promise.resolve(Object.setPrototypeOf({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) }, PublicKeyCredential.prototype));
       Object.assign(navigator.credentials, { create: passkeyWithoutPrf, get: passkeyWithoutPrf });
     });
     await signedInPerson(page);
