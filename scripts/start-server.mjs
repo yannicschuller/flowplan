@@ -56,7 +56,7 @@ export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
   const assets = new Map(publicFiles.map((file) => ["/" + file.split("/").map(encodeURIComponent).join("/"), file]))
   const compressed = new Set(gzipFiles)
   const keepAliveTimeout = Number.parseInt(process.env.KEEP_ALIVE_TIMEOUT, 10)
-  return createAdaptorServer({
+  const server = createAdaptorServer({
     serverOptions: Number.isFinite(keepAliveTimeout) && keepAliveTimeout > 0 ? { keepAliveTimeout } : {},
     overrideGlobalObjects: false,
     async fetch(request, { incoming, outgoing }) {
@@ -95,6 +95,13 @@ export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
       return entry.fetch(forwarded)
     },
   })
+  // Node emits "upgrade" only to a server that listens for it, else the
+  // request handler answers it. The mail relay (modules/mail/mail-relay-install.ts)
+  // takes its upgrades in `emit` before any listener; every other one is refused.
+  server.on("upgrade", (_request, socket) => {
+    socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+  })
+  return server
 }
 
 // The first request after a start waited 4–17 s while Node read and

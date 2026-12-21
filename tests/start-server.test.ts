@@ -145,3 +145,34 @@ test("Start streams events, aborts on disconnect and runs after work once", { ti
   await Promise.all([closed.promise, settled.promise])
   assert.equal(count, 1)
 })
+
+test("Start hands WebSocket upgrades to the mail relay and refuses the others", async (t) => {
+  const { installMailRelay } = await import("../modules/mail/mail-relay-install")
+  const http = await import("node:http")
+  installMailRelay(http.Server)
+  let handled = 0
+  const origin = await start(t, () => {
+    handled++
+    return new Response("app")
+  })
+  const upgrade = (path: string) =>
+    new Promise<string>((resolve, reject) => {
+      const request = http.request(origin + path, { headers: { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" } })
+      request.on("response", (response) => {
+        let body = ""
+        response.on("data", (chunk) => (body += chunk))
+        response.on("end", () => resolve(`${response.statusCode} ${body}`))
+      })
+      request.on("upgrade", (response, socket) => {
+        socket.destroy()
+        resolve(String(response.statusCode))
+      })
+      request.on("error", reject)
+      request.end()
+    })
+  // The relay answers with a reason (here: the mail client is off), the
+  // server's own refusal without; the app never sees either.
+  assert.equal(await upgrade("/api/mail/relay"), "404 Not Found")
+  assert.equal(await upgrade("/api/other"), "404 ")
+  assert.equal(handled, 0)
+})
