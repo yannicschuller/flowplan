@@ -61,7 +61,7 @@ import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
 import { InstallHint } from "./install-hint";
 import { OpenInApp } from "./open-in-app";
-import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
+import { actionLabel } from "./shortcut-labels";
 import { PageEdgeDrop } from "./split-edge";
 import { SPLIT_MIN, splitLimits } from "@/lib/split-layout";
 import { FrameDrop, MIN_FRAME_HEIGHT, MIN_FRAME_WIDTH, TabBar, boxVars, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
@@ -117,11 +117,10 @@ import { AiProvider, useAiRoute } from "./ai-context";
 import type { AiSummaryTarget } from "./ai-summary";
 import { aiUsable } from "@/lib/ai/client";
 import type { AiCardsStart } from "./study/ai-cards";
-import { CommandPalette, type CommandAction, type CommandPaletteProps, type PaletteDeck, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
+import type { CommandAction, CommandPaletteProps, PaletteDeck, PaletteHandle, PaletteOpenOptions } from "./command-palette";
 import { PageIconPicker } from "./page-icon-picker";
 import { VersionChanges } from "./version-changes";
 import { LinkPreview } from "./link-preview";
-import { Inbox } from "./inbox";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "./pointer-drag";
 import {
   checkOfflineOwner,
@@ -325,7 +324,8 @@ import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-p
 import { moveTargets, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MetaResolveDialog, moveIntro, ScopeChoice } from "./meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
-import { JournalView, localDay, localZone, type JournalDay } from "./journal-view";
+import { localDay, localZone } from "./journal-day";
+import type { JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
 import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
@@ -374,12 +374,7 @@ import {
   type Reader,
   type SinceVisit,
 } from "./page-activity";
-import {
-  JournalDayBar,
-  JournalLockScreen,
-  type DayEntry,
-  type JournalSettings,
-} from "./journal-parts";
+import type { DayEntry, JournalSettings } from "./journal-parts";
 import { JournalCompleted } from "./journal-completed";
 import type { ShareLink } from "@/lib/share-links";
 import { loadCatalog, loadedCatalog } from "@/lib/template-catalog-client";
@@ -598,6 +593,17 @@ const ShareDialog = dynamic(() => loadView(() => import("./share-dialog").then((
 // "Meine Aufgaben" brings the task status commands (Yjs): loaded when opened.
 // The lock screen of a protected page (#950): loaded when one is opened locked.
 const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
+// Journals (components/journal-view.tsx, journal-parts.tsx): the overview,
+// the bar above a day and the PIN lock, loaded when a journal opens.
+const JournalView = dynamic(() => loadView(() => import("./journal-view").then((m) => ({ default: m.JournalView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const JournalDayBar = dynamic(() => import("./journal-parts").then((m) => m.JournalDayBar), { ssr: false });
+const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+// The notifications screen (#inbox): loaded when it is opened.
+const Inbox = dynamic(() => loadView(() => import("./inbox").then((m) => ({ default: m.Inbox }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+// The shortcut overlay and the command palette: loaded with their first
+// opening (by shortcut too: they open as soon as their code is there).
+const KeyboardShortcuts = dynamic(() => import("./keyboard-shortcuts").then((m) => m.KeyboardShortcuts), { ssr: false });
+const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette), { ssr: false });
 // The chat (#951, components/chat/): the screen and the sidebar section,
 // loaded only while chat is on for the workspace.
 const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
@@ -843,6 +849,8 @@ export default function WorkspaceApp({
     [mobile, setMobile] = useState(false),
     // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
     [shortcuts, setShortcuts] = useState(false),
+    // The overlay's code loads with its first opening; kept mounted after.
+    [shortcutsMounted, setShortcutsMounted] = useState(false),
     // The AI flashcards dialog and where it was opened from (the study
     // view, a selection in the editor, the command palette).
     [aiCards, setAiCards] = useState<AiCardsStart | null>(null),
@@ -1187,6 +1195,10 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (share) setShareMounted(true);
   }, [share]);
+  // So does the shortcut overlay.
+  useEffect(() => {
+    if (shortcuts) setShortcutsMounted(true);
+  }, [shortcuts]);
   useEffect(() => {
     const listen = (e: Event) => setReminderFor((e as CustomEvent<PageReminderTarget>).detail);
     window.addEventListener(PAGE_REMINDER_EVENT, listen);
@@ -1519,8 +1531,23 @@ export default function WorkspaceApp({
   // The quick search and command palette (components/command-palette.tsx):
   // its state is its own, so opening it and typing in it never re-render
   // the workspace (#610). Opened and closed through this handle.
-  const palette = useRef<PaletteHandle>(null);
-  const openSearch = useCallback((options?: PaletteOpenOptions) => palette.current?.open(options), []);
+  // Its code loads with the first opening: until then the wish waits and
+  // the palette opens with it once mounted (paletteHandle).
+  const palette = useRef<PaletteHandle | null>(null),
+    paletteWish = useRef<PaletteOpenOptions | null>(null),
+    [paletteMounted, setPaletteMounted] = useState(false);
+  const paletteHandle = useCallback((handle: PaletteHandle | null) => {
+    palette.current = handle;
+    const wish = paletteWish.current;
+    if (!handle || !wish) return;
+    paletteWish.current = null;
+    handle.open(wish);
+  }, []);
+  const openSearch = useCallback((options?: PaletteOpenOptions) => {
+    if (palette.current) return palette.current.open(options);
+    paletteWish.current = { ...paletteWish.current, ...options };
+    setPaletteMounted(true);
+  }, []);
   const closeSearch = () => palette.current?.close();
   const searchOpen = () => !!palette.current?.isOpen();
   // A new tab (#444): the quick search; the page picked opens in a new tab
@@ -9126,7 +9153,7 @@ export default function WorkspaceApp({
         onSeen={() => api("/api/command", { action: "profile.updateNotes", seen: true })}
       />
       <FindInPage open={find.open} focusKey={find.key} onClose={() => setFind((f) => ({ ...f, open: false }))} />
-      <KeyboardShortcuts
+      {(shortcuts || shortcutsMounted) && <KeyboardShortcuts
         open={shortcuts}
         onClose={() => setShortcuts(false)}
         ai={!!uiAi?.features.write.ok}
@@ -9136,7 +9163,7 @@ export default function WorkspaceApp({
           setBoot((b) => ({ ...b, shortcuts: result.bindings }));
           setKeymapOverrides(result.bindings);
         }}
-      />
+      />}
       {spacePublish && <SpacePublishDialog spaceId={spacePublish} onClose={() => setSpacePublish(null)} onError={notifyError} />}
       {spaceExport && (
         <SpaceExportDialog spaces={boot.spaces} initial={spaceExport} onClose={() => setSpaceExport(null)} />
@@ -9271,8 +9298,8 @@ export default function WorkspaceApp({
           </button>
         </div>
       </Modal>
-      <CommandPalette
-        handle={palette}
+      {paletteMounted && <CommandPalette
+        handle={paletteHandle}
         workspaceId={boot.workspace.id}
         chatSearch={chatShown}
         onOpenChat={(hash, mode) => {
@@ -9297,7 +9324,7 @@ export default function WorkspaceApp({
           setCollectionDraft((d) => d && { ...d, name });
         }}
         onOpened={onPaletteOpened}
-      />
+      />}
       {/* Mounted with the first opening and kept: a closed panel keeps its
           conversation (and a running answer) for the next time. */}
       {canAsk && (askMounted || !!ask) && (
