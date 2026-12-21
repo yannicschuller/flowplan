@@ -2097,6 +2097,12 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Guest comments per link (lib/shared-content.ts): shared_comments.token,
+  // the share link (or record link) a comment was written through; its
+  // visitors see only those. Older comments (NULL) stay with the members.
+  // An older version ignores the column (and shows every guest comment on
+  // every link, as before), so no new number.
+  migrateSharedCommentTokens(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2418,6 +2424,11 @@ export function migratePublicationSite(d: DatabaseSync) {
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migrateSharedCommentTokens(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(shared_comments)").all() as { name: string }[]).some((c) => c.name === "token"))
+    d.exec("ALTER TABLE shared_comments ADD COLUMN token TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS shared_comments_token ON shared_comments(token,page_id) WHERE token IS NOT NULL");
 }
 export function migrateCalendarSyncShow(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))

@@ -61,7 +61,7 @@ Im Reiter **Links** entstehen mit **+ Neuer Link** beliebig viele benannte Links
 | Linkberechtigung | Besucher dürfen |
 | --- | --- |
 | **Lesen** | die Seite ansehen |
-| **Lesen und kommentieren** | zusätzlich kommentieren; Kommentare tragen einen Gastvermerk |
+| **Lesen und kommentieren** | zusätzlich kommentieren; Kommentare tragen einen Gastvermerk und erscheinen nur auf diesem Link und bei Mitgliedern {since=0.15.1} |
 | **Lesen, kommentieren und bearbeiten** | zusätzlich Titel, Text und sichtbare Eigenschaften bestehender Einträge ändern |
 
 - Links funktionieren ohne Konto und lassen sich einzeln widerrufen (**⋯ → Widerrufen**).

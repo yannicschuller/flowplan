@@ -291,14 +291,16 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
     related,
     files,
     // A publication is read by anyone: guest comments stay with the links
-    // (#480), as for a record publication (sharedRecordContent).
+    // (#480), as for a record publication (sharedRecordContent) – each link
+    // shows only what was written through it; members see them all.
     comments:
       s.root.public_token === token
         ? []
         : await all<SharedComment>(
-            "SELECT id,name,body,resolved,created_at FROM shared_comments WHERE page_id=? AND row_id IS NOT DISTINCT FROM ? ORDER BY created_at,id LIMIT 500",
+            "SELECT id,name,body,resolved,created_at FROM shared_comments WHERE page_id=? AND row_id IS NOT DISTINCT FROM ? AND token=? ORDER BY created_at,id LIMIT 500",
             s.page.id,
             rowId || null,
+            token,
           ),
   };
 }
@@ -339,9 +341,10 @@ async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof s
     comments: scope.publication
       ? []
       : await all<SharedComment>(
-          "SELECT id,name,body,resolved,created_at FROM shared_comments WHERE page_id=? AND row_id=? ORDER BY created_at,id LIMIT 500",
+          "SELECT id,name,body,resolved,created_at FROM shared_comments WHERE page_id=? AND row_id=? AND token=? ORDER BY created_at,id LIMIT 500",
           scope.page.id,
           scope.row.id,
+          token,
         ),
   };
 }
@@ -645,12 +648,13 @@ export async function mutateSharedContent(token: string, input: unknown) {
       const name = z.string().trim().min(1).max(80).parse(b.name);
       const body = z.string().trim().min(1).max(5000).parse(b.body);
       await run(
-        "INSERT INTO shared_comments(id,page_id,row_id,name,body) VALUES(?,?,?,?,?)",
+        "INSERT INTO shared_comments(id,page_id,row_id,name,body,token) VALUES(?,?,?,?,?,?)",
         id(),
         s.page.id,
         b.rowId || null,
         name,
         body,
+        token,
       );
       await run(
         "INSERT INTO notifications(id,user_id,body,page_id,kind) VALUES(?,?,?,?,'guest')",

@@ -61,7 +61,7 @@ In the **Links** tab, **+ New link** creates as many named links as you like, e.
 | Link permission | Visitors may |
 | --- | --- |
 | **Read** | look at the page |
-| **Read and comment** | also comment; comments carry a guest note |
+| **Read and comment** | also comment; comments carry a guest note and show only on this link and to members {since=0.15.1} |
 | **Read, comment and edit** | also change the title, text and visible properties of existing records |
 
 - Links work without an account and can be revoked one by one (**⋯ → Revoke**).
