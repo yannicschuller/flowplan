@@ -315,6 +315,37 @@ test("blocks: an address or network is refused at sign-in, the own one cannot be
   assert.equal(await events.blockedAddress("2001:db8:5:1::7"), false);
 });
 
+test("an incident and its address row say what is blocked, with the block to lift", async () => {
+  await reset();
+  const admin = await person("Blocker");
+  for (let i = 0; i < SECURITY_THRESHOLDS.stuffingAccounts; i++) await failed(["ip:192.0.2.60", `email:tried${i}@example.test`]);
+  await settle();
+  const before = (await securityOverview()).incidents.items.find((i) => i.rule === "credential_stuffing");
+  assert.ok(before?.address);
+  assert.deepEqual(before.blocked, { address: null, network: null });
+  // "Adresse sperren" on the card: the incident's short key, 24 hours.
+  const now = Date.now();
+  const after = await securityAction(admin, { action: "block.add", kind: "address", value: before.address, hours: 24, reason: "" }, headersFrom("198.51.100.1"), now);
+  const incident = after.incidents.items.find((i) => i.id === before.id)!;
+  assert.ok(incident.blocked.address);
+  assert.equal(incident.blocked.address.until, now + 24 * 3_600_000);
+  assert.equal(incident.blocked.address.id, after.blocks[0].id);
+  assert.equal(incident.blocked.network, null);
+  assert.equal(await events.blockedAddress("192.0.2.60"), true);
+  const row = after.addresses.find((r) => r.address === before.address)!;
+  assert.equal(row.blocked.address?.id, incident.blocked.address.id);
+  // The network too; the incident's own page says the same.
+  await securityAction(admin, { action: "block.add", kind: "network", value: before.network, hours: 24, reason: "" }, headersFrom("198.51.100.1"));
+  const detail = (await securityIncident(before.id)).incident;
+  assert.ok(detail.blocked.address && detail.blocked.network);
+  // "Sperre aufheben" lifts it again.
+  const lifted = await securityAction(admin, { action: "block.remove", id: detail.blocked.address.id }, headersFrom("198.51.100.1"));
+  const again = lifted.incidents.items.find((i) => i.id === before.id)!;
+  assert.equal(again.blocked.address, null);
+  assert.ok(again.blocked.network);
+  assert.equal(await events.blockedAddress("192.0.2.61"), true);
+});
+
 test("the overview sums up; incidents are resolved; the export holds no addresses", async () => {
   await reset();
   const admin = await person("Chef");
