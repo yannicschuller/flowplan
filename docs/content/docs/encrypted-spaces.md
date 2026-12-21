@@ -32,7 +32,7 @@ Beim ersten verschlüsselten Bereich – oder unter **Einstellungen → Konto & 
 > [!WARNING]
 > Wer Passphrase **und** Wiederherstellungsschlüssel verliert, verliert den Zugang zu seinen verschlüsselten Daten. Weder die Administration noch der Betreiber können sie wiederherstellen – der Server hat die Schlüssel nie gesehen.
 
-Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung** lassen sich die Passphrase ändern und ein neuer Wiederherstellungsschlüssel erzeugen (der alte gilt dann nicht mehr). Nur wenn beides verloren ist: **Schlüssel zurücksetzen …** ganz unten in der **Gefahrenzone**. Danach muss dir ein Mitglied den Zugang zu jedem verschlüsselten Bereich neu geben.
+Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung** lassen sich die Passphrase ändern und ein neuer Wiederherstellungsschlüssel erzeugen (der alte gilt dann nicht mehr). Nur wenn beides verloren ist: **Schlüssel zurücksetzen …** ganz unten in der **Gefahrenzone**. Danach muss dir ein Mitglied den Zugang zu jedem verschlüsselten Bereich neu geben. Neue Passphrase, neuer Wiederherstellungsschlüssel und Zurücksetzen bestätigst du zur Sicherheit noch einmal – mit deinem Passwort, einem Code aus der Authenticator-App, einem Passkey oder einer frischen Anmeldung. {since=0.15.1}
 
 ## Entsperren und automatisches Sperren
 
@@ -50,6 +50,7 @@ Verschlüsselte Bereiche enthalten **nur Dokumente**. Datenbanken, Whiteboards, 
 
 - **Hinzufügen**: Eigentümer des Bereichs oder des Arbeitsbereichs geben einem Mitglied den Schlüssel (**Schlüssel geben**). Das geht nur entsperrt, und nur für Personen, die ihre eigenen Schlüssel schon eingerichtet haben. Neue Mitglieder lesen auch alle älteren Inhalte.
 - **Entfernen** oder **Bereich verlassen**: Der Bereich bekommt sofort einen neuen Schlüssel; die entfernte Person kann neue Inhalte nicht mehr lesen. **Was sie vorher schon entschlüsseln konnte, kann sie behalten haben** – alte Inhalte werden nicht neu verschlüsselt. Wer aus dem Arbeitsbereich entfernt wird, verliert die Schlüssel ebenso.
+- **Neuer Schlüssel**: Den Schlüssel eines Bereichs erneuern seine Eigentümer und die des Arbeitsbereichs; steht nach dem Entfernen oder Verlassen noch ein neuer Schlüssel aus, auch Mitglieder, die schreiben dürfen – nie Mitglieder, die nur lesen. Erneuert jemand anderes den Schlüssel, bekommt die Eigentümerin oder der Eigentümer des Bereichs eine Benachrichtigung. {since=0.15.1}
 
 ## Was in verschlüsselten Bereichen nicht geht
 

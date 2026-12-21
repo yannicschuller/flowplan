@@ -2160,6 +2160,8 @@ const exact: Record<string, string> = {
   "Die Schlüssel wurden inzwischen geändert. Bitte neu laden.": "The keys have changed in the meantime. Please reload.",
   "Nur Bereichs- oder Arbeitsbereichseigentümer dürfen Mitglieder hinzufügen.": "Only space or workspace owners may add members.",
   "Nur Bereichs- oder Arbeitsbereichseigentümer dürfen Mitglieder entfernen.": "Only space or workspace owners may remove members.",
+  "Den Schlüssel des Bereichs erneuern nur Bereichs- oder Arbeitsbereichseigentümer.": "Only space or workspace owners renew the space's key.",
+  "Bitte bestätige die Änderung deiner Schlüssel zur Sicherheit noch einmal.": "For security, please confirm the change to your keys once more.",
   "Diese Person hat die Verschlüsselung noch nicht eingerichtet.": "This person has not set up encryption yet.",
   "Diese Person hat den Schlüssel bereits.": "This person already has the key.",
   "Die Schlüssel des Bereichs wurden inzwischen geändert. Bitte neu laden.": "The keys of the space have changed in the meantime. Please reload.",
@@ -2721,6 +2723,7 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat „(.+)“ geändert$/, "$1 changed “$2”"],
   [/^(.+) hat mehrmals eine falsche PIN für „(.+)“ eingegeben$/, "$1 entered a wrong PIN for “$2” several times"],
   [/^(.+) hat die PIN von „(.+)“ zurückgesetzt$/, "$1 reset the PIN of “$2”"],
+  [/^(.+) hat den Schlüssel des verschlüsselten Bereichs „(.+)“ erneuert$/, "$1 renewed the key of the encrypted space “$2”"],
   // Inactivity message (#282, lib/dead-man-switch.ts).
   [/^Höchstens (\d+) Empfänger\.$/, "At most $1 recipients."],
   [/^Ungültige E-Mail-Adresse: (.+)$/, "Invalid e-mail address: $1"],
