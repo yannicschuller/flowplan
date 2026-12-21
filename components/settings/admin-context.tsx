@@ -1,8 +1,8 @@
 "use client";
-// What the sections of the administration share: /api/admin (loaded when a
-// section that needs it opens; the previous answer shows meanwhile),
-// commands with a reload, and errors.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+// What the sections of the administration share: /api/admin in parts
+// (loaded when a section that shows them opens; the previous answer shows
+// meanwhile), commands with a reload of the open sections' parts, and errors.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BuildInfo } from "@/lib/build-info";
 import type { UpdateHint } from "@/lib/update-check";
 import type { User } from "@/lib/types";
@@ -17,6 +17,7 @@ import type { MarkdownExportStatus, SpaceGitOverview } from "../markdown-export-
 import type { EncryptionStatus } from "../encryption-settings";
 import type { SsoMappingRow } from "../sso-mappings";
 import { api } from "../ui";
+import { adminOnlyAction } from "@/lib/admin-only-actions";
 import type { GroupLimitsView, LimitSource } from "@/lib/user-limits";
 
 export type AdminData = {
@@ -157,40 +158,97 @@ export type AdminData = {
 };
 
 export type AdminProps = {
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  // `refresh: false`: no reload of the app's bootstrap afterwards (a
+  // command that changes nothing the app shows, ADMIN_ONLY_ACTIONS).
+  mutate: (b: Record<string, unknown>, options?: { refresh?: boolean }) => Promise<unknown>;
   onError: (s: string) => void;
 };
 
+// The parts of /api/admin (app/api/[...path]/handler.ts adminParts):
+// "base" what every section reads (a few KB), "people" the accounts with
+// their usage, sessions and sign-in methods (about 1 KB per account),
+// "audit" the last changes. A section asks for what it shows; the answers
+// are merged into one AdminData.
+export type AdminView = "base" | "people" | "audit";
+const BASE: readonly AdminView[] = ["base"];
+
+
 type Ctx = AdminProps & {
   data: AdminData | null;
-  // Loads /api/admin again (after a change, or the refresh button).
+  // The parts loaded so far.
+  have: ReadonlySet<AdminView>;
+  // Loads the parts the open sections show again (after a change, or the
+  // refresh button).
   load: () => Promise<void>;
-  // A command, then a reload; the command's result, undefined when it failed.
+  // A command, then a reload of the open sections' parts; the command's
+  // result, undefined when it failed.
   act: (body: Record<string, unknown>) => Promise<unknown>;
-  // Sections that need /api/admin call this when they open (useAdminData does).
-  ensure: () => void;
+  // Sections call this when they open (useAdminData does): the parts load
+  // anew, unless an answer for them is on its way or just arrived.
+  ensure: (...views: AdminView[]) => void;
+  // A section that shows parts: they load again after a change (act).
+  watch: (views: readonly AdminView[]) => () => void;
 };
 
 const AdminContext = createContext<Ctx | null>(null);
+// An answer younger than this is not asked again by the next section that
+// opens (several parts of one section open together).
+const FRESH_MS = 2000;
 
 export function AdminProvider({ children, mutate, onError }: AdminProps & { children: ReactNode }) {
   const [data, setData] = useState<AdminData | null>(null);
+  const [have, setHave] = useState<ReadonlySet<AdminView>>(() => new Set());
   const errorRef = useRef(onError);
   errorRef.current = onError;
-  const load = useCallback(async () => {
+  const pending = useRef(new Map<AdminView, Promise<void>>());
+  const loadedAt = useRef(new Map<AdminView, number>());
+  const watched = useRef(new Map<AdminView, number>());
+  const fetchViews = useCallback(async (views: readonly AdminView[]) => {
+    const promise = api<Partial<AdminData>>(`/api/admin?view=${views.join(",")}`).then((answer) => {
+      const at = Date.now();
+      for (const v of views) loadedAt.current.set(v, at);
+      setData((before) => ({ ...(before || {}), ...answer }) as AdminData);
+      setHave((before) => (views.every((v) => before.has(v)) ? before : new Set([...before, ...views])));
+    });
+    const done = promise.catch(() => {});
+    for (const v of views) pending.current.set(v, done);
+    void done.finally(() => {
+      for (const v of views) if (pending.current.get(v) === done) pending.current.delete(v);
+    });
     try {
-      setData(await api("/api/admin"));
+      await promise;
     } catch (e) {
       errorRef.current((e as Error).message);
     }
   }, []);
-  // A section that opens shows what was loaded before and fetches anew
-  // (changes made in another section or by another admin).
-  const ensure = useCallback(() => void load(), [load]);
+  const ensure = useCallback(
+    (...asked: AdminView[]) => {
+      const now = Date.now();
+      const views = (asked.length ? asked : BASE).filter((v) => !pending.current.has(v) && now - (loadedAt.current.get(v) ?? 0) >= FRESH_MS);
+      if (views.length) void fetchViews(views);
+    },
+    [fetchViews],
+  );
+  const watch = useCallback((views: readonly AdminView[]) => {
+    for (const v of views) watched.current.set(v, (watched.current.get(v) || 0) + 1);
+    return () => {
+      for (const v of views) {
+        const n = (watched.current.get(v) || 1) - 1;
+        if (n) watched.current.set(v, n);
+        else watched.current.delete(v);
+      }
+    };
+  }, []);
+  // What the open sections show; at least the base.
+  const load = useCallback(async () => {
+    const views = [...new Set<AdminView>(["base", ...watched.current.keys()])];
+    await Promise.all(pending.current.values());
+    await fetchViews(views);
+  }, [fetchViews]);
   const act = useCallback(
     async (b: Record<string, unknown>) => {
       try {
-        const result = await mutate(b);
+        const result = await mutate(b, adminOnlyAction(b) ? { refresh: false } : undefined);
         await load();
         return result;
       } catch (e) {
@@ -199,7 +257,8 @@ export function AdminProvider({ children, mutate, onError }: AdminProps & { chil
     },
     [mutate, load],
   );
-  return <AdminContext.Provider value={{ mutate, onError, data, load, act, ensure }}>{children}</AdminContext.Provider>;
+  const value = useMemo(() => ({ mutate, onError, data, have, load, act, ensure, watch }), [mutate, onError, data, have, load, act, ensure, watch]);
+  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
 }
 
 export function useAdmin() {
@@ -208,11 +267,20 @@ export function useAdmin() {
   return ctx;
 }
 
-// /api/admin for a section: null while it loads (show <AdminLoading/>).
-export function useAdminData() {
+// /api/admin for a section, the parts it shows (default: the base): data is
+// null until all of them have loaded (show <AdminLoading/>); afterwards the
+// previous answer shows while a new one loads.
+export function useAdminData(...views: AdminView[]) {
   const ctx = useAdmin();
-  const { ensure } = ctx;
-  useEffect(() => ensure(), [ensure]);
-  return ctx;
+  const { ensure, watch, have } = ctx;
+  const key = (views.length ? views : BASE).join(",");
+  useEffect(() => {
+    const parts = key.split(",") as AdminView[];
+    const stop = watch(parts);
+    ensure(...parts);
+    return stop;
+  }, [key, ensure, watch]);
+  const ready = key.split(",").every((v) => have.has(v as AdminView));
+  return ready ? ctx : { ...ctx, data: null };
 }
 export type ImageLibraryKeyView = { source: "stored" | "env" | null; hint: string; unreadable: boolean; envKey: boolean };

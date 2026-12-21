@@ -44,7 +44,8 @@ export type WorkspaceSettingsData = {
 
 export type UserSettingsProps = {
   boot: Bootstrap;
-  mutate: (b: Record<string, unknown>) => Promise<unknown>;
+  // `refresh: false`: no reload of the bootstrap afterwards.
+  mutate: (b: Record<string, unknown>, options?: { refresh?: boolean }) => Promise<unknown>;
   // Failures only; confirmations go to showToast().
   onError: (s: string) => void;
   onRefresh: () => Promise<unknown>;
