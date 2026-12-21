@@ -38,6 +38,22 @@ async function fakeBiometricApp(page: Page, slots: string[]) {
     }),
   });`);
 }
+// A journal with a PIN, locked, the lock screen's data changed by `edit`.
+async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Record<string, unknown>) => void = () => {}) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+  await ctx.command({ action: "journal.relock", pageId: journal });
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.locked) edit(data.locked);
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await ctx.open(`#page=${journal}`);
+}
 // A journal with a PIN, locked, its lock screen's app unlock as given.
 async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
   const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
@@ -4728,27 +4744,75 @@ const journalScenes: Scene[] = [
     },
   },
   {
+    // The lock screen of a journal with a PIN (components/lock-screen.tsx):
+    // one box per digit, three typed; an owner sees "Forgot PIN?".
+    id: "journal-lock",
+    group: "Journal",
+    title: "Journal locked with a PIN",
+    covers: ["components/journal-parts.tsx", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournal(page, ctx);
+      const pin = page.getByLabel("PIN", { exact: true });
+      await pin.pressSequentially("246");
+      await page.locator(".pin-box.filled").nth(2).waitFor();
+    },
+  },
+  {
+    // A wrong PIN: the boxes empty, the message below them.
+    id: "journal-lock-wrong",
+    group: "Journal",
+    title: "Journal locked with a PIN (wrong PIN)",
+    covers: ["components/journal-parts.tsx", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournal(page, ctx);
+      await page.getByLabel("PIN", { exact: true }).fill("135791");
+      await page.locator(".journal-lock-error").waitFor();
+      await page.locator(".pin-field:not(.shaking)").waitFor();
+    },
+  },
+  {
     // The lock screen of a journal with a PIN, as the person who set it sees
     // it: the PIN, and "Unlock with passkey" (components/passkey-unlock.ts).
     // The seeded account has no passkey: the server's answer says it has.
     id: "journal-lock-passkey",
     group: "Journal",
     title: "Journal locked with a PIN (passkey)",
-    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/protected-lock.tsx"],
+    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/lock-screen.tsx"],
     steps: async (page, ctx) => {
-      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
-      await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
-      await ctx.command({ action: "journal.relock", pageId: journal });
+      await lockedJournal(page, ctx, (locked) => {
+        locked.passkey = true;
+      });
+      await button(page, "Unlock with passkey").waitFor();
+    },
+  },
+  {
+    // The lock screen of a protected page (#950, components/protected-lock.tsx):
+    // the space's password, a passkey as the main way in and the reset for
+    // an owner. The server's answer says the page is protected – no password
+    // is set on the seeded space, so the other scenes stay as they are.
+    id: "protected-lock",
+    group: "Pages",
+    title: "Protected page locked (password and passkey)",
+    covers: ["components/protected-lock.tsx", "app/protected-pages.css", "components/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Salaries 2027" });
+      const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as { spaces?: { id: string; name: string }[] };
+      const spaceName = boot.spaces?.find((s) => s.id === ctx.ids.spaceId)?.name ?? "Team";
       await page.route(
-        (url) => url.pathname === `/api/pages/${journal}`,
+        (url) => url.pathname === `/api/pages/${pageId}`,
         async (route) => {
           const response = await route.fetch();
           const data = await response.json();
-          if (data.locked) data.locked.passkey = true;
+          data.locked = {
+            journalId: "",
+            protected: { spaceId: ctx.ids.spaceId, spaceName, password: true, passkey: true, canReset: true, canManage: true },
+          };
+          data.html = "";
+          data.state = null;
           await route.fulfill({ response, json: data });
         },
       );
-      await ctx.open(`#page=${journal}`);
+      await ctx.open(`#page=${pageId}`);
       await button(page, "Unlock with passkey").waitFor();
     },
   },
@@ -4758,7 +4822,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-unlock",
     group: "Journal",
     title: "Journal locked with a PIN (Face ID in the app)",
-    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/protected-lock.tsx"],
+    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/lock-screen.tsx"],
     steps: async (page, ctx) => {
       await lockedJournalWithApp(page, ctx, { allowed: true, key: true, ready: true });
       await button(page, "Unlock with Face ID").waitFor();
@@ -4769,7 +4833,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-offer",
     group: "Journal",
     title: "Journal locked with a PIN (offer Face ID in the app)",
-    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx"],
+    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/lock-screen.tsx"],
     steps: async (page, ctx) => {
       await lockedJournalWithApp(page, ctx, { allowed: true, key: false, ready: false });
       await page.getByLabel("Unlock with Face ID in this app from now on").waitFor();
