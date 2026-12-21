@@ -15,6 +15,11 @@
 //   prf         optional, per passkey: the output of the WebAuthn PRF
 //               extension for that credential and a stored salt: HKDF-SHA256
 //               → AES-256-GCM, so a passkey can unlock instead of typing.
+//   devices     optional, per iPhone/iPad/Android app (whose web view has no
+//               WebAuthn): a random 256-bit secret the app keeps behind Face
+//               ID, Touch ID or the fingerprint (lib/app-biometric.ts, slot
+//               "mail"): HKDF-SHA256 → AES-256-GCM like the PRF wraps.
+//               Removing the entry from the vault revokes that app.
 // The wraps and the blobs carry their own associated data, apart from the
 // encrypted spaces' ("flowplan:mail:…"), so nothing can be moved between the
 // two. The vault is not bound to the account id: merging two accounts moves
@@ -46,6 +51,8 @@ export const MAIL_VAULT_MAX_BYTES = 256 * 1024;
 // Passkeys that may unlock the vault.
 export const MAIL_VAULT_MAX_PRF = 10;
 export const MAIL_PASSPHRASE_MIN = 10;
+// Apps that may unlock the vault with their biometrics.
+export const MAIL_VAULT_MAX_DEVICES = 10;
 
 export type VaultPrfWrap = {
   // The WebAuthn credential id (base64url) whose PRF output unwraps.
@@ -54,6 +61,10 @@ export type VaultPrfWrap = {
   input: string;
   wrap: RecoveryWrap;
 };
+// An app that unlocks with its biometrics: a random id, a label to tell it
+// apart ("Flowplan app · iPhone"), when it was added, and the vault key
+// wrapped with the secret the app keeps.
+export type VaultDeviceWrap = { id: string; label: string; createdAt: number; wrap: RecoveryWrap };
 export type VaultData = { alg: "AES-256-GCM"; v: number; iv: string; ct: string };
 // What the browser sends with PUT /api/mail/vault (and GET returns, with
 // `version` and `updatedAt`).
@@ -63,7 +74,8 @@ export type VaultData = { alg: "AES-256-GCM"; v: number; iv: string; ct: string 
 // made before shared mailboxes have none; the browser adds one at the next
 // unlock (ensureIdentity).
 export type VaultIdentity = { publicKey: string; privateKey: VaultData };
-export type VaultBody = { format: number; passphrase: PassphraseWrap; recovery: RecoveryWrap; prf: VaultPrfWrap[]; data: VaultData; identity?: VaultIdentity };
+// devices: left out by builds from before (the server keeps the stored ones).
+export type VaultBody = { format: number; passphrase: PassphraseWrap; recovery: RecoveryWrap; prf: VaultPrfWrap[]; devices?: VaultDeviceWrap[]; data: VaultData; identity?: VaultIdentity };
 export type StoredVault = VaultBody & { version: number; updatedAt: number };
 // The unlocked key, only ever in the browser's memory.
 export type VaultKey = { raw: Uint8Array; key: CryptoKey };
@@ -72,6 +84,7 @@ const KEY_AAD = "flowplan:mail:vault-key:v1";
 const DATA_AAD = "flowplan:mail:vault-data:v1";
 const RECOVERY_INFO = "flowplan mail recovery v1";
 const PRF_INFO = "flowplan mail prf v1";
+const DEVICE_INFO = "flowplan mail app device v1";
 const CACHE_INFO = "flowplan mail device-cache v1";
 const PRIVATE_AAD = "flowplan:mail:private-key:v1";
 const IV_BYTES = 12;
@@ -153,6 +166,7 @@ export async function createVault(passphrase: string, contents: unknown, iterati
     passphrase: await wrapWithPassphrase(key, passphrase, iterations),
     recovery: await wrapWithSecret(key, recovery, RECOVERY_INFO),
     prf: [],
+    devices: [],
     data: await encryptVault(key, contents),
   };
   return { key, body, recoveryKey: formatRecoveryKey(recovery) };
@@ -207,6 +221,32 @@ export async function addPrf(body: VaultBody, key: VaultKey, credentialId: strin
   return { ...body, prf: [...rest, { credentialId, input: toBase64(input), wrap: await wrapWithSecret(key, prfOutput, PRF_INFO) }] };
 }
 export const removePrf = (body: VaultBody, credentialId: string): VaultBody => ({ ...body, prf: body.prf.filter((p) => p.credentialId !== credentialId) });
+
+// ---- Apps with biometrics (iPhone, iPad, Android) ----
+
+// Lets an app unlock: `secret` is the 32 random bytes it keeps behind its
+// biometrics. Returns the body to PUT and the new entry's id.
+export async function addDevice(body: VaultBody, key: VaultKey, secret: Uint8Array, label: string, now = Date.now()): Promise<{ body: VaultBody; id: string }> {
+  if (secret.length !== 32) throw new Error("The device secret has 32 bytes.");
+  const devices = body.devices ?? [];
+  if (devices.length >= MAIL_VAULT_MAX_DEVICES) throw new Error(`At most ${MAIL_VAULT_MAX_DEVICES} apps can unlock the mail vault.`);
+  const id = toBase64(randomBytes(16)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const entry: VaultDeviceWrap = { id, label: label.slice(0, 100), createdAt: now, wrap: await wrapWithSecret(key, secret, DEVICE_INFO) };
+  return { body: { ...body, devices: [...devices, entry] }, id };
+}
+// The app's secret opens the entry made for it (the app does not need to
+// know which one); none: removed from the vault, revoked.
+export async function unlockWithDevice(body: Pick<VaultBody, "devices">, secret: Uint8Array): Promise<{ key: VaultKey; id: string }> {
+  for (const entry of body.devices ?? []) {
+    try {
+      return { key: await unwrapWithSecret(entry.wrap, secret, DEVICE_INFO), id: entry.id };
+    } catch {
+      // another app's entry
+    }
+  }
+  throw new DecryptError();
+}
+export const removeDevice = (body: VaultBody, id: string): VaultBody => ({ ...body, devices: (body.devices ?? []).filter((d) => d.id !== id) });
 
 // ---- The vault's key pair (shared mailboxes) ----
 

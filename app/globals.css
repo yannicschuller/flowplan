@@ -22027,6 +22027,25 @@ th[data-field-drop] {
   color: #c2410c;
   font-size: 13px;
 }
+/* "In dieser App künftig mit Face ID entsperren" on the lock screens of
+   journals and protected pages (components/app-unlock.tsx): a row, not the
+   global label's column, and the checkbox without the PIN field's look. */
+.journal-lock .app-unlock-offer {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--secondary);
+  text-align: start;
+}
+.journal-lock .app-unlock-offer input {
+  width: auto;
+  padding: 0;
+  font-size: inherit;
+  letter-spacing: normal;
+}
 @container main (max-width: 700px) {
   .journal-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

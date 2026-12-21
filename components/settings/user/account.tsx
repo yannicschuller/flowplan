@@ -16,6 +16,7 @@ import { EmailChangeRow, PasskeysRow, PasswordRow, ProfileNameRow } from "../../
 import { TwoFactorSettings } from "../../two-factor";
 import { DeleteOwnAccount } from "../../delete-own-account";
 import { MySessions } from "../../my-sessions";
+import { AppUnlocksRow } from "../../app-unlocks";
 import { signOutHere } from "../../sign-out";
 import { E2eeKeySettings, E2eeResetRow } from "../../e2ee";
 import { EmergencyAccessSettings } from "../../emergency-access";
@@ -117,6 +118,8 @@ export default function AccountSection() {
         <SettingGroup id="signin" title={t("Anmeldung & Sicherheit", "Sign-in & security")} description={t("Dein Passwort und deine Passkeys.", "Your password and your passkeys.")}>
           {password && <PasswordRow />}
           {local && <PasskeysRow />}
+          {/* Face ID in the iPhone, iPad and Android app (lib/app-unlock.ts). */}
+          {!demo && <AppUnlocksRow />}
         </SettingGroup>
       )}
 
@@ -135,6 +138,7 @@ export default function AccountSection() {
       <SettingGroup id="account-actions" title={t("Konto", "Account actions")} description={t("Zweiter Faktor, angemeldete Geräte und Abmelden.", "Second factor, signed-in devices and signing out.")}>
         {twoFactor && <TwoFactorSettings row />}
         {!demo && <MySessions onError={onError} />}
+        {!demo && !(password || local) && <AppUnlocksRow />}
         <SettingRow anchor="sign-out" label={t("Abmelden", "Sign out")} description={t("Beendet deine Sitzung auf diesem Gerät.", "Ends your session on this device.")}>
           <button type="button" className="button account-sign-out" onClick={() => void signOutHere()}>
             <SignOut size={15} aria-hidden /> {t("Abmelden", "Sign out")}

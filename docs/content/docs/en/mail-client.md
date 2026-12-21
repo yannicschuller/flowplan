@@ -6,7 +6,7 @@ keywords: mail, email, mail client, mailbox, IMAP, SMTP, Gmail, Outlook, Microso
 
 With the mail client everyone reads and writes their own email in Flowplan – built so that neither the server nor the instance's admins can read mails or credentials.
 
-**Related:** [Tasks](/tasks-in-documents) · [Running the instance](/administration) · [Features of the instance](/instance-features) · [Encrypted spaces](/encrypted-spaces) · [AI](/ai)
+**Related:** [Mail: privacy and the relay](/mail-privacy) · [Tasks](/tasks-in-documents) · [Running the instance](/administration) · [Features of the instance](/instance-features) · [Encrypted spaces](/encrypted-spaces) · [AI](/ai)
 
 ## Switching it on {since=0.15.1}
 
@@ -25,6 +25,8 @@ Open the **Mail** tab in the sidebar (or **Open mail** in the search). The first
 After a reload and after a while without activity, mail is **locked**: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. How many minutes until mail locks itself is set in the **Mail settings** (the gear), 30 minutes by default. There you also change the passphrase, create a new recovery key, add a **passkey to unlock** or delete the vault.
 
 **Unlock faster with Touch ID, Face ID or Windows Hello:** if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: **Unlock with … next time?**. **Set up** creates a passkey on this device that opens the vault; from then on the lock screen shows **Unlock with a passkey**. **Later** asks again at the next unlock, **Don't ask again** is remembered on this device for you. While no passkey is set up, a line on the lock screen leads to the setting. The passkey needs WebAuthn's PRF extension (most current browsers have it); if it lacks it, Flowplan says so and the passphrase stays the way in. The iPhone and Android app does not ask: its web view cannot use such passkeys. {since=0.15.1}
+
+{since=0.15.1} In the app for iPhone, iPad and Android, whose window offers no passkeys, **Face ID**, **Touch ID** or the **fingerprint** open the vault: when unlocking with the passphrase, tick **Unlock with Face ID in this app from now on**, or choose **Unlock with Face ID in this app** in the mail settings. The app keeps a random key behind the device's biometrics that opens the vault key – the server never sees it. The mail settings list the apps; **Remove** takes an app's access away.
 
 ## Adding accounts {since=0.15.1}
 
@@ -108,47 +110,6 @@ When the admins have switched on **AI for mail**, an open mail offers **Summariz
 - You write mail as plain text; HTML mail you read, but answer as text.
 - Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server.
 
-## What the server sees – and what not {since=0.15.1}
+## Privacy and the relay {since=0.15.1}
 
-Browsers cannot talk to a mail server themselves. Flowplan therefore passes the connection through its own server (a **relay**) – but encrypted: the browser sets up the TLS connection to the mail server itself, and the server only hands the encrypted bytes on.
-
-| | Visible to the server |
-| --- | --- |
-| Content of the mails, subject, sender, recipients, attachments | no |
-| Passwords and sign-in tokens of the mail accounts | no |
-| That a person uses the mail client | yes |
-| When a connection is open and how many bytes flow | yes |
-| Which mail server (host name) is connected to | yes, while connecting – in memory, not stored per person |
-| Size of the encrypted vault | yes |
-
-A person's mail accounts are kept in their **mail vault**: encrypted in the browser with a separate **mail passphrase** the server never learns – not the sign-in password, so even an admin who resets the password cannot open anything. When setting up, Flowplan shows a **recovery key** once; a passkey can open the vault as well. Who loses both passphrase and recovery key resets the vault and connects the accounts again – the mails themselves stay with the mail provider. Cached mails are kept only on the device, encrypted as well.
-
-> [!IMPORTANT]
-> As with [encrypted spaces](/encrypted-spaces): a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there.
-
-## AI for mail {since=0.15.1}
-
-With **AI for mail** (default: off) a person can turn a mail into a summary, tasks or a reply draft. That happens only on a click and after a notice: then the text of that one mail goes through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption. Without the switch the mail client offers no AI.
-
-## Signing in with Microsoft, Gmail with an app password {since=0.15.1}
-
-Without further setup, people connect their accounts with IMAP and SMTP and a password (an app password for Gmail). For **Sign in with Microsoft**, admins enter the **application ID** of an app registration of their own – the GUID, as a public client (platform “single-page application”, redirect URI `https://<your instance>/mail/oauth`).
-
-The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is never needed and cannot be entered. Only with an application ID does the pages' Content Security Policy allow requests to `https://login.microsoftonline.com`.
-
-There is deliberately no sign-in with Google: Google wants a client secret for web apps, so the exchange for the token would have to go through the server – and the server would see the token. Gmail therefore connects with an app password, which is kept only encrypted in the vault.
-
-## Limits of the relay {since=0.15.1}
-
-So that the relay does not become an open proxy, it only connects to the mail ports **993** (IMAP), **465** and **587** (SMTP) and only to public addresses: internal networks, loopback, link-local (also `169.254.169.254`), CGNAT, multicast and reserved ranges – also as IPv4 in IPv6 – are always blocked. The server resolves the host name itself and connects to exactly the address it checked.
-
-| Setting | Default | |
-| --- | --- | --- |
-| **Connections per person** | 4 | Connections to mail servers at once, per server process |
-| **Data per person and day** | 2048 MB | Both directions together; 0 = unlimited |
-| **Only these mail servers** | empty | Empty: every public one. Otherwise one host name (also covers subdomains), `*.domain`, IP address or CIDR range per line |
-| **Blocked mail servers** | empty | Same notation; wins over the list above |
-
-A connection without data ends after 30 minutes, connecting gives up after 15 seconds. When the person's session ends or the mail client is switched off, the relay closes their connections within a few minutes.
-
-A reverse proxy in front of Flowplan must pass WebSockets on `/api/mail/relay` (the `Upgrade` and `Connection` headers); most do so by themselves.
+What the server sees of your mail, how the mail vault protects your accounts, AI for mail, signing in with Microsoft and the relay's limits for admins: [Mail: privacy and the relay](/mail-privacy).

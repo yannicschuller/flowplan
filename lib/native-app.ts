@@ -102,6 +102,10 @@ type FlowplanApp = {
   // `expiresAt`: a call token for the app's own requests of this call only
   // (lib/calls/app-tokens.ts) – the app never reads the page's session.
   calls?: { join: (context: { kind: string; id: string; token?: string; expiresAt?: number }) => boolean };
+  // Face ID, Touch ID or the fingerprint for the locks (flowplan-app's
+  // biometric unlock; lib/app-biometric.ts): secrets the page made, kept in
+  // the keychain / Keystore behind the biometrics, per slot.
+  biometricUnlock?: import("./app-biometric").AppBiometricBridge;
 };
 // Made by the app per instance on first launch, kept in the system's key
 // store: a public id and its secret.
