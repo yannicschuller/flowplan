@@ -1015,6 +1015,10 @@ export type PageData = {
   /** Present when a journal PIN hides the content */
   locked?: {
     journalId?: string;
+    title?: string;
+    icon?: string;
+    /** Digits of the PIN (null: set before the length was kept) */
+    digits?: number | null;
   };
   [key: string]: unknown;
 };

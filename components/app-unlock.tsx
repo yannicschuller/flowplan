@@ -129,10 +129,11 @@ export async function acceptAppUnlockOffer(target: AppUnlockTarget, proof: { pin
   }
 }
 
-export function AppUnlockButton({ name, face, disabled, onClick }: { name: string; face: boolean; disabled: boolean; onClick: () => void }) {
+// `primary`: the lock screens' main way in, above the quieter ones.
+export function AppUnlockButton({ name, face, primary = false, disabled, onClick }: { name: string; face: boolean; primary?: boolean; disabled: boolean; onClick: () => void }) {
   const t = useT();
   return (
-    <button type="button" className="button" disabled={disabled} onClick={onClick}>
+    <button type="button" className={primary ? "button primary" : "button"} disabled={disabled} onClick={onClick}>
       {face ? <ScanSmiley size={16} aria-hidden /> : <Fingerprint size={16} aria-hidden />} {t(`Mit ${name} entsperren`, `Unlock with ${name}`)}
     </button>
   );

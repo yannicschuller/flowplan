@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Neuer Sperrbildschirm für Journale mit PIN und geschützte Seiten: der Name des Journals, ein Kästchen pro Ziffer, das von selbst entsperrt, sobald die PIN vollständig ist, Passkey oder Face ID als Hauptknopf und „PIN vergessen?“ als leiser Link – auf dem Handy wie am Computer.",
+  "en": "New lock screen for journals with a PIN and protected pages: the journal's name, one box per digit that unlocks by itself once the PIN is complete, a passkey or Face ID as the main button and “Forgot PIN?” as a quiet link – on phones and computers alike."
+}

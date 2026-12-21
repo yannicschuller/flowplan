@@ -143,12 +143,16 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await settings.getByRole("button", { name: "Schließen", exact: true }).click();
   // Lock now: the journal asks for the PIN.
   await page.getByRole("button", { name: "Journal jetzt sperren" }).click();
-  await expect(page.getByRole("heading", { name: "Dieses Journal ist gesperrt" })).toBeVisible();
-  await page.getByLabel("PIN").fill("111111");
-  await page.getByRole("button", { name: "Entsperren" }).click();
+  // The lock screen names the journal; the PIN goes by itself once its
+  // sixth digit is in (the boxes, components/lock-screen.tsx).
+  await expect(page.getByRole("heading", { name: /^Tagebuch .* ist gesperrt$/ })).toBeVisible();
+  await expect(page.locator(".pin-box")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Entsperren", exact: true })).toHaveCount(0);
+  await page.getByLabel("PIN", { exact: true }).fill("111111");
   await expect(page.locator(".journal-lock-error")).toContainText("stimmt nicht");
-  await page.getByLabel("PIN").fill("246813");
-  await page.getByRole("button", { name: "Entsperren" }).click();
+  // A wrong PIN empties the boxes for the next try.
+  await expect(page.getByLabel("PIN", { exact: true })).toHaveValue("");
+  await page.getByLabel("PIN", { exact: true }).pressSequentially("246813");
   await expect(page.locator(".journal-today")).toBeVisible();
   // Without the place, today's bar has no place field.
   await page.locator(".journal-today").click();
