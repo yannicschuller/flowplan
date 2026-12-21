@@ -23,6 +23,7 @@ import { copyFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { audit, id } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { errorMessage } from "@/modules/platform/error-message";
@@ -141,7 +142,7 @@ export async function listSftp(): Promise<BackupEntry[]> {
   }
 }
 
-const message = (cause: unknown) => (cause instanceof HttpError ? cause.message : String((cause as Error)?.message || cause)).slice(0, 300);
+const message = (cause: unknown) => (cause instanceof HttpError ? cause.message : String(errorMessage(cause) || cause)).slice(0, 300);
 
 // Every target with its newest LIST_LIMIT copies; a target that cannot be
 // read says why instead.
@@ -275,7 +276,9 @@ async function fetchCopy(job: BackupJob, entry: BackupEntry, tmp: string, needOw
       },
     });
     try {
-      await pipeline(Readable.fromWeb(response.body as never), count, createWriteStream(file, { flags: "wx", mode: 0o600 }));
+      const body = response.body;
+      if (!(body instanceof NodeReadableStream)) throw new TypeError("Expected a web stream");
+      await pipeline(Readable.fromWeb(body), count, createWriteStream(file, { flags: "wx", mode: 0o600 }));
     } catch (error) {
       rmSync(file, { force: true });
       throw error instanceof HttpError ? error : new HttpError(502, `Herunterladen aus dem Bucket abgebrochen: ${message(error)}`, { service: "s3" });
@@ -356,7 +359,7 @@ async function work(job: BackupJob, entry: BackupEntry, actorId: string) {
   } catch (error) {
     job.phase = "error";
     job.error = error instanceof HttpError ? error.message : "Die Sicherung ließ sich nicht prüfen.";
-    if (!(error instanceof HttpError)) console.error(`Backup ${job.kind} failed:`, (error as Error)?.message);
+    if (!(error instanceof HttpError)) console.error(`Backup ${job.kind} failed:`, errorMessage(error));
     await audit(
       actorId,
       job.kind === "restore" ? "instance.restore.failed" : "backup.verify",

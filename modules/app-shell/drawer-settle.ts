@@ -11,6 +11,10 @@
 // motion, no transition) after the next two frames, once the open drawer
 // has been painted; at the latest after its duration and a margin, in case
 // the transition never ends (cut short, a hidden tab). Returns a cancel.
+import { z } from "zod";
+
+const transitionProperty = z.object({ propertyName: z.string() });
+
 export type SettleTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 export type SettleEnv = {
   setTimeout: (fn: () => void, ms: number) => number;
@@ -52,7 +56,7 @@ export function afterDrawerSlide(target: SettleTarget | null, durationMs: number
   };
   const ended = (e: Event) => {
     if (e.target !== target) return;
-    const name = (e as TransitionEvent).propertyName;
+    const name = transitionProperty.safeParse(e).data?.propertyName;
     if (!name || name === "transform") finish();
   };
   const cancel = () => {

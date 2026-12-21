@@ -12,6 +12,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { reportError } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
 import { post } from "./sign-in-methods";
 
 type AppUnlockKey = { id: string; label: string; createdAt: number; lastUsedAt: number | null; locks: number; current: boolean };
@@ -29,7 +30,7 @@ export function AppUnlocksRow() {
     try {
       setKeys((await post<{ keys: AppUnlockKey[] }>("app-unlock-remove", { id })).keys);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     }
   };
   return (

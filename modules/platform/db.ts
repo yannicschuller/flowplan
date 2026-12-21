@@ -1351,13 +1351,13 @@ function migrate(d: DatabaseSync) {
   // "Ecken" per person (#1374, modules/shared/corners-pref.ts): users.corners, NULL =
   // the default ('medium'), 'sharp' or 'round'. Only the interface reads
   // it – an older version ignores the column – so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "corners"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("corners"))
     d.exec("ALTER TABLE users ADD COLUMN corners TEXT");
   // "App installieren" in the sidebar per person (#1374,
   // modules/shared/install-hint.ts): users.install_hint, how often the hint was
   // closed (NULL = never); from INSTALL_HINT_LIMIT on it stays away. Only
   // the interface reads it, so the schema number stays.
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "install_hint"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("install_hint"))
     d.exec("ALTER TABLE users ADD COLUMN install_hint INTEGER");
   // "Seiten in voller Breite anzeigen" per person (#257,
   // modules/document-model/page-width-pref.ts): users.full_width_pages, NULL = the default
@@ -2398,28 +2398,28 @@ export function migrateAiResults(d: DatabaseSync) {
 }
 export function migrateAppUnlock(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
-  if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
+  if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !pragmaColumnNames(d, "PRAGMA table_info(mail_vault)").includes("wrapped_key_devices"))
     d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
 }
 export function migrateJournalLockSetter(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(journal_settings)").includes("lock_set_by"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
 }
 export function migratePublicationSite(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(publications)");
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
 }
 export function migrateCalendarSyncShow(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(calendar_sync_items)").includes("free_busy"))
     d.exec("ALTER TABLE calendar_sync_items ADD COLUMN free_busy TEXT");
 }
 export function migrateMailVault(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_vault(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,version INTEGER NOT NULL,format INTEGER NOT NULL DEFAULT 1,wrapped_key_passphrase TEXT NOT NULL,wrapped_key_recovery TEXT NOT NULL,wrapped_key_prf TEXT,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)`);
 }
 export function migrateMailShares(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(mail_vault)");
   if (!columns.includes("public_key")) d.exec("ALTER TABLE mail_vault ADD COLUMN public_key TEXT");
   if (!columns.includes("private_key")) d.exec("ALTER TABLE mail_vault ADD COLUMN private_key TEXT");
   d.exec(`CREATE TABLE IF NOT EXISTS mail_shares(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,key_version INTEGER NOT NULL DEFAULT 1,rotate_pending INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);

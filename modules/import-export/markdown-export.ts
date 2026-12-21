@@ -58,6 +58,8 @@ import { exportName } from "@/modules/shared/export-name";
 // The lookups of the Markdown conversion as this export answers them:
 // from the database, so they may return a promise (withLookups in render()).
 type AsyncMarkdownContext = Awaitable<MarkdownContext>;
+// The record window (options.recordWindow) of an exported database, once applied.
+type RecordWindowHolder = { records: { total: number; offset: number; count: number } | null };
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { dayTitle as localDayTitle, dayTitleFormatOf } from "@/modules/journal/journal-title";
 import { dashboardSummary } from "@/modules/document-model/dashboard-tiles";
@@ -306,12 +308,12 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     return { related: own(data.related), relatedSchemas: own(data.relatedSchemas) };
   };
   // The record window (options.recordWindow) of the exported database.
-  let records: { total: number; offset: number; count: number } | null = null;
+  const recordWindow: RecordWindowHolder = { records: null };
   const windowed = (page: Page, list: Row[]) => {
     if (!options.recordWindow || page.id !== root?.id) return list;
     const { offset, limit } = options.recordWindow;
     const part = list.slice(offset, offset + limit);
-    records = { total: list.length, offset, count: part.length };
+    recordWindow.records = { total: list.length, offset, count: part.length };
     return part;
   };
   const dbs = new Map(
@@ -1103,7 +1105,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     );
   const record = options.rowId ? dbs.get(root!.id)!.rows[0] : null;
   const name = record ? cellText(record.cells[dbs.get(root!.id)!.schema.fields[0].id]) || recordWord() : space ? space.name : root!.title;
-  return { entries, root, space, name, pending, archived: selected.some((page) => !!page.archived_at), records: records as { total: number; offset: number; count: number } | null };
+  return { entries, root, space, name, pending, archived: selected.some((page) => !!page.archived_at), records: recordWindow.records };
 }
 // In a worker thread (modules/platform/worker-pool.ts): converting every page's HTML
 // held the request thread for seconds (a space of 120 pages: 16 s). There

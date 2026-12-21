@@ -48,7 +48,7 @@ const targetKey = (target: AppUnlockTarget) => `${target.kind}:${target.id}`;
 type Row = { id: string; user_id: string; session_key: string; secret_hash: string; label: string; targets: string; created_at: number; last_used_at: number | null };
 const targetsOf = (row: Pick<Row, "targets">) => {
   try {
-    const list = JSON.parse(row.targets) as unknown;
+    const list: unknown = JSON.parse(row.targets);
     return Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [];
   } catch {
     return [];

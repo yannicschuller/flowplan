@@ -11,6 +11,7 @@
 //   secret and the instance learns that it opens this lock – the PIN or
 //   password goes along once more as the proof.
 import { useCallback, useState } from "react";
+import { z } from "zod";
 import { Fingerprint, ScanSmiley } from "@phosphor-icons/react";
 import { appBiometric, appBiometricStatus, biometricCode, biometricName, biometricVerifier, newBiometricSecret, type AppBiometricKind } from "@/modules/ui/app-biometric";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -32,10 +33,12 @@ type Proof = { pin: string } | { password: string };
 type AppUnlockRegistration = { kind: AppUnlockTarget["kind"]; id: string; verifier?: string } & Proof;
 type AppUnlockRequest = { pageId: string; secret: string } | { spaceId: string; secret: string } | AppUnlockRegistration;
 
+const errorAnswer = z.object({ error: z.string().optional() });
+
 async function authPost(path: string, body: AppUnlockRequest) {
   const response = await fetch(`/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = (await response.json().catch(() => ({}))) as { error?: string };
-  return { status: response.status, ok: response.ok, error: serverMessage(data.error) || response.statusText };
+  const data = errorAnswer.safeParse(await response.json().catch(() => ({}))).data;
+  return { status: response.status, ok: response.ok, error: serverMessage(data?.error) || response.statusText };
 }
 
 // The device's biometrics in the app (null elsewhere): its kind, the slots

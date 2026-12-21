@@ -27,7 +27,7 @@ const CHUNKS = {
   calendar: loadSidebarCalendar,
   mail: loadSidebarMail,
   chat: loadChatNav,
-} satisfies Partial<Record<SidebarTab, unknown>>;
+} satisfies Partial<Record<SidebarTab, () => Promise<object>>>;
 const hasChunk = (tab: SidebarTab): tab is keyof typeof CHUNKS => Object.hasOwn(CHUNKS, tab);
 
 // A request asked for ahead that failed: the cache drops it and the panel

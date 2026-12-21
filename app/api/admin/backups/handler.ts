@@ -7,6 +7,7 @@
 // the background and answer 202 at once (409 while one is going on) – and
 // restart (after a staged restore). Every step lands in the activity log.
 import { serverError } from "@/modules/platform/request-context";
+import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -19,7 +20,7 @@ import { backupJobStatus, listBackups, restartAvailable, restartForRestore, star
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (cause: unknown) => {
   if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
-  if (!(cause instanceof HttpError)) console.error("Sicherungen:", (cause as Error)?.message);
+  if (!(cause instanceof HttpError)) console.error("Sicherungen:", errorMessage(cause));
   return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 const MINUTE = 60_000;

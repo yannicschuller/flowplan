@@ -30,7 +30,7 @@ export function MigrationTermsButton() {
         <Modal open wide className="migration-terms-dialog" title={t("Begriffe für Umsteiger", "Terms for switchers")} onClose={() => setOpen(false)}>
           <label className="migration-terms-tool">
             {t("Werkzeug", "Tool")}
-            <Select value={tool} onChange={(e) => setTool(e.target.value as GlossaryTool)}>
+            <Select value={tool} onChange={(e) => setTool(MIGRATION_SOURCES.find((s) => s.id === e.target.value)?.id ?? tool)}>
               {MIGRATION_SOURCES.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}

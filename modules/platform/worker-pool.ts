@@ -219,7 +219,7 @@ function spawn(p: Pool): Slot | null {
       for (const waiting of p.queue.splice(0)) waiting.here().then(waiting.resolve, waiting.reject);
       return;
     }
-    if ((error as { code?: string })?.code === "ERR_WORKER_OUT_OF_MEMORY") {
+    if (error instanceof Error && "code" in error && error.code === "ERR_WORKER_OUT_OF_MEMORY") {
       // Not again on the request thread: it would run out of memory there
       // and take the whole process with it.
       console.warn(`Worker job ${job?.name ?? "(none)"} ran out of memory; the thread was ended.`);

@@ -7,6 +7,7 @@
 // A check or restore runs in the background; its progress is polled every
 // 2 s while the tab is visible.
 import { useCallback, useRef, useState } from "react";
+import { z } from "zod";
 import { ArrowCounterClockwise, CheckCircle, ShieldCheck, WarningCircle } from "@phosphor-icons/react";
 import { formatDateTime } from "@/modules/ui/clock";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -22,9 +23,13 @@ import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { bytes } from "@/modules/admin/ui/admin-storage";
 import type { AdminData } from "../admin-context";
 import { ago } from "./format";
+import { errorMessage } from "@/modules/platform/error-message";
 
 type Catalog = { targets?: TargetListing[]; job: BackupJob | null; pending: AdminData["restorePending"]; restart: boolean };
 const POLL_MS = 2000;
+// POST /api/admin/backups: check or restore one copy.
+type BackupCheck = { action: "verify"; target: BackupTarget; name: string } | { action: "restore"; target: BackupTarget; name: string; confirm: string };
+const errorAnswer = z.object({ error: z.string().optional() });
 const running = (job: BackupJob | null | undefined) => !!job && job.phase !== "done" && job.phase !== "error";
 
 function useCatalog(onError: (message: string) => void, reloadKey: number | undefined) {
@@ -35,7 +40,7 @@ function useCatalog(onError: (message: string) => void, reloadKey: number | unde
     try {
       setCatalog(await api<Catalog>("/api/admin/backups"));
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setLoading(false);
     }
@@ -258,14 +263,14 @@ function BackupList({
   const [busy, setBusy] = useState(false);
   const job = catalog?.job ?? null;
   const pending = catalog ? catalog.pending : data.restorePending;
-  const start = async (body: Record<string, unknown>) => {
+  const start = async (body: BackupCheck) => {
     setBusy(true);
     try {
       const next = await api<Catalog>("/api/admin/backups", body);
       setCatalog((before) => ({ ...before, ...next }));
       return true;
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
       return false;
     } finally {
       setBusy(false);
@@ -513,7 +518,7 @@ function PendingRow({
               await api("/api/admin/backups", { action: "restart" });
               setRestarting(true);
             } catch (e) {
-              onError((e as Error).message);
+              onError(errorMessage(e) ?? "");
             } finally {
               setBusy("");
             }
@@ -530,11 +535,11 @@ function PendingRow({
           setBusy("cancel");
           try {
             const r = await fetch("/api/admin/instance-backup", { method: "DELETE" });
-            if (!r.ok) throw new Error(serverMessage(((await r.json().catch(() => ({}))) as { error?: string }).error));
+            if (!r.ok) throw new Error(serverMessage(errorAnswer.safeParse(await r.json().catch(() => ({}))).data?.error));
             await onChange();
             await reload();
           } catch (e) {
-            onError((e as Error).message);
+            onError(errorMessage(e) ?? "");
           } finally {
             setBusy("");
           }

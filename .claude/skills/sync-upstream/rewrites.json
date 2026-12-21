@@ -82139,12 +82139,13 @@
     {
       "from": "modules/api/openapi.ts",
       "names": [
-        "openApiDocument"
+        "openApiDocument",
+        "operations"
       ],
       "to": [
         "modules/api/openapi.ts"
       ],
-      "note": "The fork updates openapi to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates openapi to use inferred types and checked values at the assertion sites. Strict lint: no escaped apostrophes in the device calendar descriptions."
     },
     {
       "from": "modules/app-shell/ui/page-tree-row.tsx",
@@ -91203,12 +91204,18 @@
         "migrateCommentImport",
         "migrateCommentNotes",
         "migrateDeviceClock",
-        "migratePageLayoutPrefs"
+        "migratePageLayoutPrefs",
+        "migrate",
+        "migrateAppUnlock",
+        "migrateJournalLockSetter",
+        "migratePublicationSite",
+        "migrateCalendarSyncShow",
+        "migrateMailShares"
       ],
       "to": [
         "modules/platform/db.ts"
       ],
-      "note": "Column checks through pragmaColumnNames instead of casts; upstream's 208 runs after the fork's own 208 (sidebar layout), both check their columns first (sync 80bc1288)."
+      "note": "Column checks through pragmaColumnNames instead of casts; upstream's 208 runs after the fork's own 208 (sidebar layout), both check their columns first (sync 80bc1288). Strict lint: table columns are read with pragmaColumnNames() instead of casting PRAGMA rows."
     },
     {
       "from": "modules/shared/when-text.ts",
@@ -92904,22 +92911,24 @@
     {
       "from": "modules/auth/app-unlock.ts",
       "names": [
-        "*"
+        "*",
+        "targetsOf"
       ],
       "to": [
         "modules/auth/app-unlock.ts"
       ],
-      "note": "Strict lint: secret and id checked with zod, parameters z.JSONType | undefined."
+      "note": "Strict lint: secret and id checked with zod, parameters z.JSONType | undefined. Strict lint: the parsed targets are typed unknown by annotation."
     },
     {
       "from": "app/api/admin/backups/handler.ts",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "failure"
       ],
       "to": [
         "app/api/admin/backups/handler.ts"
       ],
-      "note": "Strict lint: failure(cause) naming; Fetch Response."
+      "note": "Strict lint: failure(cause) naming; Fetch Response. Strict lint: the logged message comes from errorMessage() instead of a cast."
     },
     {
       "from": "modules/auth/ui/sign-out.ts",
@@ -92944,22 +92953,28 @@
     {
       "from": "modules/admin/backup-catalog.ts",
       "names": [
-        "*"
+        "*",
+        "message",
+        "fetchCopy",
+        "work"
       ],
       "to": [
         "modules/admin/backup-catalog.ts"
       ],
-      "note": "Strict lint: declare global for the job, typed name/confirm, audit failures logged, cause naming."
+      "note": "Strict lint: declare global for the job, typed name/confirm, audit failures logged, cause naming. Strict lint: messages come from errorMessage(); the bucket's body is narrowed with instanceof ReadableStream (node:stream/web) inside the download's try, as setup-restore.ts does."
     },
     {
       "from": "modules/settings/ui/admin/backup-catalog.tsx",
       "names": [
-        "*"
+        "*",
+        "useCatalog",
+        "BackupList",
+        "PendingRow"
       ],
       "to": [
         "modules/settings/ui/admin/backup-catalog.tsx"
       ],
-      "note": "Strict lint: useAbortableTask load and staged notify (useLiveRef), useSubscription poll, useLayoutSync progress bar, .catch(reportError) handlers; converted classes as the fork's utilities."
+      "note": "Strict lint: useAbortableTask load and staged notify (useLiveRef), useSubscription poll, useLayoutSync progress bar, .catch(reportError) handlers; converted classes as the fork's utilities. Strict lint: the POST body is a BackupCheck, the error answer is read with zod (errorAnswer) and messages come from errorMessage()."
     },
     {
       "from": "modules/auth/ui/app-unlock-light.tsx",
@@ -92974,22 +92989,24 @@
     {
       "from": "modules/auth/ui/app-unlock.tsx",
       "names": [
-        "*"
+        "*",
+        "authPost"
       ],
       "to": [
         "modules/auth/ui/app-unlock.tsx"
       ],
-      "note": "Strict lint: useBiometricDevice via useAbortableTask with reload=version; named request types, verifier added without conditional spread."
+      "note": "Strict lint: useBiometricDevice via useAbortableTask with reload=version; named request types, verifier added without conditional spread. Strict lint: the error answer is read with zod (errorAnswer)."
     },
     {
       "from": "modules/auth/ui/app-unlocks.tsx",
       "names": [
-        "*"
+        "*",
+        "AppUnlocksRow"
       ],
       "to": [
         "modules/auth/ui/app-unlocks.tsx"
       ],
-      "note": "Strict lint: load via useAbortableTask, remove with .catch(reportError); converted classes as the fork's utilities."
+      "note": "Strict lint: load via useAbortableTask, remove with .catch(reportError); converted classes as the fork's utilities. Strict lint: the error message comes from errorMessage()."
     },
     {
       "from": "modules/settings/ui/user/account.tsx",
@@ -93025,22 +93042,24 @@
     {
       "from": "modules/app-shell/drawer-settle.ts",
       "names": [
-        "*"
+        "*",
+        "afterDrawerSlide"
       ],
       "to": [
         "modules/app-shell/drawer-settle.ts"
       ],
-      "note": "Strict lint: SettleEnv uses typed number ids instead of unknown and casts."
+      "note": "Strict lint: SettleEnv uses typed number ids instead of unknown and casts. Strict lint: the transition's propertyName is read with zod (transitionProperty) instead of a TransitionEvent cast, so a plain Event still works."
     },
     {
       "from": "modules/app-shell/ui/sidebar-tab-preload.ts",
       "names": [
-        "*"
+        "*",
+        "CHUNKS"
       ],
       "to": [
         "modules/app-shell/ui/sidebar-tab-preload.ts"
       ],
-      "note": "Strict lint: chunk map with satisfies and Object.hasOwn; prefetch failures go to a named prefetchFailed handler."
+      "note": "Strict lint: chunk map with satisfies and Object.hasOwn; prefetch failures go to a named prefetchFailed handler. Strict lint: CHUNKS satisfies loaders (() => Promise<object>) instead of unknown values."
     },
     {
       "from": "modules/publishing/public-site.ts",
@@ -93081,7 +93100,7 @@
       "to": [
         "modules/platform/worker-pool.ts"
       ],
-      "note": "Strict lint: outOfMemory takes an HttpError; resourceLimits set in a separate statement and passed through JobWorkerOptions."
+      "note": "Strict lint: outOfMemory takes an HttpError; resourceLimits set in a separate statement and passed through JobWorkerOptions. Strict lint: the out-of-memory code is checked with instanceof Error and \"code\" in."
     },
     {
       "from": "modules/mcp/mcp.ts",
@@ -93096,12 +93115,13 @@
     {
       "from": "modules/import-export/markdown-export.ts",
       "names": [
-        "*"
+        "*",
+        "collect"
       ],
       "to": [
         "modules/import-export/markdown-export.ts"
       ],
-      "note": "Strict lint: the Markdown result as a named MarkdownFile type, records added separately."
+      "note": "Strict lint: the Markdown result as a named MarkdownFile type, records added separately. Strict lint: the record window is kept in a RecordWindowHolder instead of a let narrowed to null and cast back."
     },
     {
       "from": "tests/sidebar-tab-prefetch.test.ts",
@@ -93890,6 +93910,16 @@
         "modules/scheduling/sidebar-month.ts"
       ],
       "note": "Strict lint: the tone is picked from SOURCE_TONES instead of a cast."
+    },
+    {
+      "from": "modules/onboarding/ui/migration-terms.tsx",
+      "names": [
+        "MigrationTermsButton"
+      ],
+      "to": [
+        "modules/onboarding/ui/migration-terms.tsx"
+      ],
+      "note": "Strict lint: the tool select's value is looked up in MIGRATION_SOURCES instead of a cast."
     }
   ]
 }
