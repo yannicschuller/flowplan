@@ -417,6 +417,11 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
 .document-preview-text {
   cursor: progress;
 }
+/* The editor's task boxes keep their label's text visually hidden (Tiptap's
+   task item): the stored empty one would add the label's gap. */
+.document-preview-text ul[data-type="taskList"] > li > label > span {
+  display: none;
+}
 /* The room above the text as the editor last had it (textOffset). */
 .document-preview-room {
   height: var(--preview-room);
