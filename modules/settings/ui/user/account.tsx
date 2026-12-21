@@ -10,7 +10,7 @@ import { SignOut, Trash, UploadSimple } from "@phosphor-icons/react";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { ApiError, Avatar } from "@/modules/ui/ui/ui";
+import { ApiError, Avatar, reportError } from "@/modules/ui/ui/ui";
 import { DangerZone, SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { EmailChangeRow, PasskeysRow, PasswordRow, ProfileNameRow } from "@/modules/auth/ui/account-security";
@@ -142,7 +142,7 @@ export default function AccountSection() {
         {!demo && <MySessions onError={onError} />}
         {!demo && !(password || local) && <AppUnlocksRow />}
         <SettingRow anchor="sign-out" label={t("Abmelden", "Sign out")} description={t("Beendet deine Sitzung auf diesem Gerät.", "Ends your session on this device.")}>
-          <button type="button" className="button account-sign-out" onClick={() => void signOutHere()}>
+          <button type="button" className="button account-sign-out" onClick={() => { signOutHere().catch(reportError); }}>
             <SignOut size={15} aria-hidden /> {t("Abmelden", "Sign out")}
           </button>
         </SettingRow>

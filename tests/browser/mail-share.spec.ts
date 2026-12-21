@@ -58,7 +58,7 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
   try {
     const anna = await signedInPerson(page, "Anna Teilt");
     await page.addInitScript((pem) => {
-      (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+      Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
     }, fake.caPem);
     await page.goto("/");
     await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });

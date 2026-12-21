@@ -216,7 +216,7 @@ const measureSlide = (page: Page) =>
         try {
           observer.observe({ type: "longtask", buffered: false });
         } catch {}
-        const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => /^Navigation/.test(b.getAttribute("aria-label") || ""))!;
+        const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => (b.getAttribute("aria-label") || "").startsWith("Navigation"))!;
         const width = sidebar.getBoundingClientRect().width;
         let firstMove = -1;
         let mobileBeforeEnd = false;
@@ -250,6 +250,11 @@ const measureSlide = (page: Page) =>
     LONG_TASK_MS,
   );
 
+// The page kept a request open past the wait: measured anyway, noted in the report.
+function noteNetworkBusy(error: Error) {
+  test.info().annotations.push({ type: "network", description: `The network did not go idle before measuring: ${error.message}` });
+}
+
 // The slide itself is all the browser does while the drawer opens: the
 // app's state for the open drawer (the page inert, the focus, "back") and
 // its render come once it has slid in (modules/app-shell/drawer-settle.ts). Measured in
@@ -265,7 +270,7 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
   // The first touch loads the phone's own chunk (modules/ui/phone-chunk.ts): done
   // before, as on a phone that was already used.
   await page.touchscreen.tap(195, 300);
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(noteNetworkBusy);
   await page.waitForTimeout(1000);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   // A phone's CPU: the main thread four times slower (Chromium's own
@@ -286,7 +291,8 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
     await page.keyboard.press("Escape");
     await expectOpen(page, false);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await page.waitForTimeout(500);
+    // The closing slide has ended before the next opening is measured.
+    await expect.poll(() => page.evaluate(() => document.querySelector(".app-shell > .sidebar")?.getAnimations().length ?? 0)).toBe(0);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     slide = await measureSlide(page);
   }

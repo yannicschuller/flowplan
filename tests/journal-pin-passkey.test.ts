@@ -31,7 +31,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 for (const user of [owner, writer, editor])
   await run("INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?)", id(), user.id, Buffer.from([1]), 0, "[]", "Touch ID", Date.now());
 const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;

@@ -1,4 +1,4 @@
-import { test, expect, type Browser } from "@playwright/test";
+import { test, expect, type Browser, type BrowserContextOptions } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -22,11 +22,16 @@ async function account(browser: Browser, phone: boolean) {
   db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `callist:${uid}`, "Kalender Liste", `${uid}@example.test`, Date.now());
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 600_000);
   db.close();
-  const context = await browser.newContext({
+  const options: BrowserContextOptions = {
     locale: "de-DE",
-    ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
     storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
-  });
+  };
+  if (phone) {
+    options.viewport = { width: 390, height: 844 };
+    options.isMobile = true;
+    options.hasTouch = true;
+  }
+  const context = await browser.newContext(options);
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   return context;
 }
@@ -54,7 +59,6 @@ const mapping = (id: string, connectionId: string, pageTitle: string, calendarNa
 
 test("settings: the connected calendars as one list, the iPhone picker folded with a filter", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(90_000);
   const phone = info.project.name === "mobile";
   const context = await account(browser, phone);
   try {

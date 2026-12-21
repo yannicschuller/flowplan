@@ -4,6 +4,7 @@
 // tokens of app/globals.css.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { statusOrZod } from "./helpers/rejection";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +12,8 @@ import { Window } from "happy-dom";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-corners-pref-"));
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "HTMLElement", "Element"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "HTMLElement", "Element"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 after(async () => {
   await win.happyDOM.close();
@@ -29,8 +29,8 @@ async function account(name: string) {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
 }
-const rejects = async (fn: () => Promise<unknown>) =>
-  await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
+const rejects = async <Result>(fn: () => Promise<Result>) =>
+  await assert.rejects(fn, statusOrZod(400));
 
 test("medium by default; unknown values read as the default; no attribute for the default", () => {
   assert.equal(pref.DEFAULT_CORNERS, "medium");

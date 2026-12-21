@@ -5,9 +5,10 @@
 // buttons, the setup, modules/ui/app-biometric.ts – comes in a chunk of its own,
 // and only inside the iPhone, iPad and Android app, so a browser's document
 // page carries none of it.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { AppUnlockInfo, AppUnlockTarget } from "./app-unlock";
 
 export type { AppUnlockInfo, AppUnlockTarget } from "./app-unlock";
@@ -18,27 +19,23 @@ export { AppUnlockCancelled } from "./app-unlock-cancelled";
 const load = () => import("./app-unlock");
 
 // The app's bridge is there (cheap, without loading anything).
-const hasBridge = () =>
-  typeof window !== "undefined" && !!(window as unknown as { FlowplanApp?: { biometricUnlock?: unknown } }).FlowplanApp?.biometricUnlock;
+const hasBridge = () => typeof window !== "undefined" && !!window.FlowplanApp?.biometricUnlock;
 
 export function useAppUnlock(info: AppUnlockInfo | undefined) {
   const t = useT();
-  const tRef = useRef(t);
-  tRef.current = t;
-  const [device, setDevice] = useState<{ name: string; face: boolean; stored: boolean } | null>(null);
+  const [found, setDevice] = useState<{ name: string; face: boolean; stored: boolean } | null>(null);
   const allowed = !!info?.allowed;
-  useEffect(() => {
-    if (!allowed || !hasBridge()) return setDevice(null);
-    let live = true;
-    void import("@/modules/ui/app-biometric").then(async (m) => {
-      const status = await m.appBiometricStatus();
-      if (!live) return;
-      setDevice(status ? { name: m.biometricName(status.kind, status.platform, tRef.current), face: status.kind === "face", stored: status.slots.includes("unlock") } : null);
-    });
-    return () => {
-      live = false;
-    };
+  const readDevice = useCallback(async () => {
+    if (!allowed || !hasBridge()) return null;
+    const m = await import("@/modules/ui/app-biometric");
+    const status = await m.appBiometricStatus();
+    return status ? { status, name: (translate: typeof t) => m.biometricName(status.kind, status.platform, translate) } : null;
   }, [allowed]);
+  useAbortableTask(readDevice, {
+    onSuccess: (read) => setDevice(read ? { name: read.name(t), face: read.status.kind === "face", stored: read.status.slots.includes("unlock") } : null),
+    onError: (error) => console.warn("App biometrics could not be read", error),
+  });
+  const device = allowed ? found : null;
   const stored = !!device?.stored;
   return {
     name: device?.name ?? "",

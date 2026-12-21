@@ -45,7 +45,7 @@ const olga = await session(owner, "browser"),
   wandaTablet = await session(writer, "tablet"),
   eddi = await session(editor, "phone");
 const act = async (input: Record<string, unknown>, as: Identity) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
     return 200;

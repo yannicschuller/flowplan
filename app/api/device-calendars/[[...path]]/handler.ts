@@ -17,7 +17,7 @@ import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { withDevice } from "@/modules/mobile/mobile-device-route";
 import { writerOf } from "@/modules/mobile/mobile-widgets";
 import { readTextLimited } from "@/modules/platform/request-body";
-import { DEVICE_CALENDAR_MAX_BODY, deviceCalendarLinks, limitDeviceCalendars, syncDeviceCalendar, unlinkDeviceCalendar } from "@/modules/calendar/device-calendars";
+import { DEVICE_CALENDAR_MAX_BODY, deviceCalendarLinks, limitDeviceCalendars, syncDeviceCalendar, syncInput, unlinkDeviceCalendar, unlinkInput } from "@/modules/calendar/device-calendars";
 import type { Identity } from "@/modules/shared/types";
 
 const headers = { "Cache-Control": "no-store" };
@@ -60,9 +60,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ path?: 
   return withPerson(req, async (user) => {
     if (path === "sync") {
       limitDeviceCalendars(user);
-      return Response.json(await syncDeviceCalendar(user, await json(req, DEVICE_CALENDAR_MAX_BODY)), { headers });
+      return Response.json(await syncDeviceCalendar(user, syncInput.parse(await json(req, DEVICE_CALENDAR_MAX_BODY))), { headers });
     }
-    if (path === "unlink") return Response.json(await unlinkDeviceCalendar(user, await json(req)), { headers });
+    if (path === "unlink") return Response.json(await unlinkDeviceCalendar(user, unlinkInput.parse(await json(req))), { headers });
     throw new HttpError(404, "Nicht gefunden.");
   });
 }
@@ -71,6 +71,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ path?
   const path = await pathOf(params);
   return withPerson(req, async (user) => {
     if (path !== "") throw new HttpError(404, "Nicht gefunden.");
-    return Response.json(await unlinkDeviceCalendar(user, await json(req)), { headers });
+    return Response.json(await unlinkDeviceCalendar(user, unlinkInput.parse(await json(req))), { headers });
   });
 }

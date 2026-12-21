@@ -60,7 +60,7 @@ export const STOPPING_MESSAGE = "Der Server wird gerade neu gestartet. Bitte ver
 // thread: ERR_WORKER_OUT_OF_MEMORY): a clear refusal (413), not an error of
 // the server – the work is too large, the thread pool carries on.
 export const MEMORY_MESSAGE = "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.";
-export const outOfMemory = (error: unknown) => error instanceof HttpError && error.status === 413 && error.message === MEMORY_MESSAGE;
+export const outOfMemory = (error: HttpError) => error.status === 413 && error.message === MEMORY_MESSAGE;
 
 // How many worker threads (FLOWPLAN_WORKERS; unset or invalid: cores − 1).
 export function workerCount(env: Record<string, string | undefined> = process.env, cores = availableParallelism()) {
@@ -166,7 +166,8 @@ function spawn(p: Pool): Slot | null {
   let worker: Worker;
   try {
     // The process's environment, live (tests and the administration change it).
-    const options: JobWorkerOptions = { env: SHARE_ENV, workerData: { flowplanDbReader: true }, name: "flowplan-worker", ...(p.resourceLimits ? { resourceLimits: p.resourceLimits } : {}) };
+    const options: JobWorkerOptions = { env: SHARE_ENV, workerData: { flowplanDbReader: true }, name: "flowplan-worker" };
+    if (p.resourceLimits) options.resourceLimits = p.resourceLimits;
     // The entry and its literal `new Worker(new URL(…))` are in
     // modules/api/job-worker-start.ts (the job list imports the features);
     // a new option needs a key in JobWorkerOptions and there.

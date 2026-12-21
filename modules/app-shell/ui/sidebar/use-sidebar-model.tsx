@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { parsePageLocation, notificationUrl } from "@/modules/ui/page-location";
-import { Tag as TagIcon, type Icon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Megaphone, SlidersHorizontal, Question, Info as InfoIcon } from "@phosphor-icons/react";
+import { Tag as TagIcon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Megaphone, SlidersHorizontal, Question, Info as InfoIcon } from "@phosphor-icons/react";
 import { SidebarMore, type SidebarTool } from "../sidebar-tools";
 import type { AccountItem } from "./account-menu";
 import { FeedbackSheetPart, HelpMenu } from "../help-menu";

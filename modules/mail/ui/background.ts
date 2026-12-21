@@ -71,7 +71,7 @@ export function installMailBackground(runtime: MailRuntime) {
     if (!runtime.getSnapshot().settings.notify || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     // Looking at this inbox already: no notification.
     if (document.visibilityState === "visible" && location.hash.startsWith("#mail")) return;
-    void silenced().then((quiet) => {
+    silenced().then((quiet) => {
       if (quiet) return;
       const shown = envelopes.slice(0, 3);
       for (const envelope of shown) {
@@ -88,6 +88,8 @@ export function installMailBackground(runtime: MailRuntime) {
       }
       if (envelopes.length > shown.length)
         new Notification(accountLabel(account), { body: tr(`${envelopes.length - shown.length} weitere neue Mails`, `${envelopes.length - shown.length} more new mails`), tag: `mail-${account.id}-more` });
+    }).catch((cause) => {
+      console.warn("Mail: notification not shown", cause);
     });
   };
 }

@@ -13,10 +13,13 @@
 // a change on either side shows on the other. On phones the rows scroll
 // sideways and are 44 px high; the frame takes the finger (the rest of the
 // grid scrolls). The pure parts are modules/scheduling/grid.ts.
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { CaretLeft, CaretRight, FastForward } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, reportError } from "@/modules/ui/ui/ui";
+import { cn } from "@/modules/ui/cn";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatClockTime } from "@/modules/ui/clock";
 import {
@@ -35,10 +38,25 @@ import {
   type GridPerson,
 } from "@/modules/scheduling/grid";
 import { localOf, zonedMs } from "./meeting-format";
-import "@/modules/scheduling/ui/scheduling-grid.css";
 
 type FreeBusy = { people: GridPerson[]; slots: number[] };
 type Drag = { mode: "move" | "start" | "end"; x0: number; start: number; length: number; moved: boolean };
+
+// The grid's parts. Hooks kept for tests: sg-hour (an hour's width),
+// sg-row with hidden-times (times not shared), sg-status, and clash on the
+// frame and the status line.
+const BAR_BUTTON = cn("icon-button meeting-touch:min-h-fixed-44 meeting-touch:min-w-fixed-44");
+const DATE_FIELD = cn("input w-auto min-h-fixed-28 py-fixed-2 meeting-touch:min-h-fixed-44 meeting-touch:min-w-fixed-44");
+const NEXT_FREE = cn("button compact ms-auto meeting-touch:ms-0 meeting-touch:min-h-fixed-44 meeting-touch:min-w-fixed-44");
+const NAME = cn("flex h-fixed-32 items-center truncate border-b border-border px-fixed-8 text-sm text-foreground last:border-b-0 meeting-touch:h-fixed-44");
+const HOUR = cn("sg-hour w-(--sg-hour) flex-none overflow-hidden whitespace-nowrap border-s border-border ps-fixed-4 text-xs leading-7 text-muted-foreground");
+const ROW = cn("sg-row h-fixed-32 border-b border-border last:border-b-0 meeting-touch:h-fixed-44");
+const BUSY = cn("absolute inset-y-fixed-5 rounded-(--radius-xs) bg-muted-foreground");
+const NO_INFORMATION = cn("position-sticky start-0 inline-block px-fixed-8 text-xs leading-8 text-secondary-text meeting-touch:leading-11");
+const MEETING = cn("absolute top-[calc(var(--control-sm)+0.0625rem)] bottom-0 flex min-w-fixed-6 touch-none select-none items-start justify-center rounded-(--radius-xs) border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary");
+const MEETING_FREE = cn("border-primary [background:color-mix(in_srgb,var(--blue)_10%,transparent)] hover:[background:color-mix(in_srgb,var(--blue)_16%,transparent)]");
+const MEETING_CLASH = cn("clash border-danger [background:color-mix(in_srgb,var(--danger)_10%,transparent)] hover:[background:color-mix(in_srgb,var(--danger)_16%,transparent)]");
+const EDGE = cn("absolute inset-y-0 w-fixed-10 cursor-ew-resize touch-none meeting-touch:w-fixed-44");
 
 const addDays = (day: string, n: number) => {
   const d = new Date(`${day}T12:00:00Z`);
@@ -88,21 +106,25 @@ export function SchedulingGrid({
   const key = `${workspaceId}|${users}|${day}|${zone}|${except ?? ""}`;
 
   // The day's busy times (again when the day, the people or the zone change).
-  useEffect(() => {
-    if (!Number.isFinite(dayStart) || !Number.isFinite(dayEnd) || !users) return;
-    let gone = false;
-    const q = new URLSearchParams({ workspace: workspaceId, users, from: String(dayStart), to: String(dayEnd), zone });
-    if (except) q.set("except", except);
-    api<FreeBusy>(`/api/scheduling/freebusy?${q}`)
-      .then((answer) => !gone && setData({ key, people: answer.people }))
-      .catch((e) => !gone && reportError(e));
-    return () => {
-      gone = true;
-    };
-  }, [key, workspaceId, users, dayStart, dayEnd, zone, except]);
+  const loadBusy = useCallback(
+    async (signal: AbortSignal) => {
+      if (!Number.isFinite(dayStart) || !Number.isFinite(dayEnd) || !users) return null;
+      const q = new URLSearchParams({ workspace: workspaceId, users, from: String(dayStart), to: String(dayEnd), zone });
+      if (except) q.set("except", except);
+      const answer = await api<FreeBusy>(`/api/scheduling/freebusy?${q}`, undefined, {}, signal);
+      return { key, people: answer.people };
+    },
+    [key, workspaceId, users, dayStart, dayEnd, zone, except],
+  );
+  useAbortableTask(loadBusy, {
+    onSuccess: (busy) => {
+      if (busy) setData(busy);
+    },
+    onError: reportError,
+  });
 
   // The hours 7–20 fill the visible width (at least 40 px an hour).
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = scroller.current;
     if (!el) return;
     const measure = () => setHourWidth(Math.max(40, Math.floor(el.clientWidth / (LAST_HOUR - FIRST_HOUR))));
@@ -113,7 +135,7 @@ export function SchedulingGrid({
   }, []);
   // Scrolled to the morning – or to the meeting, when it is outside – once
   // per day shown.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = scroller.current;
     if (!el || scrolledFor.current === `${day}|${hourWidth}`) return;
     scrolledFor.current = `${day}|${hourWidth}`;
@@ -175,7 +197,7 @@ export function SchedulingGrid({
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     setDrag({ mode, x0: e.clientX, start: startMin, length, moved: false });
   };
   const follow = (e: ReactPointerEvent) => {
@@ -232,48 +254,48 @@ export function SchedulingGrid({
   const hourLabel = (h: number) => formatClockTime(clockOf(h * 60), LOCALE_TAG).replace(":00", "");
 
   return (
-    <div className="sg" data-sheet-no-drag="" style={{ ["--sg-hour" as string]: `${hourWidth}px` }}>
-      <div className="sg-bar">
-        <button type="button" className="icon-button" aria-label={t("Vorheriger Tag", "Previous day")} title={t("Vorheriger Tag", "Previous day")} onClick={() => changeDay(addDays(day, -1))}>
+    <div className="flex w-full min-w-0 flex-col gap-fixed-8" data-sheet-no-drag="" style={{ ["--sg-hour" as string]: `${hourWidth}px` }}>
+      <div className="flex flex-wrap items-center gap-fixed-4">
+        <button type="button" className={BAR_BUTTON} aria-label={t("Vorheriger Tag", "Previous day")} title={t("Vorheriger Tag", "Previous day")} onClick={() => changeDay(addDays(day, -1))}>
           <CaretLeft size={16} aria-hidden="true" />
         </button>
-        <input className="input sg-date" type="date" value={day} aria-label={t("Tag", "Day")} onChange={(e) => changeDay(e.target.value)} />
-        <button type="button" className="icon-button" aria-label={t("Nächster Tag", "Next day")} title={t("Nächster Tag", "Next day")} onClick={() => changeDay(addDays(day, 1))}>
+        <input className={DATE_FIELD} type="date" value={day} aria-label={t("Tag", "Day")} onChange={(e) => changeDay(e.target.value)} />
+        <button type="button" className={BAR_BUTTON} aria-label={t("Nächster Tag", "Next day")} title={t("Nächster Tag", "Next day")} onClick={() => changeDay(addDays(day, 1))}>
           <CaretRight size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="button compact sg-next" disabled={searching} onClick={() => void nextFree()}>
+        <button type="button" className={NEXT_FREE} disabled={searching} onClick={() => { nextFree().catch(reportError); }}>
           <FastForward size={14} aria-hidden="true" /> {t("Nächste freie Zeit", "Next free time")}
         </button>
       </div>
-      <div className="sg-body">
-        <div className="sg-names" aria-hidden="true">
-          <div className="sg-corner" />
+      <div className="flex overflow-hidden rounded-(--radius-md) border border-border bg-background">
+        <div className="w-33 flex-none border-e border-border bg-surface meeting-touch:w-fixed-96" aria-hidden="true">
+          <div className="h-fixed-28 border-b border-border" />
           {[allRow, ...rows].map((p) => (
-            <div key={p.id || "all"} className={`sg-name${p.id ? "" : " all"}`} title={p.name}>
+            <div key={p.id || "all"} className={cn(NAME, !p.id && "font-semibold")} title={p.name}>
               {p.name}
             </div>
           ))}
         </div>
-        <div className="sg-scroll" ref={scroller}>
-          <div className="sg-track" ref={track} onPointerMove={follow} onPointerUp={end} onPointerCancel={end}>
-            <div className="sg-hours" aria-hidden="true">
+        <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain" ref={scroller}>
+          <div className="relative w-[calc(var(--sg-hour)*24)]" ref={track} onPointerMove={follow} onPointerUp={end} onPointerCancel={end}>
+            <div className="flex h-fixed-28 border-b border-border" aria-hidden="true">
               {hours.map((h) => (
-                <span key={h} className="sg-hour">
+                <span key={h} className={HOUR}>
                   {hourLabel(h)}
                 </span>
               ))}
             </div>
-            <div role="grid" aria-label={t(`Belegte Zeiten am ${day}`, `Busy times on ${day}`)} aria-rowcount={rows.length + 1} className="sg-grid" onPointerDown={tap}>
+            <div role="grid" aria-label={t(`Belegte Zeiten am ${day}`, `Busy times on ${day}`)} aria-rowcount={rows.length + 1} className="[background:linear-gradient(to_right,var(--border)_0.0625rem,transparent_0.0625rem)_0_0/var(--sg-hour)_100%]" onPointerDown={tap}>
               {[allRow, ...rows].map((p, i) => (
-                <div role="row" key={p.id || "all"} aria-rowindex={i + 1} className={`sg-row${p.id ? "" : " all"}${p.shared ? "" : " hidden-times"}`}>
-                  <div role="gridcell" className="sg-cell" aria-label={words(p)}>
+                <div role="row" key={p.id || "all"} aria-rowindex={i + 1} className={cn(ROW, !p.shared && "hidden-times")}>
+                  <div role="gridcell" className={cn("relative h-full", !p.shared && "[background:repeating-linear-gradient(135deg,var(--hover)_0_0.375rem,transparent_0.375rem_0.75rem)]")} aria-label={words(p)}>
                     {p.shared ? (
                       p.busy.map((b) => {
                         const m = toMinutes(b);
-                        return m ? <span key={`${b[0]}-${b[1]}`} className="sg-busy" style={{ insetInlineStart: m[0] * perMin, width: Math.max(2, (m[1] - m[0]) * perMin) }} /> : null;
+                        return m ? <span key={`${b[0]}-${b[1]}`} className={cn(BUSY, p.id ? "opacity-55" : "opacity-80")} style={{ insetInlineStart: m[0] * perMin, width: Math.max(2, (m[1] - m[0]) * perMin) }} /> : null;
                       })
                     ) : (
-                      <span className="sg-none">{t("Keine Angabe", "No information")}</span>
+                      <span className={NO_INFORMATION}>{t("Keine Angabe", "No information")}</span>
                     )}
                   </div>
                 </div>
@@ -288,18 +310,18 @@ export function SchedulingGrid({
               aria-valuenow={startMin}
               aria-valuetext={clash.length ? t(`${meetingText}, belegt: ${clash.map((p) => p.name).join(", ")}`, `${meetingText}, busy: ${clash.map((p) => p.name).join(", ")}`) : meetingText}
               aria-describedby={`${id}-keys`}
-              className={`sg-meeting${clash.length ? " clash" : ""}${drag ? " dragging" : ""}`}
+              className={cn(MEETING, clash.length ? MEETING_CLASH : MEETING_FREE, drag ? "cursor-grabbing" : "cursor-grab")}
               style={{ insetInlineStart: startMin * perMin, width: length * perMin }}
               onPointerDown={begin("move")}
               onKeyDown={keys}
             >
-              <span className="sg-edge start" onPointerDown={begin("start")} aria-hidden="true" />
+              <span className={cn(EDGE, "-inset-s-fixed-6 meeting-touch:-inset-s-fixed-22")} onPointerDown={begin("start")} aria-hidden="true" />
               {length * perMin >= 72 && (
-                <span className="sg-meeting-time" aria-hidden="true">
+                <span className="pointer-events-none overflow-hidden whitespace-nowrap px-fixed-2 text-xs text-foreground" aria-hidden="true">
                   {meetingText}
                 </span>
               )}
-              <span className="sg-edge end" onPointerDown={begin("end")} aria-hidden="true" />
+              <span className={cn(EDGE, "-inset-e-fixed-6 meeting-touch:-inset-e-fixed-22")} onPointerDown={begin("end")} aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -307,7 +329,7 @@ export function SchedulingGrid({
       <p id={`${id}-keys`} className="sr-only">
         {t("Pfeiltasten verschieben um 15 Minuten, mit Umschalt ändern sie die Dauer.", "Arrow keys move by 15 minutes; with Shift they change the length.")}
       </p>
-      <p className={`sg-status${clash.length ? " clash" : ""}`} role="status">
+      <p className={cn("sg-status m-0 min-h-body-line text-sm", clash.length ? "clash text-danger" : "text-secondary-text")} role="status">
         {noneFree
           ? t("In den nächsten vier Wochen gibt es keine gemeinsame freie Zeit.", "There is no common free time in the next four weeks.")
           : clash.length

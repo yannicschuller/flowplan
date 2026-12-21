@@ -39,7 +39,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
   const device = useBiometricDevice(true, deviceVersion);
   const thisApp = runtime.appDeviceId;
   const appHere = !!device && device.slots.includes("mail") && snapshot.devices.some((d) => d.id === thisApp);
-  const run = async (name: string, work: () => Promise<unknown>) => {
+  const run = async (name: string, work: () => Promise<void>) => {
     setBusy(name);
     setError("");
     try {
@@ -49,6 +49,11 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
     } finally {
       setBusy("");
     }
+  };
+  const start = (name: string, work: () => Promise<void>) => {
+    run(name, work).catch((cause) => {
+      console.warn("Mail: settings action failed", cause);
+    });
   };
   const changePrefs = (patch: Partial<DevicePrefs>) => {
     const next = { ...prefs, ...patch };
@@ -82,7 +87,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
       <div className="mail-form mail-settings">
         <h3>{t("Lesen und Senden", "Reading and sending")}</h3>
         <label className="checkbox-label mail-check">
-          <input type="checkbox" checked={settings.markReadOnOpen} onChange={(e) => void run("read", () => runtime.updateSettings({ markReadOnOpen: e.target.checked }))} />
+          <input type="checkbox" checked={settings.markReadOnOpen} onChange={(e) => start("read", () => runtime.updateSettings({ markReadOnOpen: e.target.checked }))} />
           {t("Geöffnete Mails als gelesen markieren", "Mark opened mails as read")}
         </label>
         <label className="checkbox-label mail-check">
@@ -91,7 +96,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
         </label>
         <label>
           {t("Senden rückgängig machen", "Undo send")}
-          <Select value={String(settings.undoSeconds)} onChange={(e) => void run("undo", () => runtime.updateSettings({ undoSeconds: Number(e.target.value) }))}>
+          <Select value={String(settings.undoSeconds)} onChange={(e) => start("undo", () => runtime.updateSettings({ undoSeconds: Number(e.target.value) }))}>
             {UNDO_CHOICES.map((s) => (
               <option key={s} value={s}>
                 {s === 0 ? t("Sofort senden", "Send at once") : t(`${s} Sekunden`, `${s} seconds`)}
@@ -105,12 +110,12 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
             checked={settings.notify}
             onChange={(e) => {
               const on = e.target.checked;
-              void run("notify", async () => {
+              start("notify", async () => {
                 if (on && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
                 if (on && (typeof Notification === "undefined" || Notification.permission !== "granted"))
                   throw new Error(t("Der Browser erlaubt keine Benachrichtigungen für Flowplan.", "The browser does not allow notifications for Flowplan."));
                 await runtime.updateSettings({ notify: on });
-              }).then(() => undefined);
+              });
             }}
           />
           {t("Neue Mails melden, solange Flowplan offen ist", "Announce new mail while Flowplan is open")}
@@ -119,7 +124,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
         {settings.remoteSenders.length > 0 && (
           <p>
             {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
-            <button type="button" className="text-button" onClick={() => void run("senders", () => runtime.updateSettings({ remoteSenders: [] }))}>
+            <button type="button" className="text-button" onClick={() => start("senders", () => runtime.updateSettings({ remoteSenders: [] }))}>
               {t("Liste leeren", "Clear the list")}
             </button>
           </p>
@@ -141,12 +146,12 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
             {t("Jetzt sperren", "Lock now")}
           </Button>
           {passkeysPossible() && (
-            <Button data-mail-passkey-add="" icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => void run("passkey", () => runtime.addPasskey(`${ctx.userName} · Flowplan Mail`))}>
+            <Button data-mail-passkey-add="" icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => start("passkey", () => runtime.addPasskey(`${ctx.userName} · Flowplan Mail`))}>
               {t("Passkey zum Entsperren hinzufügen", "Add a passkey to unlock")}
             </Button>
           )}
           {snapshot.passkeys.length > 0 && (
-            <Button variant="ghost" loading={busy === "passkeys"} onClick={() => void run("passkeys", () => runtime.removePasskeys())}>
+            <Button variant="ghost" loading={busy === "passkeys"} onClick={() => start("passkeys", () => runtime.removePasskeys())}>
               {t(`Passkeys entfernen (${snapshot.passkeys.length})`, `Remove passkeys (${snapshot.passkeys.length})`)}
             </Button>
           )}
@@ -154,12 +159,12 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
             <Button
               icon={<Fingerprint size={16} />}
               loading={busy === "app"}
-              onClick={() =>
-                void run("app", async () => {
+              onClick={() => {
+                start("app", async () => {
                   await runtime.addAppDevice(appDeviceLabel());
                   setDeviceVersion((v) => v + 1);
-                })
-              }
+                });
+              }}
             >
               {t(`In dieser App mit ${device.name} entsperren`, `Unlock with ${device.name} in this app`)}
             </Button>
@@ -177,7 +182,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
                   variant="ghost"
                   loading={busy === `app-${d.id}`}
                   onClick={() =>
-                    void run(`app-${d.id}`, async () => {
+                    start(`app-${d.id}`, async () => {
                       await runtime.removeAppDevice(d.id);
                       setDeviceVersion((v) => v + 1);
                     })
@@ -194,7 +199,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
             <Button icon={<Key size={16} />} onClick={() => setPassphrase({ open: true, value: "", repeat: "" })}>
               {t("Passphrase ändern", "Change passphrase")}
             </Button>
-            <Button loading={busy === "recovery"} onClick={() => void run("recovery", async () => setRecoveryKey(await runtime.renewRecovery()))}>
+            <Button loading={busy === "recovery"} onClick={() => start("recovery", async () => setRecoveryKey(await runtime.renewRecovery()))}>
               {t("Neuer Wiederherstellungsschlüssel", "New recovery key")}
             </Button>
           </div>
@@ -207,7 +212,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
               e.preventDefault();
               if (passphrase.value.length < MAIL_PASSPHRASE_MIN) return setError(t(`Die Passphrase braucht mindestens ${MAIL_PASSPHRASE_MIN} Zeichen.`, `The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`));
               if (passphrase.value !== passphrase.repeat) return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
-              void run("passphrase", async () => {
+              start("passphrase", async () => {
                 await runtime.changePassphrase(passphrase.value);
                 setPassphrase({ open: false, value: "", repeat: "" });
               });
@@ -255,7 +260,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
             loading={busy === "reset"}
             onClick={async () => {
               if (!(await confirmDanger(t("Mail-Tresor endgültig löschen?", "Delete the mail vault for good?"), t("Löschen", "Delete")))) return;
-              void run("reset", async () => {
+              start("reset", async () => {
                 await runtime.reset();
                 onClose();
               });

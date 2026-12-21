@@ -22,7 +22,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 type Mime = { headers: Map<string, string>; headerText: string; body: Buffer; parts: Mime[]; type: string; subtype: string; params: Record<string, string> };
 
-function splitHead(raw: Buffer): { head: string; body: Buffer } {
+type HeadAndBody = { head: string; body: Buffer };
+
+function splitHead(raw: Buffer): HeadAndBody {
   const index = raw.indexOf("\r\n\r\n");
   if (index < 0) return { head: raw.toString("utf8"), body: Buffer.alloc(0) };
   return { head: raw.subarray(0, index).toString("utf8"), body: raw.subarray(index + 4) };
@@ -132,19 +134,22 @@ const imapDate = (d: Date) => {
 
 // A command line with its literals replaced by markers \u0000<n>\u0000.
 type Command = { tag: string; text: string; literals: Buffer[] };
+const LITERAL_MARKER = new RegExp(String.raw`\u0000\d+\u0000`, "g");
 
-function tokens(text: string, literals: Buffer[]): (string | string[])[] {
-  const out: (string | string[])[] = [];
-  const stack: (string | string[])[][] = [out];
+type Token = string | Token[];
+
+function tokens(text: string, literals: Buffer[]): Token[] {
+  const out: Token[] = [];
+  const stack: Token[][] = [out];
   let i = 0;
   while (i < text.length) {
     const c = text[i];
     if (c === " ") {
       i++;
     } else if (c === "(") {
-      const list: string[] = [];
+      const list: Token[] = [];
       stack[stack.length - 1].push(list);
-      stack.push(list as unknown as (string | string[])[]);
+      stack.push(list);
       i++;
     } else if (c === ")") {
       stack.pop();
@@ -188,6 +193,8 @@ function inSet(uid: number, set: string, max: number) {
 export class FakeMailServer {
   readonly mailboxes = new Map<string, FakeMailbox>();
   readonly sent: SentMail[] = [];
+  private sentWaiters: { count: number; resolve: () => void }[] = [];
+  private idleWaiters: (() => void)[] = [];
   readonly host: string;
   readonly pki: TestPki;
   readonly user: string;
@@ -251,6 +258,21 @@ export class FakeMailServer {
   }
 
   // Adds a message (as it arrives) and tells IDLE sessions of its mailbox.
+  // Resolves once a client starts IDLE after this call.
+  untilIdling(): Promise<void> {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.idleWaiters.push(resolve);
+    return promise;
+  }
+
+  // Resolves once `count` mails in all went out over SMTP.
+  untilSent(count: number): Promise<void> {
+    if (this.sent.length >= count) return Promise.resolve();
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.sentWaiters.push({ count, resolve });
+    return promise;
+  }
+
   deliver(path: string, raw: string, flags: string[] = [], date = this.clock()): FakeMessage {
     const box = this.mailboxes.get(path)!;
     const message = { uid: box.uidNext++, flags, raw: Buffer.from(raw.replace(/\r?\n/g, "\r\n"), "utf8"), internalDate: date };
@@ -278,7 +300,7 @@ export class FakeMailServer {
     socket.on("close", () => this.idlers.delete(idler));
     const finish = (command: Command) => {
       try {
-        this.log.push(`${command.tag} ${command.text.replace(/\u0000\d+\u0000/g, "{…}").slice(0, 80)}`);
+        this.log.push(`${command.tag} ${command.text.replace(LITERAL_MARKER, "{…}").slice(0, 80)}`);
         if (idleTag) return;
         // Like a real server: news of the selected mailbox with the next
         // command's answer (and before IDLE starts).
@@ -298,6 +320,7 @@ export class FakeMailServer {
           idle: (tag) => {
             idleTag = tag;
             this.idlers.add(idler);
+            for (const resolve of this.idleWaiters.splice(0)) resolve();
           },
           end: () => socket.end(),
         });
@@ -474,7 +497,7 @@ export class FakeMailServer {
             }
           }
           const pieces: Buffer[] = [Buffer.from(`* ${seqOf(message)} FETCH (`)];
-          parts.forEach((part, i) => pieces.push(Buffer.from(i ? " " : ""), typeof part === "string" ? Buffer.from(part) : part));
+          parts.forEach((part, i) => pieces.push(Buffer.from(i ? " " : ""), part instanceof Buffer ? part : Buffer.from(part)));
           pieces.push(Buffer.from(`)${CRLF}`));
           s.write(Buffer.concat(pieces));
         }
@@ -543,6 +566,11 @@ export class FakeMailServer {
         if (data) {
           if (line === ".") {
             this.sent.push({ from, to, data: Buffer.from(data.join("\r\n"), "latin1").toString("utf8") });
+            this.sentWaiters = this.sentWaiters.filter((waiter) => {
+              if (this.sent.length < waiter.count) return true;
+              waiter.resolve();
+              return false;
+            });
             data = null;
             write("250 2.0.0 queued");
           } else data.push(line.startsWith("..") ? line.slice(1) : line);

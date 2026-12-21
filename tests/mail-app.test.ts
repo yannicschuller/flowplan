@@ -265,7 +265,12 @@ test("notices: the AI notice once per mail unless switched off; remote images on
   assert.ok(remoteAllowed(allowed, "news@x.de", false));
   assert.equal(allowSender(allowed, "news@x.de"), allowed);
   const store = new Map<string, string>();
-  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
   assert.deepEqual(loadDevicePrefs(storage, "u1"), { autoLockMinutes: 30, threads: true });
   saveDevicePrefs(storage, "u1", { autoLockMinutes: 5, threads: false });
   assert.deepEqual(loadDevicePrefs(storage, "u1"), { autoLockMinutes: 5, threads: false });

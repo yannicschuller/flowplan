@@ -90,7 +90,7 @@ type Row = { version: number; format: number; wrapped_key_passphrase: string; wr
 export async function getMailVault(user: Pick<Identity, "id">): Promise<StoredVault | null> {
   const row = await one<Row>("SELECT version,format,wrapped_key_passphrase,wrapped_key_recovery,wrapped_key_prf,wrapped_key_devices,ciphertext,updated_at,public_key,private_key FROM mail_vault WHERE user_id=?", user.id);
   if (!row) return null;
-  return {
+  const vault: StoredVault = {
     version: Number(row.version),
     updatedAt: Number(row.updated_at),
     format: Number(row.format),
@@ -99,8 +99,9 @@ export async function getMailVault(user: Pick<Identity, "id">): Promise<StoredVa
     prf: row.wrapped_key_prf ? JSON.parse(row.wrapped_key_prf) : [],
     devices: row.wrapped_key_devices ? JSON.parse(row.wrapped_key_devices) : [],
     data: JSON.parse(row.ciphertext),
-    ...(row.public_key && row.private_key ? { identity: { publicKey: row.public_key, privateKey: JSON.parse(row.private_key) } } : {}),
   };
+  if (row.public_key && row.private_key) vault.identity = { publicKey: row.public_key, privateKey: JSON.parse(row.private_key) };
+  return vault;
 }
 
 // The public key others seal a shared mailbox's key for (null: no vault, or

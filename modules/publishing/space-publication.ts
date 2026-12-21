@@ -27,7 +27,7 @@ import type { Identity, Space } from "@/modules/shared/types";
 
 export const SPACE_NOT_PUBLISHABLE = "Verschlüsselte Bereiche lassen sich nicht veröffentlichen.";
 
-const input = z.object({
+export const spacePublishInput = z.object({
   spaceId: z.uuid(),
   enabled: z.boolean(),
   startPageId: z.uuid().optional(),
@@ -87,8 +87,9 @@ export async function spacePublication(user: Identity, spaceId: string) {
   };
 }
 
-export async function publishSpace(user: Identity, raw: unknown) {
-  const b = input.parse(raw);
+export type SpacePublishInput = z.infer<typeof spacePublishInput>;
+
+export async function publishSpace(user: Identity, b: SpacePublishInput) {
   const { space } = await spaceOf(user, b.spaceId, true);
   const kept = await one<Kept>(
     "SELECT page_id,allow_copy,external_link_icon,appearance,published_by,sidebar FROM publications WHERE space_id=?",

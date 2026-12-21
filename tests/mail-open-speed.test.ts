@@ -194,8 +194,9 @@ test("opening during IDLE ends the IDLE at once", { skip: !server }, async () =>
   fake.deliver("INBOX", `From: lena@partner.test\r\nTo: ${USER}\r\nSubject: Während IDLE\r\nMessage-ID: <idle@x>\r\n\r\nHallo.\r\n`);
   const { imap } = await login(fake);
   await imap.select("INBOX");
+  const idling = fake.untilIdling();
   const idle = imap.idle({ timeoutMs: 60_000, returnOnUpdate: true });
-  await new Promise((r) => setTimeout(r, 50));
+  await idling;
   const started = performance.now();
   const read = await fetchForReading(imap, uid, { size: 100, hasAttachments: false });
   const ms = performance.now() - started;
@@ -237,9 +238,13 @@ test("reading plan: nothing to leave out means the whole message", () => {
 test("command queue: opening runs right after the running task, before waiting background work", async () => {
   const queue = new CommandQueue();
   const order: string[] = [];
-  const step = (name: string, ms = 20) => () => new Promise<string>((resolve) => setTimeout(() => (order.push(name), resolve(name)), ms));
+  const firstRunning = Promise.withResolvers<void>();
+  const step = (name: string, ms = 20) => () => {
+    if (name === "status 0") firstRunning.resolve();
+    return new Promise<string>((resolve) => setTimeout(() => (order.push(name), resolve(name)), ms));
+  };
   const background = Array.from({ length: 10 }, (_, i) => queue.run(step(`status ${i}`)));
-  await new Promise((r) => setTimeout(r, 5));
+  await firstRunning.promise;
   const started = performance.now();
   const open = queue.run(step("open"), { priority: true });
   const second = queue.run(step("attachment"), { priority: true });

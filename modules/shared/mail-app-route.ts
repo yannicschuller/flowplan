@@ -30,6 +30,7 @@ const ACCOUNT_ID = /^[a-z0-9]{1,32}$/;
 
 export const isMailFragment = (fragment: string) => /^mail(\/|$)/.test(fragment.replace(/^#/, ""));
 
+const CONTROL_CHARACTER = new RegExp(String.raw`[\x00-\x1f]`);
 export function parseMailHash(fragment: string): MailPlace | null {
   const raw = fragment.replace(/^#/, "");
   if (raw === "mail") return { account: UNIFIED, folder: INBOX, uid: null, messageAccount: null };
@@ -45,7 +46,7 @@ export function parseMailHash(fragment: string): MailPlace | null {
     } catch {
       return null;
     }
-    if (!folder || folder.length > 1000 || /[\x00-\x1f]/.test(folder)) return null;
+    if (!folder || folder.length > 1000 || CONTROL_CHARACTER.test(folder)) return null;
   }
   // The unified inbox has only its inbox.
   if (account === UNIFIED && folder !== INBOX) return null;

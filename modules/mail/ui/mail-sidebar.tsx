@@ -22,6 +22,10 @@ import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } fro
 import { unreadKey, type ShareMeta } from "./runtime";
 import "@/modules/mail/ui/mail.css";
 
+const refreshFailed = (cause: unknown) => {
+  console.warn("Mail: folders not refreshed", cause);
+};
+
 // "Geteilt mit …" under a mailbox one shared.
 function shareAudience(share: ShareMeta, t: (de: string, en: string) => string) {
   const parts: string[] = [];
@@ -114,7 +118,9 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
                   </Dropdown.Trigger>
                   <Dropdown.Portal>
                     <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void runtime.refreshFolders(account.id).catch(() => undefined)}>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => {
+                          runtime.refreshFolders(account.id).catch(refreshFailed);
+                        }}>
                         <ArrowClockwise />
                         {t("Ordner aktualisieren", "Refresh folders")}
                       </Dropdown.Item>
@@ -180,7 +186,9 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
             {connection?.state === "error" && !folders && (
               <p className="mail-sidebar-note form-error text-danger text-md wrap-anywhere" role="status">
                 {mailErrorText(connection.error, t, ctx.boot)}{" "}
-                <button type="button" className="text-button" onClick={() => void runtime.refreshFolders(account.id).catch(() => undefined)}>
+                <button type="button" className="text-button" onClick={() => {
+                    runtime.refreshFolders(account.id).catch(refreshFailed);
+                  }}>
                   {t("Erneut versuchen", "Try again")}
                 </button>
               </p>

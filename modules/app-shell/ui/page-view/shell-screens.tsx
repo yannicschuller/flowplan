@@ -2,8 +2,7 @@ import { pageLocationHash } from "@/modules/ui/page-location";
 import { shortcutHint } from "@/modules/ui/keymap";
 import { CollectionView } from "@/modules/search/ui/collection-view";
 import { X } from "@phosphor-icons/react";
-import { useState } from "react";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Inbox } from "@/modules/notifications/ui/inbox";
 import { RoutePendingPlaceholder } from "../route-pending";
@@ -16,22 +15,38 @@ import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
 // The start page's search hint, hidden for good with its × (#1374): per
-// person in this browser, read after mount (the first paint has it).
+// person in this browser, read after hydration (the server shows it).
+const hintListeners = new Set<() => void>();
+const hintsHiddenHere = new Set<string>();
+function onHintHidden(listener: () => void) {
+  hintListeners.add(listener);
+  return () => {
+    hintListeners.delete(listener);
+  };
+}
+function hintHidden(key: string) {
+  if (hintsHiddenHere.has(key)) return true;
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
 function HomeSearchHint({ userId, keys }: { userId: string; keys: string }) {
   const t = useT();
   const key = `flowplan.home-search-hint-hidden:${userId}`;
-  const [hidden, setHidden] = useState(false);
-  useLayoutSync(() => {
-    try {
-      setHidden(localStorage.getItem(key) === "1");
-    } catch {}
-  }, [key]);
+  const hidden = useSyncExternalStore(
+    onHintHidden,
+    () => hintHidden(key),
+    () => false,
+  );
   if (hidden) return null;
   const hide = () => {
-    setHidden(true);
+    hintsHiddenHere.add(key);
     try {
       localStorage.setItem(key, "1");
     } catch {}
+    for (const listener of hintListeners) listener();
   };
   return (
     <div className="home-footnote home-search-hint">

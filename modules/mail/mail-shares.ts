@@ -226,15 +226,15 @@ const rotateInput = z
 const updateInput = z.object({ action: z.literal("update"), shareId: uuid, keyVersion: z.number().int().min(1), baseVersion: z.number().int().min(1), data: shareData }).strict();
 const deleteInput = z.object({ action: z.literal("delete"), shareId: uuid }).strict();
 export const mailShareInput = z.discriminatedUnion("action", [createInput, peopleInput, workspaceInput, removeInput, sealInput, rotateInput, updateInput, deleteInput]);
+export type MailShareInput = z.infer<typeof mailShareInput>;
 
 const conflict = () => new HttpError(409, "Das geteilte Postfach wurde inzwischen geändert. Bitte neu laden.");
-const sizeOf = (data: unknown) => JSON.stringify(data).length;
+const sizeOf = (data: z.infer<typeof shareData>) => JSON.stringify(data).length;
 
 // The changes. `allowSharing`: the instance setting "Postfächer teilen
 // erlauben" – off, nothing new is shared (existing shares keep working
 // until their owners end them).
-export async function mailShareCommand(user: Pick<Identity, "id">, input: unknown, allowSharing: boolean, now = Date.now()): Promise<Record<string, unknown>> {
-  const b = mailShareInput.parse(input);
+export async function mailShareCommand(user: Pick<Identity, "id">, b: MailShareInput, allowSharing: boolean, now = Date.now()): Promise<Record<string, unknown>> {
   const refuseSharing = () => {
     if (!allowSharing) throw new HttpError(403, "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.");
   };

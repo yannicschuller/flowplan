@@ -7,7 +7,7 @@
 // and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c and /. Loaded on
 // demand (modules/app-shell/ui/workspace-app.tsx), with everything of the mail
 // client in this chunk.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/modules/mail/mime";
 import { accountLabel, type MailAccount } from "@/modules/mail/mail-app/accounts";
@@ -23,16 +23,31 @@ import { devicePrefs, installMailBackground } from "./background";
 import { folderName } from "./folder-icon";
 import { blankDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
-import { pendingMailCardOpen, subscribeMailKnown, takeMailCardOpen } from "@/modules/mail/mail-known";
+import { subscribeMailKnown, takeMailCardOpen } from "@/modules/mail/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
 import { haptic } from "@/modules/ui/haptics";
 import { MailSettingsDialog } from "./mail-settings";
-import { listKey, type SendJob } from "./runtime";
+import { listKey, type MailRuntime, type SendJob } from "./runtime";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import { PasskeyOffer } from "./passkey-offer";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { displayDate } from "@/modules/shared/display-date";
 import "@/modules/mail/ui/mail.css";
+
+// The runtime's send callbacks for as long as the workspace shows; the
+// returned cleanup puts back the toast-only failure handler.
+type SendFailed = NonNullable<MailRuntime["onSendFailed"]>;
+function bindSendHandlers(runtime: MailRuntime, onSent: () => void, onSendFailed: SendFailed, afterwards: SendFailed) {
+  runtime.onSent = onSent;
+  runtime.onSendFailed = onSendFailed;
+  return () => {
+    runtime.onSent = null;
+    runtime.onSendFailed = afterwards;
+  };
+}
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (
@@ -45,7 +60,8 @@ export default function MailView({ ctx, place }: { ctx: MailContext; place: Mail
 function MailScreen({ place }: { place: MailPlace }) {
   const t = useT();
   const { runtime, snapshot } = useMail();
-  useEffect(() => installMailBackground(runtime), [runtime]);
+  // Once per runtime (it keeps a set of the runtimes it set up).
+  installMailBackground(runtime);
   let content;
   if (snapshot.phase === "loading")
     content = (
@@ -72,19 +88,16 @@ function MailScreen({ place }: { place: MailPlace }) {
 
 
 function useDateFormat() {
-  const locale = useLocale();
   return useMemo(() => {
     const tag = LOCALE_TAG;
     const time = new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit" });
-    const day = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short" });
-    const full = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric" });
+    // K-Note writes dates as YYYY-MM-DD (modules/shared/display-date.ts).
     return (ms: number) => {
       const date = new Date(ms);
-      const now = new Date();
-      if (date.toDateString() === now.toDateString()) return time.format(date);
-      return date.getFullYear() === now.getFullYear() ? day.format(date) : full.format(date);
+      if (date.toDateString() === new Date().toDateString()) return time.format(date);
+      return displayDate(date);
     };
-  }, [locale]);
+  }, []);
 }
 
 // A finger held still this long on a row opens its menu.
@@ -110,7 +123,7 @@ function MessageRow({
   // A long press by a finger (iOS sends no contextmenu for it); the click
   // that ends it, and Android's contextmenu after it, do nothing more.
   const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout>; opened: boolean } | null>(null);
-  useEffect(() => () => clearTimeout(press.current?.timer), []);
+  const releasePress = useCallback(() => () => clearTimeout(press.current?.timer), []);
   const e = row.latest;
   const unread = row.unread > 0;
   const account = unified && accounts.length > 1 ? accounts.find((a) => a.id === e.account) : null;
@@ -118,6 +131,7 @@ function MessageRow({
   return (
     <li className="mail-row" data-unread={unread ? "" : undefined} data-selected={selected ? "" : undefined}>
       <a
+        ref={releasePress}
         href={href}
         aria-current={selected ? "true" : undefined}
         aria-haspopup="menu"
@@ -228,55 +242,71 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const list = snapshot.lists[key];
 
   // The folder's list: from the cache at once, then synced.
-  useEffect(() => {
-    if (!known || !accounts.length) return;
-    setResults(null);
-    setQuery("");
-    void runtime.openList(place.account, place.folder).catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runtime, place.account, place.folder, known, accounts.length]);
+  const openShown = known && accounts.length > 0;
+  const openFolder = useCallback(
+    async () => {
+      if (openShown) await runtime.openList(place.account, place.folder);
+    },
+    [runtime, place.account, place.folder, openShown],
+  );
+  useAbortableTask(openFolder, {
+    onStart: () => {
+      if (!openShown) return;
+      setResults(null);
+      setQuery("");
+    },
+    onError: (cause) => {
+      console.warn("Mail: folder list not opened", cause);
+    },
+  });
 
   // A mail card clicked in a page (modules/mail/mail-known.ts): found in my
   // mailboxes and opened, or a note that it is in someone else's.
-  const [cardWaiting, setCardWaiting] = useState(() => !!pendingMailCardOpen());
-  useEffect(() => subscribeMailKnown(() => setCardWaiting(!!pendingMailCardOpen())), []);
-  useEffect(() => {
-    if (!cardWaiting) return;
-    const card = takeMailCardOpen();
-    setCardWaiting(false);
-    if (!card) return;
-    void runtime
-      .findCard(card)
-      .then((found) => {
-        if (found) ctx.navigate(mailHash({ account: found.account, folder: found.folder, uid: found.uid }));
-        else showToast({ text: t("Diese Mail ist in keinem deiner Postfächer (mehr).", "This mail isn't in any of your mailboxes (any more)."), tone: "error" });
-      })
-      .catch((error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }));
-  }, [cardWaiting, runtime, ctx, t]);
+  useSubscription(() => {
+    const openCard = () => {
+      const card = takeMailCardOpen();
+      if (!card) return;
+      runtime
+        .findCard(card)
+        .then((found) => {
+          if (found) ctx.navigate(mailHash({ account: found.account, folder: found.folder, uid: found.uid }));
+          else showToast({ text: t("Diese Mail ist in keinem deiner Postfächer (mehr).", "This mail isn't in any of your mailboxes (any more)."), tone: "error" });
+        })
+        .catch((error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }));
+    };
+    openCard();
+    return subscribeMailKnown(openCard);
+  }, [runtime, ctx, t]);
 
   // Asked for from the sidebar or a shortcut elsewhere.
-  useEffect(() => {
-    if (!snapshot.intent) return;
+  const takeIntent = useEffectEvent(() => {
+    if (!runtime.getSnapshot().intent) return;
     const intent = runtime.takeIntent();
     if (intent?.kind === "compose") setCompose((c) => c ?? blankDraft(runtime.account(unified ? accounts[0]?.id ?? "" : place.account) ?? accounts[0] ?? null));
     else if (intent?.kind === "settings") setSettingsOpen(true);
     else if (intent?.kind === "passkey") setSettingsOpen("passkey");
-  }, [snapshot.intent, runtime, unified, place.account, accounts]);
+  });
+  useSubscription(() => {
+    takeIntent();
+    return runtime.subscribe(() => takeIntent());
+  }, [runtime]);
 
   // Sending: the undo toast, and the draft back on "Rückgängig" or failure.
   const sendDrafts = useRef(new WeakMap<SendJob, ComposeDraft>());
-  useEffect(() => {
-    runtime.onSent = () => showToast({ text: t("Gesendet.", "Sent.") });
-    runtime.onSendFailed = (job, error) => {
-      showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
-      const draft = sendDrafts.current.get(job);
-      if (draft) setCompose(draft);
-    };
-    return () => {
-      runtime.onSent = null;
-      runtime.onSendFailed = (_job, error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
-    };
-  }, [runtime, t, ctx.boot]);
+  useSubscription(
+    () =>
+      bindSendHandlers(
+        runtime,
+        () => showToast({ text: t("Gesendet.", "Sent.") }),
+        (job, error) => {
+          showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
+          const draft = sendDrafts.current.get(job);
+          if (draft) setCompose(draft);
+        },
+        (_job, error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }),
+      ),
+    [runtime, t, ctx.boot],
+  );
   const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
     const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered };
     sendDrafts.current.set(job, draft);
@@ -306,13 +336,20 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const selected = selectedRow?.messages.find((m) => envelopeKey(m) === selectedKey) ?? (extra && envelopeKey(extra) === selectedKey ? extra : null);
 
   // A message not in the list (a link, an older one): its envelope alone.
-  useEffect(() => {
-    if (!place.uid || !messageAccount || selected || !known) return;
+  useSubscription(() => {
     let live = true;
-    void runtime
-      .envelope(messageAccount, unified ? INBOX : place.folder, place.uid)
-      .then((e) => live && setExtra(e))
-      .catch(() => undefined);
+    const loadExtra = () => {
+      if (!place.uid || !messageAccount || selected || !known) return;
+      runtime
+        .envelope(messageAccount, unified ? INBOX : place.folder, place.uid)
+        .then((e) => {
+          if (live) setExtra(e);
+        })
+        .catch((cause) => {
+          console.warn("Mail: envelope not loaded", cause);
+        });
+    };
+    loadExtra();
     return () => {
       live = false;
     };
@@ -339,7 +376,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const replyTo = (kind: ReplyKind, mail: ParsedMail, envelope: ListedEnvelope, aiText?: string) => {
     // A large message was opened without its attachments: forwarding takes the whole one.
     if (kind === "forward" && mail.omitted?.length) {
-      void runtime
+      runtime
         .message(envelope.account, envelope.folder, envelope.uid, { full: true })
         .then((full) => setCompose(replyDraft(kind, full, envelope, runtime.account(envelope.account), runtime.ownAddresses(), t, locale, aiText)))
         .catch((error) => ctx.notifyError(mailErrorText(error, t, ctx.boot)));
@@ -365,74 +402,74 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   };
 
   // ---- Keyboard ----
-  // What the handler below needs of the current render (it is registered once).
-  const stateRef = useRef({ rows, selected, compose, link, settingsOpen, reply });
-  stateRef.current = { rows, selected, compose, link, settingsOpen, reply };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
-      const s = stateRef.current;
-      if (s.compose || s.link || s.settingsOpen) return;
-      const index = s.rows.findIndex((r) => s.selected && r.messages.some((m) => envelopeKey(m) === envelopeKey(s.selected!)));
-      const e = s.selected;
-      const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
-      switch (event.key) {
-        case "j":
-        case "k": {
-          const next = s.rows[event.key === "j" ? (index < 0 ? 0 : index + 1) : index - 1];
-          if (next) open(next.latest);
-          break;
-        }
-        case "c":
-          setCompose(blankDraft(runtime.account(e?.account ?? (unified ? accounts[0]?.id ?? "" : place.account)) ?? accounts[0] ?? null));
-          break;
-        case "/":
-          search.current?.focus();
-          break;
-        case "r":
-        case "a":
-        case "f":
-          // The open mail's content (parsed once, kept by the runtime).
-          if (e) {
-            const kind = event.key === "r" ? "reply" : event.key === "a" ? "replyAll" : "forward";
-            act(() => runtime.message(e.account, e.folder, e.uid).then((mail) => s.reply(kind, mail)));
-          }
-          break;
-        case "e": {
-          const archive = e && runtime.folderOf(e.account, "archive");
-          if (e && archive && archive.path !== e.folder) {
-            open(null);
-            act(() => runtime.move(e.account, e.folder, [e.uid], archive.path));
-          }
-          break;
-        }
-        case "#":
-          if (e) {
-            open(null);
-            act(() => runtime.remove(e.account, e.folder, [e.uid]));
-          }
-          break;
-        case "s":
-          if (e) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Flagged", !isFlagged(e)));
-          break;
-        case "u":
-          if (e && !isUnread(e)) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Seen", false));
-          break;
-        case "Escape":
-          if (e) open(null);
-          break;
-        default:
-          return;
-      }
-      event.preventDefault();
+  // Reads the current render; the listener below is registered once.
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
+    const s = { rows, selected, compose, link, settingsOpen, reply };
+    if (s.compose || s.link || s.settingsOpen) return;
+    const index = s.rows.findIndex((r) => s.selected && r.messages.some((m) => envelopeKey(m) === envelopeKey(s.selected!)));
+    const e = s.selected;
+    const act = <T,>(work: () => Promise<T>) => {
+      work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, runtime, unified, place.account, accounts]);
+    switch (event.key) {
+      case "j":
+      case "k": {
+        const next = s.rows[event.key === "j" ? (index < 0 ? 0 : index + 1) : index - 1];
+        if (next) open(next.latest);
+        break;
+      }
+      case "c":
+        setCompose(blankDraft(runtime.account(e?.account ?? (unified ? accounts[0]?.id ?? "" : place.account)) ?? accounts[0] ?? null));
+        break;
+      case "/":
+        search.current?.focus();
+        break;
+      case "r":
+      case "a":
+      case "f":
+        // The open mail's content (parsed once, kept by the runtime).
+        if (e) {
+          const kind = event.key === "r" ? "reply" : event.key === "a" ? "replyAll" : "forward";
+          act(() => runtime.message(e.account, e.folder, e.uid).then((mail) => s.reply(kind, mail)));
+        }
+        break;
+      case "e": {
+        const archive = e && runtime.folderOf(e.account, "archive");
+        if (e && archive && archive.path !== e.folder) {
+          open(null);
+          act(() => runtime.move(e.account, e.folder, [e.uid], archive.path));
+        }
+        break;
+      }
+      case "#":
+        if (e) {
+          open(null);
+          act(() => runtime.remove(e.account, e.folder, [e.uid]));
+        }
+        break;
+      case "s":
+        if (e) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Flagged", !isFlagged(e)));
+        break;
+      case "u":
+        if (e && !isUnread(e)) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Seen", false));
+        break;
+      case "Escape":
+        if (e) open(null);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  });
+  useSubscription(() => {
+    const listener = (event: KeyboardEvent) => onKey(event);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
 
   if (!accounts.length)
     return (
@@ -478,7 +515,12 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               {account && accounts.length > 1 && <span className="muted">{accountLabel(account)}</span>}
             </div>
             <div className="mail-list-tools">
-              <IconButton label={t("Aktualisieren", "Refresh")} icon={<ArrowClockwise size={18} className={loading ? "spin" : undefined} />} onClick={() => void runtime.refresh(place.account, place.folder).catch(() => undefined)} />
+              <IconButton label={t("Aktualisieren", "Refresh")} icon={<ArrowClockwise size={18} className={loading ? "spin" : undefined} />} onClick={() => {
+                  runtime.refresh(place.account, place.folder).catch((cause) => {
+                    console.warn("Mail: refresh failed", cause);
+                  });
+                }}
+              />
               <IconButton label={t("Mail-Einstellungen", "Mail settings")} icon={<GearSix size={18} />} onClick={() => setSettingsOpen(true)} />
               <Button variant="primary" size="sm" icon={<NotePencil size={16} />} onClick={() => setCompose(blankDraft(account ?? accounts[0]))}>
                 {t("Verfassen", "Compose")}
@@ -538,7 +580,12 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           {listError && !results ? (
             <p className="mail-list-note form-error text-danger text-md wrap-anywhere" role="alert">
               {mailErrorText(listError, t, ctx.boot)}{" "}
-              <button type="button" className="text-button" onClick={() => void runtime.openList(place.account, place.folder).catch(() => undefined)}>
+              <button type="button" className="text-button" onClick={() => {
+                  runtime.openList(place.account, place.folder).catch((cause) => {
+                    console.warn("Mail: folder list not opened", cause);
+                  });
+                }}
+              >
                 {t("Erneut versuchen", "Try again")}
               </button>
             </p>
@@ -567,7 +614,12 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           )}
           {list?.more && !results && (
             <div className="mail-list-more">
-              <Button size="sm" loading={loading} onClick={() => void runtime.loadMore(place.account, place.folder)}>
+              <Button size="sm" loading={loading} onClick={() => {
+                  runtime.loadMore(place.account, place.folder).catch((cause) => {
+                    console.warn("Mail: older mail not loaded", cause);
+                  });
+                }}
+              >
                 {t("Ältere laden", "Load older")}
               </Button>
             </div>

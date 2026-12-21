@@ -4,8 +4,9 @@
 // a settings section. They shimmer softly (still with reduced motion, and in
 // the dark theme on its own colors – app/globals.css, .sk) and tell screen
 // readers once that something is loading.
-import { createContext, useContext, useLayoutEffect, type CSSProperties } from "react";
+import { createContext, useContext, type CSSProperties } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useSubscription } from "./effects";
 
 // A region whose content may still load (the sidebar's tab panels,
 // modules/app-shell/ui/workspace-app.tsx): told while a placeholder shows inside it,
@@ -13,8 +14,8 @@ import { useT } from "@/modules/i18n/ui/i18n";
 export const SkeletonBusyScope = createContext<((delta: 1 | -1) => void) | null>(null);
 function useMarkBusy() {
   const mark = useContext(SkeletonBusyScope);
-  useLayoutEffect(() => {
-    if (!mark) return;
+  useSubscription(() => {
+    if (!mark) return () => {};
     mark(1);
     return () => mark(-1);
   }, [mark]);

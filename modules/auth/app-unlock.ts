@@ -20,6 +20,7 @@
 //   and then exactly what the passkey does happens.
 // - Never with an API token.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 import { all, one, run } from "@/modules/platform/db";
 import { sessionUnlockKey } from "./auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -37,7 +38,8 @@ export const MAX_APP_UNLOCK_TARGETS = 200;
 export const APP_UNLOCK_SESSION_ONLY = "Nur in der App mit deiner Anmeldung möglich.";
 export const APP_UNLOCK_NO_KEY = "In dieser App ist das Entsperren mit Biometrie noch nicht eingerichtet.";
 
-export const isAppUnlockSecret = (value: unknown): value is string => typeof value === "string" && SECRET.test(value);
+const appUnlockSecret = z.string().regex(SECRET);
+export const isAppUnlockSecret = (value: z.JSONType | undefined): value is string => appUnlockSecret.safeParse(value).success;
 // What the instance keeps: SHA-256 of the secret's text, base64url (the
 // browser sends it as the verifier when setting up).
 export const appUnlockVerifier = (secret: string) => createHash("sha256").update(secret, "utf8").digest("base64url");
@@ -131,7 +133,7 @@ function same(storedVerifier: string, verifier: string) {
 
 // Whether `secret` is this session's key and opens `target` – the route
 // counts a false against the limits of confirming a step.
-export async function checkAppUnlock(user: Identity, target: AppUnlockTarget, secret: unknown, now = Date.now()) {
+export async function checkAppUnlock(user: Identity, target: AppUnlockTarget, secret: z.JSONType | undefined, now = Date.now()) {
   sessionKey(user);
   if (!isAppUnlockSecret(secret)) return false;
   const row = await rowOf(user);
@@ -165,8 +167,9 @@ export async function listAppUnlockKeys(user: Identity, now = Date.now()) {
     current: !!user.unlockKey && row.session_key === user.unlockKey,
   }));
 }
-export async function removeAppUnlockKey(user: Identity, id: unknown) {
+export async function removeAppUnlockKey(user: Identity, input: z.JSONType | undefined) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht möglich.");
-  if (typeof id !== "string" || !id) throw new HttpError(400, "Ungültige Anfrage.");
+  const id = z.string().min(1).safeParse(input).data;
+  if (!id) throw new HttpError(400, "Ungültige Anfrage.");
   await run("DELETE FROM app_unlock_keys WHERE id=? AND user_id=?", id, user.id);
 }

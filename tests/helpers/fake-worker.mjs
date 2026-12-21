@@ -12,7 +12,7 @@ parentPort.on("message", async ({ id, name, args }) => {
   if (what.exit) process.exit(3);
   if (what.hog) {
     const kept = [];
-    for (;;) kept.push(new Array(100_000).fill(kept.length));
+    for (;;) kept.push(Array.from({ length: 100_000 }, () => kept.length));
   }
   if (what.http) return parentPort.postMessage({ id, error: { kind: "http", status: what.http[0], message: what.http[1] } });
   if (what.zod) return parentPort.postMessage({ id, error: { kind: "zod", issues: [{ code: "custom", path: ["x"], message: "Falsch" }] } });

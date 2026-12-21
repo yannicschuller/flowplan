@@ -23,7 +23,7 @@ test("prefetch: one request while fresh, taken once", async () => {
   assert.equal(cache.take("k"), null, "taken once: the next load asks the server");
   assert.equal(cache.has("k"), false);
   clock += 10;
-  void cache.prefetch("k", load);
+  await cache.prefetch("k", load);
   assert.equal(calls, 2);
 });
 
@@ -44,10 +44,11 @@ test("prefetch: a failed request is not kept, the panel asks again", async () =>
   assert.equal(cache.has("k"), false);
   // Taken while still on its way and then failing: asked again.
   let reject!: (e: Error) => void;
-  void cache.prefetch("j", () => new Promise((_, r) => (reject = r))).catch(() => {});
+  const aheadFails = assert.rejects(cache.prefetch("j", () => new Promise((_, r) => (reject = r))));
   const answer = prefetchedOr("j", () => Promise.resolve("fresh"), cache);
   reject(new Error("boom"));
   assert.equal(await answer, "fresh");
+  await aheadFails;
   // A loader that throws at once counts as failed too.
   await assert.rejects(
     cache.prefetch("t", () => {
@@ -60,9 +61,9 @@ test("prefetch: a failed request is not kept, the panel asks again", async () =>
 test("prefetch: without one, prefetchedOr asks the server; the oldest go past max", async () => {
   const cache = createPrefetchCache({ max: 2 });
   assert.equal(await prefetchedOr("none", () => Promise.resolve(7), cache), 7);
-  void cache.prefetch("a", () => Promise.resolve(1));
-  void cache.prefetch("b", () => Promise.resolve(2));
-  void cache.prefetch("c", () => Promise.resolve(3));
+  await cache.prefetch("a", () => Promise.resolve(1));
+  await cache.prefetch("b", () => Promise.resolve(2));
+  await cache.prefetch("c", () => Promise.resolve(3));
   assert.equal(cache.has("a"), false);
   assert.ok(cache.has("b") && cache.has("c"));
 });

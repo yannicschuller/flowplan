@@ -17,10 +17,10 @@ import { instanceSettings } from "@/modules/instance/instance-settings";
 import { backupJobStatus, listBackups, restartAvailable, restartForRestore, startBackupJob } from "@/modules/admin/backup-catalog";
 
 const headers = { "Cache-Control": "private, no-store" };
-const failure = (e: unknown) => {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
-  if (!(e instanceof HttpError)) console.error("Sicherungen:", (e as Error)?.message);
-  return Response.json({ error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e), headers });
+const failure = (cause: unknown) => {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
+  if (!(cause instanceof HttpError)) console.error("Sicherungen:", (cause as Error)?.message);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 const MINUTE = 60_000;
 const limit = (key: string, max: number, windowMs: number) => {

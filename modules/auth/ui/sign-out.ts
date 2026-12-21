@@ -33,10 +33,11 @@ export async function clearAccountData() {
 // Signing out on this device from a button (the workspace menu and Settings →
 // Konto & Sicherheit → Konto, #1374): the data above, then the session; a
 // reverse proxy's portal signs out as well.
+type LogoutAnswer = { redirect?: string };
 export async function signOutHere() {
   await clearAccountData();
   const done = await fetch("/api/auth/logout", { method: "POST" })
-    .then((r) => r.json() as Promise<{ redirect?: string }>)
-    .catch(() => ({}) as { redirect?: string });
+    .then((r): Promise<LogoutAnswer> => r.json())
+    .catch((): LogoutAnswer => ({}));
   location.href = done.redirect || "/";
 }

@@ -170,7 +170,7 @@ export function threadRows(envelopes: ListedEnvelope[], options: { threads: bool
   for (const list of byAccount.values()) {
     const threads = groupThreads(list.map((e) => ({ ...e, id: envelopeKey(e), date: e.date })));
     for (const thread of threads) {
-      const messages = thread.messages as unknown as ListedEnvelope[];
+      const messages: ListedEnvelope[] = thread.messages;
       const latest = messages[messages.length - 1];
       const senders: string[] = [];
       for (const m of messages) {

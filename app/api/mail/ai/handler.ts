@@ -3,7 +3,8 @@ import { checkOrigin, sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { localeOfRequest, withRequestLocale } from "@/modules/platform/content-locale";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
-import { mailAi, MAIL_AI_LIMITS } from "@/modules/mail/mail-ai";
+import { mailAi, mailAiInput, MAIL_AI_LIMITS } from "@/modules/mail/mail-ai";
+import { requireMailClientAi } from "@/modules/mail/mail-client-config";
 import { serverError } from "@/modules/platform/request-context";
 import { readJsonLimited } from "@/modules/platform/request-body";
 
@@ -16,11 +17,11 @@ import { readJsonLimited } from "@/modules/platform/request-body";
 // POST /api/mail/ai { action, text, tone?, instructions?, locale } → { text } | { tasks }
 const headers = { "Cache-Control": "no-store" };
 
-function failure(e: unknown, req: Request) {
-  const status = e instanceof HttpError ? (e.status === 499 ? 400 : e.status) : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
+function failure(cause: unknown, req: Request) {
+  const status = cause instanceof HttpError ? (cause.status === 499 ? 400 : cause.status) : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   // Only the kind of failure, never its message: it could quote the mail.
-  if (status >= 500) console.error("Mail-KI: Anfrage fehlgeschlagen", (e as Error)?.name || "Error");
-  const message = e instanceof HttpError ? e.message : status === 400 ? "Ungültige Anfrage." : "Die Anfrage konnte nicht verarbeitet werden.";
+  if (status >= 500) console.error("Mail-KI: Anfrage fehlgeschlagen", (cause as Error)?.name || "Error");
+  const message = cause instanceof HttpError ? cause.message : status === 400 ? "Ungültige Anfrage." : "Die Anfrage konnte nicht verarbeitet werden.";
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }
 
@@ -30,7 +31,8 @@ async function handlePOST(req: Request) {
     await checkOrigin(req);
     const user = await sessionIdentityFromRequest(req);
     const body = await readJsonLimited(req, (MAIL_AI_LIMITS.text + MAIL_AI_LIMITS.instructions) * 4 + 10_000, "Der Text ist zu lang.");
-    return Response.json(await mailAi(user, body, req.signal), { headers });
+    await requireMailClientAi(user);
+    return Response.json(await mailAi(user, mailAiInput.parse(body), req.signal), { headers });
   } catch (e) {
     return failure(e, req);
   }

@@ -6,16 +6,27 @@
 // narrower ones open it as a drawer from the button in the top bar (a modal
 // dialog: Escape and the backdrop close it, focus stays inside and returns
 // to the button).
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 import { CaretRight, List, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
+import { useMedia } from "@/modules/ui/ui/use-media";
 
 export type PublicSiteNode = { id: string; title: string; icon: string; href: string; parentId: string | null };
-type Hit = { id: string; title: string; snippet: { before: string; match: string; after: string } | null };
+const hitSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  snippet: z.object({ before: z.string(), match: z.string(), after: z.string() }).nullable(),
+});
+type Hit = z.infer<typeof hitSchema>;
+const searchAnswer = z.object({ results: z.array(hitSchema).optional() });
 
 // Below this width the bar is a drawer (app/public-site.css).
 const DRAWER_MAX = 1023.98;
+const DRAWER_QUERY = `(max-width: ${DRAWER_MAX}px)`;
 
 export function PublicSiteNav({
   title,
@@ -38,7 +49,7 @@ export function PublicSiteNav({
   const id = useId();
   const [expanded, setExpanded] = useState(() => new Set(initiallyOpen));
   const [drawer, setDrawer] = useState(false);
-  const [narrow, setNarrow] = useState(false);
+  const narrow = useMedia(DRAWER_QUERY);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -52,13 +63,12 @@ export function PublicSiteNav({
   }, [nodes]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
 
-  useEffect(() => {
-    const media = matchMedia(`(max-width: ${DRAWER_MAX}px)`);
+  // Wider again: the drawer closes.
+  useSubscription(() => {
+    const media = matchMedia(DRAWER_QUERY);
     const update = () => {
-      setNarrow(media.matches);
       if (!media.matches) setDrawer(false);
     };
-    update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
@@ -69,52 +79,52 @@ export function PublicSiteNav({
   }, []);
   // The drawer: focus into it, Escape closes, Tab stays inside, the page
   // behind does not scroll.
-  useEffect(() => {
-    if (!modal) return;
+  useSubscription(() => {
+    if (!modal) return () => {};
     search.current?.focus();
     const root = document.documentElement;
     root.classList.add("public-site-nav-locked");
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close();
-        return;
-      }
-      if (e.key !== "Tab" || !panel.current) return;
-      const focusable = [...panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input")].filter((el) => el.offsetParent !== null);
-      if (!focusable.length) return;
-      const first = focusable[0],
-        last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("keydown", key);
-      root.classList.remove("public-site-nav-locked");
-    };
-  }, [modal, close]);
-
-  // The search, a moment after typing stops.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setHits(null);
-      setFailed(false);
+    return () => root.classList.remove("public-site-nav-locked");
+  }, [modal]);
+  useDocumentListener("keydown", (e) => {
+    if (!modal) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
       return;
     }
+    if (e.key !== "Tab" || !panel.current) return;
+    const focusable = [...panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input")].filter((el) => el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0],
+      last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  // The search, a moment after typing stops.
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    if (next.trim().length < 2) {
+      setHits(null);
+      setFailed(false);
+    }
+  };
+  useSubscription(() => {
+    const q = query.trim();
+    if (q.length < 2) return () => {};
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const response = await fetch(`${searchUrl}?q=${encodeURIComponent(q)}`, { signal: controller.signal, credentials: "same-origin" });
         if (!response.ok) throw new Error(String(response.status));
-        const body = (await response.json()) as { results?: Hit[] };
-        setHits(Array.isArray(body.results) ? body.results : []);
+        const body = searchAnswer.parse(await response.json());
+        setHits(body.results ?? []);
         setFailed(false);
       } catch {
         if (!controller.signal.aborted) {
@@ -214,7 +224,7 @@ export function PublicSiteNav({
             ref={search}
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => changeQuery(e.target.value)}
             aria-label={t("Seiten durchsuchen", "Search pages")}
             placeholder={t("Suchen …", "Search …")}
             maxLength={100}

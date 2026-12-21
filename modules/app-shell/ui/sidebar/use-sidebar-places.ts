@@ -9,7 +9,7 @@ import { CONNECT_CALENDAR_EVENT, type ConnectCalendar } from "@/modules/calendar
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
 import type { MailContext } from "@/modules/mail/ui/use-mail";
 import { setMailAvailable } from "@/modules/mail/mail-known";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { isPhoneLayout } from "@/modules/ui/phone-media";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -85,8 +85,11 @@ export function useSidebarPlaces({ core, dialogs, env, frames, navigation, place
     return { journals: list("journal"), databases: list("database") };
   }, [activePages, writableSpaces, boot.workspace.role, t]);
   // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
-  useLayoutSync(() => {
+  useSubscription(() => {
     setMailAvailable(mailShown);
+    return () => {
+      setMailAvailable(false);
+    };
   }, [mailShown]);
   // What the mail client gets from the workspace (modules/mail/ui/use-mail.ts):
   // who is signed in, the people for address suggestions, where a mail can

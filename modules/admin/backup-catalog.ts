@@ -25,6 +25,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { audit, id } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
+import { errorMessage } from "@/modules/platform/error-message";
 import { BACKUP_FILE, roomForCopy } from "./backup-copy";
 import { fileIsEncrypted, fileKeyKnown, unsealFile } from "@/modules/platform/encryption";
 import { INSTANCE_ARCHIVE_LIMIT, PGDUMP_MAGIC, checkBackupDatabase, checkDumpBackup, pendingRestore, stageDatabaseRestore, stageDumpRestore } from "./instance-backup";
@@ -140,7 +141,7 @@ export async function listSftp(): Promise<BackupEntry[]> {
   }
 }
 
-const message = (error: unknown) => (error instanceof HttpError ? error.message : String((error as Error)?.message || error)).slice(0, 300);
+const message = (cause: unknown) => (cause instanceof HttpError ? cause.message : String((cause as Error)?.message || cause)).slice(0, 300);
 
 // Every target with its newest LIST_LIMIT copies; a target that cannot be
 // read says why instead.
@@ -196,14 +197,16 @@ export type BackupJob = {
   error: string | null;
   result: JobResult | null;
 };
-const runtime = globalThis as unknown as { flowplanBackupJob?: BackupJob | null };
+declare global {
+  var flowplanBackupJob: BackupJob | null | undefined;
+}
 const running = (job: BackupJob | null | undefined) => !!job && job.phase !== "done" && job.phase !== "error";
 
 // With several processes on the host the poll may reach another process
 // than the one working: its job then.
-answerPeers("backup-job", () => runtime.flowplanBackupJob ?? null);
+answerPeers("backup-job", () => globalThis.flowplanBackupJob ?? null);
 export async function backupJobStatus(): Promise<BackupJob | null> {
-  const own = runtime.flowplanBackupJob ?? null;
+  const own = globalThis.flowplanBackupJob ?? null;
   if (running(own) || !multiProcess()) return own;
   const peers = (await askPeers<BackupJob | null>("backup-job")).filter((job): job is BackupJob => !!job);
   return peers.find(running) ?? own ?? peers.sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
@@ -211,16 +214,16 @@ export async function backupJobStatus(): Promise<BackupJob | null> {
 
 // The word typed into the confirmation: the instance's name when it has
 // one, or WIEDERHERSTELLEN / RESTORE.
-export function confirmationMatches(typed: unknown, instanceName: string) {
-  if (typeof typed !== "string") return false;
+export function confirmationMatches(typed: string | undefined, instanceName: string) {
+  if (typed === undefined) return false;
   const text = typed.trim();
   if (!text) return false;
   return text === "WIEDERHERSTELLEN" || text === "RESTORE" || (!!instanceName.trim() && text === instanceName.trim());
 }
 
 // The entry of that name on that target – only names from its listing.
-async function pick(target: BackupTarget, name: unknown): Promise<BackupEntry> {
-  if (typeof name !== "string" || !BACKUP_FILE.test(name) || name.includes("/") || name.includes("\\") || name.includes(".."))
+async function pick(target: BackupTarget, name: string): Promise<BackupEntry> {
+  if (!BACKUP_FILE.test(name) || name.includes("/") || name.includes("\\") || name.includes(".."))
     throw new HttpError(400, "Ungültiger Name einer Sicherung.");
   const all = target === "local" ? listLocal() : target === "s3" ? (storageConfig() ? await listS3() : []) : (await sftpBackupActive()) ? await listSftp() : [];
   const entry = all.find((e) => e.name === name);
@@ -349,7 +352,7 @@ async function work(job: BackupJob, entry: BackupEntry, actorId: string) {
       job.kind === "restore" ? "instance.restore.staged" : "backup.verify",
       "",
       JSON.stringify({ target: job.target, name: entry.name, ok: true, ...job.result }),
-    ).catch(() => {});
+    ).catch((cause) => console.error("Backup audit entry failed", errorMessage(cause)));
   } catch (error) {
     job.phase = "error";
     job.error = error instanceof HttpError ? error.message : "Die Sicherung ließ sich nicht prüfen.";
@@ -359,7 +362,7 @@ async function work(job: BackupJob, entry: BackupEntry, actorId: string) {
       job.kind === "restore" ? "instance.restore.failed" : "backup.verify",
       "",
       JSON.stringify({ target: job.target, name: entry.name, ok: false, error: job.error }),
-    ).catch(() => {});
+    ).catch((cause) => console.error("Backup audit entry failed", errorMessage(cause)));
   } finally {
     job.finishedAt = Date.now();
     for (const path of temporary) rmSync(path, { force: true });
@@ -370,10 +373,10 @@ async function work(job: BackupJob, entry: BackupEntry, actorId: string) {
 // `confirm` (restore only): what was typed into the confirmation.
 export async function startBackupJob(
   actorId: string,
-  input: { kind: "verify" | "restore"; target: BackupTarget; name: unknown; confirm?: unknown },
+  input: { kind: "verify" | "restore"; target: BackupTarget; name: string; confirm?: string },
   instanceName: string,
 ): Promise<{ job: BackupJob; done: Promise<void> }> {
-  if (running(runtime.flowplanBackupJob) || running(await backupJobStatus())) throw new HttpError(409, "Es wird schon eine Sicherung geprüft oder wiederhergestellt.");
+  if (running(globalThis.flowplanBackupJob) || running(await backupJobStatus())) throw new HttpError(409, "Es wird schon eine Sicherung geprüft oder wiederhergestellt.");
   if (input.kind === "restore") {
     if (!confirmationMatches(input.confirm, instanceName))
       throw new HttpError(400, "Zur Bestätigung den Namen der Instanz oder WIEDERHERSTELLEN eingeben.");
@@ -393,14 +396,14 @@ export async function startBackupJob(
     error: null,
     result: null,
   };
-  runtime.flowplanBackupJob = job;
+  globalThis.flowplanBackupJob = job;
   const done = work(job, entry, actorId);
   return { job, done };
 }
 // Waits for the job going on (tests).
 export async function backupJobSettled() {
-  while (running(runtime.flowplanBackupJob)) await new Promise((done) => setTimeout(done, 20));
-  return runtime.flowplanBackupJob ?? null;
+  while (running(globalThis.flowplanBackupJob)) await new Promise((done) => setTimeout(done, 20));
+  return globalThis.flowplanBackupJob ?? null;
 }
 
 // ---- Restart ----

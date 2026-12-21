@@ -15,7 +15,6 @@ test.afterEach(async ({ page }) => {
 
 test("sidebar tabs: a skeleton at once while loading, data asked for ahead on hover", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Hovering needs a mouse; the phone's drawer has its own spec.");
-  test.setTimeout(90_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });

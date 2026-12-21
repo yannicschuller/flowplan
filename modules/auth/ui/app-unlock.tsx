@@ -10,13 +10,14 @@
 //   entsperren": after the right PIN or password the app keeps a new (or its)
 //   secret and the instance learns that it opens this lock – the PIN or
 //   password goes along once more as the proof.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Fingerprint, ScanSmiley } from "@phosphor-icons/react";
 import { appBiometric, appBiometricStatus, biometricCode, biometricName, biometricVerifier, newBiometricSecret, type AppBiometricKind } from "@/modules/ui/app-biometric";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 
 // From the lock screen's data (modules/auth/app-unlock.ts appUnlockInfo).
 export type AppUnlockInfo = { allowed: boolean; key: boolean; ready: boolean };
@@ -27,7 +28,11 @@ export type AppUnlockTarget = { kind: "journal" | "space"; id: string };
 import { AppUnlockCancelled } from "./app-unlock-cancelled";
 export { AppUnlockCancelled };
 
-async function authPost(path: string, body: unknown) {
+type Proof = { pin: string } | { password: string };
+type AppUnlockRegistration = { kind: AppUnlockTarget["kind"]; id: string; verifier?: string } & Proof;
+type AppUnlockRequest = { pageId: string; secret: string } | { spaceId: string; secret: string } | AppUnlockRegistration;
+
+async function authPost(path: string, body: AppUnlockRequest) {
   const response = await fetch(`/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = (await response.json().catch(() => ({}))) as { error?: string };
   return { status: response.status, ok: response.ok, error: serverMessage(data.error) || response.statusText };
@@ -37,15 +42,10 @@ async function authPost(path: string, body: unknown) {
 // holding a secret, the name the buttons use. `version` asks again.
 export function useBiometricDevice(enabled: boolean, version = 0) {
   const t = useT();
-  const [device, setDevice] = useState<{ kind: AppBiometricKind | null; slots: string[]; platform: string } | null>(null);
-  useEffect(() => {
-    if (!enabled) return setDevice(null);
-    let live = true;
-    void appBiometricStatus().then((status) => live && setDevice(status));
-    return () => {
-      live = false;
-    };
-  }, [enabled, version]);
+  const [found, setDevice] = useState<{ kind: AppBiometricKind | null; slots: string[]; platform: string } | null>(null);
+  const readDevice = useCallback(async () => (enabled ? await appBiometricStatus() : null), [enabled]);
+  useAbortableTask(readDevice, { reload: version, onSuccess: setDevice, onError: (error) => console.warn("App biometrics could not be read", error) });
+  const device = enabled ? found : null;
   return device ? { ...device, name: biometricName(device.kind, device.platform, t), face: device.kind === "face" } : null;
 }
 
@@ -97,10 +97,14 @@ export async function unlockWithApp(target: AppUnlockTarget) {
 // After the right PIN or password: this lock opens with the biometrics from
 // now on. A session without a key (or a device without the secret) makes a
 // new one – the app keeps it (Android asks for the fingerprint here).
-export async function setUpAppUnlock(target: AppUnlockTarget, proof: { pin: string } | { password: string }, info: AppUnlockInfo, stored: boolean) {
+export async function setUpAppUnlock(target: AppUnlockTarget, proof: Proof, info: AppUnlockInfo, stored: boolean) {
   const bridge = appBiometric();
   if (!bridge) return;
-  const send = async (verifier?: string) => await authPost("app-unlock-register", { kind: target.kind, id: target.id, ...proof, ...(verifier ? { verifier } : {}) });
+  const send = async (verifier?: string) => {
+    const request: AppUnlockRegistration = { kind: target.kind, id: target.id, ...proof };
+    if (verifier) request.verifier = verifier;
+    return await authPost("app-unlock-register", request);
+  };
   if (info.key && stored) {
     const result = await send();
     if (result.ok) return;
@@ -119,7 +123,7 @@ export async function setUpAppUnlock(target: AppUnlockTarget, proof: { pin: stri
 
 // The lock screen's offer after the right PIN or password: set up, and say
 // so (the lock screen is gone by then); a closed prompt says nothing.
-export async function acceptAppUnlockOffer(target: AppUnlockTarget, proof: { pin: string } | { password: string }, info: AppUnlockInfo, stored: boolean, name: string) {
+export async function acceptAppUnlockOffer(target: AppUnlockTarget, proof: Proof, info: AppUnlockInfo, stored: boolean, name: string) {
   try {
     await setUpAppUnlock(target, proof, info, stored);
     showToast({ text: tr(`${name} ist eingerichtet.`, `${name} is set up.`) });

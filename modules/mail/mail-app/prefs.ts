@@ -3,6 +3,7 @@
 // itself, kept on this device per person. And the rules of the notices:
 // the AI notice before a mail goes to the instance's AI, the bar for
 // blocked images. Pure (storage passed in), for tests/mail-app.test.ts.
+import { z } from "zod";
 import type { MailSettings } from "./accounts";
 
 export type DevicePrefs = {
@@ -14,6 +15,16 @@ export type DevicePrefs = {
 export const AUTO_LOCK_CHOICES = [5, 15, 30, 60, 240, 0] as const;
 export const DEFAULT_DEVICE_PREFS: DevicePrefs = { autoLockMinutes: 30, threads: true };
 
+const storedDevicePrefs = z
+  .object({
+    autoLockMinutes: z
+      .number()
+      .refine((minutes) => (AUTO_LOCK_CHOICES as readonly number[]).includes(minutes))
+      .catch(DEFAULT_DEVICE_PREFS.autoLockMinutes),
+    threads: z.boolean().catch(DEFAULT_DEVICE_PREFS.threads),
+  })
+  .catch(() => ({ ...DEFAULT_DEVICE_PREFS }));
+
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 const key = (userId: string) => `flowplan-mail-prefs:${userId}`;
 
@@ -21,12 +32,7 @@ export function loadDevicePrefs(storage: Storage | null, userId: string): Device
   try {
     const raw = storage?.getItem(key(userId));
     if (!raw) return { ...DEFAULT_DEVICE_PREFS };
-    const parsed = JSON.parse(raw) as Partial<DevicePrefs>;
-    return {
-      autoLockMinutes:
-        typeof parsed.autoLockMinutes === "number" && (AUTO_LOCK_CHOICES as readonly number[]).includes(parsed.autoLockMinutes) ? parsed.autoLockMinutes : DEFAULT_DEVICE_PREFS.autoLockMinutes,
-      threads: parsed.threads !== false,
-    };
+    return storedDevicePrefs.parse(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_DEVICE_PREFS };
   }

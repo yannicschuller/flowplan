@@ -11,9 +11,13 @@ function fakeEnv() {
   let id = 0;
   const env: SettleEnv = {
     setTimeout: (fn, ms) => (timers.set(++id, { fn, ms }), id),
-    clearTimeout: (t) => void timers.delete(t as number),
+    clearTimeout: (t) => {
+      timers.delete(t);
+    },
     frame: (fn) => (frames.set(++id, fn), id),
-    cancelFrame: (f) => void frames.delete(f as number),
+    cancelFrame: (f) => {
+      frames.delete(f);
+    },
   };
   const runTimers = () => [...timers].forEach(([k, t]) => (timers.delete(k), t.fn()));
   const runFrame = () => [...frames].forEach(([k, f]) => (frames.delete(k), f()));

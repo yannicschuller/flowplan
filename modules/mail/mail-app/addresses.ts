@@ -27,7 +27,9 @@ export function parseAddress(raw: string): Address | null {
 
 // A field of several addresses: split at commas and semicolons outside
 // quotes and angle brackets. What does not parse comes back in `invalid`.
-export function parseAddressList(raw: string): { addresses: Address[]; invalid: string[] } {
+export type AddressList = { addresses: Address[]; invalid: string[] };
+
+export function parseAddressList(raw: string): AddressList {
   const parts: string[] = [];
   let current = "",
     quoted = false,

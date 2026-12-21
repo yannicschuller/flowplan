@@ -53,10 +53,10 @@ type T = (de: string, en: string) => string;
 
 // One sentence for a failure of the mail client, without the server's or
 // the mail server's raw text where that could carry content.
-export function mailErrorText(error: unknown, t: T, boot?: Pick<MailClientBoot, "connections" | "dailyMb">): string {
-  if (error instanceof DecryptError) return t("Passphrase oder Schlüssel stimmt nicht.", "The passphrase or key is wrong.");
-  if (error instanceof RelayError) {
-    switch (error.code) {
+export function mailErrorText(cause: unknown, t: T, boot?: Pick<MailClientBoot, "connections" | "dailyMb">): string {
+  if (cause instanceof DecryptError) return t("Passphrase oder Schlüssel stimmt nicht.", "The passphrase or key is wrong.");
+  if (cause instanceof RelayError) {
+    switch (cause.code) {
       case "port_not_allowed":
         return t("Nur die Ports 993 (IMAP), 465 und 587 (SMTP) sind erlaubt.", "Only the ports 993 (IMAP), 465 and 587 (SMTP) are allowed.");
       case "host_invalid":
@@ -85,18 +85,18 @@ export function mailErrorText(error: unknown, t: T, boot?: Pick<MailClientBoot, 
         return t("Die Verbindung zum Mailserver ist abgebrochen.", "The connection to the mail server broke off.");
     }
   }
-  if (error instanceof Error && error.name === "TlsError")
-    return /handshake|TLS failed|alert/i.test(error.message)
+  if (cause instanceof Error && cause.name === "TlsError")
+    return /handshake|TLS failed|alert/i.test(cause.message)
       ? t("Sichere Verbindung fehlgeschlagen. Der Server muss TLS 1.3 können.", "Secure connection failed. The server must support TLS 1.3.")
       : t("Das Zertifikat des Servers passt nicht oder ist nicht vertrauenswürdig.", "The server's certificate does not match or is not trusted.");
-  if (error instanceof ImapError) {
-    if (error.authFailed) return t("Anmeldung abgelehnt. Prüfe Benutzername und Passwort (bei manchen Anbietern ein App-Passwort).", "Sign-in refused. Check user name and password (some providers need an app password).");
-    if (error.status === "TIMEOUT") return t("Der Mailserver antwortet nicht rechtzeitig.", "The mail server did not answer in time.");
-    if (error.status === "CLOSED" || error.status === "BYE") return t("Die Verbindung zum Mailserver ist abgebrochen.", "The connection to the mail server broke off.");
+  if (cause instanceof ImapError) {
+    if (cause.authFailed) return t("Anmeldung abgelehnt. Prüfe Benutzername und Passwort (bei manchen Anbietern ein App-Passwort).", "Sign-in refused. Check user name and password (some providers need an app password).");
+    if (cause.status === "TIMEOUT") return t("Der Mailserver antwortet nicht rechtzeitig.", "The mail server did not answer in time.");
+    if (cause.status === "CLOSED" || cause.status === "BYE") return t("Die Verbindung zum Mailserver ist abgebrochen.", "The connection to the mail server broke off.");
     return t("Der Mailserver hat den Befehl abgelehnt.", "The mail server refused the command.");
   }
-  if (error instanceof SmtpError) {
-    switch (error.kind) {
+  if (cause instanceof SmtpError) {
+    switch (cause.kind) {
       case "auth":
         return t("Anmeldung zum Senden abgelehnt. Prüfe Benutzername und Passwort.", "Sign-in for sending refused. Check user name and password.");
       case "recipient":
@@ -113,20 +113,20 @@ export function mailErrorText(error: unknown, t: T, boot?: Pick<MailClientBoot, 
         return t("Senden fehlgeschlagen.", "Sending failed.");
     }
   }
-  if (error instanceof OAuthError) return t("Die Anmeldung beim Anbieter ist fehlgeschlagen oder abgelaufen. Bitte erneut anmelden.", "Signing in with the provider failed or expired. Sign in again.");
+  if (cause instanceof OAuthError) return t("Die Anmeldung beim Anbieter ist fehlgeschlagen oder abgelaufen. Bitte erneut anmelden.", "Signing in with the provider failed or expired. Sign in again.");
   // Face ID in the app (modules/ui/app-biometric.ts, runtime.unlockWithApp).
-  if (error instanceof Error && error.message === "cancelled") return t("Abgebrochen.", "Cancelled.");
-  if (error instanceof Error && error.message === "app-key-missing")
+  if (cause instanceof Error && cause.message === "cancelled") return t("Abgebrochen.", "Cancelled.");
+  if (cause instanceof Error && cause.message === "app-key-missing")
     return t("Die Biometrie dieses Geräts hat sich geändert. Entsperre mit der Passphrase und richte es neu ein.", "This device's biometrics changed. Unlock with the passphrase and set it up again.");
-  if (error instanceof Error && error.message === "app-key-revoked")
+  if (cause instanceof Error && cause.message === "app-key-revoked")
     return t("Diese App wurde aus dem Mail-Tresor entfernt. Entsperre mit der Passphrase.", "This app was removed from the mail vault. Unlock with the passphrase.");
-  if (error instanceof Error && (error.message === "app-key-failed" || error.message === "app-unavailable"))
+  if (cause instanceof Error && (cause.message === "app-key-failed" || cause.message === "app-unavailable"))
     return t("Das Entsperren mit Biometrie hat nicht geklappt.", "Unlocking with biometrics did not work.");
-  if (error instanceof Error && error.message === "prf-unsupported")
+  if (cause instanceof Error && cause.message === "prf-unsupported")
     return t("Dieser Passkey kann den Tresor nicht öffnen (keine PRF-Unterstützung).", "This passkey can't open the vault (no PRF support).");
-  const status = (error as { status?: number })?.status;
+  const status = (cause as { status?: number })?.status;
   if (status === 429) return t("Zu viele Änderungen in kurzer Zeit. Bitte gleich erneut versuchen.", "Too many changes in a short time. Try again shortly.");
   if (status === 413) return t("Der Mail-Tresor ist zu groß.", "The mail vault is too large.");
-  if (error instanceof Error && error.name === "NotAllowedError") return t("Abgebrochen.", "Cancelled.");
+  if (cause instanceof Error && cause.name === "NotAllowedError") return t("Abgebrochen.", "Cancelled.");
   return t("Das hat nicht geklappt. Bitte erneut versuchen.", "That didn't work. Please try again.");
 }

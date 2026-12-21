@@ -13,17 +13,17 @@
 // the transition never ends (cut short, a hidden tab). Returns a cancel.
 export type SettleTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 export type SettleEnv = {
-  setTimeout: (fn: () => void, ms: number) => unknown;
-  clearTimeout: (id: unknown) => void;
-  frame: (fn: () => void) => unknown;
-  cancelFrame: (id: unknown) => void;
+  setTimeout: (fn: () => void, ms: number) => number;
+  clearTimeout: (id: number) => void;
+  frame: (fn: () => void) => number;
+  cancelFrame: (id: number) => void;
 };
 
 const browserEnv = (): SettleEnv => ({
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-  clearTimeout: (id) => window.clearTimeout(id as number),
+  clearTimeout: (id) => window.clearTimeout(id),
   frame: (fn) => requestAnimationFrame(fn),
-  cancelFrame: (id) => cancelAnimationFrame(id as number),
+  cancelFrame: (id) => cancelAnimationFrame(id),
 });
 
 // A CSS time list ("0.28s, 0s", "280ms") as milliseconds: the longest.
@@ -42,8 +42,8 @@ export const SETTLE_MARGIN_MS = 120;
 
 export function afterDrawerSlide(target: SettleTarget | null, durationMs: number, run: () => void, env: SettleEnv = browserEnv()): () => void {
   let done = false;
-  let timer: unknown = null;
-  let frames: unknown[] = [];
+  let timer: number | null = null;
+  let frames: number[] = [];
   const finish = () => {
     if (done) return;
     done = true;

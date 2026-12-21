@@ -281,7 +281,8 @@
 // hooks of scripts/gallery, scripts/feature-media, tests/browser and the style-snapshot states
 // (meetings-screen, meetings-list, meetings-empty, meetings-item-open, meeting-detail, meeting-dialog,
 // meeting-wizard, mv, mv-top, mv-footer, mv-link-field, mv-guest, meet-join, meet-name, meet-pulse,
-// meet-share-frame, meet-error).
+// meet-share-frame, meet-error), and the scheduling grid's hooks of tests/scheduling-grid-ui.test.ts and
+// tests/browser/scheduling-grid.spec.ts (sg-hour, sg-row with hidden-times, sg-status, clash).
 // and in modules/calls/ui (unit U4+) also:
 //   [.call-full_&]:*, [.side-panel-call.call-full_&]:*, [.call-frame*]:*, [.call-tile.has-video_&]:*,
 //   [.call-pip-picture_&]:*, [.call-log_&]:*  a part's rule in the full view, in a tile's frame (its size,
@@ -1210,7 +1211,8 @@
               "mw-summary", "mw-card", "mw-card-title", "mw-note",
               "meetings-screen", "meetings-list", "meetings-empty", "meetings-item-open", "meeting-detail", "meeting-dialog", "meeting-wizard",
               "mv", "mv-top", "mv-footer", "mv-link-field", "mv-guest", "meet-join", "meet-name", "meet-pulse", "meet-share-frame", "meet-error",
-              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-name", "sidebar-month-grid"
+              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-name", "sidebar-month-grid",
+              "sg-hour", "sg-row", "hidden-times", "sg-status", "clash"
             ]
           }
         ],

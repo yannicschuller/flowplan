@@ -21,7 +21,12 @@ test("the offer: only after a passphrase unlock, without a passkey, on a capable
 
 test("\"Nicht mehr fragen\" is kept per person on this device; broken storage asks again", () => {
   const map = new Map<string, string>();
-  const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+  const storage = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+  };
   assert.equal(passkeyOfferDeclined(storage, "u1"), false);
   declinePasskeyOffer(storage, "u1");
   assert.equal(passkeyOfferDeclined(storage, "u1"), true);

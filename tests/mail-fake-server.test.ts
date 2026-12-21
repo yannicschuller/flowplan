@@ -54,8 +54,9 @@ test("IMAP: folders, counts, list data, bodies, flags, moving, appending and IDL
   const appended = await imap2.append("Drafts", buildMessage({ from: { address: "anna@flowplan.test" }, to: [{ address: "x@y.test" }], subject: "Entwurf", text: "…" }).raw, { flags: ["\\Draft", "\\Seen"] });
   assert.deepEqual(appended, { uidValidity: 1001, uid: 1 });
   // IDLE ends with new mail.
+  const idling = fake.untilIdling();
   const idle = imap2.idle({ returnOnUpdate: true, timeoutMs: 5000 });
-  await new Promise((r) => setTimeout(r, 100));
+  await idling;
   fake.deliver("INBOX", "From: a@b.test\nSubject: Neu\nMessage-ID: <n@x>\n\nHallo\n");
   await idle;
   assert.deepEqual(await imap2.search({ all: true }), [1, 2, 3, 5]);

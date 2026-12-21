@@ -301,7 +301,7 @@ export async function openMailboxKey(sealed: SealedKey, privateKey: CryptoKey, s
   return { version, raw, key: await aesKey(raw) };
 }
 // The account, bound to the mailbox and the key version.
-export async function encryptShare(mailboxKey: MailboxKey, shareId: string, contents: unknown): Promise<VaultData> {
+export async function encryptShare(mailboxKey: MailboxKey, shareId: string, contents: JsonValue): Promise<VaultData> {
   const { iv, ct } = await seal(mailboxKey.key, utf8(JSON.stringify(contents)), shareDataAad(shareId, mailboxKey.version));
   return { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct };
 }

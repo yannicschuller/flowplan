@@ -5,7 +5,7 @@
 // Mal mit Touch ID entsperren?"), and on the lock screen one line pointing
 // to the mail settings – both only while no passkey unlocks the vault and
 // this device has a built-in authenticator.
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Fingerprint, X } from "@phosphor-icons/react";
 import { declinePasskeyOffer, passkeyHintWanted, passkeyOfferDeclined, passkeyOfferWanted, platformKind, platformPasskeyPossible } from "@/modules/mail/mail-app/passkey-offer";
 import { nativeApp } from "@/modules/ui/native-app";
@@ -31,20 +31,27 @@ function storage(): Storage | null {
 // output). The desktop app answers through Electron: Windows Hello, Touch ID
 // only in a build entitled for it, otherwise no.
 let possible: Promise<boolean> | null = null;
+let possibleAnswer = false;
+function subscribePlatformPasskey(changed: () => void) {
+  let live = true;
+  possible ??=
+    typeof window === "undefined" || nativeApp() || /\bFlowplanMobile\//.test(navigator.userAgent)
+      ? Promise.resolve(false)
+      : platformPasskeyPossible(window.PublicKeyCredential as never);
+  possible
+    .then((answer) => {
+      possibleAnswer = answer;
+      if (live) changed();
+    })
+    .catch((cause) => {
+      console.warn("Mail: platform passkey check failed", cause);
+    });
+  return () => {
+    live = false;
+  };
+}
 export function usePlatformPasskey(): boolean {
-  const [can, setCan] = useState(false);
-  useEffect(() => {
-    let live = true;
-    possible ??=
-      typeof window === "undefined" || nativeApp() || /\bFlowplanMobile\//.test(navigator.userAgent)
-        ? Promise.resolve(false)
-        : platformPasskeyPossible(window.PublicKeyCredential as never);
-    void possible.then((answer) => live && setCan(answer));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return can;
+  return useSyncExternalStore(subscribePlatformPasskey, () => possibleAnswer, () => false);
 }
 
 // "Touch ID", "Windows Hello" or "Passkey", as this device calls it.

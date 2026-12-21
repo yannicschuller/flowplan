@@ -13,12 +13,15 @@
 // and only on the instance's own pages; `status()` says whether the device
 // has enrolled biometrics. Everything here is optional: in a browser or an
 // older app nothing is offered.
+import { z } from "zod";
 import { nativeApp } from "./native-app";
 
 export type { AppBiometricBridge, AppBiometricKind, AppBiometricSlot, AppBiometricStatus } from "@/modules/shared/native-app-types";
-import type { AppBiometricBridge, AppBiometricKind, AppBiometricSlot, AppBiometricStatus } from "@/modules/shared/native-app-types";
+import type { AppBiometricBridge, AppBiometricKind, AppBiometricSlot } from "@/modules/shared/native-app-types";
 // Why a call failed (the error's `code`).
-export type AppBiometricCode = "cancelled" | "unavailable" | "missing" | "busy" | "refused" | "failed";
+const appBiometricCodeSchema = z.enum(["cancelled", "unavailable", "missing", "busy", "refused", "failed"]);
+export type AppBiometricCode = z.infer<typeof appBiometricCodeSchema>;
+const codedError = z.object({ code: appBiometricCodeSchema });
 
 export function appBiometric(): AppBiometricBridge | null {
   const bridge = nativeApp()?.biometricUnlock;
@@ -39,10 +42,7 @@ export async function appBiometricStatus(): Promise<{ kind: AppBiometricKind | n
   }
 }
 
-export const biometricCode = (error: unknown): AppBiometricCode | null => {
-  const code = error && typeof error === "object" ? (error as { code?: unknown }).code : null;
-  return code === "cancelled" || code === "unavailable" || code === "missing" || code === "busy" || code === "refused" || code === "failed" ? code : null;
-};
+export const biometricCode = (cause: unknown): AppBiometricCode | null => codedError.safeParse(cause).data?.code ?? null;
 
 // What the buttons call it: Face ID and Touch ID on Apple's devices, the
 // fingerprint or face unlock on Android.

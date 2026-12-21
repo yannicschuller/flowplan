@@ -10,6 +10,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-shares-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -45,12 +46,13 @@ async function person(name: string) {
   return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))!, key: null as null | Awaited<ReturnType<typeof vault.createVault>>["key"], privateKey: null as CryptoKey | null, publicKey: "" };
 }
 
-const call = async (method: "GET" | "POST", who: Person | null, body?: unknown, query = "") => {
-  const headers: Record<string, string> = { "content-type": "application/json", origin: ORIGIN };
-  if (who) headers.cookie = who.cookie;
-  const req = new Request(`${ORIGIN}/api/mail/shares${query}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  const res = await handler[method](req);
-  return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, any> | null };
+const call = async (method: "GET" | "POST", who: Person | null, body?: JsonValue, query = "") => {
+  const headers = new Headers({ "content-type": "application/json", origin: ORIGIN });
+  if (who) headers.set("cookie", who.cookie);
+  const init: RequestInit = { method, headers };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const res = await handler[method](new Request(`${ORIGIN}/api/mail/shares${query}`, init));
+  return { status: res.status, body: (await res.json()) as Record<string, any> | null };
 };
 // A person sets up mail: a vault with its key pair, stored through the API.
 async function setUpMail(p: Person) {

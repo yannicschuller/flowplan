@@ -124,7 +124,10 @@ export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEn
         className="mail-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (page) void insert();
+          if (page)
+            insert().catch((cause) => {
+              console.warn("Mail: insert into page failed", cause);
+            });
         }}
       >
         <p className="mail-note">
@@ -164,7 +167,11 @@ export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEn
         )}
         <div className="modal-actions">
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
-          <Button loading={busy === "copy"} disabled={!!busy} onClick={() => void copy()}>
+          <Button loading={busy === "copy"} disabled={!!busy} onClick={() => {
+              copy().catch((cause) => {
+                console.warn("Mail: copy failed", cause);
+              });
+            }}>
             {t("Kopieren", "Copy")}
           </Button>
           <Button type="submit" variant="primary" loading={busy === "insert"} disabled={!page || !!busy}>
@@ -194,7 +201,8 @@ export function MailLinkDialog({ action, envelope, mail, onClose }: { action: Ex
     setError("");
     try {
       if (action === "task") {
-        await api("/api/command", { action: "task.add", workspaceId: ctx.workspaceId, text: title.trim(), today: today(), zone: zone(), due: due || null, ...(["de", "en", "fr"].includes(locale) ? { locale } : {}) });
+        const command = { action: "task.add", workspaceId: ctx.workspaceId, text: title.trim(), today: today(), zone: zone(), due: due || null };
+        await api("/api/command", ["de", "en", "fr"].includes(locale) ? { ...command, locale } : command);
         showNotice(t("Aufgabe erstellt.", "Task created."));
         onClose();
         return;
@@ -220,7 +228,9 @@ export function MailLinkDialog({ action, envelope, mail, onClose }: { action: Ex
         className="mail-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          submit().catch((cause) => {
+            console.warn("Mail: link action failed", cause);
+          });
         }}
       >
         <p className="mail-note">
@@ -327,7 +337,7 @@ export function AiNotice({ onConfirm, onClose }: { onConfirm: () => void; onClos
           <Button
             variant="primary"
             onClick={() => {
-              if (skip) void runtime.updateSettings({ aiNoticeSkip: true }).catch((e) => ctx.notifyError(mailErrorText(e, t)));
+              if (skip) runtime.updateSettings({ aiNoticeSkip: true }).catch((e) => ctx.notifyError(mailErrorText(e, t)));
               onConfirm();
             }}
           >
@@ -377,14 +387,17 @@ export function MailAiBar({ envelope, mail, onDraftReply }: { envelope: ListedEn
     gate.run(() => {
       setBusy(action);
       setError("");
-      void mailAi(action === "reply" ? { action, text: text(), tone } : { action, text: text() }, locale)
+      mailAi(action === "reply" ? { action, text: text(), tone } : { action, text: text() }, locale)
         .then((answer) => {
           if (action === "summarize") setSummary(answer.text ?? "");
           else if (action === "tasks") setTasks((answer.tasks ?? []).map((task) => ({ text: task, on: true })));
           else onDraftReply(answer.text ?? "");
         })
         .catch((e) => setError((e as Error).message))
-        .finally(() => setBusy(""));
+        .finally(() => setBusy(""))
+        .catch((cause) => {
+          console.warn("Mail: AI answer failed", cause);
+        });
     });
   const createTasks = async () => {
     const chosen = (tasks ?? []).filter((task) => task.on && task.text.trim());
@@ -452,7 +465,11 @@ export function MailAiBar({ envelope, mail, onDraftReply }: { envelope: ListedEn
               {t("Verwerfen", "Discard")}
             </Button>
             {tasks.some((x) => x.on) && (
-              <Button size="sm" variant="primary" loading={busy === "tasks"} onClick={() => void createTasks()}>
+              <Button size="sm" variant="primary" loading={busy === "tasks"} onClick={() => {
+                  createTasks().catch((cause) => {
+                    console.warn("Mail: creating tasks failed", cause);
+                  });
+                }}>
                 {t("Ausgewählte erstellen", "Create selected")}
               </Button>
             )}

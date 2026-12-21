@@ -14,6 +14,7 @@
 // with ECDSA P-256/P-384 or RSA PKCS#1 SHA-256/384, no chain building
 // (each certificate must sign the one before), no revocation checks.
 
+import { z } from "zod";
 import { LazyReadFunctionReadQueue, startTls, type RootCertsDatabase } from "subtls";
 import { type ByteStream, normalizeHost, StreamReader } from "./transport";
 import { e2eBuild } from "@/modules/platform/e2e-build";
@@ -34,10 +35,10 @@ let testRoots: string | null = null;
 // server). `e2eBuild` is the constant false in every other build, so this
 // is gone from production code and no page script can add a root there.
 export const E2E_ROOTS_GLOBAL = "__FLOWPLAN_E2E_MAIL_ROOTS__";
+const e2eRootsPem = z.string().refine((pem) => pem.includes("BEGIN CERTIFICATE"));
 function e2eRoots(): string | null {
   if (!e2eBuild) return null;
-  const pem = (globalThis as Record<string, unknown>)[E2E_ROOTS_GLOBAL];
-  return typeof pem === "string" && pem.includes("BEGIN CERTIFICATE") ? pem : null;
+  return e2eRootsPem.safeParse((globalThis as Record<string, unknown>)[E2E_ROOTS_GLOBAL]).data ?? null;
 }
 
 async function rootDatabase(): Promise<RootCertsDatabase | string> {

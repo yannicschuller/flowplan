@@ -1112,6 +1112,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
 export async function exportMarkdown(user: Identity, options: MarkdownExportOptions, job: PoolJobOptions = {}) {
   return await offThread("export.markdown", [user, options], () => markdownHere(user, options), job);
 }
+// One Markdown file; a database's records in parts say which part.
+type MarkdownFile = { bytes: Buffer; name: string; mime: string; records?: { total: number; offset: number; count: number } };
 async function markdownHere(
   user: Identity,
   options: MarkdownExportOptions,
@@ -1125,13 +1127,15 @@ async function markdownHere(
       if (size + bytes.length > MAX_BYTES) throw new HttpError(413, "Markdown-Export zu groß (maximal 250 MB, davon 200 MB Text).");
       entries.set(item.path, bytes);
     }
-  if (options.format === "markdown")
-    return {
+  if (options.format === "markdown") {
+    const file: MarkdownFile = {
       bytes: entries.get("index.md")!,
       name: `${exportName(name)}.md`,
       mime: "text/markdown; charset=utf-8",
-      ...(records ? { records } : {}),
     };
+    if (records) file.records = records;
+    return file;
+  }
   const spaceNote = space
     ? ct(
         "Jede Seite der obersten Ebene dieses Bereichs liegt mit allem, was darunter hängt, in einem eigenen Ordner (<Titel>-<Kennung>/); index.md listet sie auf. Innerhalb jedes Ordners gilt:\n\n",

@@ -289,7 +289,7 @@ test("a job out of memory is refused with 413 and the pool carries on", { skip: 
     ranHere = true;
     return "here";
   };
-  await assert.rejects(job({ hog: true }, here), (e: unknown) => pool.outOfMemory(e) && (e as InstanceType<typeof HttpError>).status === 413);
+  await assert.rejects(job({ hog: true }, here), (e) => e instanceof HttpError && pool.outOfMemory(e) && e.status === 413);
   assert.equal(ranHere, false);
   assert.equal(((await job({ echo: "weiter" })) as { echo: string }).echo, "weiter");
 });

@@ -9,6 +9,8 @@
 // append (app/api/mail/card/handler.ts), the schema and the Markdown export.
 // Pure; the hash uses WebCrypto (browser and Node).
 
+import { z } from "zod";
+
 export type MailCardAttrs = {
   // The account's id in the mail vault or shared mailbox (random letters).
   account: string;
@@ -31,14 +33,14 @@ export const MAIL_CARD_EXCERPT_MAX = 280;
 const ACCOUNT = /^[a-z0-9]{1,32}$/;
 const HASH = /^[0-9a-f]{16}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
-const oneLine = (value: unknown, max: number) =>
-  typeof value === "string"
-    ? value
-        .replace(/[\u0000-\u001f\u007f]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, max)
-    : "";
+const CONTROLS = new RegExp(String.raw`[\u0000-\u001f\u007f]+`, "g");
+const storedText = z.string().catch("");
+const oneLine = (value: string, max: number) =>
+  value
+    .replace(CONTROLS, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
 
 // The attributes as stored, or null when the reference is unusable.
 export function mailCardAttrs(raw: Record<string, unknown> | null | undefined): MailCardAttrs | null {
@@ -55,10 +57,10 @@ export function mailCardAttrs(raw: Record<string, unknown> | null | undefined): 
     folder,
     message,
     uid,
-    subject: oneLine(raw.subject, MAIL_CARD_SUBJECT_MAX),
-    from: oneLine(raw.from, MAIL_CARD_FROM_MAX),
+    subject: oneLine(storedText.parse(raw.subject), MAIL_CARD_SUBJECT_MAX),
+    from: oneLine(storedText.parse(raw.from), MAIL_CARD_FROM_MAX),
     date: ISO.test(date) && !Number.isNaN(Date.parse(date)) ? new Date(date).toISOString() : "",
-    excerpt: oneLine(raw.excerpt, MAIL_CARD_EXCERPT_MAX),
+    excerpt: oneLine(storedText.parse(raw.excerpt), MAIL_CARD_EXCERPT_MAX),
   };
 }
 

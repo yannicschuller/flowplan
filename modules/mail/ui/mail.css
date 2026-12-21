@@ -734,7 +734,7 @@
   background: var(--bg);
   box-shadow: var(--shadow);
 }
-.mail-suggestions li {
+.mail-suggestions [role="option"] {
   display: flex;
   flex-direction: column;
   padding: var(--space-1) var(--space-2);
@@ -742,11 +742,11 @@
   cursor: pointer;
   font-size: var(--text-md);
 }
-.mail-suggestions li .muted {
+.mail-suggestions [role="option"] .muted {
   font-size: var(--text-sm);
 }
-.mail-suggestions li[aria-selected="true"],
-.mail-suggestions li:hover {
+.mail-suggestions [role="option"][aria-selected="true"],
+.mail-suggestions [role="option"]:hover {
   background: var(--hover);
 }
 .mail-compose-body {

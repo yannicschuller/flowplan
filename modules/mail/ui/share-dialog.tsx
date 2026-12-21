@@ -5,7 +5,7 @@
 // vault (modules/mail/ui/runtime.ts); the server never sees the password.
 // Removing someone gives the mailbox a new key – and the dialog says that
 // the removed person may know the password and how to change it.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Info, ShieldWarning, Trash, UsersThree } from "@phosphor-icons/react";
 import { accountLabel, type MailAccount } from "@/modules/mail/mail-app/accounts";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -13,6 +13,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { Select } from "@/modules/ui/ui/select";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import type { ShareCandidates } from "./runtime";
 
@@ -24,22 +25,20 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
   const [candidates, setCandidates] = useState<ShareCandidates | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
-  const [workspace, setWorkspace] = useState(share?.workspace?.id ?? "");
+  const sharedWorkspace = share?.workspace?.id ?? "";
+  // The workspace picked here, until the share's own workspace changes.
+  const [picked, setPicked] = useState<{ base: string; value: string } | null>(null);
+  const workspace = picked && picked.base === sharedWorkspace ? picked.value : sharedWorkspace;
+  const setWorkspace = (value: string) => setPicked({ base: sharedWorkspace, value });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removed, setRemoved] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    runtime
-      .shareCandidates()
-      .then((c) => live && setCandidates(c))
-      .catch((e) => live && setError(mailErrorText(e, t)));
-    return () => {
-      live = false;
-    };
-  }, [runtime, t]);
-  useEffect(() => setWorkspace(share?.workspace?.id ?? ""), [share?.workspace?.id]);
+  const loadCandidates = useCallback(() => runtime.shareCandidates(), [runtime]);
+  useAbortableTask(loadCandidates, {
+    onSuccess: setCandidates,
+    onError: (e) => setError(mailErrorText(e, t)),
+  });
 
   const already = useMemo(() => new Set(share?.people.map((p) => p.userId) ?? []), [share]);
   // People appear once something is typed; the ones ticked stay listed.
@@ -47,7 +46,7 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
   const offered = (candidates?.people ?? []).filter(
     (p) => !already.has(p.userId) && (chosen.has(p.userId) || (!!query && `${p.name} ${p.email}`.toLowerCase().includes(query))),
   );
-  const workspaceChanged = workspace !== (share?.workspace?.id ?? "");
+  const workspaceChanged = workspace !== sharedWorkspace;
   const owner = !share || share.role === "owner";
 
   const save = async () => {
@@ -159,7 +158,11 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
                     {p.name}
                     {share.waiting.some((w) => w.userId === p.userId) && <span className="muted"> · {t("noch ohne Mail-Tresor", "no mail vault yet")}</span>}
                   </span>
-                  {owner && <IconButton size="sm" label={t(`${p.name} entfernen`, `Remove ${p.name}`)} icon={<Trash size={16} />} disabled={busy} onClick={() => void remove(p.userId, p.name)} />}
+                  {owner && <IconButton size="sm" label={t(`${p.name} entfernen`, `Remove ${p.name}`)} icon={<Trash size={16} />} disabled={busy} onClick={() => {
+                        remove(p.userId, p.name).catch((cause) => {
+                          console.warn("Mail: share removal failed", cause);
+                        });
+                      }} />}
                 </li>
               ))}
             </ul>
@@ -228,13 +231,21 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
         )}
         <div className="modal-actions">
           {share && share.role === "owner" && (
-            <Button variant="ghost" disabled={busy} onClick={() => void stop()}>
+            <Button variant="ghost" disabled={busy} onClick={() => {
+                stop().catch((cause) => {
+                  console.warn("Mail: stop sharing failed", cause);
+                });
+              }}>
               {t("Teilen beenden", "Stop sharing")}
             </Button>
           )}
           <Button onClick={onClose}>{t("Schließen", "Close")}</Button>
           {owner && (
-            <Button variant="primary" loading={busy} disabled={!chosen.size && !workspaceChanged} onClick={() => void save()}>
+            <Button variant="primary" loading={busy} disabled={!chosen.size && !workspaceChanged} onClick={() => {
+                save().catch((cause) => {
+                  console.warn("Mail: share save failed", cause);
+                });
+              }}>
               {share ? t("Speichern", "Save") : t("Teilen", "Share")}
             </Button>
           )}

@@ -3,21 +3,22 @@
 // time takes it back into the editor. Nothing leaves the browser while it
 // waits. Pure (the clock is passed in), for tests/mail-app.test.ts.
 
-export type Timer = { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
-const realTimer: Timer = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
+export type TimerHandle = ReturnType<typeof setTimeout> | number;
+export type Timer = { set: (fn: () => void, ms: number) => TimerHandle; clear: (handle: TimerHandle) => void };
+const realTimer: Timer = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h) };
 
 export type QueuedSend<T> = { id: number; job: T; due: number };
 
 export class UndoSendQueue<T> {
   private next = 1;
-  private waiting = new Map<number, { job: T; due: number; handle: unknown }>();
+  private waiting = new Map<number, { job: T; due: number; handle: TimerHandle }>();
   private listeners = new Set<() => void>();
 
   constructor(
     // Sends for real; a failure is the caller's to show (the job comes back
     // through onFailed so it can be edited again).
     private readonly send: (job: T) => Promise<void>,
-    private readonly options: { timer?: Timer; now?: () => number; onFailed?: (job: T, error: unknown) => void } = {},
+    private readonly options: { timer?: Timer; now?: () => number; onFailed?: (job: T, cause: unknown) => void } = {},
   ) {}
 
   private get timer() {
@@ -31,7 +32,7 @@ export class UndoSendQueue<T> {
   enqueue(job: T, delayMs: number): number {
     const id = this.next++;
     if (delayMs <= 0) {
-      void this.run(id, job);
+      this.run(job);
       return id;
     }
     const handle = this.timer.set(() => {
@@ -39,7 +40,7 @@ export class UndoSendQueue<T> {
       if (!entry) return;
       this.waiting.delete(id);
       this.changed();
-      void this.run(id, entry.job);
+      this.run(entry.job);
     }, delayMs);
     this.waiting.set(id, { job, due: this.now() + delayMs, handle });
     this.changed();
@@ -58,10 +59,10 @@ export class UndoSendQueue<T> {
 
   // Sends everything waiting now (the page is about to close or lock).
   flush(): void {
-    for (const [id, entry] of [...this.waiting]) {
+    for (const [id, entry] of Array.from(this.waiting)) {
       this.timer.clear(entry.handle);
       this.waiting.delete(id);
-      void this.run(id, entry.job);
+      this.run(entry.job);
     }
     this.changed();
   }
@@ -79,11 +80,7 @@ export class UndoSendQueue<T> {
     for (const listener of this.listeners) listener();
   }
 
-  private async run(_id: number, job: T) {
-    try {
-      await this.send(job);
-    } catch (error) {
-      this.options.onFailed?.(job, error);
-    }
+  private run(job: T) {
+    this.send(job).catch((cause: unknown) => this.options.onFailed?.(job, cause));
   }
 }

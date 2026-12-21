@@ -43,12 +43,16 @@ test("the settings without the AI: no AI section, no AI part, no AI in the names
 });
 
 test("no AI feature is usable while the AI is switched off – by the person, the workspace or the instance", () => {
-  const status = {
+  const ok = { ok: true };
+  const status: AiStatus = {
     enabled: true,
+    provider: null,
+    scope: "all",
+    userProviders: true,
     excludedPages: [],
-    features: { write: { ok: true }, ask: { ok: true }, whiteboard: { ok: true } },
+    features: { write: ok, summarize: ok, ask: ok, actions: ok, titles: ok, links: ok, database: ok, dashboards: ok, flashcards: ok, workflows: ok, assistant: ok, whiteboard: ok, handwriting: ok },
     device: { mode: "prefer", features: { write: true }, excludedPages: [] },
-  } as unknown as AiStatus;
+  };
   const device = { available: true, languages: ["de", "en"] } as never;
   assert.equal(aiUsable(status, "write"), true);
   for (const boot of [{ hidden: ["ai"], own: true }, { workspaceOff: ["ai"] }, { off: ["ai"] }]) {
@@ -64,7 +68,7 @@ test("no AI feature is usable while the AI is switched off – by the person, th
 // Every component that talks to the AI (its client, its endpoints), with
 // the gate it sits behind: its own check, or the component that opens it.
 const GATE = /aiUsable\(|useAiAvailability\(|useAiRoute\(|useAi\(\)|moduleShown\(|useModuleShown\(|moduleShownIn\(/;
-const OPENED_BY: Record<string, string> = {
+const OPENED_BY = new Map(Object.entries({
   "modules/ai/ui/ai-actions.tsx": "modules/ai/ui/ai-writer.tsx",
   "modules/ai/ui/ai-database.tsx": "modules/screens/ui/database-view.tsx",
   "modules/ai/ui/ai-plan.tsx": "modules/ai/ui/ai-ask.tsx",
@@ -82,7 +86,7 @@ const OPENED_BY: Record<string, string> = {
   "modules/journal/ui/journal-ai-summary.tsx": "modules/journal/ui/journal-parts.tsx",
   "modules/study/ui/ai-cards.tsx": "modules/study/ui/database-study.tsx",
   "modules/workflows/ui/start.tsx": "modules/workflows/ui/workflow-view.tsx",
-};
+}));
 const ADMIN = /^modules\/settings\/ui\/admin\//;
 
 function files(dir: string): string[] {
@@ -98,13 +102,14 @@ test("every AI entry point asks the switch", () => {
   for (const file of talking) {
     if (ADMIN.test(file)) continue;
     if (GATE.test(read(file))) continue;
-    const opener = OPENED_BY[file];
+    const opener = OPENED_BY.get(file);
     assert.ok(opener, `${file} talks to the AI without a gate: check the switch (aiUsable, useAiAvailability, useModuleShown("ai")) or name its opener here`);
     assert.match(read(opener), GATE, `${file}: its opener ${opener} has no gate`);
   }
   // The app hands the AI's status to its entry points only while it is on.
   const app = read("modules/app-shell/ui/workspace-app.tsx");
-  assert.match(app, /const uiAi = featureShown\("ai"\) \? boot\.ai : undefined;/);
+  // The fork's shell keeps its preferences in use-shell-preferences.ts.
+  assert.match(read("modules/app-shell/ui/preferences/use-shell-preferences.ts"), /const uiAi = featureShown\("ai"\) \? boot\.ai : undefined;/);
   assert.match(app, /<AiProvider status=\{uiAi \|\| null\}/);
 });
 

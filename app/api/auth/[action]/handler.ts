@@ -715,7 +715,7 @@ async function handlePOST(
         await rememberChallenge(token);
         return Response.json(options);
       }
-      const verifyUnlockPasskey = async (passkey: unknown) => {
+      const verifyUnlockPasskey = async (passkey: z.JSONType | undefined) => {
         const t = translate(locale);
         await checkAttempt(
           [...addressKey("ip", clientAddress(req.headers)), `totp:${user.id}`],
@@ -725,12 +725,12 @@ async function handlePOST(
         );
       };
       if (action === "protection-passkey") {
-        const input = z.object({ spaceId: z.uuid(), passkey: z.unknown() }).parse(await body());
+        const input = z.object({ spaceId: z.uuid(), passkey: z.json().optional() }).parse(await body());
         await verifyUnlockPasskey(input.passkey);
         return Response.json({ ok: true, ...(await transaction(async () => await unlockSpaceWithPasskey(user, input.spaceId))) });
       }
       if (action === "journal-passkey") {
-        const input = z.object({ pageId: z.uuid(), passkey: z.unknown() }).parse(await body());
+        const input = z.object({ pageId: z.uuid(), passkey: z.json().optional() }).parse(await body());
         await verifyUnlockPasskey(input.passkey);
         await transaction(async () => await unlockJournalPageWithPasskey(user, input.pageId));
         return Response.json({ ok: true });
@@ -766,7 +766,7 @@ async function handlePOST(
           );
         return Response.json({ ok: true });
       }
-      const verifyAppUnlock = async (target: { kind: "journal" | "space"; id: string }, secret: unknown) => {
+      const verifyAppUnlock = async (target: { kind: "journal" | "space"; id: string }, secret: string) => {
         const t = translate(locale);
         await checkAttempt(
           [...addressKey("ip", clientAddress(req.headers)), `totp:${user.id}`],
@@ -792,7 +792,7 @@ async function handlePOST(
       // Settings → Konto & Sicherheit: the apps that unlock with biometrics.
       if (action === "app-unlocks") return Response.json({ keys: await listAppUnlockKeys(user) }, { headers: { "Cache-Control": "no-store" } });
       if (action === "app-unlock-remove") {
-        await removeAppUnlockKey(user, ((await body()) as { id?: unknown } | null)?.id);
+        await removeAppUnlockKey(user, (await body()).id);
         return Response.json({ keys: await listAppUnlockKeys(user) });
       }
       // Profile → "E-Mail ändern …" (#405, modules/auth/email-change.ts): the pending

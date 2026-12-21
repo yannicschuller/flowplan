@@ -110,7 +110,7 @@
       "to": [
         "tests/browser/mobile-drawer-smooth.spec.ts"
       ],
-      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads."
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations."
     },
     {
       "from": "tests/browser/loading-skeletons.spec.ts",
@@ -41992,7 +41992,7 @@
       "to": [
         "tests/worker-pool.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Compare all export fields and check raw Buffers with typed jobs, validate fixture replies and error types, assert queue state synchronously and bound worker readiness polling. The PDF file source is compared with its files as base64 through a typed callback, without casts."
+      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Compare all export fields and check raw Buffers with typed jobs, validate fixture replies and error types, assert queue state synchronously and bound worker readiness polling. The PDF file source is compared with its files as base64 through a typed callback, without casts. WorkerInput gains { hog: true } for the fork's typed worker; the rejection narrows with instanceof HttpError."
     },
     {
       "from": "tests/workflow-run-messages.test.ts",
@@ -92232,7 +92232,7 @@
       "to": [
         "tests/mail-imap.test.ts"
       ],
-      "note": "Lint: startsWith instead of ^-regexes; awaited writer promise instead of void; IDLE push fails the test on a write error; rejection validators take Error instead of unknown; dropped `void server`."
+      "note": "Lint: startsWith instead of ^-regexes; awaited writer promise instead of void; IDLE push fails the test on a write error; rejection validators take Error instead of unknown; dropped `void server`. Strict lint: IDLE tests wait on deferreds instead of fixed sleeps; endsWith(\" IDLE\") instead of the regex."
     },
     {
       "from": "tests/mail-smtp.test.ts",
@@ -92886,7 +92886,7 @@
       "to": [
         "tests/ai-off.test.ts"
       ],
-      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/."
+      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/. The fork's UI lives in modules/: the entry-point scan reads files(\"modules\"), uiAi is checked in use-shell-preferences.ts (the split shell); strict lint: a full AiStatus object, OPENED_BY as a Map."
     },
     {
       "from": "tests/corners-pref.test.ts",
@@ -92894,7 +92894,7 @@
       "to": [
         "tests/corners-pref.test.ts"
       ],
-      "note": "K-Note's control corner --radius-control follows the corners setting too, so the sharp and round blocks list it."
+      "note": "K-Note's control corner --radius-control follows the corners setting too, so the sharp and round blocks list it. K-Note's --radius-control follows the corners setting too; strict lint: DOM globals via Object.assign, statusOrZod from helpers/rejection."
     },
     {
       "from": "tests/formula-date-format-1385.test.ts",
@@ -92910,7 +92910,7 @@
       "to": [
         "tests/mail-card.test.ts"
       ],
-      "note": "Sets the content language to German: the fork's default is Japanese."
+      "note": "Sets the content language to German: the fork's default is Japanese. Sets the content language to German (fork default Japanese); strict lint: body typed JsonValue."
     },
     {
       "from": "tests/mcp-read-large.test.ts",
@@ -92934,7 +92934,7 @@
       "to": [
         "tests/scheduling-grid-ui.test.ts"
       ],
-      "note": "Sets lang = \"de\": the fork's default language is Japanese and the test reads German texts."
+      "note": "Sets lang = \"de\": the fork's default language is Japanese and the test reads German texts. Strict lint: re-render via a show() function, no double casts, waitFor instead of a sleep."
     },
     {
       "from": "tests/scheduling-grid.test.ts",
@@ -92943,6 +92943,820 @@
         "tests/scheduling-grid.test.ts"
       ],
       "note": "icsShow and icsOccurrences both from modules/calendar/ical-event.ts, where the fork keeps them."
+    },
+    {
+      "from": "modules/scheduling/ui/scheduling-grid.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/scheduling/ui/scheduling-grid.tsx"
+      ],
+      "note": "Strict lint: free/busy load via useAbortableTask, measure and scroll in useLayoutSync, no-void handler. Tailwind (U4+): the grid's styles are utilities (meeting-touch: 600px or a coarse pointer); hooks kept: sg-hour, sg-row, hidden-times, sg-status, clash."
+    },
+    {
+      "from": "modules/scheduling/ui/scheduling-grid.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/scheduling/ui/scheduling-grid.tsx",
+        "modules/ui/ui/tailwind.css"
+      ],
+      "note": "Tailwind (U4+): utilities in scheduling-grid.tsx; 1px/6px/12px in gradients and offsets → rem; the hour line and the stripes as [background:…] shorthands."
+    },
+    {
+      "from": "modules/calendar/device-calendars.ts",
+      "names": [
+        "syncDeviceCalendar",
+        "unlinkDeviceCalendar",
+        "deviceCalendarSetup",
+        "eventCells"
+      ],
+      "to": [
+        "modules/calendar/device-calendars.ts"
+      ],
+      "note": "Strict lint: sync and unlink take parsed input (DeviceSyncInput/DeviceUnlinkInput), the route parses; NUL removed with replaceAll; inferred return types checked with satisfies."
+    },
+    {
+      "from": "app/api/device-calendars/[[...path]]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/device-calendars/[[...path]]/handler.ts"
+      ],
+      "note": "Parses the body with syncInput/unlinkInput before calling the module."
+    },
+    {
+      "from": "modules/calendar/ui/device-calendars-settings.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/calendar/ui/device-calendars-settings.tsx"
+      ],
+      "note": "Strict lint: load via useAbortableTask; no-void handler."
+    },
+    {
+      "from": "tests/device-calendars.test.ts",
+      "names": [],
+      "to": [
+        "tests/device-calendars.test.ts"
+      ],
+      "note": "Calls go through syncInput.parse as the route does; lastSync checked with Number.isFinite, route answer with zod, headers without conditional spread."
+    },
+    {
+      "from": "tests/browser/settings-calendar-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-calendar-list.spec.ts"
+      ],
+      "note": "Context options without conditional spread; no raised timeout."
+    },
+    {
+      "from": "tests/browser/sidebar-calendar-agenda.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-calendar-agenda.spec.ts"
+      ],
+      "note": "Cleanup failure noted on the test; no raised timeouts."
+    },
+    {
+      "from": "modules/shared/corners-pref.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/shared/corners-pref.ts"
+      ],
+      "note": "Strict lint: inputs typed z.JSONType | undefined instead of unknown."
+    },
+    {
+      "from": "modules/ui/corners-pref-client.ts",
+      "names": [
+        "setCornersLocal"
+      ],
+      "to": [
+        "modules/ui/corners-pref-client.ts"
+      ],
+      "note": "Strict lint: setCornersLocal takes z.JSONType | undefined."
+    },
+    {
+      "from": "modules/appearance/user-corners.ts",
+      "names": [
+        "setUserCorners"
+      ],
+      "to": [
+        "modules/appearance/user-corners.ts",
+        "modules/api/api.ts"
+      ],
+      "note": "Strict lint: setUserCorners takes parsed Corners; api.ts parses with cornersSchema."
+    },
+    {
+      "from": "modules/shared/install-hint.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/shared/install-hint.ts"
+      ],
+      "note": "Strict lint: count read with zod z.number(), parameters typed number / JSONType."
+    },
+    {
+      "from": "modules/mobile/user-install-hint.ts",
+      "names": [
+        "setUserInstallHint"
+      ],
+      "to": [
+        "modules/mobile/user-install-hint.ts",
+        "modules/api/api.ts"
+      ],
+      "note": "Strict lint: setUserInstallHint takes parsed InstallHintStep; api.ts parses."
+    },
+    {
+      "from": "modules/ui/app-biometric.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/ui/app-biometric.ts"
+      ],
+      "note": "Strict lint: error code read with a zod enum; the bridge types live in modules/shared/native-app-types.ts (type cycle with native-app.ts)."
+    },
+    {
+      "from": "modules/auth/app-unlock.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/auth/app-unlock.ts"
+      ],
+      "note": "Strict lint: secret and id checked with zod, parameters z.JSONType | undefined."
+    },
+    {
+      "from": "app/api/admin/backups/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/admin/backups/handler.ts"
+      ],
+      "note": "Strict lint: failure(cause) naming; Fetch Response."
+    },
+    {
+      "from": "modules/auth/ui/sign-out.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/auth/ui/sign-out.ts"
+      ],
+      "note": "Strict lint: typed LogoutAnswer instead of casts."
+    },
+    {
+      "from": "modules/settings-kit/settings-ai.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/settings-kit/settings-ai.ts"
+      ],
+      "note": "Strict lint: satisfies tables, own-key lookup, no conditional empty spreads."
+    },
+    {
+      "from": "modules/admin/backup-catalog.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/admin/backup-catalog.ts"
+      ],
+      "note": "Strict lint: declare global for the job, typed name/confirm, audit failures logged, cause naming."
+    },
+    {
+      "from": "modules/settings/ui/admin/backup-catalog.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/settings/ui/admin/backup-catalog.tsx"
+      ],
+      "note": "Strict lint: useAbortableTask load and staged notify (useLiveRef), useSubscription poll, useLayoutSync progress bar, .catch(reportError) handlers; converted classes as the fork's utilities."
+    },
+    {
+      "from": "modules/auth/ui/app-unlock-light.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/auth/ui/app-unlock-light.tsx"
+      ],
+      "note": "Strict lint: device read via useAbortableTask, derived null when not allowed, typed window.FlowplanApp."
+    },
+    {
+      "from": "modules/auth/ui/app-unlock.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/auth/ui/app-unlock.tsx"
+      ],
+      "note": "Strict lint: useBiometricDevice via useAbortableTask with reload=version; named request types, verifier added without conditional spread."
+    },
+    {
+      "from": "modules/auth/ui/app-unlocks.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/auth/ui/app-unlocks.tsx"
+      ],
+      "note": "Strict lint: load via useAbortableTask, remove with .catch(reportError); converted classes as the fork's utilities."
+    },
+    {
+      "from": "modules/settings/ui/user/account.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/settings/ui/user/account.tsx"
+      ],
+      "note": "Strict lint: sign-out button .catch(reportError)."
+    },
+    {
+      "from": "modules/ui/ui/skeleton.tsx",
+      "names": [
+        "useMarkBusy",
+        "SkeletonBusyScope"
+      ],
+      "to": [
+        "modules/ui/ui/skeleton.tsx"
+      ],
+      "note": "Strict lint: busy mark via useSubscription."
+    },
+    {
+      "from": "app/api/auth/[action]/handler.ts",
+      "names": [
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/auth/[action]/handler.ts"
+      ],
+      "note": "Strict lint: verifyAppUnlock secret typed string; app-unlock-remove passes the id without a cast."
+    },
+    {
+      "from": "tests/backup-catalog.test.ts",
+      "names": [],
+      "to": [
+        "tests/backup-catalog.test.ts"
+      ],
+      "note": "Strict lint: merged node:fs imports, Headers object, typed post body."
+    },
+    {
+      "from": "tests/app-unlock.test.ts",
+      "names": [],
+      "to": [
+        "tests/app-unlock.test.ts"
+      ],
+      "note": "Strict lint: generic status helper instead of () => unknown."
+    },
+    {
+      "from": "modules/app-shell/drawer-settle.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/app-shell/drawer-settle.ts"
+      ],
+      "note": "Strict lint: SettleEnv uses typed number ids instead of unknown and casts."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tab-preload.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tab-preload.ts"
+      ],
+      "note": "Strict lint: chunk map with satisfies and Object.hasOwn; prefetch failures go to a named prefetchFailed handler."
+    },
+    {
+      "from": "modules/publishing/public-site.ts",
+      "names": [
+        "publicationSearch"
+      ],
+      "to": [
+        "modules/publishing/public-site.ts"
+      ],
+      "note": "Strict lint: publicationSearch takes string | null; control characters stripped without a regex; named noRecordScope handler."
+    },
+    {
+      "from": "modules/publishing/space-publication.ts",
+      "names": [
+        "spacePublishInput",
+        "SpacePublishInput",
+        "publishSpace"
+      ],
+      "to": [
+        "modules/publishing/space-publication.ts",
+        "modules/api/api.ts"
+      ],
+      "note": "Strict lint: the input schema is exported and api.ts parses it before publishSpace."
+    },
+    {
+      "from": "modules/publishing/ui/public-site-nav.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/publishing/ui/public-site-nav.tsx"
+      ],
+      "note": "Strict lint: useMedia, useSubscription and useDocumentListener replace effects; search reset in the input's change handler; search answer checked with zod."
+    },
+    {
+      "from": "modules/publishing/ui/space-publish-dialog.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/publishing/ui/space-publish-dialog.tsx"
+      ],
+      "note": "Strict lint: first load through useAbortableTask, no-void handlers, no conditional spread; the sh-* classes carry the fork's share-dialog utilities."
+    },
+    {
+      "from": "modules/platform/worker-pool.ts",
+      "names": [
+        "outOfMemory",
+        "spawn"
+      ],
+      "to": [
+        "modules/platform/worker-pool.ts"
+      ],
+      "note": "Strict lint: outOfMemory takes an HttpError; resourceLimits set in a separate statement and passed through JobWorkerOptions."
+    },
+    {
+      "from": "modules/mcp/mcp.ts",
+      "names": [
+        "readPageTool"
+      ],
+      "to": [
+        "modules/mcp/mcp.ts"
+      ],
+      "note": "Strict lint: the caller checks instanceof HttpError; record and text facts as RecordPartFacts and TextPartFacts without conditional spread."
+    },
+    {
+      "from": "modules/import-export/markdown-export.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/import-export/markdown-export.ts"
+      ],
+      "note": "Strict lint: the Markdown result as a named MarkdownFile type, records added separately."
+    },
+    {
+      "from": "tests/drawer-settle.test.ts",
+      "names": [],
+      "to": [
+        "tests/drawer-settle.test.ts"
+      ],
+      "note": "Strict lint: block bodies instead of void, typed ids."
+    },
+    {
+      "from": "tests/sidebar-tab-prefetch.test.ts",
+      "names": [],
+      "to": [
+        "tests/sidebar-tab-prefetch.test.ts"
+      ],
+      "note": "Strict lint: prefetches awaited, the rejected one checked with assert.rejects."
+    },
+    {
+      "from": "tests/journal-pin-passkey.test.ts",
+      "names": [],
+      "to": [
+        "tests/journal-pin-passkey.test.ts"
+      ],
+      "note": "Strict lint: generic status helper."
+    },
+    {
+      "from": "tests/helpers/fake-worker.mjs",
+      "names": [],
+      "to": [
+        "tests/helpers/fake-worker.mjs"
+      ],
+      "note": "Strict lint: Array.from({ length }) instead of new Array(n)."
+    },
+    {
+      "from": "tests/browser/formula-date-format.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/formula-date-format.spec.ts"
+      ],
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking)."
+    },
+    {
+      "from": "tests/browser/sidebar-tab-loading.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tab-loading.spec.ts"
+      ],
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking)."
+    },
+    {
+      "from": "modules/mail/ui/account-dialog.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/account-dialog.tsx"
+      ],
+      "note": "Strict lint: no-void; discover/save/signIn starts end in a logging catch; form-error as the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/background.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/background.ts"
+      ],
+      "note": "Strict lint: no-void; the new-mail notification chain ends in a logging catch."
+    },
+    {
+      "from": "modules/mail/ui/use-mail.ts",
+      "names": [
+        "mailErrorText"
+      ],
+      "to": [
+        "modules/mail/ui/use-mail.ts"
+      ],
+      "note": "Strict lint: parameter renamed error → cause."
+    },
+    {
+      "from": "modules/mail/ui/oauth-return.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/oauth-return.tsx"
+      ],
+      "note": "Strict lint: hand-over in useSubscription; the channel closes in the cleanup."
+    },
+    {
+      "from": "modules/mail/ui/passkey-offer.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/passkey-offer.tsx"
+      ],
+      "note": "Strict lint: usePlatformPasskey reads a module store through useSyncExternalStore."
+    },
+    {
+      "from": "modules/mail/ui/mail-row-menu.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-row-menu.tsx"
+      ],
+      "note": "Strict lint: act/each generic, block body instead of void."
+    },
+    {
+      "from": "modules/mail/ui/mail-sidebar.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-sidebar.tsx"
+      ],
+      "note": "Strict lint: refresh-folder handlers use a named logging catch."
+    },
+    {
+      "from": "modules/mail/ui/vault-screens.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/vault-screens.tsx"
+      ],
+      "note": "Strict lint: no-void; unlock/load starts end in named logging catches."
+    },
+    {
+      "from": "modules/mail/ui/runtime.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/runtime.ts"
+      ],
+      "note": "Strict lint: empty catches log through warnFailure; the vault save queue chains with Promise.allSettled; request bodies typed JsonMembers; identity added in its own statement."
+    },
+    {
+      "from": "modules/mail/ui/mail-view.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-view.tsx"
+      ],
+      "note": "Strict lint: logging catches, effects as useSubscription/useAbortableTask/useEffectEvent, send callbacks through bindSendHandlers, background installed once per runtime, long-press timer cleared by a ref callback. Dates other than today as YYYY-MM-DD (displayDate), the fork's format, instead of day and short month."
+    },
+    {
+      "from": "modules/mail/ui/mail-reader.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-reader.tsx"
+      ],
+      "note": "Strict lint: message loaded with useAbortableTask, marked read in onSuccess; attachment URLs made and revoked in useSubscription."
+    },
+    {
+      "from": "modules/mail/ui/mail-compose.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-compose.tsx",
+        "modules/mail/ui/mail.css"
+      ],
+      "note": "Strict lint: draftRef updated in changeDraft, autosave in useSubscription with useEffectEvent, focus in useLayoutSync, logging catches; the suggestion list is div with listbox/option roles (mail.css selectors follow)."
+    },
+    {
+      "from": "modules/mail/ui/mail-actions.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-actions.tsx"
+      ],
+      "note": "Strict lint: no-void handlers with logging catches; locale added without a conditional empty spread."
+    },
+    {
+      "from": "modules/mail/ui/mail-settings.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/mail-settings.tsx"
+      ],
+      "note": "Strict lint: actions start through start() with a logging catch."
+    },
+    {
+      "from": "modules/mail/ui/share-dialog.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/ui/share-dialog.tsx"
+      ],
+      "note": "Strict lint: candidates through useAbortableTask; the chosen workspace derived from the share; no-void handlers."
+    },
+    {
+      "from": "app/api/mail/ai/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mail/ai/handler.ts"
+      ],
+      "note": "Fetch Response; strict lint: failure(cause); checks the AI switch with requireMailClientAi, then parses mailAiInput (same error order)."
+    },
+    {
+      "from": "app/api/mail/card/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mail/card/handler.ts"
+      ],
+      "note": "Fetch Response; strict lint: failure(cause)."
+    },
+    {
+      "from": "app/api/mail/shares/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mail/shares/handler.ts"
+      ],
+      "note": "Fetch Response; strict lint: failure(cause); parses mailShareInput before mailShareCommand."
+    },
+    {
+      "from": "modules/document-model/mail-card.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/document-model/mail-card.ts"
+      ],
+      "note": "Strict lint: stored card text read with z.string().catch(\"\"); control-character class via new RegExp(String.raw…)."
+    },
+    {
+      "from": "modules/mail/mail-ai.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-ai.ts"
+      ],
+      "note": "Strict lint: LANGUAGES/TONES with satisfies; named MailAiPrompt type; mailAi takes a parsed MailAiInput and still checks the AI switch."
+    },
+    {
+      "from": "modules/mail/mail-shares.ts",
+      "names": [
+        "mailShareCommand",
+        "sizeOf"
+      ],
+      "to": [
+        "modules/mail/mail-shares.ts"
+      ],
+      "note": "Strict lint: mailShareCommand takes MailShareInput (the route parses); sizeOf typed with the share data schema."
+    },
+    {
+      "from": "modules/mail/mail-app/accounts.ts",
+      "names": [
+        "normalizeAccount",
+        "normalizeContents"
+      ],
+      "to": [
+        "modules/mail/mail-app/accounts.ts"
+      ],
+      "note": "Strict lint: zod schemas with the same lenient fallbacks (catch defaults, broken entries dropped, dedupe and caps); input typed JsonValue."
+    },
+    {
+      "from": "modules/mail/mail-app/addresses.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-app/addresses.ts"
+      ],
+      "note": "Strict lint: named AddressList return type."
+    },
+    {
+      "from": "modules/mail/mail-app/inbox.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-app/inbox.ts"
+      ],
+      "note": "Strict lint: thread messages typed ListedEnvelope[] without the double cast."
+    },
+    {
+      "from": "modules/mail/mail-app/prefs.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-app/prefs.ts"
+      ],
+      "note": "Strict lint: device prefs from localStorage parsed with zod (same defaults)."
+    },
+    {
+      "from": "modules/mail/mail-app/send-queue.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-app/send-queue.ts"
+      ],
+      "note": "Strict lint: TimerHandle type, onFailed(job, cause), run is send(job).catch(onFailed), flush copies with Array.from."
+    },
+    {
+      "from": "modules/mail/mail-relay.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-relay.ts"
+      ],
+      "note": "Strict lint: FLOWPLAN_E2E_MAIL_RELAY parsed with z.record and a zod port check."
+    },
+    {
+      "from": "modules/mail/mail-vault-server.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/mail-vault-server.ts"
+      ],
+      "note": "Strict lint: identity added in a separate statement instead of a conditional spread; the fork's time-based version kept."
+    },
+    {
+      "from": "modules/mail/mail-vault.ts",
+      "names": [
+        "encryptShare"
+      ],
+      "to": [
+        "modules/mail/mail-vault.ts"
+      ],
+      "note": "Strict lint: encryptShare contents typed JsonValue."
+    },
+    {
+      "from": "modules/mail/tls.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/mail/tls.ts"
+      ],
+      "note": "Strict lint: the e2e root PEM global checked with zod."
+    },
+    {
+      "from": "modules/shared/mail-app-route.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/shared/mail-app-route.ts"
+      ],
+      "note": "Strict lint: control-character class via new RegExp(String.raw…)."
+    },
+    {
+      "from": "scripts/gallery/mail-seed.ts",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "scripts/gallery/mail-seed.ts"
+      ],
+      "note": "Strict lint: e2e root set with Object.assign(window, …); passkey stub via \"PublicKeyCredential\" in window, no casts."
+    },
+    {
+      "from": "tests/helpers/fake-mail-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/fake-mail-server.ts"
+      ],
+      "note": "Strict lint: recursive Token type, named HeadAndBody, instanceof Buffer, literal-marker RegExp; signals untilSent(count) and untilIdling()."
+    },
+    {
+      "from": "tests/browser/mail.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mail.spec.ts"
+      ],
+      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign."
+    },
+    {
+      "from": "tests/browser/mail-share.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mail-share.spec.ts"
+      ],
+      "note": "Strict lint: window global via Object.assign, no cast."
+    },
+    {
+      "from": "tests/mail-ai.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-ai.test.ts"
+      ],
+      "note": "Strict lint: Headers built in statements, raw body via zod, answer parsed with z.record."
+    },
+    {
+      "from": "tests/mail-shares.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-shares.test.ts"
+      ],
+      "note": "Strict lint: Headers/RequestInit in statements, body JsonValue, no empty catch."
+    },
+    {
+      "from": "tests/mail-app.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-app.test.ts"
+      ],
+      "note": "Strict lint: storage setItem with a block body."
+    },
+    {
+      "from": "tests/mail-passkey-offer.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-passkey-offer.test.ts"
+      ],
+      "note": "Strict lint: storage setItem with a block body."
+    },
+    {
+      "from": "tests/mail-fake-server.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-fake-server.test.ts"
+      ],
+      "note": "Strict lint: waits on fake.untilIdling() instead of fixed sleeps."
+    },
+    {
+      "from": "tests/mail-open-speed.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-open-speed.test.ts"
+      ],
+      "note": "Strict lint: waits on a first-task-running deferred instead of fixed sleeps."
     }
   ]
 }

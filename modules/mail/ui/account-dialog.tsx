@@ -24,6 +24,10 @@ const SAVES_SENT = /(^|\.)(gmail\.com|office365\.com|outlook\.com)$/i;
 // Only Thunderbird's ISPDB is asked (it is in the page's connect-src while
 // the mail client is on); a domain's own autoconfig host can't be listed
 // ahead in the Content Security Policy, so it is skipped.
+const actionFailed = (cause: unknown) => {
+  console.warn("Mail: account dialog action failed", cause);
+};
+
 async function fetchIspdb(url: string): Promise<string | null> {
   if (!url.startsWith(`${ISPDB_ORIGIN}/`)) return null;
   const response = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
@@ -205,8 +209,8 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
         className="mail-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (step === "address") void discover();
-          else void save(false);
+          if (step === "address") discover().catch(actionFailed);
+          else save(false).catch(actionFailed);
         }}
       >
         <label>
@@ -298,7 +302,9 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                     {t("Mit Microsoft angemeldet.", "Signed in with Microsoft.")}
                   </p>
                 ) : (
-                  <Button icon={<MicrosoftOutlookLogo size={16} />} onClick={() => void signIn()} loading={busy === "oauth"}>
+                  <Button icon={<MicrosoftOutlookLogo size={16} />} onClick={() => {
+                    signIn().catch(actionFailed);
+                  }} loading={busy === "oauth"}>
                     {t("Mit Microsoft anmelden", "Sign in with Microsoft")}
                   </Button>
                 )}
@@ -343,7 +349,9 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
             {tested && <p className="mail-found">{t("Verbindung klappt.", "Connection works.")}</p>}
             <div className="mail-actions-row">
               <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
-              {failedTest && <Button onClick={() => void save(true)}>{t("Trotzdem speichern", "Save anyway")}</Button>}
+              {failedTest && <Button onClick={() => {
+                    save(true).catch(actionFailed);
+                  }}>{t("Trotzdem speichern", "Save anyway")}</Button>}
               <Button type="submit" variant="primary" loading={busy === "test"}>
                 {t("Verbindung testen und speichern", "Test connection and save")}
               </Button>

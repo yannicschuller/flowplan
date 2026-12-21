@@ -27,6 +27,8 @@ import { setUserToolbarLayout, userToolbarLayoutState } from "@/modules/document
 import { setUserMotion, userMotion } from "@/modules/appearance/user-motion";
 import { setUserCorners, userCorners } from "@/modules/appearance/user-corners";
 import { setUserInstallHint, userInstallHint } from "@/modules/mobile/user-install-hint";
+import { cornersSchema } from "@/modules/shared/corners-pref";
+import { installHintStepSchema } from "@/modules/shared/install-hint";
 import { setUserFullWidthPages, userFullWidthPages } from "@/modules/documents/user-page-width";
 import { setUserCommentMargin, userCommentMargin } from "@/modules/comments/user-comment-margin";
 import { setUserPageComments, setUserSubpageList, userPageLayout } from "@/modules/document-model/user-page-layout";
@@ -312,7 +314,7 @@ import { convertPersonValues } from "@/modules/databases/person-values-server";
 import { field, view } from "@/modules/databases/database-schema";
 import { publishPage, protectPublication } from "@/modules/publishing/publication";
 import { publicAppearanceSchema } from "@/modules/publishing/public-appearance";
-import { publishSpace, spacePublication } from "@/modules/publishing/space-publication";
+import { publishSpace, spacePublication, spacePublishInput } from "@/modules/publishing/space-publication";
 import { protectionChanges } from "@/modules/publishing/share-access";
 import { adminResetTwoFactor } from "@/modules/auth/two-factor";
 import { manageShareLink } from "@/modules/publishing/share-links";
@@ -1305,11 +1307,11 @@ async function runCommand(
         break;
       // "Ecken": sharp, medium or round (#1374, modules/shared/corners-pref.ts).
       case "profile.corners":
-        result = await setUserCorners(user, b.corners);
+        result = await setUserCorners(user, cornersSchema.parse(b.corners));
         break;
       // "App installieren" closed, off for good or on again (#1374, modules/shared/install-hint.ts).
       case "profile.installHint":
-        result = await setUserInstallHint(user, b.installHint);
+        result = await setUserInstallHint(user, installHintStepSchema.parse(b.installHint));
         break;
       // Every page at full width for the caller (#257, modules/document-model/page-width-pref.ts).
       case "profile.fullWidthPages":
@@ -4572,7 +4574,7 @@ async function runCommand(
         result = await spacePublication(user, z.string().parse(b.spaceId));
         break;
       case "space.publish":
-        result = await publishSpace(user, b);
+        result = await publishSpace(user, spacePublishInput.parse(b));
         if (b.enabled === true) securityEvent("share.public", { actorId: user.id, detail: `space ${String(b.spaceId).slice(0, 64)}` });
         break;
       case "publication.copy":

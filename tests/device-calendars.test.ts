@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import type { Identity, Page, View } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-device-calendars-"));
@@ -17,7 +18,7 @@ const { id, one, all, run } = await import("../modules/platform/db");
 const { command, database, pageData } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { registerMobileDevice } = await import("../modules/mobile/mobile-devices");
-const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, eventTimes, safeUrl } = await import("../modules/calendar/device-calendars");
+const { syncDeviceCalendar, syncInput, deviceCalendarLinks, unlinkDeviceCalendar, eventTimes, safeUrl } = await import("../modules/calendar/device-calendars");
 const { withContentLocale } = await import("../modules/platform/content-locale");
 const route = await import("../app/api/device-calendars/[[...path]]/handler");
 
@@ -42,8 +43,10 @@ const other = await createWorkspace(stranger.user.id, "Elsewhere");
 const RANGE = { start: "2031-03-01T00:00:00Z", end: "2031-05-01T00:00:00Z" };
 const source = (calendarId = "cal-home", deviceId = "device-anna-iphone") => ({ deviceId, deviceName: "Annas iPhone", platform: "ios" as const, calendarId, title: "Privat", account: "iCloud" });
 type Ev = { uid: string; title: string; start: string; end: string; allDay?: boolean; location?: string; notes?: string; url?: string; timeZone?: string };
-const sync = (user: Identity, events: Ev[], extra: Record<string, unknown> = {}) =>
-  withContentLocale("de", () => syncDeviceCalendar(user, { workspaceId: wid, source: source(), range: RANGE, events, ...extra }));
+// The route parses the body before the sync (app/api/device-calendars).
+const syncBody = (user: Identity, body: z.input<typeof syncInput>) => syncDeviceCalendar(user, syncInput.parse(body));
+const sync = (user: Identity, events: Ev[], extra: Partial<z.input<typeof syncInput>> = {}) =>
+  withContentLocale("de", () => syncBody(user, { workspaceId: wid, source: source(), range: RANGE, events, ...extra }));
 const rowsOf = async (pageId: string) =>
   (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => ({ ...(JSON.parse(r.cells) as Record<string, unknown>), id: r.id }) as Record<string, unknown> & { id: string });
 const versionOf = async (rowId: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version;
@@ -115,9 +118,11 @@ test("the first sync makes a calendar database in the private space; later ones 
   // The person's links.
   const links = await deviceCalendarLinks(anna.user);
   assert.equal(links.length, 1);
+  const { lastSync, ...link } = links[0];
+  assert.ok(Number.isFinite(lastSync), "the last sync's time");
   assert.deepEqual(
-    { ...links[0], lastSync: typeof links[0].lastSync },
-    { deviceId: "device-anna-iphone", deviceName: "Annas iPhone", platform: "ios", calendarId: "cal-home", title: "Privat", color: null, account: "iCloud", workspaceId: wid, databaseId, databaseTitle: "Privat (Annas iPhone)", lastSync: "number", count: 3 },
+    link,
+    { deviceId: "device-anna-iphone", deviceName: "Annas iPhone", platform: "ios", calendarId: "cal-home", title: "Privat", color: null, account: "iCloud", workspaceId: wid, databaseId, databaseTitle: "Privat (Annas iPhone)", count: 3 },
   );
   assert.deepEqual(await deviceCalendarLinks(ben.user), []);
 });
@@ -181,19 +186,19 @@ test("the device's properties are read-only in Flowplan; others stay editable", 
 
 test("only members who may write, only into their own link's database", async () => {
   // A workspace the person is not in.
-  await assert.rejects(async () => await withContentLocale("de", () => syncDeviceCalendar(anna.user, { workspaceId: other, source: source("cal-x"), range: RANGE, events: [] })), /Keine Berechtigung/);
+  await assert.rejects(async () => await withContentLocale("de", () => syncBody(anna.user, { workspaceId: other, source: source("cal-x"), range: RANGE, events: [] })), /Keine Berechtigung/);
   // Guests and read tokens write nothing.
-  await assert.rejects(async () => await withContentLocale("de", () => syncDeviceCalendar(gast.user, { workspaceId: wid, source: source("cal-g", "device-gast"), range: RANGE, events: [] })), /Gäste/);
-  await assert.rejects(async () => await withContentLocale("de", () => syncDeviceCalendar({ ...anna.user, apiScope: "read" }, { workspaceId: wid, source: source(), range: RANGE, events: [] })), /nur lesen/);
+  await assert.rejects(async () => await withContentLocale("de", () => syncBody(gast.user, { workspaceId: wid, source: source("cal-g", "device-gast"), range: RANGE, events: [] })), /Gäste/);
+  await assert.rejects(async () => await withContentLocale("de", () => syncBody({ ...anna.user, apiScope: "read" }, { workspaceId: wid, source: source(), range: RANGE, events: [] })), /nur lesen/);
   // Ben syncs a calendar with the same ids: a database of his own, Anna's untouched.
-  const his = await withContentLocale("de", () => syncDeviceCalendar(ben.user, { workspaceId: wid, source: source(), range: RANGE, events: [standup] }));
+  const his = await withContentLocale("de", () => syncBody(ben.user, { workspaceId: wid, source: source(), range: RANGE, events: [standup] }));
   assert.notEqual(his.databaseId, databaseId);
   assert.equal(his.databaseCreated, true);
   assert.deepEqual((await rowsOf(his.databaseId)).map((r) => r.title), ["Standup"]);
   assert.equal((await rowsOf(databaseId)).length, 2);
   // A linked calendar stays in its workspace.
   await run("INSERT INTO members VALUES(?,?,?)", other, anna.user.id, "editor");
-  await assert.rejects(async () => await withContentLocale("de", () => syncDeviceCalendar(anna.user, { workspaceId: other, source: source(), range: RANGE, events: [] })), /anderen Arbeitsbereich/);
+  await assert.rejects(async () => await withContentLocale("de", () => syncBody(anna.user, { workspaceId: other, source: source(), range: RANGE, events: [] })), /anderen Arbeitsbereich/);
   // Input limits: the range, the events.
   await assert.rejects(async () => await sync(anna.user, [], { range: { start: RANGE.end, end: RANGE.start } }), /Zeitraum/);
   await assert.rejects(async () => await sync(anna.user, [], { range: { start: "2031-01-01T00:00:00Z", end: "2034-01-01T00:00:00Z" } }), /Zeitraum/);
@@ -207,14 +212,16 @@ test("the route: device token, input and limits", async () => {
   const { deviceToken } = await registerMobileDevice(acc.user, acc.token, { installationId: randomUUID(), platform: "android" });
   const ctx = (path?: string[]) => ({ params: Promise.resolve(path ? { path } : {}) });
   const body = (events: Ev[] = [holiday]) => JSON.stringify({ workspaceId: wid, source: { ...source("cal-carla", "device-carla-pixel"), platform: "android" }, range: RANGE, events });
-  const post = (authorization: string | null, text: string, path = ["sync"]) =>
-    route.POST(new Request(`http://localhost/api/device-calendars/${path.join("/")}`, { method: "POST", headers: { "content-type": "application/json", ...(authorization ? { authorization } : {}) }, body: text }), ctx(path));
+  const post = (authorization: string | null, text: string, path = ["sync"]) => {
+    const headers = new Headers({ "content-type": "application/json" });
+    if (authorization) headers.set("authorization", authorization);
+    return route.POST(new Request(`http://localhost/api/device-calendars/${path.join("/")}`, { method: "POST", headers, body: text }), ctx(path));
+  };
   assert.equal((await post("Bearer fpd_notavalidtokenatallxxxxxxxxxxxx", body())).status, 401);
   const ok = await post(`Bearer ${deviceToken}`, body());
   assert.equal(ok.status, 200);
-  const answer = (await ok.json()) as { databaseId: string; created: number; updated: number; removed: number };
+  const answer = z.object({ databaseId: z.string(), created: z.number(), updated: z.number(), removed: z.number() }).parse(await ok.json());
   assert.equal(answer.created, 1);
-  assert.equal(typeof answer.databaseId, "string");
   // Unknown paths, bad input.
   assert.equal((await post(`Bearer ${deviceToken}`, body(), ["nope"])).status, 404);
   assert.equal((await post(`Bearer ${deviceToken}`, "{not json")).status, 400);

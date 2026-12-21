@@ -68,7 +68,7 @@ export async function openGalleryMail(page: Page, ctx: SceneContext, hash = "#ma
   if (!fake) throw new Error("No fake mail server: run the gallery with --dist .next-e2e (and openssl).");
   await galleryMailVault(ctx);
   await page.addInitScript((pem) => {
-    (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+    Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
   }, fake.caPem);
   await ctx.open(hash);
   await page.getByRole("heading", { name: "Unlock mail" }).waitFor({ timeout: 20_000 });
@@ -133,7 +133,6 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
 // authenticator, so the scenes of the passkey offer answer the question.
 export async function stubPlatformAuthenticator(page: Page) {
   await page.addInitScript(() => {
-    const credential = window.PublicKeyCredential as unknown as Record<string, unknown> | undefined;
-    if (credential) credential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
+    if ("PublicKeyCredential" in window) window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
   });
 }

@@ -79,6 +79,7 @@ import { CommandQueue } from "@/modules/mail/mail-app/command-queue";
 import { mailCardHash } from "@/modules/document-model/mail-card";
 import { setMailKnown, type MailCardOpen } from "@/modules/mail/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/modules/mail/mail-shares";
+import type { JsonMembers } from "@/modules/shared/json-value";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
 export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
@@ -168,14 +169,17 @@ const CACHE_DB = "flowplan-mail";
 class VaultConflict extends Error {}
 
 // Errors a connection does not survive: the next use connects anew.
-const connectionLost = (error: unknown) =>
-  error instanceof RelayError ||
-  (error instanceof ImapError && (error.status === "CLOSED" || error.status === "BYE" || error.status === "TIMEOUT" || error.status === "PROTOCOL")) ||
-  (error instanceof Error && error.name === "TlsError");
+const connectionLost = (cause: unknown) =>
+  cause instanceof RelayError ||
+  (cause instanceof ImapError && (cause.status === "CLOSED" || cause.status === "BYE" || cause.status === "TIMEOUT" || cause.status === "PROTOCOL")) ||
+  (cause instanceof Error && cause.name === "TlsError");
+const warnFailure = (message: string) => (cause: unknown) => {
+  console.warn(message, cause);
+};
 
 type VaultAnswer = { vault: StoredVault | null };
 
-async function sharesRequest(body?: unknown, query = ""): Promise<Response> {
+async function sharesRequest(body?: JsonMembers, query = ""): Promise<Response> {
   return fetch(`/api/mail/shares${query}`, {
     method: body ? "POST" : "GET",
     cache: "no-store",
@@ -184,14 +188,14 @@ async function sharesRequest(body?: unknown, query = ""): Promise<Response> {
     body: body ? JSON.stringify(body) : undefined,
   });
 }
-async function sharesPost<T = Record<string, unknown>>(body: unknown): Promise<T> {
+async function sharesPost<T = Record<string, unknown>>(body: JsonMembers): Promise<T> {
   const response = await sharesRequest(body);
   if (!response.ok) throw await vaultError(response);
   return (await response.json()) as T;
 }
 export type ShareCandidates = { people: { userId: string; name: string; email: string; publicKey: string | null }[]; workspaces: { id: string; name: string }[] };
 
-async function vaultRequest(method: "GET" | "PUT" | "DELETE", body?: unknown): Promise<Response> {
+async function vaultRequest(method: "GET" | "PUT" | "DELETE", body?: JsonMembers): Promise<Response> {
   return fetch("/api/mail/vault", {
     method,
     cache: "no-store",
@@ -242,7 +246,7 @@ export class MailRuntime {
   onNewMail: ((account: MailAccount, envelopes: CachedEnvelope[]) => void) | null = null;
   // Read/unread/flagged changes a folder sync running meanwhile must not undo.
   private flagEdits = new FlagEdits();
-  onSendFailed: ((job: SendJob, error: unknown) => void) | null = null;
+  onSendFailed: ((job: SendJob, cause: unknown) => void) | null = null;
   onSent: ((job: SendJob) => void) | null = null;
 
   constructor(
@@ -452,7 +456,7 @@ export class MailRuntime {
       opened = await unlockWithDevice(this.body, biometricSecretBytes(secret));
     } catch {
       // Its entry was removed from the vault (another device, the settings).
-      await bridge.remove("mail").catch(() => undefined);
+      await bridge.remove("mail").catch(warnFailure("Mail: app key not removed"));
       rememberAppDevice(this.userId, null);
       throw new Error("app-key-revoked");
     }
@@ -482,7 +486,7 @@ export class MailRuntime {
     await this.storeBody(removeDevice(this.body, id));
     if (id === thisAppDevice(this.userId)) {
       rememberAppDevice(this.userId, null);
-      await appBiometric()?.remove("mail").catch(() => undefined);
+      await appBiometric()?.remove("mail").catch(warnFailure("Mail: app key not removed"));
     }
   }
   get appDeviceId() {
@@ -530,10 +534,10 @@ export class MailRuntime {
       recents: contents.recents,
     });
     this.startWatching();
-    for (const account of contents.accounts) void this.refreshFolders(account.id).catch(() => undefined);
+    for (const account of contents.accounts) this.refreshFolders(account.id).catch(warnFailure("Mail: folders not refreshed"));
     // The vault's key pair for shared mailboxes: vaults from before get one
     // now. Without it stored, nothing can be shared with this vault.
-    void this.openShares(key);
+    this.openShares(key).catch(warnFailure("Mail: shared mailboxes not opened"));
   }
 
   private async openShares(key: VaultKey) {
@@ -617,7 +621,7 @@ export class MailRuntime {
     this.publishShares(waiting);
     for (const [id, entry] of next) {
       const old = before.get(id);
-      if (!old) void this.refreshFolders(id).catch(() => undefined);
+      if (!old) this.refreshFolders(id).catch(warnFailure("Mail: folders not refreshed"));
       else if (JSON.stringify(old.account) !== JSON.stringify(entry.account)) this.dropClient(id);
     }
     for (const id of before.keys()) if (!next.has(id) && !this.contents.accounts.some((a) => a.id === id)) this.dropClient(id);
@@ -745,7 +749,10 @@ export class MailRuntime {
     for (const f of folders) if ((await mailCardHash(account.id, "folder", f.path)) === card.folder) folder = f.path;
     if (!folder) return null;
     const matches = async (messageId: string | null | undefined) => !card.message || (!!messageId && (await mailCardHash(account.id, "message", messageId.trim())) === card.message);
-    const atUid = await this.envelope(account.id, folder, card.uid).catch(() => null);
+    const atUid = await this.envelope(account.id, folder, card.uid).catch((cause) => {
+      console.warn("Mail: envelope not read", cause);
+      return null;
+    });
     if (atUid && (await matches(atUid.messageId))) return { account: account.id, folder, uid: card.uid };
     if (!card.message || !card.date) return null;
     const day = new Date(card.date);
@@ -775,7 +782,7 @@ export class MailRuntime {
     this.generation++;
     this.watchAbort?.abort();
     this.watchAbort = null;
-    for (const client of this.clients.values()) void client.then((c) => c.logout()).catch(() => undefined);
+    for (const client of this.clients.values()) client.then((c) => c.logout()).catch(warnFailure("Mail: logout failed"));
     this.clients.clear();
     this.selected.clear();
     this.queues.clear();
@@ -802,11 +809,13 @@ export class MailRuntime {
     // Exactly the fields the server takes (it refuses any other, strictly).
     const { format, passphrase, recovery, prf, data, identity } = body;
     const devices = body.devices ?? [];
-    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, devices, data, ...(identity ? { identity } : {}) });
+    const fields: VaultBody = { format, passphrase, recovery, prf, devices, data };
+    if (identity) fields.identity = identity;
+    const response = await vaultRequest("PUT", { baseVersion: this.body.version, ...fields });
     if (response.status === 409) throw new VaultConflict();
     if (!response.ok) throw await vaultError(response);
     const stored = (await response.json()) as { version: number; updatedAt: number };
-    this.body = { format, passphrase, recovery, prf, devices, data, ...(identity ? { identity } : {}), ...stored };
+    this.body = { ...fields, ...stored };
     this.set({ passkeys: this.body.prf.map((p) => p.credentialId), devices: devicesOf(this.body) });
   }
 
@@ -836,7 +845,7 @@ export class MailRuntime {
       throw new Error("conflict");
     };
     const task = this.saving.then(run, run);
-    this.saving = task.catch(() => undefined);
+    this.saving = Promise.allSettled([task]);
     return task;
   }
 
@@ -855,7 +864,7 @@ export class MailRuntime {
     try {
       await this.smtpLogin(smtp, account);
     } finally {
-      await smtp.quit().catch(() => undefined);
+      await smtp.quit().catch(warnFailure("Mail: SMTP quit failed"));
     }
   }
 
@@ -871,7 +880,7 @@ export class MailRuntime {
     });
     // New sign-in data: the old connection goes.
     this.dropClient(account.id);
-    void this.refreshFolders(account.id).catch(() => undefined);
+    this.refreshFolders(account.id).catch(warnFailure("Mail: folders not refreshed"));
     this.restartWatching();
   }
 
@@ -891,8 +900,11 @@ export class MailRuntime {
   private async forgetAccount(id: string) {
     this.shared.delete(id);
     this.dropClient(id);
-    const cache = await this.cacheFor(id).catch(() => null);
-    await cache?.clear().catch(() => undefined);
+    const cache = await this.cacheFor(id).catch((cause) => {
+      console.warn("Mail: cache not opened", cause);
+      return null;
+    });
+    await cache?.clear().catch(warnFailure("Mail: cache not cleared"));
     this.caches.delete(id);
     const folders = { ...this.snapshot.folders };
     delete folders[id];
@@ -917,12 +929,12 @@ export class MailRuntime {
     this.tokens.set(account.id, fresh);
     if (fresh.refreshToken && fresh.refreshToken !== account.auth.refreshToken) {
       const refreshToken = fresh.refreshToken;
-      if (this.shared.has(account.id) && account.auth.kind === "oauth") void this.saveShared({ ...account, auth: { ...account.auth, refreshToken } }).catch(() => undefined);
+      if (this.shared.has(account.id) && account.auth.kind === "oauth") this.saveShared({ ...account, auth: { ...account.auth, refreshToken } }).catch(warnFailure("Mail: refresh token not saved"));
       else
-        void this.update((c) => ({
+        this.update((c) => ({
         ...c,
         accounts: c.accounts.map((a) => (a.id === account.id && a.auth.kind === "oauth" ? { ...a, auth: { ...a.auth, refreshToken } } : a)),
-      })).catch(() => undefined);
+      })).catch(warnFailure("Mail: refresh token not saved"));
     }
     return fresh.accessToken;
   }
@@ -961,7 +973,7 @@ export class MailRuntime {
     const promise = this.connectAccount(account).then(
       (client) => {
         if (generation !== this.generation) {
-          void client.logout();
+          client.logout().catch(warnFailure("Mail: logout failed"));
           throw new Error("locked");
         }
         this.setConnection(accountId, { state: "ready" });
@@ -982,7 +994,7 @@ export class MailRuntime {
     const client = this.clients.get(accountId);
     this.clients.delete(accountId);
     this.selected.delete(accountId);
-    void client?.then((c) => c.close()).catch(() => undefined);
+    client?.then((c) => c.close()).catch(warnFailure("Mail: connection not closed"));
   }
 
   // One command sequence of an account at a time (a SELECT of one must not
@@ -1033,7 +1045,7 @@ export class MailRuntime {
   }
 
   private async clearDeviceCache() {
-    for (const cache of this.caches.values()) await cache.clear().catch(() => undefined);
+    for (const cache of this.caches.values()) await cache.clear().catch(warnFailure("Mail: cache not cleared"));
     this.caches.clear();
     try {
       await new Promise<void>((resolve) => {
@@ -1270,7 +1282,7 @@ export class MailRuntime {
       if (!read) throw new Error("gone");
       raw = read.raw;
       omitted = read.omitted;
-      if (read.complete) void cache.putBody(folder, uid, read.raw).catch(() => undefined);
+      if (read.complete) cache.putBody(folder, uid, read.raw).catch(warnFailure("Mail: body not cached"));
     }
     const parsed = await parseMessage(raw);
     if (omitted.length) parsed.omitted = omitted;
@@ -1338,7 +1350,7 @@ export class MailRuntime {
       },
       { priority: true },
     );
-    if (raw) void cache.putBody(folder, uid, raw).catch(() => undefined);
+    if (raw) cache.putBody(folder, uid, raw).catch(warnFailure("Mail: body not cached"));
     return raw ?? null;
   }
 
@@ -1408,7 +1420,7 @@ export class MailRuntime {
         this.set({ lists });
       }
     } catch (error) {
-      await this.openList(account, folder).catch(() => undefined);
+      await this.openList(account, folder).catch(warnFailure("Mail: list not reopened"));
       throw error;
     }
   }
@@ -1479,19 +1491,19 @@ export class MailRuntime {
       const result = await smtp.send(built.envelope.from, built.envelope.to, built.raw);
       if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
     } finally {
-      await smtp.quit().catch(() => undefined);
+      await smtp.quit().catch(warnFailure("Mail: SMTP quit failed"));
     }
     // After the mail went out: a copy in "Gesendet", the draft gone, the
     // original marked answered, the recipients remembered. Failures here
     // do not make the sent mail unsent.
     const sent = this.folderOf(account.id, "sent");
     if (sent && !account.sentSavedByServer)
-      await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(() => undefined);
-    if (job.draft) await this.discardDraft(account.id, job.draft).catch(() => undefined);
-    if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(() => undefined);
+      await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(warnFailure("Mail: sent copy not saved"));
+    if (job.draft) await this.discardDraft(account.id, job.draft).catch(warnFailure("Mail: draft not discarded"));
+    if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(warnFailure("Mail: answered flag not set"));
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
-    void this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(() => undefined);
-    if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) void this.openList(account.id, sent.path).catch(() => undefined);
+    this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(warnFailure("Mail: recipients not remembered"));
+    if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) this.openList(account.id, sent.path).catch(warnFailure("Mail: list not reopened"));
     this.onSent?.(job);
   }
 
@@ -1502,9 +1514,9 @@ export class MailRuntime {
     if (!drafts) return null;
     const built = buildMessage({ ...message, date: new Date() });
     const appended = await this.exclusive(accountId, (client) => client.append(drafts.path, built.raw, { flags: ["\\Draft", "\\Seen"] }));
-    if (previous) await this.discardDraft(accountId, previous).catch(() => undefined);
+    if (previous) await this.discardDraft(accountId, previous).catch(warnFailure("Mail: draft not discarded"));
     const listed = this.snapshot.lists[listKey(accountId, drafts.path)];
-    if (listed) void this.openList(accountId, drafts.path).catch(() => undefined);
+    if (listed) this.openList(accountId, drafts.path).catch(warnFailure("Mail: list not reopened"));
     return appended ? { folder: drafts.path, uid: appended.uid } : null;
   }
 
@@ -1514,7 +1526,7 @@ export class MailRuntime {
       await client.store(String(draft.uid), "+", ["\\Deleted"], { silent: true });
       await client.expunge(String(draft.uid));
     });
-    await (await this.cacheFor(accountId)).removeMessages(draft.folder, [draft.uid]).catch(() => undefined);
+    await (await this.cacheFor(accountId)).removeMessages(draft.folder, [draft.uid]).catch(warnFailure("Mail: draft not removed from the cache"));
     this.patchEnvelopes(accountId, draft.folder, [draft.uid], () => null);
   }
 
@@ -1538,7 +1550,7 @@ export class MailRuntime {
     this.watchAbort?.abort();
     const abort = new AbortController();
     this.watchAbort = abort;
-    for (const account of this.snapshot.accounts) void this.watch(account.id, this.generation, abort.signal);
+    for (const account of this.snapshot.accounts) this.watch(account.id, this.generation, abort.signal).catch(warnFailure("Mail: watching stopped"));
   }
   private restartWatching() {
     if (this.unlocked) this.startWatching();
@@ -1584,10 +1596,10 @@ export class MailRuntime {
   // Pull to refresh, the "Aktualisieren" button.
   async refresh(account: string, folder: string) {
     if (account === UNIFIED) {
-      await Promise.all(this.snapshot.accounts.map((a) => this.refreshFolders(a.id).catch(() => undefined)));
+      await Promise.all(this.snapshot.accounts.map((a) => this.refreshFolders(a.id).catch(warnFailure("Mail: folders not refreshed"))));
       return this.openUnified();
     }
-    await this.refreshFolders(account).catch(() => undefined);
+    await this.refreshFolders(account).catch(warnFailure("Mail: folders not refreshed"));
     return this.openList(account, folder);
   }
 }
@@ -1687,7 +1699,7 @@ export function mailRuntime(boot: MailClientBoot, userId: string): MailRuntime {
   if (instance && instance.userId === userId) return instance;
   instance?.lock();
   instance = new MailRuntime(boot, userId);
-  void instance.load();
+  instance.load().catch(warnFailure("Mail: vault not loaded"));
   return instance;
 }
 export const currentMailRuntime = () => instance;

@@ -8,7 +8,7 @@
 // and handing the mail to Flowplan (task, page, record, reference) and to
 // the AI, both only on a click.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArrowBendDoubleUpLeft,
@@ -32,7 +32,9 @@ import { isFlagged, isUnread, type ListedEnvelope } from "@/modules/mail/mail-ap
 import { allowSender, remoteAllowed } from "@/modules/mail/mail-app/prefs";
 import { accountLabel } from "@/modules/mail/mail-app/accounts";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { useT } from "@/modules/i18n/ui/i18n";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { downloadBlob } from "@/modules/ui/ui/ui";
@@ -76,40 +78,34 @@ export function MailReader({
   onClosed: () => void;
 }) {
   const t = useT();
-  const locale = useLocale();
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
   const [mail, setMail] = useState<ParsedMail | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [loadOnce, setLoadOnce] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const { account, folder, uid } = envelope;
   const accountInfo = runtime.account(account);
   const sender = envelope.from[0]?.address ?? mail?.from?.address ?? "";
 
-  useEffect(() => {
-    let live = true;
-    setMail(null);
-    setError(null);
-    setLoadOnce(false);
-    runtime
-      .message(account, folder, uid)
-      .then((parsed) => {
-        if (!live) return;
-        setMail(parsed);
-        requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
-      })
-      .catch((e) => live && setError(e));
-    return () => {
-      live = false;
-    };
-  }, [runtime, account, folder, uid]);
-
-  // Open = read (Settings → Mail), once the content is there.
-  useEffect(() => {
-    if (mail && snapshot.settings.markReadOnOpen && isUnread(envelope)) void runtime.setFlag(account, folder, [uid], "\\Seen", true).catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mail]);
+  const loadMessage = useCallback(() => runtime.message(account, folder, uid), [runtime, account, folder, uid]);
+  useAbortableTask(loadMessage, {
+    onStart: () => {
+      setMail(null);
+      setError(null);
+      setLoadOnce(false);
+    },
+    onSuccess: (parsed) => {
+      setMail(parsed);
+      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+      // Open = read (Settings → Mail), once the content is there.
+      if (snapshot.settings.markReadOnOpen && isUnread(envelope))
+        runtime.setFlag(account, folder, [uid], "\\Seen", true).catch((cause) => {
+          console.warn("Mail: not marked as read", cause);
+        });
+    },
+    onError: setError,
+  });
 
   const allowRemote = remoteAllowed(snapshot.settings, sender, loadOnce);
   const body = useMemo(() => {
@@ -139,9 +135,9 @@ export function MailReader({
   const flagged = isFlagged(envelope);
   const folders = snapshot.folders[account] ?? [];
   const archive = runtime.folderOf(account, "archive");
-  const act = (work: () => Promise<unknown>, closes = false) => {
+  const act = <T,>(work: () => Promise<T>, closes = false) => {
     if (closes) onClosed();
-    void work().catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)));
+    work().catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)));
   };
 
   return (
@@ -246,7 +242,10 @@ export function MailReader({
             {t("Einmal laden", "Load once")}
           </Button>
           {sender && (
-            <Button size="sm" variant="ghost" onClick={() => void runtime.update((c) => ({ ...c, settings: allowSender(c.settings, sender) })).catch((e) => ctx.notifyError(mailErrorText(e, t)))}>
+            <Button size="sm" variant="ghost" onClick={() => {
+                runtime.update((c) => ({ ...c, settings: allowSender(c.settings, sender) })).catch((e) => ctx.notifyError(mailErrorText(e, t)));
+              }}
+            >
               {t("Immer für diesen Absender", "Always for this sender")}
             </Button>
           )}
@@ -299,7 +298,7 @@ export function MailReader({
 function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onDownload: (file: OmittedAttachment, name: string) => void }) {
   const t = useT();
   const [urls, setUrls] = useState<string[]>([]);
-  useEffect(() => {
+  useSubscription(() => {
     const made = files.map((f) => URL.createObjectURL(new Blob([f.content as BlobPart], { type: f.mimeType || "application/octet-stream" })));
     setUrls(made);
     return () => made.forEach((u) => URL.revokeObjectURL(u));

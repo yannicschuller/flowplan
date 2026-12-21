@@ -4,10 +4,11 @@
 // new ones joining by themselves – with a start page, and the options of a
 // page's publication (side bar, copying, arrow after links, look, password,
 // end date, custom domain). Loaded on demand (modules/app-shell/ui/workspace-app.tsx).
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { ArrowSquareOut, Check, Copy, Globe } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Select } from "@/modules/ui/ui/select";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
 import { PublicationLook } from "./share-dialog";
@@ -59,35 +60,36 @@ export default function SpacePublishDialog({
   const [start, setStart] = useState(initial?.startPageId || initial?.pages[0]?.id || "");
   const sharing = usePublicSharing(true);
   const mayShare = !sharing || sharing.allowed;
-  const reportError = useRef(onError);
-  useEffect(() => {
-    reportError.current = onError;
-  }, [onError]);
-  const load = useCallback(async () => {
+  const fetchState = useCallback(() => api<SpacePublicationState>("/api/command", { action: "space.publication", spaceId }), [spaceId]);
+  const applyState = (next: SpacePublicationState) => {
+    setState(next);
+    setStart((s) => next.startPageId || s || next.pages[0]?.id || "");
+  };
+  const load = async () => {
     try {
-      const next = await api<SpacePublicationState>("/api/command", { action: "space.publication", spaceId });
-      setState(next);
-      setStart((s) => next.startPageId || s || next.pages[0]?.id || "");
+      applyState(await fetchState());
     } catch (e) {
-      reportError.current((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     }
-  }, [spaceId]);
-  useEffect(() => {
-    if (!initial) void load();
-  }, [initial, load]);
+  };
+  // Asked once on opening; the gallery passes the state instead.
+  const firstState = useCallback(async () => (initial ? null : await fetchState()), [initial, fetchState]);
+  useAbortableTask(firstState, {
+    onSuccess: (next) => {
+      if (next) applyState(next);
+    },
+    onError: (e) => onError(e.message),
+  });
   const publish = async (patch: { enabled: boolean; startPageId?: string; allowCopy?: boolean; externalLinkIcon?: boolean; sidebar?: boolean; appearance?: PublicAppearanceChange }) => {
     setBusy(true);
     try {
-      const next = await api<SpacePublicationState>("/api/command", {
-        action: "space.publish",
-        spaceId,
-        ...patch,
-        ...(patch.enabled && !patch.startPageId && start ? { startPageId: start } : {}),
-      });
+      const body = { action: "space.publish", spaceId, ...patch };
+      if (patch.enabled && !patch.startPageId && start) body.startPageId = start;
+      const next = await api<SpacePublicationState>("/api/command", body);
       setState(next);
       if (next.startPageId) setStart(next.startPageId);
     } catch (e) {
-      onError((e as Error).message);
+      onError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -149,7 +151,7 @@ export default function SpacePublishDialog({
               aria-labelledby={`${id}-publish`}
               aria-describedby={`${id}-publish-note`}
               disabled={!editable || busy || state.encrypted || (!published && (!mayShare || !state.pages.length))}
-              onClick={() => void publish({ enabled: !published })}
+              onClick={() => publish({ enabled: !published })}
             >
               <span />
             </button>
@@ -175,9 +177,9 @@ export default function SpacePublishDialog({
                 aria-labelledby={`${id}-start`}
                 value={start}
                 disabled={!editable || busy}
-                onChange={(e) => {
+                onChange={async (e) => {
                   setStart(e.target.value);
-                  if (published) void publish({ enabled: true, startPageId: e.target.value });
+                  if (published) await publish({ enabled: true, startPageId: e.target.value });
                 }}
               >
                 {state.pages.map((p) => (
@@ -197,7 +199,7 @@ export default function SpacePublishDialog({
             <>
               <div className="sh-url flex gap-fixed-6 items-center">
                 <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={url} onFocus={(e) => e.target.select()} />
-                <button type="button" className="button compact" onClick={() => void copy()}>
+                <button type="button" className="button compact" onClick={copy}>
                   {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
                   {t("Kopieren", "Copy")}
                 </button>
@@ -210,22 +212,22 @@ export default function SpacePublishDialog({
                   "sidebar",
                   t("Seitenleiste mit allen veröffentlichten Seiten", "Side bar with all published pages"),
                   settings.sidebar,
-                  () => void publish({ enabled: true, sidebar: !settings.sidebar }),
+                  () => publish({ enabled: true, sidebar: !settings.sidebar }),
                   t("Ab zwei Seiten: links der Baum der Seiten mit Suche, auf dem Handy über die Menütaste.", "From two pages on: the tree of pages with search on the left, on phones behind the menu button."),
                 )}
                 {switchRow(
                   "copy",
                   t("Besucher dürfen eine Kopie in ihren Arbeitsbereich übernehmen", "Visitors may copy it into their workspace"),
                   settings.allowCopy,
-                  () => void publish({ enabled: true, allowCopy: !settings.allowCopy }),
+                  () => publish({ enabled: true, allowCopy: !settings.allowCopy }),
                 )}
                 {switchRow(
                   "link-icon",
                   t("Pfeil ↗ hinter Links zeigen", "Show ↗ arrow after links"),
                   settings.externalLinkIcon,
-                  () => void publish({ enabled: true, externalLinkIcon: !settings.externalLinkIcon }),
+                  () => publish({ enabled: true, externalLinkIcon: !settings.externalLinkIcon }),
                 )}
-                <PublicationLook appearance={settings.appearance} editable={editable && !busy} onChange={(appearance) => void publish({ enabled: true, appearance })} />
+                <PublicationLook appearance={settings.appearance} editable={editable && !busy} onChange={(appearance) => publish({ enabled: true, appearance })} />
                 {(
                   [
                     ["password", t("Passwort", "Password"), settings.password ? t("Festgelegt", "Set||state") : t("Ohne", "None||password")],

@@ -12,10 +12,15 @@ import { switchOn } from "./workspace-modules";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 test.use({ timezoneId: "Europe/Berlin" });
 let restore: (() => Promise<void>) | null = null;
+// A page that already closed keeps nothing on the device: a failed cleanup
+// is noted on the test, not thrown.
+function noteCleanupFailure(error: Error) {
+  test.info().annotations.push({ type: "cleanup", description: `Clearing the remembered month failed: ${error.message}` });
+}
 test.afterEach(async ({ page }) => {
   await restore?.();
   restore = null;
-  await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month")).catch(() => {});
+  await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month")).catch(noteCleanupFailure);
 });
 
 const NOW = new Date("2031-03-12T10:00:00+01:00");
@@ -77,7 +82,6 @@ async function openTab(page: Page, empty = false) {
 
 test("calendar tab: week strip, one agenda, a running meeting, a day on its own, the month", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same panel slides out on phones (gallery scenes).");
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const panel = await openTab(page);
@@ -145,7 +149,6 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
 
 test("calendar tab: one quiet line when nothing is planned", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(60_000);
   const panel = await openTab(page, true);
   await expect(panel.getByText("Nichts geplant in den nächsten 7 Tagen.")).toBeVisible();
   await expect(panel.locator(".skeleton")).toHaveCount(0);

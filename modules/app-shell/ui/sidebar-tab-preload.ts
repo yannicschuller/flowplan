@@ -22,22 +22,29 @@ export const loadSidebarCalendar = () => import("@/modules/scheduling/ui/sidebar
 export const loadSidebarMail = () => import("@/modules/mail/ui/mail-sidebar");
 export const loadChatNav = () => import("@/modules/chat/ui/chat-nav");
 
-const CHUNKS: Partial<Record<SidebarTab, () => Promise<unknown>>> = {
+const CHUNKS = {
   tasks: loadSidebarTasks,
   calendar: loadSidebarCalendar,
   mail: loadSidebarMail,
   chat: loadChatNav,
-};
+} satisfies Partial<Record<SidebarTab, unknown>>;
+const hasChunk = (tab: SidebarTab): tab is keyof typeof CHUNKS => Object.hasOwn(CHUNKS, tab);
+
+// A request asked for ahead that failed: the cache drops it and the panel
+// asks again itself when it opens, which reports its own failure.
+function prefetchFailed() {
+  return "prefetch-failed" as const;
+}
 
 // The panels' first data (the chat's list is kept by its store anyway,
 // modules/chat/ui/chat-store.ts; mail asks its own runtime once unlocked).
 function prefetchData(tab: SidebarTab, workspaceId: string, meetings: boolean) {
   if (tab === "tasks") {
     const tasks = myTasksUrl(workspaceId, SIDEBAR_TASK_FILTERS.done);
-    void tabPrefetch.prefetch(tasks, () => api(tasks)).catch(() => {});
+    tabPrefetch.prefetch(tasks, () => api(tasks)).catch(prefetchFailed);
     if (wantsRecords(SIDEBAR_TASK_FILTERS)) {
       const records = myRecordsUrl(workspaceId, SIDEBAR_TASK_FILTERS, localToday());
-      void tabPrefetch.prefetch(records, () => api(records)).catch(() => {});
+      tabPrefetch.prefetch(records, () => api(records)).catch(prefetchFailed);
     }
   } else if (tab === "calendar") prefetchSidebarCalendar(workspaceId, meetings);
 }
@@ -47,11 +54,10 @@ export function preloadSidebarTab(tab: SidebarTab, { workspaceId, meetings, data
   try {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   } catch {}
-  const chunk = CHUNKS[tab];
-  if (chunk && !chunksAsked.has(tab)) {
+  if (hasChunk(tab) && !chunksAsked.has(tab)) {
     chunksAsked.add(tab);
     // Failed (offline after all, a new build): the next intent tries again.
-    void chunk().catch(() => chunksAsked.delete(tab));
+    CHUNKS[tab]().catch(() => chunksAsked.delete(tab));
   }
   if (data) prefetchData(tab, workspaceId, meetings);
 }

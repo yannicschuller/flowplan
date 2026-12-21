@@ -59,7 +59,7 @@ export const DEVICE_PLATFORMS = ["ios", "android", "macos"] as const;
 // The fixed property ids of a device calendar database; these are the
 // properties the device keeps.
 export { DEVICE_FIELDS, DEVICE_FIELD_IDS } from "@/modules/record-access/device-calendar-records";
-export function deviceCalendarSetup(): { fields: Field[]; views: View[] } {
+export function deviceCalendarSetup() {
   const F = DEVICE_FIELDS;
   return {
     fields: [
@@ -69,17 +69,17 @@ export function deviceCalendarSetup(): { fields: Field[]; views: View[] } {
       { id: F.location, name: ct("Ort", "Location"), type: "text" },
       { id: F.notes, name: ct("Notizen", "Notes"), type: "text" },
       { id: F.url, name: "URL", type: "url" },
-    ],
+    ] satisfies Field[],
     views: [
       { id: "calendar", name: ct("Kalender", "Calendar"), type: "calendar", filters: [], sorts: [], dateField: F.start, endDateField: F.end, default: true } as View,
       { id: "table", name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [{ field: F.start, direction: "asc" }] },
-    ],
+    ] satisfies View[],
   };
 }
 
 /* ---------- Input ---------- */
 
-const text = (max: number) => z.string().max(max * 4).transform((value) => value.replace(/\u0000/g, "").slice(0, max));
+const text = (max: number) => z.string().max(max * 4).transform((value) => value.replaceAll("\u0000", "").slice(0, max));
 const instantText = z.string().max(40);
 const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const deviceIdSchema = z.string().min(8).max(100).regex(/^[A-Za-z0-9._:-]+$/);
@@ -115,6 +115,8 @@ export const syncInput = z.object({
   restart: z.boolean().optional(),
 });
 export const unlinkInput = z.object({ deviceId: deviceIdSchema, calendarId: calendarIdSchema });
+export type DeviceSyncInput = z.output<typeof syncInput>;
+export type DeviceUnlinkInput = z.output<typeof unlinkInput>;
 
 const invalid = () => new HttpError(400, "Ungültige Anfrage.");
 export function safeUrl(value: string | null | undefined): string {
@@ -168,7 +170,7 @@ export function eventTimes(event: { start: string; end: string; allDay: boolean;
 
 type Event = z.infer<typeof eventSchema>;
 // The record's cells of an event.
-export function eventCells(event: Event, times: Times): Record<string, unknown> {
+export function eventCells(event: Event, times: Times) {
   const F = DEVICE_FIELDS;
   return {
     [F.title]: event.title.trim() || ct("Termin", "Event"),
@@ -249,8 +251,7 @@ async function createDatabase(user: Identity, workspaceId: string, source: z.inf
 
 export type DeviceSyncResult = { databaseId: string; created: number; updated: number; removed: number; unchanged: number; databaseCreated: boolean };
 
-export async function syncDeviceCalendar(user: Identity, raw: unknown): Promise<DeviceSyncResult> {
-  const input = syncInput.parse(raw);
+export async function syncDeviceCalendar(user: Identity, input: DeviceSyncInput): Promise<DeviceSyncResult> {
   await requireModule("calendar");
   // The apps' device token reads only elsewhere; the route passes it as a writer.
   if (user.apiScope && user.apiScope !== "write") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
@@ -425,8 +426,7 @@ export async function deviceCalendarLinks(user: Identity): Promise<DeviceCalenda
 }
 
 // "Trennen": the database stays, as a normal one.
-export async function unlinkDeviceCalendar(user: Identity, raw: unknown) {
-  const input = unlinkInput.parse(raw);
+export async function unlinkDeviceCalendar(user: Identity, input: DeviceUnlinkInput) {
   if (user.apiScope && user.apiScope !== "write") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   return await transaction(async () => {
     const link = await one<LinkRow>(

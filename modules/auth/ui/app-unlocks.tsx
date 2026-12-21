@@ -4,12 +4,14 @@
 // Face ID, Touch ID or the fingerprint (modules/auth/app-unlock.ts). Each belongs to
 // that app's session; "Entfernen" ends it at once. Shown only while there
 // is one.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { DeviceMobile } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { post } from "./sign-in-methods";
 
 type AppUnlockKey = { id: string; label: string; createdAt: number; lastUsedAt: number | null; locks: number; current: boolean };
@@ -18,16 +20,8 @@ export function AppUnlocksRow() {
   const t = useT();
   const [keys, setKeys] = useState<AppUnlockKey[]>([]);
   const [error, setError] = useState("");
-  const load = useCallback(
-    () =>
-      post<{ keys: AppUnlockKey[] }>("app-unlocks", {})
-        .then((r) => setKeys(r.keys))
-        .catch(() => setKeys([])),
-    [],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = useCallback(async (signal: AbortSignal) => (await post<{ keys: AppUnlockKey[] }>("app-unlocks", {}, signal)).keys, []);
+  useAbortableTask(load, { onSuccess: setKeys, onError: () => setKeys([]) });
   if (!keys.length) return null;
   const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }));
   const remove = async (id: string) => {
@@ -68,7 +62,7 @@ export function AppUnlocksRow() {
               </small>
             </span>
             {key.current && <StatusBadge tone="ok">{t("Dieses Gerät", "This device")}</StatusBadge>}
-            <button type="button" className="button compact" onClick={() => void remove(key.id)}>
+            <button type="button" className="button compact" onClick={() => { remove(key.id).catch(reportError); }}>
               {t("Entfernen", "Remove")}
             </button>
           </li>

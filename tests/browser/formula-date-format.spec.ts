@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // result shows like a date property (standard format) in the table and the
 // record. No date picker: it stays read-only.
 test("a formula with a date format shows its date result like a date property", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

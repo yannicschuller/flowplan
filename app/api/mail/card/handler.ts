@@ -20,10 +20,10 @@ const headers = { "Cache-Control": "no-store" };
 const LIMIT = [60, 60_000] as const;
 const input = z.object({ pageId: z.string().uuid(), card: z.record(z.string(), z.unknown()) }).strict();
 
-function failure(e: unknown, req: Request) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
-  const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message;
+function failure(cause: unknown, req: Request) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
+  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message;
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }
 

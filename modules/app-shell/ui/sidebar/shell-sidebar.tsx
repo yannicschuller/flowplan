@@ -20,6 +20,11 @@ import type { SidebarTab } from "@/modules/chat/sidebar-tabs";
 // shows the calendar; Home and custom tabs load nothing of their own.
 const intentKind = (kind: string | undefined): SidebarTab | null =>
   kind === "meetings" ? "calendar" : kind === "chat" || kind === "mail" || kind === "tasks" ? kind : null;
+// A step of the install hint that was not saved: the hint shows that step
+// again next time, without a message.
+function installHintNotSaved() {
+  return "install-hint-not-saved" as const;
+}
 export function ShellSidebar({ shell }: { shell: ShellModel }) {
   "use no memo";
   const { addPageFlow, addressNav, commands, core, dialogs, env, frames, navigation, paletteHandle, prefs, sidePanels, sidebarModel, sidebarTabState, treeHandle, treeUi, view } = shell;
@@ -173,7 +178,9 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
                 count={boot.installHint}
                 guest={!!boot.workspace.guest}
                 demo={!!boot.user.demo}
-                onStep={(installHint) => void mutate({ action: "profile.installHint", installHint }).catch(() => {})}
+                onStep={(installHint) => {
+                  mutate({ action: "profile.installHint", installHint }).catch(installHintNotSaved);
+                }}
               />
               {gettingStarted}
             </div>

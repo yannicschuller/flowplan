@@ -5,13 +5,14 @@
 // (modules/calendar/device-calendars.ts) – which device, which calendar, the last sync
 // and how many events. Connecting happens in the apps; here only "Trennen"
 // (the database stays, as a normal one) and opening the database.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowSquareOut, DeviceMobile, Laptop, LinkBreak } from "@phosphor-icons/react";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { CalendarListRow, RowMenu, useSynced } from "./calendar-list";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { api } from "@/modules/ui/ui/ui";
+import { api, reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 
 type Link = {
   deviceId: string;
@@ -30,16 +31,14 @@ const platformName = (platform: string) => (platform === "ios" ? "iPhone / iPad"
 export type DeviceCalendars = { links: Link[] | null; load: () => Promise<void> };
 export function useDeviceCalendars(): DeviceCalendars {
   const [links, setLinks] = useState<Link[] | null>(null);
-  const load = useCallback(
-    () =>
-      api<Link[]>("/api/device-calendars")
-        .then(setLinks)
-        .catch(() => setLinks(null)),
-    [],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = useCallback(async () => {
+    try {
+      setLinks(await api<Link[]>("/api/device-calendars"));
+    } catch {
+      setLinks(null);
+    }
+  }, []);
+  useAbortableTask(load, { onError: reportError });
   return { links, load };
 }
 
@@ -85,7 +84,7 @@ export function DeviceCalendarRows({ devices, onError }: { devices: DeviceCalend
                 items={[
                   { icon: <ArrowSquareOut size={16} />, label: t("Datenbank öffnen", "Open database"), run: () => location.assign(`/${pageLocationHash({ pageId: link.databaseId })}`) },
                   "separator",
-                  { icon: <LinkBreak size={16} />, label: t("Trennen", "Disconnect"), danger: true, run: () => void disconnect(link) },
+                  { icon: <LinkBreak size={16} />, label: t("Trennen", "Disconnect"), danger: true, run: () => { disconnect(link).catch(reportError); } },
                 ]}
               />
             }

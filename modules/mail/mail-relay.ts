@@ -117,17 +117,22 @@ const timeout = (key: keyof typeof RELAY_TIMEOUTS) => testOptions.timeouts?.[key
 // {"mail.flowplan.test":{"993":40993,"465":40465}, …}. Only names under
 // .test, only mail ports; everything else is judged as always.
 type E2eMailRoutes = Record<string, Record<string, number>>;
+const e2eRouteEntries = z.record(z.string(), z.unknown());
+const e2eFakePort = z.number().int().gt(1024).lt(65536);
 export function e2eMailRoutes(env: Record<string, string | undefined> = process.env, built = e2eBuild): E2eMailRoutes | null {
   if (!built || env.FLOWPLAN_E2E_DEMO !== "1" || !env.FLOWPLAN_E2E_MAIL_RELAY) return null;
   try {
-    const parsed = JSON.parse(env.FLOWPLAN_E2E_MAIL_RELAY) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const parsed = e2eRouteEntries.safeParse(JSON.parse(env.FLOWPLAN_E2E_MAIL_RELAY));
+    if (!parsed.success) return null;
     const routes: E2eMailRoutes = {};
-    for (const [host, ports] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.test$/.test(host) || !ports || typeof ports !== "object") continue;
+    for (const [host, ports] of Object.entries(parsed.data)) {
+      const portEntries = e2eRouteEntries.safeParse(ports);
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.test$/.test(host) || !portEntries.success) continue;
       const mapped: Record<string, number> = {};
-      for (const [from, to] of Object.entries(ports as Record<string, unknown>))
-        if (isMailRelayPort(Number(from)) && typeof to === "number" && Number.isInteger(to) && to > 1024 && to < 65536) mapped[from] = to;
+      for (const [from, to] of Object.entries(portEntries.data)) {
+        const target = e2eFakePort.safeParse(to);
+        if (isMailRelayPort(Number(from)) && target.success) mapped[from] = target.data;
+      }
       if (Object.keys(mapped).length) routes[host] = mapped;
     }
     return Object.keys(routes).length ? routes : null;

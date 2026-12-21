@@ -5,7 +5,7 @@ import { allow } from "@/modules/platform/action-limits";
 import { localeOfRequest, withRequestLocale } from "@/modules/platform/content-locale";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { requireMailClient } from "@/modules/mail/mail-client-config";
-import { listMailShares, MAIL_SHARE_MAX_BYTES, mailShareCandidates, mailShareCommand } from "@/modules/mail/mail-shares";
+import { listMailShares, MAIL_SHARE_MAX_BYTES, mailShareCandidates, mailShareCommand, mailShareInput } from "@/modules/mail/mail-shares";
 import { serverError } from "@/modules/platform/request-context";
 import { readJsonLimited } from "@/modules/platform/request-body";
 
@@ -16,10 +16,10 @@ import { readJsonLimited } from "@/modules/platform/request-body";
 const headers = { "Cache-Control": "no-store" };
 const POST_LIMIT = [120, 60_000] as const;
 
-function failure(e: unknown, req: Request) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
-  const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message;
+function failure(cause: unknown, req: Request) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
+  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message;
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }
 
@@ -47,7 +47,7 @@ async function handlePOST(req: Request) {
     const { user, policy } = await caller(req);
     if (!allow(`mail-shares:${user.id}`, ...POST_LIMIT)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
     const body = await readJsonLimited(req, MAIL_SHARE_MAX_BYTES + 2_000_000, "Das Postfach ist zu groß.");
-    return Response.json(await mailShareCommand(user, body, policy.share), { headers });
+    return Response.json(await mailShareCommand(user, mailShareInput.parse(body), policy.share), { headers });
   } catch (e) {
     return failure(e, req);
   }

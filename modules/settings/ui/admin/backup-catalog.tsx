@@ -6,14 +6,17 @@
 // and "Wiederherstellen" (modules/admin/backup-catalog.ts, app/api/admin/backups).
 // A check or restore runs in the background; its progress is polled every
 // 2 s while the tab is visible.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowCounterClockwise, CheckCircle, ShieldCheck, WarningCircle } from "@phosphor-icons/react";
 import { formatDateTime } from "@/modules/ui/clock";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { BackupJob, BackupTarget, TargetListing, TargetWhere } from "@/modules/admin/backup-catalog";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { Modal, api } from "@/modules/ui/ui/ui";
+import { Modal, api, reportError } from "@/modules/ui/ui/ui";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { bytes } from "@/modules/admin/ui/admin-storage";
@@ -24,7 +27,7 @@ type Catalog = { targets?: TargetListing[]; job: BackupJob | null; pending: Admi
 const POLL_MS = 2000;
 const running = (job: BackupJob | null | undefined) => !!job && job.phase !== "done" && job.phase !== "error";
 
-function useCatalog(onError: (message: string) => void, reloadKey: unknown) {
+function useCatalog(onError: (message: string) => void, reloadKey: number | undefined) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
@@ -37,11 +40,23 @@ function useCatalog(onError: (message: string) => void, reloadKey: unknown) {
       setLoading(false);
     }
   }, [onError]);
-  useEffect(() => void load(), [load, reloadKey]);
+  const read = useCallback(async (signal: AbortSignal) => await api<Catalog>("/api/admin/backups", undefined, {}, signal), []);
+  useAbortableTask(read, {
+    reload: reloadKey ?? 0,
+    onStart: () => setLoading(true),
+    onSuccess: (next) => {
+      setCatalog(next);
+      setLoading(false);
+    },
+    onError: (error) => {
+      onError(error.message);
+      setLoading(false);
+    },
+  });
   // While a job runs: its progress, only while the tab is visible.
   const jobId = running(catalog?.job) ? catalog?.job?.id : null;
-  useEffect(() => {
-    if (!jobId) return;
+  useSubscription(() => {
+    if (!jobId) return () => {};
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
     const poll = async () => {
@@ -55,15 +70,18 @@ function useCatalog(onError: (message: string) => void, reloadKey: unknown) {
       } catch {
         // The next round tries again.
       }
-      if (!stopped && !document.hidden) timer = setTimeout(() => void poll(), POLL_MS);
+      if (!stopped && !document.hidden) timer = setTimeout(pollNow, POLL_MS);
+    };
+    const pollNow = () => {
+      poll().catch((cause) => console.error("Backup job progress could not be read", cause));
     };
     const visible = () => {
       if (document.hidden) {
         if (timer) clearTimeout(timer);
         timer = null;
-      } else if (!timer) void poll();
+      } else if (!timer) pollNow();
     };
-    timer = setTimeout(() => void poll(), POLL_MS);
+    timer = setTimeout(pollNow, POLL_MS);
     document.addEventListener("visibilitychange", visible);
     return () => {
       stopped = true;
@@ -90,16 +108,14 @@ const seconds = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 10
 
 export function BackupCatalog({ data, onChange, onError }: { data: AdminData; onChange: () => Promise<void>; onError: (message: string) => void }) {
   const { catalog, setCatalog, load, loading } = useCatalog(onError, data.backup.last?.at);
-  const changed = useRef(onChange);
-  useEffect(() => {
-    changed.current = onChange;
-  }, [onChange]);
+  const changedRef = useLiveRef(onChange);
   // A restore that was staged: the page's status line follows.
   const job = catalog?.job;
   const staged = job?.kind === "restore" && job.phase === "done" ? job.id : null;
-  useEffect(() => {
-    if (staged) void changed.current();
-  }, [staged]);
+  const notifyStaged = useCallback(async () => {
+    if (staged) await changedRef.current?.();
+  }, [staged, changedRef]);
+  useAbortableTask(notifyStaged, { onError: (error) => console.error("Backup status could not be refreshed", error) });
   return (
     <>
       <BackupOverview data={data} targets={catalog?.targets ?? null} />
@@ -265,7 +281,7 @@ function BackupList({
         "The scheduled backups on every target, the latest 30. “Verify” tests a backup without changing anything. “Restore” applies it on the next restart.",
       )}
       actions={
-        <button type="button" className="button compact" disabled={loading} onClick={() => void reload()}>
+        <button type="button" className="button compact" disabled={loading} onClick={() => { reload().catch(reportError); }}>
           <ArrowCounterClockwise size={14} aria-hidden /> {t("Aktualisieren", "Refresh")}
         </button>
       }
@@ -323,7 +339,7 @@ function BackupList({
                             className="button compact"
                             disabled={working}
                             aria-label={t(`${entry.name} prüfen`, `Verify ${entry.name}`)}
-                            onClick={() => void start({ action: "verify", target: listing.target, name: entry.name })}
+                            onClick={() => { start({ action: "verify", target: listing.target, name: entry.name }).catch(reportError); }}
                           >
                             {t("Prüfen", "Verify")}
                           </button>
@@ -379,7 +395,7 @@ function JobRow({ job }: { job: BackupJob }) {
     error: "",
   }[job.phase];
   const share = job.phase === "download" && job.bytesTotal > 0 ? Math.min(1, job.bytesDone / job.bytesTotal) : null;
-  useEffect(() => {
+  useLayoutSync(() => {
     bar.current?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`);
   }, [share]);
   const what = job.kind === "restore" ? t("Wiederherstellung", "Restore") : t("Prüfung", "Verification");
@@ -557,7 +573,7 @@ function RestoreConfirm({
         className="backup-confirm"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ok && !busy) void onConfirm(typed.trim());
+          if (ok && !busy) onConfirm(typed.trim()).catch(reportError);
         }}
       >
         <p>

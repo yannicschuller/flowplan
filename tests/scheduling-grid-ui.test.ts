@@ -42,8 +42,8 @@ Object.assign(globalThis, {
     unobserve() {}
     disconnect() {}
   },
+  IS_REACT_ACT_ENVIRONMENT: true,
 });
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const zone = "Europe/Berlin";
 const day = "2030-03-12";
@@ -68,32 +68,39 @@ const { createRoot } = await import("react-dom/client");
 const { SchedulingGrid } = await import("../modules/scheduling/ui/scheduling-grid");
 
 let current = { start: `${day}T10:30`, duration: 30 };
-let rerender: () => void = () => {};
-function Host() {
-  const [, tick] = React.useState(0);
-  rerender = () => tick((n) => n + 1);
-  return React.createElement(SchedulingGrid, {
-    workspaceId: "w",
-    people: ["me", "ben", "cleo"],
-    names: (id: string) => id,
-    start: current.start,
-    duration: current.duration,
-    zone,
-    onChange: (start: string, duration: number) => {
-      current = { start, duration };
-      rerender();
-    },
-  });
-}
 const host = document.createElement("div");
 document.body.append(host);
 const root = createRoot(host);
-await act(async () => root.render(React.createElement(Host)));
+// The dialog's side: it keeps the start and length the grid reports and
+// renders the grid again with them.
+function show() {
+  root.render(
+    React.createElement(SchedulingGrid, {
+      workspaceId: "w",
+      people: ["me", "ben", "cleo"],
+      names: (id: string) => id,
+      start: current.start,
+      duration: current.duration,
+      zone,
+      onChange: (start: string, duration: number) => {
+        current = { start, duration };
+        show();
+      },
+    }),
+  );
+}
+await act(async () => show());
 await act(async () => await new Promise((r) => setTimeout(r, 20)));
-const frame = () => host.querySelector('[role="slider"]') as unknown as HTMLElement;
+const frame = () => {
+  const slider = host.querySelector('[role="slider"]');
+  assert.ok(slider, "the meeting's frame");
+  return slider;
+};
 const status = () => host.querySelector(".sg-status")!.textContent;
 const key = async (k: string, shiftKey = false) =>
-  await act(async () => void frame().dispatchEvent(new win.KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }) as unknown as Event));
+  await act(async () => {
+    frame().dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }));
+  });
 
 test("rows: busy times per person, opted out as no information, All together", () => {
   assert.ok(asked[0].includes("/api/scheduling/freebusy?") && asked[0].includes(`from=${Date.parse(`${day}T00:00:00+01:00`)}`), "the day's times");
@@ -116,10 +123,14 @@ test("an overlap turns the frame red and names who is busy; the keys move it", a
   assert.equal(frame().getAttribute("aria-valuetext"), "11:00–11:30");
 });
 
-test("next free time takes the first suggestion after the meeting", async () => {
+test("next free time takes the first suggestion after the meeting", async (t) => {
   const button = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Nächste freie Zeit"))!;
-  await act(async () => void button.dispatchEvent(new win.MouseEvent("click", { bubbles: true }) as unknown as Event));
-  await act(async () => await new Promise((r) => setTimeout(r, 20)));
+  await act(async () => {
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => {
+    await t.waitFor(() => assert.equal(current.start, `${day}T13:30`), { interval: 5, timeout: 2000 });
+  });
   assert.equal(asked.length, 2, "the day once, then the search");
   const q = new URL(asked.at(-1)!, "https://flowplan.test").searchParams;
   assert.equal(q.get("duration"), "30");
@@ -129,12 +140,12 @@ test("next free time takes the first suggestion after the meeting", async () => 
 
 test("a start given from outside moves the frame", async () => {
   current = { start: `${day}T12:45`, duration: 30 };
-  await act(async () => rerender());
+  await act(async () => show());
   assert.equal(frame().getAttribute("aria-valuetext"), "12:45–13:15, belegt: Ben");
   assert.match(frame().className, /clash/);
   // Another day: its busy times are asked for.
   current = { start: "2030-03-13T09:00", duration: 30 };
-  await act(async () => rerender());
+  await act(async () => show());
   assert.match(asked.at(-1)!, new RegExp(`from=${Date.parse("2030-03-13T00:00:00+01:00")}`));
   await act(async () => root.unmount());
 });

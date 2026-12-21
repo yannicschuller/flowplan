@@ -6,11 +6,10 @@
 // from the bucket; names that are not in the listing; admins only.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { createReadStream } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { startFakeS3 } from "./helpers/fake-s3";
@@ -227,9 +226,9 @@ test("the endpoint: administrators in the browser only, with the origin check", 
     const req = new Request(`${APP}/api/admin/backups`, { headers: { cookie: `${cookieName}=${token}` } });
     return (await inRequestScope(req, () => handler.GET(req))).value;
   };
-  const post = async (token: string, body: unknown, origin: string | null = APP) => {
-    const headers: Record<string, string> = { cookie: `${cookieName}=${token}`, "content-type": "application/json" };
-    if (origin) headers.origin = origin;
+  const post = async (token: string, body: Record<string, string>, origin: string | null = APP) => {
+    const headers = new Headers({ cookie: `${cookieName}=${token}`, "content-type": "application/json" });
+    if (origin) headers.set("origin", origin);
     const req = new Request(`${APP}/api/admin/backups`, { method: "POST", body: JSON.stringify(body), headers });
     return (await inRequestScope(req, () => handler.POST(req))).value;
   };

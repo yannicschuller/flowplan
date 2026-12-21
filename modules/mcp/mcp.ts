@@ -273,7 +273,7 @@ async function pageMarkdown(user: Identity, pageId: string, recordWindow = { off
   } catch (error) {
     // The conversion needed more memory than its thread may have: a clear
     // tool error that says how to read less at once, not a crash (500).
-    if (outOfMemory(error))
+    if (error instanceof HttpError && outOfMemory(error))
       throw new HttpError(
         413,
         page.kind === "database"
@@ -327,6 +327,9 @@ function sectionHeadings(doc: PMNode) {
 }
 // read_page: the Markdown, and for documents the revision to write against
 // (update_page), the headings and the task references (set_task).
+// read_page's answer for a page in parts: where this part is and where the next starts.
+type RecordPartFacts = { total: number; offset: number; returned: number; nextRecordOffset?: number };
+type TextPartFacts = { offset: number; end: number; length: number; nextOffset?: number };
 async function readPage(user: Identity, args: { pageId: string; offset?: number; recordOffset?: number; recordLimit?: number }) {
   const { page, markdown: whole, records } = await pageMarkdown(user, args.pageId, {
     offset: args.recordOffset ?? 0,
@@ -337,7 +340,9 @@ async function readPage(user: Identity, args: { pageId: string; offset?: number;
   // A database's records in parts.
   if (records) {
     const next = records.offset + records.count;
-    Object.assign(facts, { records: { total: records.total, offset: records.offset, returned: records.count, ...(next < records.total ? { nextRecordOffset: next } : {}) } });
+    const recordFacts: RecordPartFacts = { total: records.total, offset: records.offset, returned: records.count };
+    if (next < records.total) recordFacts.nextRecordOffset = next;
+    Object.assign(facts, { records: recordFacts });
     if (records.offset > 0 || next < records.total)
       notes.push(
         records.count
@@ -352,7 +357,9 @@ async function readPage(user: Identity, args: { pageId: string; offset?: number;
   if (end < whole.length && /[\uD800-\uDBFF]/.test(whole[end - 1] ?? "")) end--;
   let markdown = whole.slice(offset, end);
   if (offset > 0 || end < whole.length) {
-    Object.assign(facts, { text: { offset, end, length: whole.length, ...(end < whole.length ? { nextOffset: end } : {}) } });
+    const textFacts: TextPartFacts = { offset, end, length: whole.length };
+    if (end < whole.length) textFacts.nextOffset = end;
+    Object.assign(facts, { text: textFacts });
     notes.push(
       `This is part of the text: characters ${offset}–${end} of ${whole.length}.` +
         (end < whole.length ? ` Call read_page again with offset=${end} for the rest.` : "") +

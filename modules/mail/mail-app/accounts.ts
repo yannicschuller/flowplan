@@ -5,6 +5,8 @@
 // (modules/mail/mail-vault.ts). Settings without personal data that must work while
 // the vault is locked (auto-lock) live in modules/mail/mail-app/prefs.ts. Pure, for
 // tests/mail-app.test.ts.
+import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { UNIFIED } from "@/modules/shared/mail-app-route";
 
 export type MailAuth =
@@ -77,72 +79,97 @@ export function newAccountId(random: (n: number) => Uint8Array = (n) => crypto.g
   return id;
 }
 
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+const text = (max: number) => z.string().catch("").transform((value) => value.slice(0, max));
 const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
 export const validHost = (host: string) => HOST.test(host.trim());
 export const validEmail = (email: string) => /^[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,253}$/.test(email.trim()) && validHost(email.trim().split("@")[1] ?? "");
 
+// The entries of a list that parse; anything else is left out (a list that
+// is no list: none).
+const kept = <T>(entry: z.ZodType<T>) =>
+  z
+    .array(z.unknown())
+    .catch([])
+    .transform((items) =>
+      items.flatMap((item) => {
+        const parsed = entry.safeParse(item);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    );
+
+const host = text(253).refine(validHost);
+const mailAuth = z.union([
+  z.object({ kind: z.literal("password"), password: z.string() }).transform(({ password }): MailAuth => ({ kind: "password", password })),
+  z
+    .object({ kind: z.literal("oauth"), provider: z.literal("microsoft"), refreshToken: z.string() })
+    .transform(({ provider, refreshToken }): MailAuth => ({ kind: "oauth", provider, refreshToken })),
+]);
+const mailAccount = z
+  .object({
+    id: z
+      .string()
+      .regex(/^[a-z0-9]{1,32}$/)
+      .refine((id) => id !== UNIFIED),
+    imap: z.object({ host, user: text(320) }),
+    smtp: z.object({ host, port: z.union([z.literal(465), z.literal(587)]), user: text(320) }),
+    auth: mailAuth,
+    email: text(320),
+    name: text(200),
+    label: text(100),
+    signature: text(SIGNATURE_MAX),
+    sentSavedByServer: z.boolean().catch(false),
+  })
+  .transform(
+    (a): MailAccount => ({
+      id: a.id,
+      email: a.email,
+      name: a.name,
+      label: a.label,
+      imap: { host: a.imap.host, port: 993, user: a.imap.user },
+      smtp: { host: a.smtp.host, port: a.smtp.port, user: a.smtp.user },
+      auth: a.auth,
+      signature: a.signature,
+      sentSavedByServer: a.sentSavedByServer,
+    }),
+  );
+
 // One account as this version understands it (also a shared mailbox's,
 // modules/mail/mail-shares.ts), or null.
-export function normalizeAccount(raw: unknown): MailAccount | null {
-  if (!raw || typeof raw !== "object") return null;
-  const a = raw as Record<string, unknown>;
-  const imap = a.imap as Record<string, unknown> | undefined;
-  const smtp = a.smtp as Record<string, unknown> | undefined;
-  const auth = a.auth as Record<string, unknown> | undefined;
-  if (typeof a.id !== "string" || !/^[a-z0-9]{1,32}$/.test(a.id) || a.id === UNIFIED) return null;
-  if (!imap || !smtp || !auth) return null;
-  const imapHost = text(imap.host, 253),
-    smtpHost = text(smtp.host, 253);
-  if (!validHost(imapHost) || !validHost(smtpHost)) return null;
-  if (smtp.port !== 465 && smtp.port !== 587) return null;
-  let parsedAuth: MailAuth;
-  if (auth.kind === "password" && typeof auth.password === "string") parsedAuth = { kind: "password", password: auth.password };
-  else if (auth.kind === "oauth" && auth.provider === "microsoft" && typeof auth.refreshToken === "string")
-    parsedAuth = { kind: "oauth", provider: auth.provider, refreshToken: auth.refreshToken };
-  else return null;
-  return {
-    id: a.id,
-    email: text(a.email, 320),
-    name: text(a.name, 200),
-    label: text(a.label, 100),
-    imap: { host: imapHost, port: 993, user: text(imap.user, 320) },
-    smtp: { host: smtpHost, port: smtp.port, user: text(smtp.user, 320) },
-    auth: parsedAuth,
-    signature: text(a.signature, SIGNATURE_MAX),
-    sentSavedByServer: a.sentSavedByServer === true,
-  };
+export function normalizeAccount(raw: JsonValue): MailAccount | null {
+  return mailAccount.safeParse(raw).data ?? null;
 }
+
+const mailSettings = z
+  .object({
+    remoteSenders: kept(z.string()).transform((senders) => senders.map((x) => x.toLowerCase()).slice(0, MAX_REMOTE_SENDERS)),
+    aiNoticeSkip: z.boolean().catch(false),
+    markReadOnOpen: z.boolean().catch(true),
+    undoSeconds: z
+      .number()
+      .refine((seconds) => (UNDO_CHOICES as readonly number[]).includes(seconds))
+      .catch(DEFAULT_SETTINGS.undoSeconds),
+    notify: z.boolean().catch(false),
+  })
+  .catch(() => ({ ...DEFAULT_SETTINGS, remoteSenders: [] }));
+const recentAddress = z
+  .looseObject({ address: z.string(), name: text(200), at: z.unknown().optional(), count: z.unknown().optional() })
+  .transform((x): RecentAddress => ({ address: x.address.toLowerCase().slice(0, 320), name: x.name, at: Number(x.at) || 0, count: Math.max(1, Number(x.count) || 1) }));
+const vaultContents = z.object({ accounts: kept(mailAccount), settings: mailSettings, recents: kept(recentAddress) }).catch(() => ({ accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [] }));
 
 // The decrypted vault as this version understands it: unknown or broken
 // entries are left out, missing settings take their defaults.
-export function normalizeContents(raw: unknown): MailVaultContents {
+export function normalizeContents(raw: JsonValue): MailVaultContents {
+  const parsed = vaultContents.parse(raw);
   const out = emptyContents();
-  if (!raw || typeof raw !== "object") return out;
-  const r = raw as Record<string, unknown>;
-  if (Array.isArray(r.accounts)) {
-    const seen = new Set<string>();
-    for (const item of r.accounts) {
-      const parsed = normalizeAccount(item);
-      if (parsed && !seen.has(parsed.id) && out.accounts.length < MAX_ACCOUNTS) {
-        seen.add(parsed.id);
-        out.accounts.push(parsed);
-      }
+  const seen = new Set<string>();
+  for (const account of parsed.accounts) {
+    if (!seen.has(account.id) && out.accounts.length < MAX_ACCOUNTS) {
+      seen.add(account.id);
+      out.accounts.push(account);
     }
   }
-  const s = (r.settings && typeof r.settings === "object" ? r.settings : {}) as Record<string, unknown>;
-  out.settings = {
-    remoteSenders: Array.isArray(s.remoteSenders) ? s.remoteSenders.filter((x): x is string => typeof x === "string").map((x) => x.toLowerCase()).slice(0, MAX_REMOTE_SENDERS) : [],
-    aiNoticeSkip: s.aiNoticeSkip === true,
-    markReadOnOpen: s.markReadOnOpen !== false,
-    undoSeconds: typeof s.undoSeconds === "number" && (UNDO_CHOICES as readonly number[]).includes(s.undoSeconds) ? s.undoSeconds : DEFAULT_SETTINGS.undoSeconds,
-    notify: s.notify === true,
-  };
-  if (Array.isArray(r.recents))
-    out.recents = r.recents
-      .filter((x): x is RecentAddress => !!x && typeof x === "object" && typeof (x as RecentAddress).address === "string")
-      .map((x) => ({ address: x.address.toLowerCase().slice(0, 320), name: text(x.name, 200), at: Number(x.at) || 0, count: Math.max(1, Number(x.count) || 1) }))
-      .slice(0, MAX_RECENTS);
+  out.settings = parsed.settings;
+  out.recents = parsed.recents.slice(0, MAX_RECENTS);
   return out;
 }
 

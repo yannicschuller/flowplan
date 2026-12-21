@@ -86,7 +86,7 @@ export function searchPages(pages: { id: string; title: string; text: string }[]
     if (first) {
       const chars = [...p.text];
       // Code points, as fold() keeps them.
-      const at = [...text.slice(0, first.at)].length;
+      const at = Array.from(text.slice(0, first.at)).length;
       const len = [...first.w].length;
       const start = Math.max(0, at - 50),
         end = Math.min(chars.length, at + len + 90);
@@ -106,10 +106,19 @@ export function searchPages(pages: { id: string; title: string; text: string }[]
 
 // GET /api/share/<token>/search?q=: the publication's pages that match.
 // Run inside withShareRequest() (the unlock cookie of a password).
-export async function publicationSearch(token: string, raw: unknown): Promise<{ results: SearchHit[] }> {
-  const query = typeof raw === "string" ? raw.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, SEARCH_MAX_QUERY) : "";
+// A record share that is hidden or protected counts as none here: the
+// publication check below answers 404 for it.
+function noRecordScope() {
+  return null;
+}
+
+export async function publicationSearch(token: string, raw: string | null): Promise<{ results: SearchHit[] }> {
+  const query = Array.from(raw ?? "", (c) => (c.charCodeAt(0) < 32 ? " " : c))
+    .join("")
+    .trim()
+    .slice(0, SEARCH_MAX_QUERY);
   // A single shared record has no pages to search.
-  if (await recordScope(token).catch(() => null)) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
+  if (await recordScope(token).catch(noRecordScope)) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
   const tree = await publicTree(token);
   // Only publications; links with their own permissions have no side bar.
   if (tree.root.public_token !== token || !tree.site) throw new HttpError(404, "Veröffentlichung nicht gefunden.");

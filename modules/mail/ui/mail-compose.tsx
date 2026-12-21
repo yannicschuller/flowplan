@@ -6,7 +6,7 @@
 // attachments (picker or drop, size checked), drafts saved to the account's
 // Drafts folder while writing, "Mit KI schreiben/verbessern" where the
 // administrators allow it. Sending waits the undo time (modules/mail/mail-app/send-queue.ts).
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Paperclip, PaperPlaneTilt, Sparkle, Trash, X, CaretDown } from "@phosphor-icons/react";
 import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } from "@/modules/mail/mime";
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/modules/mail/mime";
@@ -19,6 +19,7 @@ import { appleOS, currentOS } from "@/modules/shared/device-os";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
@@ -84,23 +85,24 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
   };
 }
 
-export function draftMessage(draft: ComposeDraft, account: MailAccount): { message: OutgoingMessage; invalid: string[]; recipients: number } {
+export function draftMessage(draft: ComposeDraft, account: MailAccount) {
   const to = parseAddressList(draft.to),
     cc = parseAddressList(draft.cc),
     bcc = parseAddressList(draft.bcc);
   const asMail = (list: Address[]) => list.map((a) => ({ name: a.name || undefined, address: a.address }));
+  const message: OutgoingMessage = {
+    from: { name: account.name || undefined, address: account.email },
+    to: asMail(to.addresses),
+    cc: asMail(cc.addresses),
+    bcc: asMail(bcc.addresses),
+    subject: draft.subject,
+    text: draft.body,
+    attachments: draft.attachments,
+    inReplyTo: draft.inReplyTo,
+    references: draft.references,
+  };
   return {
-    message: {
-      from: { name: account.name || undefined, address: account.email },
-      to: asMail(to.addresses),
-      cc: asMail(cc.addresses),
-      bcc: asMail(bcc.addresses),
-      subject: draft.subject,
-      text: draft.body,
-      attachments: draft.attachments,
-      inReplyTo: draft.inReplyTo,
-      references: draft.references,
-    },
+    message,
     invalid: [...to.invalid, ...cc.invalid, ...bcc.invalid],
     recipients: to.addresses.length + cc.addresses.length + bcc.addresses.length,
   };
@@ -168,9 +170,9 @@ function AddressField({ label, value, onChange, autoFocus }: { label: string; va
         inputMode="email"
       />
       {shown && (
-        <ul className="mail-suggestions" role="listbox" id={`${id}-list`} aria-label={t("Vorschläge", "Suggestions")}>
+        <div className="mail-suggestions" role="listbox" id={`${id}-list`} aria-label={t("Vorschläge", "Suggestions")}>
           {suggestions.map((s, i) => (
-            <li
+            <div
               key={s.address}
               id={`${id}-${i}`}
               role="option"
@@ -182,9 +184,9 @@ function AddressField({ label, value, onChange, autoFocus }: { label: string; va
             >
               <span>{s.name || s.address}</span>
               {s.name && <span className="muted">{s.address}</span>}
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
@@ -217,13 +219,18 @@ export function MailCompose({
   const panel = useRef<HTMLDivElement>(null);
   const changed = useRef(false);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
+  // The latest draft for the saving below; every change goes through changeDraft.
   const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const changeDraft = (change: (d: ComposeDraft) => ComposeDraft) => {
+    const next = change(draftRef.current);
+    draftRef.current = next;
+    setDraft(next);
+  };
   const account = runtime.account(draft.accountId) ?? snapshot.accounts[0] ?? null;
   const gate = useAiGate(`compose:${draft.key}`);
   const update = (patch: Partial<ComposeDraft>) => {
     changed.current = true;
-    setDraft((d) => ({ ...d, ...patch }));
+    changeDraft((d) => ({ ...d, ...patch }));
   };
   const size = draft.attachments.reduce((n, a) => n + a.content.length, 0);
 
@@ -237,8 +244,7 @@ export function MailCompose({
       try {
         const saved = await runtime.saveDraft(acc.id, draftMessage(current, acc).message, draftRef.current.saved);
         if (saved) {
-          draftRef.current = { ...draftRef.current, saved };
-          setDraft((d) => ({ ...d, saved }));
+          changeDraft((d) => ({ ...d, saved }));
           setSavedAt(Date.now());
         }
       } catch {
@@ -247,15 +253,21 @@ export function MailCompose({
     });
     return savingRef.current;
   };
-  useEffect(() => {
-    if (!changed.current) return;
-    const timer = setTimeout(() => void saveDraft(), 4000);
+  const saveDraftNow = () => {
+    saveDraft().catch((cause) => {
+      console.warn("Mail: draft save failed", cause);
+    });
+  };
+  const saveDraftLater = useEffectEvent(saveDraftNow);
+  useSubscription(() => {
+    if (!changed.current) return () => {};
+    const timer = setTimeout(saveDraftLater, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId]);
 
   // The focus goes into the panel; Escape keeps the draft and closes.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>("input, textarea")?.focus();
   }, []);
 
@@ -284,7 +296,9 @@ export function MailCompose({
   const discard = async () => {
     const saved = draftRef.current.saved;
     onClose();
-    if (saved && account) await runtime.discardDraft(account.id, saved).catch(() => undefined);
+    if (saved && account) await runtime.discardDraft(account.id, saved).catch((cause) => {
+        console.warn("Mail: draft discard failed", cause);
+      });
   };
 
   const runAi = (mode: "compose" | "improve") =>
@@ -292,13 +306,16 @@ export function MailCompose({
       setAiBusy(true);
       setError("");
       const text = draft.body.slice(0, 40_000);
-      void mailAi(mode === "compose" ? { action: "compose", instructions: aiText, text, tone } : { action: "improve", text, tone }, locale)
+      mailAi(mode === "compose" ? { action: "compose", instructions: aiText, text, tone } : { action: "improve", text, tone }, locale)
         .then((answer) => {
           if (answer.text) update({ body: answer.text });
           setAiOpen(false);
         })
         .catch((e) => setError((e as Error).message))
-        .finally(() => setAiBusy(false));
+        .finally(() => setAiBusy(false))
+        .catch((cause) => {
+          console.warn("Mail: AI answer failed", cause);
+        });
     });
 
   const title = draft.subject.trim() || t("Neue Mail", "New mail");
@@ -315,7 +332,7 @@ export function MailCompose({
           send();
         } else if (e.key === "Escape" && !e.defaultPrevented) {
           e.preventDefault();
-          void saveDraft();
+          saveDraftNow();
           onClose();
         }
       }}
@@ -332,7 +349,9 @@ export function MailCompose({
         if (!e.dataTransfer.files.length) return;
         e.preventDefault();
         setDragging(false);
-        void addFiles(e.dataTransfer.files);
+        addFiles(e.dataTransfer.files).catch((cause) => {
+          console.warn("Mail: attaching dropped files failed", cause);
+        });
       }}
     >
       <header className="mail-compose-head">
@@ -342,7 +361,7 @@ export function MailCompose({
           label={t("Schließen (Entwurf behalten)", "Close (keep draft)")}
           icon={<X size={18} />}
           onClick={() => {
-            void saveDraft();
+            saveDraftNow();
             onClose();
           }}
         />
@@ -362,7 +381,7 @@ export function MailCompose({
         )}
         <AddressField label={t("An", "To")} value={draft.to} onChange={(to) => update({ to })} autoFocus={!draft.to} />
         {!draft.showCc && (
-          <button type="button" className="text-button mail-compose-cc-toggle" onClick={() => setDraft((d) => ({ ...d, showCc: true }))}>
+          <button type="button" className="text-button mail-compose-cc-toggle" onClick={() => changeDraft((d) => ({ ...d, showCc: true }))}>
             <CaretDown size={12} aria-hidden="true" /> {t("Cc und Bcc", "Cc and Bcc")}
           </button>
         )}
@@ -432,7 +451,11 @@ export function MailCompose({
         <IconButton label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
         {ctx.boot.ai && <IconButton label={t("Mit KI schreiben oder verbessern", "Write or improve with AI")} pressed={aiOpen} icon={<Sparkle size={18} />} onClick={() => setAiOpen(!aiOpen)} />}
         <span className="mail-reader-bar-gap" />
-        <IconButton label={t("Entwurf verwerfen", "Discard draft")} icon={<Trash size={18} />} onClick={() => void discard()} />
+        <IconButton label={t("Entwurf verwerfen", "Discard draft")} icon={<Trash size={18} />} onClick={() => {
+            discard().catch((cause) => {
+              console.warn("Mail: draft discard failed", cause);
+            });
+          }} />
         <input
           ref={files}
           type="file"
@@ -441,7 +464,7 @@ export function MailCompose({
           data-testid="mail-compose-files"
           onChange={(e) => {
             const list = e.target.files;
-            if (list?.length) void addFiles(list).catch((err) => setError(mailErrorText(err, t)));
+            if (list?.length) addFiles(list).catch((err) => setError(mailErrorText(err, t)));
             e.target.value = "";
           }}
         />

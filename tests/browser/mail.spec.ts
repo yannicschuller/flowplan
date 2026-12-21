@@ -67,7 +67,7 @@ async function setUpMail(page: Page, host: string, caPem: string) {
   // The newsletter's remote picture, once allowed: answered here, never fetched.
   await page.route("https://tracker.newsletter.test/**", (route) => route.fulfill({ status: 204 }));
   await page.addInitScript((pem) => {
-    (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+    Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
   }, caPem);
   // The first visit of a new person sets up their workspace on the start page.
   await page.goto("/");
@@ -154,7 +154,7 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     expect(fake.sent).toHaveLength(0);
     await compose.getByLabel("Text der Mail").press("Control+Enter");
     await expect(compose).toBeHidden();
-    await expect.poll(() => fake.sent.length, { timeout: 20_000 }).toBe(1);
+    await fake.untilSent(1);
     expect(fake.sent[0].to).toEqual(["jonas@team.test"]);
     expect(fake.sent[0].data).toContain("Mache ich, bis morgen.");
     expect(fake.sent[0].data).toMatch(/In-Reply-To: <retro-1@fake\.test>/);
@@ -216,13 +216,10 @@ test("mail: the passkey hint on the lock screen, the offer after unlocking, \"Ni
   const fake = await startFake(host);
   try {
     await page.addInitScript(() => {
-      const credential = window.PublicKeyCredential as unknown as Record<string, unknown> | undefined;
-      if (credential) credential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
+      if ("PublicKeyCredential" in window) window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
       // A passkey whose authenticator gives no PRF output.
-      navigator.credentials.create = () =>
-        Promise.resolve({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) } as unknown as Credential);
-      navigator.credentials.get = () =>
-        Promise.resolve({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) } as unknown as Credential);
+      const passkeyWithoutPrf = () => Promise.resolve({ rawId: new Uint8Array([1, 2, 3, 4]).buffer, getClientExtensionResults: () => ({}) });
+      Object.assign(navigator.credentials, { create: passkeyWithoutPrf, get: passkeyWithoutPrf });
     });
     await signedInPerson(page);
     await setUpMail(page, host, fake.caPem);

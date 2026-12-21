@@ -18,13 +18,13 @@ export const DEFAULT_CORNERS: Corners = "medium";
 export const cornersSchema = z.enum(CORNERS);
 
 // What a stored value means: anything unknown is the default.
-export function cornersOf(value: unknown): Corners {
+export function cornersOf(value: z.JSONType | undefined): Corners {
   return value === "sharp" || value === "round" ? value : DEFAULT_CORNERS;
 }
 
 // The attribute value on <html> and the app's root: none for the default,
 // so nothing at all changes.
-export function cornersAttribute(value: unknown): string | undefined {
+export function cornersAttribute(value: z.JSONType | undefined): string | undefined {
   const corners = cornersOf(value);
   return corners === DEFAULT_CORNERS ? undefined : corners;
 }

@@ -100,7 +100,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { comments, share, setAiSummary, setComments, setCoverPicker, setHistory, setIconPicker, setMove, setPageExport, setPageQr, setShare, setSourcePage, setSpaceKeys, setTasksToDatabase, setTemplateName, setToRecord } = dialogs;
   const { docIndex, setDocListScreen, showDocList, toggleDocList } = docListPlace;
   const { hydrated, phone, saveStatus, sheetMenus, t } = env;
-  const { chooseCollapsed, docList, hint, keyHints, mac, setDesktopCollapsed, setDocList, setMobile, wide } = frames;
+  const { chooseCollapsed, docList, hint, keyHints, mac, setDesktopCollapsed, setMobile, wide } = frames;
   const { toggleTodayFavorite } = journalOpeners;
   const { offlineKeep } = offlineSetup;
   const { openPage } = pageOpening;

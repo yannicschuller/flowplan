@@ -23,6 +23,13 @@ import { PasskeyHint } from "./passkey-offer";
 
 type T = (de: string, en: string) => string;
 
+const unlockFailed = (cause: unknown) => {
+  console.warn("Mail: unlock failed", cause);
+};
+const loadFailed = (cause: unknown) => {
+  console.warn("Mail: vault not loaded", cause);
+};
+
 export function recoverySheet(key: string, t: T) {
   return [
     t("Flowplan Mail – Wiederherstellungsschlüssel", "Flowplan Mail – recovery key"),
@@ -74,7 +81,7 @@ export function RecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
         <Button
           icon={<Copy size={16} />}
           onClick={() => {
-            void navigator.clipboard?.writeText(recoveryKey).then(() => setCopied(true), () => setCopied(false));
+            navigator.clipboard?.writeText(recoveryKey).then(() => setCopied(true), () => setCopied(false));
           }}
         >
           {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
@@ -218,8 +225,8 @@ export function MailUnlock() {
       await runtime
         .addAppDevice(appDeviceLabel())
         .then(() => showToast({ text: t(`${device.name} ist eingerichtet.`, `${device.name} is set up.`) }))
-        .catch((err: unknown) => {
-          if (!(err instanceof Error && err.message === "cancelled")) showToast({ tone: "error", text: mailErrorText(err, t) });
+        .catch((cause: unknown) => {
+          if (!(cause instanceof Error && cause.message === "cancelled")) showToast({ tone: "error", text: mailErrorText(cause, t) });
         });
   };
   const run = async (work: () => Promise<void>) => {
@@ -244,7 +251,7 @@ export function MailUnlock() {
           className="mail-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => (mode === "passphrase" ? unlockWithPassphrase() : runtime.recover(recovery, passphrase)));
+            run(() => (mode === "passphrase" ? unlockWithPassphrase() : runtime.recover(recovery, passphrase))).catch(unlockFailed);
           }}
         >
           {mode === "recovery" && (
@@ -280,12 +287,16 @@ export function MailUnlock() {
             {t("Entsperren", "Unlock")}
           </Button>
           {mode === "passphrase" && device && appReady && (
-            <Button icon={device.face ? <ScanSmiley size={16} /> : <Fingerprint size={16} />} disabled={busy} onClick={() => void run(() => runtime.unlockWithApp())}>
+            <Button icon={device.face ? <ScanSmiley size={16} /> : <Fingerprint size={16} />} disabled={busy} onClick={() => {
+              run(() => runtime.unlockWithApp()).catch(unlockFailed);
+            }}>
               {t(`Mit ${device.name} entsperren`, `Unlock with ${device.name}`)}
             </Button>
           )}
           {mode === "passphrase" && snapshot.passkeys.length > 0 && passkeysPossible() && (
-            <Button icon={<Fingerprint size={16} />} disabled={busy} onClick={() => void run(() => runtime.unlockWithPasskey())}>
+            <Button icon={<Fingerprint size={16} />} disabled={busy} onClick={() => {
+              run(() => runtime.unlockWithPasskey()).catch(unlockFailed);
+            }}>
               {t("Mit Passkey entsperren", "Unlock with a passkey")}
             </Button>
           )}
@@ -359,7 +370,15 @@ export function MailLoadFailed() {
       icon={<Warning />}
       title={t("Mail lässt sich gerade nicht laden", "Mail can't be loaded right now")}
       text={mailErrorText(snapshot.loadError, t)}
-      action={<Button onClick={() => void runtime.load()}>{t("Erneut versuchen", "Try again")}</Button>}
+      action={
+        <Button
+          onClick={() => {
+            runtime.load().catch(loadFailed);
+          }}
+        >
+          {t("Erneut versuchen", "Try again")}
+        </Button>
+      }
     />
   );
 }

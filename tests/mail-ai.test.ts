@@ -10,6 +10,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { parsedJson, type JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-ai-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -44,12 +46,15 @@ after(() => mock.close());
 const SECRET = "Geheimes Angebot 4711 für Projekt Seerose";
 const MAIL = `Subject: Angebot\nFrom: kunde@example.org\n\nHallo, anbei ${SECRET}. Bitte bis Freitag bestätigen und die Rechnung schicken.`;
 
-const call = async (cookie: string | null, body: unknown, origin: string | null = ORIGIN) => {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (cookie) headers.cookie = cookie;
-  if (origin) headers.origin = origin;
-  const res = await handler.POST(new Request(`${ORIGIN}/api/mail/ai`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }));
-  return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> | null };
+const rawBody = z.string();
+const answer = z.record(z.string(), parsedJson);
+const call = async (cookie: string | null, body: JsonValue, origin: string | null = ORIGIN) => {
+  const headers = new Headers({ "content-type": "application/json" });
+  if (cookie) headers.set("cookie", cookie);
+  if (origin) headers.set("origin", origin);
+  const raw = rawBody.safeParse(body);
+  const res = await handler.POST(new Request(`${ORIGIN}/api/mail/ai`, { method: "POST", headers, body: raw.success ? raw.data : JSON.stringify(body) }));
+  return { status: res.status, body: answer.parse(await res.json()) };
 };
 
 test("off unless the mail client and its AI are on; session and origin required", async () => {
@@ -81,7 +86,7 @@ test("summary, tasks and drafts: the mail is data in a delimited block, the answ
   const tasks = await call(anna.cookie, { action: "tasks", text: MAIL, locale: "de" });
   assert.deepEqual(tasks.body, { tasks: ["Bis Freitag bestätigen", "Rechnung schicken"] });
   const reply = await call(anna.cookie, { action: "reply", text: MAIL, tone: "formal", locale: "de" });
-  assert.equal(reply.body!.text, "Hallo,\n\ndanke für das Angebot.");
+  assert.equal(reply.body.text, "Hallo,\n\ndanke für das Angebot.");
   const compose = await call(anna.cookie, { action: "compose", instructions: "Termin absagen", tone: "short", locale: "en" });
   assert.equal(compose.status, 200);
   const improve = await call(anna.cookie, { action: "improve", text: "hallo welt", tone: "friendly", locale: "de" });

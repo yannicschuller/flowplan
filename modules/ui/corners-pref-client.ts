@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { cornersAttribute, cornersOf, DEFAULT_CORNERS, type Corners } from "@/modules/shared/corners-pref";
 
@@ -19,7 +20,7 @@ function applyToDocument(value: Corners) {
   if (attribute) root.dataset.corners = attribute;
   else delete root.dataset.corners;
 }
-export function setCornersLocal(value: unknown) {
+export function setCornersLocal(value: z.JSONType | undefined) {
   const next = cornersOf(value);
   const changed = next !== current || !known;
   known = true;

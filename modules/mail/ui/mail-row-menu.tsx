@@ -70,8 +70,10 @@ export function MailRowMenu({
   const [moving, setMoving] = useState(false);
   const e = row.latest;
   const label = e.subject || t("(ohne Betreff)", "(no subject)");
-  const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
-  const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>, leaves = false) => {
+  const act = <R,>(work: () => Promise<R>) => {
+    work().catch((cause) => ctx.notifyError(mailErrorText(cause, t, ctx.boot)));
+  };
+  const each = <R,>(work: (account: string, folder: string, uids: number[]) => Promise<R>, leaves = false) => {
     if (leaves) onLeaves();
     act(() => Promise.all(groups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
   };
