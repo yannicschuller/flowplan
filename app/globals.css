@@ -6140,22 +6140,8 @@ label.corner-tile {
 .button.account-sign-out {
   color: var(--danger);
 }
-/* "Arbeitsbereich erstellen" right below the workspaces (#1374): a button
-   in the accent, not one more workspace. */
-.dropdown .dropdown-item.workspace-menu-create {
-  justify-content: center;
-  margin-top: 4px;
-  border: 1px solid var(--blue);
-  background: var(--blue-light);
-  color: var(--blue);
-  font-weight: 600;
-}
-.dropdown .dropdown-item.workspace-menu-create[data-highlighted] {
-  background: var(--blue);
-  color: var(--on-accent);
-}
 /* Two entries side by side in one row (#1374): "Impressum |
-   Datenschutzerklärung", "Über Flowplan | Was ist neu" (an icon only). */
+   Datenschutzerklärung", "Über K-Note | Was ist neu" (an icon only). */
 .workspace-menu-split {
   display: flex;
   gap: 2px;

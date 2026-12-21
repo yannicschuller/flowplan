@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { parsePageLocation, notificationUrl } from "@/modules/ui/page-location";
-import { Tag as TagIcon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Megaphone, SlidersHorizontal, Question, Info as InfoIcon } from "@phosphor-icons/react";
+import { Tag as TagIcon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Megaphone, Question, Info as InfoIcon } from "@phosphor-icons/react";
 import { SidebarMore, type SidebarTool } from "../sidebar-tools";
 import type { AccountItem } from "./account-menu";
 import { FeedbackSheetPart, HelpMenu } from "../help-menu";
@@ -128,22 +128,23 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   };
   // The account's entries: in the workspace menu (#565) on every screen –
   // the phone's "Mehr" sheet holds the tools alone (#613); signing out
-  // comes last, set apart, in the danger colour (#1374). Rows of two
-  // (#1374): the legal pages (both open outside the app) and "Über
-  // K-Note" with "Was ist neu" as an icon.
+  // comes last, set apart, in the danger colour (#1374). K-Note's order:
+  // the design, "Über K-Note" with "Was ist neu" as an icon beside it,
+  // then the legal pages (both open outside the app) in one row. The
+  // workspace's settings are the menu's first "Einstellungen", not a row
+  // here.
   const legal = boot.instance?.legal;
   const legalItems: AccountItem[] = [
     ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
     ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
   ];
   const accountRows: AccountItem[][] = [
-    ...(boot.workspace.guest ? [] : [[{ id: "workspace-settings", label: t("Arbeitsbereich-Einstellungen", "Workspace settings"), icon: SlidersHorizontal, href: settingsHash({ area: "settings", section: "workspace" }) }]]),
-    ...(legalItems.length ? [legalItems] : []),
+    [{ id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme }],
     [
       { id: "about", label: t("Über K-Note", "About K-Note"), icon: InfoIcon, href: "#settings/about" },
       { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: true },
     ],
-    [{ id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme }],
+    ...(legalItems.length ? [legalItems] : []),
   ];
   // Opens what a notification leads to (the inbox).
   const openNotification = (n: Bootstrap["notifications"][number]) => {

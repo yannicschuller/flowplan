@@ -136,13 +136,15 @@ export function AccountMenu({
             onSwitch={(id) => runWorkspaceAction(switchWorkspace(id, { fromSidebar: true }))}
             onReorder={reorderWorkspaces}
           />
-          {/* Right below the workspaces, without a line: a button in
-              the accent, plainly not one more workspace (#1374). */}
+          {/* K-Note keeps a line between the workspaces and creating one. */}
           {boot.instance?.allowWorkspaceCreation !== false && (
-            <Dropdown.Item className="dropdown-item workspace-menu-create" onSelect={() => setNewWorkspace(true)}>
-              <Plus />
-              {t("Arbeitsbereich erstellen", "Create workspace")}
-            </Dropdown.Item>
+            <>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item className="dropdown-item" onSelect={() => setNewWorkspace(true)}>
+                <Plus />
+                {t("Arbeitsbereich erstellen", "Create workspace")}
+              </Dropdown.Item>
+            </>
           )}
           {profileSwitcher && (
             <>
