@@ -642,6 +642,7 @@ export class MailRuntime {
       if (!entry) throw new Error("no-share");
       const state = this.snapshot.teams[accountId];
       if (!state) {
+        if (attempt >= 2) throw new Error("no-team");
         await this.loadTeam(accountId);
         continue;
       }

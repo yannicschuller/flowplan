@@ -137,7 +137,8 @@ test("team inbox: assign, status and an internal note in a shared mailbox, views
     await page.reload();
     await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
     await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
-    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    // The Mail tab offers "Entsperren" as well: the one of the mail screen.
+    await page.locator(".mail-screen").getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(page.getByText(/1 Unterhaltung in „.*“ ist dir zugewiesen\./)).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(".mail-list .mail-row", { hasText: "Angebot Website-Relaunch" }).locator(".mail-row-team")).toHaveText(/Du · Wartet/, { timeout: 60_000 });
   } finally {
