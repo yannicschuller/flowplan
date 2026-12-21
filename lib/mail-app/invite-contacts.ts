@@ -17,9 +17,20 @@ export type AttendeeMatch = { person: Person; contact: { id: string; title: stri
 
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
+// The text outside of tags, without any "<" or ">" (one pass).
+function withoutTags(value: string) {
+  let out = "",
+    inTag = false;
+  for (const ch of value) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
 // A cell's plain text (a text property may hold formatted text as HTML).
 const plain = (value: unknown): string => {
-  if (typeof value === "string") return value.replace(/<[^>]*>/g, "").trim();
+  if (typeof value === "string") return withoutTags(value).trim();
   if (typeof value === "number") return String(value);
   return "";
 };
