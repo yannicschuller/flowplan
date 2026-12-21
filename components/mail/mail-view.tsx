@@ -764,6 +764,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
                 onOpen={open}
                 onClosed={() => closeRow(selectedRow)}
+                onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
+                editDraft={(m) => (draftish(m) ? () => editDraftOf(m) : undefined)}
               />
             </Suspense>
           ) : selected ? (

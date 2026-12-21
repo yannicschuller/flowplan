@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { GALLERY_MAIL, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -6798,7 +6798,10 @@ const mailScenes: Scene[] = [
     covers: ["components/mail/mail-reader.tsx", "components/mail/mail-compose.tsx", "lib/mail-app/draft.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      const draft = galleryMailServer()!.deliver(
+      // Delivered once per run: a second copy (the next variant's) would
+      // join it as a conversation of the same subject.
+      const draft = galleryMailOnce(
+        "draft-reader",
         "Drafts",
         `From: Ada Lovelace <ada@mail-gallery.flowplan.test>\nTo: Jonas Weber <jonas@team.test>\nSubject: Budget 2027\nDate: ${new Date().toUTCString()}\nMessage-ID: <draft-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nHi Jonas,\n\nhere is the first part of the budget.\n`,
         ["\\Draft", "\\Seen"],
@@ -6951,7 +6954,11 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
       await page.getByRole("button", { name: /^Reply/ }).first().click();
-      await page.getByTestId("mail-compose").getByRole("button", { name: "More send options" }).click();
+      // Opened with the keyboard: on phones the menu rises as a sheet under
+      // the button at the bottom edge, and the mouse button's release (a
+      // click; a real finger's is held back, components/menu-sheet-chrome.tsx)
+      // would choose the sheet's last item, "After 14 days".
+      await page.getByTestId("mail-compose").getByRole("button", { name: "More send options" }).press("Enter");
       await page.getByRole("menuitem", { name: "Send later …" }).click();
       await waitDialog(page, "Send later");
     },
@@ -7014,22 +7021,25 @@ const mailScenes: Scene[] = [
     devices: ["desktop"],
     covers: ["components/mail/mail-settings.tsx", "components/mail/desktop-watch.ts", "lib/mail-desktop-watch.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
-      await page.addInitScript(() => {
-        const watched = new Set<string>();
+      // As text (fakeBiometricApp above): tsx wraps arrow functions in
+      // `__name(…)`, which the page lacks, so a function threw and the page
+      // never had a bridge.
+      await page.addInitScript(`(() => {
+        const watched = new Set();
         Object.defineProperty(window, "FlowplanDesktop", {
           value: {
             os: "darwin",
             mailWatch: {
               version: 1,
               status: async () => ({ version: 1, available: true, accounts: [...watched].map((accountId) => ({ accountId, state: "watching", unread: 2 })) }),
-              enable: async (payload: { accountId: string }) => (watched.add(payload.accountId), { ok: true }),
-              disable: async (accountId: string) => watched.delete(accountId),
+              enable: async (payload) => (watched.add(payload.accountId), { ok: true }),
+              disable: async (accountId) => watched.delete(accountId),
               reset: async () => (watched.clear(), true),
               active: () => undefined,
             },
           },
         });
-      });
+      })();`);
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
       await waitDialog(page, "Mail settings");

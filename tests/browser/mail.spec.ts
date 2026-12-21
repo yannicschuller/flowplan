@@ -647,6 +647,26 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     expect(fake.sent[0].data).not.toMatch(/^Bcc:/m);
     await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(0);
     await expect(list.locator(".mail-row", { hasText: "Budget 2027" })).toHaveCount(0);
+
+    // Two reply drafts to the same mail are one conversation: each still
+    // offers "Bearbeiten", and it opens that draft in the editor.
+    const saved = [1, 2].map((n) =>
+      fake.deliver(
+        "Drafts",
+        `From: anna@${host}\nTo: Jonas Weber <jonas@team.test>\nSubject: Re: Plan\nDate: ${new Date(Date.now() - (3 - n) * 60_000).toUTCString()}\nMessage-ID: <draft-${n}@fake.test>\nIn-Reply-To: <plan@team.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nEntwurf Nummer ${n}\n`,
+        ["\\Draft", "\\Seen"],
+      ),
+    );
+    await page.locator(".mail-list-head").getByRole("button", { name: "Aktualisieren" }).click();
+    await expect(list.locator(".mail-row", { hasText: "Re: Plan" })).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${saved[0].uid}`);
+    const thread = page.locator(".mail-thread");
+    await expect(thread.getByRole("list", { name: "Mails der Unterhaltung" }).getByRole("listitem")).toHaveCount(2);
+    const first = thread.locator(".mail-thread-item-open", { hasText: "Entwurf Nummer 1" });
+    await expect(first.getByRole("button", { name: /^Bearbeiten/ })).toBeEnabled();
+    await first.getByRole("button", { name: /^Bearbeiten/ }).click();
+    await expect(compose).toBeVisible();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue("Entwurf Nummer 1");
     expect(errors, errors.join("\n")).toEqual([]);
   } finally {
     await fake.close();

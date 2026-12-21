@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FakeMailServer, sampleMessages } from "../../tests/helpers/fake-mail-server";
+import { FakeMailServer, sampleMessages, type FakeMessage } from "../../tests/helpers/fake-mail-server";
 import { hasOpenssl } from "../../tests/helpers/mail-net";
 import { createVault } from "../../lib/mail-vault";
 import type { SceneContext } from "./types";
@@ -31,6 +31,18 @@ export async function startGalleryMail(): Promise<FakeMailServer | null> {
   return server;
 }
 export const galleryMailServer = () => server;
+
+// A mail a scene adds, delivered once per run and server (`key`): the
+// scene's variants then show the same one.
+const delivered = new WeakMap<FakeMailServer, Map<string, FakeMessage>>();
+export function galleryMailOnce(key: string, path: string, raw: string, flags: string[] = []): FakeMessage {
+  if (!server) throw new Error("No fake mail server: run the gallery with --dist .next-e2e (and openssl).");
+  let mails = delivered.get(server);
+  if (!mails) delivered.set(server, (mails = new Map()));
+  let mail = mails.get(key);
+  if (!mail) mails.set(key, (mail = server.deliver(path, raw, flags)));
+  return mail;
+}
 
 // The gallery account's vault with the fake account, made once per run in
 // Node (lib/mail-vault.ts is the browser's own code) and stored like the

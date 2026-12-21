@@ -4,7 +4,8 @@
 // the newest, the one opened and the unread ones; a click on a line opens
 // that mail, a click on an open mail's sender folds it again. Each open mail
 // is a MailReader with its own actions (reply, archive, delete, flag, move:
-// that mail only) and its quoted text folded behind "…". Loaded when the
+// that mail only; "Edit" on a saved draft, flowplan#1409) and its quoted
+// text folded behind "…". Loaded when the
 // first conversation of more than one mail opens (components/mail/mail-view.tsx).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CaretDown, CaretLeft } from "@phosphor-icons/react";
@@ -24,6 +25,8 @@ export default function MailConversation({
   onLink,
   onOpen,
   onClosed,
+  onSnooze,
+  editDraft,
 }: {
   row: ThreadRow;
   // The mail of the address (#mail/…/<uid>): open and scrolled to.
@@ -35,6 +38,10 @@ export default function MailConversation({
   onOpen: (envelope: ListedEnvelope) => void;
   // The last mail of the conversation left the folder.
   onClosed: () => void;
+  onSnooze?: (messages: ListedEnvelope[]) => void;
+  // A saved draft of the conversation opens in the editor (its reader's
+  // "Edit"); undefined for a mail that is not one.
+  editDraft?: (envelope: ListedEnvelope) => (() => void) | undefined;
 }) {
   const t = useT();
   const selectedKey = envelopeKey(selected);
@@ -102,6 +109,8 @@ export default function MailConversation({
                 onCollapse={() => toggle(m, false)}
                 onReply={(kind, mail, draft) => onReply(kind, mail, m, draft)}
                 onLink={(action, mail) => onLink(action, mail, m)}
+                onSnooze={onSnooze}
+                onEdit={editDraft?.(m)}
                 onClosed={() => {
                   const left = messages.filter((x) => envelopeKey(x) !== key);
                   if (!left.length) return onClosed();
