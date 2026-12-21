@@ -8,13 +8,14 @@
 // and handing the mail to Flowplan (task, page, record, reference) and to
 // the AI, both only on a click.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArrowBendDoubleUpLeft,
   ArrowBendUpLeft,
   ArrowBendUpRight,
   CaretLeft,
+  ClockCountdown,
   DotsThree,
   DownloadSimple,
   EnvelopeOpen,
@@ -43,6 +44,12 @@ import { MailLinkMenuItems, MailAiBar, type MailLinkAction } from "./mail-action
 
 export type ReplyKind = "reply" | "replyAll" | "forward";
 
+// "Abmelden" and invitations (components/mail/mail-extras.tsx), loaded with
+// the first mail that has one.
+const MailExtras = lazy(() => import("./mail-extras"));
+const mayHaveExtras = (mail: ParsedMail) =>
+  mail.headers.some((h) => h.key.toLowerCase() === "list-unsubscribe") || mail.attachments.some((a) => /^text\/calendar\b/i.test(a.mimeType) || /\.ics$/i.test(a.filename ?? ""));
+
 const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const who = (a: { name?: string; address: string } | null | undefined) => (a ? (a.name ? `${a.name} <${a.address}>` : a.address) : "");
 
@@ -65,8 +72,11 @@ export function MailReader({
   onReply,
   onLink,
   onClosed,
+  onSnooze,
 }: {
   envelope: ListedEnvelope;
+  // "Zurückstellen …" (components/mail/organise-ui.tsx).
+  onSnooze?: (messages: ListedEnvelope[]) => void;
   // Phones: back to the list.
   onBack?: () => void;
   // `draft`: the AI's reply text to start with.
@@ -192,6 +202,12 @@ export function MailReader({
                   </Dropdown.Portal>
                 </Dropdown.Sub>
               )}
+              {onSnooze && (
+                <Dropdown.Item className="dropdown-item" onSelect={() => onSnooze([envelope])}>
+                  <ClockCountdown />
+                  {t("Zurückstellen …", "Snooze …")}
+                </Dropdown.Item>
+              )}
               {mail && <MailLinkMenuItems onSelect={(action) => onLink(action, mail)} />}
               <Dropdown.Separator className="dropdown-separator" />
               <Dropdown.Item
@@ -238,6 +254,11 @@ export function MailReader({
         </dl>
       </header>
       {ctx.boot.ai && mail && <MailAiBar envelope={envelope} mail={mail} onDraftReply={(text) => onReply("reply", mail, text)} />}
+      {mail && mayHaveExtras(mail) && (
+        <Suspense fallback={null}>
+          <MailExtras mail={mail} envelope={envelope} />
+        </Suspense>
+      )}
       {body && body.blocked > 0 && !allowRemote && (
         <div className="mail-images-bar" role="note">
           <ImageBroken size={16} aria-hidden="true" />

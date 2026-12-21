@@ -108,6 +108,8 @@ export interface SearchQuery {
   answered?: boolean;
   deleted?: boolean;
   uid?: string;
+  /** HEADER <name> <value>: the header field contains the value (Message-ID, List-Id). */
+  header?: { name: string; value: string };
   /** CONDSTORE: only messages changed after this mod-sequence. */
   modseq?: bigint;
 }
@@ -677,6 +679,11 @@ export class ImapClient {
     if (query.to !== undefined) add("TO", query.to);
     if (query.cc !== undefined) add("CC", query.cc);
     if (query.subject !== undefined) add("SUBJECT", query.subject);
+    if (query.header) {
+      // A field name is an atom of printable characters without a colon.
+      if (!/^[A-Za-z0-9-]{1,76}$/.test(query.header.name)) throw new ImapError("PROTOCOL", "Not a header name");
+      add(`HEADER ${query.header.name}`, query.header.value);
+    }
     if (query.since) add(`SINCE ${imapDate(query.since)}`);
     if (query.before) add(`BEFORE ${imapDate(query.before)}`);
     if (query.seen !== undefined) add(query.seen ? "SEEN" : "UNSEEN");

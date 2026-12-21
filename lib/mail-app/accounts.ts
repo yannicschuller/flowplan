@@ -6,6 +6,7 @@
 // the vault is locked (auto-lock) live in lib/mail-app/prefs.ts. Pure, for
 // tests/mail-app.test.ts.
 import { UNIFIED } from "./route";
+import { emptyOrganise, normalizeOrganise, type OrganiseState } from "./organise";
 
 export type MailAuth =
   | { kind: "password"; password: string }
@@ -55,6 +56,9 @@ export type MailVaultContents = {
   accounts: MailAccount[];
   settings: MailSettings;
   recents: RecentAddress[];
+  // Filter rules, mails to send later, snoozed mails and follow-up
+  // reminders (lib/mail-app/organise.ts).
+  organise: OrganiseState;
 };
 
 export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false };
@@ -64,7 +68,7 @@ export const MAX_RECENTS = 300;
 export const MAX_REMOTE_SENDERS = 500;
 export const SIGNATURE_MAX = 2000;
 
-export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [] });
+export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], organise: emptyOrganise() });
 
 // A new account's id: 12 random letters and digits (never "all", the
 // unified inbox's address).
@@ -143,6 +147,7 @@ export function normalizeContents(raw: unknown): MailVaultContents {
       .filter((x): x is RecentAddress => !!x && typeof x === "object" && typeof (x as RecentAddress).address === "string")
       .map((x) => ({ address: x.address.toLowerCase().slice(0, 320), name: text(x.name, 200), at: Number(x.at) || 0, count: Math.max(1, Number(x.count) || 1) }))
       .slice(0, MAX_RECENTS);
+  out.organise = normalizeOrganise(r.organise);
   return out;
 }
 

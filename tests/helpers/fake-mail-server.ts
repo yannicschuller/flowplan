@@ -2,7 +2,7 @@
 // spec (tests/browser/mail.spec.ts) and the gallery's mail scenes
 // (scripts/gallery/mail-seed.ts): one account, folders with special use,
 // messages kept in memory, enough of IMAP4rev1 for the client (LIST,
-// STATUS, SELECT, UID SEARCH/FETCH/STORE/MOVE/EXPUNGE, APPEND, IDLE) and of
+// STATUS, SELECT, UID SEARCH (also HEADER)/FETCH/STORE/MOVE/EXPUNGE, CREATE, APPEND, IDLE) and of
 // SMTP for sending (EHLO, AUTH PLAIN/LOGIN, MAIL, RCPT, DATA). The
 // certificate comes from a throwaway test CA (tests/helpers/mail-net.ts,
 // openssl at runtime); the browser trusts it only in the e2e build
@@ -444,7 +444,12 @@ export class FakeMailServer {
           else if (key === "UID") {
             const set = String(args[++i]);
             hits = hits.filter((m) => inSet(m.uid, set, max));
-          } else if (key === "TEXT" || key === "BODY" || key === "SUBJECT" || key === "FROM") {
+          } else if (key === "HEADER") {
+            // HEADER <field> <value>: the field (unfolded) contains the value.
+            const field = String(args[++i]).toLowerCase();
+            const needle = String(args[++i]).toLowerCase();
+            hits = hits.filter((m) => (parseMime(m.raw).headers.get(field) ?? "").toLowerCase().includes(needle));
+          } else if (key === "TEXT" || key === "BODY" || key === "SUBJECT" || key === "FROM" || key === "TO") {
             const needle = String(args[++i]).toLowerCase();
             hits = hits.filter((m) => m.raw.toString("utf8").toLowerCase().includes(needle));
           }
@@ -594,7 +599,8 @@ export class FakeMailServer {
 }
 
 // Example mail for the spec and the gallery: plain and HTML, a reply in a
-// conversation, an attachment, a remote picture (blocked until allowed).
+// conversation, an attachment and an invitation, a remote picture (blocked
+// until allowed), a newsletter with List-Unsubscribe.
 export function sampleMessages(options: { to: string; lang: "de" | "en"; now: Date }): { path: string; raw: string; flags?: string[]; date: Date }[] {
   const at = (minutesAgo: number) => new Date(options.now.getTime() - minutesAgo * 60_000);
   const header = (o: { from: string; subject: string; date: Date; id: string; extra?: string }) =>
@@ -610,12 +616,12 @@ export function sampleMessages(options: { to: string; lang: "de" | "en"; now: Da
     {
       path: "INBOX",
       date: at(240),
-      raw: `${header({ from: "Lena Hoffmann <lena@partner.test>", subject: de ? "Re: Angebot Website-Relaunch" : "Re: Website relaunch proposal", date: at(240), id: "offer-2", extra: "In-Reply-To: <offer-1@fake.test>\nReferences: <offer-1@fake.test>\n" })}Content-Type: multipart/mixed; boundary="mix"\n\n--mix\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Hier noch der Zeitplan als PDF. Passt Dienstag für ein kurzes Gespräch?" : "Here is the schedule as a PDF. Does Tuesday work for a short call?"}\n--mix\nContent-Type: application/pdf; name="plan.pdf"\nContent-Disposition: attachment; filename="plan.pdf"\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQKJcTl8uXrCg==\n--mix--\n`,
+      raw: `${header({ from: "Lena Hoffmann <lena@partner.test>", subject: de ? "Re: Angebot Website-Relaunch" : "Re: Website relaunch proposal", date: at(240), id: "offer-2", extra: "In-Reply-To: <offer-1@fake.test>\nReferences: <offer-1@fake.test>\n" })}Content-Type: multipart/mixed; boundary="mix"\n\n--mix\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Hier noch der Zeitplan als PDF. Passt Dienstag für ein kurzes Gespräch?" : "Here is the schedule as a PDF. Does Tuesday work for a short call?"}\n--mix\nContent-Type: application/pdf; name="plan.pdf"\nContent-Disposition: attachment; filename="plan.pdf"\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQKJcTl8uXrCg==\n--mix\nContent-Type: text/calendar; charset=utf-8; method=REQUEST; name="invite.ics"\nContent-Disposition: attachment; filename="invite.ics"\n\nBEGIN:VCALENDAR\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:relaunch-call@partner.test\nSUMMARY:${de ? "Relaunch: kurzes Gespräch" : "Relaunch: short call"}\nLOCATION:${de ? "Videokonferenz" : "Video call"}\nORGANIZER;CN=Lena Hoffmann:mailto:lena@partner.test\nDTSTART:20270112T090000Z\nDTEND:20270112T093000Z\nEND:VEVENT\nEND:VCALENDAR\n--mix--\n`,
     },
     {
       path: "INBOX",
       date: at(90),
-      raw: `${header({ from: "Flowplan Newsletter <news@newsletter.test>", subject: de ? "Neu im Dezember: Mail in Flowplan" : "New in December: mail in Flowplan", date: at(90), id: "news-1" })}Content-Type: multipart/alternative; boundary="alt"\n\n--alt\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Mail ist da." : "Mail is here."}\n--alt\nContent-Type: text/html; charset=utf-8\n\n<h1 style="color:#1f6feb">${de ? "Mail ist da" : "Mail is here"}</h1><p>${de ? "Lies deine Mails direkt in Flowplan – verschlüsselt im Browser." : "Read your mail right in Flowplan – encrypted in the browser."}</p><p><img src="https://tracker.newsletter.test/pixel.gif" width="1" height="1" alt=""><a href="https://flowplan.org">flowplan.org</a></p><script>alert(1)</script>\n--alt--\n`,
+      raw: `${header({ from: "Flowplan Newsletter <news@newsletter.test>", subject: de ? "Neu im Dezember: Mail in Flowplan" : "New in December: mail in Flowplan", date: at(90), id: "news-1", extra: "List-Id: \"Flowplan News\" <news.newsletter.test>\nList-Unsubscribe: <mailto:leave@newsletter.test?subject=unsubscribe>, <https://newsletter.test/u/1>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n" })}Content-Type: multipart/alternative; boundary="alt"\n\n--alt\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Mail ist da." : "Mail is here."}\n--alt\nContent-Type: text/html; charset=utf-8\n\n<h1 style="color:#1f6feb">${de ? "Mail ist da" : "Mail is here"}</h1><p>${de ? "Lies deine Mails direkt in Flowplan – verschlüsselt im Browser." : "Read your mail right in Flowplan – encrypted in the browser."}</p><p><img src="https://tracker.newsletter.test/pixel.gif" width="1" height="1" alt=""><a href="https://flowplan.org">flowplan.org</a></p><script>alert(1)</script>\n--alt--\n`,
     },
     {
       path: "INBOX",

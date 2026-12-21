@@ -7,8 +7,8 @@
 // and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c and /. Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowClockwise, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { envelopeKey, isFlagged, isUnread, threadRows, type ListedEnvelope, type ThreadRow } from "@/lib/mail-app/inbox";
@@ -28,10 +28,31 @@ import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
 import { haptic } from "@/lib/haptics";
 import { MailSettingsDialog } from "./mail-settings";
-import { listKey, type SendJob } from "./runtime";
+import { listKey, type MailRuntime, type SendJob } from "./runtime";
+import type { Organiser } from "./organise";
+import { labelsOf } from "@/lib/mail-app/organise";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import "@/app/mail.css";
+
+// Organising (components/mail/organise.ts, organise-ui.tsx): loaded with
+// the screen, its dialogs only when one opens.
+const ScheduledDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.ScheduledDialog })));
+const RulesDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.RulesDialog })));
+const SendLaterDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.SendLaterDialog })));
+const SnoozeDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.SnoozeDialog })));
+const OverdueBar = lazy(() => import("./organise-ui").then((m) => ({ default: m.OverdueBar })));
+function useOrganiser(runtime: MailRuntime): Organiser | null {
+  const [org, setOrg] = useState<Organiser | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import("./organise").then((m) => live && setOrg(m.organiser(runtime)));
+    return () => {
+      live = false;
+    };
+  }, [runtime]);
+  return org;
+}
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (
@@ -45,6 +66,8 @@ function MailScreen({ place }: { place: MailPlace }) {
   const t = useT();
   const { runtime, snapshot } = useMail();
   useEffect(() => installMailBackground(runtime), [runtime]);
+  // Sending later, snoozing, reminders and rules work while unlocked.
+  useOrganiser(runtime);
   let content;
   if (snapshot.phase === "loading")
     content = (
@@ -184,6 +207,11 @@ function MessageRow({
           {e.subject || t("(ohne Betreff)", "(no subject)")}
           {row.attachments && <Paperclip size={13} aria-label={t("Mit Anhang", "With attachment")} />}
           {row.flagged && <Flag size={13} weight="fill" className="mail-row-flag" aria-label={t("Markiert", "Flagged")} />}
+          {labelsOf(e.flags).map((label) => (
+            <span key={label} className="mail-row-label">
+              {label}
+            </span>
+          ))}
         </span>
         {(e.snippet || account) && (
           <span className="mail-row-snippet">
@@ -208,7 +236,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [link, setLink] = useState<{ action: MailLinkAction; envelope: ListedEnvelope; mail: ParsedMail } | null>(null);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown } | null>(null);
+  const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown; all?: { done: number; total: number } } | null>(null);
+  // Search in every folder (components/mail/organise.ts searchAll).
+  const [allFolders, setAllFolders] = useState(false);
+  const keepSearch = useRef(false);
+  const org = useOrganiser(runtime);
+  const [scheduledOpen, setScheduledOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [sendLater, setSendLater] = useState<{ draft: ComposeDraft; message: OutgoingMessage; account: MailAccount } | null>(null);
+  const [snoozing, setSnoozing] = useState<ListedEnvelope[] | null>(null);
   const [extra, setExtra] = useState<ListedEnvelope | null>(null);
   // A row's context menu, and the row link to focus again when it closes.
   const [rowMenu, setRowMenu] = useState<{ row: ThreadRow; x: number; y: number; from: HTMLElement } | null>(null);
@@ -223,8 +259,12 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // The folder's list: from the cache at once, then synced.
   useEffect(() => {
     if (!known || !accounts.length) return;
-    setResults(null);
-    setQuery("");
+    // Opening a hit of "Alle Ordner" in its folder keeps the hits.
+    if (keepSearch.current) keepSearch.current = false;
+    else {
+      setResults(null);
+      setQuery("");
+    }
     void runtime.openList(place.account, place.folder).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime, place.account, place.folder, known, accounts.length]);
@@ -269,8 +309,27 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       runtime.onSendFailed = (_job, error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
     };
   }, [runtime, t, ctx.boot]);
+  // Notices of organising: sent later, back from snoozing, no answer.
+  useEffect(() => {
+    if (!org) return;
+    org.onNotice = (notice) => showToast({ text: notice.text, tone: notice.kind === "sendFailed" ? "error" : "info", ...(notice.kind === "followUp" || notice.kind === "sendFailed" ? { action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) } } : {}) });
+    return () => {
+      org.onNotice = null;
+    };
+  }, [org, t]);
+  const schedule = async (at: number) => {
+    if (!sendLater || !org) return;
+    const { draft, message, account } = sendLater;
+    await org.schedule({ accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 }, at);
+    setCompose(null);
+    setSendLater(null);
+    showToast({
+      text: t(`Geplant für ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`, `Scheduled for ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`),
+      action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) },
+    });
+  };
   const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
-    const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered };
+    const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
     sendDrafts.current.set(job, draft);
     setCompose(null);
     const seconds = snapshot.settings.undoSeconds;
@@ -313,14 +372,28 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   const open = useCallback(
     (e: ListedEnvelope | null) => {
+      // A hit of "Alle Ordner" in another folder opens there, the hits stay.
+      if (e && results?.all && (unified || e.folder !== place.folder || e.account !== place.account)) {
+        keepSearch.current = true;
+        ctx.navigate(mailHash({ account: e.account, folder: e.folder, uid: e.uid }));
+        return;
+      }
       ctx.navigate(e ? mailHash({ account: unified ? UNIFIED : e.account, folder: e.folder, uid: e.uid, messageAccount: unified ? e.account : null }) : mailHash({ account: place.account, folder: place.folder }));
     },
-    [ctx, unified, place.account, place.folder],
+    [ctx, unified, place.account, place.folder, results?.all],
   );
 
   const runSearch = (text: string) => {
     const q = text.trim();
     if (!q) return setResults(null);
+    if (allFolders && org) {
+      setResults({ query: q, envelopes: [], done: false, all: { done: 0, total: 0 } });
+      org
+        .searchAll(place.account, q, (hits, done, total) => setResults((r) => (r && r.query === q ? { ...r, envelopes: hits, all: { done, total } } : r)))
+        .then((found) => setResults((r) => (r && r.query === q ? { ...r, envelopes: found, done: true } : r)))
+        .catch((error) => setResults((r) => (r && r.query === q ? { ...r, done: true, error } : r)));
+      return;
+    }
     setResults({ query: q, envelopes: [], done: false });
     runtime
       .search(place.account, place.folder, q, (local) => setResults((r) => (r && r.query === q && !r.done ? { ...r, envelopes: local } : r)))
@@ -459,6 +532,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const phoneReader = ctx.phone && !!place.uid;
   const loading = !!list?.loading;
   const listError = list?.error;
+  const planned = snapshot.organise;
+  const plannedCount = planned.scheduled.length + planned.snoozed.length + planned.followUps.filter((f) => f.fired).length;
 
   return (
     <div className="mail-workspace" data-reader={place.uid ? "" : undefined}>
@@ -471,6 +546,13 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             </div>
             <div className="mail-list-tools">
               <IconButton label={t("Aktualisieren", "Refresh")} icon={<ArrowClockwise size={18} className={loading ? "spin" : undefined} />} onClick={() => void runtime.refresh(place.account, place.folder).catch(() => undefined)} />
+              {plannedCount > 0 ? (
+                <Button size="sm" variant="ghost" icon={<ClockCountdown size={18} />} aria-label={t(`Geplant: ${plannedCount}`, `Scheduled: ${plannedCount}`)} onClick={() => setScheduledOpen(true)}>
+                  {plannedCount}
+                </Button>
+              ) : (
+                <IconButton label={t("Geplant", "Scheduled")} icon={<ClockCountdown size={18} />} onClick={() => setScheduledOpen(true)} />
+              )}
               <IconButton label={t("Mail-Einstellungen", "Mail settings")} icon={<GearSix size={18} />} onClick={() => setSettingsOpen(true)} />
               <Button variant="primary" size="sm" icon={<NotePencil size={16} />} onClick={() => setCompose(blankDraft(account ?? accounts[0]))}>
                 {t("Verfassen", "Compose")}
@@ -516,11 +598,18 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               />
             )}
           </form>
+          <label className="checkbox-label mail-check mail-search-scope">
+            <input type="checkbox" checked={allFolders} onChange={(e) => setAllFolders(e.target.checked)} />
+            {t("In allen Ordnern suchen", "Search all folders")}
+          </label>
+          {org && <Suspense fallback={null}><OverdueBar org={org} /></Suspense>}
           {results && (
             <p className="mail-list-note muted" role="status">
               {results.error
                 ? mailErrorText(results.error, t, ctx.boot)
-                : !results.done
+                : !results.done && results.all
+                  ? t(`Suche in allen Ordnern … (${results.all.done} von ${results.all.total}, ${results.envelopes.length} gefunden)`, `Searching all folders … (${results.all.done} of ${results.all.total}, ${results.envelopes.length} found)`)
+                  : !results.done
                   ? t(`Suche auf dem Server … (${results.envelopes.length} hier gefunden)`, `Searching the server … (${results.envelopes.length} found here)`)
                   : results.envelopes.length === 1
                     ? t("1 Treffer", "1 result")
@@ -576,6 +665,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               onReply={reply}
               onLink={onLink}
               onClosed={() => selectedRow && closeRow(selectedRow)}
+              onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
             />
           ) : place.uid ? (
             <p className="muted mail-reader-loading" role="status">
@@ -600,12 +690,40 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           onReply={replyTo}
           onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
           onLeaves={() => closeRow(rowMenu.row)}
+          onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
         />
       )}
-      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} />}
+      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} onSchedule={org ? (draft, message, account) => setSendLater({ draft, message, account }) : undefined} />}
       {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {link && link.action !== "card" && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
-      {settingsOpen && <MailSettingsDialog onClose={() => setSettingsOpen(false)} onPrefs={setPrefs} />}
+      {settingsOpen && (
+        <MailSettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          onPrefs={setPrefs}
+          onRules={() => {
+            setSettingsOpen(false);
+            setRulesOpen(true);
+          }}
+        />
+      )}
+      {org && (
+        <Suspense fallback={null}>
+          {scheduledOpen && <ScheduledDialog org={org} onClose={() => setScheduledOpen(false)} />}
+          {rulesOpen && <RulesDialog org={org} onClose={() => setRulesOpen(false)} />}
+          {sendLater && <SendLaterDialog onPick={schedule} onClose={() => setSendLater(null)} />}
+          {snoozing && (
+            <SnoozeDialog
+              org={org}
+              messages={snoozing}
+              onDone={() => {
+                const row = rows.find((r) => r.messages.some((m) => snoozing.some((s) => envelopeKey(s) === envelopeKey(m))));
+                if (row) closeRow(row);
+              }}
+              onClose={() => setSnoozing(null)}
+            />
+          )}
+        </Suspense>
+      )}
       {editing && <AccountDialog account={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );
