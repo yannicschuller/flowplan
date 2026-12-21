@@ -258,7 +258,7 @@ test("notices: the AI notice once per mail unless switched off; remote images on
   assert.ok(!aiNoticeNeeded({ aiNoticeSkip: false }, confirmed, "m1"));
   assert.ok(aiNoticeNeeded({ aiNoticeSkip: false }, confirmed, "m2"));
   assert.ok(!aiNoticeNeeded({ aiNoticeSkip: true }, confirmed, "m2"));
-  const settings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false };
+  const settings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
   assert.ok(!remoteAllowed(settings, "news@x.de", false));
   assert.ok(remoteAllowed(settings, "news@x.de", true));
   const allowed = allowSender(settings, "News@X.de");
@@ -297,4 +297,80 @@ test("the frame's policy loads nothing remote unless allowed; text links; page a
   const markdown = mailAsMarkdown({ subject: "S", from: "Anna <a@x.de>", date: "1. Jan.", text: "Zeile *1*\n# keine Überschrift" }, { from: "Von", date: "Datum" });
   assert.equal(markdown, "**Von:** Anna \\<a@x.de\\>  \n**Datum:** 1. Jan.\n\n> Zeile \\*1\\*\n> \\# keine Überschrift");
   assert.equal(mailReference({ subject: "", from: "a@x.de" }, "https://f.example/#mail/a/INBOX/1", "(ohne Betreff)"), "[\\(ohne Betreff\\) – a@x.de](https://f.example/#mail/a/INBOX/1)");
+});
+
+test("a saved draft opens in the editor with its recipients, text, attachments and threading (#1409)", async () => {
+  const { buildMessage, parseMessage } = await import("../lib/mail/mime");
+  const { draftFields, isEditableDraft } = await import("../lib/mail-app/draft");
+  // In the Drafts folder, or flagged \Draft anywhere; not other mail.
+  assert.equal(isEditableDraft({ folder: "Drafts", flags: ["\\Seen"] }, "Drafts"), true);
+  assert.equal(isEditableDraft({ folder: "INBOX", flags: ["\\draft"] }, "Drafts"), true);
+  assert.equal(isEditableDraft({ folder: "INBOX", flags: ["\\Seen"] }, "Drafts"), false);
+  assert.equal(isEditableDraft({ folder: "Entwürfe", flags: [] }, null), false);
+
+  // What the editor saves (Bcc kept for the draft only), read back.
+  const pdf = new Uint8Array([37, 80, 68, 70, 0, 255]);
+  const message = {
+    from: { name: "Anna", address: "anna@example.test" },
+    to: [{ name: "Jonas Weber", address: "jonas@team.test" }, { address: "mia@team.test" }],
+    cc: [{ name: "Weber, Lena", address: "lena@team.test" }],
+    bcc: [{ address: "chef@team.test" }],
+    subject: "Re: Angebot für Ü-Größen",
+    text: "Hallo Jonas,\n\nanbei das Angebot.\n\n-- \nAnna",
+    attachments: [{ filename: "angebot.pdf", contentType: "application/pdf", content: pdf }],
+    inReplyTo: "<offer-1@fake.test>",
+    references: ["<offer-0@fake.test>", "<offer-1@fake.test>"],
+  };
+  const sent = buildMessage(message);
+  assert.doesNotMatch(new TextDecoder().decode(sent.raw), /^Bcc:/m, "a mail that goes out never names its Bcc");
+  const saved = buildMessage(message, { keepBcc: true });
+  assert.match(new TextDecoder().decode(saved.raw), /^Bcc: chef@team\.test/m);
+  assert.deepEqual(saved.envelope.to, sent.envelope.to);
+
+  const fields = draftFields(await parseMessage(saved.raw), { folder: "Drafts", uid: 12 }, () => assert.fail("plain text needs no conversion"));
+  assert.equal(fields.to, "Jonas Weber <jonas@team.test>, mia@team.test");
+  assert.equal(fields.cc, '"Weber, Lena" <lena@team.test>');
+  assert.equal(fields.bcc, "chef@team.test");
+  assert.equal(fields.showCc, true);
+  assert.equal(fields.subject, "Re: Angebot für Ü-Größen");
+  assert.equal(fields.body, message.text);
+  assert.equal(fields.attachments.length, 1);
+  assert.equal(fields.attachments[0].filename, "angebot.pdf");
+  assert.equal(fields.attachments[0].contentType, "application/pdf");
+  assert.deepEqual([...fields.attachments[0].content], [...pdf]);
+  assert.equal(fields.inReplyTo, "<offer-1@fake.test>");
+  assert.deepEqual(fields.references, ["<offer-0@fake.test>", "<offer-1@fake.test>"]);
+  // Where it is: the next save replaces this copy, sending removes it.
+  assert.deepEqual(fields.saved, { folder: "Drafts", uid: 12 });
+
+  // Saved again and read back: the same fields (nothing grows or gets lost).
+  const again = draftFields(
+    await parseMessage(buildMessage({ ...message, text: fields.body }, { keepBcc: true }).raw),
+    { folder: "Drafts", uid: 13 },
+    () => "",
+  );
+  assert.equal(again.body, fields.body);
+
+  // A draft of another program with HTML only: its text, the picture the
+  // HTML showed kept as an attachment; no threading, no Cc row.
+  const html = draftFields(
+    {
+      to: [{ address: "jonas@team.test" }],
+      cc: [],
+      bcc: [],
+      subject: "",
+      text: null,
+      html: "<p>Hallo <b>Jonas</b></p><img src=cid:logo1>",
+      attachments: [{ filename: null, mimeType: "image/png", disposition: "inline", contentId: "logo1", related: true, content: new Uint8Array([1]) }],
+      inReplyTo: null,
+      references: [],
+    },
+    { folder: "Drafts", uid: 3 },
+    (value) => (value.includes("<b>Jonas</b>") ? "Hallo Jonas\r\n\r\n" : ""),
+  );
+  assert.equal(html.body, "Hallo Jonas");
+  assert.equal(html.inReplyTo, undefined);
+  assert.equal(html.references, undefined);
+  assert.equal(html.showCc, false);
+  assert.deepEqual(html.attachments.map((a) => [a.filename, a.contentType, "inline" in a]), [["attachment-1", "image/png", false]]);
 });
