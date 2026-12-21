@@ -10,6 +10,7 @@ import { mailHash, INBOX } from "@/lib/mail-app/route";
 import { senderName } from "@/lib/mail-app/inbox";
 import { tr } from "@/lib/locale-tag";
 import type { MailRuntime } from "./runtime";
+import { installAppWatchSync } from "./app-watch-sync";
 
 const installed = new WeakSet<MailRuntime>();
 let prefs: DevicePrefs | null = null;
@@ -45,6 +46,8 @@ async function silenced(): Promise<boolean> {
 export function installMailBackground(runtime: MailRuntime) {
   if (installed.has(runtime) || typeof window === "undefined") return;
   installed.add(runtime);
+  // The app's own background check (iPhone, iPad, Android) follows the vault.
+  installAppWatchSync(runtime);
 
   // ---- Auto-lock ----
   let last = Date.now();

@@ -354,6 +354,37 @@ mail). Relay limits count per person, as before.
 | The server operator | that a mailbox is shared, by whom, with whom and when it changed, sizes; never credentials, addresses or mail |
 | A malicious server | can hand out a wrong public key or modified JavaScript (as with encrypted spaces: not protected against) |
 
+## Background check in the app
+
+"Neue Mails im Hintergrund prüfen (nur auf diesem Gerät)" in the mail
+settings, per account, only where the iPhone/iPad/Android app offers
+`window.FlowplanApp.mailWatch` (version 1; flowplan-app `src/mail-watch.ts`,
+README "New mail in the background"). Code: `lib/mail-app/app-watch.ts`
+(pure), `components/mail/app-watch.tsx` (the section),
+`components/mail/app-watch-sync.ts` (installed with the background).
+Tests: `tests/mail-app-watch.test.ts`.
+
+- **Handover, once per sign-in:** `watch({ accountId, label, host, port: 993,
+  tls: true, user, auth: { kind: "password", password } | { kind: "oauth",
+  refreshToken, tokenEndpoint, clientId, scope }, revision })` – the same
+  shape as the desktop app's. `revision` is SHA-256 (base64url) of the other
+  fields; `status()` answers `{ available, permission, accounts: [{ accountId,
+  revision, checkedAt, error }] }`, never a secret. Microsoft accounts need
+  the instance's client id (the app refreshes the token itself, sending the
+  instance's origin); without it the account is not offered.
+- **Kept in step while unlocked:** an account gone from the vault is
+  unwatched, a changed revision (new password, rotated refresh token) handed
+  over again, a deleted vault (`phase: "none"`) unwatches everything of the
+  profile. The person's status (`GET /api/chat/status`: `dndUntil`, quiet
+  hours) goes to the app with `quiet()` at start and every 10 minutes; the
+  app stays silent while it holds.
+- **What changes in the threat model:** the sign-in then also lives in the
+  device's keychain / Keystore, readable after the first unlock without the
+  mail passphrase or biometrics (a background task cannot ask). The server
+  still sees nothing: the app connects to the mail server directly (implicit
+  TLS, public addresses only) and only reads `STATUS` and envelopes of new
+  UIDs. The app deletes it on sign-out, with the profile and when told.
+
 ## Mail cards
 
 Code: `lib/mail-card.ts` (attributes, HTML, Markdown, hashes),

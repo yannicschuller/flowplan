@@ -95,6 +95,12 @@ Admins schalten das Teilen unter **Mail** mit **Postfächer teilen erlauben** ab
 
 Schalte in den Mail-Einstellungen **Neue Mails melden** ein, und erlaube dem Browser Benachrichtigungen. Solange Flowplan offen und Mail entsperrt ist, meldet der Browser neue Mails mit Absender und Betreff – zusammengestellt im Browser, nichts davon geht an den Server. Mit **Nicht stören** im Chat bleiben die Meldungen aus.
 
+### Im Hintergrund in der App
+
+In der App für iPhone, iPad und Android kannst du in den Mail-Einstellungen pro Konto **Neue Mails im Hintergrund prüfen (nur auf diesem Gerät)** einschalten. Die App fragt dann selbst beim Mailserver nach, auch wenn Flowplan zu oder Mail gesperrt ist, und meldet neue Mails mit Absender und Betreff (nie den Inhalt); ein Tipp öffnet die Mail, das App-Symbol zählt die ungelesenen mit. Bei **Nicht stören** bleibt sie still.
+
+Dafür bekommt die App die Zugangsdaten des Kontos und hält sie nur auf diesem Gerät – geschützt vom Gerät, aber nicht von deiner Mail-Passphrase oder Face ID. Der Server sieht sie nie. Wie oft geprüft wird, entscheidet das System: Android etwa alle 15 Minuten, das iPhone seltener und nicht verlässlich. Haken aus, Konto entfernt, Tresor gelöscht, abgemeldet oder Profil entfernt: Die App löscht die Zugangsdaten. Ein neues Passwort oder Microsoft-Token bekommt sie, wenn du Mail öffnest.
+
 ## KI im Mail-Client {since=0.15.1}
 
 Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten Mail **Zusammenfassen**, **Aufgaben vorschlagen** (du hakst an, welche erstellt werden) und **Antwort entwerfen** (freundlich, kurz oder förmlich); beim Schreiben hilft **Mit KI schreiben oder verbessern**. Vor der ersten Aktion zu einer Mail erscheint: „Diese Mail wird an den KI-Dienst der Instanz geschickt. Flowplan speichert sie nicht.“ Mit **Nicht mehr fragen** schaltest du den Hinweis ab. Gezählt werden nur die Tokens für das [KI-Kontingent](/ai).
@@ -104,7 +110,7 @@ Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten 
 - Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
 - IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Unverschlüsselte Verbindungen gibt es nicht.
 - Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
-- Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server.
+- Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server. Ausnahme: die [Prüfung im Hintergrund in der App](#im-hintergrund-in-der-app), die du pro Konto einschaltest.
 
 ## Was der Server sieht – und was nicht {since=0.15.1}
 

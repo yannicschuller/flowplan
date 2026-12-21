@@ -1,0 +1,5 @@
+{
+  "section": "features",
+  "de": "Mail-Client: Die App für iPhone, iPad und Android prüft auf Wunsch pro Konto im Hintergrund auf neue Mails und meldet sie mit Absender und Betreff. Die Zugangsdaten bleiben auf dem Gerät, der Server sieht sie nie.",
+  "en": "Mail client: the app for iPhone, iPad and Android can check an account for new mail in the background and announce it with sender and subject. The sign-in stays on the device; the server never sees it."
+}

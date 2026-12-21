@@ -18,6 +18,7 @@ import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
 import { passkeysPossible } from "./runtime";
 import { devicePrefs, setDevicePrefs } from "./background";
+import { AppWatchSettings } from "./app-watch";
 
 export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void }) {
   const t = useT();
@@ -99,6 +100,8 @@ export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; 
             </button>
           </p>
         )}
+
+        <AppWatchSettings />
 
         <h3>{t("Sperre und Schlüssel", "Lock and keys")}</h3>
         <label>

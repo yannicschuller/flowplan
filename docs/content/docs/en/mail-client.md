@@ -95,6 +95,12 @@ Admins switch sharing off under **Mail** with **Allow sharing mailboxes** (defau
 
 Switch on **Announce new mail** in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, none of it goes to the server. With **Do not disturb** in the chat the notifications stay quiet.
 
+### In the background in the app
+
+In the app for iPhone, iPad and Android you can switch on **Check for new mail in the background (this device only)** per account in the mail settings. The app then asks the mail server itself, also while Flowplan is closed or mail is locked, and announces new mail with sender and subject (never the content); a tap opens the mail, and the app icon counts the unread ones. During **Do not disturb** it stays quiet.
+
+For this the app gets the account's sign-in and keeps it on this device only – protected by the device, but not by your mail passphrase or Face ID. The server never sees it. How often it checks is up to the system: about every 15 minutes on Android, less often and not reliably on the iPhone. Untick it, remove the account, delete the vault, sign out or remove the profile: the app deletes the sign-in. A new password or Microsoft token reaches it when you open Mail.
+
 ## AI in the mail client {since=0.15.1}
 
 When the admins have switched on **AI for mail**, an open mail offers **Summarize**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
@@ -104,7 +110,7 @@ When the admins have switched on **AI for mail**, an open mail offers **Summariz
 - The mail server must support **TLS 1.3**; older servers that only speak TLS 1.2 can't be connected.
 - IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS). There are no unencrypted connections.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server.
+- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server. The exception: the [background check in the app](#in-the-background-in-the-app), which you switch on per account.
 
 ## What the server sees – and what not {since=0.15.1}
 
