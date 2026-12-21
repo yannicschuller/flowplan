@@ -14,7 +14,7 @@ import { z } from "zod";
 import { one } from "./db";
 import { HttpError, hash } from "./auth";
 import { addressKey } from "./client-address";
-import { checkAttempt, passkeyConfirm, verifyPassword } from "./local-auth";
+import { checkAttempt, passkeyConfirm, verifyingPasskeys, verifyPassword } from "./local-auth";
 import { verifyLdapPassword } from "./ldap-auth";
 import { confirmSecondFactor } from "./two-factor";
 import { signInMethods, ssoOnlyAccount } from "./identities";
@@ -34,11 +34,13 @@ export async function sessionStartedAt(token: string | undefined) {
 export async function stepUpMethods(userId: string, sessionStart: number | null, now = Date.now()) {
   const m = await signInMethods(userId);
   const password = (m.password || m.ldap) && !(await ssoOnlyAccount(userId));
-  const strong = password || m.totp || m.passkeys > 0;
+  // Only passkeys that verify the person confirm a step (passkeyConfirm).
+  const passkey = m.passkeys > 0 && (await verifyingPasskeys(userId)).length > 0;
+  const strong = password || m.totp || passkey;
   return {
     password,
     code: m.totp,
-    passkey: m.passkeys > 0,
+    passkey,
     // Nothing else to confirm with: a fresh sign-in counts.
     recent: !strong,
     recentOk: !strong && !!sessionStart && now - sessionStart <= RECENT_SIGN_IN_MS,

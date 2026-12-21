@@ -32,7 +32,7 @@ With your first encrypted space – or under **Settings → Account & security �
 > [!WARNING]
 > whoever loses the passphrase **and** the recovery key loses access to their encrypted data. Neither the administrators nor the operator can restore it – the server never saw the keys.
 
-Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key (the old one stops working). Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again.
+Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key (the old one stops working). Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again. You confirm a new passphrase, a new recovery key and the reset once more for security – with your password, a code from the authenticator app, a passkey or a fresh sign-in. {since=0.16.0}
 
 ## Unlock and automatic locking
 
@@ -50,6 +50,7 @@ The lock next to the space name (or **Members** on a page) opens **Members and k
 
 - **Add**: owners of the space or of the workspace give a member the key (**Give key**). This works only while unlocked, and only for people who have already set up their own keys. New members also read all older content.
 - **Remove** or **Leave space**: the space gets a new key right away; the removed person cannot read new content. **What they could decrypt before, they may have kept** – old content is not re-encrypted. Whoever is removed from the workspace loses the keys as well.
+- **New key**: a space's key is renewed by its owners and the workspace's; while a new key is still due after a removal or a member leaving, also by members who may write – never by members who only read. When someone else renews the key, the space's owner gets a notification. {since=0.16.0}
 
 ## What does not work in encrypted spaces
 

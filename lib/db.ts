@@ -2097,6 +2097,11 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Whether a passkey verifies the person (lib/two-factor-policy.ts):
+  // passkeys.user_verified – NULL unknown (added before), 0 not seen,
+  // 1 seen at registration or sign-in. An older version ignores the
+  // column (and counts every passkey as before), so no new number.
+  migratePasskeyVerification(d);
   // Unlocking a journal's PIN with a passkey (docs/content/docs/journal.md,
   // lib/journal-extras.ts): journal_settings.lock_set_by – who set the PIN;
   // only they may unlock with their passkey. NULL for PINs set earlier (the
@@ -4221,6 +4226,10 @@ export function migrateCallFeatures(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_attendance_person ON call_attendance(person_id);
     CREATE TABLE IF NOT EXISTS call_history_rings(call_id TEXT NOT NULL REFERENCES call_history(call_id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,by_id TEXT,at INTEGER NOT NULL,declined INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(call_id,user_id));
     CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id);`);
+}
+export function migratePasskeyVerification(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(passkeys)").all() as { name: string }[]).some((c) => c.name === "user_verified"))
+    d.exec("ALTER TABLE passkeys ADD COLUMN user_verified INTEGER");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

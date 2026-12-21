@@ -760,6 +760,10 @@ async function takeChallenge(token: string | undefined, kind: ChallengeKind) {
   );
   return row && row.kind === kind && Number(row.expires) >= Date.now() ? row : null;
 }
+// The passkeys that verify the person or may (not known to lack it).
+export async function verifyingPasskeys(userId: string) {
+  return await all<{ id: string }>("SELECT id FROM passkeys WHERE user_id=? AND (user_verified IS NULL OR user_verified=1) ORDER BY created_at", userId);
+}
 export async function listPasskeys(userId: string) {
   return await all<{ id: string; name: string; created_at: number; last_used_at: number | null }>(
     "SELECT id,name,created_at,last_used_at FROM passkeys WHERE user_id=? ORDER BY created_at",
@@ -797,8 +801,12 @@ export async function finishPasskeyRegistration(user: Pick<User, "id">, token: s
   const credential = registrationInfo.credential;
   // A credential ID already stored – this account's or another's – is
   // refused: registering never moves or rekeys an existing passkey.
+  // user_verified: whether the device verified the person (PIN or
+  // biometrics) – a key that only proves presence is one factor
+  // (lib/two-factor-policy.ts). Still "preferred" at registration, so such
+  // keys can be added and sign in like a password.
   const added = await run(
-    "INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+    "INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at,user_verified) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
     credential.id,
     user.id,
     Buffer.from(credential.publicKey),
@@ -806,6 +814,7 @@ export async function finishPasskeyRegistration(user: Pick<User, "id">, token: s
     JSON.stringify(credential.transports || []),
     name || t("Passkey", "Passkey"),
     Date.now(),
+    registrationInfo.userVerified ? 1 : 0,
   );
   if (!added.changes) throw new HttpError(409, t("Dieser Passkey ist schon registriert.", "This passkey is already registered."));
   securityEvent("account.passkey_added", { actorId: user.id, detail: name || "" });
@@ -894,7 +903,10 @@ export async function passkeyLoginOptions() {
 }
 type StoredPasskey = { id: string; user_id: string; public_key: Uint8Array; counter: number; transports: string };
 // Checks a passkey's answer to a challenge; the passkey on success (its
-// counter and last use are updated), else null.
+// counter and last use are updated), else null. userVerified: whether this
+// answer verified the person (PIN or biometrics); the passkey keeps
+// whether it ever did (passkeys.user_verified: NULL unknown, 0 not yet,
+// 1 seen).
 async function verifyAssertion(challenge: string, response: AuthenticationResponseJSON, requireUserVerification = false) {
   const passkey = await one<StoredPasskey>("SELECT * FROM passkeys WHERE id=?", response.id);
   if (!passkey) return null;
@@ -912,15 +924,22 @@ async function verifyAssertion(challenge: string, response: AuthenticationRespon
     requireUserVerification,
   }).catch(() => null);
   if (!result?.verified) return null;
-  await run("UPDATE passkeys SET counter=?,last_used_at=? WHERE id=?", result.authenticationInfo.newCounter, Date.now(), passkey.id);
-  return passkey;
+  const userVerified = result.authenticationInfo.userVerified === true;
+  await run(
+    "UPDATE passkeys SET counter=?,last_used_at=?,user_verified=CASE WHEN ?=1 THEN 1 ELSE COALESCE(user_verified,0) END WHERE id=?",
+    result.authenticationInfo.newCounter,
+    Date.now(),
+    userVerified ? 1 : 0,
+    passkey.id,
+  );
+  return { ...passkey, userVerified };
 }
 export async function passkeyLogin(token: string | undefined, input: unknown, address: string, locale: Locale) {
   const t = tr(locale);
   const keys = addressKey("ip", address);
   const attempt = await beginAttempt(keys);
   if (!attempt) throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
-  let passkey: StoredPasskey | null;
+  let passkey: (StoredPasskey & { userVerified: boolean }) | null;
   try {
     const response = z.object({ id: z.string().max(1000) }).passthrough().parse(input) as unknown as AuthenticationResponseJSON;
     const challenge = await takeChallenge(token, "login");
@@ -935,15 +954,19 @@ export async function passkeyLogin(token: string | undefined, input: unknown, ad
   }
   const account = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", passkey.user_id);
   if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
-  return { userId: passkey.user_id, groups: await localGroups(passkey.user_id) };
+  // Without user verification the passkey is one factor (lib/two-factor.ts
+  // afterPasskey): a code may follow.
+  return { userId: passkey.user_id, groups: await localGroups(passkey.user_id), userVerified: passkey.userVerified };
 }
 
 // Confirming a sensitive step with one of the account's own passkeys
-// (lib/step-up.ts): a challenge bound to the account, five minutes.
+// (lib/step-up.ts): a challenge bound to the account, five minutes. The
+// passkey stands in for two factors here, so the device must verify the
+// person (PIN or biometrics); passkeys known not to do so are not asked.
 export async function passkeyConfirmOptions(userId: string, locale: Locale) {
-  const passkeys = await listPasskeys(userId);
+  const passkeys = await verifyingPasskeys(userId);
   if (!passkeys.length) throw new HttpError(400, tr(locale)("Für dieses Konto gibt es keinen Passkey.", "This account has no passkey."));
-  const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "preferred", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
+  const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "required", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
   return { options, token: await storeChallenge(options.challenge, "confirm", userId) };
 }
 export async function passkeyConfirm(userId: string, token: string | undefined, input: unknown) {
@@ -951,7 +974,7 @@ export async function passkeyConfirm(userId: string, token: string | undefined, 
   if (!challenge || challenge.user_id !== userId) return false;
   const parsed = z.object({ id: z.string().max(1000) }).passthrough().safeParse(input);
   if (!parsed.success) return false;
-  const passkey = await verifyAssertion(challenge.challenge, parsed.data as unknown as AuthenticationResponseJSON);
+  const passkey = await verifyAssertion(challenge.challenge, parsed.data as unknown as AuthenticationResponseJSON, true);
   return passkey?.user_id === userId;
 }
 

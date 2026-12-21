@@ -51,7 +51,7 @@ mkdir flowplan && cd flowplan
 curl -fsSL https://flowplan.org/install | sh
 ```
 
-Das Skript lädt `compose.yaml` und `.env` des neuesten Releases, fragt nach der Adresse (`APP_URL`), erzeugt einen `FLOWPLAN_SETUP_TOKEN`, prüft Docker und Port `3000`, startet nach Rückfrage mit `docker compose up -d` und zeigt am Ende die Adresse und den Link für das erste Konto. Vorhandene Dateien und Werte ändert es nur nach Rückfrage, root braucht es nicht, und ein zweiter Lauf behält, was da ist. Lesen kannst du es vorher unter [flowplan.org/install](https://flowplan.org/install). `… | FLOWPLAN_VERSION=beta sh` (oder eine Version wie `0.15.1`) wählt eine andere Version; ohne Terminal oder mit `FLOWPLAN_NONINTERACTIVE=1` fragt es nichts und nimmt `FLOWPLAN_APP_URL` und `FLOWPLAN_START=1`. {since=0.16.0}
+Das Skript lädt `compose.yaml` und `.env` des neuesten Releases, fragt nach der Adresse (`APP_URL`), erzeugt einen `FLOWPLAN_SETUP_TOKEN`, prüft Docker und Port `3000`, startet nach Rückfrage mit `docker compose up -d` und zeigt am Ende die Adresse und den Link für das erste Konto. Vorhandene Dateien und Werte ändert es nur nach Rückfrage, root braucht es nicht, und ein zweiter Lauf behält, was da ist. Lesen kannst du es vorher unter [flowplan.org/install](https://flowplan.org/install). `… | FLOWPLAN_VERSION=beta sh` (oder eine Version wie `0.15.0`) wählt eine andere Version; ohne Terminal oder mit `FLOWPLAN_NONINTERACTIVE=1` fragt es nichts und nimmt `FLOWPLAN_APP_URL` und `FLOWPLAN_START=1`. {since=0.16.0}
 
 Oder von Hand:
 

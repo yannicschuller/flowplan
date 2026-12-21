@@ -4,7 +4,7 @@
 // the encrypted editor, the members of a space and the key settings.
 import dynamic from "next/dynamic";
 import { loadView } from "@/components/view-fallback";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LockKey, LockKeyOpen, Printer, DownloadSimple, Warning } from "@phosphor-icons/react";
 import { Modal, download } from "./ui";
 import { useT } from "./i18n";
@@ -33,9 +33,12 @@ import {
   setAutoLockMinutes,
   unlock,
   useE2ee,
+  type IdentityChange,
   type SpaceInfo,
 } from "./e2ee-store";
 import { PasswordInput } from "./password-input";
+import { post, StepUpDialog, type Pending } from "./sign-in-methods";
+import type { StepUpMethods } from "@/lib/step-up";
 
 const EncryptedEditor = dynamic(() => loadView(() => import("./encrypted-editor")), { ssr: false });
 export const MIN_PASSPHRASE = 10;
@@ -181,6 +184,48 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
   );
 }
 
+// New wraps of the key pair or deleting it are confirmed once more
+// (lib/step-up.ts), in the step-up dialog of the sign-in methods: password,
+// code from the app, passkey or a fresh sign-in. Cancelling rejects with
+// an empty message (nothing to show).
+function useIdentityChange(): [IdentityChange, ReactNode] {
+  const t = useT();
+  const [asking, setAsking] = useState<{ pending: Pending; methods: StepUpMethods; cancel: () => void } | null>(null);
+  const change: IdentityChange = async (fields, reset) => {
+    const { confirm: methods } = await post("sign-in-methods");
+    return await new Promise((resolve, reject) =>
+      setAsking({
+        methods,
+        cancel: () => reject(new Error("")),
+        pending: {
+          title: reset ? t("Schlüssel zurücksetzen", "Reset keys") : t("Schlüssel ändern", "Change keys"),
+          text: reset
+            ? t("Bestätige zur Sicherheit, dass du deine Schlüssel und alle Bereichsschlüssel löschen möchtest.", "For security, confirm that you want to delete your keys and all space keys.")
+            : t("Bestätige zur Sicherheit die Änderung deiner Schlüssel.", "For security, confirm the change to your keys."),
+          danger: !!reset,
+          button: reset ? t("Endgültig zurücksetzen", "Reset for good") : t("Bestätigen", "Confirm"),
+          run: async (confirm) => {
+            resolve(await post(reset ? "e2ee-identity-reset" : "e2ee-identity-update", { ...fields, confirm }));
+            return t("Bestätigt.", "Confirmed.");
+          },
+        },
+      }),
+    );
+  };
+  const dialog = asking && (
+    <StepUpDialog
+      pending={asking.pending}
+      methods={asking.methods}
+      onClose={() => {
+        asking.cancel();
+        setAsking(null);
+      }}
+      onDone={() => setAsking(null)}
+    />
+  );
+  return [change, dialog];
+}
+
 // ---- Unlock (passphrase, or recovery key plus a new passphrase) ----
 
 export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone?: () => void }) {
@@ -190,6 +235,7 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
     [recovery, setRecovery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [change, changeDialog] = useIdentityChange();
   useEffect(() => {
     if (!open) {
       setPassphrase("");
@@ -199,62 +245,65 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
     }
   }, [open]);
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Verschlüsselte Bereiche entsperren", "Unlock encrypted spaces")}>
-      <form
-        method="post"
-        action="/api/auth/no-script"
-        className="e2ee-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          try {
-            if (mode === "passphrase") await unlock(passphrase);
-            else {
-              if (passphrase.length < MIN_PASSPHRASE)
-                throw new Error(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
-              await recover(recovery, passphrase);
+    <>
+      <Modal sheet open={open} onClose={onClose} title={t("Verschlüsselte Bereiche entsperren", "Unlock encrypted spaces")}>
+        <form
+          method="post"
+          action="/api/auth/no-script"
+          className="e2ee-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError("");
+            try {
+              if (mode === "passphrase") await unlock(passphrase);
+              else {
+                if (passphrase.length < MIN_PASSPHRASE)
+                  throw new Error(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
+                await recover(recovery, passphrase, change);
+              }
+              onClose();
+              onDone?.();
+            } catch (err) {
+              setError((err as Error).message);
+            } finally {
+              setBusy(false);
             }
-            onClose();
-            onDone?.();
-          } catch (err) {
-            setError((err as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {mode === "recovery" && (
-          <label>
-            {t("Wiederherstellungsschlüssel", "Recovery key")}
-            <input autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" spellCheck={false} required />
-          </label>
-        )}
-        <label>
-          {mode === "passphrase" ? t("Passphrase", "Passphrase") : t("Neue Passphrase", "New passphrase")}
-          <PasswordInput
-            autoFocus={mode === "passphrase"}
-            autoComplete={mode === "passphrase" ? "current-password" : "new-password"}
-            value={passphrase}
-            onChange={(e) => setPassphrase(e.target.value)}
-            required
-          />
-        </label>
-        <p className="muted">
-          {t(
-            `Entsperrt bleibt es nur in diesem Tab und sperrt sich nach ${autoLockMinutes()} Minuten ohne Aktivität.`,
-            `It stays unlocked only in this tab and locks itself after ${autoLockMinutes()} minutes without activity.`,
+          }}
+        >
+          {mode === "recovery" && (
+            <label>
+              {t("Wiederherstellungsschlüssel", "Recovery key")}
+              <input autoFocus value={recovery} onChange={(e) => setRecovery(e.target.value)} autoComplete="off" spellCheck={false} required />
+            </label>
           )}
-        </p>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button primary" disabled={busy}>
-          {busy ? t("Wird entschlüsselt …", "Decrypting …") : mode === "passphrase" ? t("Entsperren", "Unlock") : t("Wiederherstellen", "Recover")}
-        </button>
-        <button type="button" className="text-button" onClick={() => setMode(mode === "passphrase" ? "recovery" : "passphrase")}>
-          {mode === "passphrase" ? t("Passphrase vergessen? Mit Wiederherstellungsschlüssel öffnen", "Forgot the passphrase? Open with the recovery key") : t("Mit Passphrase entsperren", "Unlock with passphrase")}
-        </button>
-      </form>
-    </Modal>
+          <label>
+            {mode === "passphrase" ? t("Passphrase", "Passphrase") : t("Neue Passphrase", "New passphrase")}
+            <PasswordInput
+              autoFocus={mode === "passphrase"}
+              autoComplete={mode === "passphrase" ? "current-password" : "new-password"}
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              required
+            />
+          </label>
+          <p className="muted">
+            {t(
+              `Entsperrt bleibt es nur in diesem Tab und sperrt sich nach ${autoLockMinutes()} Minuten ohne Aktivität.`,
+              `It stays unlocked only in this tab and locks itself after ${autoLockMinutes()} minutes without activity.`,
+            )}
+          </p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="button primary" disabled={busy}>
+            {busy ? t("Wird entschlüsselt …", "Decrypting …") : mode === "passphrase" ? t("Entsperren", "Unlock") : t("Wiederherstellen", "Recover")}
+          </button>
+          <button type="button" className="text-button" onClick={() => setMode(mode === "passphrase" ? "recovery" : "passphrase")}>
+            {mode === "passphrase" ? t("Passphrase vergessen? Mit Wiederherstellungsschlüssel öffnen", "Forgot the passphrase? Open with the recovery key") : t("Mit Passphrase entsperren", "Unlock with passphrase")}
+          </button>
+        </form>
+      </Modal>
+      {changeDialog}
+    </>
   );
 }
 
@@ -543,6 +592,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
     [recoveryKey, setRecoveryKey] = useState(""),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [change, changeDialog] = useIdentityChange();
   useEffect(() => {
     void loadIdentity(userId).catch((e) => onError((e as Error).message));
   }, [userId]);
@@ -557,7 +607,8 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
     try {
       await task();
     } catch (e) {
-      onError((e as Error).message);
+      // A cancelled confirmation says nothing.
+      if ((e as Error).message) onError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -635,7 +686,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
             e.preventDefault();
             if (next.length < MIN_PASSPHRASE) return onError(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
             void act(async () => {
-              await changePassphrase(current, next);
+              await changePassphrase(current, next, change);
               setMessage(t("Die Passphrase wurde geändert.", "The passphrase was changed."));
               close();
             });
@@ -672,7 +723,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
             className="e2ee-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void act(async () => setRecoveryKey(await newRecoveryKey(current)));
+              void act(async () => setRecoveryKey(await newRecoveryKey(current, change)));
             }}
           >
             <label>
@@ -685,6 +736,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
           </form>
         )}
       </Modal>
+      {changeDialog}
     </SettingGroup>
   );
 }
@@ -696,6 +748,7 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
   const state = useE2ee();
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
+  const [change, changeDialog] = useIdentityChange();
   if (!state.identity) return null;
   return (
     <SettingRow
@@ -722,10 +775,10 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
             onClick={async () => {
               setBusy(true);
               try {
-                await resetIdentity();
+                await resetIdentity(change);
                 setOpen(false);
               } catch (e) {
-                onError((e as Error).message);
+                if ((e as Error).message) onError((e as Error).message);
               } finally {
                 setBusy(false);
               }
@@ -735,6 +788,7 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
           </button>
         </div>
       </Modal>
+      {changeDialog}
     </SettingRow>
   );
 }
