@@ -17,26 +17,12 @@ const sameGeometry = (a: PMNode, b: PMNode) => GEOMETRY.every((key) => a.attrs[k
 const size = (value: unknown) => (typeof value === "number" && value > 0 ? value : Number(value) > 0 ? Number(value) : undefined);
 
 // Images of a document load when they come near the screen and decode off
-// the main thread: a long document with many pictures no longer fetches
-// every one of them while it opens. Given before the view sets the source
-// (the views set the other attributes first), kept through updates (they
-// drop attributes the node does not render).
+// the main thread: a long document no longer fetches every picture while it
+// opens. Given as the image extension's own attributes (components/editor.tsx):
+// the views set them before the source and keep them through updates (an
+// attribute set by a view itself and dropped on its update would make
+// ProseMirror read the node again).
 export const LAZY_IMAGE = { loading: "lazy", decoding: "async" } as const;
-export function lazyImages(render: NodeViewRenderer): NodeViewRenderer {
-  return (props) => {
-    const view = render({ ...props, HTMLAttributes: { ...LAZY_IMAGE, ...props.HTMLAttributes } });
-    const dom = view.dom as HTMLElement;
-    const img = dom instanceof HTMLImageElement ? dom : dom.querySelector?.("img");
-    const update = view.update?.bind(view);
-    if (img && update)
-      view.update = (node, decorations, inner) => {
-        const ok = update(node, decorations, inner);
-        for (const [name, value] of Object.entries(LAZY_IMAGE)) if (!img.hasAttribute(name)) img.setAttribute(name, value);
-        return ok;
-      };
-    return view;
-  };
-}
 
 // Chooses the view: `plain` for images as they are, the box for the others.
 export function viewedImageNodeViews(plain: NodeViewRenderer, viewed: NodeViewRenderer): NodeViewRenderer {

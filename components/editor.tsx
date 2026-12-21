@@ -306,7 +306,7 @@ import { PageBreak } from "@/lib/page-break-node";
 import { compressImage } from "@/lib/image-compress";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
-import { lazyImages, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
+import { LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
 import { boardFileName } from "@/lib/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/lib/authorship-plugin";
 import { authorColor } from "@/lib/authorship";
@@ -1149,15 +1149,16 @@ function DocumentEditor({
           addNodeView() {
             const render = this.parent?.();
             const resize = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
-            return lazyImages(
-              viewedImageNodeViews(
-                imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
-                commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
-              ),
+            return viewedImageNodeViews(
+              imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
+              commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
             );
           },
         }).configure({
           allowBase64: false,
+          // Loaded when they come near the screen, decoded off the main
+          // thread (components/image-view-node.ts LAZY_IMAGE).
+          HTMLAttributes: LAZY_IMAGE,
           resize: editable
             ? {
                 enabled: true,

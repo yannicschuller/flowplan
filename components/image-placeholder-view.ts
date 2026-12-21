@@ -70,6 +70,9 @@ export function imagePlaceholderView(render: NodeViewRenderer | null): NodeViewR
     const frame = document.createElement("span");
     frame.className = "fp-image-frame";
     const img = document.createElement("img");
+    // Lazy, as the editable views (components/image-view-node.ts LAZY_IMAGE).
+    img.setAttribute("loading", "lazy");
+    img.setAttribute("decoding", "async");
     for (const [name, value] of Object.entries(props.HTMLAttributes))
       if (value !== null && value !== undefined && value !== false) img.setAttribute(name, String(value));
     frame.append(img);
