@@ -105,7 +105,9 @@ type ContactRow = { cells: Record<string, unknown> };
 const EMAIL = /^[^\s@<>()",;]{1,64}@[^\s@<>()",;.]+(\.[^\s@<>()",;.]+)+$/;
 
 const plain = (value: unknown): string => {
-  if (typeof value === "string") return value.replace(/<[^>]*>/g, "").trim();
+  // Rich text keeps its tags; a name is plain text (shown as React text),
+  // so any "<" or ">" left after removing the tags goes too.
+  if (typeof value === "string") return value.replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim();
   if (typeof value === "number") return String(value);
   return "";
 };
