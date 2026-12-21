@@ -1425,6 +1425,8 @@ const exact: Record<string, string> = {
   "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht freigeben oder veröffentlichen.": "A journal with a PIN or a protected page cannot be shared or published.",
   "Die PIN setzen nur, wer das Journal erstellt hat, und Besitzer des Arbeitsbereichs.": "Only whoever created the journal and the workspace's owners set the PIN.",
   "Die PIN stimmt nicht.": "The PIN is wrong.",
+  "Dieses Journal hat keine PIN.": "This journal has no PIN.",
+  "Mit einem Passkey entsperrt nur, wer die PIN gesetzt hat.": "Only whoever set the PIN unlocks with a passkey.",
   "Nur https- oder webcal-Adressen.": "Only https or webcal addresses.",
   "Das Datum passt nicht zur Serverzeit.": "The date does not match the server time.",
   "Einbettung benötigt ein Dokument.": "An embed needs a document.",
