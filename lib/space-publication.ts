@@ -16,7 +16,7 @@
 import { z } from "zod";
 import { all, id, nowText, one, run } from "./db";
 import { HttpError } from "./auth";
-import { requirePage, spaceRole } from "./permissions";
+import { requirePageSharer, spaceRole } from "./permissions";
 import { assertMayPublish } from "./public-sharing";
 import { inPinJournal, lockedPageIds, PIN_JOURNAL_NOT_SHARED } from "./journal-extras";
 import { publicationSettings } from "./publication";
@@ -101,7 +101,7 @@ export async function publishSpace(user: Identity, raw: unknown) {
   if (space.encrypted) throw new HttpError(409, SPACE_NOT_PUBLISHABLE);
   const startId = b.startPageId ?? kept?.page_id ?? (await topPages(space.id))[0]?.id;
   if (!startId) throw new HttpError(400, "Der Bereich hat noch keine Seite, die sich veröffentlichen lässt.");
-  const start = await requirePage(user, startId, true);
+  const start = await requirePageSharer(user, startId);
   if (start.space_id !== space.id) throw new HttpError(400, "Die Startseite muss in diesem Bereich liegen.");
   if (start.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.");
   if (await inPinJournal(start)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);

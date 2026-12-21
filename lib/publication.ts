@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { imageFileId } from "./page-appearance";
 import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
-import { requirePage } from "./permissions";
+import { assertSharingRight, requirePageSharer } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, shieldsCover } from "./journal-extras";
 import { cleanHtml, cleanHtmlAsync } from "./document-server";
 import { checkShareProtection } from "./share-access";
@@ -127,6 +127,8 @@ export async function publishPage(
   // publications, lib/journal-extras.ts); below a published page it stays
   // out with all its days.
   if (enabled && await inPinJournal(page)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+  // Only with an editing right of the person's own, not one a call gives.
+  await assertSharingRight(user, page);
   // Workflow pages are never published, not even below a published page (#168).
   if (enabled && page.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.");
   const pinned = enabled && includeChildren ? (await pinJournalPageIds(page.workspace_id)) : new Set<string>();
@@ -146,7 +148,7 @@ export async function publishPage(
     // Like share links: nothing below a journal whose PIN the person has not entered.
     const locked = await lockedPageIds(user, page.workspace_id);
     for (const p of pages) {
-      await requirePage(user, p.id, true);
+      await requirePageSharer(user, p.id);
       if (locked.has(p.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
     }
   }
@@ -228,7 +230,7 @@ async function joinedSubPages(root: Page, publishedBy: string | null, descendant
   for (const p of candidates) {
     if (locked.has(p.id)) continue;
     try {
-      await requirePage(publisher, p.id, true);
+      await requirePageSharer(publisher, p.id);
       joined.push(p.id);
     } catch {
       // Not theirs to publish: stays private.
