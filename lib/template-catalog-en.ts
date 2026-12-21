@@ -2,6 +2,7 @@
 // structure as lib/template-catalog.ts). Client-safe: plain data only.
 import type { View } from "./types";
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
+import { crmTemplate } from "./template-catalog-crm";
 import {
   callout,
   drawio,
@@ -611,4 +612,5 @@ export const templateCatalogEn: Record<TemplateKey, CatalogTemplate> = {
   },
   // Templates of several linked databases below a start page.
   serviceDesk: serviceDeskTemplate((_de, en) => en),
+  crmSuite: crmTemplate((_de, en) => en),
 };

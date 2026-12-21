@@ -480,6 +480,8 @@ const exact: Record<string, string> = {
   "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.": "The server does not have enough memory for this work. Please choose less at once.",
   "Der Server wird gerade neu gestartet. Bitte versuche es gleich noch einmal.": "The server is restarting. Please try again in a moment.",
   "Der Worker-Thread wurde beendet.": "The worker thread ended.",
+  // PDFs one after the other per person (lib/typst-pdf.ts).
+  "Es wird schon ein PDF für dich erstellt. Bitte warte, bis es fertig ist.": "A PDF is already being made for you. Please wait until it is done.",
   "Bei dir laufen schon mehrere Exporte oder Importe. Bitte warte, bis einer fertig ist.": "You already have several exports or imports running. Please wait until one has finished.",
   // Error signatures of the monitoring (lib/error-digest.ts).
   "Diese Fehlerart gibt es nicht mehr.": "This kind of error no longer exists.",
@@ -933,6 +935,10 @@ const exact: Record<string, string> = {
   "Dieser Datenbankstand ist nicht mehr vorhanden – bitte die Übertragung neu starten.": "This database snapshot no longer exists – please restart the transfer.",
   // Contacts databases, LDAP import, vCard, CardDAV (lib/contacts*.ts, lib/carddav.ts).
   "Das ist keine Kontakte-Datenbank.": "This is not a contacts database.",
+  // Duplicates of a contacts database (#1444, lib/contact-duplicates.ts).
+  "Wähle mindestens zwei Kontakte zum Zusammenführen.": "Choose at least two contacts to merge.",
+  "Höchstens 20 Kontakte auf einmal zusammenführen.": "Merge at most 20 contacts at once.",
+  "Ein Kontakt aus dem LDAP-Verzeichnis kann nur der bleibende sein.": "A contact from the LDAP directory can only be the one that stays.",
   "Diese Eigenschaft kommt aus dem LDAP-Verzeichnis und kann nur dort geändert werden.": "This property comes from the LDAP directory and can only be changed there.",
   "Bitte einen gültigen Basis-DN angeben.": "Please enter a valid base DN.",
   "Der LDAP-Filter ist ungültig.": "The LDAP filter is invalid.",

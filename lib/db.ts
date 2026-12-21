@@ -2097,6 +2097,12 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Guest comments per link (lib/shared-content.ts): shared_comments.token,
+  // the share link (or record link) a comment was written through; its
+  // visitors see only those. Older comments (NULL) stay with the members.
+  // An older version ignores the column (and shows every guest comment on
+  // every link, as before), so no new number.
+  migrateSharedCommentTokens(d);
   // Publications switched off by their owner (#1413, lib/publication.ts
   // parkPublication): publication_parked keeps the address, password, end
   // date and settings aside, so switching on again brings back the same
@@ -2122,6 +2128,11 @@ function migrate(d: DatabaseSync) {
   // older version ignores both (the PIN, the password and the passphrase
   // still open everything), so no new number.
   migrateAppUnlock(d);
+  // The properties a CardDAV address book carries (#1444, lib/carddav.ts):
+  // carddav_accesses.fields and carddav_profile_links.fields – a JSON list,
+  // NULL for all. An older version ignores the columns (and serves every
+  // property, as before), so no new number.
+  migrateCardDavFields(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2443,6 +2454,10 @@ export function migrateAppUnlock(d: DatabaseSync) {
   if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
     d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
 }
+export function migrateCardDavFields(d: DatabaseSync) {
+  for (const table of ["carddav_accesses", "carddav_profile_links"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
+}
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
@@ -2452,6 +2467,11 @@ export function migratePublicationSite(d: DatabaseSync) {
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migrateSharedCommentTokens(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(shared_comments)").all() as { name: string }[]).some((c) => c.name === "token"))
+    d.exec("ALTER TABLE shared_comments ADD COLUMN token TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS shared_comments_token ON shared_comments(token,page_id) WHERE token IS NOT NULL");
 }
 export function migratePublicationParked(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS publication_parked(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,token TEXT NOT NULL,space_id TEXT,include_children INTEGER NOT NULL DEFAULT 0,auto_children INTEGER NOT NULL DEFAULT 0,allow_copy INTEGER NOT NULL DEFAULT 1,external_link_icon INTEGER NOT NULL DEFAULT 1,appearance TEXT,password_hash TEXT,expires_at INTEGER,sidebar INTEGER NOT NULL DEFAULT 1,parked_at INTEGER NOT NULL);

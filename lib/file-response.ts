@@ -1,7 +1,7 @@
 import { localUpload, uploadPath } from "./storage";
 import { open, readFile, stat } from "node:fs/promises";
 import { isPlainView, viewFromParams } from "./image-view";
-import { drawImageView, viewableMime } from "./image-view-render";
+import { drawImageView, MAX_REQUEST_VIEW_PIXELS, viewableMime } from "./image-view-render";
 import { Readable } from "node:stream";
 import { HttpError } from "./auth";
 import { createHash } from "node:crypto";
@@ -29,27 +29,60 @@ function notModified(headers: Record<string, string>) {
   return new Response(null, { status: 304, headers: rest });
 }
 
+// Views drawn at the same time, and how many more may wait for their turn;
+// beyond that the server is busy (503). One per process (route bundles
+// share it).
+const VIEW_RENDERS = 2;
+const VIEW_WAITING = 8;
+type ViewSlots = { running: number; waiting: (() => void)[] };
+const holder = globalThis as unknown as { flowplanViewSlots?: ViewSlots };
+const slots = (): ViewSlots => (holder.flowplanViewSlots ??= { running: 0, waiting: [] });
+export async function withViewSlot<T>(work: () => Promise<T>): Promise<T> {
+  const s = slots();
+  if (s.running < VIEW_RENDERS) s.running++;
+  else {
+    if (s.waiting.length >= VIEW_WAITING) throw new HttpError(503, "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
+    // The slot is handed over by the one that ends.
+    await new Promise<void>((resolve) => s.waiting.push(resolve));
+  }
+  try {
+    return await work();
+  } finally {
+    const next = s.waiting.shift();
+    if (next) next();
+    else s.running--;
+  }
+}
+
 export async function fileResponse(
   req: Request,
   file: { id: string; name: string; mime: string },
 ) {
   // A picture cropped or turned (#804, "?crop=…&rotate=90&flip=h"): drawn
   // as shown, for the exports and print views; nothing of it is stored.
+  // A few at a time (withViewSlot); a picture over MAX_REQUEST_VIEW_PIXELS
+  // is sent as it is.
   const view = viewFromParams(new URL(req.url, "http://localhost").searchParams);
   const ifNoneMatch = req.headers.get("if-none-match");
   if (!isPlainView(view) && viewableMime(file.mime)) {
-    let bytes: Buffer;
     const path = (await localUpload(file.id)) ?? uploadPath(file.id);
     let tag: string;
     try {
       tag = fileTag(file, await stat(path), JSON.stringify(view));
-      // Unchanged: not drawn again.
-      if (tagNamed(ifNoneMatch, tag)) return notModified({ "Cache-Control": FILE_CACHE_CONTROL, ETag: tag, "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" });
-      bytes = await readFile(path);
     } catch {
       throw new HttpError(404, "Datei fehlt.");
     }
-    const picture = await drawImageView(bytes, file.mime, view);
+    // Unchanged: not drawn again.
+    if (tagNamed(ifNoneMatch, tag)) return notModified({ "Cache-Control": FILE_CACHE_CONTROL, ETag: tag, "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" });
+    const picture = await withViewSlot(async () => {
+      let bytes: Buffer;
+      try {
+        bytes = await readFile(path);
+      } catch {
+        throw new HttpError(404, "Datei fehlt.");
+      }
+      return await drawImageView(bytes, file.mime, view, MAX_REQUEST_VIEW_PIXELS);
+    });
     if (picture) {
       const name = file.name.replace(/\.[a-z0-9]{2,5}$/i, "") + (picture.mime === "image/jpeg" ? ".jpg" : ".png");
       const headers: Record<string, string> = {

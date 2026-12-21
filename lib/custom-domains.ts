@@ -10,7 +10,7 @@ import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { audit, one, run } from "./db";
 import { HttpError, appUrl } from "./auth";
-import { requirePage } from "./permissions";
+import { requirePage, requirePageSharer } from "./permissions";
 import { instanceSettings } from "./instance-settings";
 import { txtRecords } from "./dns-txt";
 import { brandableHosts } from "./branding-hosts";
@@ -106,7 +106,7 @@ export async function publicationTheme(pageId: string): Promise<PublicationTheme
   }
 }
 export async function savePublicationTheme(user: Identity, input: Record<string, unknown>) {
-  const page = await requirePage(user, uuid.parse(input.pageId), true);
+  const page = await requirePageSharer(user, uuid.parse(input.pageId));
   await requirePublished(page.id);
   const theme = publicationThemeSchema.parse(input.theme ?? {});
   await run(
@@ -176,7 +176,7 @@ export async function domainSettings(user: Identity, pageId: string) {
 }
 export async function addDomain(user: Identity, input: Record<string, unknown>) {
   await requireEnabled();
-  const page = await requirePage(user, uuid.parse(input.pageId), true);
+  const page = await requirePageSharer(user, uuid.parse(input.pageId));
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   await requirePublished(page.id);
   const host = normalizeHost(input.host);
@@ -201,7 +201,7 @@ export async function addDomain(user: Identity, input: Record<string, unknown>) 
   return await domainSettings(user, page.id);
 }
 export async function removeDomain(user: Identity, input: Record<string, unknown>) {
-  const page = await requirePage(user, uuid.parse(input.pageId), true);
+  const page = await requirePageSharer(user, uuid.parse(input.pageId));
   const row = await one<DomainRow>("SELECT * FROM custom_domains WHERE page_id=?", page.id);
   if (row) {
     await run("DELETE FROM custom_domains WHERE page_id=?", page.id);
@@ -215,7 +215,7 @@ export async function removeDomain(user: Identity, input: Record<string, unknown
 export async function verifyDomain(user: Identity, input: Record<string, unknown>) {
   await requireEnabled();
   const pageId = uuid.parse(input.pageId);
-  await requirePage(user, pageId, true);
+  await requirePageSharer(user, pageId);
   const row = await one<DomainRow>("SELECT * FROM custom_domains WHERE page_id=?", pageId);
   if (!row) throw new HttpError(404, "Für diese Veröffentlichung ist keine Domain eingetragen.");
   let method: "dns" | null = null;
@@ -226,7 +226,7 @@ export async function verifyDomain(user: Identity, input: Record<string, unknown
     reason = `DNS: ${(error as Error).message}`;
   }
   // Rights and the row may have changed while the checks ran.
-  await requirePage(user, pageId, true);
+  await requirePageSharer(user, pageId);
   const still = await one<DomainRow>("SELECT * FROM custom_domains WHERE page_id=? AND host=?", pageId, row.host);
   if (!still) throw new HttpError(404, "Für diese Veröffentlichung ist keine Domain eingetragen.");
   const now = Date.now();
