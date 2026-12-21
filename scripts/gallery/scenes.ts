@@ -5803,7 +5803,7 @@ const publicScenes: Scene[] = [
     id: "publication-copy-skipped",
     group: "Public",
     title: "Copy a publication: pages left out",
-    covers: ["components/publication-copy.tsx", "app/globals.css"],
+    covers: ["components/publication-copy.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/command", (route) => {
         const body = route.request().postDataJSON() as { action?: string } | null;

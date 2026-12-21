@@ -174,7 +174,8 @@ export async function publishSpace(user: Identity, raw: unknown) {
       space.id,
       sidebar ? 1 : 0,
       parked?.password_hash ?? null,
-      parked?.expires_at ?? null,
+      // An end date already past is not brought back.
+      parked?.expires_at && parked.expires_at > Date.now() ? parked.expires_at : null,
     );
   }
   return await spacePublication(user, space.id);

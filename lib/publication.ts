@@ -226,7 +226,10 @@ export async function publishPage(
     (await one<{ password_hash: string | null; expires_at: number | null; external_link_icon: number; appearance: string | null; published_by: string | null; space_id: string | null; sidebar: number }>(
       "SELECT password_hash,expires_at,external_link_icon,appearance,published_by,space_id,sidebar FROM publications WHERE page_id=?",
       page.id,
-    )) ?? (parked ? { ...parked, published_by: user.id, space_id: null } : undefined);
+    )) ??
+    // An end date already past is not brought back: switched on again, the
+    // link works (the password stays).
+    (parked ? { ...parked, expires_at: parked.expires_at && parked.expires_at > Date.now() ? parked.expires_at : null, published_by: user.id, space_id: null } : undefined);
   // The start page of a published space: changed with the space
   // (publishSpace); ending it here ends the space's publication (an
   // administrator acting on a report, lib/content-reports.ts).
