@@ -62,6 +62,7 @@ import { tagByName, useTagOptions } from "./tag-options-context";
 import { TagSymbol } from "./tag-symbol";
 import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
+import { convertsToOptions, optionsFromValues, plainValue } from "@/lib/select-conversion";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
 import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
 import { foldOption } from "@/lib/option-search";
@@ -2640,6 +2641,18 @@ function DatabaseViewBody({
   // that becomes the ticket number, with the preview of its values.
   const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });
   const storedField = fields.find((f) => f.id === fieldDraft.id);
+  // A text property that becomes a select or multi-select (#1410): its
+  // values (of the records loaded here; saving adds the others) fill the
+  // options, so they show before saving.
+  const optionsOfValues = (type: FieldType, f: Field): string[] | undefined => {
+    if (!storedField || (f.options || []).some((o) => o.trim()) || !convertsToOptions(storedField, { type, tagOptions: f.tagOptions })) return undefined;
+    const values = data.rows.flatMap((r) => {
+      const v = plainValue(r.cells[storedField.id], storedField, fields);
+      return v === null ? [] : [v];
+    });
+    const { options } = optionsFromValues(values, type === "multiselect");
+    return options.length ? options : undefined;
+  };
   const converting =
     newField && editable && allowFieldChanges && !!storedField && fieldDraft.type === "id" && ["text", "number"].includes(storedField.type) && fields[0]?.id !== storedField.id;
   const takeoverAnswer = useTicketPreview(page.id, converting ? { fieldId: storedField!.id } : null);
@@ -8166,6 +8179,10 @@ function DatabaseViewBody({
                         type: e.target.value as FieldType,
                         parent: undefined,
                         ai: undefined,
+                        ...(() => {
+                          const options = optionsOfValues(e.target.value as FieldType, f);
+                          return options ? { options } : {};
+                        })(),
                         // Another type starts without a default (#411).
                         defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
                         // "Link" is a format of formulas only (#1047).
@@ -8299,10 +8316,15 @@ function DatabaseViewBody({
                 }}
               />
               <small id="option-rename-hint" className="muted">
-                {t(
-                  "Eine umbenannte Option nimmt ihre Einträge mit. Der Name einer anderen Option an ihrer Stelle führt beide zusammen.",
-                  "A renamed option takes its records along. Writing another option's name in its place merges the two.",
-                )}
+                {storedField && convertsToOptions(storedField, fieldDraft)
+                  ? t(
+                      "Die bisherigen Werte der Einträge werden zu Optionen (höchstens 1000); beim Speichern kommen die Werte aller Einträge dazu.",
+                      "The records' current values become options (at most 1,000); saving adds the values of all records.",
+                    )
+                  : t(
+                      "Eine umbenannte Option nimmt ihre Einträge mit. Der Name einer anderen Option an ihrer Stelle führt beide zusammen.",
+                      "A renamed option takes its records along. Writing another option's name in its place merges the two.",
+                    )}
               </small>
             </label>
           )}

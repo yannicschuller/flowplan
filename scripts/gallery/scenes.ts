@@ -2233,6 +2233,19 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "code-block-collapsed",
+    group: "Documents & editor",
+    title: "Collapsed code block",
+    covers: ["components/code-block.tsx"],
+    steps: async (page, ctx) => {
+      // Over 25 lines: collapsed, with the fade at its bottom (#1418).
+      const code = Array.from({ length: 30 }, (_, i) => `console.log("line ${i + 1}");`).join("\n");
+      await editorWith(page, ctx, `<p>Example</p><pre><code class="language-ts">${code}</code></pre><p>End</p>`);
+      await editor(page).locator("pre").scrollIntoViewIfNeeded();
+      await ctx.settle();
+    },
+  },
+  {
     id: "callout",
     group: "Documents & editor",
     title: "Callouts",
@@ -3416,6 +3429,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Advanced filter",
     path: dbPath,
+    covers: ["components/database-filter-editor.tsx"],
     steps: async (page) => {
       await page.getByRole("button", { name: /^Filter/ }).first().click();
       await button(page, "Advanced …").first().click();
@@ -3490,6 +3504,69 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Edit property");
     },
   },
+  // A text property becoming a select (#1410): the dialog shows the
+  // records' values as options before saving.
+  {
+    id: "database-text-to-select",
+    group: "Databases",
+    title: "Property settings – text becomes a select",
+    devices: ["desktop"],
+    covers: ["components/database-view.tsx", "components/field-default-editor.tsx", "lib/select-conversion.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Order", type: "text" },
+          { id: "status", name: "Status", type: "text" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      for (const [title, status] of [["Paper", "Ordered"], ["Toner", "Delivered"], ["Chairs", "requested"], ["Desk", "Requested"], ["Lamp", "Cancelled"]])
+        await ctx.command({ action: "row.create", pageId: db, cells: { title, status } });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("combobox", { name: "Property type" }).selectOption("select");
+      await page.getByText("The records' current values become options").waitFor();
+    },
+  },
+  // A number typed with a decimal comma in a public form (#1411) and one
+  // that is no number: marked, with its message.
+  {
+    id: "form-public-number",
+    group: "Public",
+    title: "Form (public) – numbers with a decimal comma",
+    signedOut: true,
+    covers: ["components/cell-input.tsx", "components/number-text-input.tsx", "components/form-questions.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Expenses" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "What for", type: "text" },
+          { id: "amount", name: "Amount", type: "number" },
+          { id: "km", name: "Kilometres", type: "number" },
+        ],
+        views: database.views.some((v: { type: string }) => v.type === "form")
+          ? database.views
+          : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+      });
+      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true, config: { title: "Submit an expense" } });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+      await ctx.open(`/forms/${token}`);
+      await page.getByRole("textbox", { name: "What for" }).fill("Train to Hamburg");
+      await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
+      await page.getByRole("textbox", { name: "Kilometres" }).fill("12 km?");
+      await page.locator(".number-input-error").waitFor();
+    },
+  },
   {
     id: "database-formula-date-calendar",
     group: "Databases",
@@ -3538,6 +3615,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Edit an automation rule",
     path: dbPath,
+    covers: ["components/database-automations.tsx"],
     steps: async (page) => {
       await button(page, "More tools").first().click();
       await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
@@ -6911,6 +6989,41 @@ const mailScenes: Scene[] = [
       await page.locator(".document-editor .mail-card").waitFor();
     },
   },
+  // The sidebar's tab strip with all six tabs on (Mail needs the mail
+  // client): where not every full name fits, the tabs show their icons and
+  // the chosen one its whole name – never "Sei…", "Kal…". A wider desktop
+  // sidebar (320 px: icons and the chosen name), the default-narrow one
+  // (200 px: icons only, sharing the row) and the phone's drawer. The
+  // layout goes into this browser's bootstrap only (the account's layout
+  // stays as the other scenes expect it).
+  ...([
+    { id: "sidebar-tabs-all", title: "Sidebar – all six tabs on: icons, the chosen tab named", width: 320, devices: undefined },
+    { id: "sidebar-tabs-all-narrow", title: "Sidebar – all six tabs on, narrow sidebar: icons only", width: 200, devices: ["desktop"] as Device[] },
+  ] as const).map(
+    (v): Scene => ({
+      id: v.id,
+      instanceSettings: MAIL_ON,
+      group: "Pages",
+      title: v.title,
+      ...(v.devices ? { devices: v.devices } : {}),
+      covers: ["components/sidebar-tabs.tsx", "lib/sidebar-tabs.ts", "app/mobile-ux.css"],
+      steps: async (page, ctx) => {
+        await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat", "scheduling"] });
+        await page.addInitScript((width) => localStorage.setItem("flowplan-sidebar-width", String(width)), v.width);
+        const id = await ctx.fixture({ title: "Tab strip" });
+        await withBootstrap(page, ctx, id, {
+          sidebarTabs: true,
+          sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites", "mail"], hidden: [] },
+        });
+        if (ctx.phone) await openDrawer(page);
+        const tablist = page.locator("aside.sidebar").getByRole("tablist", { name: "Sidebar" });
+        await tablist.locator("[data-sidebar-tab=mail]").waitFor();
+        await tablist.locator("[data-sidebar-tab=calendar]").click();
+        await page.locator("aside.sidebar #sidebar-panel-calendar").waitFor();
+        await page.waitForFunction(() => !!document.querySelector<HTMLElement>("aside.sidebar [role=tablist][data-labels]"));
+      },
+    }),
+  ),
 ];
 
 export const SCENES: Scene[] = [
