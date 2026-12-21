@@ -62,6 +62,7 @@ When signing in, Flowplan asks for the code from the app (or a recovery code) af
 - A code counts only once; codes from the previous and the next 30-second window are accepted, so a slightly wrong clock doesn't matter.
 - Too many wrong codes block sign-in for 15 minutes.
 - **Passkeys** are enough on their own: signing in with a passkey needs no code – even with the app turned on. Whoever wants a code as well turns on **Also ask for a code after the passkey** under **Settings → Account & security → Two-factor sign-in → Manage**. Turning it off needs the password or a current code.
+- **Passkeys without verification:** a passkey is enough on its own only when the device verifies you (fingerprint, face or PIN). A security key that only checks a touch counts like a password: with the app on, the code follows; it does not meet required two-factor sign-in, and it does not confirm important steps. A passkey added before this version counts as a second factor once you have signed in with it with verification. {since=0.15.1}
 - **SSO accounts** get their second factor from the provider; **API tokens** are not affected.
 - **Setting it up** is confirmed first, like changing the e-mail address – with the password or a passkey. {since=0.15.0}
 - **Turning it off** and **new recovery codes** need the password or a current code.

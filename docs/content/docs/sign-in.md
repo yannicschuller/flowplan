@@ -62,6 +62,7 @@ Bei der Anmeldung fragt Flowplan nach dem Passwort nach dem Code aus der App (od
 - Ein Code gilt nur einmal; Codes aus dem vorigen und nächsten 30-Sekunden-Fenster werden angenommen, damit eine leicht falsch gehende Uhr nicht stört.
 - Zu viele falsche Codes sperren für 15 Minuten.
 - **Passkeys** reichen allein: Wer sich mit einem Passkey anmeldet, braucht keinen Code – auch wenn die App eingeschaltet ist. Wer zusätzlich einen Code möchte, schaltet unter **Einstellungen → Konto & Sicherheit → Zwei-Faktor-Anmeldung → Verwalten** die Option **Auch nach dem Passkey einen Code verlangen** ein. Ausschalten verlangt das Passwort oder einen aktuellen Code.
+- **Passkeys ohne Prüfung:** Allein reicht ein Passkey nur, wenn das Gerät dich prüft (Fingerabdruck, Gesicht oder PIN). Ein Sicherheitsschlüssel, der nur die Berührung prüft, zählt wie ein Passwort: Mit eingeschalteter App folgt danach der Code, eine vorgeschriebene Zwei-Faktor-Anmeldung erfüllt er nicht, und wichtige Schritte bestätigt er nicht. Ein Passkey, der vor dieser Version angelegt wurde, gilt als zweiter Faktor, sobald du dich einmal mit Prüfung damit angemeldet hast. {since=0.15.1}
 - **SSO-Konten** regeln den zweiten Faktor beim Anbieter; **API-Tokens** sind nicht betroffen.
 - **Einrichten** bestätigst du zuerst wie die E-Mail-Änderung – mit dem Passwort oder einem Passkey. {since=0.15.0}
 - **Ausschalten** und **neue Wiederherstellungscodes** verlangen das Passwort oder einen aktuellen Code.
