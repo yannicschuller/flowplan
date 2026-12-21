@@ -77,6 +77,8 @@ In a mail's **…** menu:
 
 What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.
 
+With a contact or company: a record with an email property shows the mails with its addresses, searched live in your mailboxes, and you attach single ones on purpose ([CRM with Flowplan](/crm#mails-with-a-record)). {since=0.16.0}
+
 ## Mail cards in pages {since=0.15.1}
 
 **Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard, so you paste it anywhere in any page with blocks.

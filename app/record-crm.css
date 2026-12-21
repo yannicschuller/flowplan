@@ -1,0 +1,133 @@
+/* CRM on a record (#1439, #1440): the Mail section (components/record-mail.tsx)
+   and the History tab's entries (components/record-history.tsx). Colours from
+   the theme tokens, so light and dark follow. */
+.record-mail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.record-mail-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.record-mail-locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.record-mail-locked > span {
+  flex: 1 1 200px;
+}
+.record-mail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-mail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.record-mail-row + .record-mail-row {
+  margin-top: var(--space-1);
+}
+.record-mail-open {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.record-mail-open:hover,
+.record-mail-open:focus-visible {
+  background: var(--hover);
+}
+.record-mail-dir {
+  display: inline-flex;
+  justify-content: center;
+  align-self: start;
+  padding-top: 3px;
+  color: var(--muted);
+}
+.record-mail-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.record-mail-text > strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-mail-text > span {
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.record-mail-excerpt {
+  margin-top: 2px;
+}
+.record-mail-sub {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.record-mail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+.record-mail-hint {
+  display: inline-flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.record-mail-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.record-mail-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.record-mail-note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.record-mail-form .mail-card {
+  margin: 0;
+}

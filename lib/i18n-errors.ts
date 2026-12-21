@@ -6,6 +6,8 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // A record's history entries (CRM, lib/record-entries.ts).
+  "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
   // Device calendars (lib/device-calendars.ts).
   "Ungültiger Zeitraum.": "Invalid range.",
   "Keine Berechtigung für diese Datenbank.": "No permission for this database.",

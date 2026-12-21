@@ -335,6 +335,8 @@ import {
 import { DraftInput } from "./draft-input";
 import dynamic from "next/dynamic";
 import { RecordActivity } from "./record-activity";
+import { recordAddresses } from "@/lib/record-mail";
+import { mailAvailable } from "@/lib/mail-known";
 import { RecordCommentBox } from "./record-comment-box";
 import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
@@ -349,6 +351,8 @@ const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints"
   ssr: false,
   loading: () => <ViewSkeleton type="sprint" />,
 });
+// "Mail" on a record with e-mail properties (CRM, #1439): loaded with the first such record.
+const RecordMail = dynamic(() => import("./record-mail").then((m) => ({ default: m.RecordMail })), { ssr: false, loading: () => null });
 const DatabaseStudy = dynamic(() => loadView(() => import("./database-study")), { ssr: false, loading: () => <ViewSkeleton type="study" /> });
 const DatabaseFeed = dynamic(() => loadView(() => import("./database-feed")), { ssr: false, loading: () => <ViewSkeleton type="feed" /> });
 const DatabaseChecklist = dynamic(() => loadView(() => import("./database-checklist")), { ssr: false, loading: () => <ViewSkeleton type="checklist" /> });
@@ -9163,6 +9167,11 @@ function DatabaseViewBody({
         // the record, on a record opened as a page above its content with
         // "Seitenkommentare: über dem Text" (#1282, lib/page-layout-prefs.ts).
         const commentsFirst = commentsAbove && recordMode === "full";
+        // The record's e-mail addresses (#1439, lib/record-mail.ts): "Mail"
+        // shows for people with the mail client; attached mails show for
+        // everyone in the History tab (#1440).
+        const recordMailAddresses = selected ? recordAddresses(fields, selected.cells) : [];
+        const recordMailShown = !!selected && !selectedCreating && recordMailAddresses.length > 0 && mailAvailable();
         const recordComments = selected && commentsShown && (
           <RecordActivity
             pageId={page.id}
@@ -9606,6 +9615,9 @@ function DatabaseViewBody({
                       editable={selectedEditable}
                       onError={onError}
                     />
+                    {recordMailShown && (
+                      <RecordMail key={`mail-${selected.id}`} pageId={page.id} rowId={selected.id} refreshKey={selected.version} addresses={recordMailAddresses} editable={selectedEditable} />
+                    )}
                   </>
                 )}
                 {!commentsFirst && recordComments}

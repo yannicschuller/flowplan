@@ -6449,7 +6449,43 @@ const designSystemScenes: Scene[] = [
 // The mail client (off by default) only for these scenes.
 const MAIL_ON = { mailClient: true, mailClientAi: true };
 const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
+// A contact for the CRM scenes (#1439, #1440): a record with an e-mail
+// property and a mail attached on purpose (its card, lib/mail-card.ts).
+async function crmContact(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Contacts" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [...database.fields, { id: "company", name: "Company", type: "text" }, { id: "email", name: "Email", type: "email" }],
+    views: database.views,
+  });
+  const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Anna Berger", company: "Berger Design", email: "anna@berger-design.example" } });
+  const card = { account: "gallery01", folder: "0123456789abcdef", message: "fedcba9876543210", uid: 812, subject: "Quote for the new website", from: "Anna Berger <anna@berger-design.example>", date: "2026-11-03T09:15:00.000Z", excerpt: "Thanks for the call. Here is the quote we talked about, valid until the end of the month." };
+  await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "attachMail", pageId: db, rowId: row.id, card } });
+  return { db, row: row.id as string };
+}
+
 const mailScenes: Scene[] = [
+  {
+    // "Mail" on a contact (#1439): locked mail offers to unlock; the mail
+    // attached on purpose shows as a card for everyone with the record.
+    id: "record-mail",
+    instanceSettings: MAIL_ON,
+    group: "Databases",
+    title: "Record – mails with a contact",
+    covers: ["components/record-mail.tsx", "components/record-mail-live.ts", "components/record-entries-store.ts", "app/record-crm.css"],
+    steps: async (page, ctx) => {
+      const { db, row } = await crmContact(ctx);
+      await ctx.open(`#page=${db}&row=${row}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".record-mail .record-mail-locked").waitFor();
+      await record.locator(".record-mail .record-mail-row").first().waitFor();
+      await record.locator(".record-mail").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "mail-setup",
     instanceSettings: MAIL_ON,

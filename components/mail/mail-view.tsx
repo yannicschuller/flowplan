@@ -23,7 +23,7 @@ import { devicePrefs, installMailBackground } from "./background";
 import { folderName } from "./folder-icon";
 import { blankDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
-import { pendingMailCardOpen, subscribeMailKnown, takeMailCardOpen } from "@/lib/mail-known";
+import { pendingMailCardOpen, pendingMailCompose, subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
 import { haptic } from "@/lib/haptics";
@@ -253,6 +253,18 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       })
       .catch((error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }));
   }, [cardWaiting, runtime, ctx, t]);
+
+  // "Schreiben" on a record (#1439, lib/mail-known.ts): a new mail to its addresses.
+  const [composeWaiting, setComposeWaiting] = useState(() => !!pendingMailCompose());
+  useEffect(() => subscribeMailKnown(() => setComposeWaiting(!!pendingMailCompose())), []);
+  useEffect(() => {
+    if (!composeWaiting || !accounts.length) return;
+    const request = takeMailCompose();
+    setComposeWaiting(false);
+    if (!request) return;
+    const account = runtime.account(unified ? accounts[0]?.id ?? "" : place.account) ?? accounts[0] ?? null;
+    setCompose({ ...blankDraft(account), to: request.to.join(", ") });
+  }, [composeWaiting, runtime, unified, place.account, accounts]);
 
   // Asked for from the sidebar or a shortcut elsewhere.
   useEffect(() => {

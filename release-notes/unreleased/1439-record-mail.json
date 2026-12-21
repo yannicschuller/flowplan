@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "CRM: Ein Eintrag mit E-Mail-Eigenschaft zeigt „Mail“ – die Mails mit seinen Adressen, live in deinen entsperrten Postfächern gesucht, ohne dass etwas auf den Server kommt. „Schreiben“ beginnt eine Mail, „Anhängen“ speichert eine Mail bewusst wie eine Mail-Karte am Eintrag.",
+  "en": "CRM: a record with an email property shows \"Mail\" – the mails with its addresses, searched live in your unlocked mailboxes, with nothing reaching the server. \"Write\" starts a mail, \"Attach\" stores a mail on purpose with the record, like a mail card.",
+  "issues": [1439]
+}

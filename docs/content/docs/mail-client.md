@@ -77,6 +77,8 @@ Im Menü **…** einer Mail:
 
 Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
 
+Mit einem Kontakt oder einer Firma: Ein Eintrag mit E-Mail-Eigenschaft zeigt die Mails mit seinen Adressen, live aus deinen Postfächern gesucht, und du hängst einzelne bewusst an ([CRM mit Flowplan](/crm#mails-am-datensatz)). {since=0.16.0}
+
 ## Mail-Karten in Seiten {since=0.15.1}
 
 **In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, sodass du sie an beliebiger Stelle in jede Seite einfügst, die Blöcke hat.

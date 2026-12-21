@@ -105,6 +105,7 @@ import * as pdfFiles from "../pdf-files/handler";
 import * as printToken from "../print/[token]/handler";
 import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
+import * as recordHistory from "../record-history/handler";
 import * as related from "../related/handler";
 import * as report from "../report/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
@@ -224,6 +225,7 @@ const routes = apiRoutes([
   ["print/[token]", printToken],
   ["print", print],
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
+  ["record-history", recordHistory],
   ["related", related],
   ["report", report],
   ["scheduling/[...path]", schedulingPath],
