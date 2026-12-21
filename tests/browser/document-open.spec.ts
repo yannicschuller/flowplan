@@ -98,9 +98,15 @@ test("pictures load lazily, and an unchanged picture answers 304", async ({ page
     const path = new URL(request.url()).pathname;
     if (path.startsWith("/api/files/")) fetched.push(path);
   });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  await expect(editor).toContainText("Oben");
+  await expect(editor)
+    .toContainText("Oben")
+    .catch(async (error) => {
+      throw new Error(`${(error as Error).message}\nerrors: ${errors.join(" | ")}\npage: ${(await page.locator("body").innerText().catch(() => "")).slice(0, 600)}`);
+    });
   const images = editor.locator("img");
   await expect(images).toHaveCount(2);
   for (const img of await images.all()) {
