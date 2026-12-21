@@ -1808,6 +1808,7 @@
   "A PDF file goes into a document or into a record's Files property.": "PDF 文件会放入文档或记录的“文件”属性。",
   "A PDF file made by the server – no print dialog, the same everywhere. With sub-pages: a cover, a table of contents and every page as a chapter.": "由服务器生成的 PDF 文件——无需打印对话框，在任何地方都一样。含子页面时：封面、目录，每个页面作为一章。",
   "A PDF file made by the server – no print dialog: a cover, a table of contents and every page of the space as a chapter. It holds what you may read – at most 200 pages.": "由服务器生成的 PDF 文件——无需打印对话框：封面、目录，空间中的每个页面作为一章。包含你有权阅读的内容——最多 200 页。",
+  "A PDF is already being made for you. Please wait until it is done.": "已经在为你生成一个 PDF。请等待其完成。",
   "A person": "某人",
   "A photo matching the title, else a random one": "与标题相符的照片，否则随机一张",
   "A picture or a PDF page (a planner page, say) becomes paper for sheets. Everyone in the workspace can use the template; whoever adds it can rename and delete it.": "图片或 PDF 页面（例如一页计划表）将成为纸张。工作区中的每个人都可以使用此模板；添加者可以重命名和删除它。",

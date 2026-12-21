@@ -1808,6 +1808,7 @@
   "A PDF file goes into a document or into a record's Files property.": "PDF फ़ाइल किसी दस्तावेज़ में या रिकॉर्ड की Files प्रॉपर्टी में जाती है।",
   "A PDF file made by the server – no print dialog, the same everywhere. With sub-pages: a cover, a table of contents and every page as a chapter.": "सर्वर द्वारा बनाई गई PDF फ़ाइल – कोई प्रिंट डायलॉग नहीं, हर जगह एक जैसी। सबपेज के साथ: एक कवर, विषय-सूची और हर पेज एक अध्याय के रूप में।",
   "A PDF file made by the server – no print dialog: a cover, a table of contents and every page of the space as a chapter. It holds what you may read – at most 200 pages.": "सर्वर द्वारा बनाई गई PDF फ़ाइल – कोई प्रिंट डायलॉग नहीं: एक कवर, विषय-सूची और स्पेस का हर पेज एक अध्याय के रूप में। इसमें वह है जो आप पढ़ सकते हैं – अधिकतम 200 पेज।",
+  "A PDF is already being made for you. Please wait until it is done.": "आपके लिए पहले से एक PDF बनाया जा रहा है। कृपया उसके पूरा होने तक प्रतीक्षा करें।",
   "A person": "एक व्यक्ति",
   "A photo matching the title, else a random one": "शीर्षक से मेल खाती फ़ोटो, नहीं तो कोई यादृच्छिक",
   "A picture or a PDF page (a planner page, say) becomes paper for sheets. Everyone in the workspace can use the template; whoever adds it can rename and delete it.": "एक चित्र या PDF पेज (जैसे प्लानर पेज) शीट के लिए कागज़ बन जाता है। वर्कस्पेस में हर कोई टेम्पलेट का उपयोग कर सकता है; जो इसे जोड़ता है वह इसका नाम बदल और इसे हटा सकता है।",

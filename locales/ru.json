@@ -1808,6 +1808,7 @@
   "A PDF file goes into a document or into a record's Files property.": "PDF-файл помещается в документ или в свойство «Файлы» записи.",
   "A PDF file made by the server – no print dialog, the same everywhere. With sub-pages: a cover, a table of contents and every page as a chapter.": "PDF-файл, созданный сервером, – без диалога печати, везде одинаковый. С подстраницами: титульная страница, оглавление и каждая страница как глава.",
   "A PDF file made by the server – no print dialog: a cover, a table of contents and every page of the space as a chapter. It holds what you may read – at most 200 pages.": "PDF-файл, созданный сервером, – без диалога печати: титульная страница, оглавление и каждая страница раздела как глава. В него входит то, что вы можете читать, – не более 200 страниц.",
+  "A PDF is already being made for you. Please wait until it is done.": "Для вас уже создаётся PDF. Подождите, пока он будет готов.",
   "A person": "Человек",
   "A photo matching the title, else a random one": "Фото, подходящее к заголовку, иначе случайное",
   "A picture or a PDF page (a planner page, say) becomes paper for sheets. Everyone in the workspace can use the template; whoever adds it can rename and delete it.": "Изображение или страница PDF (например, страница планера) становится бумагой для листов. Шаблоном могут пользоваться все в рабочем пространстве; тот, кто его добавил, может переименовать и удалить его.",
