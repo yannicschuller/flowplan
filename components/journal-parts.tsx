@@ -22,6 +22,7 @@ import {
   Crosshair,
   ArrowSquareOut,
   FileText,
+  Fingerprint,
   LockKey,
   MapPin,
   Plus,
@@ -1510,17 +1511,44 @@ export function JournalDayBar({
 export function JournalLockScreen({
   journalId,
   canReset = false,
+  passkey = false,
   onUnlocked,
 }: {
   journalId: string;
   // Owners of the workspace remove a PIN nobody knows any more.
   canReset?: boolean;
+  // Whoever set the PIN (and has a passkey) may unlock with it instead,
+  // where this window offers passkeys (components/passkey-unlock.ts).
+  passkey?: boolean;
   onUnlocked: () => Promise<unknown> | void;
 }) {
   const t = useT();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [passkeyHere, setPasskeyHere] = useState(false);
+  // The WebAuthn helper loads only for the one who may use it.
+  useEffect(() => {
+    if (!passkey) return setPasskeyHere(false);
+    let live = true;
+    void import("./passkey-unlock").then((m) => live && setPasskeyHere(m.passkeyUsableHere()));
+    return () => {
+      live = false;
+    };
+  }, [passkey]);
+  const withPasskey = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { unlockWithPasskey } = await import("./passkey-unlock");
+      await unlockWithPasskey("journal-passkey", { pageId: journalId });
+      await onUnlocked();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   // The reset is confirmed once more (lib/step-up.ts), in the same dialog as
   // the sign-in methods: password, code from the app, passkey or a fresh
   // sign-in.
@@ -1588,6 +1616,11 @@ export function JournalLockScreen({
       <button type="submit" className="button primary" disabled={busy || pin.length < 4}>
         {t("Entsperren", "Unlock")}
       </button>
+      {passkeyHere && (
+        <button type="button" className="button" disabled={busy} onClick={() => void withPasskey()}>
+          <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}
+        </button>
+      )}
       {canReset && (
         <button
           type="button"
