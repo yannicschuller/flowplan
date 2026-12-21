@@ -27,6 +27,8 @@ async function setup(page: Page, html: string, title: string) {
 // "networkidle" on phones).
 async function startPage(page: Page) {
   await page.goto("/#home");
+  // A new load of the app (from a page of it, goto only changes the hash).
+  await page.reload();
   await page.waitForLoadState("load");
   await page.waitForTimeout(2500);
 }
