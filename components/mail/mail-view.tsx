@@ -7,7 +7,7 @@
 // and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c and /. Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
@@ -32,6 +32,9 @@ import { listKey, type SendJob } from "./runtime";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import "@/app/mail.css";
+
+// A conversation of several mails (./mail-thread.tsx), loaded when the first opens.
+const MailConversation = lazy(() => import("./mail-thread"));
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (
@@ -568,7 +571,26 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       )}
       {(!ctx.phone || phoneReader) && (
         <section className="mail-reader-pane" aria-label={t("Mail", "Mail")}>
-          {selected ? (
+          {selected && selectedRow && selectedRow.messages.length > 1 ? (
+            <Suspense
+              fallback={
+                <p className="muted mail-reader-loading" role="status">
+                  {t("Wird geladen …", "Loading …")}
+                </p>
+              }
+            >
+              <MailConversation
+                key={envelopeKey(selectedRow.messages[0])}
+                row={selectedRow}
+                selected={selected}
+                onBack={ctx.phone ? () => open(null) : undefined}
+                onReply={(kind, mail, envelope, aiText) => replyTo(kind, mail, envelope, aiText)}
+                onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
+                onOpen={open}
+                onClosed={() => closeRow(selectedRow)}
+              />
+            </Suspense>
+          ) : selected ? (
             <MailReader
               key={envelopeKey(selected)}
               envelope={selected}

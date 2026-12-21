@@ -52,11 +52,23 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit d
 | `S` / `U` | Markieren / als ungelesen markieren |
 | `C` / `/` | Neue Mail / suchen |
 
+## Unterhaltungen {since=0.15.1}
+
+Antworten stehen mit ihren Vorgängern in einer Zeile, mit der Zahl der Mails und allen Beteiligten. Flowplan erkennt sie an den Kopfzeilen der Mails und, wo der Server es kann, an seiner Gruppierung; sonst gehört eine Antwort („Re:“, „AW:“) mit gleichem Betreff dazu, wenn die Unterhaltung höchstens 14 Tage ruhte.
+
+Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter **…**. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. **Als Unterhaltungen anzeigen** in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus.
+
 ## Schreiben und senden {since=0.15.1}
 
-**Verfassen** öffnet ein Fenster (auf dem Handy den ganzen Bildschirm). Bei **An**, **Cc** und **Bcc** schlägt Flowplan Personen deines Arbeitsbereichs und Adressen vor, an die du schon geschrieben hast. Anhänge ziehst du hinein oder wählst sie aus, zusammen bis 20 MB. Deine Signatur steht schon unten. Während du schreibst, speichert Flowplan den Entwurf im Ordner **Entwürfe** deines Kontos.
+**Verfassen** öffnet ein Fenster (auf dem Handy den ganzen Bildschirm). Bei **An**, **Cc** und **Bcc** schlägt Flowplan Personen deines Arbeitsbereichs und Adressen vor, an die du schon geschrieben hast. Anhänge ziehst du hinein oder wählst sie aus, zusammen bis 20 MB. Deine Signatur steht schon darin. Während du schreibst, speichert Flowplan den Entwurf im Ordner **Entwürfe** deines Kontos.
 
 Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab).
+
+## Signatur, Textbausteine und Kontakte {since=0.15.1}
+
+Die **Signatur** legst du je Konto unter **Konto bearbeiten** fest, als Text oder HTML. In Antworten steht sie über dem Zitat oder, mit **Unter dem Zitat**, am Ende. Eine HTML-Signatur geht als HTML-Teil der Mail hinaus.
+
+**Textbausteine** legst du in den Mail-Einstellungen an. Beim Schreiben tippst du `/` und den Anfang des Namens, oder du klickst auf **Textbaustein einfügen**. Unter **Kontakte aus Datenbank** wählst du eine Datenbank, deren Datensätze (Titel und E-Mail-Eigenschaften) als Empfänger vorgeschlagen werden. All das liegt verschlüsselt in deinem Mail-Tresor.
 
 ## Suchen {since=0.15.1}
 

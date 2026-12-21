@@ -112,6 +112,15 @@ function section(message: FakeMessage, spec: string): Buffer {
   const mime = parseMime(message.raw);
   if (spec.toUpperCase() === "TEXT") return mime.body;
   if (spec.toUpperCase() === "HEADER") return Buffer.from(`${mime.headerText}\r\n\r\n`, "utf8");
+  // HEADER.FIELDS (REFERENCES …): only those header lines (with their folded continuations).
+  const fields = /^HEADER\.FIELDS \(([^)]*)\)$/i.exec(spec);
+  if (fields) {
+    const names = fields[1].split(/\s+/).map((n) => n.toLowerCase());
+    const kept = mime.headerText
+      .split(/\r\n(?![ \t])/)
+      .filter((line) => names.includes(line.split(":")[0].trim().toLowerCase()));
+    return Buffer.from(`${kept.map((l) => `${l}\r\n`).join("")}\r\n`, "utf8");
+  }
   // A part's own MIME header ("1.MIME", "2.1.MIME").
   const header = /^(.+)\.MIME$/i.exec(spec);
   let node = mime;

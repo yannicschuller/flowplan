@@ -68,6 +68,7 @@ import {
   type ListedEnvelope,
   type SpecialUse,
 } from "@/lib/mail-app/inbox";
+import { serverThreadIds } from "@/lib/mail-app/threads";
 import { FlagEdits } from "@/lib/mail-app/flag-edits";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
@@ -88,6 +89,7 @@ export type MailSnapshot = {
   accounts: MailAccount[];
   settings: MailSettings;
   recents: MailVaultContents["recents"];
+  snippets: MailVaultContents["snippets"];
   folders: Record<string, FolderEntry[]>;
   // `${account}\0${path}` → unread messages.
   unread: Record<string, number>;
@@ -195,6 +197,8 @@ export class MailRuntime {
   private tokens = new Map<string, TokenSet>();
   private uids = new Map<string, number[]>();
   private limits = new Map<string, number>();
+  // The server's conversations of a list's page (UID THREAD), by UID.
+  private serverThreads = new Map<string, Map<number, number>>();
   // Bumped on every lock: loops and late answers of an older unlock stop.
   private generation = 0;
   private watchAbort: AbortController | null = null;
@@ -226,6 +230,7 @@ export class MailRuntime {
       accounts: [],
       settings: emptyContents().settings,
       recents: [],
+      snippets: [],
       folders: {},
       unread: {},
       connections: {},
@@ -430,6 +435,7 @@ export class MailRuntime {
       accounts: this.withShared(contents.accounts),
       settings: contents.settings,
       recents: contents.recents,
+      snippets: contents.snippets,
     });
     this.startWatching();
     for (const account of contents.accounts) void this.refreshFolders(account.id).catch(() => undefined);
@@ -667,7 +673,7 @@ export class MailRuntime {
     this.body = vault;
     const contents = normalizeContents(await decryptVault(this.key, vault.data));
     this.contents = contents;
-    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId) });
+    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, snippets: contents.snippets, passkeys: vault.prf.map((p) => p.credentialId) });
   }
 
   // Locks: keys and contents leave memory, connections close. Mails still
@@ -685,6 +691,7 @@ export class MailRuntime {
     this.caches.clear();
     this.uids.clear();
     this.limits.clear();
+    this.serverThreads.clear();
     this.parsed.clear();
     this.dirty.clear();
     this.lastSeenInbox.clear();
@@ -696,7 +703,7 @@ export class MailRuntime {
     this.contents = emptyContents();
     this.flagEdits.clear();
     if (this.snapshot.phase === "unlocked")
-      this.set({ phase: this.body ? "locked" : "none", accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
+      this.set({ phase: this.body ? "locked" : "none", accounts: [], settings: emptyContents().settings, recents: [], snippets: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
   }
 
   private async storeBody(body: VaultBody) {
@@ -731,7 +738,7 @@ export class MailRuntime {
           continue;
         }
         this.contents = next;
-        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents });
+        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents, snippets: next.snippets });
         return;
       }
       throw new Error("conflict");
@@ -1008,7 +1015,7 @@ export class MailRuntime {
     const lists = await Promise.all(
       this.snapshot.accounts.map(async (a) => ({ account: a.id, folder: INBOX, envelopes: await (await this.cacheFor(a.id)).getEnvelopes(INBOX) })),
     );
-    this.setList(UNIFIED, { envelopes: mergeUnified(lists, this.limit(UNIFIED)), loading: true, error: null });
+    this.setList(UNIFIED, { envelopes: this.withServerThreads(mergeUnified(lists, this.limit(UNIFIED))), loading: true, error: null });
     const errors: unknown[] = [];
     await Promise.all(
       this.snapshot.accounts.map((a) =>
@@ -1043,7 +1050,15 @@ export class MailRuntime {
     );
     const total = lists.reduce((n, l) => n + (this.uids.get(listKey(l.account, INBOX))?.length ?? l.envelopes.length), 0);
     const limit = this.limit(UNIFIED);
-    this.setList(UNIFIED, { envelopes: mergeUnified(lists, limit), more: total > limit });
+    this.setList(UNIFIED, { envelopes: this.withServerThreads(mergeUnified(lists, limit)), more: total > limit });
+  }
+
+  // The server's conversation of each mail, where it answered UID THREAD.
+  private withServerThreads(envelopes: ListedEnvelope[]): ListedEnvelope[] {
+    return envelopes.map((e) => {
+      const thread = this.serverThreads.get(listKey(e.account, e.folder))?.get(e.uid);
+      return thread ? { ...e, thread } : e;
+    });
   }
 
   // The folder as the server has it: all UIDs (SEARCH ALL), the newest page
@@ -1068,7 +1083,7 @@ export class MailRuntime {
       const missing = page.filter((uid) => !known.has(uid));
       const fresh: CachedEnvelope[] = [];
       for (let i = 0; i < missing.length; i += FETCH_CHUNK) {
-        const fetched = await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true });
+        const fetched = await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true, references: true });
         const snippets = await this.fetchSnippets(client, fetched);
         for (const message of fetched) {
           const envelope = toCachedEnvelope(message, message.uid ? snippets.get(message.uid) : undefined);
@@ -1083,7 +1098,9 @@ export class MailRuntime {
           if (message.uid && message.flags) flagChanges.push({ uid: message.uid, flags: message.flags });
       }
       const unseen = status.exists ? (await client.search({ seen: false })).length : 0;
-      return { all, page, fresh, flagChanges, unseen };
+      // Conversations as the server sees them (THREAD=REFERENCES only).
+      const threads = page.length ? await client.thread(uidSet(page)).catch(() => null) : null;
+      return { all, page, fresh, flagChanges, unseen, threads };
     });
     // A change made here meanwhile (marked read in the list, say) is newer
     // than what the server answered: it stays, in the cache and the list.
@@ -1095,7 +1112,8 @@ export class MailRuntime {
     if (!touched) this.setUnread(account, folder, result.unseen);
     const envelopes = await cache.getEnvelopes(folder);
     const pageSet = new Set(result.page);
-    const listed = envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) }));
+    if (result.threads) this.serverThreads.set(key, serverThreadIds(result.threads));
+    const listed = this.withServerThreads(envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) })));
     this.setList(key, { envelopes: listed, loading: false, error: null, more: result.all.length > limit });
     if (folder === INBOX) {
       this.announce(account, result.fresh);
@@ -1214,7 +1232,7 @@ export class MailRuntime {
       account,
       async (client) => {
         await this.ensureSelected(client, account, folder);
-        return client.fetchEnvelopes(String(uid), { bodyStructure: true });
+        return client.fetchEnvelopes(String(uid), { bodyStructure: true, references: true });
       },
       { priority: true },
     );
@@ -1350,7 +1368,7 @@ export class MailRuntime {
         const missing = uids.filter((uid) => !cached.has(uid));
         const fetched: CachedEnvelope[] = [];
         if (missing.length)
-          for (const message of await client.fetchEnvelopes(uidSet(missing), { bodyStructure: true })) {
+          for (const message of await client.fetchEnvelopes(uidSet(missing), { bodyStructure: true, references: true })) {
             const envelope = toCachedEnvelope(message);
             if (envelope) fetched.push(envelope);
           }

@@ -285,3 +285,91 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     mailClientOff();
   }
 });
+
+test("mail: a conversation in one row – older mails folded, quotes behind …, one mail archived alone; signature and text snippet in a reply", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The conversation view is the same on phones, below the list's screen.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-thread.flowplan.test";
+  const fake = await startFake(host);
+  // A third mail of the offer: an answer quoting Anna's reply.
+  fake.deliver(
+    "INBOX",
+    `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Re: Angebot Website-Relaunch\nDate: ${new Date(Date.now() - 60 * 60_000).toUTCString()}\nMessage-ID: <offer-3@fake.test>\nIn-Reply-To: <sent-1@fake.test>\nReferences: <offer-1@fake.test> <sent-1@fake.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nDienstag um 10 Uhr passt.\n\nAm Montag schrieb Anna:\n> Danke, ich schaue es mir an.\n`,
+  );
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const offer = list.locator(".mail-row", { hasText: "Angebot Website-Relaunch" });
+    await expect(offer.locator(".mail-row-count")).toHaveText("3");
+
+    // The conversation: the first mail (read) folded to one line, the
+    // unread ones open, the quote of the newest behind "…".
+    await offer.locator("a").click();
+    const thread = page.locator(".mail-thread");
+    await expect(thread.locator("#mail-reader-subject")).toHaveText("Angebot Website-Relaunch");
+    await expect(thread.getByText("3 Mails")).toBeVisible();
+    const folded = thread.locator(".mail-thread-line");
+    await expect(folded).toHaveCount(1);
+    await expect(folded).toContainText("Lena Hoffmann");
+    const newest = thread.locator(".mail-thread-item-open").last();
+    await expect(newest.locator(".mail-text")).toContainText("Dienstag um 10 Uhr passt.", { timeout: 30_000 });
+    await expect(newest.locator(".mail-text")).not.toContainText("ich schaue es mir an");
+    await newest.getByRole("button", { name: "Zitierten Text zeigen" }).click();
+    await expect(newest.locator(".mail-text")).toContainText("> Danke, ich schaue es mir an.");
+
+    // Opening the folded one; archiving it leaves the other two.
+    await folded.click();
+    const first = thread.locator(".mail-thread-item-open", { hasText: "anbei unser Angebot" });
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await first.getByRole("button", { name: "Archivieren (E)" }).click();
+    await expect.poll(() => fake.mailboxes.get("Archive")!.messages.length).toBe(1);
+    await expect(offer.locator(".mail-row-count")).toHaveText("2");
+    await expect(thread.getByText("2 Mails")).toBeVisible();
+
+    // A signature below the quote, a text snippet with "/".
+    await page.getByRole("tab", { name: "Mail" }).click();
+    const sidebar = page.getByRole("navigation", { name: "Mail" });
+    await sidebar.getByRole("button", { name: `Aktionen für anna@${host}` }).click();
+    await page.getByRole("menuitem", { name: "Konto bearbeiten" }).click();
+    const edit = page.getByRole("dialog", { name: "Konto bearbeiten" });
+    await edit.getByLabel("Signatur", { exact: true }).fill("Anna Mail\nBeispiel GmbH");
+    await edit.getByLabel("Bei Antworten").selectOption("below");
+    await edit.getByRole("button", { name: "Verbindung testen und speichern" }).click();
+    await expect(edit).toBeHidden({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).click();
+    const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
+    await settings.getByRole("button", { name: "Textbaustein hinzufügen" }).click();
+    await settings.getByLabel("Name (nach „/“ im Text)").fill("gruss");
+    await settings.getByLabel("Text", { exact: true }).fill("Viele Grüße aus dem Büro");
+    await settings.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(settings.getByText("/gruss")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+
+    await newest.getByRole("button", { name: "Antworten (R)" }).click();
+    const compose = page.getByTestId("mail-compose");
+    const body = compose.getByLabel("Text der Mail");
+    await expect(body).toHaveValue(/> Dienstag um 10 Uhr passt\.\n[\s\S]*\n-- \nAnna Mail\nBeispiel GmbH\n$/);
+    await body.press("Control+Home");
+    await body.pressSequentially("Bis Dienstag. /gr");
+    await expect(compose.getByRole("option", { name: /gruss/ })).toBeVisible();
+    await body.press("Enter");
+    await expect(body).toHaveValue(/^Bis Dienstag\. Viele Grüße aus dem Büro/);
+    await body.press("Control+Enter");
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    const sent = fake.sent[0].data;
+    expect(sent.indexOf("Viele Gr")).toBeGreaterThan(-1);
+    expect(sent.indexOf("Beispiel GmbH")).toBeGreaterThan(sent.indexOf("Dienstag um 10 Uhr passt"));
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

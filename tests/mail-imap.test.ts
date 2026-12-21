@@ -346,6 +346,26 @@ test("STATUS: counts of a mailbox that is not selected (the folder list's unread
   imap.close();
 });
 
+test("UID THREAD: the server's conversations as UID lists, only with THREAD=REFERENCES; References fetched with the envelope", async () => {
+  const sent: string[] = [];
+  const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1 THREAD=REFERENCES] hi\r\n", (cmd) => {
+    sent.push(cmd.text);
+    if (/UID THREAD/.test(cmd.text)) return `* THREAD (2)(3 6 (4 23)(44 7 96))\r\n${cmd.tag} OK done\r\n`;
+    return `* 1 FETCH (UID 5 BODY[HEADER.FIELDS (REFERENCES)] {27}\r\nReferences: <a@x> <b@x>\r\n\r\n)\r\n${cmd.tag} OK done\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  assert.deepEqual(await imap.thread("2:96"), [[2], [3, 6, 4, 23, 44, 7, 96]]);
+  assert.match(sent[0], /UID THREAD REFERENCES UTF-8 UID 2:96$/);
+  const [message] = await imap.fetchEnvelopes("5", { references: true });
+  assert.match(sent[1], /BODY\.PEEK\[HEADER\.FIELDS \(REFERENCES\)\]/);
+  assert.equal(new TextDecoder().decode(message.bodies["HEADER.FIELDS (REFERENCES)"]), "References: <a@x> <b@x>\r\n\r\n");
+  imap.close();
+  const plain = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => `${cmd.tag} BAD no\r\n`);
+  const other = await ImapClient.connect(plain.client);
+  assert.equal(await other.thread("1:5"), null, "without THREAD=REFERENCES nothing is asked");
+  other.close();
+});
+
 test("a command issued while IDLE is still starting cancels it instead of waiting behind it", async () => {
   const { client, server } = fakeImap("* OK [CAPABILITY IMAP4rev1 IDLE] hi\r\n", async (cmd) => {
     if (/ IDLE$/.test(cmd.text)) {

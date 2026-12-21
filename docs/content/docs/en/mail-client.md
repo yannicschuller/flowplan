@@ -52,11 +52,23 @@ Right-clicking a mail in the list (a long press on phones, the context menu key 
 | `S` / `U` | Flag / mark as unread |
 | `C` / `/` | New mail / search |
 
+## Conversations {since=0.15.1}
+
+Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, where the server can do it, by its grouping; otherwise a reply ("Re:", "AW:") with the same subject joins if the conversation rested at most 14 days.
+
+Opened, read older mails are folded to a line; a click opens one, a click on its sender folds it. Quoted text waits behind **…**. An open mail's bar acts on that mail only; in the list and the right-click menu, flag, move, archive and delete apply to the whole conversation. **Show as conversations** in the mail settings turns this off for you on this device.
+
 ## Writing and sending {since=0.15.1}
 
-**Compose** opens a window (on phones the whole screen). For **To**, **Cc** and **Bcc** Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already at the bottom. While you write, Flowplan saves the draft in your account's **Drafts** folder.
+**Compose** opens a window (on phones the whole screen). For **To**, **Cc** and **Bcc** Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. While you write, Flowplan saves the draft in your account's **Drafts** folder.
 
 After **Send** (`Ctrl`/`⌘` + `Enter`) the mail waits a few seconds – 5 by default – and **Undo** takes it back. Then it goes out over SMTP, and a copy lands in **Sent** (with Gmail and Microsoft the provider files it itself).
+
+## Signature, text snippets and contacts {since=0.15.1}
+
+Set the **signature** per account under **Edit account**, as text or HTML. In replies it goes above the quote or, with **Below the quote**, at the end. An HTML signature goes out as the mail's HTML part.
+
+Add **text snippets** in the mail settings. While writing, type `/` and the start of the name, or click **Insert a text snippet**. Under **Contacts from a database** pick a database whose records (title and e-mail properties) are suggested as recipients. All of it is kept encrypted in your mail vault.
 
 ## Searching {since=0.15.1}
 
