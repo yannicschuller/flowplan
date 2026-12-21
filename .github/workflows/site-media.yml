@@ -72,6 +72,7 @@ jobs:
       # `next dev` in seed.mjs's header: faster pages, no dev overlay. The
       # standalone server gets its static files and public/ next to itself,
       # as in the Docker image.
+      - uses: ./.github/actions/build-memory
       - run: npm run build
         env:
           FLOWPLAN_BUILD_CACHE: "off"

@@ -84,6 +84,7 @@ jobs:
       # start a second tsc on top of the build's memory. Without a build cache
       # that is where the runner was lost (four builds on 2026-12-15, each at
       # "Running TypeScript" after a cold compile).
+      - uses: ./.github/actions/build-memory
       - run: npm run build
         env:
           FLOWPLAN_BUILD_CACHE: "off"
