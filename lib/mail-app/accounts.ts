@@ -53,8 +53,9 @@ export type MailSettings = {
   undoSeconds: number;
   // Browser notifications for new mail while Flowplan is open.
   notify: boolean;
-  // A Flowplan database whose records suggest addresses in the editor
-  // (its title and e-mail properties), or null.
+  // A Flowplan database of contacts (its title and e-mail properties), or
+  // null: its records suggest addresses in the editor, and an invitation's
+  // attendees are matched with them.
   contactsDatabase: string | null;
 };
 

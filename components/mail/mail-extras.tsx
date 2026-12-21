@@ -2,23 +2,25 @@
 // What the reader shows for some mails only (docs/specs/mail.md
 // "Organising"), loaded when such a mail opens: "Abmelden" for a newsletter
 // with a List-Unsubscribe header, and a card for a calendar invitation
-// with "In Kalender übernehmen" into a database of the person's choice.
-import { useEffect, useMemo, useState } from "react";
+// with "In Kalender übernehmen" into a database of the person's choice,
+// its attendees linked to their contacts (invite-contacts.tsx).
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Info, Prohibit } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/lib/mail/mime";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
 import { parseUnsubscribe, type Unsubscribe } from "@/lib/mail-app/unsubscribe";
 import { inviteCells, isInvitePart, parseInvite, type Invite } from "@/lib/mail-app/invite";
+import { invitePeople } from "@/lib/mail-app/invite-contacts";
 import { datedViews } from "@/lib/calendar-sync-view";
 import { scheduleFields } from "@/lib/database-timeline";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import type { Field, View } from "@/lib/types";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { showToast } from "../toast";
 import { api, Modal } from "../ui";
 import { Button } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
+import InviteContacts, { type CalendarDatabase, type ContactLink } from "./invite-contacts";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
@@ -170,11 +172,16 @@ function InviteCard({ invite }: { invite: Invite }) {
   );
 }
 
-type Database = { fields: Field[]; views: View[] };
+type Database = CalendarDatabase;
 
 function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void }) {
   const t = useT();
   const ctx = useMailContext();
+  const { snapshot } = useMail();
+  const people = useMemo(() => invitePeople(invite, snapshot.accounts.map((a) => a.email)), [invite, snapshot.accounts]);
+  const [link, setLink] = useState<ContactLink>(null);
+  const onLink = useCallback((next: ContactLink) => setLink(next), []);
+  const [reloads, setReloads] = useState(0);
   const [pageId, setPageId] = useState(ctx.databases[0]?.id ?? "");
   const [database, setDatabase] = useState<Database | null>(null);
   const [viewId, setViewId] = useState("");
@@ -183,7 +190,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
   useEffect(() => {
     if (!pageId) return;
     let live = true;
-    setDatabase(null);
+    if (!reloads) setDatabase(null);
     setError("");
     api<{ database?: Database }>(`/api/pages/${pageId}`)
       .then((answer) => {
@@ -191,13 +198,14 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
         const db = answer.database ?? { fields: [], views: [] };
         setDatabase(db);
         const dated = datedViews(db.fields, db.views);
-        setViewId(dated.find((v) => v.type === "calendar")?.id ?? dated[0]?.id ?? "");
+        // A reload (a property was added) keeps the view chosen.
+        setViewId((chosen) => (reloads && dated.some((v) => v.id === chosen) ? chosen : (dated.find((v) => v.type === "calendar")?.id ?? dated[0]?.id ?? "")));
       })
       .catch((e) => live && setError(mailErrorText(e, t)));
     return () => {
       live = false;
     };
-  }, [pageId, t]);
+  }, [pageId, reloads, t]);
   const dated = database ? datedViews(database.fields, database.views) : [];
   const submit = async () => {
     const view = dated.find((v) => v.id === viewId);
@@ -207,10 +215,16 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
     setBusy(true);
     setError("");
     try {
-      const cells = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event"));
+      const cells: Record<string, unknown> = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event"));
+      const linked = link && database.fields.some((f) => f.id === link.fieldId) ? link : null;
+      if (linked) cells[linked.fieldId] = linked.ids;
       const created = await api<{ id: string }>("/api/command", { action: "row.create", pageId, cells });
       onClose();
-      showToast({ text: t("Termin übernommen.", "Event added."), action: { label: t("Öffnen", "Open"), run: () => ctx.openPage(pageId, created.id) } });
+      const n = linked?.ids.length ?? 0;
+      showToast({
+        text: n === 1 ? t("Termin übernommen und mit einem Kontakt verknüpft.", "Event added and linked to one contact.") : n ? t(`Termin übernommen und mit ${n} Kontakten verknüpft.`, `Event added and linked to ${n} contacts.`) : t("Termin übernommen.", "Event added."),
+        action: { label: t("Öffnen", "Open"), run: () => ctx.openPage(pageId, created.id) },
+      });
     } catch (e) {
       setError((e as Error).message || mailErrorText(e, t));
       setBusy(false);
@@ -237,7 +251,13 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
         ) : (
           <label>
             {t("Datenbank", "Database")}
-            <Select value={pageId} onChange={(e) => setPageId(e.target.value)}>
+            <Select
+              value={pageId}
+              onChange={(e) => {
+                setReloads(0);
+                setPageId(e.target.value);
+              }}
+            >
               {ctx.databases.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.title}
@@ -259,6 +279,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
             </Select>
           </label>
         )}
+        {database && dated.length > 0 && <InviteContacts people={people} pageId={pageId} database={database} onReload={() => setReloads((n) => n + 1)} onLink={onLink} />}
         {error && (
           <p className="form-error" role="alert">
             {error}

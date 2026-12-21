@@ -1,5 +1,5 @@
 ---
-keywords: CRM, customers, contacts, team inbox, shared mailbox, assignment, status, internal note, helpdesk, support, companies, serial mail, mail merge, template, placeholder, unsubscribe, newsletter, mail, history
+keywords: CRM, customers, contacts, team inbox, shared mailbox, assignment, status, internal note, helpdesk, support, companies, serial mail, mail merge, template, placeholder, unsubscribe, newsletter, mail, history, sales, invitation, event, attendees
 ---
 
 # CRM with Flowplan
@@ -58,6 +58,19 @@ Mails go out from **your browser through your own mail account** while the tab i
 Every serial mail ends with an **unsubscribe line** (required, its text can be changed) and a personal link. The mail also carries the `List-Unsubscribe` header for one-click unsubscribing in mail programs. Who opens the link and presses **Unsubscribe** is unsubscribed: Flowplan ticks the record's checkbox you chose under **Tick unsubscribes in** – without one, the first run adds the property **Unsubscribed**. Every later run skips ticked records and unsubscribed addresses. Untick it like any other checkbox when someone wants mail again.
 
 There is no open tracking: Flowplan never learns who read a mail.
+
+## Linking invitations to contacts {since=0.16.0}
+
+When a calendar invitation (`.ics`) arrives by mail, **Add to calendar** in the [mail client](/mail-client#newsletters-and-invitations) makes it a record of a database with a date. Under **Link contacts** you pick your **Contacts database** once; Flowplan remembers the choice, encrypted, in the mail settings.
+
+The dialog lists the invitation's organizer and attendees, without your own addresses and without rooms:
+
+- Anyone with the same email address in the contacts database (in an email property) is ticked and linked to the new event. Untick anyone who shouldn't be.
+- Anyone who isn't a contact yet becomes a new record with name and email address with **Add as contact** – and is then ticked as well.
+
+The link is a relation from the event's database to the contacts database. If there is none, **Add a “Contacts” property** creates it (you need to be allowed to edit the database); if there are several, choose under **Link through**. The event then shows on every linked contact under **Linked from** (see [Databases](/databases)) and in its history.
+
+Only the record with its title, time and linked contacts reaches the server – not the mail or the invitation itself. No answer goes to the sender.
 
 ## For admins {since=0.16.0}
 

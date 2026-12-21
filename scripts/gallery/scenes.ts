@@ -7037,6 +7037,47 @@ const mailScenes: Scene[] = [
       await page.getByTestId("mail-desktop-watch").getByText("active").first().waitFor();
     },
   },
+  // "Add to calendar" with the attendees matched to a contacts database
+  // (#1445): Lena is a contact and ticked, Tom can be added as one.
+  {
+    id: "mail-invite-contacts",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: an invitation's attendees linked to contacts",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/invite-contacts.tsx", "components/mail/mail-extras.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      const database = async (title: string, fields: Record<string, unknown>[], rows: Record<string, unknown>[] = []) => {
+        const id = await ctx.fixture({ kind: "database", title });
+        const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+        await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: db.views });
+        for (const cells of rows) await ctx.command({ action: "row.create", pageId: id, cells });
+        return id;
+      };
+      const clients = await database(
+        "Clients",
+        [
+          { id: "title", name: "Name", type: "text" },
+          { id: "mail", name: "E-mail", type: "email" },
+        ],
+        [{ title: "Lena Hoffmann", mail: "lena@partner.test" }],
+      );
+      const meetings = await database("Client meetings", [
+        { id: "title", name: "Title", type: "text" },
+        { id: "when", name: "When", type: "date" },
+        { id: "people", name: "Contacts", type: "relation", relationPage: clients },
+      ]);
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).click();
+      const add = dialog(page, "Add to calendar");
+      await add.getByLabel(/^Database/).selectOption(meetings);
+      await add.getByLabel("Contacts database").selectOption(clients);
+      await add.getByRole("button", { name: "Add as contact" }).waitFor();
+      await add.getByRole("checkbox", { name: /Lena Hoffmann/ }).waitFor();
+    },
+  },
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
   // dialog with people and a workspace to choose, and a mailbox shared
   // with the gallery account under its own heading in the Mail tab.

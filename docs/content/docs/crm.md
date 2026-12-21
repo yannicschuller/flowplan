@@ -1,5 +1,5 @@
 ---
-keywords: CRM, Kunden, Kontakte, Team-Postfach, geteiltes Postfach, Zuweisung, Status, interne Notiz, Helpdesk, Support, Firmen, Serienmail, Vorlage, Platzhalter, Abmelden, Newsletter, Mail, Verlauf
+keywords: CRM, Kunden, Kontakte, Team-Postfach, geteiltes Postfach, Zuweisung, Status, interne Notiz, Helpdesk, Support, Firmen, Serienmail, Vorlage, Platzhalter, Abmelden, Newsletter, Mail, Verlauf, Vertrieb, Einladung, Termin, Teilnehmer
 ---
 
 # CRM mit Flowplan
@@ -58,6 +58,19 @@ Gesendet wird von **deinem Browser über dein eigenes Mailkonto**, solange der T
 Jede Serienmail endet mit einer **Abmeldezeile** (Pflicht, der Text ist änderbar) und einem persönlichen Link. Die Mail trägt dazu den Kopf `List-Unsubscribe` für das Abmelden mit einem Klick im Mailprogramm. Wer den Link öffnet und **Abmelden** drückt, wird abgemeldet: Flowplan setzt beim Datensatz das Kontrollkästchen, das du im Dialog unter **Abmeldungen ankreuzen in** gewählt hast – ohne eines legt der erste Lauf die Eigenschaft **Abgemeldet** an. Angekreuzte Datensätze und abgemeldete Adressen überspringt jeder weitere Lauf. Das Häkchen entfernst du wie jedes andere, wenn jemand wieder Mails möchte.
 
 Es gibt kein Öffnungs-Tracking: Flowplan erfährt nicht, wer eine Mail gelesen hat.
+
+## Einladungen mit Kontakten verknüpfen {since=0.16.0}
+
+Kommt eine Kalendereinladung (`.ics`) per Mail, übernimmt **In Kalender übernehmen** im [Mail-Client](/mail-client#newsletter-und-einladungen) sie als Eintrag einer Datenbank mit Datum. Unter **Kontakte verknüpfen** wählst du einmal deine **Kontakte-Datenbank**; Flowplan merkt sich die Wahl verschlüsselt in den Mail-Einstellungen.
+
+Der Dialog listet den Organisator und die Teilnehmer der Einladung, ohne deine eigenen Adressen und ohne Räume:
+
+- Wer mit derselben Mailadresse in der Kontakte-Datenbank steht (in einer Eigenschaft vom Typ E-Mail), ist angehakt und wird mit dem neuen Termin verknüpft. Nimm den Haken weg, wenn jemand nicht dazugehören soll.
+- Wer noch kein Kontakt ist, wird mit **Als Kontakt anlegen** zum neuen Eintrag mit Name und Mailadresse – und ist dann ebenfalls angehakt.
+
+Verknüpft wird über eine Relation der Termin-Datenbank zur Kontakte-Datenbank. Gibt es keine, legt **Eigenschaft „Kontakte“ anlegen** sie an (dafür musst du die Datenbank bearbeiten dürfen); bei mehreren wählst du unter **Verknüpfen über**. Der Termin steht danach bei jedem verknüpften Kontakt unter **Verknüpft von** (siehe [Datenbanken](/databases)) und in seinem Verlauf.
+
+Nur der Eintrag mit Titel, Zeit und den verknüpften Kontakten kommt auf den Server – die Mail und die Einladung selbst nicht. Dem Absender wird nicht geantwortet.
 
 ## Für Administratoren {since=0.16.0}
 

@@ -80,7 +80,7 @@ The arrow next to **Send** offers **Send later …** (the mail waits in **Drafts
 
 ## Newsletters and invitations {since=0.15.1}
 
-**Unsubscribe** above a newsletter sends exactly the unsubscribe mail it asks for, or opens its unsubscribe page in a new tab. One-click unsubscribe (RFC 8058) isn't possible: Flowplan's pages only talk to their own server, which never gets the link. A calendar invitation (`.ics`) shows as a card; **Add to calendar** makes it a record of a database with a calendar view.
+**Unsubscribe** above a newsletter sends exactly the unsubscribe mail it asks for, or opens its unsubscribe page in a new tab. One-click unsubscribe (RFC 8058) isn't possible: Flowplan's pages only talk to their own server, which never gets the link. A calendar invitation (`.ics`) shows as a card; **Add to calendar** makes it a record of a database with a calendar view and, if you like, links the attendees to your contacts (see [CRM with Flowplan](/crm#linking-invitations-to-contacts)).
 
 ## Signature, text snippets and contacts {since=0.16.0}
 

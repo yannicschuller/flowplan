@@ -15,6 +15,9 @@ export type Invite = {
   location: string;
   description: string;
   organizer: { name: string; email: string } | null;
+  // The people invited (ATTENDEE with a mailto: address; rooms and other
+  // resources left out), lower-case addresses, at most MAX_ATTENDEES.
+  attendees: { name: string; email: string }[];
   allDay: boolean;
   // All-day: "2027-01-14" (end inclusive); timed: "2027-01-14T09:00Z".
   start: string;
@@ -103,6 +106,13 @@ function durationMs(value: string): number | null {
   return m[1] === "-" ? -ms : ms;
 }
 
+export const MAX_ATTENDEES = 100;
+// "mailto:Lena@x.test" → "lena@x.test"; anything else → "".
+const mailto = (value: string) => {
+  const v = value.trim();
+  return /^mailto:/i.test(v) ? v.slice(7).trim().toLowerCase().slice(0, 320) : "";
+};
+
 const addDays = (date: string, days: number) => isoDate(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000);
 
 // The first event of an invitation, or null (no event, or one this reader
@@ -149,7 +159,15 @@ export function parseInvite(ics: string, zone: string): Invite | null {
     endText = isoMinute(Math.max(endMs, start.ms));
   }
   const organizer = get("ORGANIZER");
-  const email = organizer && /^mailto:/i.test(organizer.value.trim()) ? organizer.value.trim().slice(7).toLowerCase() : "";
+  const email = organizer ? mailto(organizer.value) : "";
+  const attendees: Invite["attendees"] = [];
+  for (const p of event) {
+    if (p.name !== "ATTENDEE" || attendees.length >= MAX_ATTENDEES) continue;
+    const address = mailto(p.value);
+    const kind = (p.params.CUTYPE ?? "").toUpperCase();
+    if (!address || kind === "ROOM" || kind === "RESOURCE" || attendees.some((a) => a.email === address)) continue;
+    attendees.push({ name: (p.params.CN ?? "").slice(0, 200), email: address });
+  }
   return {
     method,
     uid: (get("UID")?.value ?? "").trim().slice(0, 500),
@@ -157,6 +175,7 @@ export function parseInvite(ics: string, zone: string): Invite | null {
     location: unText(get("LOCATION")?.value ?? "").trim().slice(0, 500),
     description: unText(get("DESCRIPTION")?.value ?? "").trim().slice(0, 4000),
     organizer: organizer ? { name: (organizer.params.CN ?? "").slice(0, 200), email } : null,
+    attendees,
     allDay: start.allDay,
     start: startText,
     end: endText,
