@@ -140,7 +140,16 @@ async function mailScene(page: Page, lang: Lang, server: FakeMailServer) {
 // lib.mjs's context() with the options it takes (its JSDoc-less defaults
 // leave `who` out of the inferred type).
 const context = contextOf as unknown as (browser: Browser, options: { who?: string; lang?: string; dark?: boolean }) => Promise<BrowserContext>;
-const browser: Browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ["--no-sandbox"] });
+// One browser per language: Chromium draws native fields (the date picker's
+// placeholder) in the language it was started with, not the context's locale.
+const launchFor = (lang: "de" | "en"): Promise<Browser> =>
+  chromium.launch({
+    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
+    args: ["--no-sandbox", `--lang=${lang === "de" ? "de-DE" : "en-GB"}`],
+    env: { ...process.env, LANG: lang === "de" ? "de_DE.UTF-8" : "en_GB.UTF-8", LANGUAGE: lang === "de" ? "de_DE" : "en_GB" },
+  });
+const browsers = { de: await launchFor("de"), en: await launchFor("en") };
+const browser: Browser = browsers.en;
 const NAMES = (["de", "en"] as const).flatMap((lang) => [false, true].map((dark) => ({ name: `mail-${lang}${dark ? "-dark" : ""}`, lang, dark })));
 
 // The mail client on for the instance (Mia administers it).
@@ -159,7 +168,7 @@ for (const c of NAMES) {
   // A fresh server per clip: the same mails, nothing read or sent yet.
   const server = await FakeMailServer.start({ host: HOST, user: me.address, password: "northwind-imap-1", imapPort: PORTS.imap, smtpPort: PORTS.smtp });
   for (const m of mails(c.lang, new Date())) server.deliver("INBOX", m.raw, m.flags, m.date);
-  const ctx = await context(browser, { who: me.who, lang: c.lang, dark: c.dark });
+  const ctx = await context(browsers[c.lang], { who: me.who, lang: c.lang, dark: c.dark });
   await ctx.addInitScript(CURSOR);
   const page = await ctx.newPage();
   page.setDefaultTimeout(120_000);
@@ -183,5 +192,5 @@ for (const c of NAMES) {
   await ctx.close();
   await server.close();
 }
-await browser.close();
+await Promise.all([browsers.de.close(), browsers.en.close()]);
 if (failed) process.exit(1);
