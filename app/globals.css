@@ -20472,6 +20472,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   justify-self: end;
   min-width: 0;
 }
+/* Two columns on phones too, so the value stays right-aligned there
+   (the single-column phone layout sets it left). */
+.setting-row:has(> .setting-control > .mon-value) .mon-value {
+  text-align: right;
+}
 @container main (max-width: 767.98px) {
   .kpi strong {
     font-size: 21px;
