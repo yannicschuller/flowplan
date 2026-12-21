@@ -2039,6 +2039,38 @@ const pages: Scene[] = [
       },
     }),
   ),
+  // Überwachung → Fehler im Detail without errors: the buttons beside the
+  // text, one line above the weekly summary.
+  {
+    id: "admin-monitoring-errors-empty",
+    group: "Admin",
+    title: "Monitoring: errors in detail, none in 14 days",
+    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/monitoring/errors");
+      await page.locator("#errors").waitFor();
+      await page.locator("#errors").scrollIntoViewIfNeeded();
+    },
+  },
+  // Überwachung → Betrieb, the System card with object storage and the shared
+  // queues: long values wrap next to their label instead of over it.
+  {
+    id: "admin-monitoring-system",
+    group: "Admin",
+    title: "Monitoring: the System card with object storage and queues",
+    covers: ["components/settings/admin/monitoring-operations.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.system = { ...d.system, objectStorage: { ...d.system.objectStorage, configured: true, host: "fsn1.your-objectstorage.com", bucket: "flowplan", check: null, retrying: false } };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/monitoring/operations");
+      await page.locator("#system .mon-value").first().waitFor();
+      await page.locator("#system").scrollIntoViewIfNeeded();
+    },
+  },
   // "Instance status" among three other small widgets: the heading's link
   // goes below the title instead of over it.
   {
