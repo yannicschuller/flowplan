@@ -2698,15 +2698,18 @@ async function handlePOST(
           spaceId: z.uuid(),
           token: z.string().max(300),
           items: z.array(z.object({ id: z.string().regex(/^[0-9a-f-]{32,36}$/i), kind: z.enum(["page", "database"]) })).max(200).optional(),
+          // The page the import goes below (else the space's top level).
+          parentId: z.uuid().optional(),
         })
         .parse(await req.json());
       const { importNotion, listNotion } = await import("@/modules/import-export/importers/notion-import");
       if (body.action === "list") return Response.json(await listNotion(user, body.workspaceId, body.spaceId, body.token), { headers: { "Cache-Control": "no-store" } });
-      const { requireSpace } = await import("@/modules/import-export/importers/write");
+      const { requireImportParent, requireSpace } = await import("@/modules/import-export/importers/write");
       await requireSpace(user, body.workspaceId, body.spaceId);
+      if (body.parentId) await requireImportParent(user, body.workspaceId, body.spaceId, body.parentId);
       const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
       if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
-      const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || []), (task) => after(task));
+      const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || [], {}, body.parentId), (task) => after(task));
       return Response.json({ job }, { status: 202 });
     }
     // BookStack through its API (#329): "list" the shelves and books the

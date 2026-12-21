@@ -22,10 +22,10 @@ import { templatesTable } from "@/modules/platform/db-schema/templates";
 import { writeZipData } from "../zip-file";
 import { BATCH_MS, importRun } from "./batches";
 import { HttpError } from "@/modules/platform/http-error";
-import { isGuest, memberRole, pageRole, requireMember, spaceRole } from "@/modules/workspaces/permissions";
+import { isGuest, memberRole, pageRole, requireMember, requirePage, spaceRole } from "@/modules/workspaces/permissions";
 import { createPage } from "@/modules/workspaces/seed";
 import { journalDayTitle } from "@/modules/journal/journal";
-import { journalLocked } from "@/modules/page-locks/page-locks";
+import { journalLocked, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { isEncryptedPage, requirePlaintextSpace } from "@/modules/auth/e2ee-server";
 import { appendHtmlToPage } from "@/modules/documents/append-html";
 import { boardState, storeBoardImages } from "@/modules/whiteboards/whiteboard-import-server";
@@ -228,6 +228,18 @@ export async function requireSpace(user: Identity, workspaceId: string, spaceId:
   await requirePlaintextSpace(space);
 }
 
+// The page an import goes below (parentId of writeImport, POST
+// /api/import/notion): the checks page.create makes for a parent – write
+// rights, not trashed, not behind a PIN or a protected space, in the
+// target space – and not encrypted, as the server writes plaintext.
+export async function requireImportParent(user: Identity, workspaceId: string, spaceId: string, parentId: string) {
+  const parent = await requirePage(user, parentId, true);
+  await requireUnlocked(user, parent);
+  if (parent.workspace_id !== workspaceId || parent.space_id !== spaceId) throw new HttpError(400, "Übergeordnete Seite liegt in anderem Bereich.");
+  if (await isEncryptedPage(parent)) throw new HttpError(400, "Unter einer verschlüsselten Seite lässt sich nichts importieren.");
+  return parent;
+}
+
 export async function previewImport(user: Identity, workspaceId: string, spaceId: string, tree: ImportTree, mode: ImportMode = "pages"): Promise<ImportPreview> {
   await requireSpace(user, workspaceId, spaceId);
   const used = referencedFiles(tree, mode);
@@ -302,7 +314,12 @@ const day = (iso?: string) => (iso ? iso.slice(0, 10) : null);
 
 // What writeImport's work spans of the job's progress (modules/platform/background-jobs.ts):
 // the callers that did work of their own before report from where they are.
-export type WriteImportOptions = { progress?: { from: number; to: number } };
+// parentId: the page the import's top pages go below (else the space's
+// top level); only pages, no journal days or templates (they have places
+// of their own), checked with requireImportParent before the first write
+// and again in the last transaction, so a parent trashed or closed while
+// the import runs gets nothing (the run is deleted).
+export type WriteImportOptions = { progress?: { from: number; to: number }; parentId?: string };
 // The pages whose content is a document (whiteboards, notebooks and
 // databases with their data are written apart).
 const isDocument = (page: ImportPage) =>
@@ -328,6 +345,9 @@ export async function writeImport(
   if (!tree.pages.length && !tree.templates?.length) throw new HttpError(400, "In der Datei wurden keine Seiten gefunden.");
   if (preview.tooMany)
     throw new HttpError(413, mode === "database" ? tooManyRecords(preview.pages) : tooManyPages(pagesFor(tree, mode).length));
+  const parentId = options.parentId ?? null;
+  if (parentId && (mode !== "pages" || tree.templates?.length || tree.pages.some((p) => p.journalDate)))
+    throw new HttpError(400, "Nur Seiten lassen sich unter eine Seite importieren.");
   await enforceQuota(workspaceId, preview.bytes);
   await enforceUserStorage(user, preview.bytes);
   assertDocumentsFit(tree);
@@ -529,6 +549,8 @@ export async function writeImport(
   // other writers in between (modules/import-export/importers/batches.ts); a failure deletes
   // what the import made so far.
   await progress("create", 0, ordered.length);
+  // The crawl and the preparation took a while: the parent again.
+  if (parentId) await requireImportParent(user, workspaceId, spaceId, parentId);
   const batches = importRun(user, workspaceId);
   const result = await (async (): Promise<ImportResult> => {
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
@@ -577,7 +599,7 @@ export async function writeImport(
           placed.add(page.key);
           return;
         }
-        const parent = page.parent && placed.has(page.parent) ? pageIds.get(page.parent)! : null;
+        const parent = page.parent && placed.has(page.parent) ? pageIds.get(page.parent)! : parentId;
         // At the end of its siblings (as createPage places a page), in the
         // order of the source: pages made within the same millisecond would
         // otherwise share their position.
@@ -874,13 +896,15 @@ export async function writeImport(
     const recordTitles = new Map(
       tree.pages.flatMap((p) => (p.database?.rows || []).flatMap((r) => (r.key ? [[r.key, String(r.cells.title ?? "")]] : []))),
     );
-    const report = await batches.finish(() =>
-      writeImportReport(user, workspaceId, spaceId, sourceName(tree.source, tree.title), tree.report, (entry) => {
+    const report = await batches.finish(async () => {
+      // Still a place for it (a throw here deletes the run).
+      if (parentId) await requireImportParent(user, workspaceId, spaceId, parentId);
+      return writeImportReport(user, workspaceId, spaceId, sourceName(tree.source, tree.title), tree.report, (entry) => {
         const url = entry.page ? pageUrl(entry.page) : null;
         if (!url || !entry.page) return null;
         return { href: url, title: sources.get(entry.page)?.title || recordTitles.get(entry.page) || ct("Ohne Titel", "Untitled") };
-      }),
-    );
+      }, parentId);
+    });
     const rootIds = databaseId
       ? [databaseId]
       : [...new Set(ordered.filter(({ page }) => !page.parent || !pageIds.has(page.parent)).map(({ page }) => pageIds.get(page.key)!))];

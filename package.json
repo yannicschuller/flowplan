@@ -23,6 +23,7 @@
     "test:lint": "node --test 'tools/oxlint/*/rules/__tests__/*.test.ts' 'tools/oxlint/n8n/__tests__/*.test.ts'",
     "format:check": "oxfmt --check",
     "test": "node scripts/test.mjs",
+    "notion:import": "node --import tsx scripts/notion-import.ts",
     "test:tsx": "node --import tsx --import ./scripts/react-compiler-hooks.mjs --import ./tests/helpers/cleanup.mjs --test ${TEST_FLAGS:-} tests/*.test.ts",
     "test:db": "node --import tsx --import ./scripts/react-compiler-hooks.mjs --import ./tests/helpers/cleanup.mjs --test ${TEST_FLAGS:-} $(node scripts/db-tests.mjs)",
     "test:e2e": "playwright test",

@@ -205,6 +205,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
   // All results of a paginated list (start_cursor / next_cursor), at most `max`.
   async function* list<T extends object>(method: "GET" | "POST", path: string, body?: T, max = Infinity) {
     let cursor: string | undefined;
+    const seen = new Set<string>();
     let count = 0;
     let size = 0;
     const post = () => ({ ...body, page_size: PAGE_SIZES[size], ...(!!cursor && { start_cursor: cursor }) });
@@ -219,7 +220,13 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
         if (count++ >= max) return;
         yield item;
       }
-      cursor = page.has_more && isText(page.next_cursor) ? page.next_cursor : undefined;
+      if (!page.has_more) return;
+      // A cursor seen before (or none or an empty one while more is said to come) would page
+      // forever and keep the person's one import slot: the list fails like a
+      // request, so the caller skips what it was for and reports it.
+      if (!isText(page.next_cursor) || !page.next_cursor || seen.has(page.next_cursor)) throw new NotionRequestFailed(200, "cursor_loop");
+      cursor = page.next_cursor;
+      seen.add(cursor);
     } while (cursor);
   }
   // A file Notion hosts (an S3 address valid for an hour): only from its
