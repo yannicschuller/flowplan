@@ -12,7 +12,7 @@ A database's property types at a glance, colours for select options, formatted t
 | Type | Content |
 | --- | --- |
 | Text | Formatted text: bold, italic, strikethrough, code, links, line breaks (see below) |
-| Number | Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …); typed with a decimal comma or point {since=0.15.1} |
+| Number | Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …); typed with a decimal comma or point {since=0.16.0} |
 | Date | With or without time and end date, time zone, personal reminders, recurrence |
 | Select, multi-select | Options with a colour each ([see below](#option-colours)), e.g. for status or tags |
 | Checkbox, checklist | Tick off; checklists with several items and progress |
@@ -77,7 +77,7 @@ Click a select or multi-select cell in the table – or the value in a record or
 - **Deselecting:** what is chosen shows as chips above the search field when it opens – even with long lists, without scrolling. ✕ on a chip removes the value. With the keyboard: <kbd>Backspace</kbd> in the empty search field removes the last chosen value (for a select it clears the field); <kbd>←</kbd> goes from the empty search field to the chips, <kbd>←</kbd> and <kbd>→</kbd> move between them, <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the chip you are on. Like any change to a record, it can be undone.
 - **Who can create:** only people who may change the database's properties. Everyone else who edits records (for example in a [linked database](/views#linked-databases)) only finds existing options; readers change nothing.
 - An option that exists in another spelling (“done” next to “Done”) is not created twice – the existing one is picked. Options are at most 100 characters long.
-- **From text:** {since=0.15.1} a text property turned into a select brings its values as options.
+- **From text:** {since=0.16.0} a text property turned into a select brings its values as options.
 
 ### Option colours
 
