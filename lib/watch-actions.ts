@@ -11,7 +11,6 @@
 // once; a failing action gives its id back, so it can be retried.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import { all, id, one, run } from "./db";
@@ -27,6 +26,7 @@ import { journalData, writerOf, widgetContext } from "./mobile-widgets";
 import { requireRow } from "./row-documents";
 import { sanitizeFileName, verifiedMime } from "./upload-safety";
 import { requireHabitPin, requireQuickTarget } from "./watch-pins";
+import { watchAudioDir, watchAudioPath } from "./watch-audio";
 import { questionText } from "./watch-snapshot";
 import type { WatchCaller } from "./watch-tokens";
 import type { Identity } from "./types";
@@ -170,8 +170,10 @@ async function taskPostpone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["ta
 
 // ---- Capture ----
 
-export const watchAudioDir = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "watch-audio");
-export const watchAudioPath = (audioId: string) => resolve(watchAudioDir(), audioId);
+// The files themselves: lib/watch-audio.ts (account deletion, merge and the
+// sweep reach them there without this module and its imports).
+export { removeWatchAudioOf, watchAudioDir, watchAudioPath } from "./watch-audio";
+
 // Voice notes waiting for their capture, per person.
 export const MAX_WAITING_AUDIO = 3;
 export const MAX_WAITING_AUDIO_BYTES = 50 * 1024 * 1024;
@@ -201,12 +203,6 @@ export async function storeWatchAudio(user: Identity, file: { name: string; type
     throw e;
   }
   return { audioId };
-}
-
-// The files of a person's waiting voice notes (account deletion and merge
-// remove the rows; the files go with them).
-export async function removeWatchAudioOf(userId: string) {
-  for (const a of await all<{ id: string }>("SELECT id FROM watch_audio WHERE user_id=?", userId)) rmSync(watchAudioPath(a.id), { force: true });
 }
 
 async function firstWorkspace(user: Identity) {

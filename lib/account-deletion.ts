@@ -376,7 +376,7 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
     }
   }
   // The watch's waiting voice notes are files too (#1471).
-  await (await import("./watch-actions")).removeWatchAudioOf(userId);
+  await (await import("./watch-audio")).removeWatchAudioOf(userId);
   for (const table of PERSONAL)
     try {
       await inSavepoint(async () => await run(`DELETE FROM ${table} WHERE user_id=?`, userId));

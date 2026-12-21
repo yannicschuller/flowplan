@@ -236,32 +236,6 @@ export async function watchSnapshot(caller: WatchCaller, query: { today?: string
   return { etag, body: { ...body, at: now } };
 }
 
-// Watches of the person, for the stale cleanup of the action log.
-export async function sweepWatch(now = Date.now()) {
-  const { run } = await import("./db");
-  await run("DELETE FROM watch_action_log WHERE created_at<=?", now - 7 * 86_400_000);
-  const old = await all<{ id: string }>("SELECT id FROM watch_audio WHERE created_at<=?", now - 86_400_000);
-  const { watchAudioDir, watchAudioPath } = await import("./watch-actions");
-  const { rmSync } = await import("node:fs");
-  for (const a of old) {
-    rmSync(watchAudioPath(a.id), { force: true });
-    await run("DELETE FROM watch_audio WHERE id=?", a.id);
-  }
-  // Files without a row (a failed insert, an account removed meanwhile),
-  // once they are older than a day.
-  const { existsSync, readdirSync, statSync } = await import("node:fs");
-  const dir = watchAudioDir();
-  let orphans = 0;
-  if (existsSync(dir))
-    for (const name of readdirSync(dir)) {
-      const path = watchAudioPath(name);
-      try {
-        if (statSync(path).mtimeMs > now - 86_400_000 || (await one("SELECT 1 FROM watch_audio WHERE id=?", name))) continue;
-      } catch {
-        continue;
-      }
-      rmSync(path, { force: true });
-      orphans++;
-    }
-  return old.length + orphans;
-}
+// The sweep lives in lib/watch-audio.ts (admin-ops reaches it without the
+// snapshot's imports).
+export { sweepWatch } from "./watch-audio";
