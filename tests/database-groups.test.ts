@@ -516,7 +516,11 @@ test("subgroups nest a second property, move across both levels atomically and r
     "tags",
   );
   assert.equal(
-    subgroupingField(fields, { ...sub, type: "gallery" }, fields[1]),
+    subgroupingField(fields, { ...sub, type: "gallery" }, fields[1])?.id,
+    "tags",
+  );
+  assert.equal(
+    subgroupingField(fields, { ...sub, type: "calendar" }, fields[1]),
     undefined,
   );
   assert.equal(subgroupingField(fields, sub, undefined), undefined);

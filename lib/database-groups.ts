@@ -202,7 +202,7 @@ export function subgroupingField(
   view: View,
   primary: Field | undefined,
 ) {
-  if (!primary || !["table", "list", "board"].includes(view.type))
+  if (!primary || !["table", "list", "board", "gallery"].includes(view.type))
     return undefined;
   return fields.find(
     (f) => f.id === view.subGroupBy && f.id !== primary.id && canGroupField(f),
