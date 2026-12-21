@@ -10,8 +10,12 @@
 // encrypted vault and TLS bytes through the relay. Nothing here logs mail
 // content – errors are shown, never written to the console with content.
 import type { MailClientBoot } from "@/lib/mail-client-config";
+import { appBiometric, biometricCode, biometricSecretBytes, newBiometricSecret } from "@/lib/app-biometric";
 import {
   addPrf,
+  addDevice,
+  removeDevice,
+  unlockWithDevice,
   changePassphrase,
   createVault,
   decryptShare,
@@ -79,11 +83,33 @@ export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
 export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
 export type ListState = { envelopes: ListedEnvelope[]; loading: boolean; error: unknown; more: boolean };
 
+export type MailAppDevice = { id: string; label: string; createdAt: number };
+const devicesOf = (body: Pick<VaultBody, "devices"> | null | undefined): MailAppDevice[] => (body?.devices ?? []).map(({ id, label, createdAt }) => ({ id, label, createdAt }));
+// Which entry of the vault this app's secret opens (shown as "this
+// device"); per person, a convenience only – the secret finds its entry.
+const deviceSlotKey = (userId: string) => `flowplan-mail-app-device:${userId}`;
+function thisAppDevice(userId: string) {
+  try {
+    return localStorage.getItem(deviceSlotKey(userId));
+  } catch {
+    return null;
+  }
+}
+function rememberAppDevice(userId: string, id: string | null) {
+  try {
+    if (id) localStorage.setItem(deviceSlotKey(userId), id);
+    else localStorage.removeItem(deviceSlotKey(userId));
+  } catch {}
+}
+
 export type MailSnapshot = {
   phase: Phase;
   loadError: unknown;
   // Passkeys that can unlock (their credential ids).
   passkeys: string[];
+  // Apps that unlock with Face ID, Touch ID or the fingerprint (iPhone,
+  // iPad, Android; lib/mail-vault.ts addDevice).
+  devices: MailAppDevice[];
   accounts: MailAccount[];
   settings: MailSettings;
   recents: MailVaultContents["recents"];
@@ -220,6 +246,7 @@ export class MailRuntime {
       phase: "loading",
       loadError: null,
       passkeys: [],
+      devices: [],
       accounts: [],
       settings: emptyContents().settings,
       recents: [],
@@ -301,7 +328,7 @@ export class MailRuntime {
       const { vault } = (await response.json()) as VaultAnswer;
       this.body = vault;
       if (this.key && vault) return this.adopt(vault);
-      this.set({ phase: vault ? "locked" : "none", passkeys: vault?.prf.map((p) => p.credentialId) ?? [] });
+      this.set({ phase: vault ? "locked" : "none", passkeys: vault?.prf.map((p) => p.credentialId) ?? [], devices: devicesOf(vault) });
     } catch (error) {
       this.set({ phase: "error", loadError: error });
     }
@@ -388,6 +415,62 @@ export class MailRuntime {
     if (!output) throw new Error("prf-unsupported");
     await this.storeBody(await addPrf(this.body, this.key, credentialId, input, output));
   }
+  // Face ID, Touch ID or the fingerprint in the iPhone, iPad and Android
+  // app (lib/app-biometric.ts, slot "mail"): the app keeps a random secret
+  // behind its biometrics, the vault an entry wrapped with it. The server
+  // never sees the secret.
+  async unlockWithApp() {
+    if (!this.body?.devices?.length) throw new DecryptError();
+    const bridge = appBiometric();
+    if (!bridge) throw new Error("app-unavailable");
+    let secret: string;
+    try {
+      secret = await bridge.read("mail");
+    } catch (error) {
+      const code = biometricCode(error);
+      throw new Error(code === "cancelled" ? "cancelled" : code === "missing" ? "app-key-missing" : "app-key-failed");
+    }
+    let opened: { key: VaultKey; id: string };
+    try {
+      opened = await unlockWithDevice(this.body, biometricSecretBytes(secret));
+    } catch {
+      // Its entry was removed from the vault (another device, the settings).
+      await bridge.remove("mail").catch(() => undefined);
+      rememberAppDevice(this.userId, null);
+      throw new Error("app-key-revoked");
+    }
+    rememberAppDevice(this.userId, opened.id);
+    await this.opened(opened.key);
+  }
+  // This app unlocks from now on (replacing its earlier entry).
+  async addAppDevice(label: string) {
+    if (!this.key || !this.body) throw new DecryptError();
+    const bridge = appBiometric();
+    if (!bridge) throw new Error("app-unavailable");
+    const previous = thisAppDevice(this.userId);
+    const base = previous ? removeDevice(this.body, previous) : this.body;
+    const secret = newBiometricSecret();
+    const added = await addDevice(base, this.key, biometricSecretBytes(secret), label);
+    try {
+      await bridge.save("mail", secret);
+    } catch (error) {
+      throw new Error(biometricCode(error) === "cancelled" ? "cancelled" : "app-key-failed");
+    }
+    await this.storeBody(added.body);
+    rememberAppDevice(this.userId, added.id);
+  }
+  // Removing an entry revokes that app: its secret opens nothing any more.
+  async removeAppDevice(id: string) {
+    if (!this.body) return;
+    await this.storeBody(removeDevice(this.body, id));
+    if (id === thisAppDevice(this.userId)) {
+      rememberAppDevice(this.userId, null);
+      await appBiometric()?.remove("mail").catch(() => undefined);
+    }
+  }
+  get appDeviceId() {
+    return thisAppDevice(this.userId);
+  }
   async removePasskeys() {
     if (!this.body) return;
     await this.storeBody({ ...this.body, prf: [] });
@@ -410,7 +493,7 @@ export class MailRuntime {
     await this.clearDeviceCache();
     this.lock();
     this.body = null;
-    this.set({ phase: "none", passkeys: [] });
+    this.set({ phase: "none", passkeys: [], devices: [] });
   }
 
   private async opened(key: VaultKey) {
@@ -424,6 +507,7 @@ export class MailRuntime {
     this.set({
       phase: "unlocked",
       passkeys: this.body.prf.map((p) => p.credentialId),
+      devices: devicesOf(this.body),
       accounts: this.withShared(contents.accounts),
       settings: contents.settings,
       recents: contents.recents,
@@ -664,7 +748,7 @@ export class MailRuntime {
     this.body = vault;
     const contents = normalizeContents(await decryptVault(this.key, vault.data));
     this.contents = contents;
-    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId) });
+    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId), devices: devicesOf(vault) });
   }
 
   // Locks: keys and contents leave memory, connections close. Mails still
@@ -699,12 +783,13 @@ export class MailRuntime {
     if (!this.body) throw new DecryptError();
     // Exactly the fields the server takes (it refuses any other, strictly).
     const { format, passphrase, recovery, prf, data, identity } = body;
-    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, data, ...(identity ? { identity } : {}) });
+    const devices = body.devices ?? [];
+    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, devices, data, ...(identity ? { identity } : {}) });
     if (response.status === 409) throw new VaultConflict();
     if (!response.ok) throw await vaultError(response);
     const stored = (await response.json()) as { version: number; updatedAt: number };
-    this.body = { format, passphrase, recovery, prf, data, ...(identity ? { identity } : {}), ...stored };
-    this.set({ passkeys: this.body.prf.map((p) => p.credentialId) });
+    this.body = { format, passphrase, recovery, prf, devices, data, ...(identity ? { identity } : {}), ...stored };
+    this.set({ passkeys: this.body.prf.map((p) => p.credentialId), devices: devicesOf(this.body) });
   }
 
   // Changes the vault's contents: sealed in the browser and saved with the

@@ -17,6 +17,7 @@ import { Button } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
 import { passkeysPossible } from "./runtime";
+import { appDeviceLabel, useBiometricDevice } from "../app-unlock";
 import { devicePrefs, setDevicePrefs } from "./background";
 
 export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void }) {
@@ -29,6 +30,13 @@ export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; 
   const [passphrase, setPassphrase] = useState({ open: false, value: "", repeat: "" });
   const [recoveryKey, setRecoveryKey] = useState("");
   const settings = snapshot.settings;
+  // Face ID, Touch ID or the fingerprint in the iPhone, iPad and Android
+  // app (lib/app-biometric.ts): set up here, listed below with the other
+  // apps that unlock; removing one revokes it.
+  const [deviceVersion, setDeviceVersion] = useState(0);
+  const device = useBiometricDevice(true, deviceVersion);
+  const thisApp = runtime.appDeviceId;
+  const appHere = !!device && device.slots.includes("mail") && snapshot.devices.some((d) => d.id === thisApp);
   const run = async (name: string, work: () => Promise<unknown>) => {
     setBusy(name);
     setError("");
@@ -125,7 +133,45 @@ export function MailSettingsDialog({ onClose, onPrefs }: { onClose: () => void; 
               {t(`Passkeys entfernen (${snapshot.passkeys.length})`, `Remove passkeys (${snapshot.passkeys.length})`)}
             </Button>
           )}
+          {device && !appHere && (
+            <Button
+              icon={<Fingerprint size={16} />}
+              loading={busy === "app"}
+              onClick={() =>
+                void run("app", async () => {
+                  await runtime.addAppDevice(appDeviceLabel());
+                  setDeviceVersion((v) => v + 1);
+                })
+              }
+            >
+              {t(`In dieser App mit ${device.name} entsperren`, `Unlock with ${device.name} in this app`)}
+            </Button>
+          )}
         </div>
+        {snapshot.devices.length > 0 && (
+          <ul className="mail-app-devices" aria-label={t("Apps, die mit Biometrie entsperren", "Apps that unlock with biometrics")}>
+            {snapshot.devices.map((d) => (
+              <li key={d.id}>
+                <span>
+                  {d.label || t("App", "App")}
+                  {d.id === thisApp && device ? ` · ${t("dieses Gerät", "this device")}` : ""}
+                </span>
+                <Button
+                  variant="ghost"
+                  loading={busy === `app-${d.id}`}
+                  onClick={() =>
+                    void run(`app-${d.id}`, async () => {
+                      await runtime.removeAppDevice(d.id);
+                      setDeviceVersion((v) => v + 1);
+                    })
+                  }
+                >
+                  {t("Entfernen", "Remove")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
         {!passphrase.open ? (
           <div className="mail-actions-row">
             <Button icon={<Key size={16} />} onClick={() => setPassphrase({ open: true, value: "", repeat: "" })}>

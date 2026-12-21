@@ -82,7 +82,7 @@ export function useRelatedRecord() {
 type RecordData = DatabaseData & {
   page: Page;
   role: Role;
-  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; protected?: import("./protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
 };
 
 export function RelatedRecord({
@@ -177,7 +177,7 @@ export function RelatedRecord({
         // A database behind its space's protection (#950).
         <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />
       ) : data?.locked ? (
-        <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} onUnlocked={reload} />
+        <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} appUnlock={data.locked.appUnlock} onUnlocked={reload} />
       ) : (
         <p className="muted">
           {data?.database || failed

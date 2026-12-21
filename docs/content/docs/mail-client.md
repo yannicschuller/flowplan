@@ -24,6 +24,8 @@ Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den
 
 Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den **Mail-Einstellungen** (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
 
+{since=0.15.1} In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, öffnen **Face ID**, **Touch ID** oder der **Fingerabdruck** den Tresor: beim Entsperren mit der Passphrase **In dieser App künftig mit Face ID entsperren** ankreuzen oder in den Mail-Einstellungen **In dieser App mit Face ID entsperren** wählen. Die App bewahrt einen zufälligen Schlüssel hinter der Biometrie des Geräts auf, der den Tresorschlüssel öffnet – der Server sieht ihn nie. Die Mail-Einstellungen listen die Apps; **Entfernen** nimmt einer App den Zugang.
+
 ## Konten hinzufügen {since=0.15.1}
 
 Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Browser – in einer eingebauten Liste bekannter Anbieter und in der öffentlichen Anbieterdatenbank von Thunderbird. Findet es nichts, rät es (`imap.` und `smtp.` vor der Domain); mit **Manuell einrichten** trägst du die Server selbst ein.

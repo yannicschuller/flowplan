@@ -84,6 +84,22 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* The apps that unlock the vault with Face ID, Touch ID or the fingerprint
+   (components/mail/mail-settings.tsx). */
+.mail-app-devices {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mail-app-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
 .mail-warning,
 .mail-note,
 .mail-found {

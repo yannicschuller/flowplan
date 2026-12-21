@@ -168,6 +168,7 @@ const PERSONAL = [
   // Device calendars (lib/device-calendars.ts): the databases stay.
   "device_calendar_links",
   "app_devices",
+  "app_unlock_keys",
   "idempotency_keys",
   "push_tests",
   "background_jobs",
