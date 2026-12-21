@@ -46,7 +46,11 @@ import { hasOffset, validZone } from "@/modules/shared/date-values";
 import { privateSpace } from "@/modules/tasks/personal-tasks";
 import { DEVICE_FIELDS, DEVICE_FIELD_IDS } from "@/modules/record-access/device-calendar-records";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
-import type { Field, Identity, Page, View } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
+
+const createdPage = z.object({ id: z.string() });
+const storedCells = z.record(z.string(), z.unknown());
 
 export const DEVICE_CALENDAR_MAX_EVENTS = 5000;
 // What one request may carry: 5000 events with notes.
@@ -71,7 +75,7 @@ export function deviceCalendarSetup() {
       { id: F.url, name: "URL", type: "url" },
     ] satisfies Field[],
     views: [
-      { id: "calendar", name: ct("Kalender", "Calendar"), type: "calendar", filters: [], sorts: [], dateField: F.start, endDateField: F.end, default: true } as View,
+      { id: "calendar", name: ct("Kalender", "Calendar"), type: "calendar", filters: [], sorts: [], dateField: F.start, endDateField: F.end, default: true },
       { id: "table", name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [{ field: F.start, direction: "asc" }] },
     ] satisfies View[],
   };
@@ -181,7 +185,7 @@ export function eventCells(event: Event, times: Times) {
     [F.url]: (event.url || "").trim(),
   };
 }
-const hashOf = (cells: Record<string, unknown>) =>
+const hashOf = (cells: Row["cells"]) =>
   createHash("sha256")
     .update(JSON.stringify(DEVICE_FIELD_IDS.map((key) => cells[key] ?? "")))
     .digest("hex")
@@ -242,7 +246,7 @@ async function unlink(linkId: string) {
 async function createDatabase(user: Identity, workspaceId: string, source: z.infer<typeof syncInput>["source"]) {
   const space = await privateSpace(user, workspaceId);
   const title = `${source.title.trim() || ct("Kalender", "Calendar")}${source.deviceName.trim() ? ` (${source.deviceName.trim()})` : ""}`.slice(0, 300);
-  const made = (await registeredCommandRunner()(user, { action: "page.create", workspaceId, spaceId: space.id, title, kind: "database", databaseKind: "empty" }, true)) as { id: string };
+  const made = createdPage.parse(await registeredCommandRunner()(user, { action: "page.create", workspaceId, spaceId: space.id, title, kind: "database", databaseKind: "empty" }, true));
   const setup = deviceCalendarSetup();
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(setup.fields), JSON.stringify(setup.views), made.id);
   await run("UPDATE pages SET icon=? WHERE id=?", "📅", made.id);
@@ -312,7 +316,7 @@ export async function syncDeviceCalendar(user: Identity, input: DeviceSyncInput)
     }
     await requireWritable(writer, page!);
     const database = page!;
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
+    const fields = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields));
     const result: DeviceSyncResult = { databaseId: database.id, created: 0, updated: 0, removed: 0, unchanged: 0, databaseCreated };
     const items = new Map(
       (await all<{ uid: string; row_id: string; hash: string; start_ms: number; end_ms: number }>("SELECT uid,row_id,hash,start_ms,end_ms FROM device_calendar_items WHERE link_id=?", link.id)).map((item) => [item.uid, item]),
@@ -330,7 +334,7 @@ export async function syncDeviceCalendar(user: Identity, input: DeviceSyncInput)
           result.unchanged++;
           continue;
         }
-        const before = JSON.parse(stored.cells) as Record<string, unknown>;
+        const before = storedCells.parse(JSON.parse(stored.cells));
         const after = { ...before, ...cells };
         await run("UPDATE rows SET cells=?,version=version+1,updated_at=?,updated_by=? WHERE id=?", JSON.stringify(after), nowText(), user.id, item.row_id);
         await rowChanged("system", database, item.row_id, before, after, fields);

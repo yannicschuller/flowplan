@@ -13,6 +13,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
 
 type Link = {
   deviceId: string;
@@ -61,7 +62,7 @@ export function DeviceCalendarRows({ devices, onError }: { devices: DeviceCalend
       await api("/api/device-calendars/unlink", { deviceId: link.deviceId, calendarId: link.calendarId });
       await load();
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }

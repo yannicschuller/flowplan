@@ -56,10 +56,11 @@ export type AgendaEntry = {
 };
 export type AgendaDay = { day: string; entries: AgendaEntry[] };
 
+const SOURCE_TONES = [1, 2, 3, 4, 5] as const;
 export function sourceTone(name: string): 1 | 2 | 3 | 4 | 5 {
   let hash = 0;
   for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
-  return ((hash % 5) + 1) as 1 | 2 | 3 | 4 | 5;
+  return SOURCE_TONES[hash % 5] ?? 1;
 }
 
 // days: the days of the agenda in order (today first).

@@ -365,7 +365,7 @@ async function renderPublishedPage({
   // The side bar (modules/publishing/public-site.ts): a publication with more than one
   // page, unless its publisher switched it off. A published space is named
   // after the space.
-  const site: PublicSite | null = publication && "site" in context ? (context.site as PublicSite | null) : null;
+  const site: PublicSite | null = publication && "site" in context ? (context.site ?? null) : null;
   const siteTitle = site?.space?.name || root.title;
   const nodes = showsSidebar(site, pages.length)
     ? siteNodes(pages, root.id).map((n) => ({ ...n, href: href(n.id), icon: linkPages.find((l) => l.id === n.id)?.icon || "file" }))

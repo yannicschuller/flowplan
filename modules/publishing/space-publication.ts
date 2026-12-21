@@ -114,7 +114,15 @@ export async function publishSpace(user: Identity, b: SpacePublishInput) {
   // A new publication counts against who may share publicly (#819).
   if (!kept) await assertMayPublish(user, space.workspace_id);
   let look: PublicAppearance = kept ? await storedPublicAppearance(kept.appearance, kept.published_by) : await userPublicAppearance(user.id);
-  if (b.appearance) look = { ...look, ...Object.fromEntries(Object.entries(b.appearance).filter(([, v]) => v !== undefined)) } as PublicAppearance;
+  if (b.appearance) {
+    const { pageIcon, font, strikeDoneTasks } = b.appearance;
+    look = {
+      ...look,
+      pageIcon: pageIcon !== undefined ? pageIcon : look.pageIcon,
+      font: font !== undefined ? font : look.font,
+      strikeDoneTasks: strikeDoneTasks !== undefined ? strikeDoneTasks : look.strikeDoneTasks,
+    };
+  }
   const linkIcon = b.externalLinkIcon ?? (kept ? !!kept.external_link_icon : await userExternalLinkIcon(user.id));
   const allowCopy = b.allowCopy ?? (kept ? !!kept.allow_copy : true);
   const sidebar = b.sidebar ?? (kept ? !!kept.sidebar : true);

@@ -4,6 +4,7 @@
 // the write paths do not load the sync.
 import { all, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
+import type { Row } from "@/modules/shared/types";
 
 // The fixed property ids of a device calendar database; these are the
 // properties the device keeps.
@@ -20,7 +21,7 @@ export async function deviceCalendarPageData(pageId: string) {
 }
 // Refuses changes to the properties the device keeps (records of a linked
 // device calendar). The sync itself writes as "system", without this check.
-export async function assertDeviceCalendarWritable(pageId: string, rowId: string, before: Record<string, unknown>, after: Record<string, unknown>) {
+export async function assertDeviceCalendarWritable(pageId: string, rowId: string, before: Row["cells"], after: Row["cells"]) {
   const item = await one(
     "SELECT 1 FROM device_calendar_items i JOIN device_calendar_links l ON l.id=i.link_id WHERE i.row_id=? AND l.page_id=? AND l.unlinked_at IS NULL",
     rowId,

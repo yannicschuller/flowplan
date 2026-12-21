@@ -9,6 +9,7 @@
 // token with write access (Bearer fp_…) or the browser session (the
 // desktop app's web view).
 import { serverError } from "@/modules/platform/request-context";
+import { errorMessage } from "@/modules/platform/error-message";
 import { ZodError } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -25,7 +26,8 @@ const headers = { "Cache-Control": "no-store" };
 const deviceToken = (req: Request) => /^Bearer\s+fpd_/.test(req.headers.get("authorization") || "");
 async function json(req: Request, limit = 4_000) {
   const text = await readTextLimited(req, limit);
-  return JSON.parse(text || "{}") as unknown;
+  const value: unknown = JSON.parse(text || "{}");
+  return value;
 }
 
 // The person: the device token's (as a writer: it reads only elsewhere),
@@ -40,7 +42,7 @@ async function withPerson(req: Request, handle: (user: Identity) => Promise<Resp
     } catch (e) {
       const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
       if (status === 500) console.error("Device calendars", e);
-      const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message;
+      const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (errorMessage(e) ?? "Fehler");
       return Response.json({ error: localizedMessage(message, localeOfRequest(request)) }, { status, headers });
     }
   })(req);

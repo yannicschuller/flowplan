@@ -254,7 +254,7 @@ export function SchedulingGrid({
   const hourLabel = (h: number) => formatClockTime(clockOf(h * 60), LOCALE_TAG).replace(":00", "");
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-fixed-8" data-sheet-no-drag="" style={{ ["--sg-hour" as string]: `${hourWidth}px` }}>
+    <div className="flex w-full min-w-0 flex-col gap-fixed-8" data-sheet-no-drag="" style={{ "--sg-hour": `${hourWidth}px` }}>
       <div className="flex flex-wrap items-center gap-fixed-4">
         <button type="button" className={BAR_BUTTON} aria-label={t("Vorheriger Tag", "Previous day")} title={t("Vorheriger Tag", "Previous day")} onClick={() => changeDay(addDays(day, -1))}>
           <CaretLeft size={16} aria-hidden="true" />

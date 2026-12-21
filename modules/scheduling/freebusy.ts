@@ -269,7 +269,10 @@ async function assignedBlocks(map: Collected, userIds: string[], workspaceId: st
 // Further sources of busy times (e.g. calendars read from a device): blocks
 // per person in [from, to). Registered once; a failing source is skipped.
 export type BusySource = (userIds: string[], workspaceId: string, from: number, to: number) => Promise<Map<string, Partial<PersonBusy>>>;
-const busySources = ((globalThis as { flowplanBusySources?: Set<BusySource> }).flowplanBusySources ??= new Set());
+declare global {
+  var flowplanBusySources: Set<BusySource> | undefined;
+}
+const busySources = (globalThis.flowplanBusySources ??= new Set<BusySource>());
 export function registerBusySource(source: BusySource) {
   busySources.add(source);
   return () => {

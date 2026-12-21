@@ -49,7 +49,7 @@ export function combined(people: readonly GridPerson[]): Block[] {
   const all = people
     .filter((p) => p.shared)
     .flatMap((p) => p.busy)
-    .map(([s, e]) => [s, e] as Block)
+    .map(([s, e]): Block => [s, e])
     .sort((a, b) => a[0] - b[0]);
   const out: Block[] = [];
   for (const b of all) {

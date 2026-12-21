@@ -62652,16 +62652,6 @@
       "note": "Accept only string parent IDs for visible non-self relations after field visibility checks."
     },
     {
-      "from": "modules/publishing/publication.ts",
-      "names": [
-        "publicBoardItem"
-      ],
-      "to": [
-        "modules/publishing/publication.ts"
-      ],
-      "note": "Apply defined appearance changes only and omit inaccessible board, preview and link pictures through the existing share checks."
-    },
-    {
       "from": "modules/publishing/ui/external-link-guard.tsx",
       "names": [
         "ExternalLinkGuard"
@@ -62680,17 +62670,6 @@
         "modules/publishing/ui/option-chips.tsx"
       ],
       "note": "Use the record cell type for option values and retain the existing chip labels and colors."
-    },
-    {
-      "from": "modules/publishing/ui/public-page.tsx",
-      "names": [
-        "publicValue",
-        "PublicRelation"
-      ],
-      "to": [
-        "modules/publishing/ui/public-page.tsx"
-      ],
-      "note": "Narrow text, image, canvas and relation values while retaining formatting, edit permissions and the first fifty relation IDs."
     },
     {
       "from": "modules/publishing/ui/public-record.tsx",
@@ -92770,22 +92749,6 @@
       "note": "keepShow writes through Drizzle; googleShow and graphShow read zod-typed events (graphShow accepts null)."
     },
     {
-      "from": "modules/scheduling/freebusy.ts",
-      "names": [
-        "meetingBlocks",
-        "eachRowBlock",
-        "connectedBlocks",
-        "assignedBlocks",
-        "busyOfPeople",
-        "freeBusy",
-        "busyBlocks"
-      ],
-      "to": [
-        "modules/scheduling/freebusy.ts"
-      ],
-      "note": "Orm/zod port of upstream's busy times for several people; free_busy read with raw SQL; busyBlocks dropped as unused."
-    },
-    {
       "from": "modules/scheduling/ui/plan-fields.tsx",
       "names": [
         "FindTime"
@@ -92866,16 +92829,6 @@
       "note": "Not ported: the fork names the language natively (tests/ai-digest.test.ts expects 日本語)."
     },
     {
-      "from": "modules/scheduling/ui/scheduling-grid.tsx",
-      "names": [
-        "*"
-      ],
-      "to": [
-        "modules/scheduling/ui/scheduling-grid.tsx"
-      ],
-      "note": "Strict lint: free/busy load via useAbortableTask, measure and scroll in useLayoutSync, no-void handler. Tailwind (U4+): the grid's styles are utilities (meeting-touch: 600px or a coarse pointer); hooks kept: sg-hour, sg-row, hidden-times, sg-status, clash."
-    },
-    {
       "from": "modules/scheduling/ui/scheduling-grid.css",
       "names": [
         "*"
@@ -92885,39 +92838,6 @@
         "modules/ui/ui/tailwind.css"
       ],
       "note": "Tailwind (U4+): utilities in scheduling-grid.tsx; 1px/6px/12px in gradients and offsets → rem; the hour line and the stripes as [background:…] shorthands."
-    },
-    {
-      "from": "modules/calendar/device-calendars.ts",
-      "names": [
-        "syncDeviceCalendar",
-        "unlinkDeviceCalendar",
-        "deviceCalendarSetup",
-        "eventCells"
-      ],
-      "to": [
-        "modules/calendar/device-calendars.ts"
-      ],
-      "note": "Strict lint: sync and unlink take parsed input (DeviceSyncInput/DeviceUnlinkInput), the route parses; NUL removed with replaceAll; inferred return types checked with satisfies."
-    },
-    {
-      "from": "app/api/device-calendars/[[...path]]/handler.ts",
-      "names": [
-        "(module scope)"
-      ],
-      "to": [
-        "app/api/device-calendars/[[...path]]/handler.ts"
-      ],
-      "note": "Parses the body with syncInput/unlinkInput before calling the module."
-    },
-    {
-      "from": "modules/calendar/ui/device-calendars-settings.tsx",
-      "names": [
-        "*"
-      ],
-      "to": [
-        "modules/calendar/ui/device-calendars-settings.tsx"
-      ],
-      "note": "Strict lint: load via useAbortableTask; no-void handler."
     },
     {
       "from": "modules/shared/corners-pref.ts",
@@ -93131,19 +93051,6 @@
         "modules/publishing/public-site.ts"
       ],
       "note": "Strict lint: publicationSearch takes string | null; control characters stripped without a regex; named noRecordScope handler."
-    },
-    {
-      "from": "modules/publishing/space-publication.ts",
-      "names": [
-        "spacePublishInput",
-        "SpacePublishInput",
-        "publishSpace"
-      ],
-      "to": [
-        "modules/publishing/space-publication.ts",
-        "modules/api/api.ts"
-      ],
-      "note": "Strict lint: the input schema is exported and api.ts parses it before publishSpace."
     },
     {
       "from": "modules/publishing/ui/public-site-nav.tsx",
@@ -93840,6 +93747,149 @@
         "tests/browser/scheduling-grid.spec.ts"
       ],
       "note": "Strict lint: the created meeting's id is parsed with zod."
+    },
+    {
+      "from": "modules/publishing/publication.ts",
+      "names": [
+        "publicBoardItem",
+        "resolveTree",
+        "publicPage"
+      ],
+      "to": [
+        "modules/publishing/publication.ts"
+      ],
+      "note": "Apply defined appearance changes only and omit inaccessible board, preview and link pictures through the existing share checks. Strict lint: resolveTree returns Promise<PublicTree> instead of casting its answer, a published space passes its space_id narrowed, publicPage returns PublicPageContext (a record's sub-page has no site)."
+    },
+    {
+      "from": "modules/publishing/ui/public-page.tsx",
+      "names": [
+        "publicValue",
+        "PublicRelation",
+        "renderPublishedPage"
+      ],
+      "to": [
+        "modules/publishing/ui/public-page.tsx"
+      ],
+      "note": "Narrow text, image, canvas and relation values while retaining formatting, edit permissions and the first fifty relation IDs. Strict lint: the side bar's site comes from PublicPageContext without a cast."
+    },
+    {
+      "from": "modules/scheduling/freebusy.ts",
+      "names": [
+        "meetingBlocks",
+        "eachRowBlock",
+        "connectedBlocks",
+        "assignedBlocks",
+        "busyOfPeople",
+        "freeBusy",
+        "busyBlocks",
+        "busySources"
+      ],
+      "to": [
+        "modules/scheduling/freebusy.ts"
+      ],
+      "note": "Orm/zod port of upstream's busy times for several people; free_busy read with raw SQL; busyBlocks dropped as unused. Strict lint: the busy sources are a declared global (flowplanBusySources) instead of a globalThis cast."
+    },
+    {
+      "from": "modules/scheduling/ui/scheduling-grid.tsx",
+      "names": [
+        "*",
+        "SchedulingGrid"
+      ],
+      "to": [
+        "modules/scheduling/ui/scheduling-grid.tsx"
+      ],
+      "note": "Strict lint: free/busy load via useAbortableTask, measure and scroll in useLayoutSync, no-void handler. Tailwind (U4+): the grid's styles are utilities (meeting-touch: 600px or a coarse pointer); hooks kept: sg-hour, sg-row, hidden-times, sg-status, clash. Strict lint: --sg-hour is a typed custom property (modules/ui/css-properties.d.ts) instead of a computed key cast."
+    },
+    {
+      "from": "modules/calendar/device-calendars.ts",
+      "names": [
+        "syncDeviceCalendar",
+        "unlinkDeviceCalendar",
+        "deviceCalendarSetup",
+        "eventCells",
+        "hashOf",
+        "createDatabase"
+      ],
+      "to": [
+        "modules/calendar/device-calendars.ts"
+      ],
+      "note": "Strict lint: sync and unlink take parsed input (DeviceSyncInput/DeviceUnlinkInput), the route parses; NUL removed with replaceAll; inferred return types checked with satisfies. Strict lint: the created page is parsed with zod (createdPage), stored fields with storedFieldsSchema and stored cells with z.record; cells are Row[\"cells\"]; the calendar view needs no View cast."
+    },
+    {
+      "from": "app/api/device-calendars/[[...path]]/handler.ts",
+      "names": [
+        "(module scope)",
+        "json",
+        "withPerson"
+      ],
+      "to": [
+        "app/api/device-calendars/[[...path]]/handler.ts"
+      ],
+      "note": "Parses the body with syncInput/unlinkInput before calling the module. Strict lint: the parsed body is typed unknown by annotation; the error message comes from errorMessage() (\"Fehler\" without one)."
+    },
+    {
+      "from": "modules/calendar/ui/device-calendars-settings.tsx",
+      "names": [
+        "*",
+        "DeviceCalendarRows"
+      ],
+      "to": [
+        "modules/calendar/ui/device-calendars-settings.tsx"
+      ],
+      "note": "Strict lint: load via useAbortableTask; no-void handler. Strict lint: the error message comes from errorMessage()."
+    },
+    {
+      "from": "modules/publishing/space-publication.ts",
+      "names": [
+        "spacePublishInput",
+        "SpacePublishInput",
+        "publishSpace"
+      ],
+      "to": [
+        "modules/publishing/space-publication.ts",
+        "modules/api/api.ts"
+      ],
+      "note": "Strict lint: the input schema is exported and api.ts parses it before publishSpace. Strict lint: the appearance change is applied field by field instead of Object.fromEntries and a cast."
+    },
+    {
+      "from": "modules/record-access/device-calendar-records.ts",
+      "names": [
+        "assertDeviceCalendarWritable"
+      ],
+      "to": [
+        "modules/record-access/device-calendar-records.ts"
+      ],
+      "note": "Strict lint: before and after are Row[\"cells\"]."
+    },
+    {
+      "from": "modules/scheduling/calendar-status.ts",
+      "names": [
+        "cache"
+      ],
+      "to": [
+        "modules/scheduling/calendar-status.ts"
+      ],
+      "note": "Strict lint: the process-wide cache is a declared global (flowplanCalendarStatus) instead of a globalThis cast."
+    },
+    {
+      "from": "modules/scheduling/grid.ts",
+      "names": [
+        "combined"
+      ],
+      "to": [
+        "modules/scheduling/grid.ts"
+      ],
+      "note": "Strict lint: the block tuple is typed by the arrow's return type instead of a cast."
+    },
+    {
+      "from": "modules/scheduling/sidebar-month.ts",
+      "names": [
+        "sourceTone"
+      ],
+      "to": [
+        "modules/scheduling/sidebar-month.ts"
+      ],
+      "note": "Strict lint: the tone is picked from SOURCE_TONES instead of a cast."
     }
   ]
 }

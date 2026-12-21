@@ -287,7 +287,7 @@ export async function publicTree(token: string) {
   return await resolveTree(token, true);
 }
 // protect=false only for the owner's count in the share dialog.
-async function resolveTree(token: string, protect: boolean) {
+async function resolveTree(token: string, protect: boolean): Promise<PublicTree> {
   const [link] = await orm
     .select({
       root_id: shareLinksTable.root_id,
@@ -336,7 +336,7 @@ async function resolveTree(token: string, protect: boolean) {
       )[0];
   if (protect) checkShareProtection(token, link || publication || { password_hash: null, expires_at: null });
   // A published space: its own tree (the start page holds the token).
-  if (publication?.space_id) return await spaceTree(root, publication as typeof publication & { space_id: string });
+  if (publication?.space_id) return await spaceTree(root, { ...publication, space_id: publication.space_id });
   // The explicit publication set is intersected with the current tree. Moving a page out revokes inherited publication.
   // Raw: WITH RECURSIVE, whole pages.
   const descendants = await all<Page>(
@@ -378,7 +378,7 @@ async function resolveTree(token: string, protect: boolean) {
     // What a publication's side bar shows (modules/publishing/public-site.ts); none for
     // links with their own permissions.
     site: publication ? { space: null, sidebar: !!publication.sidebar } : null,
-  } as PublicTree;
+  };
 }
 export type PublicSite = {
   // The published space, or null for a published page.
@@ -438,7 +438,9 @@ async function spaceTree(root: Page, publication: { space_id: string; published_
     site: { space: { id: space.id, name: space.name, icon: space.icon || "folder", icon_color: space.icon_color || "none" }, sidebar: !!publication.sidebar },
   };
 }
-export async function publicPage(token: string, pageId?: string) {
+// A page of a link: of the shared tree, or a sub-page of a shared record (no side bar).
+export type PublicPageContext = (PublicTree & { page: Page }) | (Awaited<ReturnType<typeof recordSubPage>> & { site?: undefined });
+export async function publicPage(token: string, pageId?: string): Promise<PublicPageContext> {
   // A shared record (#231): only its included sub-pages are pages of the
   // share (the record itself has its own paths, modules/publishing/record-share.ts).
   const record = await recordScope(token);

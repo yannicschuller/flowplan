@@ -36,7 +36,10 @@ export function statusAt(person: PersonBusy | undefined, now: number): AutoStatu
 }
 
 type Cached = { at: number; key: string; people: Map<string, PersonBusy> };
-const cache = ((globalThis as { flowplanCalendarStatus?: Map<string, Cached> }).flowplanCalendarStatus ??= new Map());
+declare global {
+  var flowplanCalendarStatus: Map<string, Cached> | undefined;
+}
+const cache = (globalThis.flowplanCalendarStatus ??= new Map<string, Cached>());
 export const forgetCalendarStatus = () => cache.clear();
 
 // The automatic state of those of these people (of the workspace) who share
