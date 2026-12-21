@@ -192,42 +192,75 @@ type Ctx = AdminProps & {
 
 const AdminContext = createContext<Ctx | null>(null);
 // An answer younger than this is not asked again by the next section that
-// opens (several parts of one section open together).
+// opens (several parts of one section open together; the screen asks as
+// soon as the address names an instance section, the section again when it
+// mounts).
 const FRESH_MS = 2000;
 
-export function AdminProvider({ children, mutate, onError }: AdminProps & { children: ReactNode }) {
-  const [data, setData] = useState<AdminData | null>(null);
-  const [have, setHave] = useState<ReadonlySet<AdminView>>(() => new Set());
+// What was loaded, kept while the app runs (one administrator at a time):
+// the merged parts, when each part arrived and the requests on their way.
+// Settings opened again show the kept parts at once and load them anew in
+// the background, instead of an empty outline; a part reloaded after a
+// change updates what is kept.
+type Kept = { userId: string; data: AdminData | null; have: Set<AdminView>; loadedAt: Map<AdminView, number>; pending: Map<AdminView, Promise<void>> };
+let kept: Kept | null = null;
+function keptFor(userId: string): Kept {
+  if (kept?.userId !== userId) kept = { userId, data: null, have: new Set(), loadedAt: new Map(), pending: new Map() };
+  return kept;
+}
+
+export function AdminProvider({ children, mutate, onError, userId }: AdminProps & { userId: string; children: ReactNode }) {
+  const store = keptFor(userId);
+  const [data, setData] = useState<AdminData | null>(() => store.data);
+  const [have, setHave] = useState<ReadonlySet<AdminView>>(() => new Set(store.have));
   const errorRef = useRef(onError);
   errorRef.current = onError;
-  const pending = useRef(new Map<AdminView, Promise<void>>());
-  const loadedAt = useRef(new Map<AdminView, number>());
   const watched = useRef(new Map<AdminView, number>());
-  const fetchViews = useCallback(async (views: readonly AdminView[]) => {
-    const promise = api<Partial<AdminData>>(`/api/admin?view=${views.join(",")}`).then((answer) => {
-      const at = Date.now();
-      for (const v of views) loadedAt.current.set(v, at);
-      setData((before) => ({ ...(before || {}), ...answer }) as AdminData);
-      setHave((before) => (views.every((v) => before.has(v)) ? before : new Set([...before, ...views])));
-    });
-    const done = promise.catch(() => {});
-    for (const v of views) pending.current.set(v, done);
-    void done.finally(() => {
-      for (const v of views) if (pending.current.get(v) === done) pending.current.delete(v);
-    });
-    try {
-      await promise;
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, []);
+  const fetchViews = useCallback(
+    async (views: readonly AdminView[]) => {
+      const own = keptFor(userId);
+      const promise = api<Partial<AdminData>>(`/api/admin?view=${views.join(",")}`).then((answer) => {
+        const at = Date.now();
+        for (const v of views) {
+          own.loadedAt.set(v, at);
+          own.have.add(v);
+        }
+        own.data = { ...(own.data || {}), ...answer } as AdminData;
+        setData(own.data);
+        setHave((before) => (views.every((v) => before.has(v)) ? before : new Set([...before, ...views])));
+      });
+      const done = promise.catch(() => {});
+      for (const v of views) own.pending.set(v, done);
+      void done.finally(() => {
+        for (const v of views) if (own.pending.get(v) === done) own.pending.delete(v);
+      });
+      try {
+        await promise;
+      } catch (e) {
+        errorRef.current((e as Error).message);
+      }
+    },
+    [userId],
+  );
   const ensure = useCallback(
     (...asked: AdminView[]) => {
+      const own = keptFor(userId);
       const now = Date.now();
-      const views = (asked.length ? asked : BASE).filter((v) => !pending.current.has(v) && now - (loadedAt.current.get(v) ?? 0) >= FRESH_MS);
-      if (views.length) void fetchViews(views);
+      const views = asked.length ? asked : BASE;
+      // Asked by another section of this or an earlier screen: show what
+      // arrives (the kept parts show already).
+      for (const v of views) {
+        const on = own.pending.get(v);
+        if (on)
+          void on.then(() => {
+            setData(own.data);
+            setHave(new Set(own.have));
+          });
+      }
+      const missing = views.filter((v) => !own.pending.has(v) && now - (own.loadedAt.get(v) ?? 0) >= FRESH_MS);
+      if (missing.length) void fetchViews(missing);
     },
-    [fetchViews],
+    [userId, fetchViews],
   );
   const watch = useCallback((views: readonly AdminView[]) => {
     for (const v of views) watched.current.set(v, (watched.current.get(v) || 0) + 1);
@@ -239,12 +272,13 @@ export function AdminProvider({ children, mutate, onError }: AdminProps & { chil
       }
     };
   }, []);
-  // What the open sections show; at least the base.
+  // What the open sections show; at least the base. A change made meanwhile
+  // needs a new answer, not the one in flight.
   const load = useCallback(async () => {
     const views = [...new Set<AdminView>(["base", ...watched.current.keys()])];
-    await Promise.all(pending.current.values());
+    await Promise.all(keptFor(userId).pending.values());
     await fetchViews(views);
-  }, [fetchViews]);
+  }, [userId, fetchViews]);
   const act = useCallback(
     async (b: Record<string, unknown>) => {
       try {
@@ -266,6 +300,10 @@ export function useAdmin() {
   if (!ctx) throw new Error("useAdmin outside AdminProvider");
   return ctx;
 }
+
+// The administration's context, or null outside it (a person who is no
+// administrator).
+export const useAdminOrNull = () => useContext(AdminContext);
 
 // /api/admin for a section, the parts it shows (default: the base): data is
 // null until all of them have loaded (show <AdminLoading/>); afterwards the

@@ -1928,7 +1928,7 @@ const pages: Scene[] = [
     },
   },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx"] },
+  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -2030,7 +2030,7 @@ const pages: Scene[] = [
     (s): Scene => ({
       ...s,
       group: "Admin",
-      covers: ["components/settings/admin/monitoring-overview.tsx"],
+      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts"],
       steps: async (page, ctx) => {
         await busyMonitoring(page);
         await ctx.open("#settings/instance/monitoring");
@@ -5826,7 +5826,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
   "settings-api": ["components/integration-settings.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
-  "settings-account": ["components/settings/user/account.tsx"],
+  "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx"],
 };

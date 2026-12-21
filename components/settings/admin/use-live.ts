@@ -3,7 +3,7 @@
 // while the page is visible; pauses when the tab is hidden and loads again
 // as soon as it shows. `state` drives the "Live" indicator.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../../ui";
+import { apiIfChanged } from "../../ui";
 
 export type LiveState = "loading" | "live" | "paused" | "error";
 
@@ -20,7 +20,10 @@ export function useLive<T>(url: string, every = 15_000) {
     busy.current = true;
     const asked = current.current;
     try {
-      const answer = await api<T>(asked);
+      // Conditional: an unchanged answer is a 304 without a body (the
+      // monitoring's polled views carry an ETag) and the same object, so
+      // nothing renders again.
+      const answer = await apiIfChanged<T>(asked);
       // A newer address (another range) was asked meanwhile: drop this one.
       if (asked !== current.current) return;
       setData(answer);

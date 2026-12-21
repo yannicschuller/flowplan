@@ -109,3 +109,15 @@ test("no other section reads the people's or the audit's fields", async () => {
     assert.doesNotMatch(s, fields, name);
   }
 });
+
+test("the kept answer of the settings is per part: a part reloaded after a change updates it", () => {
+  const s = source("components/settings/admin-context.tsx");
+  assert.match(s, /^let kept: Kept \| null = null;$/m);
+  // Each answer adds its part to what is kept and to the merged data.
+  assert.match(s, /own\.have\.add\(v\)/);
+  assert.match(s, /own\.data = \{ \.\.\.\(own\.data \|\| \{\}\), \.\.\.answer \}/);
+  // A provider starts from what is kept for this administrator.
+  assert.match(s, /useState<AdminData \| null>\(\(\) => store\.data\)/);
+  // The screen asks for a section's parts with its address.
+  assert.match(source("components/settings.tsx"), /users: \["base", "people"\]/);
+});

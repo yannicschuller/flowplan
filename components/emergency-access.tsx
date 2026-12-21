@@ -8,8 +8,6 @@
 // decrypted in this tab with the keys the holder's browser sealed for us.
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import * as Y from "yjs";
-import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { DownloadSimple, LockKey } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, download, downloadBlob, Modal } from "./ui";
@@ -323,6 +321,9 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
       }
       const spaceKeys = keys?.get(page.spaceId);
       if (!spaceKeys) throw new Error(t("Für diesen Bereich fehlt der Schlüssel.", "The key of this space is missing."));
+      // Yjs and y-prosemirror only when an encrypted page is read: the
+      // account page no longer carries them.
+      const [Y, { yDocToProsemirrorJSON }] = await Promise.all([import("yjs"), import("y-prosemirror")]);
       const doc = new Y.Doc();
       let after = 0;
       for (;;) {

@@ -2,7 +2,7 @@
 // What every section of the (user) settings needs: the bootstrap, saving,
 // errors and – for workspace owners – the workspace's invitations, groups,
 // grants and SSO mappings (/api/settings), loaded once for all sections.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ThemeChoice } from "@/lib/theme";
 import type { Bootstrap } from "@/lib/types";
 import { api } from "../ui";
@@ -70,7 +70,7 @@ type Ctx = UserSettingsProps & {
 const UserSettingsContext = createContext<Ctx | null>(null);
 
 export function UserSettingsProvider({ children, ...props }: UserSettingsProps & { children: ReactNode }) {
-  const { boot, mutate, onError } = props;
+  const { boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace } = props;
   const owner = boot.workspace.role === "owner";
   const [workspace, setWorkspace] = useState<WorkspaceSettingsData | null>(null);
   const reload = useCallback(async () => {
@@ -95,7 +95,13 @@ export function UserSettingsProvider({ children, ...props }: UserSettingsProps &
     },
     [mutate, boot.workspace.id, reload, onError],
   );
-  return <UserSettingsContext.Provider value={{ ...props, owner, workspace, reload, act }}>{children}</UserSettingsContext.Provider>;
+  // One value per change, not per render: a render of the app above
+  // re-renders no section that reads this.
+  const value = useMemo(
+    () => ({ boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, reload, act }),
+    [boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, reload, act],
+  );
+  return <UserSettingsContext.Provider value={value}>{children}</UserSettingsContext.Provider>;
 }
 
 export function useUserSettings() {

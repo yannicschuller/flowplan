@@ -18,12 +18,21 @@ import { DeleteOwnAccount } from "../../delete-own-account";
 import { MySessions } from "../../my-sessions";
 import { AppUnlocksRow } from "../../app-unlocks";
 import { signOutHere } from "../../sign-out";
-import { E2eeKeySettings, E2eeResetRow } from "../../e2ee";
-import { EmergencyAccessSettings } from "../../emergency-access";
-import { DeadManSwitchSettings } from "../../dead-man-switch";
+import dynamic from "next/dynamic";
+import { loadView } from "../../view-fallback";
 import { SignInMethods } from "../../sign-in-methods";
 import { useUserSettings } from "../user-context";
 import { UsageMovedNote } from "./usage";
+
+// The cards below the fold – encryption, emergency access, the inactivity
+// message – load with their own chunks once the page shows: the section's
+// first chunk no longer carries their code (the encryption's crypto, the
+// export of encrypted pages). The shell's anchor scroll waits for them
+// (components/settings/shell.tsx).
+const E2eeKeySettings = dynamic(() => loadView(() => import("../../e2ee").then((m) => ({ default: m.E2eeKeySettings }))), { ssr: false });
+const E2eeResetRow = dynamic(() => loadView(() => import("../../e2ee").then((m) => ({ default: m.E2eeResetRow }))), { ssr: false });
+const EmergencyAccessSettings = dynamic(() => loadView(() => import("../../emergency-access").then((m) => ({ default: m.EmergencyAccessSettings }))), { ssr: false });
+const DeadManSwitchSettings = dynamic(() => loadView(() => import("../../dead-man-switch").then((m) => ({ default: m.DeadManSwitchSettings }))), { ssr: false });
 
 // One's own profile picture (#559), for local accounts: sent as the raw
 // body to /api/avatars (the server checks the type by its content, at most

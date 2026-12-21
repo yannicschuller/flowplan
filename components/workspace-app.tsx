@@ -3544,6 +3544,15 @@ export default function WorkspaceApp({
   const describeStepRef = useRef(describeStep);
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
+  // The settings' callbacks, stable: the settings are memoised and render
+  // again only when their data changes, not with every render of the app.
+  const settingsLatest = useRef({ switchWorkspace, chooseTheme });
+  settingsLatest.current = { switchWorkspace, chooseTheme };
+  const settingsExit = useCallback((id: string | null) => {
+    if (id) return settingsLatest.current.switchWorkspace(id);
+    window.location.assign("/");
+  }, []);
+  const settingsTheme = useCallback((choice: ThemeChoice) => settingsLatest.current.chooseTheme(choice), []);
   // The journal used last ("Journal: Heute", its shortcut).
   const usedJournal = data?.page.kind === "journal" ? data.page.id : data?.journalDay?.journalId || null;
   useEffect(() => {
@@ -8964,17 +8973,14 @@ export default function WorkspaceApp({
           {screen === "settings" && (
             <Settings
               key={boot.workspace.id}
-              onWorkspaceExit={(id) => {
-                if (id) return switchWorkspace(id);
-                window.location.assign("/");
-              }}
+              onWorkspaceExit={settingsExit}
               onRefresh={refresh}
               boot={boot}
               mutate={mutate}
               onError={notifyError}
               theme={theme}
-              setTheme={chooseTheme}
-              describePlace={describeStep}
+              setTheme={settingsTheme}
+              describePlace={describePlace}
             />
           )}
         </div>
