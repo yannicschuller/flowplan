@@ -206,7 +206,7 @@ import { isLdapAccount } from "./ldap-auth";
 import { validWorkspaceIcon } from "./workspace-icon";
 import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
 import { cleanRecordLayout, parseRecordLayout, recordLayoutSchema } from "./record-layout";
-import { afterContactWrite, contactCellsFor, contactsPageData } from "./contacts";
+import { afterContactWrite, contactCellsFor, contactsPageData, deriveContactCells, isContactsDatabase } from "./contacts";
 import { deviceCalendarPageData } from "./device-calendar-records";
 import {
   assertRowAccess,
@@ -4231,9 +4231,12 @@ async function runCommand(
         // when the batches of one file follow each other within seconds.
         const last = (await one<{ p: number | null }>("SELECT MAX(position) AS p FROM rows WHERE page_id=?", pid()))?.p;
         const start = Math.max(Date.now(), Number(last ?? 0) + 1);
+        // A contacts database (#1444): the title follows the imported names
+        // and birthdays repeat, as for records typed in.
+        const contactsImport = await isContactsDatabase(pid());
         // One "imported" entry per record in its activity (#1091).
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
-          const cells = imported[i];
+          const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
           const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]!) : "";
           const created = createdTimes[i];
@@ -4261,6 +4264,7 @@ async function runCommand(
             ...(created != null ? [nowText(created)] : []),
           );
           if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
+          if (contactsImport) await afterContactWrite(pid(), rid);
         }));
         // The notes (#1285): on each added or updated (or unchanged) record;
         // with `report`, how many each row got and skipped.

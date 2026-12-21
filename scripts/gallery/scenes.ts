@@ -2039,6 +2039,38 @@ const pages: Scene[] = [
       },
     }),
   ),
+  // Überwachung → Fehler im Detail without errors: the buttons beside the
+  // text, one line above the weekly summary.
+  {
+    id: "admin-monitoring-errors-empty",
+    group: "Admin",
+    title: "Monitoring: errors in detail, none in 14 days",
+    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/monitoring/errors");
+      await page.locator("#errors").waitFor();
+      await page.locator("#errors").scrollIntoViewIfNeeded();
+    },
+  },
+  // Überwachung → Betrieb, the System card with object storage and the shared
+  // queues: long values wrap next to their label instead of over it.
+  {
+    id: "admin-monitoring-system",
+    group: "Admin",
+    title: "Monitoring: the System card with object storage and queues",
+    covers: ["components/settings/admin/monitoring-operations.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.system = { ...d.system, objectStorage: { ...d.system.objectStorage, configured: true, host: "fsn1.your-objectstorage.com", bucket: "flowplan", check: null, retrying: false } };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/monitoring/operations");
+      await page.locator("#system .mon-value").first().waitFor();
+      await page.locator("#system").scrollIntoViewIfNeeded();
+    },
+  },
   // "Instance status" among three other small widgets: the heading's link
   // goes below the title instead of over it.
   {
@@ -3322,6 +3354,41 @@ const databaseScenes: Scene[] = [
       await mapping.getByLabel("Link by (column “Requester”)").selectOption({ label: "E-mail" }, { timeout: 15_000 });
       await mapping.getByText("3 values found").waitFor({ timeout: 15_000 });
       await mapping.getByText(/^Not found \(1, left empty\)/).scrollIntoViewIfNeeded();
+    },
+  },
+  // Duplicates of a contacts database (#1444): two records of one person
+  // (same e-mail, similar name) side by side, the value to keep per property.
+  {
+    id: "contacts-duplicates",
+    group: "Databases",
+    title: "Contacts: find and merge duplicates",
+    covers: ["components/contact-duplicates.tsx", "components/contacts.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Customers" });
+      for (const cells of [
+        { firstName: "Anna", lastName: "Schmidt", email: "anna@example.org", city: "Cologne" },
+        { firstName: "Anna", lastName: "Schmitt", email: "Anna@example.org", company: "Schmidt & Co", phone: "+49 221 123456" },
+        { firstName: "Ben", lastName: "Okafor", email: "ben@example.org" },
+      ])
+        await ctx.command({ action: "row.create", pageId: id, cells });
+      await ctx.open(`#page=${id}`);
+      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Find duplicates …" }).click();
+      await dialog(page, "Find duplicates").getByRole("button", { name: "Merge" }).waitFor({ timeout: 15_000 });
+    },
+  },
+  // The CardDAV address book (#1444): which properties the phone gets.
+  {
+    id: "contacts-carddav",
+    group: "Databases",
+    title: "Contacts: subscribe as address book (CardDAV)",
+    covers: ["components/contacts.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Address book" });
+      await ctx.open(`#page=${id}`);
+      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Subscribe as address book (CardDAV) …" }).click();
+      await dialog(page, "Subscribe as address book").getByRole("checkbox", { name: "Notes" }).uncheck();
     },
   },
   {
