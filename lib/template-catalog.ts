@@ -6,7 +6,10 @@
 import type { Field, View } from "./types";
 import type { TemplateCategory } from "./template-categories";
 import type { WorkflowGraph } from "./workflows/graph";
+import type { z } from "zod";
+import type { tileSchema } from "./dashboard-schema";
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
+import { crmTemplate } from "./template-catalog-crm";
 
 // `ref`: the name other example records of a template of several pages use
 // for this one in their relation cells (see CatalogPage).
@@ -35,6 +38,11 @@ export type CatalogPage = {
 // (#1092): a draft – nothing runs until someone activates it. A record
 // trigger's `database: "@<key>"` names a database of the template.
 export type CatalogWorkflow = { key: string; name: string; graph: WorkflowGraph };
+// A dashboard page a template of several pages creates below its start page
+// (#1443): its tiles as lib/dashboard-schema.ts checks them, a tile's
+// `source: "@<key>"` naming a database of the template. Left out where
+// dashboards are switched off.
+export type CatalogDashboard = { key: string; name: string; tiles: z.input<typeof tileSchema>[] };
 export type CatalogTemplate = {
   name: string;
   category: Exclude<TemplateCategory, "">;
@@ -62,6 +70,7 @@ export type CatalogTemplate = {
   pages?: CatalogPage[];
   links?: [string, string][];
   workflows?: CatalogWorkflow[];
+  dashboards?: CatalogDashboard[];
 };
 // The card mapping of the flashcard templates: front the title, back and
 // extra properties, the card type from its property, the wrong options of
@@ -698,6 +707,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
   },
   // Templates of several linked databases below a start page.
   serviceDesk: serviceDeskTemplate((de) => de),
+  crmSuite: crmTemplate((de) => de),
 };
 
 export type TemplateKey = keyof typeof templateCatalog;
