@@ -96,6 +96,9 @@ export function PdfTemplateEditor({
   const [pane, setPane] = useState<"source" | "preview">("source");
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  // The previews one after the other: the server makes one PDF per person
+  // at a time, so the next waits until the last has answered.
+  const previewTurn = useRef<Promise<void>>(Promise.resolve());
   const own = (template: PdfTemplateItem) =>
     databaseId ? template.databaseId === databaseId : !template.databaseId;
 
@@ -138,7 +141,8 @@ export function PdfTemplateEditor({
   useEffect(() => {
     if (!draft) return;
     let alive = true;
-    const timer = setTimeout(async () => {
+    const show = async () => {
+      if (!alive) return;
       setPreviewing(true);
       try {
         const response = await fetch("/api/pdf-templates/preview", {
@@ -190,6 +194,9 @@ export function PdfTemplateEditor({
       } finally {
         if (alive) setPreviewing(false);
       }
+    };
+    const timer = setTimeout(() => {
+      previewTurn.current = previewTurn.current.then(show);
     }, 700);
     return () => {
       alive = false;
