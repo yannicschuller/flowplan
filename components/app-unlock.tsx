@@ -22,8 +22,10 @@ import { showToast } from "./toast";
 export type AppUnlockInfo = { allowed: boolean; key: boolean; ready: boolean };
 export type AppUnlockTarget = { kind: "journal" | "space"; id: string };
 
-// The person closed the system's prompt: nothing to report.
-export class AppUnlockCancelled extends Error {}
+// The person closed the system's prompt: nothing to report. One class with
+// the lock screens' loader (components/app-unlock-light.tsx).
+import { AppUnlockCancelled } from "./app-unlock-light";
+export { AppUnlockCancelled };
 
 async function authPost(path: string, body: unknown) {
   const response = await fetch(`/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

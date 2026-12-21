@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { Fingerprint, LockKey } from "@phosphor-icons/react";
 import { passkeyUsableHere, unlockWithPasskey } from "./passkey-unlock";
-import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock";
+import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import type { StepUpMethods } from "@/lib/step-up";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";

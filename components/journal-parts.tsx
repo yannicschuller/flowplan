@@ -5,7 +5,7 @@
 import { MeetingNoteButton } from "./meeting-note-button";
 import { JournalDaysPanel } from "./journal-days-settings";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
-import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock";
+import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
