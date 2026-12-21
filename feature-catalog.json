@@ -25,26 +25,26 @@
       "title": {
         "de": "Schreiben",
         "en": "Writing",
-        "fr": "Écrire",
-        "pl": "Pisanie",
-        "pt": "Escrever",
-        "zh": "书写",
-        "ru": "Письмо",
-        "es": "Escritura",
-        "hi": "लेखन",
-        "zh-Hant": "書寫"
+        "fr": "Writing",
+        "pl": "Writing",
+        "pt": "Writing",
+        "zh": "Writing",
+        "ru": "Writing",
+        "es": "Writing",
+        "hi": "Writing",
+        "zh-Hant": "Writing"
       },
       "description": {
         "de": "Seiten, Handschrift, PDFs und Zeichnungen.",
         "en": "Pages, handwriting, PDFs and drawings.",
-        "fr": "Pages, écriture manuscrite, PDF et dessins.",
-        "pl": "Strony, pismo odręczne, PDF-y i rysunki.",
-        "pt": "Páginas, escrita à mão, PDFs e desenhos.",
-        "zh": "页面、手写、PDF 和绘图。",
-        "ru": "Страницы, рукописный ввод, PDF и рисунки.",
-        "es": "Páginas, escritura a mano, PDF y dibujos.",
-        "hi": "पेज, हस्तलेखन, PDF और ड्रॉइंग।",
-        "zh-Hant": "頁面、手寫、PDF 和繪圖。"
+        "fr": "Pages, handwriting, PDFs and drawings.",
+        "pl": "Pages, handwriting, PDFs and drawings.",
+        "pt": "Pages, handwriting, PDFs and drawings.",
+        "zh": "Pages, handwriting, PDFs and drawings.",
+        "ru": "Pages, handwriting, PDFs and drawings.",
+        "es": "Pages, handwriting, PDFs and drawings.",
+        "hi": "Pages, handwriting, PDFs and drawings.",
+        "zh-Hant": "Pages, handwriting, PDFs and drawings."
       }
     },
     {
@@ -52,26 +52,26 @@
       "title": {
         "de": "Ordnen",
         "en": "Organising",
-        "fr": "Organiser",
-        "pl": "Porządkowanie",
-        "pt": "Organizar",
-        "zh": "整理",
-        "ru": "Упорядочивание",
-        "es": "Organizar",
-        "hi": "व्यवस्थित करना",
-        "zh-Hant": "整理"
+        "fr": "Organising",
+        "pl": "Organising",
+        "pt": "Organising",
+        "zh": "Organising",
+        "ru": "Organising",
+        "es": "Organising",
+        "hi": "Organising",
+        "zh-Hant": "Organising"
       },
       "description": {
         "de": "Datenbanken, ihre Ansichten und was daraus entsteht.",
         "en": "Databases, their views and what grows from them.",
-        "fr": "Les bases de données, leurs vues et ce qui en découle.",
-        "pl": "Bazy danych, ich widoki i to, co z nich wyrasta.",
-        "pt": "Bases de dados, as suas vistas e o que nasce delas.",
-        "zh": "数据库、它们的视图以及由此衍生的内容。",
-        "ru": "Базы данных, их представления и то, что из них вырастает.",
-        "es": "Las bases de datos, sus vistas y lo que surge de ellas.",
-        "hi": "डेटाबेस, उनके व्यू और उनसे जो बनता है।",
-        "zh-Hant": "資料庫、它們的檢視以及由此衍生的內容。"
+        "fr": "Databases, their views and what grows from them.",
+        "pl": "Databases, their views and what grows from them.",
+        "pt": "Databases, their views and what grows from them.",
+        "zh": "Databases, their views and what grows from them.",
+        "ru": "Databases, their views and what grows from them.",
+        "es": "Databases, their views and what grows from them.",
+        "hi": "Databases, their views and what grows from them.",
+        "zh-Hant": "Databases, their views and what grows from them."
       }
     },
     {
@@ -79,26 +79,26 @@
       "title": {
         "de": "Planen & Team",
         "en": "Planning & team",
-        "fr": "Planification et équipe",
-        "pl": "Planowanie i zespół",
-        "pt": "Planeamento e equipa",
-        "zh": "规划与团队",
-        "ru": "Планирование и команда",
-        "es": "Planificación y equipo",
-        "hi": "योजना और टीम",
-        "zh-Hant": "規劃與團隊"
+        "fr": "Planning & team",
+        "pl": "Planning & team",
+        "pt": "Planning & team",
+        "zh": "Planning & team",
+        "ru": "Planning & team",
+        "es": "Planning & team",
+        "hi": "Planning & team",
+        "zh-Hant": "Planning & team"
       },
       "description": {
         "de": "Aufgaben, Termine, Besprechungen und Zusammenarbeit.",
         "en": "Tasks, dates, meetings and working together.",
-        "fr": "Tâches, rendez-vous, réunions et travail en commun.",
-        "pl": "Zadania, terminy, spotkania i współpraca.",
-        "pt": "Tarefas, datas, reuniões e trabalho em conjunto.",
-        "zh": "任务、日程、会议与协作。",
-        "ru": "Задачи, даты, встречи и совместная работа.",
-        "es": "Tareas, citas, reuniones y trabajo en equipo.",
-        "hi": "टास्क, तारीखें, मीटिंग और साथ मिलकर काम।",
-        "zh-Hant": "任務、日程、會議與協作。"
+        "fr": "Tasks, dates, meetings and working together.",
+        "pl": "Tasks, dates, meetings and working together.",
+        "pt": "Tasks, dates, meetings and working together.",
+        "zh": "Tasks, dates, meetings and working together.",
+        "ru": "Tasks, dates, meetings and working together.",
+        "es": "Tasks, dates, meetings and working together.",
+        "hi": "Tasks, dates, meetings and working together.",
+        "zh-Hant": "Tasks, dates, meetings and working together."
       }
     },
     {
@@ -106,26 +106,26 @@
       "title": {
         "de": "Lernen",
         "en": "Learning",
-        "fr": "Apprentissage",
-        "pl": "Nauka",
-        "pt": "Em aprendizagem",
-        "zh": "学习中",
-        "ru": "На этапе изучения",
-        "es": "Aprendizaje",
-        "hi": "सीखना",
-        "zh-Hant": "學習中"
+        "fr": "Learning",
+        "pl": "Learning",
+        "pt": "Learning",
+        "zh": "Learning",
+        "ru": "Learning",
+        "es": "Learning",
+        "hi": "Learning",
+        "zh-Hant": "Learning"
       },
       "description": {
         "de": "Wiederholen mit Lernkarten.",
         "en": "Revising with flashcards.",
-        "fr": "Réviser avec des cartes mémoire.",
-        "pl": "Powtórki z fiszkami.",
-        "pt": "Rever com cartões de memorização.",
-        "zh": "用抽认卡复习。",
-        "ru": "Повторение с карточками.",
-        "es": "Repasar con tarjetas de memoria.",
-        "hi": "फ़्लैशकार्ड से दोहराना।",
-        "zh-Hant": "用抽認卡複習。"
+        "fr": "Revising with flashcards.",
+        "pl": "Revising with flashcards.",
+        "pt": "Revising with flashcards.",
+        "zh": "Revising with flashcards.",
+        "ru": "Revising with flashcards.",
+        "es": "Revising with flashcards.",
+        "hi": "Revising with flashcards.",
+        "zh-Hant": "Revising with flashcards."
       }
     },
     {
@@ -133,26 +133,26 @@
       "title": {
         "de": "Teilen & Erweitern",
         "en": "Sharing & extending",
-        "fr": "Partager et étendre",
-        "pl": "Udostępnianie i rozszerzanie",
-        "pt": "Partilhar e expandir",
-        "zh": "分享与扩展",
-        "ru": "Публикация и расширение",
-        "es": "Compartir y ampliar",
-        "hi": "साझा करना और विस्तार करना",
-        "zh-Hant": "分享與擴充功能"
+        "fr": "Sharing & extending",
+        "pl": "Sharing & extending",
+        "pt": "Sharing & extending",
+        "zh": "Sharing & extending",
+        "ru": "Sharing & extending",
+        "es": "Sharing & extending",
+        "hi": "Sharing & extending",
+        "zh-Hant": "Sharing & extending"
       },
       "description": {
         "de": "Veröffentlichen, automatisieren, erweitern und KI.",
         "en": "Publishing, automating, extending and AI.",
-        "fr": "Publier, automatiser, étendre et l’IA.",
-        "pl": "Publikowanie, automatyzacja, rozszerzenia i AI.",
-        "pt": "Publicar, automatizar, expandir e IA.",
-        "zh": "发布、自动化、扩展和 AI。",
-        "ru": "Публикация, автоматизация, расширения и ИИ.",
-        "es": "Publicar, automatizar, ampliar e IA.",
-        "hi": "प्रकाशन, ऑटोमेशन, विस्तार और AI।",
-        "zh-Hant": "發佈、自動化、擴充功能和 AI。"
+        "fr": "Publishing, automating, extending and AI.",
+        "pl": "Publishing, automating, extending and AI.",
+        "pt": "Publishing, automating, extending and AI.",
+        "zh": "Publishing, automating, extending and AI.",
+        "ru": "Publishing, automating, extending and AI.",
+        "es": "Publishing, automating, extending and AI.",
+        "hi": "Publishing, automating, extending and AI.",
+        "zh-Hant": "Publishing, automating, extending and AI."
       }
     }
   ],
@@ -167,25 +167,25 @@
         "de": "Dokumente",
         "en": "Documents",
         "fr": "Documents",
-        "pl": "Dokumenty",
-        "pt": "Documentos",
-        "zh": "文档",
-        "ru": "Документы",
-        "es": "Documentos",
-        "hi": "दस्तावेज़",
-        "zh-Hant": "文件"
+        "pl": "Documents",
+        "pt": "Documents",
+        "zh": "Documents",
+        "ru": "Documents",
+        "es": "Documents",
+        "hi": "Documents",
+        "zh-Hant": "Documents"
       },
       "description": {
         "de": "Seiten mit Text, Listen, Tabellen, Bildern und Dateien – immer dabei.",
         "en": "Pages with text, lists, tables, images and files – always there.",
-        "fr": "Des pages avec texte, listes, tableaux, images et fichiers – toujours là.",
-        "pl": "Strony z tekstem, listami, tabelami, obrazami i plikami – zawsze dostępne.",
-        "pt": "Páginas com texto, listas, tabelas, imagens e ficheiros – sempre disponíveis.",
-        "zh": "包含文字、列表、表格、图片和文件的页面 – 始终可用。",
-        "ru": "Страницы с текстом, списками, таблицами, изображениями и файлами – всегда доступны.",
-        "es": "Páginas con texto, listas, tablas, imágenes y archivos – siempre disponibles.",
-        "hi": "टेक्स्ट, सूचियों, तालिकाओं, चित्रों और फ़ाइलों वाले पेज – हमेशा उपलब्ध।",
-        "zh-Hant": "包含文字、清單、表格、圖片和檔案的頁面 – 始終可用。"
+        "fr": "Pages with text, lists, tables, images and files – always there.",
+        "pl": "Pages with text, lists, tables, images and files – always there.",
+        "pt": "Pages with text, lists, tables, images and files – always there.",
+        "zh": "Pages with text, lists, tables, images and files – always there.",
+        "ru": "Pages with text, lists, tables, images and files – always there.",
+        "es": "Pages with text, lists, tables, images and files – always there.",
+        "hi": "Pages with text, lists, tables, images and files – always there.",
+        "zh-Hant": "Pages with text, lists, tables, images and files – always there."
       },
       "media": {
         "still": "/features/en/documents.webp",
@@ -217,51 +217,51 @@
       "label": {
         "de": "Notizbücher & Handschrift",
         "en": "Notebooks & handwriting",
-        "fr": "Carnets et écriture manuscrite",
-        "pl": "Notatniki i pismo odręczne",
-        "pt": "Cadernos e escrita à mão",
-        "zh": "笔记本与手写",
-        "ru": "Блокноты и рукописный ввод",
-        "es": "Cuadernos y escritura a mano",
-        "hi": "नोटबुक और लिखावट",
-        "zh-Hant": "筆記本與手寫"
+        "fr": "Notebooks & handwriting",
+        "pl": "Notebooks & handwriting",
+        "pt": "Notebooks & handwriting",
+        "zh": "Notebooks & handwriting",
+        "ru": "Notebooks & handwriting",
+        "es": "Notebooks & handwriting",
+        "hi": "Notebooks & handwriting",
+        "zh-Hant": "Notebooks & handwriting"
       },
       "description": {
         "de": "Mit Stift auf Papiervorlagen schreiben, Seiten ordnen und Handschrift erkennen.",
         "en": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
-        "fr": "Écrire au stylet sur des modèles de papier, organiser les feuilles et reconnaître l’écriture.",
-        "pl": "Pisz rysikiem na szablonach papieru, układaj kartki i rozpoznawaj pismo odręczne.",
-        "pt": "Escrever com caneta em modelos de papel, organizar folhas e reconhecer a escrita à mão.",
-        "zh": "用笔在纸张模板上书写、整理页面并识别手写。",
-        "ru": "Пишите стилусом на шаблонах бумаги, упорядочивайте листы и распознавайте почерк.",
-        "es": "Escribe con un lápiz en plantillas de papel, ordena las hojas y reconoce la escritura a mano.",
-        "hi": "कागज़ के टेम्पलेट पर पेन से लिखें, शीट व्यवस्थित करें और हस्तलिपि पहचानें।",
-        "zh-Hant": "用筆在紙張範本上書寫、整理頁面並識別手寫。"
+        "fr": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "pl": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "pt": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "zh": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "ru": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "es": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "hi": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "zh-Hant": "Write with a pen on paper templates, arrange sheets and recognise handwriting."
       },
       "content": {
         "one": {
           "de": "Notizbuch",
           "en": "notebook",
-          "fr": "carnet",
-          "pl": "notatnik",
-          "pt": "caderno",
-          "zh": "个笔记本",
-          "ru": "блокнот",
-          "es": "cuaderno",
-          "hi": "नोटबुक",
-          "zh-Hant": "個筆記本"
+          "fr": "notebook",
+          "pl": "notebook",
+          "pt": "notebook",
+          "zh": "notebook",
+          "ru": "notebook",
+          "es": "notebook",
+          "hi": "notebook",
+          "zh-Hant": "notebook"
         },
         "other": {
           "de": "Notizbücher",
           "en": "notebooks",
-          "fr": "carnets",
-          "pl": "notatników",
-          "pt": "cadernos",
-          "zh": "个笔记本",
-          "ru": "блокнотов",
-          "es": "cuadernos",
-          "hi": "नोटबुक",
-          "zh-Hant": "個筆記本"
+          "fr": "notebooks",
+          "pl": "notebooks",
+          "pt": "notebooks",
+          "zh": "notebooks",
+          "ru": "notebooks",
+          "es": "notebooks",
+          "hi": "notebooks",
+          "zh-Hant": "notebooks"
         }
       },
       "media": {
@@ -294,51 +294,51 @@
       "label": {
         "de": "PDF-Anmerkungen",
         "en": "PDF annotation",
-        "fr": "Annotation de PDF",
-        "pl": "Adnotacje PDF",
-        "pt": "Anotação de PDF",
-        "zh": "PDF 批注",
-        "ru": "Пометки в PDF",
-        "es": "Anotaciones de PDF",
-        "hi": "PDF एनोटेशन",
-        "zh-Hant": "PDF 批註"
+        "fr": "PDF annotation",
+        "pl": "PDF annotation",
+        "pt": "PDF annotation",
+        "zh": "PDF annotation",
+        "ru": "PDF annotation",
+        "es": "PDF annotation",
+        "hi": "PDF annotation",
+        "zh-Hant": "PDF annotation"
       },
       "description": {
         "de": "In PDFs zeichnen, markieren und Notizen schreiben; das PDF selbst bleibt unverändert.",
         "en": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
-        "fr": "Dessiner, surligner et écrire des notes sur des PDF ; le PDF lui-même reste inchangé.",
-        "pl": "Rysuj, zaznaczaj i pisz notatki na PDF-ach; sam PDF pozostaje bez zmian.",
-        "pt": "Desenhar, destacar e escrever notas em PDFs; o próprio PDF fica inalterado.",
-        "zh": "在 PDF 上绘画、标记和写笔记；PDF 本身保持不变。",
-        "ru": "Рисуйте, выделяйте и пишите заметки в PDF; сам PDF не меняется.",
-        "es": "Dibujar, resaltar y escribir notas en PDF; el PDF en sí no cambia.",
-        "hi": "PDF पर ड्रॉ करें, हाइलाइट करें और नोट्स लिखें; PDF स्वयं नहीं बदलती।",
-        "zh-Hant": "在 PDF 上繪畫、標記和寫筆記；PDF 本身保持不變。"
+        "fr": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "pl": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "pt": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "zh": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "ru": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "es": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "hi": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "zh-Hant": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged."
       },
       "content": {
         "one": {
           "de": "PDF mit Anmerkungen",
           "en": "annotated PDF",
-          "fr": "PDF annoté",
-          "pl": "PDF z adnotacjami",
-          "pt": "PDF anotado",
-          "zh": "带批注的 PDF",
-          "ru": "PDF с пометками",
-          "es": "PDF anotado",
-          "hi": "एनोटेट की गई PDF",
-          "zh-Hant": "帶批註的 PDF"
+          "fr": "annotated PDF",
+          "pl": "annotated PDF",
+          "pt": "annotated PDF",
+          "zh": "annotated PDF",
+          "ru": "annotated PDF",
+          "es": "annotated PDF",
+          "hi": "annotated PDF",
+          "zh-Hant": "annotated PDF"
         },
         "other": {
           "de": "PDFs mit Anmerkungen",
           "en": "annotated PDFs",
-          "fr": "PDF annotés",
-          "pl": "PDF-y z adnotacjami",
-          "pt": "PDFs anotados",
-          "zh": "带批注的 PDF",
-          "ru": "PDF с пометками",
-          "es": "PDF anotados",
-          "hi": "एनोटेट की गई PDF",
-          "zh-Hant": "帶批註的 PDF"
+          "fr": "annotated PDFs",
+          "pl": "annotated PDFs",
+          "pt": "annotated PDFs",
+          "zh": "annotated PDFs",
+          "ru": "annotated PDFs",
+          "es": "annotated PDFs",
+          "hi": "annotated PDFs",
+          "zh-Hant": "annotated PDFs"
         }
       },
       "media": {
@@ -371,51 +371,51 @@
       "label": {
         "de": "Whiteboards",
         "en": "Whiteboards",
-        "fr": "Tableaux blancs",
-        "pl": "Tablice",
-        "pt": "Quadros brancos",
-        "zh": "白板",
-        "ru": "Интерактивные доски",
-        "es": "Pizarras",
-        "hi": "व्हाइटबोर्ड",
-        "zh-Hant": "白板"
+        "fr": "Whiteboards",
+        "pl": "Whiteboards",
+        "pt": "Whiteboards",
+        "zh": "Whiteboards",
+        "ru": "Whiteboards",
+        "es": "Whiteboards",
+        "hi": "Whiteboards",
+        "zh-Hant": "Whiteboards"
       },
       "description": {
         "de": "Eine unendliche Fläche für Notizzettel, Formen, Pfeile und Workshops.",
         "en": "An endless canvas for sticky notes, shapes, arrows and workshops.",
-        "fr": "Une toile infinie pour les notes adhésives, les formes, les flèches et les ateliers.",
-        "pl": "Nieskończone płótno na karteczki, kształty, strzałki i warsztaty.",
-        "pt": "Uma tela infinita para notas adesivas, formas, setas e workshops.",
-        "zh": "一块无限画布，用于便签、形状、箭头和工作坊。",
-        "ru": "Бесконечный холст для стикеров, фигур, стрелок и воркшопов.",
-        "es": "Un lienzo infinito para notas adhesivas, formas, flechas y talleres.",
-        "hi": "स्टिकी नोट्स, आकृतियों, तीरों और वर्कशॉप के लिए एक अंतहीन कैनवस।",
-        "zh-Hant": "一區塊無限畫布，用於便利貼、形狀、箭頭和工作坊。"
+        "fr": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "pl": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "pt": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "zh": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "ru": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "es": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "hi": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "zh-Hant": "An endless canvas for sticky notes, shapes, arrows and workshops."
       },
       "content": {
         "one": {
           "de": "Whiteboard",
           "en": "whiteboard",
-          "fr": "tableau blanc",
-          "pl": "tablica",
-          "pt": "quadro branco",
-          "zh": "个白板",
-          "ru": "доска",
-          "es": "pizarra",
-          "hi": "व्हाइटबोर्ड",
-          "zh-Hant": "個白板"
+          "fr": "whiteboard",
+          "pl": "whiteboard",
+          "pt": "whiteboard",
+          "zh": "whiteboard",
+          "ru": "whiteboard",
+          "es": "whiteboard",
+          "hi": "whiteboard",
+          "zh-Hant": "whiteboard"
         },
         "other": {
           "de": "Whiteboards",
           "en": "whiteboards",
-          "fr": "tableaux blancs",
-          "pl": "tablic",
-          "pt": "quadros brancos",
-          "zh": "个白板",
-          "ru": "досок",
-          "es": "pizarras",
-          "hi": "व्हाइटबोर्ड",
-          "zh-Hant": "個白板"
+          "fr": "whiteboards",
+          "pl": "whiteboards",
+          "pt": "whiteboards",
+          "zh": "whiteboards",
+          "ru": "whiteboards",
+          "es": "whiteboards",
+          "hi": "whiteboards",
+          "zh-Hant": "whiteboards"
         }
       },
       "media": {
@@ -448,26 +448,26 @@
       "label": {
         "de": "draw.io-Diagramme",
         "en": "draw.io diagrams",
-        "fr": "Diagrammes draw.io",
-        "pl": "Diagramy draw.io",
-        "pt": "Diagramas draw.io",
-        "zh": "draw.io 图表",
-        "ru": "Диаграммы draw.io",
-        "es": "Diagramas de draw.io",
-        "hi": "draw.io आरेख",
-        "zh-Hant": "draw.io 圖表"
+        "fr": "draw.io diagrams",
+        "pl": "draw.io diagrams",
+        "pt": "draw.io diagrams",
+        "zh": "draw.io diagrams",
+        "ru": "draw.io diagrams",
+        "es": "draw.io diagrams",
+        "hi": "draw.io diagrams",
+        "zh-Hant": "draw.io diagrams"
       },
       "description": {
         "de": "Ablaufpläne und Netzwerkdiagramme mit draw.io direkt in der Seite.",
         "en": "Flowcharts and network diagrams with draw.io right in the page.",
-        "fr": "Organigrammes et schémas réseau avec draw.io directement dans la page.",
-        "pl": "Schematy blokowe i diagramy sieci z draw.io bezpośrednio na stronie.",
-        "pt": "Fluxogramas e diagramas de rede com draw.io diretamente na página.",
-        "zh": "在页面中直接用 draw.io 绘制流程图和网络图。",
-        "ru": "Блок-схемы и сетевые диаграммы с draw.io прямо на странице.",
-        "es": "Diagramas de flujo y de red con draw.io directamente en la página.",
-        "hi": "draw.io से फ़्लोचार्ट और नेटवर्क आरेख सीधे पेज में।",
-        "zh-Hant": "在頁面中直接用 draw.io 繪製流程圖和網路圖。"
+        "fr": "Flowcharts and network diagrams with draw.io right in the page.",
+        "pl": "Flowcharts and network diagrams with draw.io right in the page.",
+        "pt": "Flowcharts and network diagrams with draw.io right in the page.",
+        "zh": "Flowcharts and network diagrams with draw.io right in the page.",
+        "ru": "Flowcharts and network diagrams with draw.io right in the page.",
+        "es": "Flowcharts and network diagrams with draw.io right in the page.",
+        "hi": "Flowcharts and network diagrams with draw.io right in the page.",
+        "zh-Hant": "Flowcharts and network diagrams with draw.io right in the page."
       },
       "media": {
         "still": "/features/en/drawio.webp",
@@ -499,26 +499,26 @@
       "label": {
         "de": "Datenbanken",
         "en": "Databases",
-        "fr": "Bases de données",
-        "pl": "Bazy danych",
-        "pt": "Bases de dados",
-        "zh": "数据库",
-        "ru": "Базы данных",
-        "es": "Bases de datos",
-        "hi": "डेटाबेस",
-        "zh-Hant": "資料庫"
+        "fr": "Databases",
+        "pl": "Databases",
+        "pt": "Databases",
+        "zh": "Databases",
+        "ru": "Databases",
+        "es": "Databases",
+        "hi": "Databases",
+        "zh-Hant": "Databases"
       },
       "description": {
         "de": "Einträge mit Eigenschaften als Tabelle oder Liste – immer dabei.",
         "en": "Records with properties as a table or list – always there.",
-        "fr": "Des entrées avec des propriétés, en tableau ou en liste – toujours là.",
-        "pl": "Wpisy z właściwościami jako tabela lub lista – zawsze dostępne.",
-        "pt": "Registos com propriedades em tabela ou lista – sempre disponíveis.",
-        "zh": "带属性的记录，以表格或列表显示 – 始终可用。",
-        "ru": "Записи со свойствами в виде таблицы или списка – всегда доступны.",
-        "es": "Registros con propiedades como tabla o lista, siempre disponible.",
-        "hi": "प्रॉपर्टी वाले रिकॉर्ड टेबल या सूची के रूप में – हमेशा उपलब्ध।",
-        "zh-Hant": "帶屬性的記錄，以表格或清單顯示 – 始終可用。"
+        "fr": "Records with properties as a table or list – always there.",
+        "pl": "Records with properties as a table or list – always there.",
+        "pt": "Records with properties as a table or list – always there.",
+        "zh": "Records with properties as a table or list – always there.",
+        "ru": "Records with properties as a table or list – always there.",
+        "es": "Records with properties as a table or list – always there.",
+        "hi": "Records with properties as a table or list – always there.",
+        "zh-Hant": "Records with properties as a table or list – always there."
       },
       "media": {
         "still": "/features/en/databases.webp",
@@ -552,51 +552,51 @@
       "label": {
         "de": "Weitere Ansichten",
         "en": "More views",
-        "fr": "Autres vues",
-        "pl": "Więcej widoków",
-        "pt": "Mais vistas",
-        "zh": "更多视图",
-        "ru": "Другие представления",
-        "es": "Más vistas",
-        "hi": "और व्यू",
-        "zh-Hant": "更多檢視"
+        "fr": "More views",
+        "pl": "More views",
+        "pt": "More views",
+        "zh": "More views",
+        "ru": "More views",
+        "es": "More views",
+        "hi": "More views",
+        "zh-Hant": "More views"
       },
       "description": {
         "de": "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed, Checkliste und Sprints für Datenbanken.",
         "en": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
-        "fr": "Tableau, calendrier, chronologie, galerie, graphique, fil, liste de contrôle et sprints pour les bases de données.",
-        "pl": "Tablica, kalendarz, oś czasu, galeria, wykres, kanał, lista kontrolna i sprinty dla baz danych.",
-        "pt": "Quadro, calendário, cronologia, galeria, gráfico, feed, lista de verificação e sprints para bases de dados.",
-        "zh": "数据库的看板、日历、时间线、画廊、图表、动态、清单和冲刺视图。",
-        "ru": "Доска, календарь, временная шкала, галерея, диаграмма, лента, контрольный список и спринты для баз данных.",
-        "es": "Tablero, calendario, cronología, galería, gráfico, feed, lista de comprobación y sprints para bases de datos.",
-        "hi": "डेटाबेस के लिए बोर्ड, कैलेंडर, टाइमलाइन, गैलरी, चार्ट, फ़ीड, चेकलिस्ट और स्प्रिंट।",
-        "zh-Hant": "資料庫的看板、行事曆、時間軸、圖庫、圖表、動態、清單和衝刺檢視。"
+        "fr": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "pl": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "pt": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "zh": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "ru": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "es": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "hi": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
+        "zh-Hant": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases."
       },
       "content": {
         "one": {
           "de": "Datenbank mit weiteren Ansichten",
           "en": "database with more views",
-          "fr": "base de données avec d’autres vues",
-          "pl": "baza danych z dodatkowymi widokami",
-          "pt": "base de dados com mais vistas",
-          "zh": "个带更多视图的数据库",
-          "ru": "база данных с дополнительными представлениями",
-          "es": "base de datos con más vistas",
-          "hi": "और व्यू वाला डेटाबेस",
-          "zh-Hant": "個帶更多檢視的資料庫"
+          "fr": "database with more views",
+          "pl": "database with more views",
+          "pt": "database with more views",
+          "zh": "database with more views",
+          "ru": "database with more views",
+          "es": "database with more views",
+          "hi": "database with more views",
+          "zh-Hant": "database with more views"
         },
         "other": {
           "de": "Datenbanken mit weiteren Ansichten",
           "en": "databases with more views",
-          "fr": "bases de données avec d’autres vues",
-          "pl": "baz danych z dodatkowymi widokami",
-          "pt": "bases de dados com mais vistas",
-          "zh": "个带更多视图的数据库",
-          "ru": "баз данных с дополнительными представлениями",
-          "es": "bases de datos con más vistas",
-          "hi": "और व्यू वाले डेटाबेस",
-          "zh-Hant": "個帶更多檢視的資料庫"
+          "fr": "databases with more views",
+          "pl": "databases with more views",
+          "pt": "databases with more views",
+          "zh": "databases with more views",
+          "ru": "databases with more views",
+          "es": "databases with more views",
+          "hi": "databases with more views",
+          "zh-Hant": "databases with more views"
         }
       },
       "media": {
@@ -631,51 +631,51 @@
       "label": {
         "de": "Formulare & Umfragen",
         "en": "Forms & surveys",
-        "fr": "Formulaires et sondages",
-        "pl": "Formularze i ankiety",
-        "pt": "Formulários e inquéritos",
-        "zh": "表单与调查",
-        "ru": "Формы и опросы",
-        "es": "Formularios y encuestas",
-        "hi": "फ़ॉर्म और सर्वे",
-        "zh-Hant": "表單與調查"
+        "fr": "Forms & surveys",
+        "pl": "Forms & surveys",
+        "pt": "Forms & surveys",
+        "zh": "Forms & surveys",
+        "ru": "Forms & surveys",
+        "es": "Forms & surveys",
+        "hi": "Forms & surveys",
+        "zh-Hant": "Forms & surveys"
       },
       "description": {
         "de": "Einträge über ein Formular sammeln, auch von Menschen ohne Konto.",
         "en": "Collect records through a form, also from people without an account.",
-        "fr": "Recueillir des entrées via un formulaire, aussi auprès de personnes sans compte.",
-        "pl": "Zbieraj wpisy przez formularz, także od osób bez konta.",
-        "pt": "Recolher registos através de um formulário, também de pessoas sem conta.",
-        "zh": "通过表单收集记录，也可来自没有账户的人。",
-        "ru": "Собирайте записи через форму, в том числе от людей без учётной записи.",
-        "es": "Recopilar registros mediante un formulario, también de personas sin cuenta.",
-        "hi": "फ़ॉर्म के ज़रिए रिकॉर्ड इकट्ठा करें, उन लोगों से भी जिनका खाता नहीं है।",
-        "zh-Hant": "透過表單收集記錄，也可來自沒有帳號的人。"
+        "fr": "Collect records through a form, also from people without an account.",
+        "pl": "Collect records through a form, also from people without an account.",
+        "pt": "Collect records through a form, also from people without an account.",
+        "zh": "Collect records through a form, also from people without an account.",
+        "ru": "Collect records through a form, also from people without an account.",
+        "es": "Collect records through a form, also from people without an account.",
+        "hi": "Collect records through a form, also from people without an account.",
+        "zh-Hant": "Collect records through a form, also from people without an account."
       },
       "content": {
         "one": {
           "de": "Formular",
           "en": "form",
-          "fr": "formulaire",
-          "pl": "formularz",
-          "pt": "formulário",
-          "zh": "个表单",
-          "ru": "форма",
-          "es": "formulario",
-          "hi": "फ़ॉर्म",
-          "zh-Hant": "個表單"
+          "fr": "form",
+          "pl": "form",
+          "pt": "form",
+          "zh": "form",
+          "ru": "form",
+          "es": "form",
+          "hi": "form",
+          "zh-Hant": "form"
         },
         "other": {
           "de": "Formulare",
           "en": "forms",
-          "fr": "formulaires",
-          "pl": "formularzy",
-          "pt": "formulários",
-          "zh": "个表单",
-          "ru": "форм",
-          "es": "formularios",
-          "hi": "फ़ॉर्म",
-          "zh-Hant": "個表單"
+          "fr": "forms",
+          "pl": "forms",
+          "pt": "forms",
+          "zh": "forms",
+          "ru": "forms",
+          "es": "forms",
+          "hi": "forms",
+          "zh-Hant": "forms"
         }
       },
       "media": {
@@ -710,51 +710,51 @@
       "label": {
         "de": "Dashboards",
         "en": "Dashboards",
-        "fr": "Tableaux de bord",
-        "pl": "Pulpity",
-        "pt": "Painéis",
-        "zh": "仪表板",
-        "ru": "Панели мониторинга",
-        "es": "Paneles",
-        "hi": "डैशबोर्ड",
-        "zh-Hant": "儀表板"
+        "fr": "Dashboards",
+        "pl": "Dashboards",
+        "pt": "Dashboards",
+        "zh": "Dashboards",
+        "ru": "Dashboards",
+        "es": "Dashboards",
+        "hi": "Dashboards",
+        "zh-Hant": "Dashboards"
       },
       "description": {
         "de": "Kennzahlen, Diagramme und Listen aus Datenbanken auf einer Seite.",
         "en": "Figures, charts and lists from databases on one page.",
-        "fr": "Chiffres, graphiques et listes issus des bases de données sur une seule page.",
-        "pl": "Liczby, wykresy i listy z baz danych na jednej stronie.",
-        "pt": "Números, gráficos e listas de bases de dados numa só página.",
-        "zh": "将数据库中的数字、图表和列表汇于一页。",
-        "ru": "Показатели, диаграммы и списки из баз данных на одной странице.",
-        "es": "Cifras, gráficos y listas de bases de datos en una página.",
-        "hi": "डेटाबेस से आँकड़े, चार्ट और सूचियाँ एक पेज पर।",
-        "zh-Hant": "將資料庫中的數字、圖表和清單匯於一頁。"
+        "fr": "Figures, charts and lists from databases on one page.",
+        "pl": "Figures, charts and lists from databases on one page.",
+        "pt": "Figures, charts and lists from databases on one page.",
+        "zh": "Figures, charts and lists from databases on one page.",
+        "ru": "Figures, charts and lists from databases on one page.",
+        "es": "Figures, charts and lists from databases on one page.",
+        "hi": "Figures, charts and lists from databases on one page.",
+        "zh-Hant": "Figures, charts and lists from databases on one page."
       },
       "content": {
         "one": {
           "de": "Dashboard",
           "en": "dashboard",
-          "fr": "tableau de bord",
-          "pl": "pulpit",
-          "pt": "painel",
-          "zh": "个仪表板",
-          "ru": "дашборд",
-          "es": "panel",
-          "hi": "डैशबोर्ड",
-          "zh-Hant": "個儀表板"
+          "fr": "dashboard",
+          "pl": "dashboard",
+          "pt": "dashboard",
+          "zh": "dashboard",
+          "ru": "dashboard",
+          "es": "dashboard",
+          "hi": "dashboard",
+          "zh-Hant": "dashboard"
         },
         "other": {
           "de": "Dashboards",
           "en": "dashboards",
-          "fr": "tableaux de bord",
-          "pl": "pulpitów",
-          "pt": "painéis",
-          "zh": "个仪表板",
-          "ru": "дашбордов",
-          "es": "paneles",
-          "hi": "डैशबोर्ड",
-          "zh-Hant": "個儀表板"
+          "fr": "dashboards",
+          "pl": "dashboards",
+          "pt": "dashboards",
+          "zh": "dashboards",
+          "ru": "dashboards",
+          "es": "dashboards",
+          "hi": "dashboards",
+          "zh-Hant": "dashboards"
         }
       },
       "media": {
@@ -788,50 +788,50 @@
         "de": "Journal",
         "en": "Journal",
         "fr": "Journal",
-        "pl": "Dziennik",
-        "pt": "Diário",
-        "zh": "日记",
-        "ru": "Дневник",
-        "es": "Diario",
-        "hi": "जर्नल",
-        "zh-Hant": "日記"
+        "pl": "Journal",
+        "pt": "Journal",
+        "zh": "Journal",
+        "ru": "Journal",
+        "es": "Journal",
+        "hi": "Journal",
+        "zh-Hant": "Journal"
       },
       "description": {
         "de": "Eine Seite pro Tag mit Vorlage, Rückblick und „Journal: Heute“.",
         "en": "One page per day with a template, a look back and “Journal: Today”.",
-        "fr": "Une page par jour avec un modèle, une rétrospective et « Journal : aujourd’hui ».",
-        "pl": "Jedna strona dziennie z szablonem, podsumowaniem i „Dziennik: dziś”.",
-        "pt": "Uma página por dia com modelo, retrospetiva e «Diário: hoje».",
-        "zh": "每天一页，带模板、回顾和“日志：今天”。",
-        "ru": "Одна страница в день с шаблоном, обзором и «Журнал: сегодня».",
-        "es": "Una página por día con una plantilla, una retrospectiva y “Diario: Hoy”.",
-        "hi": "टेम्पलेट, पिछली झलक और “जर्नल: आज” के साथ प्रति दिन एक पेज।",
-        "zh-Hant": "每天一頁，帶範本、回顧和「日記：今天」。"
+        "fr": "One page per day with a template, a look back and “Journal: Today”.",
+        "pl": "One page per day with a template, a look back and “Journal: Today”.",
+        "pt": "One page per day with a template, a look back and “Journal: Today”.",
+        "zh": "One page per day with a template, a look back and “Journal: Today”.",
+        "ru": "One page per day with a template, a look back and “Journal: Today”.",
+        "es": "One page per day with a template, a look back and “Journal: Today”.",
+        "hi": "One page per day with a template, a look back and “Journal: Today”.",
+        "zh-Hant": "One page per day with a template, a look back and “Journal: Today”."
       },
       "content": {
         "one": {
           "de": "Journal",
           "en": "journal",
           "fr": "journal",
-          "pl": "dziennik",
-          "pt": "diário",
-          "zh": "个日志",
-          "ru": "журнал",
-          "es": "diario",
-          "hi": "जर्नल",
-          "zh-Hant": "個日記"
+          "pl": "journal",
+          "pt": "journal",
+          "zh": "journal",
+          "ru": "journal",
+          "es": "journal",
+          "hi": "journal",
+          "zh-Hant": "journal"
         },
         "other": {
           "de": "Journale",
           "en": "journals",
-          "fr": "journaux",
-          "pl": "dzienników",
-          "pt": "diários",
-          "zh": "个日志",
-          "ru": "журналов",
-          "es": "diarios",
-          "hi": "जर्नल",
-          "zh-Hant": "個日記"
+          "fr": "journals",
+          "pl": "journals",
+          "pt": "journals",
+          "zh": "journals",
+          "ru": "journals",
+          "es": "journals",
+          "hi": "journals",
+          "zh-Hant": "journals"
         }
       },
       "media": {
@@ -864,26 +864,26 @@
       "label": {
         "de": "Aufgaben & Erinnerungen",
         "en": "Tasks & reminders",
-        "fr": "Tâches et rappels",
-        "pl": "Zadania i przypomnienia",
-        "pt": "Tarefas e lembretes",
-        "zh": "任务与提醒",
-        "ru": "Задачи и напоминания",
-        "es": "Tareas y recordatorios",
-        "hi": "टास्क और रिमाइंडर",
-        "zh-Hant": "任務與提醒"
+        "fr": "Tasks & reminders",
+        "pl": "Tasks & reminders",
+        "pt": "Tasks & reminders",
+        "zh": "Tasks & reminders",
+        "ru": "Tasks & reminders",
+        "es": "Tasks & reminders",
+        "hi": "Tasks & reminders",
+        "zh-Hant": "Tasks & reminders"
       },
       "description": {
         "de": "Aufgaben mit Fälligkeit in Seiten und Datenbanken, „Meine Aufgaben“ und Erinnerungen – immer dabei.",
         "en": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
-        "fr": "Des tâches avec échéance dans les pages et les bases de données, « Mes tâches » et rappels – toujours là.",
-        "pl": "Zadania z terminami na stronach i w bazach danych, „Moje zadania” i przypomnienia – zawsze dostępne.",
-        "pt": "Tarefas com prazo em páginas e bases de dados, «As minhas tarefas» e lembretes – sempre disponíveis.",
-        "zh": "页面和数据库中带截止日期的任务、“我的任务”和提醒 – 始终可用。",
-        "ru": "Задачи со сроками на страницах и в базах данных, «Мои задачи» и напоминания – всегда доступны.",
-        "es": "Tareas con fecha de vencimiento en páginas y bases de datos, “Mis tareas” y recordatorios, siempre disponibles.",
-        "hi": "पेज और डेटाबेस में नियत तिथि वाले टास्क, “मेरे टास्क” और रिमाइंडर – हमेशा उपलब्ध।",
-        "zh-Hant": "頁面和資料庫中帶截止日期的任務、「我的任務」和提醒 – 始終可用。"
+        "fr": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "pl": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "pt": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "zh": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "ru": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "es": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "hi": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "zh-Hant": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there."
       },
       "media": {
         "still": "/features/en/tasks.webp",
@@ -915,51 +915,51 @@
       "label": {
         "de": "Besprechungen & Transkription",
         "en": "Meetings & transcription",
-        "fr": "Réunions et transcription",
-        "pl": "Spotkania i transkrypcja",
-        "pt": "Reuniões e transcrição",
-        "zh": "会议与转写",
-        "ru": "Встречи и расшифровка",
-        "es": "Reuniones y transcripción",
-        "hi": "मीटिंग और ट्रांसक्रिप्शन",
-        "zh-Hant": "會議與轉寫"
+        "fr": "Meetings & transcription",
+        "pl": "Meetings & transcription",
+        "pt": "Meetings & transcription",
+        "zh": "Meetings & transcription",
+        "ru": "Meetings & transcription",
+        "es": "Meetings & transcription",
+        "hi": "Meetings & transcription",
+        "zh-Hant": "Meetings & transcription"
       },
       "description": {
         "de": "Besprechungen aufnehmen, abschreiben lassen und Aufgaben daraus übernehmen.",
         "en": "Record meetings, have them transcribed and take the tasks from them.",
-        "fr": "Enregistrer des réunions, les faire transcrire et en reprendre les tâches.",
-        "pl": "Nagrywaj spotkania, zlecaj transkrypcję i przejmuj z nich zadania.",
-        "pt": "Gravar reuniões, transcrevê-las e retirar delas as tarefas.",
-        "zh": "录制会议、转写并从中提取任务。",
-        "ru": "Записывайте встречи, получайте расшифровку и забирайте из неё задачи.",
-        "es": "Graba reuniones, haz que se transcriban y saca de ellas las tareas.",
-        "hi": "मीटिंग रिकॉर्ड करें, उनका ट्रांसक्रिप्ट बनवाएँ और उनसे टास्क लें।",
-        "zh-Hant": "錄製會議、轉寫並從中提取任務。"
+        "fr": "Record meetings, have them transcribed and take the tasks from them.",
+        "pl": "Record meetings, have them transcribed and take the tasks from them.",
+        "pt": "Record meetings, have them transcribed and take the tasks from them.",
+        "zh": "Record meetings, have them transcribed and take the tasks from them.",
+        "ru": "Record meetings, have them transcribed and take the tasks from them.",
+        "es": "Record meetings, have them transcribed and take the tasks from them.",
+        "hi": "Record meetings, have them transcribed and take the tasks from them.",
+        "zh-Hant": "Record meetings, have them transcribed and take the tasks from them."
       },
       "content": {
         "one": {
           "de": "Besprechung",
           "en": "meeting",
-          "fr": "réunion",
-          "pl": "spotkanie",
-          "pt": "reunião",
-          "zh": "个会议",
-          "ru": "встреча",
-          "es": "reunión",
-          "hi": "मीटिंग",
-          "zh-Hant": "個會議"
+          "fr": "meeting",
+          "pl": "meeting",
+          "pt": "meeting",
+          "zh": "meeting",
+          "ru": "meeting",
+          "es": "meeting",
+          "hi": "meeting",
+          "zh-Hant": "meeting"
         },
         "other": {
           "de": "Besprechungen",
           "en": "meetings",
-          "fr": "réunions",
-          "pl": "spotkań",
-          "pt": "reuniões",
-          "zh": "个会议",
-          "ru": "встреч",
-          "es": "reuniones",
-          "hi": "मीटिंग",
-          "zh-Hant": "個會議"
+          "fr": "meetings",
+          "pl": "meetings",
+          "pt": "meetings",
+          "zh": "meetings",
+          "ru": "meetings",
+          "es": "meetings",
+          "hi": "meetings",
+          "zh-Hant": "meetings"
         }
       },
       "media": {
@@ -992,51 +992,51 @@
       "label": {
         "de": "Kommentare",
         "en": "Comments",
-        "fr": "Commentaires",
-        "pl": "Komentarze",
-        "pt": "Comentários",
-        "zh": "评论",
-        "ru": "Комментарии",
-        "es": "Comentarios",
-        "hi": "टिप्पणियाँ",
-        "zh-Hant": "留言"
+        "fr": "Comments",
+        "pl": "Comments",
+        "pt": "Comments",
+        "zh": "Comments",
+        "ru": "Comments",
+        "es": "Comments",
+        "hi": "Comments",
+        "zh-Hant": "Comments"
       },
       "description": {
         "de": "Zu Seiten, Textstellen und Einträgen kommentieren und antworten.",
         "en": "Comment on pages, passages and records, and reply.",
-        "fr": "Commenter des pages, des passages et des entrées, et y répondre.",
-        "pl": "Komentuj strony, fragmenty i wpisy oraz odpowiadaj.",
-        "pt": "Comentar páginas, passagens e registos, e responder.",
-        "zh": "评论页面、段落和记录，并回复。",
-        "ru": "Комментируйте страницы, фрагменты и записи и отвечайте.",
-        "es": "Comenta páginas, pasajes y registros, y responde.",
-        "hi": "पेज, अंशों और रिकॉर्ड पर टिप्पणी करें और जवाब दें।",
-        "zh-Hant": "留言頁面、段落和記錄，並回復。"
+        "fr": "Comment on pages, passages and records, and reply.",
+        "pl": "Comment on pages, passages and records, and reply.",
+        "pt": "Comment on pages, passages and records, and reply.",
+        "zh": "Comment on pages, passages and records, and reply.",
+        "ru": "Comment on pages, passages and records, and reply.",
+        "es": "Comment on pages, passages and records, and reply.",
+        "hi": "Comment on pages, passages and records, and reply.",
+        "zh-Hant": "Comment on pages, passages and records, and reply."
       },
       "content": {
         "one": {
           "de": "Kommentar",
           "en": "comment",
-          "fr": "commenter",
-          "pl": "komentarz",
-          "pt": "comentário",
-          "zh": "评论",
-          "ru": "комментировать",
-          "es": "comentar",
-          "hi": "टिप्पणी",
-          "zh-Hant": "留言"
+          "fr": "comment",
+          "pl": "comment",
+          "pt": "comment",
+          "zh": "comment",
+          "ru": "comment",
+          "es": "comment",
+          "hi": "comment",
+          "zh-Hant": "comment"
         },
         "other": {
           "de": "Kommentare",
           "en": "comments",
-          "fr": "commentaires",
-          "pl": "komentarzy",
-          "pt": "comentários",
-          "zh": "条评论",
-          "ru": "комментариев",
-          "es": "comentarios",
-          "hi": "टिप्पणियाँ",
-          "zh-Hant": "則留言"
+          "fr": "comments",
+          "pl": "comments",
+          "pt": "comments",
+          "zh": "comments",
+          "ru": "comments",
+          "es": "comments",
+          "hi": "comments",
+          "zh-Hant": "comments"
         }
       },
       "media": {
@@ -1071,51 +1071,51 @@
       "label": {
         "de": "Kalender-Abgleich",
         "en": "Calendar sync",
-        "fr": "Synchronisation du calendrier",
-        "pl": "Synchronizacja kalendarza",
-        "pt": "Sincronização de calendário",
-        "zh": "日历同步",
-        "ru": "Синхронизация календаря",
-        "es": "Sincronización de calendarios",
-        "hi": "कैलेंडर सिंक",
-        "zh-Hant": "行事曆同步"
+        "fr": "Calendar sync",
+        "pl": "Calendar sync",
+        "pt": "Calendar sync",
+        "zh": "Calendar sync",
+        "ru": "Calendar sync",
+        "es": "Calendar sync",
+        "hi": "Calendar sync",
+        "zh-Hant": "Calendar sync"
       },
       "description": {
         "de": "Kalenderansichten mit Google, Microsoft 365 oder CalDAV abgleichen und als iCal-Link abonnieren.",
         "en": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
-        "fr": "Synchroniser les vues calendrier avec Google, Microsoft 365 ou CalDAV et s’y abonner par un lien iCal.",
-        "pl": "Synchronizuj widoki kalendarza z Google, Microsoft 365 lub CalDAV i subskrybuj je jako link iCal.",
-        "pt": "Sincronizar vistas de calendário com Google, Microsoft 365 ou CalDAV e subscrevê-las como ligação iCal.",
-        "zh": "将日历视图与 Google、Microsoft 365 或 CalDAV 同步，并以 iCal 链接订阅。",
-        "ru": "Синхронизируйте представления календаря с Google, Microsoft 365 или CalDAV и подписывайтесь на них по ссылке iCal.",
-        "es": "Sincroniza vistas de calendario con Google, Microsoft 365 o CalDAV y suscríbete a ellas como enlace iCal.",
-        "hi": "कैलेंडर व्यू को Google, Microsoft 365 या CalDAV के साथ सिंक करें और उन्हें iCal लिंक के रूप में सब्सक्राइब करें।",
-        "zh-Hant": "將行事曆檢視與 Google、Microsoft 365 或 CalDAV 同步，並以 iCal 連結訂閱。"
+        "fr": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "pl": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "pt": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "zh": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "ru": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "es": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "hi": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "zh-Hant": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link."
       },
       "content": {
         "one": {
           "de": "Kalenderverbindung",
           "en": "calendar connection",
-          "fr": "connexion de calendrier",
-          "pl": "połączenie kalendarza",
-          "pt": "ligação de calendário",
-          "zh": "日历连接",
-          "ru": "подключение календаря",
-          "es": "conexión de calendario",
-          "hi": "कैलेंडर कनेक्शन",
-          "zh-Hant": "行事曆連線"
+          "fr": "calendar connection",
+          "pl": "calendar connection",
+          "pt": "calendar connection",
+          "zh": "calendar connection",
+          "ru": "calendar connection",
+          "es": "calendar connection",
+          "hi": "calendar connection",
+          "zh-Hant": "calendar connection"
         },
         "other": {
           "de": "Kalenderverbindungen",
           "en": "calendar connections",
-          "fr": "connexions de calendrier",
-          "pl": "połączenia kalendarza",
-          "pt": "ligações de calendário",
-          "zh": "日历连接",
-          "ru": "подключения календаря",
-          "es": "conexiones de calendario",
-          "hi": "कैलेंडर कनेक्शन",
-          "zh-Hant": "行事曆連線"
+          "fr": "calendar connections",
+          "pl": "calendar connections",
+          "pt": "calendar connections",
+          "zh": "calendar connections",
+          "ru": "calendar connections",
+          "es": "calendar connections",
+          "hi": "calendar connections",
+          "zh-Hant": "calendar connections"
         }
       },
       "media": {
@@ -1150,51 +1150,51 @@
       "label": {
         "de": "Zeiterfassung",
         "en": "Time tracking",
-        "fr": "Suivi du temps",
-        "pl": "Śledzenie czasu",
-        "pt": "Controlo de tempo",
-        "zh": "时间跟踪",
-        "ru": "Учёт времени",
-        "es": "Registro de tiempo",
-        "hi": "टाइम ट्रैकिंग",
-        "zh-Hant": "時間追蹤"
+        "fr": "Time tracking",
+        "pl": "Time tracking",
+        "pt": "Time tracking",
+        "zh": "Time tracking",
+        "ru": "Time tracking",
+        "es": "Time tracking",
+        "hi": "Time tracking",
+        "zh-Hant": "Time tracking"
       },
       "description": {
         "de": "Mit Stoppuhr oder von Hand erfassen, wie lange an Einträgen gearbeitet wurde.",
         "en": "Track with a stopwatch or by hand how long was spent on records.",
-        "fr": "Mesurer au chronomètre ou à la main le temps passé sur des entrées.",
-        "pl": "Mierz stoperem lub ręcznie, ile czasu poświęcono na wpisy.",
-        "pt": "Registar com cronómetro ou à mão quanto tempo se trabalhou em registos.",
-        "zh": "用秒表或手动记录在各条记录上花费的时间。",
-        "ru": "Учитывайте секундомером или вручную, сколько времени ушло на записи.",
-        "es": "Registra con un cronómetro o a mano cuánto tiempo se dedicó a los registros.",
-        "hi": "स्टॉपवॉच से या हाथ से ट्रैक करें कि रिकॉर्ड पर कितना समय लगा।",
-        "zh-Hant": "用秒錶或手動記錄在各筆記錄上花費的時間。"
+        "fr": "Track with a stopwatch or by hand how long was spent on records.",
+        "pl": "Track with a stopwatch or by hand how long was spent on records.",
+        "pt": "Track with a stopwatch or by hand how long was spent on records.",
+        "zh": "Track with a stopwatch or by hand how long was spent on records.",
+        "ru": "Track with a stopwatch or by hand how long was spent on records.",
+        "es": "Track with a stopwatch or by hand how long was spent on records.",
+        "hi": "Track with a stopwatch or by hand how long was spent on records.",
+        "zh-Hant": "Track with a stopwatch or by hand how long was spent on records."
       },
       "content": {
         "one": {
           "de": "Zeiteintrag",
           "en": "time entry",
-          "fr": "saisie de temps",
-          "pl": "wpis czasu",
-          "pt": "registo de tempo",
-          "zh": "条时间记录",
-          "ru": "запись времени",
-          "es": "entrada de tiempo",
-          "hi": "समय प्रविष्टि",
-          "zh-Hant": "條時間記錄"
+          "fr": "time entry",
+          "pl": "time entry",
+          "pt": "time entry",
+          "zh": "time entry",
+          "ru": "time entry",
+          "es": "time entry",
+          "hi": "time entry",
+          "zh-Hant": "time entry"
         },
         "other": {
           "de": "Zeiteinträge",
           "en": "time entries",
-          "fr": "saisies de temps",
-          "pl": "wpisów czasu",
-          "pt": "registos de tempo",
-          "zh": "条时间记录",
-          "ru": "записей времени",
-          "es": "entradas de tiempo",
-          "hi": "समय प्रविष्टियाँ",
-          "zh-Hant": "條時間記錄"
+          "fr": "time entries",
+          "pl": "time entries",
+          "pt": "time entries",
+          "zh": "time entries",
+          "ru": "time entries",
+          "es": "time entries",
+          "hi": "time entries",
+          "zh-Hant": "time entries"
         }
       },
       "media": {
@@ -1228,50 +1228,50 @@
         "de": "Chat",
         "en": "Chat",
         "fr": "Chat",
-        "pl": "Czat",
+        "pl": "Chat",
         "pt": "Chat",
-        "zh": "聊天",
-        "ru": "Чат",
+        "zh": "Chat",
+        "ru": "Chat",
         "es": "Chat",
-        "hi": "चैट",
-        "zh-Hant": "聊天"
+        "hi": "Chat",
+        "zh-Hant": "Chat"
       },
       "description": {
         "de": "Kanäle in Bereichen, Direktnachrichten und Threads – mit den Rechten des Bereichs.",
         "en": "Channels in spaces, direct messages and threads – with the space's permissions.",
-        "fr": "Des canaux dans les espaces, des messages directs et des fils – avec les droits de l’espace.",
-        "pl": "Kanały w miejscach, wiadomości bezpośrednie i wątki – z uprawnieniami miejsca.",
-        "pt": "Canais nos espaços, mensagens diretas e conversas – com as permissões do espaço.",
-        "zh": "空间中的频道、私信和话题——沿用空间的权限。",
-        "ru": "Каналы в разделах, личные сообщения и ветки – с правами раздела.",
-        "es": "Canales en espacios, mensajes directos e hilos – con los permisos del espacio.",
-        "hi": "स्पेस में चैनल, डायरेक्ट मैसेज और थ्रेड – स्पेस की अनुमतियों के साथ।",
-        "zh-Hant": "空間中的頻道、私人訊息和話題——沿用空間的權限。"
+        "fr": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "pl": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "pt": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "zh": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "ru": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "es": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "hi": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "zh-Hant": "Channels in spaces, direct messages and threads – with the space's permissions."
       },
       "content": {
         "one": {
           "de": "Chatnachricht",
           "en": "chat message",
-          "fr": "message de chat",
-          "pl": "wiadomość czatu",
-          "pt": "mensagem de chat",
-          "zh": "条聊天消息",
-          "ru": "сообщение чата",
-          "es": "mensaje de chat",
-          "hi": "चैट संदेश",
-          "zh-Hant": "條聊天訊息"
+          "fr": "chat message",
+          "pl": "chat message",
+          "pt": "chat message",
+          "zh": "chat message",
+          "ru": "chat message",
+          "es": "chat message",
+          "hi": "chat message",
+          "zh-Hant": "chat message"
         },
         "other": {
           "de": "Chatnachrichten",
           "en": "chat messages",
-          "fr": "messages de chat",
-          "pl": "wiadomości czatu",
-          "pt": "mensagens de chat",
-          "zh": "条聊天消息",
-          "ru": "сообщений чата",
-          "es": "mensajes de chat",
-          "hi": "चैट संदेश",
-          "zh-Hant": "條聊天訊息"
+          "fr": "chat messages",
+          "pl": "chat messages",
+          "pt": "chat messages",
+          "zh": "chat messages",
+          "ru": "chat messages",
+          "es": "chat messages",
+          "hi": "chat messages",
+          "zh-Hant": "chat messages"
         }
       },
       "optIn": true,
@@ -1305,26 +1305,26 @@
       "label": {
         "de": "Anrufe",
         "en": "Calls",
-        "fr": "Appels",
-        "pl": "Połączenia",
-        "pt": "Chamadas",
-        "zh": "通话",
-        "ru": "Звонки",
-        "es": "Llamadas",
-        "hi": "कॉल",
-        "zh-Hant": "通話"
+        "fr": "Calls",
+        "pl": "Calls",
+        "pt": "Calls",
+        "zh": "Calls",
+        "ru": "Calls",
+        "es": "Calls",
+        "hi": "Calls",
+        "zh-Hant": "Calls"
       },
       "description": {
         "de": "Mit Audio, Video und Bildschirm direkt auf Seiten und Whiteboards sprechen – Peer-to-Peer, ohne Medienserver.",
         "en": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
-        "fr": "Parler avec audio, vidéo et partage d’écran directement sur les pages et tableaux blancs – en pair à pair, sans serveur média.",
-        "pl": "Rozmawiaj z dźwiękiem, wideo i udostępnianiem ekranu bezpośrednio na stronach i tablicach – peer to peer, bez serwera multimediów.",
-        "pt": "Converse com áudio, vídeo e compartilhamento de tela direto nas páginas e quadros brancos – ponto a ponto, sem servidor de mídia.",
-        "zh": "直接在页面和白板上进行音频、视频和屏幕共享通话 – 点对点，无需媒体服务器。",
-        "ru": "Разговаривайте со звуком, видео и показом экрана прямо на страницах и досках – напрямую, без медиасервера.",
-        "es": "Habla con audio, video y pantalla compartida directamente en páginas y pizarras, de igual a igual, sin servidor multimedia.",
-        "hi": "पेज और व्हाइटबोर्ड पर ही ऑडियो, वीडियो और स्क्रीन शेयरिंग के साथ बात करें – पीयर टू पीयर, बिना मीडिया सर्वर के।",
-        "zh-Hant": "直接在頁面和白板上進行音訊、影片和螢幕分享通話 – 點對點，無需媒體伺服器。"
+        "fr": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "pl": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "pt": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "zh": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "ru": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "es": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "hi": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "zh-Hant": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server."
       },
       "optIn": true,
       "media": {
@@ -1357,51 +1357,51 @@
       "label": {
         "de": "Meetings planen",
         "en": "Scheduled meetings",
-        "fr": "Réunions planifiées",
-        "pl": "Zaplanowane spotkania",
-        "pt": "Reuniões agendadas",
-        "zh": "已安排的会议",
-        "ru": "Запланированные встречи",
-        "es": "Reuniones programadas",
-        "hi": "निर्धारित मीटिंग",
-        "zh-Hant": "已安排的會議"
+        "fr": "Scheduled meetings",
+        "pl": "Scheduled meetings",
+        "pt": "Scheduled meetings",
+        "zh": "Scheduled meetings",
+        "ru": "Scheduled meetings",
+        "es": "Scheduled meetings",
+        "hi": "Scheduled meetings",
+        "zh-Hant": "Scheduled meetings"
       },
       "description": {
         "de": "Termine mit Einladung, Agenda, Protokollseite und Beitrittslink – auch als Serie.",
         "en": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
-        "fr": "Des réunions avec invitation, ordre du jour, page de compte rendu et lien de participation – aussi en série.",
-        "pl": "Spotkania z zaproszeniem, porządkiem obrad, stroną protokołu i linkiem do dołączenia – także w serii.",
-        "pt": "Reuniões com convite, agenda, página de ata e ligação de acesso – também em série.",
-        "zh": "带邀请、议程、纪要页面和加入链接的会议——也可以是系列会议。",
-        "ru": "Встречи с приглашением, повесткой, страницей протокола и ссылкой для входа – в том числе серией.",
-        "es": "Reuniones con invitación, orden del día, página de acta y enlace para unirse, también como serie.",
-        "hi": "आमंत्रण, एजेंडा, कार्यवृत्त पेज और जुड़ने के लिंक के साथ मीटिंग – सीरीज़ के रूप में भी।",
-        "zh-Hant": "帶邀請、議程、紀要頁面和加入連結的會議——也可以是系列會議。"
+        "fr": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "pl": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "pt": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "zh": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "ru": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "es": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "hi": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "zh-Hant": "Meetings with invitation, agenda, minutes page and join link – also as a series."
       },
       "content": {
         "one": {
           "de": "Meeting",
           "en": "meeting",
-          "fr": "réunion",
-          "pl": "spotkanie",
-          "pt": "reunião",
-          "zh": "个会议",
-          "ru": "встреча",
-          "es": "reunión",
-          "hi": "मीटिंग",
-          "zh-Hant": "個會議"
+          "fr": "meeting",
+          "pl": "meeting",
+          "pt": "meeting",
+          "zh": "meeting",
+          "ru": "meeting",
+          "es": "meeting",
+          "hi": "meeting",
+          "zh-Hant": "meeting"
         },
         "other": {
           "de": "Meetings",
           "en": "meetings",
-          "fr": "réunions",
-          "pl": "spotkań",
-          "pt": "reuniões",
-          "zh": "个会议",
-          "ru": "встреч",
-          "es": "reuniones",
-          "hi": "मीटिंग",
-          "zh-Hant": "個會議"
+          "fr": "meetings",
+          "pl": "meetings",
+          "pt": "meetings",
+          "zh": "meetings",
+          "ru": "meetings",
+          "es": "meetings",
+          "hi": "meetings",
+          "zh-Hant": "meetings"
         }
       },
       "optIn": true,
@@ -1438,26 +1438,26 @@
       "label": {
         "de": "Gastlinks",
         "en": "Guest links",
-        "fr": "Liens d’invité",
-        "pl": "Linki gościnne",
-        "pt": "Ligações de convidado",
-        "zh": "访客链接",
-        "ru": "Гостевые ссылки",
-        "es": "Enlaces de invitado",
-        "hi": "अतिथि लिंक",
-        "zh-Hant": "訪客連結"
+        "fr": "Guest links",
+        "pl": "Guest links",
+        "pt": "Guest links",
+        "zh": "Guest links",
+        "ru": "Guest links",
+        "es": "Guest links",
+        "hi": "Guest links",
+        "zh-Hant": "Guest links"
       },
       "description": {
         "de": "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.",
         "en": "People without an account join a meeting's call or a running call through a link and a waiting room.",
-        "fr": "Des personnes sans compte rejoignent l’appel d’une réunion ou un appel en cours via un lien et une salle d’attente.",
-        "pl": "Osoby bez konta dołączają do połączenia spotkania lub trwającego połączenia przez link i poczekalnię.",
-        "pt": "Pessoas sem conta entram na chamada de uma reunião ou numa chamada em curso através de uma ligação e de uma sala de espera.",
-        "zh": "没有账户的人可通过链接和等候室加入会议通话或正在进行的通话。",
-        "ru": "Люди без учётной записи присоединяются к звонку встречи или к идущему звонку по ссылке через зал ожидания.",
-        "es": "Las personas sin cuenta se unen a la llamada de una reunión o a una llamada en curso a través de un enlace y una sala de espera.",
-        "hi": "बिना खाते वाले लोग लिंक और प्रतीक्षा कक्ष के ज़रिए किसी मीटिंग की कॉल या चल रही कॉल में शामिल होते हैं।",
-        "zh-Hant": "沒有帳號的人可透過連結和等候室加入會議通話或正在進行的通話。"
+        "fr": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "pl": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "pt": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "zh": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "ru": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "es": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "hi": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "zh-Hant": "People without an account join a meeting's call or a running call through a link and a waiting room."
       },
       "optIn": true,
       "media": {
@@ -1492,51 +1492,51 @@
       "label": {
         "de": "Lernkarten",
         "en": "Flashcards",
-        "fr": "Cartes mémoire",
-        "pl": "Fiszki",
-        "pt": "Cartões de memorização",
-        "zh": "抽认卡",
-        "ru": "Карточки",
-        "es": "Tarjetas de memoria",
-        "hi": "फ़्लैशकार्ड",
-        "zh-Hant": "抽認卡"
+        "fr": "Flashcards",
+        "pl": "Flashcards",
+        "pt": "Flashcards",
+        "zh": "Flashcards",
+        "ru": "Flashcards",
+        "es": "Flashcards",
+        "hi": "Flashcards",
+        "zh-Hant": "Flashcards"
       },
       "description": {
         "de": "Karten mit Wiederholung nach Plan, Lücken im Text und Lernstatistik.",
         "en": "Cards with spaced repetition, clozes in text and study statistics.",
-        "fr": "Cartes avec répétition espacée, textes à trous et statistiques d’apprentissage.",
-        "pl": "Karty z powtórkami w odstępach, luki w tekście i statystyki nauki.",
-        "pt": "Cartões com repetição espaçada, lacunas no texto e estatísticas de estudo.",
-        "zh": "间隔重复卡片、文本填空和学习统计。",
-        "ru": "Карточки с интервальным повторением, пропуски в тексте и статистика обучения.",
-        "es": "Tarjetas con repetición espaciada, clozes en el texto y estadísticas de estudio.",
-        "hi": "स्पेस्ड रिपीटिशन वाले कार्ड, टेक्स्ट में क्लोज़ और अध्ययन आँकड़े।",
-        "zh-Hant": "間隔重複卡片、文字填空和學習統計。"
+        "fr": "Cards with spaced repetition, clozes in text and study statistics.",
+        "pl": "Cards with spaced repetition, clozes in text and study statistics.",
+        "pt": "Cards with spaced repetition, clozes in text and study statistics.",
+        "zh": "Cards with spaced repetition, clozes in text and study statistics.",
+        "ru": "Cards with spaced repetition, clozes in text and study statistics.",
+        "es": "Cards with spaced repetition, clozes in text and study statistics.",
+        "hi": "Cards with spaced repetition, clozes in text and study statistics.",
+        "zh-Hant": "Cards with spaced repetition, clozes in text and study statistics."
       },
       "content": {
         "one": {
           "de": "Stapel",
           "en": "deck",
-          "fr": "paquet",
-          "pl": "talia",
-          "pt": "baralho",
-          "zh": "个卡组",
-          "ru": "колода",
-          "es": "mazo",
-          "hi": "डेक",
-          "zh-Hant": "個卡組"
+          "fr": "deck",
+          "pl": "deck",
+          "pt": "deck",
+          "zh": "deck",
+          "ru": "deck",
+          "es": "deck",
+          "hi": "deck",
+          "zh-Hant": "deck"
         },
         "other": {
           "de": "Stapel",
           "en": "decks",
-          "fr": "paquets",
-          "pl": "talii",
-          "pt": "baralhos",
-          "zh": "个卡组",
-          "ru": "колод",
-          "es": "mazos",
-          "hi": "डेक",
-          "zh-Hant": "個卡組"
+          "fr": "decks",
+          "pl": "decks",
+          "pt": "decks",
+          "zh": "decks",
+          "ru": "decks",
+          "es": "decks",
+          "hi": "decks",
+          "zh-Hant": "decks"
         }
       },
       "media": {
@@ -1569,51 +1569,51 @@
       "label": {
         "de": "Veröffentlichen & öffentliche Links",
         "en": "Publishing & public links",
-        "fr": "Publication et liens publics",
-        "pl": "Publikowanie i linki publiczne",
-        "pt": "Publicação e ligações públicas",
-        "zh": "发布与公开链接",
-        "ru": "Публикация и публичные ссылки",
-        "es": "Publicación y enlaces públicos",
-        "hi": "प्रकाशन और सार्वजनिक लिंक",
-        "zh-Hant": "發佈與公開連結"
+        "fr": "Publishing & public links",
+        "pl": "Publishing & public links",
+        "pt": "Publishing & public links",
+        "zh": "Publishing & public links",
+        "ru": "Publishing & public links",
+        "es": "Publishing & public links",
+        "hi": "Publishing & public links",
+        "zh-Hant": "Publishing & public links"
       },
       "description": {
         "de": "Seiten und ganze Bereiche im Web veröffentlichen, mit Seitenleiste und Suche, und Links für Menschen ohne Konto teilen.",
         "en": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
-        "fr": "Publiez des pages et des espaces entiers sur le web, avec barre latérale et recherche, et partagez des liens avec des personnes sans compte.",
-        "pl": "Publikuj w sieci strony i całe przestrzenie, z paskiem bocznym i wyszukiwaniem, oraz udostępniaj linki osobom bez konta.",
-        "pt": "Publica páginas e espaços inteiros na Web, com barra lateral e pesquisa, e partilha ligações com pessoas sem conta.",
-        "zh": "在网上发布页面和整个空间，带侧边栏和搜索，并与没有账户的人共享链接。",
-        "ru": "Публикуйте в интернете страницы и целые разделы – с боковой панелью и поиском – и делитесь ссылками с людьми без учётной записи.",
-        "es": "Publica páginas y espacios completos en la web, con barra lateral y búsqueda, y comparte enlaces con personas sin cuenta.",
-        "hi": "पेज और पूरे स्पेस वेब पर प्रकाशित करें, साइड बार और खोज के साथ, और बिना खाते वाले लोगों के साथ लिंक साझा करें।",
-        "zh-Hant": "在網上發佈頁面和整個空間，附側邊欄和搜尋，並與沒有帳戶的人分享連結。"
+        "fr": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "pl": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "pt": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "zh": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "ru": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "es": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "hi": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
+        "zh-Hant": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account."
       },
       "content": {
         "one": {
           "de": "öffentlicher Link",
           "en": "public link",
-          "fr": "lien public",
-          "pl": "łącze publiczne",
-          "pt": "ligação pública",
-          "zh": "公共链接",
-          "ru": "публичную ссылку",
-          "es": "enlace público",
-          "hi": "सार्वजनिक लिंक",
-          "zh-Hant": "公共連結"
+          "fr": "public link",
+          "pl": "public link",
+          "pt": "public link",
+          "zh": "public link",
+          "ru": "public link",
+          "es": "public link",
+          "hi": "public link",
+          "zh-Hant": "public link"
         },
         "other": {
           "de": "öffentliche Links",
           "en": "public links",
-          "fr": "liens publics",
-          "pl": "linków publicznych",
-          "pt": "ligações públicas",
-          "zh": "个公开链接",
-          "ru": "публичных ссылок",
-          "es": "enlaces públicos",
-          "hi": "सार्वजनिक लिंक",
-          "zh-Hant": "個公開連結"
+          "fr": "public links",
+          "pl": "public links",
+          "pt": "public links",
+          "zh": "public links",
+          "ru": "public links",
+          "es": "public links",
+          "hi": "public links",
+          "zh-Hant": "public links"
         }
       },
       "media": {
@@ -1647,25 +1647,25 @@
         "de": "Workflows",
         "en": "Workflows",
         "fr": "Workflows",
-        "pl": "Przepływy pracy",
-        "pt": "Fluxos de trabalho",
-        "zh": "工作流",
-        "ru": "Рабочие процессы",
-        "es": "Flujos de trabajo",
-        "hi": "वर्कफ़्लो",
-        "zh-Hant": "工作流程"
+        "pl": "Workflows",
+        "pt": "Workflows",
+        "zh": "Workflows",
+        "ru": "Workflows",
+        "es": "Workflows",
+        "hi": "Workflows",
+        "zh-Hant": "Workflows"
       },
       "description": {
         "de": "Abläufe automatisieren: bei Ereignissen, nach Zeitplan oder per Knopf.",
         "en": "Automate steps: on events, on a schedule or at the press of a button.",
-        "fr": "Automatiser des étapes : sur événement, selon un planning ou d’un clic sur un bouton.",
-        "pl": "Automatyzuj kroki: przy zdarzeniach, według harmonogramu lub po naciśnięciu przycisku.",
-        "pt": "Automatizar passos: em eventos, segundo um horário ou ao premir um botão.",
-        "zh": "自动化步骤：按事件、按计划或一键触发。",
-        "ru": "Автоматизируйте шаги: по событиям, по расписанию или по нажатию кнопки.",
-        "es": "Automatiza pasos: ante eventos, según una programación o al pulsar un botón.",
-        "hi": "चरणों को स्वचालित करें: इवेंट पर, शेड्यूल पर या एक बटन दबाने पर।",
-        "zh-Hant": "自動化步驟：按事件、按計畫或一鍵觸發。"
+        "fr": "Automate steps: on events, on a schedule or at the press of a button.",
+        "pl": "Automate steps: on events, on a schedule or at the press of a button.",
+        "pt": "Automate steps: on events, on a schedule or at the press of a button.",
+        "zh": "Automate steps: on events, on a schedule or at the press of a button.",
+        "ru": "Automate steps: on events, on a schedule or at the press of a button.",
+        "es": "Automate steps: on events, on a schedule or at the press of a button.",
+        "hi": "Automate steps: on events, on a schedule or at the press of a button.",
+        "zh-Hant": "Automate steps: on events, on a schedule or at the press of a button."
       },
       "content": {
         "one": {
@@ -1674,23 +1674,23 @@
           "fr": "workflow",
           "pl": "workflow",
           "pt": "workflow",
-          "zh": "个工作流",
-          "ru": "рабочий процесс",
-          "es": "flujo de trabajo",
-          "hi": "वर्कफ़्लो",
-          "zh-Hant": "個工作流程"
+          "zh": "workflow",
+          "ru": "workflow",
+          "es": "workflow",
+          "hi": "workflow",
+          "zh-Hant": "workflow"
         },
         "other": {
           "de": "Workflows",
           "en": "workflows",
           "fr": "workflows",
-          "pl": "workflowów",
+          "pl": "workflows",
           "pt": "workflows",
-          "zh": "个工作流",
-          "ru": "рабочих процессов",
-          "es": "flujos de trabajo",
-          "hi": "वर्कफ़्लो",
-          "zh-Hant": "個工作流程"
+          "zh": "workflows",
+          "ru": "workflows",
+          "es": "workflows",
+          "hi": "workflows",
+          "zh-Hant": "workflows"
         }
       },
       "media": {
@@ -1723,51 +1723,51 @@
       "label": {
         "de": "Marketplace & Erweiterungen",
         "en": "Marketplace & plugins",
-        "fr": "Marketplace et extensions",
-        "pl": "Marketplace i rozszerzenia",
-        "pt": "Marketplace e extensões",
-        "zh": "市场与扩展",
-        "ru": "Маркетплейс и расширения",
-        "es": "Marketplace y complementos",
-        "hi": "मार्केटप्लेस और प्लगइन",
-        "zh-Hant": "市集與擴充功能"
+        "fr": "Marketplace & plugins",
+        "pl": "Marketplace & plugins",
+        "pt": "Marketplace & plugins",
+        "zh": "Marketplace & plugins",
+        "ru": "Marketplace & plugins",
+        "es": "Marketplace & plugins",
+        "hi": "Marketplace & plugins",
+        "zh-Hant": "Marketplace & plugins"
       },
       "description": {
         "de": "Vorlagen aus dem Marketplace übernehmen und eigene Blocktypen einbinden.",
         "en": "Take templates from the marketplace and add own block types.",
-        "fr": "Reprendre des modèles du marketplace et ajouter vos propres types de blocs.",
-        "pl": "Pobieraj szablony z marketplace i dodawaj własne typy bloków.",
-        "pt": "Usar modelos do marketplace e adicionar tipos de blocos próprios.",
-        "zh": "从市场获取模板，并添加自己的块类型。",
-        "ru": "Берите шаблоны из маркетплейса и добавляйте собственные типы блоков.",
-        "es": "Toma plantillas del Marketplace y añade tus propios tipos de bloque.",
-        "hi": "मार्केटप्लेस से टेम्पलेट लें और अपने ब्लॉक प्रकार जोड़ें।",
-        "zh-Hant": "從市集取得範本，並新增自己的區塊類型。"
+        "fr": "Take templates from the marketplace and add own block types.",
+        "pl": "Take templates from the marketplace and add own block types.",
+        "pt": "Take templates from the marketplace and add own block types.",
+        "zh": "Take templates from the marketplace and add own block types.",
+        "ru": "Take templates from the marketplace and add own block types.",
+        "es": "Take templates from the marketplace and add own block types.",
+        "hi": "Take templates from the marketplace and add own block types.",
+        "zh-Hant": "Take templates from the marketplace and add own block types."
       },
       "content": {
         "one": {
           "de": "Block-Erweiterung",
           "en": "plugin",
-          "fr": "extension de bloc",
-          "pl": "rozszerzenie bloku",
-          "pt": "extensão de bloco",
-          "zh": "个块扩展",
-          "ru": "расширение блоков",
-          "es": "extensión de bloque",
-          "hi": "प्लगइन",
-          "zh-Hant": "個區塊擴充功能"
+          "fr": "plugin",
+          "pl": "plugin",
+          "pt": "plugin",
+          "zh": "plugin",
+          "ru": "plugin",
+          "es": "plugin",
+          "hi": "plugin",
+          "zh-Hant": "plugin"
         },
         "other": {
           "de": "Block-Erweiterungen",
           "en": "plugins",
-          "fr": "extensions de bloc",
-          "pl": "rozszerzeń bloków",
-          "pt": "extensões de bloco",
-          "zh": "个块扩展",
-          "ru": "расширений блоков",
-          "es": "extensiones de bloque",
-          "hi": "प्लगइन",
-          "zh-Hant": "個區塊擴充功能"
+          "fr": "plugins",
+          "pl": "plugins",
+          "pt": "plugins",
+          "zh": "plugins",
+          "ru": "plugins",
+          "es": "plugins",
+          "hi": "plugins",
+          "zh-Hant": "plugins"
         }
       },
       "media": {
@@ -1800,26 +1800,26 @@
       "label": {
         "de": "KI",
         "en": "AI",
-        "fr": "IA",
-        "pl": "sztuczna inteligencja",
-        "pt": "IA",
+        "fr": "AI",
+        "pl": "AI",
+        "pt": "AI",
         "zh": "AI",
-        "ru": "ИИ",
-        "es": "IA",
+        "ru": "AI",
+        "es": "AI",
         "hi": "AI",
         "zh-Hant": "AI"
       },
       "description": {
         "de": "Assistent, „KI fragen“, Zusammenfassungen und mit KI erstellen – mit den KI-Funktionen der Administration.",
         "en": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
-        "fr": "Assistant, « Demander à l’IA », résumés et création avec l’IA – avec les fonctions IA de l’administration.",
-        "pl": "Asystent, „Zapytaj AI”, podsumowania i tworzenie z AI – z funkcjami AI administracji.",
-        "pt": "Assistente, «Perguntar à IA», resumos e criar com IA – com as funcionalidades de IA da administração.",
-        "zh": "助手、“询问 AI”、摘要和用 AI 创建 – 使用管理员提供的 AI 功能。",
-        "ru": "Ассистент, «Спросить ИИ», сводки и создание с ИИ – с функциями ИИ администрации.",
-        "es": "Asistente, “Preguntar a la IA”, resúmenes y crear con IA – con las funciones de IA de la administración.",
-        "hi": "असिस्टेंट, “AI से पूछें”, सारांश और AI से बनाएँ – एडमिनिस्ट्रेशन की AI सुविधाओं के साथ।",
-        "zh-Hant": "助手、「詢問 AI」、摘要和用 AI 建立 – 使用管理員提供的 AI 功能。"
+        "fr": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "pl": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "pt": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "zh": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "ru": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "es": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "hi": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "zh-Hant": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features."
       },
       "media": {
         "still": "/features/en/ai.webp",
@@ -1851,14 +1851,14 @@
       "label": {
         "de": "Wofür nutzt du Flowplan?",
         "en": "What do you use Flowplan for?",
-        "fr": "Pour quoi utilisez-vous Flowplan ?",
-        "pl": "Do czego używasz Flowplan?",
-        "pt": "Para que usa o Flowplan?",
-        "zh": "你用 Flowplan 做什么？",
-        "ru": "Для чего вы используете Flowplan?",
-        "es": "¿Para qué usas Flowplan?",
-        "hi": "आप Flowplan का इस्तेमाल किसलिए करते हैं?",
-        "zh-Hant": "你用 Flowplan 做什麼？"
+        "fr": "What do you use Flowplan for?",
+        "pl": "What do you use Flowplan for?",
+        "pt": "What do you use Flowplan for?",
+        "zh": "What do you use Flowplan for?",
+        "ru": "What do you use Flowplan for?",
+        "es": "What do you use Flowplan for?",
+        "hi": "What do you use Flowplan for?",
+        "zh-Hant": "What do you use Flowplan for?"
       },
       "answers": [
         {
@@ -1866,14 +1866,14 @@
           "label": {
             "de": "Persönliches",
             "en": "Personal things",
-            "fr": "Usage personnel",
-            "pl": "Sprawy osobiste",
-            "pt": "Assuntos pessoais",
-            "zh": "个人事务",
-            "ru": "Личное",
-            "es": "Cosas personales",
-            "hi": "व्यक्तिगत चीज़ें",
-            "zh-Hant": "個人事務"
+            "fr": "Personal things",
+            "pl": "Personal things",
+            "pt": "Personal things",
+            "zh": "Personal things",
+            "ru": "Personal things",
+            "es": "Personal things",
+            "hi": "Personal things",
+            "zh-Hant": "Personal things"
           }
         },
         {
@@ -1881,14 +1881,14 @@
           "label": {
             "de": "Arbeit & Projekte",
             "en": "Work & projects",
-            "fr": "Travail et projets",
-            "pl": "Praca i projekty",
-            "pt": "Trabalho e projetos",
-            "zh": "工作与项目",
-            "ru": "Работа и проекты",
-            "es": "Trabajo y proyectos",
-            "hi": "काम और प्रोजेक्ट",
-            "zh-Hant": "工作與專案"
+            "fr": "Work & projects",
+            "pl": "Work & projects",
+            "pt": "Work & projects",
+            "zh": "Work & projects",
+            "ru": "Work & projects",
+            "es": "Work & projects",
+            "hi": "Work & projects",
+            "zh-Hant": "Work & projects"
           }
         },
         {
@@ -1896,14 +1896,14 @@
           "label": {
             "de": "Lernen",
             "en": "Learning",
-            "fr": "Apprentissage",
-            "pl": "Nauka",
-            "pt": "Em aprendizagem",
-            "zh": "学习中",
-            "ru": "На этапе изучения",
-            "es": "Aprendizaje",
-            "hi": "सीखना",
-            "zh-Hant": "學習中"
+            "fr": "Learning",
+            "pl": "Learning",
+            "pt": "Learning",
+            "zh": "Learning",
+            "ru": "Learning",
+            "es": "Learning",
+            "hi": "Learning",
+            "zh-Hant": "Learning"
           }
         },
         {
@@ -1911,14 +1911,14 @@
           "label": {
             "de": "Verein & Gemeinschaft",
             "en": "Club & community",
-            "fr": "Association et communauté",
-            "pl": "Klub i społeczność",
-            "pt": "Associação e comunidade",
-            "zh": "社团与社区",
-            "ru": "Клуб и сообщество",
-            "es": "Club y comunidad",
-            "hi": "क्लब और समुदाय",
-            "zh-Hant": "社團與社群"
+            "fr": "Club & community",
+            "pl": "Club & community",
+            "pt": "Club & community",
+            "zh": "Club & community",
+            "ru": "Club & community",
+            "es": "Club & community",
+            "hi": "Club & community",
+            "zh-Hant": "Club & community"
           }
         }
       ]
@@ -1930,14 +1930,14 @@
       "label": {
         "de": "Allein oder im Team?",
         "en": "On your own or as a team?",
-        "fr": "Seul ou en équipe ?",
-        "pl": "Sam czy w zespole?",
-        "pt": "Sozinho ou em equipa?",
-        "zh": "独自还是团队？",
-        "ru": "Один или в команде?",
-        "es": "¿Por tu cuenta o en equipo?",
-        "hi": "अकेले या टीम के रूप में?",
-        "zh-Hant": "獨自還是團隊？"
+        "fr": "On your own or as a team?",
+        "pl": "On your own or as a team?",
+        "pt": "On your own or as a team?",
+        "zh": "On your own or as a team?",
+        "ru": "On your own or as a team?",
+        "es": "On your own or as a team?",
+        "hi": "On your own or as a team?",
+        "zh-Hant": "On your own or as a team?"
       },
       "answers": [
         {
@@ -1945,14 +1945,14 @@
           "label": {
             "de": "Allein",
             "en": "On my own",
-            "fr": "Seul",
-            "pl": "Sam",
-            "pt": "Sozinho",
-            "zh": "独自使用",
-            "ru": "Один",
-            "es": "Por mi cuenta",
-            "hi": "अकेले",
-            "zh-Hant": "獨自使用"
+            "fr": "On my own",
+            "pl": "On my own",
+            "pt": "On my own",
+            "zh": "On my own",
+            "ru": "On my own",
+            "es": "On my own",
+            "hi": "On my own",
+            "zh-Hant": "On my own"
           }
         },
         {
@@ -1960,14 +1960,14 @@
           "label": {
             "de": "Mit wenigen Leuten",
             "en": "With a few people",
-            "fr": "Avec quelques personnes",
-            "pl": "Z kilkoma osobami",
-            "pt": "Com algumas pessoas",
-            "zh": "与少数人一起",
-            "ru": "С несколькими людьми",
-            "es": "Con unas pocas personas",
-            "hi": "कुछ लोगों के साथ",
-            "zh-Hant": "與少數人一起"
+            "fr": "With a few people",
+            "pl": "With a few people",
+            "pt": "With a few people",
+            "zh": "With a few people",
+            "ru": "With a few people",
+            "es": "With a few people",
+            "hi": "With a few people",
+            "zh-Hant": "With a few people"
           }
         },
         {
@@ -1975,14 +1975,14 @@
           "label": {
             "de": "Mit einem Team",
             "en": "As a team",
-            "fr": "En équipe",
-            "pl": "W zespole",
-            "pt": "Em equipa",
-            "zh": "团队协作",
-            "ru": "В команде",
-            "es": "Como equipo",
-            "hi": "टीम के रूप में",
-            "zh-Hant": "團隊協作"
+            "fr": "As a team",
+            "pl": "As a team",
+            "pt": "As a team",
+            "zh": "As a team",
+            "ru": "As a team",
+            "es": "As a team",
+            "hi": "As a team",
+            "zh-Hant": "As a team"
           }
         }
       ]
@@ -1994,14 +1994,14 @@
       "label": {
         "de": "Wie sprecht ihr euch im Team ab?",
         "en": "How does your team keep in touch?",
-        "fr": "Comment votre équipe échange-t-elle ?",
-        "pl": "Jak wasz zespół się komunikuje?",
-        "pt": "Como é que a vossa equipa comunica?",
-        "zh": "你们团队如何沟通？",
-        "ru": "Как общается ваша команда?",
-        "es": "¿Cómo se comunica tu equipo?",
-        "hi": "आपकी टीम कैसे संपर्क में रहती है?",
-        "zh-Hant": "你們團隊如何溝通？"
+        "fr": "How does your team keep in touch?",
+        "pl": "How does your team keep in touch?",
+        "pt": "How does your team keep in touch?",
+        "zh": "How does your team keep in touch?",
+        "ru": "How does your team keep in touch?",
+        "es": "How does your team keep in touch?",
+        "hi": "How does your team keep in touch?",
+        "zh-Hant": "How does your team keep in touch?"
       },
       "answers": [
         {
@@ -2009,14 +2009,14 @@
           "label": {
             "de": "Im Chat von Flowplan",
             "en": "In Flowplan's chat",
-            "fr": "Dans le chat de Flowplan",
-            "pl": "Na czacie Flowplan",
-            "pt": "No chat do Flowplan",
-            "zh": "在 Flowplan 的聊天中",
-            "ru": "В чате Flowplan",
-            "es": "En el chat de Flowplan",
-            "hi": "Flowplan की चैट में",
-            "zh-Hant": "在 Flowplan 的聊天中"
+            "fr": "In Flowplan's chat",
+            "pl": "In Flowplan's chat",
+            "pt": "In Flowplan's chat",
+            "zh": "In Flowplan's chat",
+            "ru": "In Flowplan's chat",
+            "es": "In Flowplan's chat",
+            "hi": "In Flowplan's chat",
+            "zh-Hant": "In Flowplan's chat"
           }
         },
         {
@@ -2024,14 +2024,14 @@
           "label": {
             "de": "Mit einem anderen Tool wie Slack oder Teams",
             "en": "With another tool such as Slack or Teams",
-            "fr": "Avec un autre outil comme Slack ou Teams",
-            "pl": "Innym narzędziem, np. Slack lub Teams",
-            "pt": "Com outra ferramenta, como Slack ou Teams",
-            "zh": "用 Slack 或 Teams 等其他工具",
-            "ru": "Через другой инструмент, например Slack или Teams",
-            "es": "Con otra herramienta como Slack o Teams",
-            "hi": "किसी अन्य टूल के साथ, जैसे Slack या Teams",
-            "zh-Hant": "用 Slack 或 Teams 等其他工具"
+            "fr": "With another tool such as Slack or Teams",
+            "pl": "With another tool such as Slack or Teams",
+            "pt": "With another tool such as Slack or Teams",
+            "zh": "With another tool such as Slack or Teams",
+            "ru": "With another tool such as Slack or Teams",
+            "es": "With another tool such as Slack or Teams",
+            "hi": "With another tool such as Slack or Teams",
+            "zh-Hant": "With another tool such as Slack or Teams"
           }
         },
         {
@@ -2039,14 +2039,14 @@
           "label": {
             "de": "Gar nicht – kein Chat nötig",
             "en": "Not at all – no chat needed",
-            "fr": "Pas du tout – pas besoin de chat",
-            "pl": "Wcale – czat niepotrzebny",
-            "pt": "De todo – não é preciso chat",
-            "zh": "完全不用 – 不需要聊天",
-            "ru": "Никак – чат не нужен",
-            "es": "Nada – no hace falta chat",
-            "hi": "बिल्कुल नहीं – चैट की ज़रूरत नहीं",
-            "zh-Hant": "完全不用 – 不需要聊天"
+            "fr": "Not at all – no chat needed",
+            "pl": "Not at all – no chat needed",
+            "pt": "Not at all – no chat needed",
+            "zh": "Not at all – no chat needed",
+            "ru": "Not at all – no chat needed",
+            "es": "Not at all – no chat needed",
+            "hi": "Not at all – no chat needed",
+            "zh-Hant": "Not at all – no chat needed"
           }
         }
       ],
@@ -2064,14 +2064,14 @@
       "label": {
         "de": "Telefoniert oder trefft ihr euch per Video?",
         "en": "Do you talk on calls or meet by video?",
-        "fr": "Vous appelez-vous ou vous réunissez-vous en vidéo ?",
-        "pl": "Czy rozmawiacie przez telefon lub spotykacie się na wideo?",
-        "pt": "Fazem chamadas ou reuniões por vídeo?",
-        "zh": "你们会打电话或开视频会议吗？",
-        "ru": "Вы созваниваетесь или встречаетесь по видео?",
-        "es": "¿Hablas por llamada o te reúnes por vídeo?",
-        "hi": "क्या आप कॉल पर बात करते हैं या वीडियो से मिलते हैं?",
-        "zh-Hant": "你們會打電話或開視訊會議嗎？"
+        "fr": "Do you talk on calls or meet by video?",
+        "pl": "Do you talk on calls or meet by video?",
+        "pt": "Do you talk on calls or meet by video?",
+        "zh": "Do you talk on calls or meet by video?",
+        "ru": "Do you talk on calls or meet by video?",
+        "es": "Do you talk on calls or meet by video?",
+        "hi": "Do you talk on calls or meet by video?",
+        "zh-Hant": "Do you talk on calls or meet by video?"
       },
       "answers": [
         {
@@ -2079,14 +2079,14 @@
           "label": {
             "de": "Oft",
             "en": "Often",
-            "fr": "Souvent",
-            "pl": "Często",
-            "pt": "Muitas vezes",
-            "zh": "经常",
-            "ru": "Часто",
-            "es": "A menudo",
-            "hi": "अक्सर",
-            "zh-Hant": "經常"
+            "fr": "Often",
+            "pl": "Often",
+            "pt": "Often",
+            "zh": "Often",
+            "ru": "Often",
+            "es": "Often",
+            "hi": "Often",
+            "zh-Hant": "Often"
           }
         },
         {
@@ -2094,14 +2094,14 @@
           "label": {
             "de": "Manchmal",
             "en": "Sometimes",
-            "fr": "Parfois",
-            "pl": "Czasami",
-            "pt": "Às vezes",
-            "zh": "有时",
-            "ru": "Иногда",
-            "es": "A veces",
-            "hi": "कभी-कभी",
-            "zh-Hant": "有時"
+            "fr": "Sometimes",
+            "pl": "Sometimes",
+            "pt": "Sometimes",
+            "zh": "Sometimes",
+            "ru": "Sometimes",
+            "es": "Sometimes",
+            "hi": "Sometimes",
+            "zh-Hant": "Sometimes"
           }
         },
         {
@@ -2109,14 +2109,14 @@
           "label": {
             "de": "Nie",
             "en": "Never",
-            "fr": "Jamais",
-            "pl": "Nigdy",
-            "pt": "Nunca",
-            "zh": "从不",
-            "ru": "Никогда",
-            "es": "Nunca",
-            "hi": "कभी नहीं",
-            "zh-Hant": "從不"
+            "fr": "Never",
+            "pl": "Never",
+            "pt": "Never",
+            "zh": "Never",
+            "ru": "Never",
+            "es": "Never",
+            "hi": "Never",
+            "zh-Hant": "Never"
           }
         }
       ],
@@ -2134,14 +2134,14 @@
       "label": {
         "de": "Ladet ihr Externe zu Terminen ein?",
         "en": "Do you invite people from outside to meetings?",
-        "fr": "Invitez-vous des personnes externes à vos réunions ?",
-        "pl": "Czy zapraszacie osoby z zewnątrz na spotkania?",
-        "pt": "Convidam pessoas externas para reuniões?",
-        "zh": "你们会邀请外部人员参加会议吗？",
-        "ru": "Приглашаете ли вы внешних участников на встречи?",
-        "es": "¿Invitas a personas externas a las reuniones?",
-        "hi": "क्या आप बाहर के लोगों को मीटिंग में आमंत्रित करते हैं?",
-        "zh-Hant": "你們會邀請外部人員參加會議嗎？"
+        "fr": "Do you invite people from outside to meetings?",
+        "pl": "Do you invite people from outside to meetings?",
+        "pt": "Do you invite people from outside to meetings?",
+        "zh": "Do you invite people from outside to meetings?",
+        "ru": "Do you invite people from outside to meetings?",
+        "es": "Do you invite people from outside to meetings?",
+        "hi": "Do you invite people from outside to meetings?",
+        "zh-Hant": "Do you invite people from outside to meetings?"
       },
       "answers": [
         {
@@ -2149,14 +2149,14 @@
           "label": {
             "de": "Ja",
             "en": "Yes",
-            "fr": "Oui",
-            "pl": "Tak",
-            "pt": "Sim",
-            "zh": "是",
-            "ru": "Да",
-            "es": "Sí",
-            "hi": "हाँ",
-            "zh-Hant": "是"
+            "fr": "Yes",
+            "pl": "Yes",
+            "pt": "Yes",
+            "zh": "Yes",
+            "ru": "Yes",
+            "es": "Yes",
+            "hi": "Yes",
+            "zh-Hant": "Yes"
           }
         },
         {
@@ -2164,14 +2164,14 @@
           "label": {
             "de": "Nein",
             "en": "No",
-            "fr": "Non",
-            "pl": "Nie",
-            "pt": "Não",
-            "zh": "否",
-            "ru": "Нет",
+            "fr": "No",
+            "pl": "No",
+            "pt": "No",
+            "zh": "No",
+            "ru": "No",
             "es": "No",
-            "hi": "नहीं",
-            "zh-Hant": "否"
+            "hi": "No",
+            "zh-Hant": "No"
           }
         }
       ],
@@ -2189,14 +2189,14 @@
       "label": {
         "de": "Wie schreibst du?",
         "en": "How do you write?",
-        "fr": "Comment écrivez-vous ?",
-        "pl": "Jak piszesz?",
-        "pt": "Como escreve?",
-        "zh": "你如何书写？",
-        "ru": "Как вы пишете?",
-        "es": "¿Cómo escribes?",
-        "hi": "आप कैसे लिखते हैं?",
-        "zh-Hant": "你如何書寫？"
+        "fr": "How do you write?",
+        "pl": "How do you write?",
+        "pt": "How do you write?",
+        "zh": "How do you write?",
+        "ru": "How do you write?",
+        "es": "How do you write?",
+        "hi": "How do you write?",
+        "zh-Hant": "How do you write?"
       },
       "answers": [
         {
@@ -2204,14 +2204,14 @@
           "label": {
             "de": "Tippen",
             "en": "Typing",
-            "fr": "Au clavier",
-            "pl": "Pisanie na klawiaturze",
-            "pt": "Ao teclado",
-            "zh": "打字",
-            "ru": "На клавиатуре",
-            "es": "Escribiendo",
-            "hi": "टाइप कर रहे हैं",
-            "zh-Hant": "打字"
+            "fr": "Typing",
+            "pl": "Typing",
+            "pt": "Typing",
+            "zh": "Typing",
+            "ru": "Typing",
+            "es": "Typing",
+            "hi": "Typing",
+            "zh-Hant": "Typing"
           }
         },
         {
@@ -2219,14 +2219,14 @@
           "label": {
             "de": "Mit Stift",
             "en": "With a pen",
-            "fr": "Au stylet",
-            "pl": "Rysikiem",
-            "pt": "Com caneta",
-            "zh": "用笔",
-            "ru": "Стилусом",
-            "es": "Con un lápiz",
-            "hi": "पेन से",
-            "zh-Hant": "用筆"
+            "fr": "With a pen",
+            "pl": "With a pen",
+            "pt": "With a pen",
+            "zh": "With a pen",
+            "ru": "With a pen",
+            "es": "With a pen",
+            "hi": "With a pen",
+            "zh-Hant": "With a pen"
           }
         },
         {
@@ -2234,14 +2234,14 @@
           "label": {
             "de": "Diagramme & Skizzen",
             "en": "Diagrams & sketches",
-            "fr": "Diagrammes et croquis",
-            "pl": "Diagramy i szkice",
-            "pt": "Diagramas e esboços",
-            "zh": "图表与草图",
-            "ru": "Диаграммы и наброски",
-            "es": "Diagramas y bocetos",
-            "hi": "डायग्राम और स्केच",
-            "zh-Hant": "圖表與草圖"
+            "fr": "Diagrams & sketches",
+            "pl": "Diagrams & sketches",
+            "pt": "Diagrams & sketches",
+            "zh": "Diagrams & sketches",
+            "ru": "Diagrams & sketches",
+            "es": "Diagrams & sketches",
+            "hi": "Diagrams & sketches",
+            "zh-Hant": "Diagrams & sketches"
           }
         },
         {
@@ -2249,14 +2249,14 @@
           "label": {
             "de": "PDFs lesen und anmerken",
             "en": "Reading and marking up PDFs",
-            "fr": "Lire et annoter des PDF",
-            "pl": "Czytanie i opisywanie PDF-ów",
-            "pt": "Ler e anotar PDFs",
-            "zh": "阅读和批注 PDF",
-            "ru": "Читать и размечать PDF",
-            "es": "Leer y anotar PDF",
-            "hi": "PDF पढ़ना और उन पर निशान लगाना",
-            "zh-Hant": "閱讀和批註 PDF"
+            "fr": "Reading and marking up PDFs",
+            "pl": "Reading and marking up PDFs",
+            "pt": "Reading and marking up PDFs",
+            "zh": "Reading and marking up PDFs",
+            "ru": "Reading and marking up PDFs",
+            "es": "Reading and marking up PDFs",
+            "hi": "Reading and marking up PDFs",
+            "zh-Hant": "Reading and marking up PDFs"
           }
         }
       ]
@@ -2268,14 +2268,14 @@
       "label": {
         "de": "Was planst du?",
         "en": "What do you plan?",
-        "fr": "Que planifiez-vous ?",
-        "pl": "Co planujesz?",
-        "pt": "O que planeia?",
-        "zh": "你要规划什么？",
-        "ru": "Что вы планируете?",
-        "es": "¿Qué planificas?",
-        "hi": "आप क्या योजना बना रहे हैं?",
-        "zh-Hant": "你要規劃什麼？"
+        "fr": "What do you plan?",
+        "pl": "What do you plan?",
+        "pt": "What do you plan?",
+        "zh": "What do you plan?",
+        "ru": "What do you plan?",
+        "es": "What do you plan?",
+        "hi": "What do you plan?",
+        "zh-Hant": "What do you plan?"
       },
       "answers": [
         {
@@ -2283,14 +2283,14 @@
           "label": {
             "de": "Wenig",
             "en": "Not much",
-            "fr": "Pas grand-chose",
-            "pl": "Niewiele",
-            "pt": "Pouco",
-            "zh": "不多",
-            "ru": "Немного",
-            "es": "No mucho",
-            "hi": "ज़्यादा नहीं",
-            "zh-Hant": "不多"
+            "fr": "Not much",
+            "pl": "Not much",
+            "pt": "Not much",
+            "zh": "Not much",
+            "ru": "Not much",
+            "es": "Not much",
+            "hi": "Not much",
+            "zh-Hant": "Not much"
           }
         },
         {
@@ -2298,14 +2298,14 @@
           "label": {
             "de": "Aufgaben",
             "en": "Tasks",
-            "fr": "Tâches",
-            "pl": "Zadania",
-            "pt": "Tarefas",
-            "zh": "任务",
-            "ru": "Задачи",
-            "es": "Tareas",
-            "hi": "टास्क",
-            "zh-Hant": "任務"
+            "fr": "Tasks",
+            "pl": "Tasks",
+            "pt": "Tasks",
+            "zh": "Tasks",
+            "ru": "Tasks",
+            "es": "Tasks",
+            "hi": "Tasks",
+            "zh-Hant": "Tasks"
           }
         },
         {
@@ -2313,14 +2313,14 @@
           "label": {
             "de": "Projekte",
             "en": "Projects",
-            "fr": "Projets",
-            "pl": "Projekty",
-            "pt": "Projetos",
-            "zh": "项目",
-            "ru": "Проекты",
-            "es": "Proyectos",
-            "hi": "प्रोजेक्ट",
-            "zh-Hant": "專案"
+            "fr": "Projects",
+            "pl": "Projects",
+            "pt": "Projects",
+            "zh": "Projects",
+            "ru": "Projects",
+            "es": "Projects",
+            "hi": "Projects",
+            "zh-Hant": "Projects"
           }
         },
         {
@@ -2328,14 +2328,14 @@
           "label": {
             "de": "Termine",
             "en": "Dates and events",
-            "fr": "Rendez-vous et événements",
-            "pl": "Terminy i wydarzenia",
-            "pt": "Datas e eventos",
-            "zh": "日程与活动",
-            "ru": "Даты и события",
-            "es": "Citas y eventos",
-            "hi": "तारीखें और इवेंट",
-            "zh-Hant": "日程與活動"
+            "fr": "Dates and events",
+            "pl": "Dates and events",
+            "pt": "Dates and events",
+            "zh": "Dates and events",
+            "ru": "Dates and events",
+            "es": "Dates and events",
+            "hi": "Dates and events",
+            "zh-Hant": "Dates and events"
           }
         },
         {
@@ -2343,14 +2343,14 @@
           "label": {
             "de": "Arbeitszeit",
             "en": "Working hours",
-            "fr": "Temps de travail",
-            "pl": "Czas pracy",
-            "pt": "Horas de trabalho",
-            "zh": "工作时间",
-            "ru": "Рабочее время",
-            "es": "Horario laboral",
-            "hi": "कार्य समय",
-            "zh-Hant": "工作時間"
+            "fr": "Working hours",
+            "pl": "Working hours",
+            "pt": "Working hours",
+            "zh": "Working hours",
+            "ru": "Working hours",
+            "es": "Working hours",
+            "hi": "Working hours",
+            "zh-Hant": "Working hours"
           }
         }
       ]
@@ -2362,14 +2362,14 @@
       "label": {
         "de": "Soll Flowplan Abläufe für dich erledigen?",
         "en": "Should Flowplan run routines for you?",
-        "fr": "Flowplan doit-il exécuter des processus pour vous ?",
-        "pl": "Czy Flowplan ma wykonywać za ciebie procesy?",
-        "pt": "O Flowplan deve executar rotinas por si?",
-        "zh": "要让 Flowplan 为你执行流程吗？",
-        "ru": "Должен ли Flowplan выполнять процессы за вас?",
-        "es": "¿Quieres que Flowplan haga rutinas por ti?",
-        "hi": "क्या Flowplan आपके लिए रूटीन चलाए?",
-        "zh-Hant": "要讓 Flowplan 為你執行流程嗎？"
+        "fr": "Should Flowplan run routines for you?",
+        "pl": "Should Flowplan run routines for you?",
+        "pt": "Should Flowplan run routines for you?",
+        "zh": "Should Flowplan run routines for you?",
+        "ru": "Should Flowplan run routines for you?",
+        "es": "Should Flowplan run routines for you?",
+        "hi": "Should Flowplan run routines for you?",
+        "zh-Hant": "Should Flowplan run routines for you?"
       },
       "answers": [
         {
@@ -2377,14 +2377,14 @@
           "label": {
             "de": "Nein",
             "en": "No",
-            "fr": "Non",
-            "pl": "Nie",
-            "pt": "Não",
-            "zh": "否",
-            "ru": "Нет",
+            "fr": "No",
+            "pl": "No",
+            "pt": "No",
+            "zh": "No",
+            "ru": "No",
             "es": "No",
-            "hi": "नहीं",
-            "zh-Hant": "否"
+            "hi": "No",
+            "zh-Hant": "No"
           }
         },
         {
@@ -2392,14 +2392,14 @@
           "label": {
             "de": "Ein paar",
             "en": "A few",
-            "fr": "Quelques-unes",
-            "pl": "Kilka",
-            "pt": "Algumas",
-            "zh": "一些",
-            "ru": "Несколько",
-            "es": "Algunas",
-            "hi": "कुछ",
-            "zh-Hant": "一些"
+            "fr": "A few",
+            "pl": "A few",
+            "pt": "A few",
+            "zh": "A few",
+            "ru": "A few",
+            "es": "A few",
+            "hi": "A few",
+            "zh-Hant": "A few"
           }
         },
         {
@@ -2407,14 +2407,14 @@
           "label": {
             "de": "Möglichst viele",
             "en": "As many as possible",
-            "fr": "Le plus possible",
-            "pl": "Jak najwięcej",
-            "pt": "O máximo possível",
-            "zh": "越多越好",
-            "ru": "Как можно больше",
-            "es": "Tantos como sea posible",
-            "hi": "जितने संभव हों",
-            "zh-Hant": "越多越好"
+            "fr": "As many as possible",
+            "pl": "As many as possible",
+            "pt": "As many as possible",
+            "zh": "As many as possible",
+            "ru": "As many as possible",
+            "es": "As many as possible",
+            "hi": "As many as possible",
+            "zh-Hant": "As many as possible"
           }
         }
       ]
@@ -2426,14 +2426,14 @@
       "label": {
         "de": "Möchtest du KI nutzen?",
         "en": "Do you want to use AI?",
-        "fr": "Voulez-vous utiliser l’IA ?",
-        "pl": "Czy chcesz korzystać z AI?",
-        "pt": "Quer usar IA?",
-        "zh": "你想使用 AI 吗？",
-        "ru": "Хотите использовать ИИ?",
-        "es": "¿Quieres usar IA?",
-        "hi": "क्या आप AI का उपयोग करना चाहते हैं?",
-        "zh-Hant": "你想使用 AI 嗎？"
+        "fr": "Do you want to use AI?",
+        "pl": "Do you want to use AI?",
+        "pt": "Do you want to use AI?",
+        "zh": "Do you want to use AI?",
+        "ru": "Do you want to use AI?",
+        "es": "Do you want to use AI?",
+        "hi": "Do you want to use AI?",
+        "zh-Hant": "Do you want to use AI?"
       },
       "answers": [
         {
@@ -2441,14 +2441,14 @@
           "label": {
             "de": "Ja",
             "en": "Yes",
-            "fr": "Oui",
-            "pl": "Tak",
-            "pt": "Sim",
-            "zh": "是",
-            "ru": "Да",
-            "es": "Sí",
-            "hi": "हाँ",
-            "zh-Hant": "是"
+            "fr": "Yes",
+            "pl": "Yes",
+            "pt": "Yes",
+            "zh": "Yes",
+            "ru": "Yes",
+            "es": "Yes",
+            "hi": "Yes",
+            "zh-Hant": "Yes"
           }
         },
         {
@@ -2456,14 +2456,14 @@
           "label": {
             "de": "Nein",
             "en": "No",
-            "fr": "Non",
-            "pl": "Nie",
-            "pt": "Não",
-            "zh": "否",
-            "ru": "Нет",
+            "fr": "No",
+            "pl": "No",
+            "pt": "No",
+            "zh": "No",
+            "ru": "No",
             "es": "No",
-            "hi": "नहीं",
-            "zh-Hant": "否"
+            "hi": "No",
+            "zh-Hant": "No"
           }
         }
       ]
@@ -2475,14 +2475,14 @@
       "label": {
         "de": "Wer kann sich auf deiner Instanz registrieren?",
         "en": "Who can sign up on your instance?",
-        "fr": "Qui peut s’inscrire sur votre instance ?",
-        "pl": "Kto może się zarejestrować w twojej instancji?",
-        "pt": "Quem se pode registar na sua instância?",
-        "zh": "谁可以在你的实例上注册？",
-        "ru": "Кто может зарегистрироваться на вашем экземпляре?",
-        "es": "¿Quién puede registrarse en tu instancia?",
-        "hi": "आपके इंस्टेंस पर कौन साइन अप कर सकता है?",
-        "zh-Hant": "誰可以在你的實例上註冊？"
+        "fr": "Who can sign up on your instance?",
+        "pl": "Who can sign up on your instance?",
+        "pt": "Who can sign up on your instance?",
+        "zh": "Who can sign up on your instance?",
+        "ru": "Who can sign up on your instance?",
+        "es": "Who can sign up on your instance?",
+        "hi": "Who can sign up on your instance?",
+        "zh-Hant": "Who can sign up on your instance?"
       },
       "answers": [
         {
@@ -2490,14 +2490,14 @@
           "label": {
             "de": "Nur eingeladene Personen",
             "en": "Invited people only",
-            "fr": "Seulement les personnes invitées",
-            "pl": "Tylko zaproszone osoby",
-            "pt": "Apenas pessoas convidadas",
-            "zh": "仅限受邀者",
-            "ru": "Только приглашённые",
-            "es": "Solo personas invitadas",
-            "hi": "केवल आमंत्रित लोग",
-            "zh-Hant": "僅限受邀者"
+            "fr": "Invited people only",
+            "pl": "Invited people only",
+            "pt": "Invited people only",
+            "zh": "Invited people only",
+            "ru": "Invited people only",
+            "es": "Invited people only",
+            "hi": "Invited people only",
+            "zh-Hant": "Invited people only"
           }
         },
         {
@@ -2505,14 +2505,14 @@
           "label": {
             "de": "Jeder",
             "en": "Anyone",
-            "fr": "N’importe qui",
-            "pl": "Ktokolwiek",
-            "pt": "Qualquer pessoa",
-            "zh": "任何人",
-            "ru": "Кто угодно",
-            "es": "Cualquiera",
-            "hi": "कोई भी",
-            "zh-Hant": "任何人"
+            "fr": "Anyone",
+            "pl": "Anyone",
+            "pt": "Anyone",
+            "zh": "Anyone",
+            "ru": "Anyone",
+            "es": "Anyone",
+            "hi": "Anyone",
+            "zh-Hant": "Anyone"
           }
         }
       ]
@@ -2524,14 +2524,14 @@
       "label": {
         "de": "Wie viele Personen werden sie ungefähr nutzen?",
         "en": "Roughly how many people will use it?",
-        "fr": "Combien de personnes l’utiliseront à peu près ?",
-        "pl": "Ile osób mniej więcej będzie z niej korzystać?",
-        "pt": "Quantas pessoas a vão usar, aproximadamente?",
-        "zh": "大约有多少人会使用？",
-        "ru": "Примерно сколько человек будет им пользоваться?",
-        "es": "¿Cuántas personas lo usarán aproximadamente?",
-        "hi": "लगभग कितने लोग इसका उपयोग करेंगे?",
-        "zh-Hant": "大約有多少人會使用？"
+        "fr": "Roughly how many people will use it?",
+        "pl": "Roughly how many people will use it?",
+        "pt": "Roughly how many people will use it?",
+        "zh": "Roughly how many people will use it?",
+        "ru": "Roughly how many people will use it?",
+        "es": "Roughly how many people will use it?",
+        "hi": "Roughly how many people will use it?",
+        "zh-Hant": "Roughly how many people will use it?"
       },
       "answers": [
         {
@@ -2539,14 +2539,14 @@
           "label": {
             "de": "Bis 10",
             "en": "Up to 10",
-            "fr": "Jusqu’à 10",
-            "pl": "Do 10",
-            "pt": "Até 10",
-            "zh": "最多 10",
-            "ru": "До 10",
-            "es": "Hasta 10",
-            "hi": "अधिकतम 10",
-            "zh-Hant": "最多 10"
+            "fr": "Up to 10",
+            "pl": "Up to 10",
+            "pt": "Up to 10",
+            "zh": "Up to 10",
+            "ru": "Up to 10",
+            "es": "Up to 10",
+            "hi": "Up to 10",
+            "zh-Hant": "Up to 10"
           }
         },
         {
@@ -2554,14 +2554,14 @@
           "label": {
             "de": "Bis 100",
             "en": "Up to 100",
-            "fr": "Jusqu’à 100",
-            "pl": "Do 100",
-            "pt": "Até 100",
-            "zh": "最多 100",
-            "ru": "До 100",
-            "es": "Hasta 100",
-            "hi": "अधिकतम 100",
-            "zh-Hant": "最多 100"
+            "fr": "Up to 100",
+            "pl": "Up to 100",
+            "pt": "Up to 100",
+            "zh": "Up to 100",
+            "ru": "Up to 100",
+            "es": "Up to 100",
+            "hi": "Up to 100",
+            "zh-Hant": "Up to 100"
           }
         },
         {
@@ -2569,14 +2569,14 @@
           "label": {
             "de": "Mehr als 100",
             "en": "More than 100",
-            "fr": "Plus de 100",
-            "pl": "Ponad 100",
-            "pt": "Mais de 100",
-            "zh": "超过 100",
-            "ru": "Больше 100",
-            "es": "Más de 100",
-            "hi": "100 से अधिक",
-            "zh-Hant": "超過 100"
+            "fr": "More than 100",
+            "pl": "More than 100",
+            "pt": "More than 100",
+            "zh": "More than 100",
+            "ru": "More than 100",
+            "es": "More than 100",
+            "hi": "More than 100",
+            "zh-Hant": "More than 100"
           }
         }
       ]
@@ -2834,74 +2834,74 @@
     "fixed": {
       "de": "{0}: immer an",
       "en": "{0}: always on",
-      "fr": "{0} : toujours activé",
-      "pl": "{0}: zawsze włączone",
-      "pt": "{0}: sempre ativado",
-      "zh": "{0}：始终开启",
-      "ru": "{0}: всегда включено",
-      "es": "{0}: siempre activado",
-      "hi": "{0}: हमेशा चालू",
-      "zh-Hant": "{0}：始終開啟"
+      "fr": "{0}: always on",
+      "pl": "{0}: always on",
+      "pt": "{0}: always on",
+      "zh": "{0}: always on",
+      "ru": "{0}: always on",
+      "es": "{0}: always on",
+      "hi": "{0}: always on",
+      "zh-Hant": "{0}: always on"
     },
     "all": {
       "de": "Keine Antwort dazu – {0} bleibt an",
       "en": "No answer about it – {0} stays on",
-      "fr": "Pas de réponse à ce sujet – {0} reste activé",
-      "pl": "Brak odpowiedzi – {0} pozostaje włączone",
-      "pt": "Sem resposta sobre isto – {0} fica ativado",
-      "zh": "未作回答 – {0} 保持开启",
-      "ru": "Нет ответа – {0} остаётся включённым",
-      "es": "Sin respuesta al respecto – {0} sigue activado",
-      "hi": "इस बारे में कोई जवाब नहीं – {0} चालू रहता है",
-      "zh-Hant": "未作回答 – {0} 保持開啟"
+      "fr": "No answer about it – {0} stays on",
+      "pl": "No answer about it – {0} stays on",
+      "pt": "No answer about it – {0} stays on",
+      "zh": "No answer about it – {0} stays on",
+      "ru": "No answer about it – {0} stays on",
+      "es": "No answer about it – {0} stays on",
+      "hi": "No answer about it – {0} stays on",
+      "zh-Hant": "No answer about it – {0} stays on"
     },
     "chosenOn": {
       "de": "Weil du „{0}“ gewählt hast: {1} an",
       "en": "Because you chose “{0}”: {1} on",
-      "fr": "Parce que vous avez choisi « {0} » : {1} activé",
-      "pl": "Bo wybrano „{0}”: {1} włączone",
-      "pt": "Porque escolheu «{0}»: {1} ativado",
-      "zh": "因为你选择了“{0}”：{1} 开启",
-      "ru": "Потому что вы выбрали «{0}»: {1} включено",
-      "es": "Porque elegiste “{0}”: {1} activado",
-      "hi": "क्योंकि आपने “{0}” चुना: {1} चालू",
-      "zh-Hant": "因為你選擇了「{0}」：{1} 開啟"
+      "fr": "Because you chose “{0}”: {1} on",
+      "pl": "Because you chose “{0}”: {1} on",
+      "pt": "Because you chose “{0}”: {1} on",
+      "zh": "Because you chose “{0}”: {1} on",
+      "ru": "Because you chose “{0}”: {1} on",
+      "es": "Because you chose “{0}”: {1} on",
+      "hi": "Because you chose “{0}”: {1} on",
+      "zh-Hant": "Because you chose “{0}”: {1} on"
     },
     "chosenOff": {
       "de": "Weil du „{0}“ gewählt hast: {1} aus",
       "en": "Because you chose “{0}”: {1} off",
-      "fr": "Parce que vous avez choisi « {0} » : {1} désactivé",
-      "pl": "Bo wybrano „{0}”: {1} wyłączone",
-      "pt": "Porque escolheu «{0}»: {1} desativado",
-      "zh": "因为你选择了“{0}”：{1} 关闭",
-      "ru": "Потому что вы выбрали «{0}»: {1} выключено",
-      "es": "Porque elegiste “{0}”: {1} desactivado",
-      "hi": "क्योंकि आपने “{0}” चुना: {1} बंद",
-      "zh-Hant": "因為你選擇了「{0}」：{1} 關閉"
+      "fr": "Because you chose “{0}”: {1} off",
+      "pl": "Because you chose “{0}”: {1} off",
+      "pt": "Because you chose “{0}”: {1} off",
+      "zh": "Because you chose “{0}”: {1} off",
+      "ru": "Because you chose “{0}”: {1} off",
+      "es": "Because you chose “{0}”: {1} off",
+      "hi": "Because you chose “{0}”: {1} off",
+      "zh-Hant": "Because you chose “{0}”: {1} off"
     },
     "needed": {
       "de": "{0} an, weil {1} es braucht",
       "en": "{0} on, because {1} needs it",
-      "fr": "{0} activé, car {1} en a besoin",
-      "pl": "{0} włączone, bo potrzebuje tego {1}",
-      "pt": "{0} ativado, porque {1} precisa",
-      "zh": "{0} 已开启，因为 {1} 需要它",
-      "ru": "{0} включено, потому что это нужно для {1}",
-      "es": "{0} activado porque {1} lo necesita",
-      "hi": "{0} चालू, क्योंकि {1} को इसकी ज़रूरत है",
-      "zh-Hant": "{0} 已開啟，因為 {1} 需要它"
+      "fr": "{0} on, because {1} needs it",
+      "pl": "{0} on, because {1} needs it",
+      "pt": "{0} on, because {1} needs it",
+      "zh": "{0} on, because {1} needs it",
+      "ru": "{0} on, because {1} needs it",
+      "es": "{0} on, because {1} needs it",
+      "hi": "{0} on, because {1} needs it",
+      "zh-Hant": "{0} on, because {1} needs it"
     },
     "unused": {
       "de": "{0}: vorerst aus – jederzeit einschaltbar",
       "en": "{0}: off for now – you can switch it on any time",
-      "fr": "{0} : désactivé pour l’instant – vous pouvez l’activer à tout moment",
-      "pl": "{0}: na razie wyłączone – możesz to włączyć w każdej chwili",
-      "pt": "{0}: desativado por agora – pode ativá-lo a qualquer momento",
-      "zh": "{0}：暂时关闭 – 可随时开启",
-      "ru": "{0}: пока выключено – можно включить в любой момент",
-      "es": "{0}: desactivado por ahora; puedes activarlo cuando quieras",
-      "hi": "{0}: फ़िलहाल बंद – आप इसे कभी भी चालू कर सकते हैं",
-      "zh-Hant": "{0}：暫時關閉 – 可隨時開啟"
+      "fr": "{0}: off for now – you can switch it on any time",
+      "pl": "{0}: off for now – you can switch it on any time",
+      "pt": "{0}: off for now – you can switch it on any time",
+      "zh": "{0}: off for now – you can switch it on any time",
+      "ru": "{0}: off for now – you can switch it on any time",
+      "es": "{0}: off for now – you can switch it on any time",
+      "hi": "{0}: off for now – you can switch it on any time",
+      "zh-Hant": "{0}: off for now – you can switch it on any time"
     }
   },
   "setupLink": {
