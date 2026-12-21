@@ -236,6 +236,7 @@ export class MailRuntime {
   private lastSeenInbox = new Map<string, number>();
   // The mails with a person's addresses (contactMails), for a short while.
   private contactHits = new Map<string, { at: number; result: { envelopes: ListedEnvelope[]; failed: string[] } }>();
+  private contactRunning = new Map<string, Promise<{ envelopes: ListedEnvelope[]; failed: string[] }>>();
   // The vault's private key (shared mailboxes), only while unlocked.
   private privateKey: CryptoKey | null = null;
   // Shared mailboxes opened with it, by account id.
@@ -1471,12 +1472,21 @@ export class MailRuntime {
   // first, at most `limit`. Nothing of it leaves the browser; the answer is
   // kept in memory for a short while, so opening the record again does not
   // ask the servers again. `failed`: accounts that could not be searched.
-  async contactMails(addresses: string[], limit = 30): Promise<{ envelopes: ListedEnvelope[]; failed: string[] }> {
+  // `fresh`: ask the servers again ("Neu suchen").
+  async contactMails(addresses: string[], limit = 30, fresh = false): Promise<{ envelopes: ListedEnvelope[]; failed: string[] }> {
     const wanted = [...new Set(addresses.map((a) => a.trim().toLowerCase()).filter((a) => a.includes("@")))].slice(0, 10).sort();
     if (!wanted.length || !this.unlocked) return { envelopes: [], failed: [] };
     const key = `${limit}\u0000${wanted.join("\u0000")}`;
     const known = this.contactHits.get(key);
-    if (known && Date.now() - known.at < 120_000) return known.result;
+    if (known && !fresh && Date.now() - known.at < 120_000) return known.result;
+    // The Mail section and the History ask at once: one search.
+    const running = this.contactRunning.get(key);
+    if (running) return running;
+    const search = this.searchContact(key, wanted, limit).finally(() => this.contactRunning.delete(key));
+    this.contactRunning.set(key, search);
+    return search;
+  }
+  private async searchContact(key: string, wanted: string[], limit: number): Promise<{ envelopes: ListedEnvelope[]; failed: string[] }> {
     const generation = this.generation;
     const anyOf = wanted.flatMap((a) => [{ from: a }, { to: a }, { cc: a }]);
     const found = new Map<string, ListedEnvelope>();

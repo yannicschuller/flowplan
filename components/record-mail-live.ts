@@ -35,7 +35,7 @@ export function useLiveMails(addresses: readonly string[], refresh = 0): LiveMai
         if (runtime?.getSnapshot().phase === "none") return { state: "none" } as LiveMails;
         if (!runtime || !runtime.unlocked) return { state: "locked" } as LiveMails;
         if (!runtime.getSnapshot().accounts.length) return { state: "none" } as LiveMails;
-        const { envelopes, failed } = await runtime.contactMails(key.split(","));
+        const { envelopes, failed } = await runtime.contactMails(key.split(","), 30, refresh > 0);
         return { state: "ready", envelopes, failed: failed.length } as LiveMails;
       })
       .catch(() => ({ state: "error" }) as LiveMails)

@@ -111,9 +111,10 @@ export async function refreshRecordContacts(pageId: string, rowIds?: readonly st
   const fields = (await fieldsOf(pageId)).filter((f) => isContactType(f.type));
   if (!fields.length) return 0;
   const sources = await contactSources(pageId, rowIds);
+  type Stored = { id: string; cells: string; version: number };
   const rows = rowIds
-    ? (await Promise.all(rowIds.map((rid) => one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE id=? AND page_id=?", rid, pageId)))).filter((r): r is { id: string; cells: string } => !!r)
-    : await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId);
+    ? (await Promise.all(rowIds.map((rid) => one<Stored>("SELECT id,cells,version FROM rows WHERE id=? AND page_id=?", rid, pageId)))).filter((r): r is Stored => !!r)
+    : await all<Stored>("SELECT id,cells,version FROM rows WHERE page_id=?", pageId);
   let changed = 0;
   for (const row of rows) {
     const cells = parse<Cells>(row.cells, {});
@@ -129,8 +130,10 @@ export async function refreshRecordContacts(pageId: string, rowIds?: readonly st
       dirty = true;
     }
     if (!dirty) continue;
-    await run("UPDATE rows SET cells=?,version=version+1 WHERE id=?", JSON.stringify(next), row.id);
-    changed++;
+    // Only over the version read: a write in between wins, the next round
+    // catches up.
+    const done = await run("UPDATE rows SET cells=?,version=version+1 WHERE id=? AND version=?", JSON.stringify(next), row.id, row.version);
+    if (done.changes) changed++;
   }
   return changed;
 }
