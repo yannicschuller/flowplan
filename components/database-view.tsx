@@ -1505,6 +1505,7 @@ function DatabaseViewBody({
     rowId,
     onRows,
     page: pageSize ? { offset: pageIndex * pageSize, size: pageSize } : null,
+    footer: view.type === "table",
   });
   // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
   // loads on scrolling), a page too.

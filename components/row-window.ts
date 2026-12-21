@@ -27,10 +27,10 @@ export const WINDOW_STEP = 200;
 const WINDOW_MAX = 1000;
 const REFRESH_MAX = 5000;
 
-type Answer = { total: number; offset: number; rows: Record<string, unknown>[]; cursor: string; summaries?: Record<string, unknown> };
+type Answer = { total: number; offset: number; rows: Record<string, unknown>[]; cursor: string };
 export type RowsUpdate = (rows: Row[], info: RowWindowInfo | undefined) => { rows: Row[]; info: RowWindowInfo };
 
-export function windowUrl(pageId: string, request: { view?: string; query?: string; searchIn?: string; offset?: number; limit?: number; all?: boolean; ids?: boolean; row?: string; csv?: string[]; content?: boolean }) {
+export function windowUrl(pageId: string, request: { view?: string; query?: string; searchIn?: string; offset?: number; limit?: number; all?: boolean; ids?: boolean; row?: string; csv?: string[]; content?: boolean; summaries?: boolean }) {
   const params = new URLSearchParams();
   if (request.all) params.set("all", "1");
   else if (request.row) params.set("row", request.row);
@@ -40,6 +40,7 @@ export function windowUrl(pageId: string, request: { view?: string; query?: stri
     // The column searched (#1171).
     if (request.query && request.searchIn) params.set("in", request.searchIn);
     if (request.ids) params.set("select", "ids");
+    else if (request.summaries) params.set("summaries", "1");
     else if (request.csv) {
       params.set("format", "csv");
       params.set("columns", request.csv.join(","));
@@ -70,6 +71,7 @@ export function useRowWindow({
   rowId,
   onRows,
   page,
+  footer = false,
 }: {
   pageId: string;
   // The page's answer had no records (rowsPaged); without onRows the view
@@ -97,6 +99,9 @@ export function useRowWindow({
   onRows?: (update: RowsUpdate) => void;
   // A table in pages (#1173): the page to load instead of a growing window.
   page?: { offset: number; size: number } | null;
+  // A table: the footer's calculations over every record of the view,
+  // asked for once its window is there (they take longer).
+  footer?: boolean;
 }) {
   const active = paged && !!onRows;
   const onePage = !all && page ? page : null;
@@ -164,7 +169,7 @@ export function useRowWindow({
       // A page: exactly its records (#1173).
       if (want.offset !== undefined) {
         const answer = await api<Answer>(windowUrl(pageId, { view: want.viewId, query: want.query, searchIn: want.searchIn, offset: want.offset, limit: want.size }));
-        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor, ...(answer.summaries ? { summaries: answer.summaries } : {}) } });
+        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor } });
       }
       // A window: as many records as were shown (a refresh), else the first.
       const keep = again ? Math.min(REFRESH_MAX, Math.max(WINDOW_STEP, loadedRef.current)) : WINDOW_STEP;
@@ -177,7 +182,7 @@ export function useRowWindow({
         if (offset + answer.rows.length >= answer.total || answer.rows.length === 0) break;
       }
       const head = first!;
-      return () => ({ rows: expandRows(rows, pageId, role), info: { ...want, total: head.total, cursor: head.cursor, ...(head.summaries ? { summaries: head.summaries } : {}) } });
+      return () => ({ rows: expandRows(rows, pageId, role), info: { ...want, total: head.total, cursor: head.cursor } });
     })()
       .then((update) => {
         if (run !== generation.current) return;
@@ -195,6 +200,31 @@ export function useRowWindow({
     // `want` is spelled out in the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, fresh, cursor, pageId, want.viewId, want.query, want.searchIn, want.all, want.spec, want.version, want.offset, want.size, current, sameView, settling, role]);
+  // The footer's calculations: after the window, again when the records
+  // change (the last ones stay until the new ones are there); never those
+  // of other filters, sorts or another search.
+  const footerKey = `${want.viewId}|${want.query}|${want.searchIn}|${want.spec}|${want.version}`;
+  const [footerState, setFooterState] = useState<{ key: string; summaries: Record<string, unknown> } | null>(null);
+  const footerAsked = useRef("");
+  const wantsFooter = active && !all && footer && usable;
+  useEffect(() => {
+    if (!wantsFooter) return;
+    const key = `${cursor}|${footerKey}`;
+    if (footerAsked.current === key) return;
+    footerAsked.current = key;
+    let live = true;
+    api<{ summaries: Record<string, unknown> }>(windowUrl(pageId, { view: want.viewId, query: want.query, searchIn: want.searchIn, summaries: true }))
+      .then((answer) => live && setFooterState({ key: footerKey, summaries: answer.summaries }))
+      .catch(() => {
+        if (live) footerAsked.current = "";
+      });
+    return () => {
+      live = false;
+      if (footerAsked.current === key) footerAsked.current = "";
+    };
+    // `want` is spelled out in footerKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsFooter, cursor, footerKey, pageId]);
   // The next window, appended (records already there are not repeated).
   const more = useRef(false);
   const loadMore = useCallback(async () => {
@@ -246,7 +276,7 @@ export function useRowWindow({
     busy,
     failed,
     total: active && usable ? info!.total : null,
-    summaries: active && usable && !all ? info!.summaries : undefined,
+    summaries: active && usable && !all && footerState?.key === footerKey ? footerState.summaries : undefined,
     loadMore,
     selectAll,
     csvUrl,
