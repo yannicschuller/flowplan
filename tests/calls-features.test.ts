@@ -146,6 +146,51 @@ test("a shared page: everyone in the call gets the right – while in it and whi
   );
 });
 
+test("a page shared in a call for editing: edited, never shared further", async () => {
+  const room = await newPage("Abstimmung");
+  const plan = await newPage("Budget", secret);
+  const open = await newPage("Offen");
+  const table = (await act(mara, { action: "page.create", workspaceId: wid, spaceId: secret, title: "Posten", kind: "database" })).id as string;
+  const rowId = (await act(mara, { action: "row.create", pageId: table, cells: { title: "Miete" } })).id as string;
+  const mc = id(),
+    bc = id(),
+    vc = id();
+  const { call } = await store.joinCall(mara, { kind: "page", id: room }, mc);
+  await store.joinCall(ben, { kind: "page", id: room }, bc);
+  await store.joinCall(vera, { kind: "page", id: room }, vc);
+  await pageShare.startPageShare(mara, call.id, mc, { page: plan, role: "editor" });
+  // Ben (an editor of the workspace, not of this space) edits the page …
+  assert.equal(await roleOf(ben, plan), "editor");
+  await act(ben, { action: "page.update", pageId: plan, patch: { title: "Budget 2027" } });
+  // … but makes no link, publication or public form from it.
+  await fails(() => act(ben, { action: "share.create", pageId: plan, role: "editor", name: "bleibt" }), 403);
+  await fails(() => listShareLinks(ben, plan), 403);
+  await fails(() => act(ben, { action: "page.publish", pageId: plan, enabled: true, includeChildren: false }), 403);
+  await fails(() => act(ben, { action: "publication.protect", pageId: plan, password: "geheim-genug" }), 403);
+  // Nor does he share it on in another call of his.
+  const bc2 = id();
+  const other = await store.joinCall(ben, { kind: "page", id: open }, bc2);
+  await fails(() => pageShare.startPageShare(ben, other.call.id, bc2, { page: plan, role: "editor" }), 403);
+  await store.leaveCall(ben, other.call.id, bc2);
+  // A record of a database shared in the call: no record link either.
+  await pageShare.startPageShare(mara, call.id, mc, { page: table, role: "editor" });
+  assert.equal(await roleOf(ben, table), "editor");
+  await fails(() => act(ben, { action: "record.share.create", pageId: table, rowId, role: "viewer", name: "bleibt" }), 403);
+  await fails(() => act(ben, { action: "record.publish", pageId: table, rowId, enabled: true }), 403);
+  await fails(() => act(ben, { action: "form.update", pageId: table, enabled: true, internal: false }), 403);
+  // A reader of the page raised to editing by the call: the same.
+  await pageShare.startPageShare(mara, call.id, mc, { page: open, role: "editor" });
+  assert.equal(await roleOf(vera, open), "editor");
+  await fails(() => act(vera, { action: "share.create", pageId: open, role: "viewer", name: "bleibt" }), 403);
+  // The person who edits the page on their own right still shares it.
+  const made = await act(mara, { action: "share.create", pageId: plan, role: "viewer", name: "Team" });
+  assert.ok(made.token);
+  assert.equal((await one<{ n: number }>("SELECT count(*) n FROM share_links WHERE root_id=? AND call_id IS NULL", plan))!.n, 1);
+  await store.leaveCall(vera, call.id, vc);
+  await store.leaveCall(ben, call.id, bc);
+  await store.leaveCall(mara, call.id, mc);
+});
+
 test("a shared page: never from an encrypted space, never another workspace's", async () => {
   const room = await newPage("Raum");
   const vault = (await act(mara, { action: "space.create", workspaceId: wid, name: "Tresor" })).id as string;

@@ -32,7 +32,9 @@ function memoryStorage() {
 
 test("the central step removes the offline copy and the tab's keys of the person", () => {
   const step = source("components/sign-out.ts");
-  assert.match(step, /export async function clearAccountData\(\) \{\s*await disableOffline\(\)[^\n]*\n\s*clearAppCache\(\);/);
+  assert.match(step, /export async function clearAccountData\(\) \{\s*await disableOffline\(\)[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)?await forgetDesktopMailWatch\(\);\s*clearAppCache\(\);/);
+  // In the desktop app, the mail accounts it watches while Flowplan is closed (lib/mail-desktop-watch.ts).
+  assert.match(step, /import \{ forgetDesktopMailWatch \} from "@\/lib\/mail-desktop-watch";/);
   // Nothing that holds changes not sent yet is dropped here.
   for (const unsynced of ["clearPendingReviews", "deleteDatabase", "removeSession", "dropUpload", "localStorage"])
     assert.ok(!step.includes(unsynced), unsynced);

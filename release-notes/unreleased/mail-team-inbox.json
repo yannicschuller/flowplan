@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Team-Postfach in geteilten Postfächern: Unterhaltungen zuweisen, Status Offen, Wartet oder Erledigt, interne Notizen und Ansichten wie Meine und Nicht zugewiesen – verschlüsselt mit dem Schlüssel des Postfachs.",
+  "en": "Team inbox in shared mailboxes: assign conversations, the status Open, Waiting or Done, internal notes and views such as Mine and Unassigned – encrypted with the mailbox's key.",
+  "issues": [1442]
+}

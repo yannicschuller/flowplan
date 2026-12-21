@@ -192,7 +192,7 @@ async function extraEntries(x: ExtraItem): Promise<{ payload: string; entries: [
 // Catalog templates that need the instance itself (the survey builder) or
 // are more than one page (a start page with linked databases – a package
 // carries one page) stay out.
-export const OFFICIAL_SKIPPED = ["survey", "novel", "serviceDesk"];
+export const OFFICIAL_SKIPPED = ["survey", "novel", "serviceDesk", "crmSuite"];
 
 export async function officialPackages(version: string, previews: Map<string, Buffer> = new Map()): Promise<OfficialPackage[]> {
   const out: OfficialPackage[] = [];

@@ -124,8 +124,10 @@ test("independent links enforce read, comment and edit rights, hide tokens and r
     name: "Guest",
     body: "Public feedback",
   });
-  assert.equal((await sharedContent(read, pid)).comments.length, 1);
-  assert.equal((await sharedContent(read, pid)).comments[0].body, "Public feedback");
+  // A guest comment stays with the link it was written through.
+  assert.equal((await sharedContent(comment, pid)).comments.length, 1);
+  assert.equal((await sharedContent(comment, pid)).comments[0].body, "Public feedback");
+  assert.deepEqual((await sharedContent(read, pid)).comments, []);
   assert.equal((await pageData(owner, pid)).comments.length, 2);
   await save(
     edit,
@@ -148,6 +150,23 @@ test("independent links enforce read, comment and edit rights, hide tokens and r
     name: "Guest",
     body: "Still allowed",
   });
+});
+
+test("guest comments are shown only on their own link; older ones only to members", async () => {
+  const pid = await page(),
+    alpha = await link(pid, "commenter"),
+    beta = await link(pid, "commenter"),
+    viewing = await link(pid);
+  // A comment from before links kept their comments apart (no link noted).
+  await run("INSERT INTO shared_comments(id,page_id,row_id,name,body) VALUES(?,?,?,?,?)", id(), pid, null, "Früher", "Alter Gastkommentar");
+  await mutateSharedContent(alpha, { action: "comment", pageId: pid, name: "Client Alpha", body: "Alpha only" });
+  await mutateSharedContent(beta, { action: "comment", pageId: pid, name: "Client Beta", body: "Beta only" });
+  assert.deepEqual((await sharedContent(alpha, pid)).comments.map((c) => c.body), ["Alpha only"]);
+  assert.deepEqual((await sharedContent(beta, pid)).comments.map((c) => c.body), ["Beta only"]);
+  assert.deepEqual((await sharedContent(viewing, pid)).comments, []);
+  // Members see every guest comment, the older one too.
+  const bodies = (await pageData(owner, pid)).comments.map((c: { body: string }) => c.body);
+  for (const body of ["Alter Gastkommentar", "Alpha only", "Beta only"]) assert.ok(bodies.includes(body), body);
 });
 
 test("guest edits enforce version, locks, selected subtree and file boundaries", async () => {

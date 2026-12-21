@@ -8,13 +8,15 @@
 // and handing the mail to Flowplan (task, page, record, reference) and to
 // the AI, both only on a click.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   ArrowBendDoubleUpLeft,
   ArrowBendUpLeft,
   ArrowBendUpRight,
   CaretLeft,
+  CaretUp,
+  ClockCountdown,
   DotsThree,
   DownloadSimple,
   EnvelopeOpen,
@@ -23,11 +25,13 @@ import {
   FolderSimple,
   ImageBroken,
   Paperclip,
+  PencilSimple,
   Trash,
 } from "@phosphor-icons/react";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import type { OmittedAttachment, ParsedAttachment, ParsedMail } from "@/lib/mail/mime";
 import { frameDocument, linkify } from "@/lib/mail-app/content";
+import { htmlWithoutQuote, splitQuote } from "@/lib/mail-app/quotes";
 import { isFlagged, isUnread, type ListedEnvelope } from "@/lib/mail-app/inbox";
 import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
@@ -42,6 +46,12 @@ import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { MailLinkMenuItems, MailAiBar, type MailLinkAction } from "./mail-actions";
 
 export type ReplyKind = "reply" | "replyAll" | "forward";
+
+// "Abmelden" and invitations (components/mail/mail-extras.tsx), loaded with
+// the first mail that has one.
+const MailExtras = lazy(() => import("./mail-extras"));
+const mayHaveExtras = (mail: ParsedMail) =>
+  mail.headers.some((h) => h.key.toLowerCase() === "list-unsubscribe") || mail.attachments.some((a) => /^text\/calendar\b/i.test(a.mimeType) || /\.ics$/i.test(a.filename ?? ""));
 
 const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const who = (a: { name?: string; address: string } | null | undefined) => (a ? (a.name ? `${a.name} <${a.address}>` : a.address) : "");
@@ -65,8 +75,20 @@ export function MailReader({
   onReply,
   onLink,
   onClosed,
+  embedded,
+  onCollapse,
+  focusOnLoad = true,
+  onSnooze,
+  onEdit,
 }: {
   envelope: ListedEnvelope;
+  // One mail of a conversation (./mail-thread.tsx): the sender as its
+  // heading (a click folds it), quoted text folded behind "…".
+  embedded?: boolean;
+  onCollapse?: () => void;
+  focusOnLoad?: boolean;
+  // "Zurückstellen …" (components/mail/organise-ui.tsx).
+  onSnooze?: (messages: ListedEnvelope[]) => void;
   // Phones: back to the list.
   onBack?: () => void;
   // `draft`: the AI's reply text to start with.
@@ -74,6 +96,8 @@ export function MailReader({
   onLink: (action: MailLinkAction, mail: ParsedMail) => void;
   // The mail left this folder (archived, deleted, moved).
   onClosed: () => void;
+  // A saved draft (flowplan#1409): continue writing it in the editor.
+  onEdit?: (mail: ParsedMail) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -82,7 +106,10 @@ export function MailReader({
   const [mail, setMail] = useState<ParsedMail | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loadOnce, setLoadOnce] = useState(false);
+  const [quoteShown, setQuoteShown] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const ownId = useId();
+  const headingId = embedded ? ownId : "mail-reader-subject";
   const { account, folder, uid } = envelope;
   const accountInfo = runtime.account(account);
   const sender = envelope.from[0]?.address ?? mail?.from?.address ?? "";
@@ -97,7 +124,7 @@ export function MailReader({
       .then((parsed) => {
         if (!live) return;
         setMail(parsed);
-        requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+        if (focusOnLoad) requestAnimationFrame(() => heading.current?.focus({ preventScroll: !embedded }));
       })
       .catch((e) => live && setError(e));
     return () => {
@@ -130,8 +157,28 @@ export function MailReader({
     let html = result.html;
     for (const [blob, data] of dataUrls) html = html.split(blob).join(data);
     for (const url of blobs) URL.revokeObjectURL(url);
-    return { doc: frameDocument(html, { allowRemote, dark: ctx.dark, colors: frameColors() }), blocked: result.blockedRemote };
-  }, [mail, allowRemote, ctx.dark]);
+    // In a conversation the trailing quote waits behind "…".
+    const folded = embedded && !quoteShown ? htmlWithoutQuote(html) : null;
+    return { doc: frameDocument(folded ?? html, { allowRemote, dark: ctx.dark, colors: frameColors() }), blocked: result.blockedRemote, folded: folded !== null };
+  }, [mail, allowRemote, ctx.dark, embedded, quoteShown]);
+  const text = useMemo(() => {
+    const full = mail?.text ?? "";
+    if (!embedded || quoteShown) return { shown: full, folded: false };
+    const parts = splitQuote(full);
+    return { shown: parts.quote ? parts.body : full, folded: !!parts.quote };
+  }, [mail, embedded, quoteShown]);
+  const quoteToggle = (body?.folded || text.folded || quoteShown) && embedded && (
+    <button
+      type="button"
+      className="mail-quote-toggle"
+      aria-expanded={quoteShown}
+      aria-label={quoteShown ? t("Zitierten Text ausblenden", "Hide quoted text") : t("Zitierten Text zeigen", "Show quoted text")}
+      title={quoteShown ? t("Zitierten Text ausblenden", "Hide quoted text") : t("Zitierten Text zeigen", "Show quoted text")}
+      onClick={() => setQuoteShown(!quoteShown)}
+    >
+      …
+    </button>
+  );
 
   const files = (mail?.attachments ?? []).filter((a) => !(a.related && a.contentId) || a.disposition === "attachment");
   const date = mail?.date ?? new Date(envelope.date);
@@ -144,10 +191,66 @@ export function MailReader({
     void work().catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)));
   };
 
+  const meta = (
+    <dl className="mail-reader-meta">
+      {!embedded && (
+        <>
+          <dt>{t("Von", "From")}</dt>
+          <dd>{who(mail?.from ?? envelope.from[0])}</dd>
+        </>
+      )}
+      {(mail?.to.length ?? envelope.to.length) > 0 && (
+        <>
+          <dt>{t("An", "To")}</dt>
+          <dd>{(mail?.to ?? envelope.to).map(who).join(", ")}</dd>
+        </>
+      )}
+      {(mail?.cc.length ?? 0) > 0 && (
+        <>
+          <dt>{t("Cc", "Cc")}</dt>
+          <dd>{mail!.cc.map(who).join(", ")}</dd>
+        </>
+      )}
+      <dt>{t("Datum", "Date")}</dt>
+      <dd>
+        <time dateTime={date.toISOString()}>{dateText}</time>
+        {snapshot.accounts.length > 1 && accountInfo && <span className="mail-reader-account"> · {accountLabel(accountInfo)}</span>}
+      </dd>
+    </dl>
+  );
+  let head: ReactNode;
+  if (embedded)
+    head = (
+      <header className="mail-reader-head mail-thread-head-open">
+        <h3 id={headingId} ref={heading} tabIndex={-1}>
+          <button type="button" className="mail-thread-sender" aria-expanded="true" onClick={onCollapse} title={t("Zuklappen", "Collapse")}>
+            <span>{who(mail?.from ?? envelope.from[0])}</span>
+            <CaretUp size={14} aria-hidden="true" />
+          </button>
+        </h3>
+        {meta}
+      </header>
+    );
+  else
+    head = (
+      <header className="mail-reader-head">
+        <h2 id={headingId} ref={heading} tabIndex={-1}>
+          {envelope.subject || t("(ohne Betreff)", "(no subject)")}
+        </h2>
+        {meta}
+      </header>
+    );
+
   return (
-    <article className="mail-reader" aria-labelledby="mail-reader-subject">
+    <article className={`mail-reader${embedded ? " mail-reader-embedded" : ""}`} aria-labelledby={headingId}>
+      {embedded && head}
       <div className="mail-reader-bar" role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
         {onBack && <IconButton label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
+        {onEdit && (
+          <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>
+            {t("Bearbeiten", "Edit")}
+          </Button>
+        )}
         <IconButton label={t("Antworten (R)", "Reply (R)")} icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
         <IconButton label={t("Allen antworten (A)", "Reply all (A)")} icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
         <IconButton label={t("Weiterleiten (F)", "Forward (F)")} icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
@@ -192,6 +295,12 @@ export function MailReader({
                   </Dropdown.Portal>
                 </Dropdown.Sub>
               )}
+              {onSnooze && (
+                <Dropdown.Item className="dropdown-item" onSelect={() => onSnooze([envelope])}>
+                  <ClockCountdown />
+                  {t("Zurückstellen …", "Snooze …")}
+                </Dropdown.Item>
+              )}
               {mail && <MailLinkMenuItems onSelect={(action) => onLink(action, mail)} />}
               <Dropdown.Separator className="dropdown-separator" />
               <Dropdown.Item
@@ -211,33 +320,13 @@ export function MailReader({
           </Dropdown.Portal>
         </Dropdown.Root>
       </div>
-      <header className="mail-reader-head">
-        <h2 id="mail-reader-subject" ref={heading} tabIndex={-1}>
-          {envelope.subject || t("(ohne Betreff)", "(no subject)")}
-        </h2>
-        <dl className="mail-reader-meta">
-          <dt>{t("Von", "From")}</dt>
-          <dd>{who(mail?.from ?? envelope.from[0])}</dd>
-          {(mail?.to.length ?? envelope.to.length) > 0 && (
-            <>
-              <dt>{t("An", "To")}</dt>
-              <dd>{(mail?.to ?? envelope.to).map(who).join(", ")}</dd>
-            </>
-          )}
-          {(mail?.cc.length ?? 0) > 0 && (
-            <>
-              <dt>{t("Cc", "Cc")}</dt>
-              <dd>{mail!.cc.map(who).join(", ")}</dd>
-            </>
-          )}
-          <dt>{t("Datum", "Date")}</dt>
-          <dd>
-            <time dateTime={date.toISOString()}>{dateText}</time>
-            {snapshot.accounts.length > 1 && accountInfo && <span className="mail-reader-account"> · {accountLabel(accountInfo)}</span>}
-          </dd>
-        </dl>
-      </header>
+      {!embedded && head}
       {ctx.boot.ai && mail && <MailAiBar envelope={envelope} mail={mail} onDraftReply={(text) => onReply("reply", mail, text)} />}
+      {mail && mayHaveExtras(mail) && (
+        <Suspense fallback={null}>
+          <MailExtras mail={mail} envelope={envelope} />
+        </Suspense>
+      )}
       {body && body.blocked > 0 && !allowRemote && (
         <div className="mail-images-bar" role="note">
           <ImageBroken size={16} aria-hidden="true" />
@@ -269,7 +358,7 @@ export function MailReader({
           />
         ) : (
           <div className="mail-text">
-            {linkify(mail.text ?? "").map((part, i) =>
+            {linkify(text.shown).map((part, i) =>
               part.href ? (
                 <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
                   {part.text}
@@ -280,6 +369,7 @@ export function MailReader({
             )}
           </div>
         )}
+        {mail && quoteToggle}
       </div>
       {(files.length > 0 || !!mail?.omitted?.length) && (
         <Attachments

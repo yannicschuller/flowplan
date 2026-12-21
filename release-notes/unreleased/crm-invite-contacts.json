@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Mail-Client: Beim Übernehmen einer Einladung in den Kalender werden Organisator und Teilnehmer per Mailadresse mit deiner Kontakte-Datenbank abgeglichen und mit dem Termin verknüpft; Unbekannte legst du mit einem Klick als Kontakt an.",
+  "en": "Mail client: when you add an invitation to a calendar, its organizer and attendees are matched with your contacts database by email address and linked to the event; unknown people become a contact with one click.",
+  "issues": [1445]
+}
