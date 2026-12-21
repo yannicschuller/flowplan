@@ -3315,7 +3315,6 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Contacts: find and merge duplicates",
     covers: ["components/contact-duplicates.tsx", "components/contacts.tsx"],
-    devices: ["desktop"],
     steps: async (page, ctx) => {
       const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Customers" });
       for (const cells of [
@@ -3325,8 +3324,8 @@ const databaseScenes: Scene[] = [
       ])
         await ctx.command({ action: "row.create", pageId: id, cells });
       await ctx.open(`#page=${id}`);
-      await page.getByRole("button", { name: "Contacts", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Find duplicates …" }).click();
+      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Find duplicates …" }).click();
       await dialog(page, "Find duplicates").getByRole("button", { name: "Merge" }).waitFor({ timeout: 15_000 });
     },
   },
@@ -3336,12 +3335,11 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Contacts: subscribe as address book (CardDAV)",
     covers: ["components/contacts.tsx"],
-    devices: ["desktop"],
     steps: async (page, ctx) => {
       const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Address book" });
       await ctx.open(`#page=${id}`);
-      await page.getByRole("button", { name: "Contacts", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Subscribe as address book (CardDAV) …" }).click();
+      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Subscribe as address book (CardDAV) …" }).click();
       await dialog(page, "Subscribe as address book").getByRole("checkbox", { name: "Notes" }).uncheck();
     },
   },
