@@ -268,8 +268,10 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
   await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible();
   await expectOpen(page, false);
   // The first touch loads the phone's own chunk (modules/ui/phone-chunk.ts): done
-  // before, as on a phone that was already used.
-  await page.touchscreen.tap(195, 300);
+  // before, as on a phone that was already used. On the document's text: in
+  // K-Note's page layout a fixed point (195, 300) lands on "add property",
+  // whose sheet then took the Escape that closes the drawer below.
+  await page.locator(".page-content .ProseMirror").first().tap();
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(noteNetworkBusy);
   await page.waitForTimeout(1000);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

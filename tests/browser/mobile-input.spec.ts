@@ -190,7 +190,6 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "off");
-  await expect(page.locator(".home-footnote")).toBeVisible();
   await expect(page.locator(".home-footnote .kbd-hint")).toHaveCount(0);
 
   // A hardware keyboard gives itself away: the hints come back.

@@ -3756,7 +3756,7 @@
     },
     "tests/browser/mobile-drawer-smooth.spec.ts": {
       "upstream": "443e32af15482309298b8c0cd4e44ce339baea76",
-      "fork": "b50658cc0672d46c5da58ae15d89326819fdaee8"
+      "fork": "4c6bdd7b7bc5953b6cd7dfc8d2fef7b33fc7b057"
     },
     "tests/browser/mobile-drawer.spec.ts": {
       "upstream": "91306d4aaf0f332cbc40723de4d0ee14157435dc",
@@ -3772,7 +3772,7 @@
     },
     "tests/browser/mobile-input.spec.ts": {
       "upstream": "94f6e6a47bebcd3d79112a400611b717327cc1a2",
-      "fork": "53724eb222f3bbb6af3496c61f7f4e86993a00b8"
+      "fork": "f5cb7907e9a8a804c6cb8554526035b1e7263ddc"
     },
     "tests/browser/mobile-native-feel.spec.ts": {
       "upstream": "c0eb589d96325220253006eb9223f04493ac884f",

@@ -110,7 +110,7 @@
       "to": [
         "tests/browser/mobile-drawer-smooth.spec.ts"
       ],
-      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations."
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations. The slide test's first touch taps the document text instead of the point (195, 300): in K-Note's page layout that point is the \"add property\" button, whose sheet stayed open and took the Escape meant to close the drawer in the retry path."
     },
     {
       "from": "tests/browser/loading-skeletons.spec.ts",
@@ -22101,7 +22101,7 @@
       "to": [
         "tests/browser/mobile-input.spec.ts"
       ],
-      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results and Home footnote. The phone palette omits the shortcut row and key elements entirely. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the iOS bridge in the page’s init script with its existing platform and version. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results. Since #1374 the Home footnote is only the search hint, shown with keyboard hints, so the app reload no longer waits for it (upstream dropped that wait too). The phone palette omits the shortcut row and key elements entirely. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the iOS bridge in the page’s init script with its existing platform and version. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
     },
     {
       "from": "tests/database-phone.test.ts",
