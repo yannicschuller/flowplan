@@ -574,8 +574,20 @@ const PIN_BURST = 5,
   PIN_BURST_MS = 5 * 60_000,
   PIN_PER_DAY = 20,
   DAY_MS = 86_400_000;
+// "salt:hash:digits": the number of digits goes along, so the lock screen
+// shows that many boxes and opens once the last one is typed (like a phone's
+// lock screen, which shows the length too). checkPin reads only salt and
+// hash; PINs set before this have no length (null).
 function pinHash(pin: string, salt = randomBytes(16).toString("hex")) {
-  return `${salt}:${scryptSync(pin, salt, 32).toString("hex")}`;
+  return `${salt}:${scryptSync(pin, salt, 32).toString("hex")}:${pin.length}`;
+}
+export function pinDigits(stored: string | null | undefined) {
+  const digits = Number((stored || "").split(":")[2]);
+  return Number.isInteger(digits) && digits >= 4 && digits <= 8 ? digits : null;
+}
+// The length of a journal's PIN for its lock screen (null: unknown).
+export async function journalPinDigits(journalId: string) {
+  return pinDigits((await settingsRow(journalId))?.lock_hash);
 }
 // New PINs have six to eight digits; shorter ones set earlier keep working.
 export const pinSchema = z.string().regex(/^\d{6,8}$/, "Die PIN hat 6 bis 8 Ziffern.");

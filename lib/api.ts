@@ -172,6 +172,7 @@ import {
   mayResetJournalLock,
   journalLockPasskey,
   journalAppUnlock,
+  journalPinDigits,
   journalOf,
   journalSettings,
   journalSidebarModes,
@@ -851,7 +852,16 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
 async function journalLockInfo(user: Identity, journal: Page) {
-  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal), appUnlock: await journalAppUnlock(user, journal) };
+  return {
+    journalId: journal.id,
+    // The lock screen's heading and icon, and how many boxes the PIN has.
+    title: journal.title,
+    icon: journal.icon,
+    digits: await journalPinDigits(journal.id),
+    canReset: await mayResetJournalLock(user, journal),
+    passkey: await journalLockPasskey(user, journal),
+    appUnlock: await journalAppUnlock(user, journal),
+  };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
