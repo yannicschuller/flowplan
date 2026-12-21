@@ -104,10 +104,21 @@ type ContactField = { id: string; name: string; type: string };
 type ContactRow = { cells: Record<string, unknown> };
 const EMAIL = /^[^\s@<>()",;]{1,64}@[^\s@<>()",;.]+(\.[^\s@<>()",;.]+)+$/;
 
+// The text outside of tags, without any "<" or ">" (one pass).
+function withoutTags(value: string) {
+  let out = "",
+    inTag = false;
+  for (const ch of value) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
 const plain = (value: unknown): string => {
   // Rich text keeps its tags; a name is plain text (shown as React text),
   // so any "<" or ">" left after removing the tags goes too.
-  if (typeof value === "string") return value.replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim();
+  if (typeof value === "string") return withoutTags(value).trim();
   if (typeof value === "number") return String(value);
   return "";
 };
