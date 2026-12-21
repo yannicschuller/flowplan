@@ -5,6 +5,7 @@
 import { MeetingNoteButton } from "./meeting-note-button";
 import { JournalDaysPanel } from "./journal-days-settings";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
+import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
@@ -1512,6 +1513,7 @@ export function JournalLockScreen({
   journalId,
   canReset = false,
   passkey = false,
+  appUnlock,
   onUnlocked,
 }: {
   journalId: string;
@@ -1520,9 +1522,14 @@ export function JournalLockScreen({
   // Whoever set the PIN (and has a passkey) may unlock with it instead,
   // where this window offers passkeys (components/passkey-unlock.ts).
   passkey?: boolean;
+  // Face ID, Touch ID or the fingerprint in the app, for whoever set the
+  // PIN (components/app-unlock.tsx).
+  appUnlock?: AppUnlockInfo;
   onUnlocked: () => Promise<unknown> | void;
 }) {
   const t = useT();
+  const app = useAppUnlock(appUnlock);
+  const [offer, setOffer] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1545,6 +1552,18 @@ export function JournalLockScreen({
       await onUnlocked();
     } catch (err) {
       setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const withApp = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await unlockWithApp({ kind: "journal", id: journalId });
+      await onUnlocked();
+    } catch (err) {
+      if (!(err instanceof AppUnlockCancelled)) setError(message(err));
     } finally {
       setBusy(false);
     }
@@ -1591,6 +1610,7 @@ export function JournalLockScreen({
         setError("");
         try {
           await api("/api/command", { action: "journal.unlock", pageId: journalId, pin });
+          if (offer && app.canOffer && appUnlock) await acceptAppUnlockOffer({ kind: "journal", id: journalId }, { pin }, appUnlock, app.stored, app.name);
           await onUnlocked();
         } catch (err) {
           setError(message(err));
@@ -1613,9 +1633,11 @@ export function JournalLockScreen({
         onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
       />
       {error && <p className="journal-lock-error" role="alert">{error}</p>}
+      {app.canOffer && <AppUnlockOffer name={app.name} checked={offer} onChange={setOffer} />}
       <button type="submit" className="button primary" disabled={busy || pin.length < 4}>
         {t("Entsperren", "Unlock")}
       </button>
+      {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} disabled={busy} onClick={() => void withApp()} />}
       {passkeyHere && (
         <button type="button" className="button" disabled={busy} onClick={() => void withPasskey()}>
           <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}

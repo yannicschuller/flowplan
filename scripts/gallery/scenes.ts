@@ -20,6 +20,42 @@ import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 // scene shows; tests/gallery-coverage.test.ts checks that every such file
 // has a scene or is listed in scripts/gallery/uncovered.json.
 
+// The iPhone app's bridge with Face ID (lib/app-biometric.ts) for the
+// lock screens' "Unlock with Face ID": `slots` already hold a secret.
+// A script as text, not a function: tsx (keepNames) wraps the bridge's
+// arrow functions in `__name(…)`, which the page does not have, so the
+// script threw and the page never saw a bridge.
+async function fakeBiometricApp(page: Page, slots: string[]) {
+  await page.addInitScript(`window.FlowplanApp = Object.freeze({
+    platform: "ios",
+    version: "1.5.0",
+    biometricUnlock: Object.freeze({
+      version: 1,
+      status: async () => ({ available: true, kind: "face", slots: ${JSON.stringify(slots)} }),
+      save: async () => undefined,
+      read: async () => "${"A".repeat(43)}",
+      remove: async () => undefined,
+    }),
+  });`);
+}
+// A journal with a PIN, locked, its lock screen's app unlock as given.
+async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+  await ctx.command({ action: "journal.relock", pageId: journal });
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.locked) data.locked.appUnlock = appUnlock;
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await fakeBiometricApp(page, appUnlock.ready ? ["unlock"] : []);
+  await ctx.open(`#page=${journal}`);
+}
+
 // ------------------------------------------------------------------ helpers
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
@@ -4717,6 +4753,29 @@ const journalScenes: Scene[] = [
     },
   },
   {
+    // The same lock screen in the iPhone app with Face ID set up there
+    // (components/app-unlock.tsx, lib/app-unlock.ts): "Unlock with Face ID".
+    id: "journal-lock-app-unlock",
+    group: "Journal",
+    title: "Journal locked with a PIN (Face ID in the app)",
+    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/protected-lock.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournalWithApp(page, ctx, { allowed: true, key: true, ready: true });
+      await button(page, "Unlock with Face ID").waitFor();
+    },
+  },
+  {
+    // Not set up yet: the offer below the PIN.
+    id: "journal-lock-app-offer",
+    group: "Journal",
+    title: "Journal locked with a PIN (offer Face ID in the app)",
+    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournalWithApp(page, ctx, { allowed: true, key: false, ready: false });
+      await page.getByLabel("Unlock with Face ID in this app from now on").waitFor();
+    },
+  },
+  {
     // The "Days" tab: how new days are named (#560, #571).
     id: "journal-settings-days",
     group: "Journal",
@@ -5699,6 +5758,26 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   },
 }));
 
+// Settings → Account & security with an app that unlocks with Face ID
+// (components/app-unlocks.tsx).
+const appUnlockScenes: Scene[] = [
+  {
+    id: "settings-account-app-unlock",
+    group: "Settings",
+    title: "Account & security: unlocking in the app",
+    covers: ["components/app-unlocks.tsx", "components/settings/user/account.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/auth/app-unlocks", (route) =>
+        route.fulfill({
+          json: { keys: [{ id: "k1", label: "Flowplan app · iPhone", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), locks: 2, current: false }] },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "account" }));
+      await page.locator("#app-unlock").scrollIntoViewIfNeeded();
+    },
+  },
+];
+
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
   // The language menu of the sign-in page: a popover, a sheet on phones.
@@ -6385,6 +6464,33 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    // Locked mail in the iPhone app with Face ID set up for the vault
+    // (lib/mail-vault.ts devices, lib/app-biometric.ts).
+    id: "mail-unlock-app",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: unlock with Face ID in the app",
+    covers: ["components/mail/vault-screens.tsx", "components/app-unlock.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      const wrap = { alg: "HKDF-SHA256/AES-256-GCM", v: 1, salt: "AA==", iv: "AA==", ct: "AA==" };
+      const vault = {
+        version: 1,
+        updatedAt: 0,
+        format: 1,
+        passphrase: { alg: "PBKDF2-SHA256/AES-256-GCM", v: 1, salt: "AA==", iterations: 600000, iv: "AA==", ct: "AA==" },
+        recovery: wrap,
+        prf: [],
+        devices: [{ id: "gallery-iphone", label: "Flowplan app · iPhone", createdAt: 0, wrap }],
+        data: { alg: "AES-256-GCM", v: 1, iv: "AA==", ct: "AA==" },
+      };
+      await page.route("**/api/mail/vault", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { vault } }) : route.fallback()));
+      await fakeBiometricApp(page, ["mail"]);
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "Unlock mail" }).waitFor();
+      await button(page, "Unlock with Face ID").waitFor();
+    },
+  },
+  {
     id: "mail-inbox",
     instanceSettings: MAIL_ON,
     group: "Pages",
@@ -6646,6 +6752,7 @@ export const SCENES: Scene[] = [
   ...journalScenes,
   ...dialogScenes,
   ...sectionScenes,
+  ...appUnlockScenes,
   ...authScenes,
   ...publicScenes,
   ...errorScenes,
