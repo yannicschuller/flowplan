@@ -82,7 +82,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `search` | Volltextsuche über Seiten, Datensätze, Kommentare und Dateiinhalte; versteht auch #Tag, OR, NOT, created_by:, created:, type:, in:, title: | Lesen |
 | `list_collections` | Sammlungen eines Arbeitsbereichs (eigene und geteilte) mit ihrer Abfrage | Lesen |
 | `run_collection` | Die Seiten und Datensätze, die jetzt zu einer Sammlung passen, mit deinen Rechten | Lesen |
-| `read_page` | Eine Seite als Markdown; Datenbanken mit ihren Datensätzen, Whiteboards mit ihren Racks, Geräten, Ports und Kabeln; Erwähnungen, Status, Linkkarten, Spalten und Einbettungen als [Direktiven](/mcp-blocks) {since=0.13.3}; lange Texte in Teilen von 100.000 Zeichen (`offset`), Datenbanken 50 Datensätze je Aufruf (`recordOffset`, `recordLimit`) {since=0.15.1} | Lesen |
+| `read_page` | Eine Seite als Markdown; Datenbanken mit ihren Datensätzen, Whiteboards mit ihren Racks, Geräten, Ports und Kabeln; Erwähnungen, Status, Linkkarten, Spalten und Einbettungen als [Direktiven](/mcp-blocks) {since=0.13.3}; lange Texte in Teilen von 100.000 Zeichen (`offset`), Datenbanken 50 Datensätze je Aufruf (`recordOffset`, `recordLimit`) {since=0.16.0} | Lesen |
 | `read_whiteboard` | Die [Elemente eines Whiteboards](/mcp-blocks#whiteboards) mit ihren IDs {since=0.13.3} | Lesen |
 | `query_database` | Datensätze mit Eigenschaften nach Namen, Eigenschaftsdefinitionen, Ansichten; Textfilter, eine gespeicherte Ansicht, Blättern | Lesen |
 | `get_record` | Ein Datensatz mit allen Eigenschaften und seinem Datensatzdokument | Lesen |
@@ -94,7 +94,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `append_to_page` | Hängt Markdown ans Ende eines Dokuments an | Schreiben |
 | `update_page` | Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} | Schreiben |
 | `move_page` | Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} | Schreiben |
-| `duplicate_page` | Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.15.1} | Schreiben |
+| `duplicate_page` | Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} | Schreiben |
 | `trash_page` | Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} | Schreiben |
 | `set_task` | Hakt eine Aufgabe ab oder wieder auf, setzt Status, Fälligkeit und zugewiesene Person {since=0.9.8} | Schreiben |
 | `create_record` | Neuer Datensatz; Eigenschaften nach Namen, optional mit Datensatzdokument (`document`, Markdown) | Schreiben |
@@ -103,7 +103,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `add_property`, `update_property`, `delete_property` | Eigenschaften einer Datenbank anlegen, ändern und löschen {since=0.13.2} | Schreiben |
 | `set_view` | Ansichten einer Datenbank anlegen, ändern und löschen {since=0.13.3} | Schreiben |
 | `create_space`, `update_space` | Einen Bereich anlegen, Name, Symbol und Bibliothek ändern {since=0.13.3} | Schreiben |
-| `duplicate_space` | Kopiert einen Bereich mit allen Seiten und seinen Unterbereichen, etwa aus einer Vorlage {since=0.15.1} | Schreiben |
+| `duplicate_space` | Kopiert einen Bereich mit allen Seiten und seinen Unterbereichen, etwa aus einer Vorlage {since=0.16.0} | Schreiben |
 | `upload_file` | Lädt ein Bild oder eine Datei zu einer Seite hoch und liefert Markdown zum Einfügen {since=0.13.3} | Schreiben |
 | `save_collection` | Neue Sammlung anlegen oder Name, Abfrage, Emoji und Teilen ändern | Schreiben |
 | `delete_collection` | Sammlung in den Papierkorb legen | Schreiben |

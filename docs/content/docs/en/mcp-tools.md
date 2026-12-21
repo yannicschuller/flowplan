@@ -14,7 +14,7 @@ How the [MCP tools](/mcp#tools) change pages, databases, spaces, files, workflow
 
 `move_page` follows the same rules as moving in the sidebar: editor rights at both ends, and never below the page itself or one of its sub-pages. `trash_page` and `trash_record` only move to the [trash](/pages-and-spaces#trash) – you restore from there under **Trash → Restore**, and the answer says how long the trash keeps it. **Permanent deletion is not available over MCP.**
 
-`duplicate_page` works like **Duplicate** in the page menu: the page with its sub-pages, records and attachments is copied right after the original, with "(copy)" in its title. It needs editor rights on the page and read access to everything below it; locked pages and [encrypted spaces](/encrypted-spaces) are refused. {since=0.15.1}
+`duplicate_page` works like **Duplicate** in the page menu: the page with its sub-pages, records and attachments is copied right after the original, with "(copy)" in its title. It needs editor rights on the page and read access to everything below it; locked pages and [encrypted spaces](/encrypted-spaces) are refused. {since=0.16.0}
 
 `set_task` changes one task without replacing the text: check or uncheck it, set its state, its due date or its assignee (by e-mail address or name; the person is notified). `read_page`, `get_record` and `my_tasks` name each task by `index` and `key`; with both, `set_task` refuses if the task changed in the meantime. The task's text alone works too, as long as it is unique.
 
@@ -36,7 +36,7 @@ With `properties`, a new database from `create_page` gets exactly these [propert
 
 `create_space` creates a [space](/pages-and-spaces#manage-spaces) with name, icon, `library` and `private`, with `parentId` a [sub-space](/subspaces); it needs editor rights in the workspace (no guests). `update_space` changes name, icon and library for the space's managers. [Encrypted spaces](/encrypted-spaces) stay in Flowplan.
 
-`duplicate_space` works like **Duplicate space** in the space's settings and is the way to make new spaces from a template: all pages, databases, records and attachments are copied, and the [sub-spaces](/subspaces) with their pages, as far as you see them. A sub-space can be duplicated itself; its copy goes into the same parent space. Without `name` the copy is named like the original with "(copy)", without `private: false` only you see it at first, as in the dialog. Comments, history, shares and the trash are not copied. It needs the right to manage the space. {since=0.15.1}
+`duplicate_space` works like **Duplicate space** in the space's settings and is the way to make new spaces from a template: all pages, databases, records and attachments are copied, and the [sub-spaces](/subspaces) with their pages, as far as you see them. A sub-space can be duplicated itself; its copy goes into the same parent space. Without `name` the copy is named like the original with "(copy)", without `private: false` only you see it at first, as in the dialog. Comments, history, shares and the trash are not copied. It needs the right to manage the space. {since=0.16.0}
 
 ## Upload files {since=0.13.3}
 

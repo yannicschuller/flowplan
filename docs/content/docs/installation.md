@@ -44,14 +44,25 @@ Flowplan ist Open Source (AGPL-3.0). Das fertige Image liegt in der GitHub Conta
 
 Welches Tag für den Betrieb passt, steht unter [Das passende Image-Tag](/updates#das-passende-image-tag).
 
+**Schneller mit dem Einrichtungsskript:** In einem leeren Ordner erledigt ein Befehl die drei Schritte unten:
+
+```bash
+mkdir flowplan && cd flowplan
+curl -fsSL https://flowplan.org/install | sh
+```
+
+Das Skript lädt `compose.yaml` und `.env` des neuesten Releases, fragt nach der Adresse (`APP_URL`), erzeugt einen `FLOWPLAN_SETUP_TOKEN`, prüft Docker und Port `3000`, startet nach Rückfrage mit `docker compose up -d` und zeigt am Ende die Adresse und den Link für das erste Konto. Vorhandene Dateien und Werte ändert es nur nach Rückfrage, root braucht es nicht, und ein zweiter Lauf behält, was da ist. Lesen kannst du es vorher unter [flowplan.org/install](https://flowplan.org/install). `… | FLOWPLAN_VERSION=beta sh` (oder eine Version wie `0.15.1`) wählt eine andere Version; ohne Terminal oder mit `FLOWPLAN_NONINTERACTIVE=1` fragt es nichts und nimmt `FLOWPLAN_APP_URL` und `FLOWPLAN_START=1`. {since=0.16.0}
+
+Oder von Hand:
+
 ::: steps
 
-1. Compose-Datei und Beispielkonfiguration herunterladen:
+1. Compose-Datei und Beispielkonfiguration des neuesten Releases herunterladen:
 
    ```bash
    mkdir flowplan && cd flowplan
-   curl -O https://raw.githubusercontent.com/yannicschuller/flowplan/main/compose.yaml
-   curl -o .env https://raw.githubusercontent.com/yannicschuller/flowplan/main/.env.example
+   curl -fsSLo compose.yaml https://flowplan.org/compose.yaml
+   curl -fsSLo .env https://flowplan.org/env.example
    ```
 
 2. In `.env` mindestens die öffentliche Adresse setzen:
@@ -100,7 +111,7 @@ docker run -d --name flowplan \
   flowplan:latest
 ```
 
-Build-Argumente: `PG_CLIENT_MAJOR` (Standard `18`) wählt die Version von `pg_dump`, `pg_restore` und `psql` im Image – mindestens die Hauptversion deines PostgreSQL-Servers ([PostgreSQL](/postgresql)). `FLOWPLAN_SKIP_TYPECHECK=1` ist nur für die Entwicklung gedacht: Es überspringt die TypeScript-Prüfung beim Build, wenn sie wie in unserem CI schon gelaufen ist. `FLOWPLAN_DEPLOYMENT_ID` legt die Deployment-ID fest (Standard `v<Version>-<Commit>`, `off`: keine), mit der Browser bei einem Rolling Update keine Versionen mischen ([Hochverfügbarkeit](/high-availability#updates-ohne-unterbrechung)). {since=0.10.0} `FLOWPLAN_BUILD_CACHE=off` baut ohne den Build-Cache von Next.js, wenn der Rechner beim Bauen knapp an Arbeitsspeicher ist. {since=0.15.1}
+Build-Argumente: `PG_CLIENT_MAJOR` (Standard `18`) wählt die Version von `pg_dump`, `pg_restore` und `psql` im Image – mindestens die Hauptversion deines PostgreSQL-Servers ([PostgreSQL](/postgresql)). `FLOWPLAN_SKIP_TYPECHECK=1` ist nur für die Entwicklung gedacht: Es überspringt die TypeScript-Prüfung beim Build, wenn sie wie in unserem CI schon gelaufen ist. `FLOWPLAN_DEPLOYMENT_ID` legt die Deployment-ID fest (Standard `v<Version>-<Commit>`, `off`: keine), mit der Browser bei einem Rolling Update keine Versionen mischen ([Hochverfügbarkeit](/high-availability#updates-ohne-unterbrechung)). {since=0.10.0} `FLOWPLAN_BUILD_CACHE=off` baut ohne den Build-Cache von Next.js, wenn der Rechner beim Bauen knapp an Arbeitsspeicher ist. {since=0.16.0}
 
 Das Image enthält Node und Litestream für die S3-Sicherung, auf Debian 13. Ein echtes `curl` ist nicht dabei; für Healthchecks, die im Container `curl` aufrufen (etwa der HTTP-Check von Coolify), steht ein kleiner Ersatz bereit, der genau das kann. {since=0.9.7} Flowplan läuft darin als UID 1000 (Benutzer `node`) oder, als root gestartet, als der Benutzer aus `PUID`/`PGID` {since=0.10.0} – nie als root ([Volume-Rechte](/coolify-and-proxy#volume-rechte)).
 

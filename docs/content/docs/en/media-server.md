@@ -69,7 +69,7 @@ docker compose --profile calls --profile recording up -d
 - **Retention:** under **Settings → Instance → Name & version → Calls → Keep recordings** (30 days by default, 0 = until someone deletes them). Then Flowplan deletes the file; a transcript stays.
 - **Storage:** the recording counts against the storage of the person who asked for it and the workspace's quota.
 
-### Record is greyed out or does not start {since=0.15.1}
+### Record is greyed out or does not start {since=0.16.0}
 
 > [!ADMIN]
 > - `LIVEKIT_EGRESS=on` or `LIVEKIT_EGRESS_DIR` (an absolute path) is missing.
