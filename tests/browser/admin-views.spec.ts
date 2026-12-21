@@ -36,6 +36,10 @@ function adminViews(page: Page) {
 }
 const parts = (seen: string[]) => new Set(seen.flatMap((v) => v.split(",")));
 
+// The app keeps a live connection open (no "network idle"): the requests
+// a step causes start within this time.
+const settle = (page: Page) => page.waitForTimeout(1500);
+
 test.beforeEach(() => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
 });
@@ -45,7 +49,7 @@ test("a section without accounts loads only the base; Users loads the people too
   const seen = adminViews(page);
   await page.goto(`${origin}/#settings/instance/mail`);
   await expect(page.locator('.settings-detail[data-detail="mail"] .setting-group').first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForLoadState("networkidle");
+  await settle(page);
   expect(seen.length).toBeGreaterThan(0);
   expect([...parts(seen)]).toEqual(["base"]);
   seen.length = 0;
@@ -66,7 +70,7 @@ test("the refresh button of a section loads its parts again, not the people's", 
   const seen = adminViews(page);
   await page.goto(`${origin}/#settings/instance/general`);
   await expect(page.locator('.settings-detail[data-detail="general"] .setting-group').first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForLoadState("networkidle");
+  await settle(page);
   seen.length = 0;
   await page.getByRole("button", { name: "Aktualisieren" }).first().click();
   await expect.poll(() => seen.length).toBeGreaterThan(0);
