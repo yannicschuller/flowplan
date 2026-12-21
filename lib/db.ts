@@ -2149,6 +2149,14 @@ function migrate(d: DatabaseSync) {
   // NULL for all. An older version ignores the columns (and serves every
   // property, as before), so no new number.
   migrateCardDavFields(d);
+  // The Apple Watch (#1471, lib/watch-tokens.ts, docs/specs/watch.md):
+  // watch_tokens (a watch's own narrow token, bound to the phone app's
+  // session it was issued from), watch_pins (the database fields a person
+  // pinned for quick actions on the watch), watch_action_log (the results
+  // of the watch's actions by their client id, so a retry acts once) and
+  // watch_audio (a voice note uploaded before its capture). An older
+  // version ignores the tables (and offers no watch), so no new number.
+  migrateWatch(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2487,6 +2495,16 @@ export function migrateAppUnlock(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
   if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
     d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
+}
+export function migrateWatch(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS watch_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,watch_id TEXT NOT NULL,platform TEXT NOT NULL DEFAULT 'watchos',name TEXT NOT NULL DEFAULT '',model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',token_hash TEXT NOT NULL UNIQUE,approval_key TEXT,created_at INTEGER NOT NULL,last_used_at INTEGER NOT NULL,UNIQUE(user_id,watch_id));
+    CREATE INDEX IF NOT EXISTS watch_tokens_session ON watch_tokens(session_token);
+    CREATE TABLE IF NOT EXISTS watch_pins(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('field','view','habits')),page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,view_id TEXT,field_id TEXT,label TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS watch_pins_user ON watch_pins(user_id,created_at);
+    CREATE TABLE IF NOT EXISTS watch_action_log(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,client_id TEXT NOT NULL,fingerprint TEXT NOT NULL,result TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,client_id));
+    CREATE INDEX IF NOT EXISTS watch_action_log_age ON watch_action_log(created_at);
+    CREATE TABLE IF NOT EXISTS watch_audio(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS watch_audio_age ON watch_audio(created_at);`);
 }
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])

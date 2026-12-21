@@ -316,6 +316,8 @@ export async function carryOverSession(previousHash: string, nextHash: string, u
     if (!(await db.one("SELECT 1 FROM sessions WHERE token=? AND user_id=?", previousHash, userId))) return 0;
     const moved = (await db.run("UPDATE mobile_devices SET session_token=? WHERE session_token=? AND user_id=?", nextHash, previousHash, userId)).changes;
     await db.run("UPDATE push_subscriptions SET session_token=? WHERE session_token=? AND user_id=?", nextHash, previousHash, userId);
+    // The watches issued from the app (#1471, lib/watch-tokens.ts) stay signed in with it.
+    await db.run("UPDATE watch_tokens SET session_token=? WHERE session_token=? AND user_id=?", nextHash, previousHash, userId);
     await db.run("DELETE FROM sessions WHERE token=? AND user_id=?", previousHash, userId);
     return moved;
   });

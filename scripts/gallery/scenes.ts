@@ -6054,6 +6054,32 @@ const appUnlockScenes: Scene[] = [
       await page.locator("#app-unlock").scrollIntoViewIfNeeded();
     },
   },
+  // The Apple Watch and its pinned quick actions (#1471, components/watch-devices.tsx).
+  {
+    id: "settings-account-watches",
+    group: "Settings",
+    title: "Account: watches and quick actions",
+    covers: ["components/watch-devices.tsx", "components/settings/user/account.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/watch/devices", (route) =>
+        route.fulfill({
+          json: { watches: [{ id: "w1", name: "Anna's Apple Watch", model: "Apple Watch Series 11", platform: "watchos", appVersion: "1.5.0", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), approvals: true }] },
+        }),
+      );
+      await page.route("**/api/watch/pins", (route) =>
+        route.fulfill({
+          json: {
+            pins: [
+              { id: "p1", kind: "field", pageId: "00000000-0000-4000-8000-000000000001", rowId: "00000000-0000-4000-8000-000000000002", fieldId: "f1", label: "Water", database: "Health", field: "Glasses", createdAt: 0 },
+              { id: "p2", kind: "habits", pageId: "00000000-0000-4000-8000-000000000003", label: "", database: "Habits", field: "", createdAt: 0 },
+            ],
+          },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "account" }));
+      await page.locator("#watches").scrollIntoViewIfNeeded();
+    },
+  },
 ];
 
 const authScenes: Scene[] = [

@@ -4800,6 +4800,24 @@ WidgetOptionsQuery = TypedDict("WidgetOptionsQuery", {
     "lang": str,  # Language of the titles (de, en, fr); the profile's language wins
 }, total=False)
 
+WatchTokenRevokeQuery = TypedDict("WatchTokenRevokeQuery", {
+    "id": str,  # The watch entry to revoke (phone or settings)
+}, total=False)
+
+WatchPinRemoveQuery = TypedDict("WatchPinRemoveQuery", {
+    "id": Required[str],  # The pin
+}, total=False)
+
+WatchSnapshotQuery = TypedDict("WatchSnapshotQuery", {
+    "today": str,  # The watch's day (YYYY-MM-DD)
+    "zone": str,  # IANA time zone
+    "lang": str,  # Language (de, en, fr); the profile's language wins
+}, total=False)
+
+WatchAudioForm = TypedDict("WatchAudioForm", {
+    "file": Required[FormFile],
+}, total=False)
+
 IntentPagesQuery = TypedDict("IntentPagesQuery", {
     "q": str,  # Part of the title
     "ids": str,  # Comma-separated page IDs
@@ -5821,6 +5839,42 @@ class FlowplanClient:
     def widget_action(self, body: "WidgetAction", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
         return self._json("POST", "/api/mobile/widgets/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
+
+    def watch_token_create(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Issue a token for a watch — Since 0.16.0. From the phone app (session or device token). Shown once; reaches only the watch endpoints; ends with the phone's session, on revocation or after 90 idle days. 10 watches per account, 10 requests per hour. (POST /api/watch/token)"""
+        return self._json("POST", "/api/watch/token", json_body=body, headers=headers)
+
+    def watch_token_revoke(self, query: Optional["WatchTokenRevokeQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Sign a watch out — Since 0.16.0. The watch itself, or the phone with `id`. (DELETE /api/watch/token)"""
+        return self._json("DELETE", "/api/watch/token", query=dict(query) if query else None, headers=headers)
+
+    def watch_devices(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The person's watches — Since 0.16.0. (GET /api/watch/devices)"""
+        return self._json("GET", "/api/watch/devices", headers=headers)
+
+    def watch_pins(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The quick actions pinned for the watch — Since 0.16.0. (GET /api/watch/pins)"""
+        return self._json("GET", "/api/watch/pins", headers=headers)
+
+    def watch_pin_create(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Pin a database property for the watch — Since 0.16.0. A record's property (`rowId`), a view's first 8 records (`viewId`) or a habit database (`kind: "habits"`); checkbox, select, number or text the person may change. At most 20. (POST /api/watch/pins)"""
+        return self._json("POST", "/api/watch/pins", json_body=body, headers=headers)
+
+    def watch_pin_remove(self, query: "WatchPinRemoveQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Remove a pinned quick action — Since 0.16.0. (DELETE /api/watch/pins)"""
+        return self._json("DELETE", "/api/watch/pins", query=dict(query) if query else None, headers=headers)
+
+    def watch_snapshot(self, query: Optional["WatchSnapshotQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; end-to-end encrypted spaces left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot)"""
+        return self._json("GET", "/api/watch/snapshot", query=dict(query) if query else None, headers=headers)
+
+    def watch_actions(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """What the watch does, as a batch — Since 0.16.0. Up to 25 actions with a `clientId` each, run on their own with the person's rights; one result per action. A repeated `clientId` (7 days) answers the stored result with `replayed: true`, another action under it 422. 30 per minute. (POST /api/watch/actions)"""
+        return self._json("POST", "/api/watch/actions", json_body=body, headers=headers)
+
+    def watch_audio(self, form: "WatchAudioForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Upload a voice note before its capture — Since 0.16.0. One audio `file` (25 MB); its `audioId` goes into a `capture` action within a day. (POST /api/watch/audio)"""
+        return self._json("POST", "/api/watch/audio", form=dict(form), headers=headers)
 
     def intent_pages(self, query: Optional["IntentPagesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Pages to open from Siri and Shortcuts — At most 20 readable pages across the person's workspaces: whose title contains `q`, the ones listed in `ids`, or – without either – favorites and recently opened pages. Nothing of end-to-end encrypted spaces. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/intents/pages)"""

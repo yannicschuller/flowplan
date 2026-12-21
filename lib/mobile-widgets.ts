@@ -191,7 +191,7 @@ type Loaded = { page: Page; fields: Field[]; shown: Field[]; views: View[]; view
 // rollup, progress or a relation sort needs them. `days`: a calendar's
 // first and last day – only records whose start or end may lie near them,
 // or that repeat, are read.
-async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date(), days?: { first: string; last: string }): Promise<Loaded> {
+export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date(), days?: { first: string; last: string }): Promise<Loaded> {
   if (page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
   const raw = await one<{ fields: string; views: string; settings: string | null }>("SELECT fields,views,settings FROM databases WHERE page_id=?", page.id);
   if (!raw) throw new HttpError(404, ct("Datenbank nicht gefunden.", "Database not found."));
@@ -433,7 +433,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
   return out;
 }
 
-async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
+export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   const { user, today } = ctx;
   const keep = dueFilter(config.filter, today);
   // With what puts them in order (lib/task-order.ts), dropped before sending.
@@ -960,7 +960,7 @@ const writtenOn = async (dayPage: Page, date: string) => {
     });
   return own || await hasEntryData(dayPage.id);
 };
-async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
+export async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
   const { user, today } = ctx;
   const journals = await readablePages(user, ["journal"], 100);
   const chosen = config.journalId
