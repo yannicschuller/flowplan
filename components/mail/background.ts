@@ -3,13 +3,16 @@
 // without activity (keys and contents leave memory), and new mail shows as
 // a browser notification – sender and subject worked out here, never sent
 // anywhere – when the person allowed notifications, switched them on in
-// the mail settings and is not in "Nicht stören".
+// the mail settings and is not in "Nicht stören". In the desktop app, new
+// mail of the accounts switched on there is also announced by the app while
+// Flowplan is closed or mail locked (./desktop-watch.ts).
 import { loadDevicePrefs, type DevicePrefs } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
 import { mailHash, INBOX } from "@/lib/mail-app/route";
 import { senderName } from "@/lib/mail-app/inbox";
 import { tr } from "@/lib/locale-tag";
 import type { MailRuntime } from "./runtime";
+import { installDesktopWatch } from "./desktop-watch";
 
 const installed = new WeakSet<MailRuntime>();
 let prefs: DevicePrefs | null = null;
@@ -45,6 +48,8 @@ async function silenced(): Promise<boolean> {
 export function installMailBackground(runtime: MailRuntime) {
   if (installed.has(runtime) || typeof window === "undefined") return;
   installed.add(runtime);
+  // The desktop app's watch while Flowplan is closed (only in the app).
+  installDesktopWatch(runtime);
 
   // ---- Auto-lock ----
   let last = Date.now();
