@@ -1,4 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+
+const created = z.object({ id: z.string() });
 
 // The side bar of publications (modules/publishing/public-site.ts, modules/publishing/ui/public-site-nav.tsx):
 // the tree of the published pages (current page marked, its parents open),
@@ -9,7 +12,7 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -23,7 +26,7 @@ test("a publication with sub-pages: tree, search, drawer and the publisher's swi
   const { boot, command } = await setup(page);
   const stamp = `${testInfo.project.name} ${Date.now()}`;
   const create = async (title: string, parentId?: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, parentId })).id as string;
+    created.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, parentId })).id;
   const root = await create(`Handbuch ${stamp}`);
   const a = await create("Kapitel A", root);
   const a1 = await create("Unterseite Alpha", a);
@@ -31,7 +34,7 @@ test("a publication with sub-pages: tree, search, drawer and the publisher's swi
   // Not published: never in the tree or the search.
   await create(`Geheimplan ${stamp}`);
   await command({ action: "page.publish", pageId: root, enabled: true, includeChildren: true });
-  const token = (await (await page.request.get(`/api/pages/${root}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${root}`)).json()).page.public_token);
   const phone = testInfo.project.name === "mobile";
 
   await page.goto(`/share/${token}/${a1}`);
@@ -88,7 +91,7 @@ test("a whole space published from its menu", async ({ page }, testInfo) => {
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);
   const name = `Website ${Date.now()}`;
-  const space = (await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: true })).id as string;
+  const space = created.parse(await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: true })).id;
   for (const title of ["Willkommen", "Anleitungen", "Kontakt"]) await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title });
   await page.goto("/#home");
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();

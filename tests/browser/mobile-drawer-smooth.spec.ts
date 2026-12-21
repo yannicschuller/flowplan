@@ -208,7 +208,7 @@ const measureSlide = (page: Page) =>
       new Promise<{ firstMove: number; inPlace: number; longTasks: { start: number; duration: number }[]; mobileBeforeEnd: boolean }>((resolve) => {
         const shell = document.querySelector<HTMLElement>(".app-shell")!;
         const sidebar = shell.querySelector<HTMLElement>(":scope > .sidebar")!;
-        const main = document.getElementById("main-content") as HTMLElement & { inert: boolean };
+        const main = document.querySelector<HTMLElement>("#main-content")!;
         const longTasks: { start: number; duration: number }[] = [];
         const observer = new PerformanceObserver((list) => {
           for (const e of list.getEntries()) longTasks.push({ start: e.startTime, duration: e.duration });
@@ -274,7 +274,10 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
   await page.locator(".page-content .ProseMirror").first().tap();
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(noteNetworkBusy);
   await page.waitForTimeout(1000);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  });
   // A phone's CPU: the main thread four times slower (Chromium's own
   // throttling), so work in the slide shows up as long tasks.
   const cdp = await page.context().newCDPSession(page);
@@ -292,7 +295,10 @@ test("Navigation: the drawer moves at once and the slide is free of long tasks",
     await expectOpen(page, true);
     await page.keyboard.press("Escape");
     await expectOpen(page, false);
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+    });
     // The closing slide has ended before the next opening is measured.
     await expect.poll(() => page.evaluate(() => document.querySelector(".app-shell > .sidebar")?.getAnimations().length ?? 0)).toBe(0);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });

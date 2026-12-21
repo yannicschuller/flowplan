@@ -3760,7 +3760,7 @@
     },
     "tests/browser/mobile-drawer-smooth.spec.ts": {
       "upstream": "443e32af15482309298b8c0cd4e44ce339baea76",
-      "fork": "4c6bdd7b7bc5953b6cd7dfc8d2fef7b33fc7b057"
+      "fork": "f05953a2e0b07a23c52f6714f73c7c779ec26b56"
     },
     "tests/browser/mobile-drawer.spec.ts": {
       "upstream": "91306d4aaf0f332cbc40723de4d0ee14157435dc",
@@ -4277,6 +4277,10 @@
     "tests/browser/public-schedule-views.spec.ts": {
       "upstream": "aa34bfb3504f9f0793c7991ea8b6b74fcb1da094",
       "fork": "17740845978497fb2bc88203fa871e68a8b81ff1"
+    },
+    "tests/browser/public-site.spec.ts": {
+      "upstream": "e921005603d20619de225bbb82fb3ebb1455efd3",
+      "fork": "7a4c8ca294635dc237e9b15164a3d4f6942736fe"
     },
     "tests/browser/public-study.spec.ts": {
       "upstream": "80bf833bad8908e295e66dd25534e07ccae9cfe8",

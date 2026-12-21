@@ -110,7 +110,7 @@
       "to": [
         "tests/browser/mobile-drawer-smooth.spec.ts"
       ],
-      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations. The slide test's first touch taps the document text instead of the point (195, 300): in K-Note's page layout that point is the \"add property\" button, whose sheet stayed open and took the Escape meant to close the drawer in the retry path."
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations. The slide test's first touch taps the document text instead of the point (195, 300): in K-Note's page layout that point is the \"add property\" button, whose sheet stayed open and took the Escape meant to close the drawer in the retry path. Strict lint: #main-content is found with querySelector<HTMLElement>, the focused element is blurred after an instanceof check."
     },
     {
       "from": "tests/browser/loading-skeletons.spec.ts",
@@ -93938,6 +93938,14 @@
         "scripts/gallery/types.ts"
       ],
       "note": "Strict lint: instanceSettings is JsonMembers."
+    },
+    {
+      "from": "tests/browser/public-site.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/public-site.spec.ts"
+      ],
+      "note": "Strict lint: the command helper takes a generic input with a string action; created ids and the public token are parsed with zod."
     }
   ]
 }
