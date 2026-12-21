@@ -28,3 +28,18 @@ test("the published whiteboard passes the remaining items to its renderer", () =
   const view = shareWidgets.WhiteboardStatic.render({ items: [null, item, { ...box, type: "invalid" }], pages: [] }, 0, null);
   assert.match(renderToStaticMarkup(view), /Visible/);
 });
+
+test("the side bar of a publication passes the share projection (public-site, upstream's sidebar)", async () => {
+  const { PublicSiteNav } = await import("../modules/publishing/ui/public-site-nav");
+  const props = {
+    title: "Handbuch",
+    homeHref: "/share/t",
+    nodes: [{ id: "a", title: "Kapitel A", icon: "file", href: "/share/t/a", parentId: null }],
+    currentId: "a",
+    open: ["a"],
+    searchUrl: "/api/share/t/search",
+  };
+  const node = shareNode(createElement(PublicSiteNav, props));
+  assert.deepEqual(node, { element: "@PublicSiteNav", props });
+  assert.match(renderToStaticMarkup(shareWidgets.PublicSiteNav.render(props, 0, null)), /Kapitel A/);
+});

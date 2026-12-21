@@ -75,6 +75,10 @@ export const publicProps = {
   }),
   SharedCanvas: z.object({ token: text, pageId: text, kind: z.enum(["whiteboard", "notebook"]), title: text, pages: z.array(page) }),
   PublicThemeToggle: z.object({}),
+  PublicSiteNav: z.object({
+    title: text, homeHref: text, currentId: text, open: texts, searchUrl: text,
+    nodes: z.array(z.object({ id: text, title: text, icon: text, href: text, parentId: text.nullable() })),
+  }),
   PublicBackLink: z.object({ href: text, storageKey: text }),
   PublicViewMemory: z.object({ storageKey: text }),
   PublicRecordPeek: z.object({}),

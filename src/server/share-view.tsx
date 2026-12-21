@@ -17,6 +17,7 @@ import { PublicationCopy } from "@/modules/publishing/ui/publication-copy"
 import { SharedInteractions } from "@/modules/publishing/ui/shared-interactions"
 import { SharedCanvas } from "@/modules/publishing/ui/shared-canvas"
 import { PublicThemeToggle } from "@/modules/publishing/ui/public-theme-toggle"
+import { PublicSiteNav } from "@/modules/publishing/ui/public-site-nav"
 import { PublicBackLink, PublicViewMemory } from "@/modules/publishing/ui/public-view-memory"
 import { PublicRecordPeek } from "@/modules/publishing/ui/public-record-peek"
 import { PublicStudy } from "@/modules/study/ui/public-study"
@@ -55,6 +56,7 @@ export const shareWidgets = {
   SharedInteractions: widget(publicProps.SharedInteractions, SharedInteractions),
   SharedCanvas: widget(publicProps.SharedCanvas, SharedCanvas),
   PublicThemeToggle: widget(publicProps.PublicThemeToggle, PublicThemeToggle),
+  PublicSiteNav: widget(publicProps.PublicSiteNav, PublicSiteNav),
   PublicBackLink: widget(publicProps.PublicBackLink, PublicBackLink),
   PublicViewMemory: widget(publicProps.PublicViewMemory, PublicViewMemory),
   PublicRecordPeek: widget(publicProps.PublicRecordPeek, PublicRecordPeek),
