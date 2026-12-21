@@ -109,8 +109,18 @@ async function invited(email: string) {
 // can sign up first and administer it. Unset, the first sign-up sets the
 // instance up as before. Administrators who come through SSO or LDAP (their
 // admin group) are not affected; later sign-ups follow the instance settings.
+// A value shorter than SETUP_TOKEN_MIN_LENGTH or one that looks like the
+// placeholder of an example file ("change-me…") protects nothing: it counts
+// as unset, with the warning at start and on the setup screen.
+export const SETUP_TOKEN_MIN_LENGTH = 16;
+const PLACEHOLDER_TOKEN = /change-?me|placeholder|example/i;
+const configuredSetupToken = () => process.env.FLOWPLAN_SETUP_TOKEN?.trim() || "";
+export function weakSetupToken(value: string) {
+  return !!value && (value.length < SETUP_TOKEN_MIN_LENGTH || PLACEHOLDER_TOKEN.test(value));
+}
 export function setupToken() {
-  return process.env.FLOWPLAN_SETUP_TOKEN?.trim() || "";
+  const token = configuredSetupToken();
+  return weakSetupToken(token) ? "" : token;
 }
 // No setup token while the instance's address (APP_URL) is not this machine:
 // until the first account exists, whoever reaches the address first can
@@ -131,6 +141,8 @@ export const SETUP_TOKEN_PLACEHOLDER = "<your FLOWPLAN_SETUP_TOKEN>";
 const setupLink = () => `${appUrl().replace(/\/$/, "")}/register?setup=${SETUP_TOKEN_PLACEHOLDER}`;
 export async function setupWarning() {
   if (!unprotectedSetup() || !(await firstAccount())) return "";
+  if (weakSetupToken(configuredSetupToken()))
+    return `Flowplan: FLOWPLAN_SETUP_TOKEN is ignored – it is shorter than ${SETUP_TOKEN_MIN_LENGTH} characters or a placeholder (generate one with: openssl rand -hex 24). Until the first account exists, anyone who reaches ${appUrl()} can create the administrator or restore a backup. Set a real FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
   return `Flowplan: no FLOWPLAN_SETUP_TOKEN is set and ${appUrl()} is not a local address. Until the first account exists, anyone who reaches this address can create the administrator or restore a backup. Set FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
 }
 // The note at start while the instance is not set up yet and
