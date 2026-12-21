@@ -354,7 +354,8 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     expect(snoozedBox()!.messages).toHaveLength(0);
     await page.keyboard.press("Escape");
 
-    // Send later: waits in Drafts, listed under "Geplant", "Jetzt senden" sends it.
+    // Send later: waits in Drafts (found by its text: the subject is encoded),
+    // listed under "Geplant", "Jetzt senden" sends it.
     await page.getByRole("button", { name: "Verfassen" }).click();
     const compose = page.getByTestId("mail-compose");
     await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
@@ -364,7 +365,7 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await page.getByRole("menuitem", { name: "Später senden …" }).click();
     await page.getByRole("dialog", { name: "Später senden" }).getByRole("button", { name: /^Morgen früh/ }).click();
     await expect(compose).toBeHidden();
-    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Später gesendet")).length).toBe(1);
+    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(1);
     expect(fake.sent).toHaveLength(1);
     await page.getByRole("button", { name: /^Geplant/ }).click();
     await expect(planned).toContainText("Später gesendet");
@@ -372,7 +373,7 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(2);
     expect(fake.sent[1].to).toEqual(["jonas@team.test"]);
     expect(fake.sent[1].data).toContain("Guten Morgen!");
-    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Später gesendet")).length).toBe(0);
+    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(0);
     await expect(planned).not.toContainText("Später gesendet");
     await page.keyboard.press("Escape");
 
