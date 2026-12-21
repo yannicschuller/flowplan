@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Dokumente mit Bildern ohne Alternativtext (etwa aus Importen oder über die API) ließen den Browser-Tab beim Öffnen hängen. Sie öffnen jetzt normal.",
+  "en": "Documents with pictures without alternative text (from imports or the API, for example) froze the browser tab when they opened. They open normally now.",
+  "issues": []
+}

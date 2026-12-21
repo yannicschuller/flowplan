@@ -169,6 +169,11 @@ const PERSONAL = [
   "device_calendar_links",
   "app_devices",
   "app_unlock_keys",
+  // The Apple Watch (#1471): tokens, pins, action log, voice notes in flight.
+  "watch_tokens",
+  "watch_pins",
+  "watch_action_log",
+  "watch_audio",
   "idempotency_keys",
   "push_tests",
   "background_jobs",
@@ -370,6 +375,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
       await run("DELETE FROM spaces WHERE id=?", space.id);
     }
   }
+  // The watch's waiting voice notes are files too (#1471).
+  await (await import("./watch-audio")).removeWatchAudioOf(userId);
   for (const table of PERSONAL)
     try {
       await inSavepoint(async () => await run(`DELETE FROM ${table} WHERE user_id=?`, userId));

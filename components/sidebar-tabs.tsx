@@ -3,7 +3,10 @@
 // active one with its name; a badge of unread chat messages on the Chat
 // tab while another is shown, a dot of unread @mentions beside it, and a
 // dot on the Calendar tab while a meeting is on or begins within 15
-// minutes. A tablist with a roving tabindex: the arrow keys, Home and End
+// minutes. When not every full name fits (measured on the row, below:
+// useTabLabels), the tabs show only their icons and the chosen one its
+// full name; on the phone's drawer every tab is named while they all fit.
+// A name is never cut short. A tablist with a roving tabindex: the arrow keys, Home and End
 // move and choose; Alt + 1 / 2 / 3 … work from anywhere
 // (components/workspace-app.tsx).
 //
@@ -12,7 +15,7 @@
 // hides each tab (one stays) and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, EnvelopeSimple, Files, Rows, Square, Star } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useChatList } from "./chat/chat-store";
@@ -27,10 +30,13 @@ import {
   moveSidebarTab,
   setSidebarTabShown,
   sidebarTabDropTarget,
+  sidebarTabLabels,
+  sidebarTabWidths,
   sidebarTabsOffered,
   tabBadgeText,
   tabForKey,
   type SidebarTab,
+  type SidebarTabLabels,
   type SidebarTabLayout,
   type SidebarTabsAvailable,
 } from "@/lib/sidebar-tabs";
@@ -107,6 +113,7 @@ export function SidebarTabBar({
   const swallowClick = useRef(false);
   // Phones: a sideways swipe on the row shows the neighbouring tab.
   useSidebarTabSwipe(row, list, tabs, current, onChoose);
+  useTabLabels(row, tabs.map((tab) => names[tab]).join("\n"), current);
   const focusTab = (tab: SidebarTab) => requestAnimationFrame(() => row.current?.querySelector<HTMLElement>(`#${sidebarTabId(tab)}`)?.focus());
 
   const move = (tab: SidebarTab, step: -1 | 1 | { to: SidebarTab }) => {
@@ -283,6 +290,8 @@ export function SidebarTabBar({
               tabIndex={active ? 0 : -1}
               title={`${names[tab]}${keys}`}
               data-sidebar-tab={tab}
+              // An icon-only tab's name on keyboard focus (app/globals.css).
+              data-tip={names[tab]}
               onClick={() => {
                 if (swallowClick.current) {
                   swallowClick.current = false;
@@ -298,7 +307,9 @@ export function SidebarTabBar({
               onPointerCancel={onPointerCancel}
             >
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
-              <span className={`sidebar-tab-name ${active ? "sidebar-tab-label" : "sr-only"}`}>{names[tab]}</span>
+              {/* Shown or only read out as app/globals.css says for the
+                  row's data-labels; the row itself always has the name. */}
+              <span className="sidebar-tab-name">{names[tab]}</span>
               {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
               {tab === "mail" && !active && <MailTabBadge />}
               {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
@@ -332,6 +343,61 @@ export function SidebarTabBar({
       )}
     </>
   );
+}
+
+// How much of the names the row shows (lib/sidebar-tabs.ts
+// sidebarTabLabels): measured whenever the row's width changes
+// (ResizeObserver), its names or the chosen tab change or the web font
+// arrives. The names'
+// widths come from a canvas at the tabs' font (bold, as the chosen tab is),
+// the rest from the computed style (the tabs' padding and least width from
+// the row's --sidebar-tab-pad / --sidebar-tab-min, which stay the same
+// whatever the row shows) – only reads, then one attribute
+// written on the row (data-labels), so no layout is forced in between and
+// React does not render again. The row's own width does not follow its
+// tabs, so writing it never feeds back. Before the first measurement the
+// CSS treats the row as "active".
+let measureCanvas: CanvasRenderingContext2D | null | undefined;
+function useTabLabels(row: RefObject<HTMLDivElement | null>, names: string, current: SidebarTab) {
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const measure = () => {
+      const tabs = [...el.querySelectorAll<HTMLElement>("[data-sidebar-tab]")];
+      const rowStyle = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(rowStyle.paddingLeft) - parseFloat(rowStyle.paddingRight);
+      if (!tabs.length || width <= 0) return; // hidden (the closed drawer): keep what it was
+      const sample = tabs.find((tab) => !tab.classList.contains("active")) ?? tabs[0];
+      const style = getComputedStyle(sample);
+      const icon = sample.querySelector("svg");
+      const px = (v: string) => parseFloat(v) || 0;
+      if (measureCanvas === undefined) measureCanvas = document.createElement("canvas").getContext("2d");
+      const ctx = measureCanvas;
+      if (!ctx) return;
+      ctx.font = `${style.fontStyle} 600 ${style.fontSize} ${style.fontFamily}`;
+      const need = sidebarTabWidths({
+        names: tabs.map((tab) => ctx.measureText(tab.querySelector(".sidebar-tab-name")?.textContent ?? "").width + 1),
+        active: tabs.findIndex((tab) => tab.dataset.sidebarTab === current),
+        icon: icon ? px(getComputedStyle(icon).width) : 0,
+        padding: 2 * px(rowStyle.getPropertyValue("--sidebar-tab-pad")),
+        gap: px(style.columnGap),
+        between: px(rowStyle.columnGap),
+        min: px(rowStyle.getPropertyValue("--sidebar-tab-min")),
+      });
+      const before = (el.dataset.labels as SidebarTabLabels | undefined) ?? null;
+      const next = sidebarTabLabels({ width, all: need.all, active: need.active, current: before });
+      if (next !== before) el.dataset.labels = next;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    let stopped = false;
+    document.fonts?.ready.then(() => !stopped && measure(), () => {});
+    return () => {
+      stopped = true;
+      observer.disconnect();
+    };
+  }, [row, names, current]);
 }
 
 // Unread mail in the inboxes (docs/specs/mail.md): known only once the mail

@@ -8,7 +8,8 @@
 // Clear-Site-Data: "cache" as well (lib/sign-out.ts).
 //
 // Removed: the offline copy – Cache Storage with the app, the workspace and
-// its pages, the marker and the periodic sync (disableOffline) – and what
+// its pages, the marker and the periodic sync (disableOffline), in the
+// desktop app the mail accounts it watches while Flowplan is closed – and what
 // the tab keeps of the person: recent pages, the Ask-AI conversation and
 // the history titles (clearAppCache, lib/tab-storage.ts).
 //
@@ -21,10 +22,13 @@
 // lose that work, so they stay as before: each is kept per account, offered
 // only to that account and sent once it signs in here again.
 import { clearAppCache } from "@/lib/swr-cache";
+import { forgetDesktopMailWatch } from "@/lib/mail-desktop-watch";
 import { disableOffline } from "./offline";
 
 export async function clearAccountData() {
   await disableOffline().catch(() => undefined);
+  // The desktop app's mail watch: the sign-ins it keeps go (lib/mail-desktop-watch.ts).
+  await forgetDesktopMailWatch();
   clearAppCache();
 }
 

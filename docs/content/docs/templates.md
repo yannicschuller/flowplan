@@ -19,7 +19,7 @@ Mehr Vorlagen – aus der Community und offizielle von Flowplan, auch für Workf
 | Wissen & Dokumentation | Team-Wiki, Anleitung, Diagramm-Seite, Entscheidungsprotokoll, FAQ |
 | Planung & Ziele | OKR-Ziele, Quartalsplanung, Content-Kalender, Budgetplanung |
 | Persönlich | Aufgabenliste, Leseliste, Gewohnheiten-Tracker, Reiseplanung |
-| Sonstiges | Kontakte & Kunden, Bewerbungen, Inventar, Eventplanung, Service-Desk |
+| Sonstiges | Kontakte & Kunden, Bewerbungen, Inventar, Eventplanung, Service-Desk, CRM |
 
 Ein Klick öffnet den Dialog **Neue Seite** mit der gewählten Vorlage. Hast du dort schon einen Namen eingegeben, bleibt er stehen; sonst steht der Name der Vorlage im Feld – markiert, sodass du ihn einfach überschreibst. **Enter** legt die Seite an. Datumswerte der Beispiele werden relativ zum heutigen Tag gesetzt.
 
@@ -33,12 +33,13 @@ Das gilt genauso für eigene Vorlagen: **Verwenden** führt in den Dialog **Neue
 
 ### Vorlagen aus mehreren Datenbanken {since=0.14.2}
 
-Zwei eingebaute Vorlagen legen eine Startseite an und darunter mehrere [Datenbanken](/databases), verbunden über beidseitige [Relationen](/properties-and-formulas#relationen). Die Startseite erklärt den Aufbau und verlinkt die Datenbanken; die Beispieleinträge zeigen, wie alles zusammenhängt, und lassen sich einfach löschen.
+Einige eingebaute Vorlagen legen eine Startseite an und darunter mehrere [Datenbanken](/databases), verbunden über beidseitige [Relationen](/properties-and-formulas#relationen). Die Startseite erklärt den Aufbau und verlinkt die Datenbanken; die Beispieleinträge zeigen, wie alles zusammenhängt, und lassen sich einfach löschen.
 
 - **Roman / Buchprojekt** (Projekte): *Szenen* mit Nummer, Kapitel, Akt, Status, Perspektive, Figuren, Ort, Handlungsstrang und Wortzahl; *Kapitel*, die die Wörter ihrer Szenen zählen; *Figuren* mit Rolle, Alter, Beziehungen und Bild; *Orte & Welt* – Ort, Gebäude, Region, Welt, Gegenstand oder Organisation, verschachtelt über **Gehört zu**; *Quellen* mit Autor:in, Jahr, Link oder DOI und Zitat, an Szenen und Figuren gehängt über **Belege**. Das Board **Plot-Matrix** zeigt Kapitel als Spalten und Handlungsstränge als Zeilen. [Erwähnungen](/links-and-mentions#erwaehnungen-in-farbe) von Figuren tragen die Farbe ihrer Rolle, Szenen die ihres Handlungsstrangs.
 - **Service-Desk** (Sonstiges): ein kleines Ticketsystem. *Tickets* mit Ticketnummer (SD-1 …), Status mit Erledigt-Werten, Priorität, Kategorie, Bearbeitung, der E-Mail-Adresse der **Anfragenden Person**, Kontakt und Geräten; festen Kommentaren; den Ansichten **Offen**, **Meine Tickets** und **Neu und unzugewiesen** und einem **Anfrage-Formular** nur für Mitglieder. *Kontakte* als [Kontakte-Datenbank](/contacts), *Geräte* mit Art, Modell, Seriennummer, Person, Garantie und Status. Dazu der Workflow **Bei Gelöst: Antwort an Anfragende** als Entwurf. Die Startseite führt durch die Einrichtung – siehe [Service-Desk einrichten](/inbound-email#service-desk-einrichten). {since=0.14.3}
+- **CRM** (Sonstiges): *Deals* mit Phase, Betrag, Wahrscheinlichkeit, erwartetem Abschluss und **Gewichtetem Wert** als Formel, verknüpft mit *Kontakten* (eine [Kontakte-Datenbank](/contacts)) und *Firmen*; dazu ein [Dashboard](/dashboards) mit Pipelinewert je Phase, Forecast je Monat, Gewonnen und Verloren. Mehr unter [CRM mit Flowplan](/crm#vorlage-crm). {since=0.16.0}
 
-Diese beiden Vorlagen entstehen nur mit Verbindung zum Server und gibt es nicht als Marketplace-Paket.
+Diese Vorlagen entstehen nur mit Verbindung zum Server und gibt es nicht als Marketplace-Paket.
 
 ### Lernkarten als Vorlage {since=0.10.0}
 

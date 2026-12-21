@@ -62,6 +62,7 @@ import { tagByName, useTagOptions } from "./tag-options-context";
 import { TagSymbol } from "./tag-symbol";
 import { tagLabel } from "@/lib/tag-paths";
 import { isTagField } from "@/lib/page-properties";
+import { convertsToOptions, optionsFromValues, plainValue } from "@/lib/select-conversion";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
 import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, columnTint, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
 import { foldOption } from "@/lib/option-search";
@@ -294,6 +295,7 @@ import {
   MagnifyingGlass,
   Repeat,
   PushPin,
+  EnvelopeSimple,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -339,6 +341,7 @@ import { RecordCommentBox } from "./record-comment-box";
 import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
 import { loadView } from "@/components/view-fallback";
+import { mailClient } from "@/lib/mail-known";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { colorLabel } from "./color-label";
@@ -364,6 +367,8 @@ const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: f
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
+// "An diese Ansicht senden …" (#1441): serial mail from the mail client.
+const SerialMailDialog = dynamic(() => loadView(() => import("./mail/serial-mail-dialog")), { ssr: false });
 // The database's PDF templates (#1206), loaded when opened.
 const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
@@ -977,6 +982,7 @@ function DatabaseViewBody({
   // selection), or the view's when none are given (#448).
   const [recordQr, setRecordQr] = useState<{ id: string; title: string } | null>(null);
   const [qrLabels, setQrLabels] = useState<{ rowIds: string[] | null } | null>(null);
+  const [serialMail, setSerialMail] = useState(false);
   const [pdfTemplates, setPdfTemplates] = useState(false);
   // "Vorlage anwenden" on an existing record (components/apply-template.tsx);
   // a template opened for editing (its draft record and the template).
@@ -1505,6 +1511,7 @@ function DatabaseViewBody({
     rowId,
     onRows,
     page: pageSize ? { offset: pageIndex * pageSize, size: pageSize } : null,
+    footer: view.type === "table",
   });
   // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
   // loads on scrolling), a page too.
@@ -2640,6 +2647,18 @@ function DatabaseViewBody({
   // that becomes the ticket number, with the preview of its values.
   const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });
   const storedField = fields.find((f) => f.id === fieldDraft.id);
+  // A text property that becomes a select or multi-select (#1410): its
+  // values (of the records loaded here; saving adds the others) fill the
+  // options, so they show before saving.
+  const optionsOfValues = (type: FieldType, f: Field): string[] | undefined => {
+    if (!storedField || (f.options || []).some((o) => o.trim()) || !convertsToOptions(storedField, { type, tagOptions: f.tagOptions })) return undefined;
+    const values = data.rows.flatMap((r) => {
+      const v = plainValue(r.cells[storedField.id], storedField, fields);
+      return v === null ? [] : [v];
+    });
+    const { options } = optionsFromValues(values, type === "multiselect");
+    return options.length ? options : undefined;
+  };
   const converting =
     newField && editable && allowFieldChanges && !!storedField && fieldDraft.type === "id" && ["text", "number"].includes(storedField.type) && fields[0]?.id !== storedField.id;
   const takeoverAnswer = useTicketPreview(page.id, converting ? { fieldId: storedField!.id } : null);
@@ -5408,6 +5427,16 @@ function DatabaseViewBody({
                   )
             }
           />
+          {editable && data.sourceVersion === undefined && mailClient()?.boot.serial && fields.some((f) => f.type === "email") && (
+            <button
+              className="database-serial-mail"
+              aria-label={t("An diese Ansicht senden …", "Send to this view …")}
+              title={t("An diese Ansicht senden … – eine Mail je Datensatz", "Send to this view … – one mail per record")}
+              onClick={() => setSerialMail(true)}
+            >
+              <EnvelopeSimple size={17} />
+            </button>
+          )}
           {recordLayout.card === "contact" && (
             <ContactsMenu
               pageId={page.id}
@@ -8166,6 +8195,10 @@ function DatabaseViewBody({
                         type: e.target.value as FieldType,
                         parent: undefined,
                         ai: undefined,
+                        ...(() => {
+                          const options = optionsOfValues(e.target.value as FieldType, f);
+                          return options ? { options } : {};
+                        })(),
                         // Another type starts without a default (#411).
                         defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
                         // "Link" is a format of formulas only (#1047).
@@ -8299,10 +8332,15 @@ function DatabaseViewBody({
                 }}
               />
               <small id="option-rename-hint" className="muted">
-                {t(
-                  "Eine umbenannte Option nimmt ihre Einträge mit. Der Name einer anderen Option an ihrer Stelle führt beide zusammen.",
-                  "A renamed option takes its records along. Writing another option's name in its place merges the two.",
-                )}
+                {storedField && convertsToOptions(storedField, fieldDraft)
+                  ? t(
+                      "Die bisherigen Werte der Einträge werden zu Optionen (höchstens 1000); beim Speichern kommen die Werte aller Einträge dazu.",
+                      "The records' current values become options (at most 1,000); saving adds the values of all records.",
+                    )
+                  : t(
+                      "Eine umbenannte Option nimmt ihre Einträge mit. Der Name einer anderen Option an ihrer Stelle führt beide zusammen.",
+                      "A renamed option takes its records along. Writing another option's name in its place merges the two.",
+                    )}
               </small>
             </label>
           )}
@@ -9882,6 +9920,9 @@ function DatabaseViewBody({
           records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
           onClose={() => setPdfTemplates(false)}
         />
+      )}
+      {serialMail && (
+        <SerialMailDialog pageId={page.id} viewId={view.id} viewName={view.name} query={appliedQuery} onClose={() => setSerialMail(false)} onChanged={() => void onRefresh()} />
       )}
       {qrLabels && (
         <QrLabelsDialog

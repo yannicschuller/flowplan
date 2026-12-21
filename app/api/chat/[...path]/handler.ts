@@ -96,7 +96,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
         case "presence":
           return await (await import("@/lib/chat-presence")).workspacePresence(user, q("workspace"), { active: q("active") === "1" });
         case "status":
-          return await (await import("@/lib/chat-presence")).ownStatus(user.id);
+          // With the caller's own id: the desktop app's mail watch announces
+          // mail only for the person signed in (docs/specs/mail.md "Desktop watch").
+          return { ...(await (await import("@/lib/chat-presence")).ownStatus(user.id)), userId: user.id };
         case "typing":
           return await (await import("@/lib/chat-typing")).channelTyping(user, q("channel"));
         case "people":

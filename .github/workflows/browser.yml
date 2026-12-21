@@ -137,6 +137,7 @@ jobs:
           key: drawio-${{ hashFiles('scripts/drawio.json', 'scripts/drawio-fetch.mjs') }}
       - run: node scripts/drawio-fetch.mjs
       # CI checks the types.
+      - uses: ./.github/actions/build-memory
       - run: npm run build:e2e
         env:
           FLOWPLAN_BUILD_CACHE: "off"

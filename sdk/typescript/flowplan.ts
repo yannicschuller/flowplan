@@ -8420,7 +8420,7 @@ export class FlowplanClient {
   }>("POST", `/api/pdf-files`, { json: body, idempotent: true }, options);
   }
 
-  /** Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview) */
+  /** Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 10 seconds, 30 previews per minute, one PDF at a time per person (a second one while yours is made or waiting answers 429). A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview) */
   async pdfTemplatePreview(body: {
     workspaceId?: string;
     databaseId?: string | null;
@@ -8964,6 +8964,154 @@ export class FlowplanClient {
     action: string;
     [key: string]: unknown;
   }>("POST", `/api/mobile/widgets/action`, { json: body, idempotent: true }, options);
+  }
+
+  /** Issue a token for a watch — Since 0.16.0. From the phone app (session or device token). Shown once; reaches only the watch endpoints; ends with the phone's session, on revocation or after 90 idle days. 10 watches per account, 10 requests per hour. (POST /api/watch/token) */
+  async watchTokenCreate(body: {
+    watchId: string;
+    name?: string;
+    model?: string;
+    platform?: "watchos" | "wearos";
+    appVersion?: string;
+    /** base64url of SHA-256 of the watch's confirmation secret (approving workflow approvals) */
+    approvalKey?: string | null;
+  }, options?: RequestOptions): Promise<{
+    id: string;
+    token: string;
+    scopes: string[];
+    approvals?: boolean;
+    createdAt?: number;
+  }> {
+    return this.json<{
+    id: string;
+    token: string;
+    scopes: string[];
+    approvals?: boolean;
+    createdAt?: number;
+  }>("POST", `/api/watch/token`, { json: body }, options);
+  }
+
+  /** Sign a watch out — Since 0.16.0. The watch itself, or the phone with `id`. (DELETE /api/watch/token) */
+  async watchTokenRevoke(query?: { id?: string }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    removed?: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+    removed?: boolean;
+  }>("DELETE", `/api/watch/token`, { query }, options);
+  }
+
+  /** The person's watches — Since 0.16.0. (GET /api/watch/devices) */
+  async watchDevices(options?: RequestOptions): Promise<{
+    watches: Record<string, unknown>[];
+  }> {
+    return this.json<{
+    watches: Record<string, unknown>[];
+  }>("GET", `/api/watch/devices`, {}, options);
+  }
+
+  /** The quick actions pinned for the watch — Since 0.16.0. (GET /api/watch/pins) */
+  async watchPins(options?: RequestOptions): Promise<{
+    pins: Record<string, unknown>[];
+  }> {
+    return this.json<{
+    pins: Record<string, unknown>[];
+  }>("GET", `/api/watch/pins`, {}, options);
+  }
+
+  /** Pin a database property for the watch — Since 0.16.0. A record's property (`rowId`), a view's first 8 records (`viewId`) or a habit database (`kind: "habits"`); checkbox, select, number or text the person may change. At most 20. (POST /api/watch/pins) */
+  async watchPinCreate(body: {
+    kind?: "field" | "view" | "habits";
+    pageId: string;
+    rowId?: string;
+    viewId?: string;
+    fieldId?: string;
+    label?: string;
+  }, options?: RequestOptions): Promise<{
+    pin: Record<string, unknown>;
+  }> {
+    return this.json<{
+    pin: Record<string, unknown>;
+  }>("POST", `/api/watch/pins`, { json: body }, options);
+  }
+
+  /** Remove a pinned quick action — Since 0.16.0. (DELETE /api/watch/pins) */
+  async watchPinRemove(query: { id: string }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    removed?: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+    removed?: boolean;
+  }>("DELETE", `/api/watch/pins`, { query }, options);
+  }
+
+  /** Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; end-to-end encrypted spaces left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot) */
+  async watchSnapshot(query?: { today?: string; zone?: string; lang?: string }, options?: RequestOptions): Promise<{
+    version: number;
+    at: number;
+    today: string;
+    tasks: Record<string, unknown>;
+    agenda?: Record<string, unknown>[];
+    chat?: Record<string, unknown>;
+    quick?: Record<string, unknown>[];
+    [key: string]: unknown;
+  }> {
+    return this.json<{
+    version: number;
+    at: number;
+    today: string;
+    tasks: Record<string, unknown>;
+    agenda?: Record<string, unknown>[];
+    chat?: Record<string, unknown>;
+    quick?: Record<string, unknown>[];
+    [key: string]: unknown;
+  }>("GET", `/api/watch/snapshot`, { query }, options);
+  }
+
+  /** What the watch does, as a batch — Since 0.16.0. Up to 25 actions with a `clientId` each, run on their own with the person's rights; one result per action. A repeated `clientId` (7 days) answers the stored result with `replayed: true`, another action under it 422. 30 per minute. (POST /api/watch/actions) */
+  async watchActions(body: {
+    today?: string;
+    zone?: string;
+    actions: ({
+      clientId: string;
+      type: "task.done" | "task.postpone" | "capture" | "timer.start" | "timer.stop" | "focus.start" | "focus.stop" | "chat.reply" | "mention.reply" | "mention.read" | "approval.answer" | "journal.answer" | "habit.tick" | "quick.set";
+      [key: string]: unknown;
+    })[];
+  }, options?: RequestOptions): Promise<{
+    results: {
+      clientId: string;
+      type: string;
+      ok: boolean;
+      replayed?: boolean;
+      status?: number;
+      error?: string;
+      [key: string]: unknown;
+    }[];
+  }> {
+    return this.json<{
+    results: {
+      clientId: string;
+      type: string;
+      ok: boolean;
+      replayed?: boolean;
+      status?: number;
+      error?: string;
+      [key: string]: unknown;
+    }[];
+  }>("POST", `/api/watch/actions`, { json: body }, options);
+  }
+
+  /** Upload a voice note before its capture — Since 0.16.0. One audio `file` (25 MB); its `audioId` goes into a `capture` action within a day. (POST /api/watch/audio) */
+  async watchAudio(form: {
+    file: Blob;
+  }, options?: RequestOptions): Promise<{
+    audioId: string;
+  }> {
+    return this.json<{
+    audioId: string;
+  }>("POST", `/api/watch/audio`, { form }, options);
   }
 
   /** Pages to open from Siri and Shortcuts — At most 20 readable pages across the person's workspaces: whose title contains `q`, the ones listed in `ids`, or – without either – favorites and recently opened pages. Nothing of end-to-end encrypted spaces. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/intents/pages) */
