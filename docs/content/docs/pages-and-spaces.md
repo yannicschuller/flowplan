@@ -18,7 +18,7 @@ Alles in Flowplan ist eine Seite in einem Baum. Bereiche gliedern den Baum, Arbe
 
 Welche Ebene wofür: [Arbeitsbereich, Bereich oder Unterseite?](/workspaces-and-permissions#arbeitsbereich-bereich-oder-unterseite)
 
-Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache → Unterseiten-Liste** {since=0.15.1} – **Nur nicht verlinkte** (Standard) lässt im Text verlinkte, erwähnte oder eingebettete weg; **Immer zeigen**; **Ausblenden**.
+Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache → Unterseiten-Liste** {since=0.16.0} – **Nur nicht verlinkte** (Standard) lässt im Text verlinkte, erwähnte oder eingebettete weg; **Immer zeigen**; **Ausblenden**.
 
 ## Seitentypen
 
@@ -66,7 +66,7 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
 
 ### Seiten filtern
 
-**Seiten filtern** blendet im Seitenbaum aus, was nicht passt (Eltern der Treffer bleiben offen); der Trichter neben **Suchen …** öffnet es. {since=0.15.1} Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
+**Seiten filtern** blendet im Seitenbaum aus, was nicht passt (Eltern der Treffer bleiben offen); der Trichter neben **Suchen …** öffnet es. {since=0.16.0} Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste direkt unter **Bereich hinzufügen** {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, **Über Flowplan**, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
 
 ## Ordnen und verschieben
 
@@ -133,7 +133,7 @@ Flowplan merkt sich, was du auf- und zugeklappt hast – in deinem Konto, je Arb
 
 ### Tabs in der Seitenleiste {since=0.14.3}
 
-Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** ([Agenda](/scheduled-meetings) {since=0.15.1}). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen.
+Mit [Chat](/chat), Kalender oder [Meetings](/scheduled-meetings) wechseln Tabs die Seitenleiste: **Seiten**, **Chat** (mit **Ungelesene zuerst**) und **Kalender** ([Agenda](/scheduled-meetings) {since=0.16.0}). Punkte zeigen @-Erwähnungen und laufende/nahe Meetings. <kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/… (Mac: <kbd>⌥</kbd>) wählen, Handy: wischen.
 
 Rechtsklick (oder lange drücken) auf Tabs blendet sie ein und aus, auch **Aufgaben** und **Favoriten**, oder wählt **Alles untereinander anzeigen** (zurück per Rechtsklick auf Überschriften). Ziehen oder <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ordnet. {since=0.14.3}
 

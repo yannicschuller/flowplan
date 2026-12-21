@@ -46,7 +46,7 @@ When the AI reads a page with database tables as context, relation, rollup and f
 
 Limits: at most 3 databases and 200 records per request and about 40,000 characters (about 8,000 in the writing assistant with a model on your own server). If not everything fits, the data says so ("… and 57 more records") and the AI points it out. Apple's on-device AI does not read databases.
 
-## Results from transcripts and texts {since=0.15.1}
+## Results from transcripts and texts {since=0.16.0}
 
 **Results** turns a meeting, a call recording, a voice note, a page or a selection into suggestions: tasks (with assignee and due date), decisions, records in databases, follow-up meetings, pages and new databases. They appear as cards – **Tasks**, **Decisions**, **Records**, **Follow-ups**, **Pages** – each with its place in the source (such as `03:21`).
 

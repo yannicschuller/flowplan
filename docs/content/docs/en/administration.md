@@ -43,7 +43,7 @@ All workspaces with members, pages, usage (a bar when there is a quota) and **Ow
 
 The one place for backups, in three tabs: **Backup** (overview, existing backups, settings, SFTP target, whole instance), **Usage** (at a glance, usage, content) and **Move & restore**. {since=0.14.1}
 
-- **Overview** (target, schedule, last run) and **Existing backups** with **Verify** and **Restore**: [Restore from the list](/restore#restore-from-the-list). {since=0.15.1}
+- **Overview** (target, schedule, last run) and **Existing backups** with **Verify** and **Restore**: [Restore from the list](/restore#restore-from-the-list). {since=0.16.0}
 - **Backup settings**: **S3 mirror** and **Litestream** with their state, the scheduled **Daily database backup** – a consistent copy of the database per day, with S3 in the bucket under `backups/`, otherwise in the data folder –, **Hourly instead of daily** (meant for encrypted backups in place of Litestream, see [Encryption](/storage-encryption#encryption); keep more copies then, e.g. 72 for three days), **Backups kept** and **Back up now**. The Markdown export still runs once a day.
 - **Usage**: what is local and what is in the bucket, by kind, and how the database is split. Above it, a live bar shows how much goes to the database and to files, next to the five accounts with the most files. {since=0.11.6}
 - **Whole instance → Download** creates a verified copy of the database and files while running. With `FLOWPLAN_ENCRYPTION_KEY` the file is encrypted (`.zip.enc`).

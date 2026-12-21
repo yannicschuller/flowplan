@@ -46,7 +46,7 @@ Liest die KI eine Seite mit Datenbanktabellen als Kontext, stehen in Spalten mit
 
 Grenzen: höchstens 3 Datenbanken und 200 Einträge pro Anfrage und etwa 40 000 Zeichen (mit einem Modell auf dem eigenen Server im Schreibassistenten etwa 8 000). Passt nicht alles hinein, steht das in den Daten („… und 57 weitere Einträge“), und die KI weist darauf hin. Die Apple-KI auf dem Gerät liest keine Datenbanken.
 
-## Ergebnisse aus Transkripten und Texten {since=0.15.1}
+## Ergebnisse aus Transkripten und Texten {since=0.16.0}
 
 **Ergebnisse** macht aus einer Besprechung, einer Anrufaufzeichnung, einer Sprachnotiz, einer Seite oder einer Auswahl Vorschläge: Aufgaben (mit Person und Termin), Entscheidungen, Einträge in Datenbanken, Folgetermine, Seiten und neue Datenbanken. Sie erscheinen als Karten – **Aufgaben**, **Entscheidungen**, **Einträge**, **Folgetermine**, **Seiten** –, jede mit der Stelle in der Quelle (etwa `03:21`).
 

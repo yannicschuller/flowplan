@@ -15,9 +15,9 @@ Unter **Untertitel** → **Live-Untertitel für alle** schaltet jede Person im A
 - **Nur auf dem eigenen Server:** Die Spracherkennung läuft über den Whisper-Dienst deiner Instanz (`CALLS_WHISPER_URL`, oder die eigene `WHISPER_URL` ohne Schlüssel). Ist für Anrufe ein externer Dienst gewählt oder gar keiner eingerichtet, gibt es keine Untertitel – sie gehen nie an einen fremden Dienst.
 - **Nichts wird gespeichert:** Dein Browser schickt kurze Abschnitte deines Mikrofons an den Server, nur wenn du etwas sagst und dein Mikrofon an ist. Weder der Ton noch der Text wird gespeichert; mit dem Anruf sind die Untertitel weg.
 - **Nicht überall:** Untertitel gibt es nicht in verschlüsselten Bereichen, nicht, wo die KI im Arbeitsbereich aus ist, und nicht, wenn die Administration die Live-Transkription abgeschaltet hat. Sie zählen zu deinen Transkriptionsminuten (die eines Gastes zu denen der Person, die sie eingeschaltet hat).
-- **Wie schnell:** Dein Browser schneidet an Sprechpausen, nach etwa 1,5 Sekunden Sprache, spätestens nach etwa 3 Sekunden. Der Text erscheint meist ein bis drei Sekunden nach dem Gesagten. Kommt der Server nicht hinterher, lässt er alte Abschnitte aus, statt sie verspätet zu zeigen. {since=0.15.1}
+- **Wie schnell:** Dein Browser schneidet an Sprechpausen, nach etwa 1,5 Sekunden Sprache, spätestens nach etwa 3 Sekunden. Der Text erscheint meist ein bis drei Sekunden nach dem Gesagten. Kommt der Server nicht hinterher, lässt er alte Abschnitte aus, statt sie verspätet zu zeigen. {since=0.16.0}
 
-## Untertitel schnell halten {since=0.15.1}
+## Untertitel schnell halten {since=0.16.0}
 
 > [!ADMIN]
 > Untertitel haben eine eigene Warteschlange: Sie warten nie hinter Aufnahmen, Meeting-Transkripten oder Sprachnotizen. Pro Person zählt nur der neueste wartende Abschnitt; einer, der zu lange gewartet hat, wird verworfen und zählt nicht zu den Minuten.

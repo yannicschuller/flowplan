@@ -198,7 +198,7 @@ Im Browser gehören ++⌘ W++, ++⌃ Tab++ und ++⌘ 1++ … ++⌘ 9++ den Tabs 
 | <kbd>⌘</kbd> <kbd>F</kbd> | Auf dem Board suchen |
 | <kbd>⌘</kbd> <kbd>D</kbd> | Duplizieren |
 | <kbd>Entf</kbd> | Löschen |
-| <kbd>Tab</kbd> / <kbd>Enter</kbd> | In einer Mindmap: Unterthema / Thema darunter; alle Tasten unter [Mindmaps mit der Tastatur](/whiteboard-diagrams#mindmap-mit-ebenen) {since=0.15.1} |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | In einer Mindmap: Unterthema / Thema darunter; alle Tasten unter [Mindmaps mit der Tastatur](/whiteboard-diagrams#mindmap-mit-ebenen) {since=0.16.0} |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Rückgängig / Wiederholen |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Ausgewähltes Gerät im Rack um eine HE verschieben (mit <kbd>⇧</kbd> um fünf) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Höhe des ausgewählten Geräts um eine HE ändern |
