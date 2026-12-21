@@ -79,6 +79,7 @@ export const FOLDERS = {
   "lib/marketplace-official-extra": ["marketplace", true],
   "lib/calls": ["calls", false],
   "lib/mail": ["mail", false],
+  "lib/mail-app": ["mail", true],
   "lib/scheduling": ["scheduling", false],
   "components/ui-kit": ["ui", true],
   "components/study": ["study", false],
@@ -93,6 +94,7 @@ export const FOLDERS = {
   "components/calls": ["calls", false],
   "components/chat": ["chat", false],
   "components/scheduling": ["scheduling", false],
+  "components/mail": ["mail", false],
 };
 // Never rewritten (contents), though files in them may still move.
 const EXCLUDE = [/^CHANGELOG\.md$/, /^release-notes\//, /^locales\//, /^lib\/ai\/help-docs\.json$/, /^modules\/ai\/help-docs\.json$/, /^tests\/fixtures\//, /(^|\/)node_modules\//, /^\.next/, /^pnpm-lock\.yaml$/, /^public\//];
