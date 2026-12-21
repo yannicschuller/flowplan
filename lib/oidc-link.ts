@@ -207,9 +207,9 @@ export async function provePendingCode(row: PendingRow, input: unknown, address:
   return { userId: (await completeSignIn(row.second_factor, input, address, locale)).userId };
 }
 export async function provePendingPasskey(row: PendingRow, challengeToken: string | undefined, input: unknown, address: string, locale: Locale): Promise<Proof> {
-  const { userId } = await passkeyLogin(challengeToken, input, address, locale);
+  const { userId, userVerified } = await passkeyLogin(challengeToken, input, address, locale);
   if (userId !== row.user_id) return { userId };
-  const next = await afterPasskey(userId, false);
+  const next = await afterPasskey(userId, false, userVerified, locale);
   if ("pending" in next) {
     await notePendingSecondFactor(row, next.pending);
     return { twoFactor: true };

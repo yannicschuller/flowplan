@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printWay, styleText } from "../lib/print-way";
+import { Window } from "happy-dom";
+import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printUploadsContent, printWay, styleText } from "../lib/print-way";
 
 const print = () => {};
 
@@ -43,4 +44,18 @@ test("relative addresses in a style sheet become absolute against the sheet", ()
 test("a style sheet cannot end its <style> early", () => {
   assert.equal(styleText("a{content:'</style><script>'}"), "a{content:'<\\/style><script>'}");
   assert.equal(styleText("a{content:'</STYLE>'}"), "a{content:'<\\/STYLE>'}");
+});
+
+test("the home screen app's print view is never made from encrypted page content", () => {
+  const document = new Window().document;
+  document.body.innerHTML = `<div class="page-content" id="plain"><p>Hello</p></div><div class="page-content" id="enc"><div class="e2ee-document"><div class="document-editor e2ee-editor"><p>Secret</p></div></div></div>`;
+  const plain = document.getElementById("plain")!;
+  const encrypted = document.getElementById("enc")!;
+  const inner = encrypted.querySelector(".e2ee-editor p")!;
+  // The browser way stores the copy on the server: not for encrypted content.
+  assert.equal(printUploadsContent("browser", encrypted as never), true);
+  assert.equal(printUploadsContent("browser", inner as never), true);
+  assert.equal(printUploadsContent("browser", plain as never), false);
+  // The other ways stay on the device.
+  for (const way of ["app", "in-page", "frame"] as const) assert.equal(printUploadsContent(way, encrypted as never), false);
 });
