@@ -249,6 +249,8 @@ const exact: Record<string, string> = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  "Der Mail-Client ist auf dieser Instanz ausgeschaltet.": "The mail client is switched off on this instance.",
+  "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.": "The mail client is switched off in this workspace.",
   "Meeting nicht gefunden.": "Meeting not found.",
   "Eingeladen werden können nur Mitglieder dieses Arbeitsbereichs.": "Only members of this workspace can be invited.",
   "Das können nur die Organisatorin, der Organisator und wer den Bereich bearbeiten darf.": "Only the organiser and those who may edit the space can do that.",

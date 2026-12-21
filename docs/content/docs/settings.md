@@ -120,6 +120,7 @@ Die Funktionen stehen als 24 Karten in fünf Gruppen ([Die Bausteine](/feature-a
 - **Zeiterfassung** – der Eigenschaftstyp **Zeit** und **Zeiten auswerten**.
 - **Veröffentlichen & öffentliche Links** – **Im Web veröffentlichen** und **Neuer Link** beim Teilen.
 - **Marketplace & Erweiterungen** – Vorlagen aus dem Marketplace und **Block-Erweiterungen**.
+- **E-Mail** – der Tab **Mail** ([Mail-Client](/mail-client)). {since=0.15.1}
 - **Chat** – der Bereich **Chat** in der Seitenleiste mit Kanälen und Direktnachrichten ([Chat](/chat)). {since=0.14.0}
 - **Anrufe** – **Anruf starten** auf Seiten, Whiteboards und in Unterhaltungen ([Anrufe](/calls)). {since=0.14.0}
 - **Meetings planen** – **Meetings** in der Seitenleiste und **Meeting planen** in Kalenderansichten ([Meetings planen](/scheduled-meetings)). {since=0.14.0}

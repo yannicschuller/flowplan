@@ -27,7 +27,9 @@ export type MailClientPolicy = {
   allow: HostRule[];
 };
 export function mailClientPolicyOf(settings: InstanceSettings, env: Record<string, string | undefined> = process.env): MailClientPolicy | null {
-  if (!settings.mailClient || mailClientForcedOff(env)) return null;
+  // The building block "mail" switched off for the instance (Administration
+  // → Instanz → Funktionen, lib/instance-modules.ts) is off as well.
+  if (!settings.mailClient || mailClientForcedOff(env) || settings.modulesOff.includes("mail")) return null;
   return {
     ai: settings.mailClientAi,
     share: settings.mailClientShare,
@@ -100,7 +102,7 @@ export async function requireMailClientAi(user: Identity | null | undefined) {
 export const OAUTH_CONNECT_ORIGINS = {
   microsoft: ["https://login.microsoftonline.com"],
 } as const;
-export function mailClientConnectOrigins(settings: Pick<InstanceSettings, "mailClient" | "mailClientMicrosoftId">, env: Record<string, string | undefined> = process.env): string[] {
-  if (!settings.mailClient || mailClientForcedOff(env)) return [];
+export function mailClientConnectOrigins(settings: Pick<InstanceSettings, "mailClient" | "mailClientMicrosoftId"> & Partial<Pick<InstanceSettings, "modulesOff">>, env: Record<string, string | undefined> = process.env): string[] {
+  if (!settings.mailClient || mailClientForcedOff(env) || settings.modulesOff?.includes("mail")) return [];
   return [ISPDB_ORIGIN, ...(settings.mailClientMicrosoftId ? OAUTH_CONNECT_ORIGINS.microsoft : [])];
 }

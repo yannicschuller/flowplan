@@ -59,6 +59,9 @@ export const RULES: readonly Rule[] = [
   { question: "planning", answer: "projects", on: ["views", "dashboards"] },
   { question: "planning", answer: "dates", on: ["calendar"] },
   { question: "planning", answer: "hours", on: ["timetracking"] },
+  // The mail client (docs/specs/mail.md): a plain "no" is forced.
+  { question: "mail", answer: "yes", on: ["mail"] },
+  { question: "mail", answer: "no", off: ["mail"], force: true },
   { question: "automation", answer: "none", off: ["workflows"] },
   { question: "automation", answer: "some", on: ["workflows"] },
   { question: "automation", answer: "lots", on: ["workflows", "marketplace"] },

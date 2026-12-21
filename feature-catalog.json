@@ -1482,6 +1482,58 @@
       }
     },
     {
+      "id": "mail",
+      "group": "planning",
+      "fixed": false,
+      "icon": "EnvelopeSimple",
+      "requires": [],
+      "label": {
+        "de": "E-Mail",
+        "en": "Email",
+        "fr": "E-mail",
+        "pl": "E-mail",
+        "pt": "E-mail",
+        "zh": "电子邮件",
+        "ru": "E-mail",
+        "es": "Correo electrónico",
+        "hi": "ईमेल",
+        "zh-Hant": "電子郵件"
+      },
+      "description": {
+        "de": "Eigene Postfächer per IMAP lesen und beantworten, im Browser verschlüsselt, und Mails zu Aufgaben machen.",
+        "en": "Read and answer your own mailboxes over IMAP, encrypted in the browser, and turn mails into tasks.",
+        "fr": "Lisez vos propres boîtes mail via IMAP et répondez-y, chiffrées dans le navigateur, et transformez des e-mails en tâches.",
+        "pl": "Czytaj i odpowiadaj na maile z własnych skrzynek przez IMAP, szyfrowane w przeglądarce, i zamieniaj maile w zadania.",
+        "pt": "Leia e responda às suas próprias caixas de correio por IMAP, encriptadas no navegador, e transforme e-mails em tarefas.",
+        "zh": "通过 IMAP 阅读和回复你自己的邮箱，在浏览器中加密，并把邮件变成任务。",
+        "ru": "Читайте свои почтовые ящики по IMAP и отвечайте на письма – с шифрованием в браузере – и превращайте письма в задачи.",
+        "es": "Lee y responde tus propios buzones por IMAP, cifrados en el navegador, y convierte correos en tareas.",
+        "hi": "IMAP से अपने मेलबॉक्स पढ़ें और जवाब दें, ब्राउज़र में एन्क्रिप्टेड, और मेल को कार्य बनाएँ।",
+        "zh-Hant": "透過 IMAP 閱讀和回覆你自己的信箱，在瀏覽器中加密，並把郵件變成任務。"
+      },
+      "adminOptIn": true,
+      "media": {
+        "still": "/features/en/mail.webp",
+        "video": "/features/en/mail.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/mail.webp",
+            "video": "/features/de/mail.webm",
+            "stillDark": "/features/de/mail-dark.webp",
+            "videoDark": "/features/de/mail-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/mail.webp",
+            "video": "/features/en/mail.webm",
+            "stillDark": "/features/en/mail-dark.webp",
+            "videoDark": "/features/en/mail-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "flashcards",
       "group": "learning",
       "fixed": false,
@@ -2356,6 +2408,55 @@
       ]
     },
     {
+      "id": "mail",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Möchtest du deine E-Mails in Flowplan lesen?",
+        "en": "Do you want to read your email in Flowplan?",
+        "fr": "Voulez-vous lire vos e-mails dans Flowplan ?",
+        "pl": "Czy chcesz czytać pocztę we Flowplan?",
+        "pt": "Quer ler o seu e-mail no Flowplan?",
+        "zh": "你想在 Flowplan 中阅读邮件吗？",
+        "ru": "Хотите читать почту во Flowplan?",
+        "es": "¿Quieres leer tu correo en Flowplan?",
+        "hi": "क्या आप Flowplan में अपना ईमेल पढ़ना चाहते हैं?",
+        "zh-Hant": "你想在 Flowplan 中閱讀郵件嗎？"
+      },
+      "answers": [
+        {
+          "id": "yes",
+          "label": {
+            "de": "Ja, meine Postfächer hier",
+            "en": "Yes, my mailboxes here",
+            "fr": "Oui, mes boîtes mail ici",
+            "pl": "Tak, moje skrzynki tutaj",
+            "pt": "Sim, as minhas caixas de correio aqui",
+            "zh": "是的，在这里使用我的邮箱",
+            "ru": "Да, мои почтовые ящики здесь",
+            "es": "Sí, mis buzones aquí",
+            "hi": "हाँ, मेरे मेलबॉक्स यहाँ",
+            "zh-Hant": "是的，在這裡使用我的信箱"
+          }
+        },
+        {
+          "id": "no",
+          "label": {
+            "de": "Nein",
+            "en": "No",
+            "fr": "Non",
+            "pl": "Nie",
+            "pt": "Não",
+            "zh": "否",
+            "ru": "Нет",
+            "es": "No",
+            "hi": "नहीं",
+            "zh-Hant": "否"
+          }
+        }
+      ]
+    },
+    {
       "id": "automation",
       "audience": "everyone",
       "multiple": false,
@@ -2766,6 +2867,21 @@
       "on": [
         "timetracking"
       ]
+    },
+    {
+      "question": "mail",
+      "answer": "yes",
+      "on": [
+        "mail"
+      ]
+    },
+    {
+      "question": "mail",
+      "answer": "no",
+      "off": [
+        "mail"
+      ],
+      "force": true
     },
     {
       "question": "automation",

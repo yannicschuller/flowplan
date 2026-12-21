@@ -36,6 +36,7 @@ Schaltest du die Funktion wieder ein, ist alles wie vorher: Es wurde nichts gel�
 | Anrufe | Niemand startet einen Anruf oder tritt einem bei – der Server lehnt jeden Beitritt ab. Gastlinks gehen mit aus. {since=0.14.0} |
 | Meetings planen | Es werden keine Meetings geplant oder geändert, auch nicht über die API und MCP; die Antwortlinks in Einladungen gelten nicht mehr. Gastlinks gehen mit aus. {since=0.14.0} |
 | Gastlinks | Keine Gastlinks; vorhandene führen nicht mehr in einen Anruf. {since=0.14.0} |
+| E-Mail | Der Mail-Client ist aus wie mit seinem eigenen Schalter unter **Mail**: kein Tab **Mail**, der Server antwortet mit „nicht gefunden“ ([Mail-Client](/mail-client)). Die Mails bleiben beim Mailanbieter, die Tresore bleiben gespeichert. {since=0.15.1} |
 
 Die Karten gibt es für die Instanz wie in den eigenen Einstellungen ([Bausteine als Karten](/settings#bausteine-als-karten)); gibt es auf der Instanz schon etwas davon, nennt die Nachfrage die Zahl. {since=0.13.0}
 

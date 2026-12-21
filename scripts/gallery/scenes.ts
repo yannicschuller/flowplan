@@ -5311,7 +5311,7 @@ const dialogScenes: Scene[] = [
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
-      for (let i = 0; i < 9; i++) await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
+      for (let i = 0; i < 10; i++) await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
       await assistant.getByText("Anyone", { exact: true }).click();
       await button(assistant, "Next question").click();
       await assistant.getByText("More than 100", { exact: true }).click();
@@ -5326,6 +5326,8 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Switch off a building block",
     path: "#settings/features",
+    // The cards themselves, with the mail client's block "Email".
+    covers: ["components/feature-cards.tsx"],
     steps: async (page) => {
       await page.locator("#modules").getByRole("switch", { name: "More views", exact: true }).click();
       await page.getByRole("alertdialog").last().waitFor();
@@ -5366,6 +5368,9 @@ const dialogScenes: Scene[] = [
       await answer("With a pen");
       await next();
       await answer("Tasks");
+      await next();
+      // The mail client.
+      await answer("Yes, my mailboxes here");
       await next();
       await answer("No");
       await next();

@@ -12,7 +12,9 @@ Mit dem Mail-Client liest und schreibt jede Person ihre eigenen E-Mails in Flowp
 
 Der Mail-Client ist auf jeder Instanz zunächst **aus**. Admins schalten ihn unter **Einstellungen → Instanz → Name & Version → Mail → Mail-Client einschalten** ein. Dann bekommt jede Person einen Tab **Mail** neben **Seiten**, **Chat** und **Kalender** und verbindet dort ihre eigenen Mailkonten. Wer den Tab nicht braucht, blendet ihn im Menü der Tab-Leiste (Rechtsklick oder lange drücken) für sich aus.
 
-Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den Mail-Client mit „nicht gefunden“. Die Umgebungsvariable `FLOWPLAN_MAIL_CLIENT=off` schaltet ihn fest aus, auch wenn er in den Einstellungen an ist. Demo-Konten bekommen den Mail-Client nie.
+Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den Mail-Client mit „nicht gefunden“. Die Umgebungsvariable `FLOWPLAN_MAIL_CLIENT=off` schaltet ihn fest aus, auch wenn er in den Einstellungen an ist. Demo-Konten bekommen den Mail-Client nie, ebenso Konten, die die Zwei-Faktor-Anmeldung noch einrichten müssen.
+
+Mail ist außerdem ein Baustein, **E-Mail**, mit denselben Karten wie die anderen Funktionen: Unter **Einstellungen → Instanz → Funktionen dieser Instanz** ausgeschaltet, ist er aus wie mit dem Schalter oben ([Funktionen der Instanz](/instance-features)); Eigentümer blenden den Tab für ihren Arbeitsbereich aus, und jede Person blendet ihn unter **Einstellungen → Funktionen** für sich aus ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). Der [Funktions-Assistent](/feature-assistant) fragt zum Start **Möchtest du deine E-Mails in Flowplan lesen?**. Ausblenden löscht nichts: Tresor und Konten bleiben.
 
 ## Mail einrichten {since=0.15.1}
 
@@ -28,11 +30,23 @@ Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Di
 
 Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Browser – in einer eingebauten Liste bekannter Anbieter und in der öffentlichen Anbieterdatenbank von Thunderbird. Findet es nichts, rät es (`imap.` und `smtp.` vor der Domain); mit **Manuell einrichten** trägst du die Server selbst ein.
 
-- **Passwort:** Viele Anbieter (Gmail, iCloud, Yahoo, Fastmail) verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst. Bei GMX und WEB.DE musst du IMAP zuerst einschalten.
-- **Gmail:** nur mit einem **App-Passwort**. Schalte in deinem Google-Konto die Bestätigung in zwei Schritten ein, erstelle unter `myaccount.google.com/apppasswords` ein App-Passwort und trage es als Passwort ein; IMAP muss in den Gmail-Einstellungen an sein. Flowplan zeigt das beim Einrichten an.
-- **Mit Microsoft anmelden:** nur, wenn die Admins eine Anwendungs-ID eingetragen haben (siehe unten). Ein Fenster von Microsoft öffnet sich; Flowplan bekommt nur das Anmeldetoken, nicht dein Passwort.
+Viele Anbieter verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst ([Bekannte Anbieter](#bekannte-anbieter)). **Mit Microsoft anmelden** öffnet ein Fenster von Microsoft; Flowplan bekommt nur das Anmelde-Token, nicht dein Passwort.
 
-**Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Du kannst mehrere Konten verbinden; **Alle Posteingänge** zeigt dann ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
+## Bekannte Anbieter {since=0.15.1}
+
+Diese Anbieter kennt Flowplan und trägt die Server selbst ein.
+
+| Anbieter | Anmeldung |
+| --- | --- |
+| **Gmail**, Google Workspace | App-Passwort: Bestätigung in zwei Schritten einschalten, unter `myaccount.google.com/apppasswords` eins erstellen, IMAP in den Gmail-Einstellungen an. Adressen von Workspace: **Manuell einrichten** mit `imap.gmail.com` und `smtp.gmail.com`. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Mit Microsoft anmelden** – einfache Passwörter nimmt Microsoft für Mailprogramme meist nicht mehr an. Nur wenn die Admins eine Anwendungs-ID eingetragen haben; bei Microsoft 365 muss die Organisation IMAP und SMTP erlauben. |
+| **iCloud** | App-Passwort von `account.apple.com` (Anmeldung und Sicherheit). |
+| **Yahoo**, **Fastmail** | App-Passwort. |
+| **GMX**, **WEB.DE** | Dein Passwort; vorher POP3/IMAP in den Einstellungen des Webmailers einschalten. |
+| **Posteo**, **mailbox.org**, **Telekom** | Dein Passwort (Telekom: das E-Mail-Passwort). |
+| **Eigener Server** | **Manuell einrichten**: IMAP auf 993, SMTP auf 465 oder 587, TLS 1.3. |
+
+Einen Server, der nur Verbindungen aus dem Firmennetz oder einem VPN annimmt, erreicht Flowplan nicht: Die Verbindung kommt vom Flowplan-Server.
 
 ## Mails lesen {since=0.15.1}
 
@@ -42,7 +56,7 @@ Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahme
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
 
-Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**. Bei einer Unterhaltung gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für alle ihre Mails. {since=0.15.1}
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**. Bei einer Unterhaltung gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für alle ihre Mails.
 
 | Taste | |
 | --- | --- |
@@ -99,6 +113,12 @@ Schalte in den Mail-Einstellungen **Neue Mails melden** ein, und erlaube dem Bro
 
 Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten Mail **Zusammenfassen**, **Aufgaben vorschlagen** (du hakst an, welche erstellt werden) und **Antwort entwerfen** (freundlich, kurz oder förmlich); beim Schreiben hilft **Mit KI schreiben oder verbessern**. Vor der ersten Aktion zu einer Mail erscheint: „Diese Mail wird an den KI-Dienst der Instanz geschickt. Flowplan speichert sie nicht.“ Mit **Nicht mehr fragen** schaltest du den Hinweis ab. Gezählt werden nur die Tokens für das [KI-Kontingent](/ai).
 
+**KI für Mail** ist standardmäßig aus. Nur auf Klick geht der Text dieser einen Mail über den Server an den [KI-Anbieter](/ai) der Instanz – für genau diese Aktion verlässt er die Verschlüsselung.
+
+## Offline und auf mehreren Geräten {since=0.15.1}
+
+Mail braucht eine Verbindung: Der Browser erreicht den Mailserver nur über den Flowplan-Server. Listen und geöffnete Mails bleiben auf dem Gerät zwischengespeichert, verschlüsselt mit einem Schlüssel aus deinem Tresor, darum öffnen sich Ordner sofort – offline gibt es aber keine neuen Mails, und nichts wird gesendet. Auf einem anderen Gerät entsperrst du mit derselben Passphrase oder einem Passkey; **Tresor löschen** leert auch den Zwischenspeicher des Geräts.
+
 ## Grenzen {since=0.15.1}
 
 - Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
@@ -123,10 +143,6 @@ Die Mailkonten einer Person stehen in ihrem **Mail-Tresor**: verschlüsselt im B
 
 > [!IMPORTANT]
 > Wie bei [verschlüsselten Bereichen](/encrypted-spaces) gilt: Eine Web-App führt den Code aus, den der Server ausliefert. Gegen eine Instanz, die absichtlich veränderten Code verteilt, schützt die Verschlüsselung nicht. Sie schützt gegen das Mitlesen auf dem Server, in Logs und in Sicherungen. Wer dem Betreiber einer Instanz gar nicht vertraut, verbindet dort keine Mailkonten.
-
-## KI für Mail {since=0.15.1}
-
-Mit **KI für Mail** (Standard: aus) kann eine Person aus einer Mail eine Zusammenfassung, Aufgaben oder einen Antwortentwurf machen lassen. Das geschieht nur auf Klick und nach einem Hinweis: Dann geht der Text dieser einen Mail über den Server an den [KI-Anbieter](/ai) der Instanz – für genau diese Aktion verlässt er also die Verschlüsselung. Ohne den Schalter bietet der Mail-Client keine KI an.
 
 ## Anmeldung mit Microsoft, Gmail mit App-Passwort {since=0.15.1}
 

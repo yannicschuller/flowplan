@@ -120,6 +120,7 @@ The features show as 24 cards in five groups ([The building blocks](/feature-ass
 - **Time tracking** – the **Time** property type and **Time report**.
 - **Publishing & public links** – **Publish on the web** and **New link** when sharing.
 - **Marketplace & plugins** – templates from the marketplace and **Block extensions**.
+- **Email** – the **Mail** tab ([Mail client](/mail-client)). {since=0.15.1}
 - **Chat** – the **Chat** section in the sidebar with channels and direct messages ([Chat](/chat)). {since=0.14.0}
 - **Calls** – **Start a call** on pages, whiteboards and in conversations ([Calls](/calls)). {since=0.14.0}
 - **Scheduled meetings** – **Meetings** in the sidebar and **Plan a meeting** in calendar views ([Scheduled meetings](/scheduled-meetings)). {since=0.14.0}

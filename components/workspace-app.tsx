@@ -3820,7 +3820,9 @@ export default function WorkspaceApp({
   // The Mail tab while the instance offers the mail client to this person
   // (docs/specs/mail.md: boot.instance.mailClient, absent while off).
   const mailBoot = boot.instance?.mailClient ?? null;
-  const mailShown = !!mailBoot && !boot.workspace.guest;
+  // The block "mail" hidden by the person or switched off for the workspace
+  // (lib/feature-modules.ts) hides the tab and "Mail öffnen" as well.
+  const mailShown = !!mailBoot && !boot.workspace.guest && featureShown("mail");
   // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
   useEffect(() => setMailAvailable(mailShown), [mailShown]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).

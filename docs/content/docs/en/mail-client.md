@@ -12,7 +12,9 @@ With the mail client everyone reads and writes their own email in Flowplan – b
 
 The mail client is **off** on every instance at first. Admins switch it on under **Settings → Instance → Name & version → Mail → Switch on the mail client**. Then everyone gets a **Mail** tab next to **Pages**, **Chat** and **Calendar** and connects their own mail accounts there. Who does not need the tab hides it for themselves in the tab row's menu (right click or long press).
 
-Switched off, there is no tab, and the server answers every request to the mail client with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client.
+Switched off, there is no tab, and the server answers every request to the mail client with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.
+
+Mail is also a building block, **Email**, with the same cards as the other features: off under **Settings → Instance → Features of this instance**, it is off as with the switch above ([Features of the instance](/instance-features)); workspace owners hide the tab for their workspace, and everyone hides it for themselves under **Settings → Features** ([Show and hide features](/settings#show-and-hide-features)). The [feature assistant](/feature-assistant) asks **Do you want to read your email in Flowplan?** when you start. Hiding it deletes nothing: the vault and the accounts stay.
 
 ## Setting up mail {since=0.15.1}
 
@@ -28,11 +30,23 @@ After a reload and after a while without activity, mail is **locked**: the keys 
 
 Enter your e-mail address: Flowplan looks up the server settings in your browser – in a built-in list of well-known providers and in Thunderbird's public provider database. If it finds nothing, it guesses (`imap.` and `smtp.` before the domain); with **Set up manually** you enter the servers yourself.
 
-- **Password:** many providers (Gmail, iCloud, Yahoo, Fastmail) need an **app password** for mail programs, which you create in your mail account's security settings. With GMX and WEB.DE you first have to switch on IMAP.
-- **Gmail:** only with an **app password**. Switch on 2-Step Verification in your Google account, create an app password at `myaccount.google.com/apppasswords` and enter it as the password; IMAP must be on in the Gmail settings. Flowplan shows this while setting up.
-- **Sign in with Microsoft:** only when the admins have entered an application ID (see below). A Microsoft window opens; Flowplan only gets the sign-in token, not your password.
+Many providers need an **app password** for mail programs, which you create in your mail account's security settings ([Common providers](#common-providers)). **Sign in with Microsoft** opens a Microsoft window; Flowplan only gets the sign-in token, not your password.
 
-**Test connection and save** signs in to IMAP and SMTP as a test and only then puts the account into your vault. You can connect several accounts; **All inboxes** then shows their inboxes together. With **…** next to an account you edit it (own label, signature, password) or remove it – the mail at the provider stays.
+## Common providers {since=0.15.1}
+
+Flowplan knows these providers and fills in the servers itself.
+
+| Provider | Sign-in |
+| --- | --- |
+| **Gmail**, Google Workspace | App password: switch on 2-Step Verification, create one at `myaccount.google.com/apppasswords`, IMAP on in the Gmail settings. Workspace addresses: **Set up manually** with `imap.gmail.com` and `smtp.gmail.com`. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Sign in with Microsoft** – Microsoft usually no longer accepts plain passwords for mail programs. Only when the admins have entered an application ID; with Microsoft 365 the organisation must allow IMAP and SMTP. |
+| **iCloud** | App password from `account.apple.com` (Sign-In and Security). |
+| **Yahoo**, **Fastmail** | App password. |
+| **GMX**, **WEB.DE** | Your password; first switch on POP3/IMAP in the web mail settings. |
+| **Posteo**, **mailbox.org**, **Telekom** | Your password (Telekom: the e-mail password). |
+| **Your own server** | **Set up manually**: IMAP on 993, SMTP on 465 or 587, TLS 1.3. |
+
+A server that only accepts connections from a company network or VPN can't be reached: the connection comes from the Flowplan server.
 
 ## Reading mail {since=0.15.1}
 
@@ -42,7 +56,7 @@ To keep you safe, Flowplan shows HTML mail cleaned up and in a sealed-off frame:
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. Whether an opened mail counts as read is set in the mail settings.
 
-Right-clicking a mail in the list (a long press on phones, the context menu key or `Shift`+`F10` on the keyboard) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**. For a conversation, mark as read, flag, move, archive and delete apply to all its mails. {since=0.15.1}
+Right-clicking a mail in the list (a long press on phones, the context menu key or `Shift`+`F10` on the keyboard) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**. For a conversation, mark as read, flag, move, archive and delete apply to all its mails.
 
 | Key | |
 | --- | --- |
@@ -99,6 +113,12 @@ Switch on **Announce new mail** in the mail settings and allow notifications in 
 
 When the admins have switched on **AI for mail**, an open mail offers **Summarize**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
 
+**AI for mail** is off by default. Only on a click does the text of that one mail go through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption.
+
+## Offline and on several devices {since=0.15.1}
+
+Mail needs a connection: the browser reaches the mail server only through the Flowplan server. Lists and opened mails stay cached on the device, encrypted with a key from your vault, so folders open at once – but offline there is no new mail and nothing is sent. On another device you unlock with the same passphrase or a passkey; **Delete the vault** also clears the device's cache.
+
 ## Limits {since=0.15.1}
 
 - The mail server must support **TLS 1.3**; older servers that only speak TLS 1.2 can't be connected.
@@ -123,10 +143,6 @@ A person's mail accounts are kept in their **mail vault**: encrypted in the brow
 
 > [!IMPORTANT]
 > As with [encrypted spaces](/encrypted-spaces): a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there.
-
-## AI for mail {since=0.15.1}
-
-With **AI for mail** (default: off) a person can turn a mail into a summary, tasks or a reply draft. That happens only on a click and after a notice: then the text of that one mail goes through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption. Without the switch the mail client offers no AI.
 
 ## Signing in with Microsoft, Gmail with an app password {since=0.15.1}
 
