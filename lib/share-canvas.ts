@@ -207,6 +207,20 @@ export function projectItem(raw: Props, ctx: BoardContext): Props {
   }
   return out;
 }
+// A board's elements as the visitors of a link or publication see them
+// (copying a publication, #1414, lib/publication-copy.ts): `shared` are the
+// pages of the link. Reads only; a board never opened has none.
+export async function guestBoardItems(token: string, page: Page, shared: Set<string>) {
+  const row = await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", page.id);
+  if (!row) return new Map<string, Props>();
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, row.state);
+    return projectAll(doc, await boardContext(token, page, shared, plainItems(doc)));
+  } finally {
+    doc.destroy();
+  }
+}
 function projectAll(real: Y.Doc, ctx: BoardContext) {
   const out = new Map<string, Props>();
   for (const [key, raw] of plainItems(real)) out.set(key, projectItem(raw, ctx));

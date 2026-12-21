@@ -19,7 +19,7 @@ import { HttpError } from "./auth";
 import { requirePage, spaceRole } from "./permissions";
 import { assertMayPublish } from "./public-sharing";
 import { inPinJournal, lockedPageIds, PIN_JOURNAL_NOT_SHARED } from "./journal-extras";
-import { publicationSettings } from "./publication";
+import { forgetParkedPublication, parkPublication, parkedToken, publicationSettings } from "./publication";
 import { publicAppearanceJson, publicAppearanceSchema, type PublicAppearance } from "./public-appearance";
 import { storedPublicAppearance, userPublicAppearance } from "./user-public-appearance";
 import { userExternalLinkIcon } from "./user-external-link-icon";
@@ -99,7 +99,15 @@ export async function publishSpace(user: Identity, raw: unknown) {
     return await spacePublication(user, space.id);
   }
   if (space.encrypted) throw new HttpError(409, SPACE_NOT_PUBLISHABLE);
-  const startId = b.startPageId ?? kept?.page_id ?? (await topPages(space.id))[0]?.id;
+  // Switched on again (#1413): the publication kept aside when it was
+  // switched off – its address, password, end date and settings.
+  const parked = kept
+    ? undefined
+    : await one<{ page_id: string; token: string; allow_copy: number; external_link_icon: number; appearance: string | null; password_hash: string | null; expires_at: number | null; sidebar: number; here: number }>(
+        "SELECT k.page_id,k.token,k.allow_copy,k.external_link_icon,k.appearance,k.password_hash,k.expires_at,k.sidebar,CASE WHEN g.space_id=k.space_id AND g.deleted_at IS NULL THEN 1 ELSE 0 END here FROM publication_parked k JOIN pages g ON g.id=k.page_id WHERE k.space_id=? ORDER BY k.parked_at DESC LIMIT 1",
+        space.id,
+      );
+  const startId = b.startPageId ?? kept?.page_id ?? (parked?.here ? parked.page_id : undefined) ?? (await topPages(space.id))[0]?.id;
   if (!startId) throw new HttpError(400, "Der Bereich hat noch keine Seite, die sich veröffentlichen lässt.");
   const start = await requirePage(user, startId, true);
   if (start.space_id !== space.id) throw new HttpError(400, "Die Startseite muss in diesem Bereich liegen.");
@@ -112,11 +120,12 @@ export async function publishSpace(user: Identity, raw: unknown) {
     throw new HttpError(409, "Diese Seite ist schon einzeln veröffentlicht. Beende dort die Veröffentlichung oder wähle eine andere Startseite.");
   // A new publication counts against who may share publicly (#819).
   if (!kept) await assertMayPublish(user, space.workspace_id);
-  let look: PublicAppearance = kept ? await storedPublicAppearance(kept.appearance, kept.published_by) : await userPublicAppearance(user.id);
+  const before = kept ?? (parked ? { ...parked, published_by: user.id } : undefined);
+  let look: PublicAppearance = before ? await storedPublicAppearance(before.appearance, before.published_by) : await userPublicAppearance(user.id);
   if (b.appearance) look = { ...look, ...Object.fromEntries(Object.entries(b.appearance).filter(([, v]) => v !== undefined)) } as PublicAppearance;
-  const linkIcon = b.externalLinkIcon ?? (kept ? !!kept.external_link_icon : await userExternalLinkIcon(user.id));
-  const allowCopy = b.allowCopy ?? (kept ? !!kept.allow_copy : true);
-  const sidebar = b.sidebar ?? (kept ? !!kept.sidebar : true);
+  const linkIcon = b.externalLinkIcon ?? (before ? !!before.external_link_icon : await userExternalLinkIcon(user.id));
+  const allowCopy = b.allowCopy ?? (before ? !!before.allow_copy : true);
+  const sidebar = b.sidebar ?? (before ? !!before.sidebar : true);
   if (kept && moving) {
     // Another start page: the publication, its token (the address stays),
     // its look and its custom domain move along.
@@ -141,9 +150,19 @@ export async function publishSpace(user: Identity, raw: unknown) {
       start.id,
     );
   else {
-    await run("UPDATE pages SET public_token=? WHERE id=?", id(), start.id);
+    // The kept address comes back, also with another start page.
+    const token = (await parkedToken(parked)) || id();
+    if (parked) await forgetParkedPublication(parked.page_id);
+    await forgetParkedPublication(start.id);
+    // Another start page than before: its look and custom domain move along.
+    if (parked && parked.page_id !== start.id) {
+      await run("DELETE FROM publication_themes WHERE page_id=?", start.id);
+      await run("UPDATE publication_themes SET page_id=? WHERE page_id=?", start.id, parked.page_id);
+      await run("UPDATE custom_domains SET page_id=? WHERE page_id=?", start.id, parked.page_id);
+    }
+    await run("UPDATE pages SET public_token=? WHERE id=?", token, start.id);
     await run(
-      "INSERT INTO publications(page_id,include_children,auto_children,published_at,published_by,allow_copy,external_link_icon,appearance,space_id,sidebar) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO publications(page_id,include_children,auto_children,published_at,published_by,allow_copy,external_link_icon,appearance,space_id,sidebar,password_hash,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       start.id,
       1,
       1,
@@ -154,12 +173,17 @@ export async function publishSpace(user: Identity, raw: unknown) {
       publicAppearanceJson(look),
       space.id,
       sidebar ? 1 : 0,
+      parked?.password_hash ?? null,
+      // An end date already past is not brought back.
+      parked?.expires_at && parked.expires_at > Date.now() ? parked.expires_at : null,
     );
   }
   return await spacePublication(user, space.id);
 }
 
+// Switched off: kept aside to come back the same (#1413).
 async function endPublication(pageId: string) {
+  await parkPublication(pageId);
   await run("DELETE FROM publication_pages WHERE root_id=?", pageId);
   await run("DELETE FROM publications WHERE page_id=?", pageId);
   await run("UPDATE pages SET public_token=NULL WHERE id=?", pageId);

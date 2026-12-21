@@ -1495,6 +1495,7 @@ const exact: Record<string, string> = {
   "Vorlage nicht gefunden.": "Template not found.",
   "Datei nicht gefunden.": "File not found.",
   "Diese Veröffentlichung darf nicht kopiert werden.": "This publication may not be copied.",
+  "Diese Veröffentlichung enthält keine Seite, die sich kopieren lässt.": "This publication holds no page that can be copied.",
   "Veröffentlichung nicht gefunden.": "Publication not found.",
   "Seite nicht veröffentlicht.": "Page not published.",
   "Keine Lernkarten in dieser Freigabe.": "No flashcards in this share.",

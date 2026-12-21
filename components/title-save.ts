@@ -1,0 +1,137 @@
+"use client";
+// A page's title saves while one types (#1408): a short pause after the
+// last key, and at once when the field loses focus, the tab goes into the
+// background or the page goes away (pagehide, with a keepalive request
+// like the document body's components/editor.tsx persistOnLeave). Before,
+// only the blur saved it, and a reload after typing lost the new title
+// while the top bar said "Gespeichert".
+import { useCallback, useEffect, useRef } from "react";
+
+export const TITLE_SAVE_DELAY = 600;
+
+export type TitleSaveState = "saving" | "saved" | "failed";
+
+// What is sent next, given what the field holds and what was saved last:
+// an empty title or the saved one sends nothing.
+export function titleToSend(value: string, saved: string): string | null {
+  if (!value.trim() || value === saved) return null;
+  return value;
+}
+
+export function useTitleSave({
+  pageId,
+  title,
+  onTitle,
+  onState,
+  delay = TITLE_SAVE_DELAY,
+}: {
+  pageId: string;
+  // The title as the page has it now.
+  title: string;
+  // Saves the title of that page; null (or a rejection) means it failed.
+  onTitle: (title: string, pageId: string) => unknown;
+  // "Speichern …" while a change waits or travels, then saved or failed.
+  onState?: (state: TitleSaveState) => void;
+  delay?: number;
+}) {
+  // The title waiting to be sent, and for which page.
+  const pending = useRef<{ pageId: string; title: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The last title sent (or the page's, when it changed elsewhere).
+  const sent = useRef(title);
+  const inflight = useRef(0);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef({ pageId, onTitle, onState, delay });
+  latest.current = { pageId, onTitle, onState, delay };
+  // Another page: its own title is the saved one.
+  const shownPage = useRef(pageId);
+  if (shownPage.current !== pageId) {
+    shownPage.current = pageId;
+    sent.current = title;
+  }
+  useEffect(() => {
+    if (pending.current === null && !inflight.current) sent.current = title;
+  }, [title]);
+
+  const clearTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+
+  const flush = useCallback(() => {
+    clearTimer();
+    const next = pending.current;
+    if (next === null) return;
+    pending.current = null;
+    if (next.pageId === latest.current.pageId) sent.current = next.title;
+    inflight.current++;
+    // One after the other: an older title never lands after a newer one.
+    chain.current = chain.current.then(async () => {
+      let ok = true;
+      try {
+        ok = (await latest.current.onTitle(next.title, next.pageId)) !== null;
+      } catch {
+        ok = false;
+      }
+      inflight.current--;
+      if (!ok) latest.current.onState?.("failed");
+      else if (!inflight.current && pending.current === null) latest.current.onState?.("saved");
+    });
+  }, []);
+
+  const change = useCallback(
+    (value: string) => {
+      clearTimer();
+      const next = titleToSend(value, sent.current);
+      if (next === null) {
+        // Back to what is saved (or empty): nothing waits any more.
+        if (pending.current !== null) {
+          pending.current = null;
+          if (!inflight.current) latest.current.onState?.("saved");
+        }
+        return;
+      }
+      // A title still waiting for another page goes first.
+      if (pending.current && pending.current.pageId !== latest.current.pageId) flush();
+      pending.current = { pageId: latest.current.pageId, title: next };
+      latest.current.onState?.("saving");
+      timer.current = setTimeout(flush, latest.current.delay);
+    },
+    [flush],
+  );
+
+  // A title applied from elsewhere (the AI suggestion) wins over typing.
+  const cancel = useCallback(() => {
+    clearTimer();
+    if (pending.current === null) return;
+    pending.current = null;
+    if (!inflight.current) latest.current.onState?.("saved");
+  }, []);
+
+  useEffect(() => {
+    // The page goes: a request that outlives it.
+    const gone = () => {
+      const next = pending.current;
+      if (next === null) return;
+      clearTimer();
+      if (!navigator.onLine) return flush();
+      pending.current = null;
+      sent.current = next.title;
+      const body = JSON.stringify({ action: "page.update", pageId: next.pageId, patch: { title: next.title } });
+      void fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", gone);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", gone);
+      document.removeEventListener("visibilitychange", hidden);
+      // Another page opens (or the header goes): what waits is saved now.
+      flush();
+    };
+  }, [pageId, flush]);
+
+  return { change, flush, cancel };
+}

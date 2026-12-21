@@ -2097,6 +2097,12 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Publications switched off by their owner (#1413, lib/publication.ts
+  // parkPublication): publication_parked keeps the address, password, end
+  // date and settings aside, so switching on again brings back the same
+  // publication. No reader of publications sees it. An older version
+  // ignores the table (and publishes anew, as before), so no new number.
+  migratePublicationParked(d);
   // Whether a passkey verifies the person (lib/two-factor-policy.ts):
   // passkeys.user_verified – NULL unknown (added before), 0 not seen,
   // 1 seen at registration or sign-in. An older version ignores the
@@ -2455,6 +2461,10 @@ export function migratePublicationSite(d: DatabaseSync) {
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migratePublicationParked(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS publication_parked(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,token TEXT NOT NULL,space_id TEXT,include_children INTEGER NOT NULL DEFAULT 0,auto_children INTEGER NOT NULL DEFAULT 0,allow_copy INTEGER NOT NULL DEFAULT 1,external_link_icon INTEGER NOT NULL DEFAULT 1,appearance TEXT,password_hash TEXT,expires_at INTEGER,sidebar INTEGER NOT NULL DEFAULT 1,parked_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS publication_parked_space ON publication_parked(space_id) WHERE space_id IS NOT NULL;`);
 }
 export function migrateCalendarSyncShow(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))
