@@ -10,7 +10,7 @@ import { needsTwoFactorSetup } from "./two-factor-policy";
 import { recordOpsEvent } from "./ops-events";
 import { blockedRequest, securityEvent } from "./security-events";
 import { noteActive } from "./metrics";
-import { noteRequestCaller, noteRequestUpstream } from "./request-context";
+import { noteRequestCaller, noteRequestUpstream, requestContext, type RequestContext } from "./request-context";
 import { readOnlyRefusal } from "./instance-read-only";
 import { rememberPolicy, rememberedEnd, sessionTerms } from "./session-policy";
 import { proxySessionEnds } from "./proxy-auth-config";
@@ -27,7 +27,23 @@ export function adminGroup() {
 // of their latest sign-in (SSO, local accounts and LDAP all write it into
 // the session), else the flag of a local or directory account. Accounts
 // without a session since then keep the last state they signed in with.
+// Read once per GET request (the administration's pages ask several of
+// their parts, lib/unconfirmed-deletion.ts, lib/security-admin.ts …);
+// a request that writes may change who is an administrator, so it reads
+// anew each time, as does work outside a request.
+const adminIdsOfRequest = new WeakMap<RequestContext, Promise<string[]>>();
 export async function adminUserIds(): Promise<string[]> {
+  const context = requestContext();
+  if (!context || context.method !== "GET") return await readAdminUserIds();
+  let found = adminIdsOfRequest.get(context);
+  if (!found) {
+    found = readAdminUserIds();
+    adminIdsOfRequest.set(context, found);
+    found.catch(() => adminIdsOfRequest.delete(context));
+  }
+  return [...(await found)];
+}
+async function readAdminUserIds(): Promise<string[]> {
   // The group as a JSON string inside the list; % and _ in its name are
   // literal characters, not LIKE wildcards.
   const needle = `%${JSON.stringify(adminGroup()).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

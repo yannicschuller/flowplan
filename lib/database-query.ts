@@ -378,6 +378,11 @@ export type DatabaseQuery = {
   // the answer needs computed cells anyway (a search, a filter or sort on
   // a formula, …, or one of these is computed) the records come whole.
   cells?: string[];
+  // A condition on the stored records (columns of `rows`, unqualified) the
+  // view's own filter does not express: only records that may match it
+  // are read at all – a calendar's days (lib/mobile-widgets.ts). It may let
+  // through more than the caller shows, never fewer.
+  within?: { sql: string; params: Param[] };
   // Computed cells whatever the view reads (a calendar placed by a
   // formula, #1385).
   computed?: boolean;
@@ -458,8 +463,8 @@ export async function queryDatabaseRows(
       search = "";
     }
   }
-  const inner = found ? ` AND id IN ${sql.jsonValues()}` : "";
-  const innerParams: Param[] = found ? [JSON.stringify(found)] : [];
+  const inner = `${found ? ` AND id IN ${sql.jsonValues()}` : ""}${options.within ? ` AND (${options.within.sql})` : ""}`;
+  const innerParams: Param[] = [...(found ? [JSON.stringify(found)] : []), ...(options.within?.params ?? [])];
   // Computed cells, a search, or a sort by the titles of related records.
   const computed =
     !!options.computed ||

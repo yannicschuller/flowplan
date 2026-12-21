@@ -2122,6 +2122,10 @@ function migrate(d: DatabaseSync) {
   // older version ignores both (the PIN, the password and the passphrase
   // still open everything), so no new number.
   migrateAppUnlock(d);
+  // Indexes for what opening a page, the sidebar and the administration
+  // read by page or person (migrateLookupIndexes). An older version keeps
+  // them unused, so no new number.
+  migrateLookupIndexes(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2437,6 +2441,24 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_mappings(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,scope TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,scope,kind));
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
+}
+// Lookups that scanned the whole table: the comments, guest comments and
+// versions of a page (every page opened, lib/api.ts pageContent), who
+// follows a page and its share links (each change and each opening), a
+// database's deleted records, the page side of favorites (a page's
+// deletion cascades through it) and a person's newest session
+// (lib/auth.ts adminUserIds(), per user on the administration's pages).
+// With 100,000 comments in an instance an empty page opened in 8 ms
+// instead of 1.2 ms, 30,000 versions cost 3.8 ms instead of 0.1 ms.
+export function migrateLookupIndexes(d: DatabaseSync) {
+  d.exec(`CREATE INDEX IF NOT EXISTS comments_page_row ON comments(page_id,row_id);
+    CREATE INDEX IF NOT EXISTS shared_comments_page ON shared_comments(page_id);
+    CREATE INDEX IF NOT EXISTS snapshots_page ON snapshots(page_id,created_at);
+    CREATE INDEX IF NOT EXISTS page_follows_page ON page_follows(page_id);
+    CREATE INDEX IF NOT EXISTS share_link_pages_page ON share_link_pages(page_id);
+    CREATE INDEX IF NOT EXISTS row_trash_page ON row_trash(page_id);
+    CREATE INDEX IF NOT EXISTS favorites_page ON favorites(page_id);
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id,created_at);`);
 }
 export function migrateAppUnlock(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
