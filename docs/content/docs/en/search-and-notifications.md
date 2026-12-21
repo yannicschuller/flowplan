@@ -11,7 +11,7 @@ The quick search finds content right down into file attachments. The inbox and p
 
 ## Quick search
 
-++⌘ K++ (Windows/Linux ++Ctrl K++) or the search field at the top of the sidebar. {since=0.15.1}
+++⌘ K++ (Windows/Linux ++Ctrl K++) or the search field at the top of the sidebar. {since=0.16.0}
 
 It searches:
 

@@ -67,7 +67,7 @@ Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einer Check
 - Abhaken, Hinzufügen und Löschen klappen auch offline und werden gesendet, sobald das Gerät wieder online ist. Wer nur lesen darf, sieht die Kästchen ausgegraut, ohne **+ Hinzufügen** und die Knöpfe darüber.
 - Veröffentlicht erscheint die Checkliste nur zum Lesen, mit abgehakten und offenen Einträgen, wenn ihre Erledigt-Eigenschaft öffentlich ist.
 
-## Neu laden und Menüs {since=0.15.1}
+## Neu laden und Menüs {since=0.16.0}
 
 - Ganz oben die Karten, die Tabelle oder die Liste nach unten ziehen: Ein runder Pfeil kommt mit, und lässt du hinter der Schwelle los, lädt die Datenbank neu. Posteingang und **Meine Aufgaben** gehen genauso. Bei reduzierten Bewegungen folgt der Pfeil dem Finger nicht.
 - Das **⋯** einer Karte und das Menü nach langem Drücken öffnen als Blatt von unten mit Griff, Titel und **Schließen**; nach unten wischen schließt es.

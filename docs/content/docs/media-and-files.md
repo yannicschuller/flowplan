@@ -54,7 +54,7 @@ Die Datei muss für **Jeder mit dem Link** freigegeben sein, oder wer liest, ist
 
 **Google Maps** und **My Maps** gehen genauso: Füge den Code aus **Teilen → Karte einbetten** oder seine Adresse ein, oder den Link deiner Karte aus My Maps. {since=0.15.0}
 
-### Nextcloud-Einbettungen {since=0.15.1}
+### Nextcloud-Einbettungen {since=0.16.0}
 
 Öffentliche Freigabelinks der Nextcloud-Server, die die Administration unter **Einstellungen → Instanz → Erweiterungen & Domains → Nextcloud-Server** einträgt, werden zur Karte – allein in eine leere Zeile eingefügt oder mit `/embed`. Erst **Mit Nextcloud laden** lässt Flowplan die Datei abrufen (bis 50 MB) und zeigt sie in den eigenen Viewern: PDF, Bild, Office-Vorschau oder Text. Verlinke eine Datei, auch eine in einem freigegebenen Ordner. Das Passwort einer Freigabe fragt die Karte ab; es geht einmal an Nextcloud und wird nie gespeichert. **Nextcloud-Einbettungen immer laden** wirkt wie bei Google; veröffentlichte Seiten laden nur auf Klick.
 

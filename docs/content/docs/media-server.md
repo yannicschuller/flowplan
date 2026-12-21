@@ -69,7 +69,7 @@ docker compose --profile calls --profile recording up -d
 - **Aufbewahrung:** unter **Einstellungen → Instanz → Name & Version → Anrufe → Aufzeichnungen aufbewahren** (Standard 30 Tage, 0 = bis jemand sie löscht). Danach löscht Flowplan die Datei; ein Transkript bleibt.
 - **Speicher:** Die Aufnahme zählt zum Speicher der Person, die sie angefragt hat, und zum Kontingent des Arbeitsbereichs.
 
-### Aufzeichnen ist ausgegraut oder startet nicht {since=0.15.1}
+### Aufzeichnen ist ausgegraut oder startet nicht {since=0.16.0}
 
 > [!ADMIN]
 > - `LIVEKIT_EGRESS=on` oder `LIVEKIT_EGRESS_DIR` (absoluter Pfad) fehlt.

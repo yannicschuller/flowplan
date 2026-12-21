@@ -18,9 +18,9 @@ In the **Web** tab, the **Publish on the web** switch makes the page readable fo
 - Files linked in published pages are public; other uploads are not.
 - Switching it off, deleting or moving a page out of the published tree revokes access immediately, including to files.
 - If a page has headings, visitors show its **outline** with the list icon to the right of the text (on a phone, the round button at the bottom right). It marks where you are reading and jumps to a heading on click. The browser remembers whether it is open – as in the editor.
-- **Side bar with all published pages:** tree and search on the left, see [Side bar and search](#side-bar-and-search). {since=0.15.1}
+- **Side bar with all published pages:** tree and search on the left, see [Side bar and search](#side-bar-and-search). {since=0.16.0}
 
-## Side bar and search {since=0.15.1}
+## Side bar and search {since=0.16.0}
 
 When a publication has more than one page, visitors see it like a website: on the left a **side bar** with the publication's title, a search field and the tree of the published pages. The open page is marked and the pages above it are expanded; the arrows expand and collapse branches. The path above the title names every page above, and the list of sub-pages below the page is left out.
 
@@ -28,7 +28,7 @@ When a publication has more than one page, visitors see it like a website: on th
 - **Width:** on wide windows the side bar is on the left, the text in the middle and the **outline** on the right. When it gets narrower, the outline makes room first (then behind its button); on tablets and phones the menu button at the top left opens the side bar as a drawer, <kbd>Esc</kbd> closes it.
 - **Switch it off:** **Side bar with all published pages** in the **Web** tab (only with sub-pages). Without it, the path and the list of sub-pages stay. A single page never shows one.
 
-## Publish a whole space {since=0.15.1}
+## Publish a whole space {since=0.16.0}
 
 `⋯` next to a space in the sidebar → **Publish on the web …** turns the whole space into one website. The **Publish on the web** switch publishes every page of the space; pages that are later created there, moved in or restored join by themselves – as with **Publish new sub-pages automatically**.
 
