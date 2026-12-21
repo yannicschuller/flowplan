@@ -131,9 +131,9 @@ The [timeline](/timeline) shows records with a date range as bars on a time axis
 
 ## Gallery
 
-Cards with a preview image and every ticked property that has a value (as on the board). The image comes from the record's content, its cover or a files property, filling the card or fitted in.
+Cards with a preview image and filled properties (as on the board), taken from content, cover or a files property, filled or fitted.
 
-{since=0.14.0} New galleries start with **Cover, else first image**.
+{since=0.14.0} Default: **Cover, else first image**; **Group** creates collapsible groups {since=0.15.1}.
 
 ## List
 
