@@ -335,6 +335,7 @@ and picker, the contacts, the settings' editors). Tests:
   the first property as name, every `email` property (without one: text
   properties holding an address) as address, at most 5 000, kept five
   minutes in memory.
+
 ## Organising
 
 Code: `lib/mail-app/organise.ts` (vault part, rules, due work, times),
@@ -404,6 +405,55 @@ interface and the docs.
   first), `row.create` with the title and the view's start/end
   (`scheduleFields`): all-day as dates with an inclusive end, timed as UTC
   to the minute, a date property without time gets the day. No iTIP answer.
+
+## Desktop watch
+
+Code: `lib/mail-desktop-watch.ts` (the bridge contract, the hand-over),
+`components/mail/desktop-watch.ts` (the runtime's side),
+`components/mail/mail-settings.tsx` (the switch); the desktop app's
+`mail-watch*.js` and `mail-watcher.js` (flowplan-desktop). Tests:
+`tests/mail-desktop-watch.test.ts`, flowplan-desktop `test/mail-watch.mjs`.
+Maintainer's decision: new mail is announced also while Flowplan is closed
+or mail locked, in the desktop app only, opt-in per account, without the
+server ever getting a credential.
+
+- **Bridge** `window.FlowplanDesktop.mailWatch` (version 1; only the main
+  frame of the profile's own instance): `status(userId)` →
+  `{ version, available, accounts: [{ accountId, state, unread }] }` (never
+  the sign-in; accounts of another person on that profile are dropped),
+  `enable(handover)`, `disable(accountId)`, `reset()`, `active(on)`.
+- **Hand-over** (with mail unlocked, on the person's click; again after
+  every unlock when the sign-in changed, compared by a SHA-256 of it):
+  `{ version: 1, userId, accountId, label, email, imap: { host, port: 993,
+  user }, auth }`, `auth` the password or `{ kind: "oauth", provider:
+  "microsoft", refreshToken, clientId, tokenUrl }` (the instance's client id,
+  `login.microsoftonline.com` only). Not SMTP, not the signature. The app
+  checks every field again and refuses local names and private or
+  special-purpose addresses (the rules of `lib/mail-relay-filter.ts`: the web
+  app cannot reach such servers either).
+- **In the app:** kept in one file encrypted with Electron `safeStorage`
+  (never in plain text; without a key store the switch cannot be turned on);
+  one IMAP connection per account, TLS 1.3 with the system's trust store and
+  the host name checked, straight to the mail server (not through the
+  relay), the inbox opened read-only, IDLE (or a check every three minutes),
+  reconnect with backoff, closed while the computer sleeps. New unread mail
+  above the last UID seen: ENVELOPE and FLAGS only, never a body; a system
+  notification with sender and subject (three, then "… more"), a click opens
+  `#mail/<account>/INBOX/<uid>` in the profile's window; the unread count of
+  the watched inboxes adds to the icon's number. Microsoft's refresh token is
+  redeemed with the instance's origin (the single-page application's rule);
+  a rotated one is kept.
+- **Quiet:** while a page of that profile has mail unlocked and announces it
+  itself (`active(true)`: unlocked, notifications on and allowed), during the
+  app's "Nicht stören", the system's Do Not Disturb (read on Linux), and the
+  chat status' `silenced` (`GET /api/chat/status`, which also names the
+  caller's `userId`: another person or none signed in on the profile → no
+  notification; unknown → not silenced).
+- **Removed:** on switching off, removing the account, signing out
+  (`clearAccountData`), deleting the vault, removing the profile in the app,
+  and when another person's page asks for the status. On Windows and Linux
+  the tray icon stays while an account is watched, so closing the window
+  keeps the app running.
 
 ## Shared mailboxes
 

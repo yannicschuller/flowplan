@@ -6949,6 +6949,42 @@ const mailScenes: Scene[] = [
       await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).waitFor();
     },
   },
+  // In the desktop app (docs/specs/mail.md "Desktop watch"): the switch per
+  // account for new mail while Flowplan is closed, with a stand-in for the
+  // app's bridge (window.FlowplanDesktop.mailWatch) that takes the account.
+  {
+    id: "mail-settings-desktop",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: settings in the desktop app",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/mail-settings.tsx", "components/mail/desktop-watch.ts", "lib/mail-desktop-watch.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.addInitScript(() => {
+        const watched = new Set<string>();
+        Object.defineProperty(window, "FlowplanDesktop", {
+          value: {
+            os: "darwin",
+            mailWatch: {
+              version: 1,
+              status: async () => ({ version: 1, available: true, accounts: [...watched].map((accountId) => ({ accountId, state: "watching", unread: 2 })) }),
+              enable: async (payload: { accountId: string }) => (watched.add(payload.accountId), { ok: true }),
+              disable: async (accountId: string) => watched.delete(accountId),
+              reset: async () => (watched.clear(), true),
+              active: () => undefined,
+            },
+          },
+        });
+      });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await waitDialog(page, "Mail settings");
+      await page.getByTestId("mail-desktop-watch").getByRole("checkbox").first().check();
+      await page.getByTestId("mail-desktop-watch").getByText("active").first().waitFor();
+    },
+  },
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
   // dialog with people and a workspace to choose, and a mailbox shared
   // with the gallery account under its own heading in the Mail tab.

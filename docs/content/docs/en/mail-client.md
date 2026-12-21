@@ -125,6 +125,10 @@ Admins switch sharing off under **Mail** with **Allow sharing mailboxes** (defau
 
 Switch on **Announce new mail** in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, none of it goes to the server. With **Do not disturb** in the chat the notifications stay quiet.
 
+In the [desktop app](/desktop-app) (1.5.2 and later) Flowplan can also announce new mail while its window is closed or mail is locked: the mail settings offer, per account, **Announce new mail also when Flowplan is closed (only on this Mac/PC)**. Switching it on, the page hands this one account's sign-in – IMAP server, user name and password, for Microsoft the sign-in token – straight to the app on this computer, never to the server. The app keeps it encrypted in the system's key store (Keychain, DPAPI on Windows, Secret Service on Linux) and connects to the mail server itself, without the relay. While it runs (also only in the menu bar or notification area), it announces new mail with sender and subject; a click opens the mail. The number on the app icon counts the unread mail of these inboxes too. It never loads a mail's content.
+
+It stays quiet during **Do not disturb** in the chat, in the app and in the system's Focus, and while Flowplan is open and mail unlocked announces mail itself. Switching it off, **Sign out**, **Delete vault** and removing the profile in the app delete the stored sign-in. Without a key store (for example Linux without the Secret Service) it can't be switched on.
+
 ## AI in the mail client {since=0.16.0}
 
 When the admins have switched on **AI for mail**, an open mail offers **Summarize**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
@@ -134,7 +138,7 @@ When the admins have switched on **AI for mail**, an open mail offers **Summariz
 - The mail server must support **TLS 1.3**; older servers that only speak TLS 1.2 can't be connected.
 - IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS). There are no unencrypted connections.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server. This holds for **Send later**, **Snooze** and filter rules, too.
+- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server. This holds for **Send later**, **Snooze** and filter rules, too. Only the desktop app can announce new mail with its window closed (see [Notifications](#notifications)).
 
 ## Privacy and the relay {since=0.16.0}
 

@@ -45,6 +45,7 @@ import { buildMessage, htmlToText, parseMessage, type OmittedAttachment, type Ou
 import { fetchAttachment, fetchForReading } from "@/lib/mail/partial";
 import { deriveCacheKeys, IndexedDbBackend, MailCache, MemoryBackend, type CacheBackend, type CacheKeys, type CachedEnvelope } from "@/lib/mail/cache";
 import { refreshAccessToken, needsRefresh, type TokenSet } from "@/lib/mail/oauth";
+import { desktopMailWatch, forgetDesktopMailWatch } from "@/lib/mail-desktop-watch";
 import { RelayError } from "@/lib/mail/transport";
 import { setMailUnread } from "@/lib/mail-unread";
 import {
@@ -518,6 +519,8 @@ export class MailRuntime {
   async reset() {
     const response = await vaultRequest("DELETE");
     if (!response.ok) throw await vaultError(response);
+    // The desktop app forgets the sign-ins it watched (docs/specs/mail.md "Desktop watch").
+    await forgetDesktopMailWatch();
     await this.clearDeviceCache();
     this.lock();
     this.body = null;
@@ -899,6 +902,7 @@ export class MailRuntime {
       this.shared.delete(id);
       this.publishShares();
     } else await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
+    await desktopMailWatch()?.disable(id).catch(() => undefined);
     await this.forgetAccount(id);
   }
   // The account's connection, device cache and folders go.
