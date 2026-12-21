@@ -2039,6 +2039,19 @@ const pages: Scene[] = [
       },
     }),
   ),
+  // Überwachung → Fehler im Detail without errors: the buttons beside the
+  // text, one line above the weekly summary.
+  {
+    id: "admin-monitoring-errors-empty",
+    group: "Admin",
+    title: "Monitoring: errors in detail, none in 14 days",
+    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/monitoring/errors");
+      await page.locator("#errors").waitFor();
+      await page.locator("#errors").scrollIntoViewIfNeeded();
+    },
+  },
   // Überwachung → Betrieb, the System card with object storage and the shared
   // queues: long values wrap next to their label instead of over it.
   {
