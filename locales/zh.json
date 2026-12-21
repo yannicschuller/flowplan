@@ -6329,6 +6329,7 @@
   "Empty: people may name any public server for Gotify, ntfy, Matrix and own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.": "空：人们可以为 Gotify、ntfy、Matrix 和自己的 Telegram 机器人命名任何公共服务器。否则仅允许以下主机，每行一个（*.example.org 表示子域名）；api.telegram.org 和 ntfy.sh 始终可用。",
   "Empty: the address": "留空：使用地址",
   "empty(value)": "empty(值)",
+  "en": "",
   "Enable form": "启用表单",
   "Enable push": "启用推送",
   "enabled": "已启用",
