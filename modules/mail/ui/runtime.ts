@@ -9,6 +9,7 @@
 // module's memory and the encrypted cache; the server only gets the
 // encrypted vault and TLS bytes through the relay. Nothing here logs mail
 // content – errors are shown, never written to the console with content.
+import { z } from "zod";
 import type { MailClientBoot } from "@/modules/shared/types";
 import { appBiometric, biometricCode, biometricSecretBytes, newBiometricSecret } from "@/modules/ui/app-biometric";
 import {
@@ -79,7 +80,8 @@ import { CommandQueue } from "@/modules/mail/mail-app/command-queue";
 import { mailCardHash } from "@/modules/document-model/mail-card";
 import { setMailKnown, type MailCardOpen } from "@/modules/mail/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/modules/mail/mail-shares";
-import type { JsonMembers } from "@/modules/shared/json-value";
+import { parsedJson, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
+import { ownBuffer } from "@/modules/mail/bytes";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
 export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
@@ -177,7 +179,52 @@ const warnFailure = (message: string) => (cause: unknown) => {
   console.warn(message, cause);
 };
 
-type VaultAnswer = { vault: StoredVault | null };
+// The server's answers, checked: the vault as GET and PUT return it (every
+// field kept, as the server sends them back on the next PUT).
+const wrapFields = { v: z.number(), salt: z.string(), iv: z.string(), ct: z.string() };
+const secretWrap = z.looseObject({ alg: z.literal("HKDF-SHA256/AES-256-GCM"), ...wrapFields });
+const vaultData = z.looseObject({ alg: z.literal("AES-256-GCM"), v: z.number(), iv: z.string(), ct: z.string() });
+const storedVault = z.looseObject({
+  format: z.number(),
+  version: z.number(),
+  updatedAt: z.number(),
+  passphrase: z.looseObject({ alg: z.literal("PBKDF2-SHA256/AES-256-GCM"), ...wrapFields, iterations: z.number() }),
+  recovery: secretWrap,
+  prf: z.array(z.looseObject({ credentialId: z.string(), input: z.string(), wrap: secretWrap })),
+  devices: z.array(z.looseObject({ id: z.string(), label: z.string(), createdAt: z.number(), wrap: secretWrap })).optional(),
+  data: vaultData,
+  identity: z.looseObject({ publicKey: z.string(), privateKey: vaultData }).optional(),
+}) satisfies z.ZodType<StoredVault>;
+const vaultAnswer = z.object({ vault: storedVault.nullable() });
+const storedVersion = z.looseObject({ version: z.number(), updatedAt: z.number() });
+const errorAnswer = z.object({ error: z.string().optional() });
+const sharePerson = z.looseObject({ userId: z.string(), name: z.string() });
+const keyHolder = z.looseObject({ userId: z.string(), name: z.string(), publicKey: z.string() });
+const sharedMailbox = z.looseObject({
+  id: z.string(),
+  role: z.enum(["owner", "member"]),
+  owner: sharePerson,
+  workspace: z.looseObject({ id: z.string(), name: z.string() }).nullable(),
+  keyVersion: z.number(),
+  rotatePending: z.boolean(),
+  version: z.number(),
+  updatedAt: z.number(),
+  data: vaultData,
+  myKey: z.looseObject({ alg: z.literal("X25519-HKDF-SHA256/AES-256-GCM"), v: z.number(), epk: z.string(), salt: z.string(), iv: z.string(), ct: z.string() }).nullable(),
+  people: z.array(sharePerson),
+  holders: z.array(keyHolder),
+  pending: z.array(keyHolder),
+  waiting: z.array(sharePerson),
+}) satisfies z.ZodType<SharedMailboxInfo>;
+const sharesAnswer = z.object({ shares: z.array(sharedMailbox) });
+const candidatesAnswer = z.object({
+  people: z.array(z.looseObject({ userId: z.string(), name: z.string(), email: z.string(), publicKey: z.string().nullish() })),
+  workspaces: z.array(z.looseObject({ id: z.string(), name: z.string() })),
+});
+const savedShare = z.object({ version: z.number() });
+// The HTTP status of a failed request (vaultError), or of another error that carries one.
+const withStatus = z.object({ status: z.number() });
+export const errorStatus = (cause: unknown) => withStatus.safeParse(cause).data?.status;
 
 async function sharesRequest(body?: JsonMembers, query = ""): Promise<Response> {
   return fetch(`/api/mail/shares${query}`, {
@@ -188,30 +235,27 @@ async function sharesRequest(body?: JsonMembers, query = ""): Promise<Response> 
     body: body ? JSON.stringify(body) : undefined,
   });
 }
-async function sharesPost<T = Record<string, unknown>>(body: JsonMembers): Promise<T> {
+async function sharesPost(body: JsonMembers): Promise<JsonValue> {
   const response = await sharesRequest(body);
   if (!response.ok) throw await vaultError(response);
-  return (await response.json()) as T;
+  return parsedJson.parse(await response.json());
 }
 export type ShareCandidates = { people: { userId: string; name: string; email: string; publicKey: string | null }[]; workspaces: { id: string; name: string }[] };
 
 async function vaultRequest(method: "GET" | "PUT" | "DELETE", body?: JsonMembers): Promise<Response> {
-  return fetch("/api/mail/vault", {
-    method,
-    cache: "no-store",
-    credentials: "same-origin",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const init: RequestInit = { method, cache: "no-store", credentials: "same-origin" };
+  if (body) {
+    init.headers = { "Content-Type": "application/json" };
+    init.body = JSON.stringify(body);
+  }
+  return fetch("/api/mail/vault", init);
 }
 async function vaultError(response: Response): Promise<Error> {
   let message = "";
   try {
-    message = ((await response.json()) as { error?: string }).error ?? "";
+    message = errorAnswer.parse(await response.json()).error ?? "";
   } catch {}
-  const error = new Error(message || `HTTP ${response.status}`) as Error & { status?: number };
-  error.status = response.status;
-  return error;
+  return Object.assign(new Error(message || `HTTP ${response.status}`), { status: response.status });
 }
 
 export class MailRuntime {
@@ -337,7 +381,7 @@ export class MailRuntime {
     try {
       const response = await vaultRequest("GET");
       if (!response.ok) throw await vaultError(response);
-      const { vault } = (await response.json()) as VaultAnswer;
+      const { vault } = vaultAnswer.parse(await response.json());
       this.body = vault;
       if (this.key && vault) return this.adopt(vault);
       this.set({ phase: vault ? "locked" : "none", passkeys: vault?.prf.map((p) => p.credentialId) ?? [], devices: devicesOf(vault) });
@@ -354,7 +398,7 @@ export class MailRuntime {
       commit: async () => {
         const response = await vaultRequest("PUT", { baseVersion: null, ...created.body });
         if (!response.ok) throw await vaultError(response);
-        const stored = (await response.json()) as { version: number; updatedAt: number };
+        const stored = storedVersion.parse(await response.json());
         this.body = { ...created.body, ...stored };
         await this.opened(created.key);
       },
@@ -385,16 +429,16 @@ export class MailRuntime {
     if (!this.body?.prf.length) throw new DecryptError();
     const allow = this.body.prf.map((p) => ({ type: "public-key" as const, id: base64UrlBytes(p.credentialId) }));
     const inputs: Record<string, { first: BufferSource }> = {};
-    for (const entry of this.body.prf) inputs[entry.credentialId] = { first: prfInput(this.body, entry.credentialId)! as BufferSource };
-    const credential = (await navigator.credentials.get({
+    for (const entry of this.body.prf) inputs[entry.credentialId] = { first: ownBuffer(prfInput(this.body, entry.credentialId)!) };
+    const credential = await navigator.credentials.get({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
         allowCredentials: allow,
         userVerification: "required",
-        extensions: { prf: { evalByCredential: inputs } } as AuthenticationExtensionsClientInputs,
+        extensions: { prf: { evalByCredential: inputs } },
       },
-    })) as PublicKeyCredential | null;
-    if (!credential) throw new DecryptError();
+    });
+    if (!(credential instanceof PublicKeyCredential)) throw new DecryptError();
     const output = prfResult(credential);
     if (!output) throw new Error("prf-unsupported");
     await this.opened(await unlockWithPrf(this.body, bytesBase64Url(new Uint8Array(credential.rawId)), output));
@@ -405,7 +449,7 @@ export class MailRuntime {
   async addPasskey(label: string) {
     if (!this.key || !this.body) throw new DecryptError();
     const input = newPrfInput();
-    const created = (await navigator.credentials.create({
+    const created = await navigator.credentials.create({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
         rp: { name: "Flowplan Mail", id: location.hostname },
@@ -415,23 +459,23 @@ export class MailRuntime {
           { type: "public-key", alg: -257 },
         ],
         authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
-        extensions: { prf: { eval: { first: input as BufferSource } } } as AuthenticationExtensionsClientInputs,
+        extensions: { prf: { eval: { first: ownBuffer(input) } } },
       },
-    })) as PublicKeyCredential | null;
-    if (!created) throw new Error("cancelled");
+    });
+    if (!(created instanceof PublicKeyCredential)) throw new Error("cancelled");
     const credentialId = bytesBase64Url(new Uint8Array(created.rawId));
     let output = prfResult(created);
     if (!output) {
       // Some authenticators give the PRF output only on a sign-in.
-      const asserted = (await navigator.credentials.get({
+      const asserted = await navigator.credentials.get({
         publicKey: {
           challenge: crypto.getRandomValues(new Uint8Array(32)),
           allowCredentials: [{ type: "public-key", id: new Uint8Array(created.rawId) }],
           userVerification: "required",
-          extensions: { prf: { eval: { first: input as BufferSource } } } as AuthenticationExtensionsClientInputs,
+          extensions: { prf: { eval: { first: ownBuffer(input) } } },
         },
-      })) as PublicKeyCredential | null;
-      output = asserted ? prfResult(asserted) : null;
+      });
+      output = asserted instanceof PublicKeyCredential ? prfResult(asserted) : null;
     }
     if (!output) throw new Error("prf-unsupported");
     await this.storeBody(await addPrf(this.body, this.key, credentialId, input, output));
@@ -522,7 +566,7 @@ export class MailRuntime {
     const contents = normalizeContents(await decryptVault(key, this.body.data));
     this.key = key;
     this.contents = contents;
-    const material = await crypto.subtle.importKey("raw", key.raw as BufferSource, "HKDF", false, ["deriveKey"]);
+    const material = await crypto.subtle.importKey("raw", ownBuffer(key.raw), "HKDF", false, ["deriveKey"]);
     this.cacheKeys = await deriveCacheKeys(material, CACHE_SALT);
     this.generation++;
     this.set({
@@ -556,7 +600,7 @@ export class MailRuntime {
           if (!(error instanceof VaultConflict)) throw error;
           const response = await vaultRequest("GET");
           if (!response.ok) throw await vaultError(response);
-          const { vault } = (await response.json()) as VaultAnswer;
+          const { vault } = vaultAnswer.parse(await response.json());
           if (!vault) return;
           await this.adopt(vault);
         }
@@ -598,7 +642,7 @@ export class MailRuntime {
     const generation = this.generation;
     const response = await sharesRequest();
     if (!response.ok) throw await vaultError(response);
-    const { shares } = (await response.json()) as { shares: SharedMailboxInfo[] };
+    const { shares } = sharesAnswer.parse(await response.json());
     if (generation !== this.generation || !this.privateKey) return;
     const next = new Map<string, SharedEntry>();
     const waiting: { shareId: string; owner: string }[] = [];
@@ -680,7 +724,7 @@ export class MailRuntime {
   async shareCandidates(): Promise<ShareCandidates> {
     const response = await sharesRequest(undefined, "?candidates=1");
     if (!response.ok) throw await vaultError(response);
-    const answer = (await response.json()) as { people: (ShareCandidates["people"][number] & { publicKey?: string | null })[]; workspaces: ShareCandidates["workspaces"] };
+    const answer = candidatesAnswer.parse(await response.json());
     return { people: answer.people.map((p) => ({ ...p, publicKey: p.publicKey ?? null })), workspaces: answer.workspaces };
   }
   // People get access; those with a mail vault get the key at once, the
@@ -725,12 +769,12 @@ export class MailRuntime {
       if (!entry) throw new Error("no-share");
       try {
         const data = await encryptShare(entry.key, entry.info.id, account);
-        const saved = await sharesPost<{ version: number }>({ action: "update", shareId: entry.info.id, keyVersion: entry.key.version, baseVersion: entry.info.version, data });
+        const saved = savedShare.parse(await sharesPost({ action: "update", shareId: entry.info.id, keyVersion: entry.key.version, baseVersion: entry.info.version, data }));
         this.shared.set(account.id, { ...entry, account, info: { ...entry.info, version: saved.version, data } });
         this.publishShares();
         return;
       } catch (error) {
-        if ((error as { status?: number }).status !== 409 || attempt) throw error;
+        if (errorStatus(error) !== 409 || attempt) throw error;
         await this.loadShares(false);
       }
     }
@@ -814,7 +858,7 @@ export class MailRuntime {
     const response = await vaultRequest("PUT", { baseVersion: this.body.version, ...fields });
     if (response.status === 409) throw new VaultConflict();
     if (!response.ok) throw await vaultError(response);
-    const stored = (await response.json()) as { version: number; updatedAt: number };
+    const stored = storedVersion.parse(await response.json());
     this.body = { ...fields, ...stored };
     this.set({ passkeys: this.body.prf.map((p) => p.credentialId), devices: devicesOf(this.body) });
   }
@@ -833,7 +877,7 @@ export class MailRuntime {
           if (!(error instanceof VaultConflict)) throw error;
           const response = await vaultRequest("GET");
           if (!response.ok) throw await vaultError(response);
-          const { vault } = (await response.json()) as VaultAnswer;
+          const { vault } = vaultAnswer.parse(await response.json());
           if (!vault) throw new DecryptError();
           await this.adopt(vault);
           continue;
@@ -1673,8 +1717,7 @@ function decodePartial(bytes: Uint8Array, part: TextPartInfo): string {
 }
 
 function prfResult(credential: PublicKeyCredential): Uint8Array | null {
-  const results = credential.getClientExtensionResults() as { prf?: { results?: { first?: ArrayBuffer | ArrayBufferView } } };
-  const first = results.prf?.results?.first;
+  const first = credential.getClientExtensionResults().prf?.results?.first;
   if (!first) return null;
   return first instanceof ArrayBuffer ? new Uint8Array(first) : new Uint8Array(first.buffer, first.byteOffset, first.byteLength);
 }

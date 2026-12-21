@@ -20,6 +20,7 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { api, Modal, showNotice } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
+import { errorMessage } from "@/modules/platform/error-message";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 
 export type MailLinkAction = "task" | "page" | "record" | "card";
@@ -97,7 +98,7 @@ export function MailCardDialog({ envelope, mail, onClose }: { envelope: ListedEn
       onClose();
       ctx.openPage(page);
     } catch (e) {
-      setError((e as Error).message || mailErrorText(e, t));
+      setError(errorMessage(e) || mailErrorText(e, t));
       setBusy("");
     }
   };
@@ -217,7 +218,7 @@ export function MailLinkDialog({ action, envelope, mail, onClose }: { action: Ex
       onClose();
       ctx.openPage(record.id, record.rowId);
     } catch (e) {
-      setError((e as Error).message || mailErrorText(e, t));
+      setError(errorMessage(e) || mailErrorText(e, t));
       setBusy(false);
     }
   };
@@ -302,7 +303,10 @@ export type MailAiRequest =
   | { action: "reply"; text: string; tone: Tone; instructions?: string }
   | { action: "compose"; instructions: string; text?: string; tone: Tone }
   | { action: "improve"; text: string; tone: Tone };
-export type Tone = "friendly" | "short" | "formal";
+const TONES = ["friendly", "short", "formal"] as const;
+export type Tone = (typeof TONES)[number];
+// The tone a <select> picked (only its options come back).
+export const toneOf = (value: string) => TONES.find((tone) => tone === value);
 
 export async function mailAi(request: MailAiRequest, locale: string): Promise<{ text?: string; tasks?: string[] }> {
   return api<{ text?: string; tasks?: string[] }>("/api/mail/ai", { ...request, locale });
@@ -393,7 +397,7 @@ export function MailAiBar({ envelope, mail, onDraftReply }: { envelope: ListedEn
           else if (action === "tasks") setTasks((answer.tasks ?? []).map((task) => ({ text: task, on: true })));
           else onDraftReply(answer.text ?? "");
         })
-        .catch((e) => setError((e as Error).message))
+        .catch((e) => setError(errorMessage(e) ?? ""))
         .finally(() => setBusy(""))
         .catch((cause) => {
           console.warn("Mail: AI answer failed", cause);
@@ -407,7 +411,7 @@ export function MailAiBar({ envelope, mail, onDraftReply }: { envelope: ListedEn
       showNotice(chosen.length === 1 ? t("1 Aufgabe erstellt.", "1 task created.") : t(`${chosen.length} Aufgaben erstellt.`, `${chosen.length} tasks created.`));
       setTasks(null);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     } finally {
       setBusy("");
     }
@@ -425,7 +429,7 @@ export function MailAiBar({ envelope, mail, onDraftReply }: { envelope: ListedEn
           <Button size="sm" variant="ghost" icon={<ArrowBendUpLeft size={16} />} loading={busy === "reply"} onClick={() => go("reply")}>
             {t("Antwort entwerfen", "Draft a reply")}
           </Button>
-          <Select className="control-sm" aria-label={t("Ton der Antwort", "Tone of the reply")} value={tone} onChange={(e) => setTone(e.target.value as Tone)}>
+          <Select className="control-sm" aria-label={t("Ton der Antwort", "Tone of the reply")} value={tone} onChange={(e) => setTone(toneOf(e.target.value) ?? tone)}>
             <option value="friendly">{t("Freundlich", "Friendly")}</option>
             <option value="short">{t("Kurz", "Short")}</option>
             <option value="formal">{t("Förmlich", "Formal")}</option>

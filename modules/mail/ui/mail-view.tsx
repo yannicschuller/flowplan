@@ -405,8 +405,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // Reads the current render; the listener below is registered once.
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && ((target instanceof HTMLElement && target.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
     if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
     const s = { rows, selected, compose, link, settingsOpen, reply };
     if (s.compose || s.link || s.settingsOpen) return;
@@ -548,7 +548,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 if (e.key === "Escape") {
                   setQuery("");
                   setResults(null);
-                  (e.target as HTMLInputElement).blur();
+                  e.currentTarget.blur();
                 }
               }}
               placeholder={t(`In „${title}“ suchen`, `Search “${title}”`)}

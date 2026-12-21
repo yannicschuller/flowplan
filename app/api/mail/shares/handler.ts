@@ -7,6 +7,7 @@ import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { requireMailClient } from "@/modules/mail/mail-client-config";
 import { listMailShares, MAIL_SHARE_MAX_BYTES, mailShareCandidates, mailShareCommand, mailShareInput } from "@/modules/mail/mail-shares";
 import { serverError } from "@/modules/platform/request-context";
+import { errorMessage } from "@/modules/platform/error-message";
 import { readJsonLimited } from "@/modules/platform/request-body";
 
 // Shared mailboxes (docs/specs/mail.md "Shared mailboxes", modules/mail/mail-shares.ts):
@@ -19,7 +20,7 @@ const POST_LIMIT = [120, 60_000] as const;
 function failure(cause: unknown, req: Request) {
   const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   if (status === 500) console.error(cause);
-  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message;
+  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (errorMessage(cause) ?? "Fehler");
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }
 

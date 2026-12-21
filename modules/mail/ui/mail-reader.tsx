@@ -26,6 +26,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { sanitizeMailHtml } from "@/modules/mail/sanitize";
+import { ownBuffer } from "@/modules/mail/bytes";
 import type { OmittedAttachment, ParsedAttachment, ParsedMail } from "@/modules/mail/mime";
 import { frameDocument, linkify } from "@/modules/mail/mail-app/content";
 import { isFlagged, isUnread, type ListedEnvelope } from "@/modules/mail/mail-app/inbox";
@@ -117,7 +118,7 @@ export function MailReader({
     const dataUrls = new Map<string, string>();
     for (const part of mail.attachments) {
       if (!part.contentId || !part.mimeType.startsWith("image/") || part.content.length > 5 * 1024 * 1024) continue;
-      const url = URL.createObjectURL(new Blob([part.content as BlobPart], { type: part.mimeType }));
+      const url = URL.createObjectURL(new Blob([ownBuffer(part.content)], { type: part.mimeType }));
       blobs.push(url);
       cidMap[part.contentId] = url;
       dataUrls.set(url, `data:${part.mimeType.replace(/[^a-z0-9.+/-]/gi, "")};base64,${base64(part.content)}`);
@@ -196,7 +197,7 @@ export function MailReader({
                 onSelect={() =>
                   act(async () => {
                     const raw = await runtime.raw(account, folder, uid);
-                    if (raw) downloadBlob(`${(mail?.subject || "mail").replace(/[^\p{L}\d ._-]+/gu, "").slice(0, 80) || "mail"}.eml`, new Blob([raw as BlobPart], { type: "message/rfc822" }));
+                    if (raw) downloadBlob(`${(mail?.subject || "mail").replace(/[^\p{L}\d ._-]+/gu, "").slice(0, 80) || "mail"}.eml`, new Blob([ownBuffer(raw)], { type: "message/rfc822" }));
                   })
                 }
               >
@@ -285,7 +286,7 @@ export function MailReader({
           files={files}
           omitted={mail?.omitted ?? []}
           onDownload={(file, name) =>
-            act(async () => downloadBlob(name, new Blob([(await runtime.attachment(account, folder, uid, file)) as BlobPart], { type: file.mimeType || "application/octet-stream" })))
+            act(async () => downloadBlob(name, new Blob([ownBuffer(await runtime.attachment(account, folder, uid, file))], { type: file.mimeType || "application/octet-stream" })))
           }
         />
       )}
@@ -299,7 +300,7 @@ function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]
   const t = useT();
   const [urls, setUrls] = useState<string[]>([]);
   useSubscription(() => {
-    const made = files.map((f) => URL.createObjectURL(new Blob([f.content as BlobPart], { type: f.mimeType || "application/octet-stream" })));
+    const made = files.map((f) => URL.createObjectURL(new Blob([ownBuffer(f.content)], { type: f.mimeType || "application/octet-stream" })));
     setUrls(made);
     return () => made.forEach((u) => URL.revokeObjectURL(u));
   }, [files]);
@@ -324,7 +325,7 @@ function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]
                 size="sm"
                 label={t(`${name} herunterladen`, `Download ${name}`)}
                 icon={<DownloadSimple size={16} />}
-                onClick={() => downloadBlob(name, new Blob([file.content as BlobPart], { type: file.mimeType || "application/octet-stream" }))}
+                onClick={() => downloadBlob(name, new Blob([ownBuffer(file.content)], { type: file.mimeType || "application/octet-stream" }))}
               />
             </li>
           );

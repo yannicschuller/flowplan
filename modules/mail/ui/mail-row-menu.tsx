@@ -23,6 +23,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/modules/mail/mime";
+import { ownBuffer } from "@/modules/mail/bytes";
 import type { ListedEnvelope, ThreadRow } from "@/modules/mail/mail-app/inbox";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ContextMenu } from "@/modules/ui/ui/context-menu";
@@ -130,7 +131,7 @@ export function MailRowMenu({
       run: () =>
         act(async () => {
           const raw = await runtime.raw(e.account, e.folder, e.uid);
-          if (raw) downloadBlob(`${(e.subject || "mail").replace(/[^\p{L}\d ._-]+/gu, "").slice(0, 80) || "mail"}.eml`, new Blob([raw as BlobPart], { type: "message/rfc822" }));
+          if (raw) downloadBlob(`${(e.subject || "mail").replace(/[^\p{L}\d ._-]+/gu, "").slice(0, 80) || "mail"}.eml`, new Blob([ownBuffer(raw)], { type: "message/rfc822" }));
         }),
     },
   ];

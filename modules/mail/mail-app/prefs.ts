@@ -19,7 +19,7 @@ const storedDevicePrefs = z
   .object({
     autoLockMinutes: z
       .number()
-      .refine((minutes) => (AUTO_LOCK_CHOICES as readonly number[]).includes(minutes))
+      .refine((minutes) => AUTO_LOCK_CHOICES.some((choice) => choice === minutes))
       .catch(DEFAULT_DEVICE_PREFS.autoLockMinutes),
     threads: z.boolean().catch(DEFAULT_DEVICE_PREFS.threads),
   })
@@ -76,9 +76,6 @@ export function passphraseStrength(passphrase: string): 0 | 1 | 2 | 3 | 4 {
   // Repeated characters ("aaaaaaaaaaaa") count as one.
   const distinct = new Set(text).size;
   if (distinct < 5) return 1;
-  let score = 1;
-  if (text.length >= 14) score++;
-  if (text.length >= 20 || words >= 4) score++;
-  if (kinds >= 3) score++;
-  return Math.min(4, score) as 1 | 2 | 3 | 4;
+  const steps = [text.length >= 14, text.length >= 20 || words >= 4, kinds >= 3].filter(Boolean).length;
+  return steps === 0 ? 1 : steps === 1 ? 2 : steps === 2 ? 3 : 4;
 }

@@ -8,7 +8,7 @@ import { ImapError } from "@/modules/mail/imap";
 import { SmtpError } from "@/modules/mail/smtp";
 import { OAuthError } from "@/modules/mail/oauth";
 import { RelayError } from "@/modules/mail/transport";
-import { mailRuntime, type MailRuntime } from "./runtime";
+import { errorStatus, mailRuntime, type MailRuntime } from "./runtime";
 
 // What the workspace hands the mail client: who is signed in, where things
 // can go (tasks, pages, records) and how to navigate.
@@ -124,7 +124,7 @@ export function mailErrorText(cause: unknown, t: T, boot?: Pick<MailClientBoot, 
     return t("Das Entsperren mit Biometrie hat nicht geklappt.", "Unlocking with biometrics did not work.");
   if (cause instanceof Error && cause.message === "prf-unsupported")
     return t("Dieser Passkey kann den Tresor nicht öffnen (keine PRF-Unterstützung).", "This passkey can't open the vault (no PRF support).");
-  const status = (cause as { status?: number })?.status;
+  const status = errorStatus(cause);
   if (status === 429) return t("Zu viele Änderungen in kurzer Zeit. Bitte gleich erneut versuchen.", "Too many changes in a short time. Try again shortly.");
   if (status === 413) return t("Der Mail-Tresor ist zu groß.", "The mail vault is too large.");
   if (cause instanceof Error && cause.name === "NotAllowedError") return t("Abgebrochen.", "Cancelled.");

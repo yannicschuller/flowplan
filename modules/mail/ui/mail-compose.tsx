@@ -21,7 +21,8 @@ import { Select } from "@/modules/ui/ui/select";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
-import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
+import { mailAi, mailPlainText, toneOf, useAiGate, type Tone } from "./mail-actions";
+import { errorMessage } from "@/modules/platform/error-message";
 import type { ReplyKind } from "./mail-reader";
 
 // What the providers usually take; the server's own limit (SIZE) still applies.
@@ -311,7 +312,7 @@ export function MailCompose({
           if (answer.text) update({ body: answer.text });
           setAiOpen(false);
         })
-        .catch((e) => setError((e as Error).message))
+        .catch((e) => setError(errorMessage(e) ?? ""))
         .finally(() => setAiBusy(false))
         .catch((cause) => {
           console.warn("Mail: AI answer failed", cause);
@@ -343,7 +344,7 @@ export function MailCompose({
         }
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+        if (!e.currentTarget.contains(e.relatedTarget instanceof Node ? e.relatedTarget : null)) setDragging(false);
       }}
       onDrop={(e) => {
         if (!e.dataTransfer.files.length) return;
@@ -425,7 +426,7 @@ export function MailCompose({
             <textarea rows={2} value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={t("z. B. Termin am Freitag absagen, neuen vorschlagen", "e.g. cancel Friday's meeting, suggest a new one")} />
           </label>
           <div className="mail-actions-row">
-            <Select className="control-sm" aria-label={t("Ton", "Tone")} value={tone} onChange={(e) => setTone(e.target.value as Tone)}>
+            <Select className="control-sm" aria-label={t("Ton", "Tone")} value={tone} onChange={(e) => setTone(toneOf(e.target.value) ?? tone)}>
               <option value="friendly">{t("Freundlich", "Friendly")}</option>
               <option value="short">{t("Kurz", "Short")}</option>
               <option value="formal">{t("Förmlich", "Formal")}</option>

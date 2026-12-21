@@ -36,9 +36,10 @@ let testRoots: string | null = null;
 // is gone from production code and no page script can add a root there.
 export const E2E_ROOTS_GLOBAL = "__FLOWPLAN_E2E_MAIL_ROOTS__";
 const e2eRootsPem = z.string().refine((pem) => pem.includes("BEGIN CERTIFICATE"));
+const e2eRootsGlobal = z.object({ [E2E_ROOTS_GLOBAL]: e2eRootsPem });
 function e2eRoots(): string | null {
   if (!e2eBuild) return null;
-  return e2eRootsPem.safeParse((globalThis as Record<string, unknown>)[E2E_ROOTS_GLOBAL]).data ?? null;
+  return e2eRootsGlobal.safeParse(globalThis).data?.[E2E_ROOTS_GLOBAL] ?? null;
 }
 
 async function rootDatabase(): Promise<RootCertsDatabase | string> {

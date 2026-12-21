@@ -83137,12 +83137,13 @@
     {
       "from": "modules/document-model/document-schema.ts",
       "names": [
-        "Media"
+        "Media",
+        "MailCard"
       ],
       "to": [
         "modules/document-model/document-schema.ts"
       ],
-      "note": "The fork updates document-schema to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates document-schema to use inferred types and checked values at the assertion sites. Strict lint: parseHTML hands the element to mailCardFromElement without a cast."
     },
     {
       "from": "modules/document-model/markdown-directives.ts",
@@ -92349,7 +92350,7 @@
       "to": [
         "modules/mail/imap.ts"
       ],
-      "note": "Queue tails use an awaited try/catch (settled), failed writes of SASL answers and DONE fail the connection (CLOSED) instead of being dropped, the loop's rejection rejects the greeting, the control-character class uses new RegExp(String.raw`…`), useless escapes dropped, no casts."
+      "note": "Queue tails use an awaited try/catch (settled), failed writes of SASL answers and DONE fail the connection (CLOSED) instead of being dropped, the loop's rejection rejects the greeting, the control-character class uses new RegExp(String.raw`…`), useless escapes dropped, no casts. Strict lint: status() builds a named MailboxCounts instead of null-as-number casts."
     },
     {
       "from": "modules/mail/smtp.ts",
@@ -93232,12 +93233,13 @@
     {
       "from": "modules/mail/ui/background.ts",
       "names": [
-        "*"
+        "*",
+        "silenced"
       ],
       "to": [
         "modules/mail/ui/background.ts"
       ],
-      "note": "Strict lint: no-void; the new-mail notification chain ends in a logging catch."
+      "note": "Strict lint: no-void; the new-mail notification chain ends in a logging catch. Strict lint: the chat status answer is read with zod (chatStatus)."
     },
     {
       "from": "modules/mail/ui/use-mail.ts",
@@ -93247,7 +93249,7 @@
       "to": [
         "modules/mail/ui/use-mail.ts"
       ],
-      "note": "Strict lint: parameter renamed error → cause."
+      "note": "Strict lint: parameter renamed error → cause. Strict lint: the HTTP status is read with errorStatus() (runtime.ts) instead of a cast."
     },
     {
       "from": "modules/mail/ui/oauth-return.tsx",
@@ -93262,22 +93264,24 @@
     {
       "from": "modules/mail/ui/passkey-offer.tsx",
       "names": [
-        "*"
+        "*",
+        "subscribePlatformPasskey"
       ],
       "to": [
         "modules/mail/ui/passkey-offer.tsx"
       ],
-      "note": "Strict lint: usePlatformPasskey reads a module store through useSyncExternalStore."
+      "note": "Strict lint: usePlatformPasskey reads a module store through useSyncExternalStore. Strict lint: window.PublicKeyCredential is passed without a cast."
     },
     {
       "from": "modules/mail/ui/mail-row-menu.tsx",
       "names": [
-        "*"
+        "*",
+        "MailRowMenu"
       ],
       "to": [
         "modules/mail/ui/mail-row-menu.tsx"
       ],
-      "note": "Strict lint: act/each generic, block body instead of void."
+      "note": "Strict lint: act/each generic, block body instead of void. Strict lint: the .eml blob takes ownBuffer(raw) instead of a BlobPart cast."
     },
     {
       "from": "modules/mail/ui/mail-sidebar.tsx",
@@ -93302,53 +93306,67 @@
     {
       "from": "modules/mail/ui/runtime.ts",
       "names": [
-        "*"
+        "*",
+        "VaultAnswer",
+        "sharesPost",
+        "vaultRequest",
+        "vaultError",
+        "MailRuntime",
+        "prfResult"
       ],
       "to": [
         "modules/mail/ui/runtime.ts"
       ],
-      "note": "Strict lint: empty catches log through warnFailure; the vault save queue chains with Promise.allSettled; request bodies typed JsonMembers; identity added in its own statement."
+      "note": "Strict lint: empty catches log through warnFailure; the vault save queue chains with Promise.allSettled; request bodies typed JsonMembers; identity added in its own statement. Strict lint: the vault and shares answers are parsed with zod (storedVault, vaultAnswer, storedVersion, sharesAnswer, candidatesAnswer, savedShare; loose objects keep every field); sharesPost returns parsedJson; vaultRequest builds its RequestInit without a body for GET; vaultError attaches status with Object.assign and errorStatus() reads it; WebAuthn credentials are narrowed with instanceof PublicKeyCredential and PRF inputs and the HKDF key go through ownBuffer()."
     },
     {
       "from": "modules/mail/ui/mail-view.tsx",
       "names": [
-        "*"
+        "*",
+        "MailWorkspace"
       ],
       "to": [
         "modules/mail/ui/mail-view.tsx"
       ],
-      "note": "Strict lint: logging catches, effects as useSubscription/useAbortableTask/useEffectEvent, send callbacks through bindSendHandlers, background installed once per runtime, long-press timer cleared by a ref callback. Dates other than today as YYYY-MM-DD (displayDate), the fork's format, instead of day and short month."
+      "note": "Strict lint: logging catches, effects as useSubscription/useAbortableTask/useEffectEvent, send callbacks through bindSendHandlers, background installed once per runtime, long-press timer cleared by a ref callback. Dates other than today as YYYY-MM-DD (displayDate), the fork's format, instead of day and short month. Strict lint: the key handler narrows its target with instanceof Element/HTMLElement; Escape blurs e.currentTarget."
     },
     {
       "from": "modules/mail/ui/mail-reader.tsx",
       "names": [
-        "*"
+        "*",
+        "MailReader",
+        "Attachments"
       ],
       "to": [
         "modules/mail/ui/mail-reader.tsx"
       ],
-      "note": "Strict lint: message loaded with useAbortableTask, marked read in onSuccess; attachment URLs made and revoked in useSubscription."
+      "note": "Strict lint: message loaded with useAbortableTask, marked read in onSuccess; attachment URLs made and revoked in useSubscription. Strict lint: blobs take ownBuffer(bytes) instead of a BlobPart cast."
     },
     {
       "from": "modules/mail/ui/mail-compose.tsx",
       "names": [
-        "*"
+        "*",
+        "MailCompose"
       ],
       "to": [
         "modules/mail/ui/mail-compose.tsx",
         "modules/mail/ui/mail.css"
       ],
-      "note": "Strict lint: draftRef updated in changeDraft, autosave in useSubscription with useEffectEvent, focus in useLayoutSync, logging catches; the suggestion list is div with listbox/option roles (mail.css selectors follow)."
+      "note": "Strict lint: draftRef updated in changeDraft, autosave in useSubscription with useEffectEvent, focus in useLayoutSync, logging catches; the suggestion list is div with listbox/option roles (mail.css selectors follow). Strict lint: the tone select uses toneOf(), the drag target is narrowed with instanceof Node, the error message comes from errorMessage()."
     },
     {
       "from": "modules/mail/ui/mail-actions.tsx",
       "names": [
-        "*"
+        "*",
+        "Tone",
+        "MailCardDialog",
+        "MailLinkDialog",
+        "MailAiBar"
       ],
       "to": [
         "modules/mail/ui/mail-actions.tsx"
       ],
-      "note": "Strict lint: no-void handlers with logging catches; locale added without a conditional empty spread."
+      "note": "Strict lint: no-void handlers with logging catches; locale added without a conditional empty spread. Strict lint: Tone comes from TONES and the select's value goes through toneOf(); error messages through errorMessage()."
     },
     {
       "from": "modules/mail/ui/mail-settings.tsx",
@@ -93373,42 +93391,46 @@
     {
       "from": "app/api/mail/ai/handler.ts",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "failure"
       ],
       "to": [
         "app/api/mail/ai/handler.ts"
       ],
-      "note": "Fetch Response; strict lint: failure(cause); checks the AI switch with requireMailClientAi, then parses mailAiInput (same error order)."
+      "note": "Fetch Response; strict lint: failure(cause); checks the AI switch with requireMailClientAi, then parses mailAiInput (same error order). Strict lint: the logged error name is read with instanceof Error instead of a cast."
     },
     {
       "from": "app/api/mail/card/handler.ts",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "failure"
       ],
       "to": [
         "app/api/mail/card/handler.ts"
       ],
-      "note": "Fetch Response; strict lint: failure(cause)."
+      "note": "Fetch Response; strict lint: failure(cause). Strict lint: the error message is read with errorMessage() (\"Fehler\" without one) instead of a cast."
     },
     {
       "from": "app/api/mail/shares/handler.ts",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "failure"
       ],
       "to": [
         "app/api/mail/shares/handler.ts"
       ],
-      "note": "Fetch Response; strict lint: failure(cause); parses mailShareInput before mailShareCommand."
+      "note": "Fetch Response; strict lint: failure(cause); parses mailShareInput before mailShareCommand. Strict lint: the error message is read with errorMessage() (\"Fehler\" without one) instead of a cast."
     },
     {
       "from": "modules/document-model/mail-card.ts",
       "names": [
-        "*"
+        "*",
+        "mailCardAttrs"
       ],
       "to": [
         "modules/document-model/mail-card.ts"
       ],
-      "note": "Strict lint: stored card text read with z.string().catch(\"\"); control-character class via new RegExp(String.raw…)."
+      "note": "Strict lint: stored card text read with z.string().catch(\"\"); control-character class via new RegExp(String.raw…). Strict lint: mailCardAttrs takes RawMailCard (the card's known keys, each unknown) instead of Record<string, unknown>."
     },
     {
       "from": "modules/mail/mail-ai.ts",
@@ -93429,18 +93451,19 @@
       "to": [
         "modules/mail/mail-shares.ts"
       ],
-      "note": "Strict lint: mailShareCommand takes MailShareInput (the route parses); sizeOf typed with the share data schema."
+      "note": "Strict lint: mailShareCommand takes MailShareInput (the route parses); sizeOf typed with the share data schema. Strict lint: mailShareCommand's answer type is inferred instead of Promise<Record<string, unknown>>."
     },
     {
       "from": "modules/mail/mail-app/accounts.ts",
       "names": [
         "normalizeAccount",
-        "normalizeContents"
+        "normalizeContents",
+        "mailSettings"
       ],
       "to": [
         "modules/mail/mail-app/accounts.ts"
       ],
-      "note": "Strict lint: zod schemas with the same lenient fallbacks (catch defaults, broken entries dropped, dedupe and caps); input typed JsonValue."
+      "note": "Strict lint: zod schemas with the same lenient fallbacks (catch defaults, broken entries dropped, dedupe and caps); input typed JsonValue. Strict lint: undoSeconds is checked with UNDO_CHOICES.some() instead of a widening cast."
     },
     {
       "from": "modules/mail/mail-app/addresses.ts",
@@ -93465,12 +93488,14 @@
     {
       "from": "modules/mail/mail-app/prefs.ts",
       "names": [
-        "*"
+        "*",
+        "storedDevicePrefs",
+        "passphraseStrength"
       ],
       "to": [
         "modules/mail/mail-app/prefs.ts"
       ],
-      "note": "Strict lint: device prefs from localStorage parsed with zod (same defaults)."
+      "note": "Strict lint: device prefs from localStorage parsed with zod (same defaults). Strict lint: autoLockMinutes is checked with AUTO_LOCK_CHOICES.some(); passphraseStrength counts the steps and returns 1-4 without a cast."
     },
     {
       "from": "modules/mail/mail-app/send-queue.ts",
@@ -93505,22 +93530,24 @@
     {
       "from": "modules/mail/mail-vault.ts",
       "names": [
-        "encryptShare"
+        "encryptShare",
+        "decryptShare"
       ],
       "to": [
         "modules/mail/mail-vault.ts"
       ],
-      "note": "Strict lint: encryptShare contents typed JsonValue."
+      "note": "Strict lint: encryptShare contents typed JsonValue. Strict lint: decryptShare returns parsedJson (JsonValue) instead of a generic cast."
     },
     {
       "from": "modules/mail/tls.ts",
       "names": [
-        "*"
+        "*",
+        "e2eRoots"
       ],
       "to": [
         "modules/mail/tls.ts"
       ],
-      "note": "Strict lint: the e2e root PEM global checked with zod."
+      "note": "Strict lint: the e2e root PEM global checked with zod. Strict lint: the e2e roots are read off globalThis with a zod object (e2eRootsGlobal) instead of a dictionary cast."
     },
     {
       "from": "modules/shared/mail-app-route.ts",

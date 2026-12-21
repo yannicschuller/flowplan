@@ -20,7 +20,7 @@ const headers = { "Cache-Control": "no-store" };
 function failure(cause: unknown, req: Request) {
   const status = cause instanceof HttpError ? (cause.status === 499 ? 400 : cause.status) : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   // Only the kind of failure, never its message: it could quote the mail.
-  if (status >= 500) console.error("Mail-KI: Anfrage fehlgeschlagen", (cause as Error)?.name || "Error");
+  if (status >= 500) console.error("Mail-KI: Anfrage fehlgeschlagen", (cause instanceof Error ? cause.name : "") || "Error");
   const message = cause instanceof HttpError ? cause.message : status === 400 ? "Ungültige Anfrage." : "Die Anfrage konnte nicht verarbeitet werden.";
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }

@@ -46,6 +46,8 @@ export class ImapError extends Error {
 
 /** A piece of a command: plain text (already safe) or a literal. */
 type Piece = string | { literal: Uint8Array };
+// STATUS of a mailbox: null where the server left an item out.
+type MailboxCounts = { messages: number | null; unseen: number | null; uidNext: number | null; uidValidity: number | null };
 const isTextPiece = (piece: Piece): piece is string => typeof piece === "string";
 const NOT_QUOTABLE = new RegExp(String.raw`[\x00-\x1f\x7f]`);
 // The command queue only orders commands: each command's caller gets its
@@ -587,9 +589,9 @@ export class ImapClient {
    * count, UIDNEXT and UIDVALIDITY – the folder list's unread numbers.
    * Not for the selected mailbox (RFC 3501 says the answer may be stale).
    */
-  async status(path: string): Promise<{ messages: number | null; unseen: number | null; uidNext: number | null; uidValidity: number | null }> {
+  async status(path: string): Promise<MailboxCounts> {
     const { untagged } = await this.run("STATUS", ["STATUS ", this.mailboxArg(path), " (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)"]);
-    const out = { messages: null as number | null, unseen: null as number | null, uidNext: null as number | null, uidValidity: null as number | null };
+    const out: MailboxCounts = { messages: null, unseen: null, uidNext: null, uidValidity: null };
     for (const response of untagged) {
       if (response.kind !== "data" || response.name !== "STATUS") continue;
       const items = list(response.tokens[1]);

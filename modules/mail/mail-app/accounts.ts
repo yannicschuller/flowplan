@@ -146,7 +146,7 @@ const mailSettings = z
     markReadOnOpen: z.boolean().catch(true),
     undoSeconds: z
       .number()
-      .refine((seconds) => (UNDO_CHOICES as readonly number[]).includes(seconds))
+      .refine((seconds) => UNDO_CHOICES.some((choice) => choice === seconds))
       .catch(DEFAULT_SETTINGS.undoSeconds),
     notify: z.boolean().catch(false),
   })

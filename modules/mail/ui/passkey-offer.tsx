@@ -37,7 +37,7 @@ function subscribePlatformPasskey(changed: () => void) {
   possible ??=
     typeof window === "undefined" || nativeApp() || /\bFlowplanMobile\//.test(navigator.userAgent)
       ? Promise.resolve(false)
-      : platformPasskeyPossible(window.PublicKeyCredential as never);
+      : platformPasskeyPossible(window.PublicKeyCredential);
   possible
     .then((answer) => {
       possibleAnswer = answer;

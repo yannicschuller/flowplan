@@ -4,6 +4,7 @@
 // a browser notification – sender and subject worked out here, never sent
 // anywhere – when the person allowed notifications, switched them on in
 // the mail settings and is not in "Nicht stören".
+import { z } from "zod";
 import { loadDevicePrefs, type DevicePrefs } from "@/modules/mail/mail-app/prefs";
 import { accountLabel } from "@/modules/mail/mail-app/accounts";
 import { mailHash, INBOX } from "@/modules/shared/mail-app-route";
@@ -31,12 +32,13 @@ export function setDevicePrefs(next: DevicePrefs) {
 // "Nicht stören" of the chat status (GET /api/chat/status), asked at most
 // once a minute; unknown counts as not silenced.
 let silence: { at: number; silenced: boolean } | null = null;
+const chatStatus = z.object({ silenced: z.unknown() });
 async function silenced(): Promise<boolean> {
   if (silence && Date.now() - silence.at < 60_000) return silence.silenced;
   let value = false;
   try {
     const response = await fetch("/api/chat/status", { cache: "no-store", credentials: "same-origin" });
-    if (response.ok) value = !!((await response.json()) as { silenced?: boolean }).silenced;
+    if (response.ok) value = !!chatStatus.safeParse(await response.json()).data?.silenced;
   } catch {}
   silence = { at: Date.now(), silenced: value };
   return value;

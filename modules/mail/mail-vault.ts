@@ -305,8 +305,8 @@ export async function encryptShare(mailboxKey: MailboxKey, shareId: string, cont
   const { iv, ct } = await seal(mailboxKey.key, utf8(JSON.stringify(contents)), shareDataAad(shareId, mailboxKey.version));
   return { alg: "AES-256-GCM", v: MAIL_VAULT_FORMAT, iv, ct };
 }
-export async function decryptShare<T = unknown>(mailboxKey: MailboxKey, shareId: string, data: VaultData): Promise<T> {
-  return JSON.parse(decoder.decode(await open(mailboxKey.key, data.iv, data.ct, shareDataAad(shareId, mailboxKey.version)))) as T;
+export async function decryptShare(mailboxKey: MailboxKey, shareId: string, data: VaultData): Promise<JsonValue> {
+  return parsedJson.parse(JSON.parse(decoder.decode(await open(mailboxKey.key, data.iv, data.ct, shareDataAad(shareId, mailboxKey.version)))));
 }
 
 // ---- The device cache ----

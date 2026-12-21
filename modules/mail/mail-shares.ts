@@ -234,7 +234,7 @@ const sizeOf = (data: z.infer<typeof shareData>) => JSON.stringify(data).length;
 // The changes. `allowSharing`: the instance setting "Postfächer teilen
 // erlauben" – off, nothing new is shared (existing shares keep working
 // until their owners end them).
-export async function mailShareCommand(user: Pick<Identity, "id">, b: MailShareInput, allowSharing: boolean, now = Date.now()): Promise<Record<string, unknown>> {
+export async function mailShareCommand(user: Pick<Identity, "id">, b: MailShareInput, allowSharing: boolean, now = Date.now()) {
   const refuseSharing = () => {
     if (!allowSharing) throw new HttpError(403, "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.");
   };

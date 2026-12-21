@@ -26,6 +26,18 @@ export type MailCardAttrs = {
   excerpt: string;
 };
 
+// The attributes as they come: from the editor, an element or a request.
+type RawMailCard = {
+  readonly account?: unknown;
+  readonly folder?: unknown;
+  readonly message?: unknown;
+  readonly uid?: unknown;
+  readonly subject?: unknown;
+  readonly from?: unknown;
+  readonly date?: unknown;
+  readonly excerpt?: unknown;
+};
+
 export const MAIL_CARD_SUBJECT_MAX = 300;
 export const MAIL_CARD_FROM_MAX = 400;
 export const MAIL_CARD_EXCERPT_MAX = 280;
@@ -43,7 +55,7 @@ const oneLine = (value: string, max: number) =>
     .slice(0, max);
 
 // The attributes as stored, or null when the reference is unusable.
-export function mailCardAttrs(raw: Record<string, unknown> | null | undefined): MailCardAttrs | null {
+export function mailCardAttrs(raw: RawMailCard | null | undefined): MailCardAttrs | null {
   if (!raw) return null;
   const account = String(raw.account ?? "");
   const folder = String(raw.folder ?? "");

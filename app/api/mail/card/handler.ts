@@ -8,6 +8,7 @@ import { requireMailClient } from "@/modules/mail/mail-client-config";
 import { mailCardAttrs, mailCardHtml } from "@/modules/document-model/mail-card";
 import { appendHtmlToPage } from "@/modules/documents/append-html";
 import { serverError } from "@/modules/platform/request-context";
+import { errorMessage } from "@/modules/platform/error-message";
 import { readJsonLimited } from "@/modules/platform/request-body";
 
 // "In Seite einfügen …" of the mail client (docs/specs/mail.md "Mail
@@ -23,7 +24,7 @@ const input = z.object({ pageId: z.string().uuid(), card: z.record(z.string(), z
 function failure(cause: unknown, req: Request) {
   const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   if (status === 500) console.error(cause);
-  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message;
+  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (errorMessage(cause) ?? "Fehler");
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }
 

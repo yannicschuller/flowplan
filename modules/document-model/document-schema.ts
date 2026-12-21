@@ -1605,7 +1605,7 @@ export const MailCard = Node.create({
   parseHTML: () => [
     {
       tag: "div[data-mail-card]",
-      getAttrs: (element) => mailCardFromElement(element as HTMLElement) ?? false,
+      getAttrs: (element) => mailCardFromElement(element) ?? false,
     },
   ],
   renderHTML: ({ node }) => {
