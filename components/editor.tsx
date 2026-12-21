@@ -1905,9 +1905,14 @@ function DocumentEditor({
     // What this editor has: "ready" brings what it lacks of the stored
     // document (lib/document-catch-up.ts) instead of a full check of the
     // page right after it opened. Too long an address: the check as before.
+    // Only for a document that opened from the server's state: one written
+    // before it existed there (a draft, a page or record made offline) has
+    // its own first paragraph, and the server's blank one must not merge
+    // into it ahead of the first save – that save replaces the blank page
+    // (lib/document-server.ts), the catch-up would have kept both.
     caughtUp.current = false;
-    const vector = bytesTo64(Y.encodeStateVector(doc));
-    if (vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
+    const vector = initial.current.state && created.current && !draftRef.current ? bytesTo64(Y.encodeStateVector(doc)) : "";
+    if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
     const source = new EventSource(`/api/documents/live?${params}`);
     const key = `${pageId}:${rowId || ""}:${generation}`;
     source.onmessage = (event) => {
