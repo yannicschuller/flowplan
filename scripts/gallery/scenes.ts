@@ -2149,6 +2149,19 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "code-block-collapsed",
+    group: "Documents & editor",
+    title: "Collapsed code block",
+    covers: ["components/code-block.tsx"],
+    steps: async (page, ctx) => {
+      // Over 25 lines: collapsed, with the fade at its bottom (#1418).
+      const code = Array.from({ length: 30 }, (_, i) => `console.log("line ${i + 1}");`).join("\n");
+      await editorWith(page, ctx, `<p>Example</p><pre><code class="language-ts">${code}</code></pre><p>End</p>`);
+      await editor(page).locator("pre").scrollIntoViewIfNeeded();
+      await ctx.settle();
+    },
+  },
+  {
     id: "callout",
     group: "Documents & editor",
     title: "Callouts",
