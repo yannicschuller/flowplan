@@ -295,6 +295,7 @@ import {
   MagnifyingGlass,
   Repeat,
   PushPin,
+  EnvelopeSimple,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -340,6 +341,7 @@ import { RecordCommentBox } from "./record-comment-box";
 import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
 import { loadView } from "@/components/view-fallback";
+import { mailClient } from "@/lib/mail-known";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { colorLabel } from "./color-label";
@@ -365,6 +367,8 @@ const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: f
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
+// "An diese Ansicht senden …" (#1441): serial mail from the mail client.
+const SerialMailDialog = dynamic(() => loadView(() => import("./mail/serial-mail-dialog")), { ssr: false });
 // The database's PDF templates (#1206), loaded when opened.
 const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
@@ -978,6 +982,7 @@ function DatabaseViewBody({
   // selection), or the view's when none are given (#448).
   const [recordQr, setRecordQr] = useState<{ id: string; title: string } | null>(null);
   const [qrLabels, setQrLabels] = useState<{ rowIds: string[] | null } | null>(null);
+  const [serialMail, setSerialMail] = useState(false);
   const [pdfTemplates, setPdfTemplates] = useState(false);
   // "Vorlage anwenden" on an existing record (components/apply-template.tsx);
   // a template opened for editing (its draft record and the template).
@@ -5421,6 +5426,16 @@ function DatabaseViewBody({
                   )
             }
           />
+          {editable && data.sourceVersion === undefined && mailClient()?.boot.serial && fields.some((f) => f.type === "email") && (
+            <button
+              className="database-serial-mail"
+              aria-label={t("An diese Ansicht senden …", "Send to this view …")}
+              title={t("An diese Ansicht senden … – eine Mail je Datensatz", "Send to this view … – one mail per record")}
+              onClick={() => setSerialMail(true)}
+            >
+              <EnvelopeSimple size={17} />
+            </button>
+          )}
           {recordLayout.card === "contact" && (
             <ContactsMenu
               pageId={page.id}
@@ -9904,6 +9919,9 @@ function DatabaseViewBody({
           records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
           onClose={() => setPdfTemplates(false)}
         />
+      )}
+      {serialMail && (
+        <SerialMailDialog pageId={page.id} viewId={view.id} viewName={view.name} query={appliedQuery} onClose={() => setSerialMail(false)} onChanged={() => void onRefresh()} />
       )}
       {qrLabels && (
         <QrLabelsDialog

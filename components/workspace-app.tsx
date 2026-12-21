@@ -1,5 +1,5 @@
 "use client";
-import { setMailAvailable } from "@/lib/mail-known";
+import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
@@ -3890,7 +3890,10 @@ export default function WorkspaceApp({
   const mailBoot = boot.instance?.mailClient ?? null;
   const mailShown = !!mailBoot && !boot.workspace.guest;
   // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
-  useEffect(() => setMailAvailable(mailShown), [mailShown]);
+  useEffect(() => {
+    setMailAvailable(mailShown);
+    setMailClient(mailShown && mailBoot ? { boot: mailBoot, userId: boot.user.id } : null);
+  }, [mailShown, mailBoot, boot.user.id]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
