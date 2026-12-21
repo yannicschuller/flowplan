@@ -3044,7 +3044,7 @@
     },
     "tests/browser/document-list.spec.ts": {
       "upstream": "989bb65fb4b9d871904bc97f87b8ecd82c9f9f55",
-      "fork": "477269d6d97d6b2a5bbf66523dbef3fbd775f520"
+      "fork": "be4412ebb3274f4a38dbe8c823c8d74e0da73244"
     },
     "tests/browser/document-outline.spec.ts": {
       "upstream": "46b445263894e7db8c87f337087740359336ebd1",
@@ -4496,7 +4496,7 @@
     },
     "tests/browser/sessions.spec.ts": {
       "upstream": "b6981c3283b92138819251d144234817333c0e63",
-      "fork": "c5833467c8d1ca29867b72e209a5f3ebd5ffd040"
+      "fork": "4184dbf29b813c710ebcec91562599e568fab3c3"
     },
     "tests/browser/settings-back-from-elsewhere.spec.ts": {
       "upstream": "7cfaed76ad6496128d932fa7fd67536f5986eab5",

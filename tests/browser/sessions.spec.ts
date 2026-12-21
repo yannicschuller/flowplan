@@ -25,10 +25,12 @@ test("signed-in devices are listed and signed out one by one", async ({ page, br
   // above the danger zone and apart from it.
   const actions = page.locator("section#account-actions");
   await expect(actions.getByRole("heading", { name: "Konto" })).toBeVisible();
-  await expect(actions.locator(".my-sessions")).toHaveCount(1);
+  // (#sessions: "Entsperren in der App" uses the same list style and shows
+  // here for the shared test account once tests/browser/app-unlock.spec.ts ran.)
+  await expect(actions.locator("#sessions .my-sessions")).toHaveCount(1);
   await expect(actions.locator("#sign-out").getByRole("button", { name: "Abmelden" })).toBeVisible();
   await expect(page.locator("section#account-actions + section#danger")).toHaveCount(1);
-  const devices = page.locator(".my-sessions");
+  const devices = page.locator("#sessions .my-sessions");
   await expect(devices.locator("li").filter({ hasText: "dieses Gerät" })).toHaveCount(1);
   const phone = devices.locator("li").filter({ hasText: "Safari auf iPhone" }).first();
   await expect(phone).toBeVisible();

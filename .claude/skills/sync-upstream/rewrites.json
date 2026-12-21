@@ -37476,7 +37476,7 @@
       "to": [
         "tests/browser/document-list.spec.ts"
       ],
-      "note": "Use the platform modifier and physical KeyV for the document list shortcut while the editor has focus. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use the platform modifier and physical KeyV for the document list shortcut while the editor has focus. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact. K-Note keeps \"Unterseiten in der Dokumentliste\" in the page menu's \"Mehr\" submenu: the test opens the menu with openPageMenu and finds the entry through searchPageMenu (tests/browser/page-top-bar.ts)."
     },
     {
       "from": "tests/browser/edge-swipe-overlay.spec.ts",
@@ -49965,7 +49965,7 @@
       "to": [
         "tests/browser/sessions.spec.ts"
       ],
-      "note": "Branch on the optional 15-second intro visibility wait so a missing intro is allowed and a failed Skip click still fails the test."
+      "note": "Branch on the optional 15-second intro visibility wait so a missing intro is allowed and a failed Skip click still fails the test. The sessions list is located as #sessions .my-sessions: \"Entsperren in der App\" in the same group uses the same list class and shows for the shared test account after tests/browser/app-unlock.spec.ts."
     },
     {
       "from": "tests/browser/sign-in-methods-requests.spec.ts",

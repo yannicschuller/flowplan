@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
+import { openPageMenu, searchPageMenu } from "./page-top-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.DOCLIST_SHOTS || "test-results/document-list";
@@ -90,10 +91,12 @@ test("the document list shows the place chosen in a ⋯ menu, filters, sorts and
   await tree.locator(`.page-nav[data-page-id="${p.notes}"] .page-nav-title`).click();
   await expect(page).toHaveURL(new RegExp(`page=${p.notes}`));
   await expect(list(page).locator(".doclist-place-name")).toHaveText(p.spaceName);
-  // The page's ⋯ menu makes its sub-pages the place.
+  // The page's ⋯ menu makes its sub-pages the place (K-Note keeps the entry
+  // in its "Mehr" submenu; the menu's search lists it flat).
   const subPages = async () => {
-    await page.getByRole("button", { name: "Seitenaktionen" }).click();
-    await page.getByRole("menuitem", { name: "Unterseiten in der Dokumentliste" }).click();
+    const menu = await openPageMenu(page);
+    await searchPageMenu(page, "Unterseiten in der Dokumentliste");
+    await menu.getByRole("menuitem", { name: "Unterseiten in der Dokumentliste" }).click();
   };
   await subPages();
   await expect(list(page).locator(".doclist-place-name")).toHaveText(`Notizen ${tag}`);
