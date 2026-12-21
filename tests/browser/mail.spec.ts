@@ -343,7 +343,7 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await edit.getByLabel("Bei Antworten").selectOption("below");
     await edit.getByRole("button", { name: "Verbindung testen und speichern" }).click();
     await expect(edit).toBeHidden({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Mail-Einstellungen" }).click();
+    await page.getByRole("region", { name: "Posteingang" }).getByRole("button", { name: "Mail-Einstellungen" }).click();
     const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
     await settings.getByRole("button", { name: "Textbaustein hinzufügen" }).click();
     await settings.getByLabel("Name (nach „/“ im Text)").fill("gruss");
