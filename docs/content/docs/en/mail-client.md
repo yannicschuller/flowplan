@@ -24,6 +24,8 @@ Open the **Mail** tab in the sidebar (or **Open mail** in the search). The first
 
 After a reload and after a while without activity, mail is **locked**: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. How many minutes until mail locks itself is set in the **Mail settings** (the gear), 30 minutes by default. There you also change the passphrase, create a new recovery key, add a **passkey to unlock** or delete the vault.
 
+**Unlock faster with Touch ID, Face ID or Windows Hello:** if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: **Unlock with … next time?**. **Set up** creates a passkey on this device that opens the vault; from then on the lock screen shows **Unlock with a passkey**. **Later** asks again at the next unlock, **Don't ask again** is remembered on this device for you. While no passkey is set up, a line on the lock screen leads to the setting. The passkey needs WebAuthn's PRF extension (most current browsers have it); if it lacks it, Flowplan says so and the passphrase stays the way in. The iPhone and Android app does not ask: its web view cannot use such passkeys. {since=0.15.1}
+
 ## Adding accounts {since=0.15.1}
 
 Enter your e-mail address: Flowplan looks up the server settings in your browser – in a built-in list of well-known providers and in Thunderbird's public provider database. If it finds nothing, it guesses (`imap.` and `smtp.` before the domain); with **Set up manually** you enter the servers yourself.

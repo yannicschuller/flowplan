@@ -97,7 +97,11 @@ export type MailSnapshot = {
   sending: QueuedSend<SendJob>[];
   // Asked for from elsewhere (the sidebar, a shortcut), done by the mail
   // screen once it shows.
-  intent: { kind: "compose" | "settings"; at: number } | null;
+  // "passkey": the settings, at the passkey (the lock screen's hint).
+  intent: { kind: "compose" | "settings" | "passkey"; at: number } | null;
+  // Unlocked with the passphrase or the recovery key: offer a passkey for
+  // next time (components/mail/passkey-offer.tsx), until answered.
+  passkeyOffer: boolean;
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes") by account id:
   // who shared it, with whom, and my role.
   shares: Record<string, ShareMeta>;
@@ -233,6 +237,7 @@ export class MailRuntime {
       lists: {},
       sending: [],
       intent: null,
+      passkeyOffer: false,
       shares: {},
       sharesWaiting: [],
     };
@@ -286,7 +291,7 @@ export class MailRuntime {
     return this.snapshot.phase === "unlocked" && !!this.key;
   }
 
-  request(kind: "compose" | "settings") {
+  request(kind: "compose" | "settings" | "passkey") {
     this.set({ intent: { kind, at: Date.now() } });
   }
   takeIntent() {
@@ -329,6 +334,7 @@ export class MailRuntime {
   async unlock(passphrase: string) {
     if (!this.body) throw new DecryptError();
     await this.opened(await unlockWithPassphrase(this.body, passphrase));
+    this.offerPasskey();
   }
   // The recovery key opens it; a new passphrase replaces the forgotten one.
   async recover(recoveryKey: string, newPassphrase: string) {
@@ -336,6 +342,14 @@ export class MailRuntime {
     const key = await unlockWithRecovery(this.body, recoveryKey);
     await this.opened(key);
     await this.storeBody(await changePassphrase(this.body, key, newPassphrase));
+    this.offerPasskey();
+  }
+  // Not when the lock screen's hint already asked for the settings.
+  private offerPasskey() {
+    this.set({ passkeyOffer: !this.body?.prf.length && this.snapshot.intent?.kind !== "passkey" });
+  }
+  dismissPasskeyOffer() {
+    if (this.snapshot.passkeyOffer) this.set({ passkeyOffer: false });
   }
   async unlockWithPasskey() {
     if (!this.body?.prf.length) throw new DecryptError();
@@ -699,7 +713,7 @@ export class MailRuntime {
     this.contents = emptyContents();
     this.flagEdits.clear();
     if (this.snapshot.phase === "unlocked")
-      this.set({ phase: this.body ? "locked" : "none", accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
+      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
   }
 
   private async storeBody(body: VaultBody) {
