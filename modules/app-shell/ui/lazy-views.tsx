@@ -5,6 +5,7 @@ import { loadedCatalog } from "@/modules/templates/template-catalog-client";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
+import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks } from "./sidebar-tab-preload";
 function Loading({ what }: { what: "document" | "whiteboard" }) {
   return <PageBodyLoading variant={what} />;
 }
@@ -80,6 +81,8 @@ export const SplitUnsupported = dynamic(() => import("./split-pane").then((m) =>
 export const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
 // The menu of a sub-space's row in the sidebar (#909).
 export const SubspaceMenu = dynamic(() => import("@/modules/workspaces/ui/subspace-menu"), { ssr: false });
+// "Im Web veröffentlichen …" of a space (modules/publishing/space-publication.ts).
+export const SpacePublishDialog = dynamic(() => import("@/modules/publishing/ui/space-publish-dialog"), { ssr: false });
 export const BrowseScreen = dynamic(() => loadView(() => import("./browse/browse-screen")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 export const StudyScreen = dynamic(() => loadView(() => import("@/modules/study/ui/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (modules/ai/flashcards.ts): loaded when opened.
@@ -139,11 +142,19 @@ export const ProtectedLockScreen = dynamic(() => import("@/modules/page-locks/ui
 // The chat (#951, modules/chat/ui/): the screen and the sidebar section,
 // loaded only while chat is on for the workspace.
 export const ChatView = dynamic(() => loadView(() => import("@/modules/chat/ui/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-export const ChatNav = dynamic(() => import("@/modules/chat/ui/chat-nav"), { ssr: false });
+// The sidebar's tab panels show rows in their shape while their code loads
+// (never an empty panel); their chunks are asked for ahead when a tab is
+// hovered or pressed (modules/app-shell/ui/sidebar-tab-preload.ts).
+const SidebarTabLoading = () => <ListSkeleton rows={5} />;
+export const ChatNav = dynamic(loadChatNav, { ssr: false, loading: SidebarTabLoading });
 // The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
-export const SidebarCalendar = dynamic(() => import("@/modules/scheduling/ui/sidebar-calendar"), { ssr: false });
+export const SidebarCalendar = dynamic(loadSidebarCalendar, { ssr: false, loading: SidebarTabLoading });
+// The mail client (docs/specs/mail.md, part 3): everything of it in chunks
+// loaded on demand – the sidebar's Mail tab and the screen #mail/… .
+export const SidebarMail = dynamic(loadSidebarMail, { ssr: false, loading: SidebarTabLoading });
+export const MailView = dynamic(() => loadView(() => import("@/modules/mail/ui/mail-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 // The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
-export const SidebarTasks = dynamic(() => import("@/modules/tasks/ui/sidebar-tasks"), { ssr: false });
+export const SidebarTasks = dynamic(loadSidebarTasks, { ssr: false, loading: SidebarTabLoading });
 export const ChatNewDialogs = dynamic(() => import("@/modules/chat/ui/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, modules/scheduling/ui/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).

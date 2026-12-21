@@ -109,3 +109,158 @@
     transform: translateX(340%);
   }
 }
+
+/* The overview and the kept backups with "Verify" and "Restore" (#1390):
+   modules/settings/ui/admin/backup-catalog.tsx. */
+.backup-overview-lines {
+  display: grid;
+  gap: 4px;
+}
+.backup-overview-lines code {
+  font-family: var(--font-mono);
+}
+.backup-target {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.backup-target-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.backup-target-head span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.backup-target-error,
+.backup-target-empty {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--secondary);
+}
+.backup-target-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--danger);
+}
+.backup-target-more {
+  color: var(--muted);
+}
+.backup-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+.backup-table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.backup-table td {
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.backup-table tr:last-child td {
+  border-bottom: 0;
+}
+.backup-date {
+  display: block;
+}
+.backup-name {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.backup-encrypted {
+  color: var(--secondary);
+}
+.backup-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.backup-actions .button + .button {
+  margin-left: 6px;
+}
+.backup-job {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--text-md);
+}
+.backup-job > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.backup-job span {
+  color: var(--secondary);
+}
+.backup-job.ok svg {
+  color: var(--ok);
+}
+.backup-job.error svg,
+.backup-job.error strong {
+  color: var(--danger);
+}
+.backup-confirm {
+  display: grid;
+  gap: 12px;
+}
+.backup-confirm p {
+  margin: 0;
+}
+.backup-confirm code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+/* The global label is a column with a margin below: kept a column here,
+   without the margin (the form's gap spaces it). */
+.backup-confirm-label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 0;
+}
+.backup-confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Phones: the two buttons go below the date and size. */
+@media (max-width: 600px) {
+  .backup-table thead {
+    display: none;
+  }
+  .backup-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .backup-table td {
+    border: 0;
+    padding: 0;
+  }
+  .backup-table td:first-child {
+    grid-column: 1 / -1;
+  }
+  .backup-actions {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}

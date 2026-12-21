@@ -7,6 +7,10 @@ import { useActivityReport } from "@/modules/chat/ui/activity-report";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "@/modules/scheduling/ui/schedule-button";
 import { CONNECT_CALENDAR_EVENT, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
+import type { MailContext } from "@/modules/mail/ui/use-mail";
+import { setMailAvailable } from "@/modules/mail/mail-known";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { isPhoneLayout } from "@/modules/ui/phone-media";
 import type { PageDataState } from "../shell-data/use-page-data";
 import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
@@ -21,13 +25,16 @@ export function useSidebarPlaces({ core, dialogs, env, frames, navigation, place
   "use no memo";
   const { boot } = core;
   const { t } = env;
+  const { phone } = env;
   const { setMobile, tabs } = frames;
   const { go } = navigation;
   const { setInboxPanel } = dialogs;
   const { setConnectingCalendar, setPlanning } = places;
   const { featureShown } = prefs;
-  const { chatShown } = sidebarTabState;
-  const { activePages, writableSpaces } = view;
+  const { chatShown, mailShown } = sidebarTabState;
+  const { activePages, titledPages, writableSpaces } = view;
+  const { dark } = prefs;
+  const { notifyError } = core;
   // Working here – in a document, the pages, the calendar, whichever tab
   // the sidebar shows – makes one "online" in the chat (#1103), not only
   // while the chat's list is on screen.
@@ -77,6 +84,49 @@ export function useSidebarPlaces({ core, dialogs, env, frames, navigation, place
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
     return { journals: list("journal"), databases: list("database") };
   }, [activePages, writableSpaces, boot.workspace.role, t]);
+  // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
+  useLayoutSync(() => {
+    setMailAvailable(mailShown);
+  }, [mailShown]);
+  // What the mail client gets from the workspace (modules/mail/ui/use-mail.ts):
+  // who is signed in, the people for address suggestions, where a mail can
+  // become a page, task or record, and how to go somewhere.
+  const mailBoot = boot.instance?.mailClient ?? null;
+  const mailPagesRef = useLiveRef(titledPages);
+  const mailCtx = useMemo<MailContext | null>(
+    () =>
+      mailBoot && mailShown
+        ? {
+            boot: mailBoot,
+            userId: boot.user.id,
+            userName: boot.user.name,
+            workspaceId: boot.workspace.id,
+            members: boot.members.filter((m) => !m.disabled).map((m) => ({ name: m.name, email: m.email })),
+            spaces: boot.workspace.role === "viewer" ? [] : boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id))).map((sp) => ({ id: sp.id, name: sp.name })),
+            databases: calendarTargets.databases,
+            // Documents a mail card can go into (docs/specs/mail.md "Mail cards").
+            // Read when the dialog opens, so page changes do not rebuild this context.
+            pages: () =>
+              boot.workspace.role === "viewer"
+                ? []
+                : (mailPagesRef.current ?? [])
+                    .filter((p) => p.kind === "document" && !p.deleted_at && !p.locked && (!writableSpaces || writableSpaces.has(p.space_id)))
+                    .slice(0, 2000)
+                    .map((p) => ({ id: p.id, title: p.title, spaceId: p.space_id })),
+            phone,
+            dark,
+            navigate: (hash: string) => {
+              setMobile(false);
+              location.hash = hash;
+            },
+            openPage: (pageId: string, rowId?: string | null) => {
+              location.hash = pageLocationHash(rowId ? { pageId, rowId } : { pageId });
+            },
+            notifyError,
+          }
+        : null,
+    [mailBoot, mailShown, boot.user.id, boot.user.name, boot.workspace.id, boot.workspace.role, boot.members, boot.spaces, writableSpaces, calendarTargets, phone, dark, mailPagesRef, setMobile, notifyError],
+  );
   // The inbox is a panel beside the sidebar (the phone: its own screen).
   const toggleInbox = () => {
     if (isPhoneLayout()) go("inbox");
@@ -90,7 +140,7 @@ export function useSidebarPlaces({ core, dialogs, env, frames, navigation, place
     setMobile(false);
     location.hash = place;
   };
-  return { chatCtx, meetingCtx, meetingDatabases, calendarTargets, inboxAction, toggleInbox, openChatPlace };
+  return { chatCtx, mailCtx, meetingCtx, meetingDatabases, calendarTargets, inboxAction, toggleInbox, openChatPlace };
 }
 export type SidebarPlaces = ReturnType<typeof useSidebarPlaces>;
 

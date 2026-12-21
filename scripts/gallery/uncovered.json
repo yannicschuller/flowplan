@@ -86,7 +86,6 @@
     "modules/whiteboards/ui/timeline-item.tsx",
     "modules/workflows/ui/chips.tsx",
     "modules/workflows/ui/config-form.tsx",
-    "modules/workflows/ui/start.tsx",
     "modules/workspaces/ui/subspace-create.tsx",
     "modules/workspaces/ui/workspace-lifecycle.tsx"
   ]

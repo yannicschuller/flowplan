@@ -6,7 +6,7 @@ keywords: terms, glossary, moving, Notion, AFFiNE, Anytype, Obsidian, Evernote, 
 
 What you know from Notion, AFFiNE, Anytype, Obsidian, Evernote, Confluence, Google Docs or BookStack – and what it is called in Flowplan.
 
-The [introduction](/settings#the-introduction) shows the same overview in the step **What it's called here**, after you picked a tool under **Where are you coming from?**. **The same** means the same idea under this name; **similar**: close, with the difference in the note; **no counterpart**: Flowplan has nothing comparable – the note says what to use instead. How to bring your content over is in [Moving to Flowplan](/migrate).
+The [introduction](/settings#the-introduction) shows the same overview in the step **What it's called here**, after you picked a tool under **Where are you coming from?**, and so does **Settings → About Flowplan → Terms for switchers** at any time {since=0.15.1}. **The same** means the same idea under this name; **similar**: close, with the difference in the note; **no counterpart**: Flowplan has nothing comparable – the note says what to use instead. How to bring your content over is in [Moving to Flowplan](/migrate).
 
 ## What stays the same everywhere {since=0.9.7}
 
@@ -36,7 +36,7 @@ How to move: [Notion](/migrate#from-notion).
 | Sub-items | Subtasks | the same |  |
 | Inbox / Updates | Inbox | the same |  |
 | Page history | Versions | the same |  |
-| Publish / Sites | Publish on the web | similar | Publish pages one by one, with or without sub-pages; no separate websites with navigation. |
+| Publish / Sites | Publish on the web | similar | Publish pages with their sub-pages or whole spaces, with a side bar, search and your own domain. |
 | Notion Calendar / Mail | – | no counterpart | No separate apps for this – databases have a calendar view and can be subscribed to as a calendar. |
 
 ## AFFiNE {since=0.9.7}

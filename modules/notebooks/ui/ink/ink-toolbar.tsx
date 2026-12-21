@@ -171,7 +171,7 @@ export function InkToolbar({
                     A
                   </span>
                 ) : (
-                  <span className="ink-width block rounded-[theme(--spacing-fixed-4)] [background:currentColor]" style={{ height: 2 + i * 2.5 }} />
+                  <span className="ink-width block rounded-(--radius-xs) [background:currentColor]" style={{ height: 2 + i * 2.5 }} />
                 )}
               </button>
             ))}

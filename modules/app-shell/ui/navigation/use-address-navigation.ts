@@ -25,6 +25,7 @@ import { api, SIGNED_OUT_EVENT } from "@/modules/ui/ui/ui";
 import { parseSubspaceHash } from "@/modules/workspaces/subspace-tree";
 import { loadCatalog } from "@/modules/templates/template-catalog-client";
 import { parseChatHash } from "@/modules/chat/chat-client";
+import { parseMailHash, samePlace } from "@/modules/shared/mail-app-route";
 import { parseMeetingHash, parseMeetingJoinHash } from "@/modules/calls/meeting-rules";
 import { CATALOG_LOCALE } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
@@ -56,7 +57,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
   const { newPageFromTemplate } = newPageFlow;
   const { openPage } = pageOpening;
   const { openSearch } = paletteHandle;
-  const { setChatPlace, setCollectionId, setLibraryPlace, setMeetingId, setSubspaceId } = places;
+  const { setChatPlace, setCollectionId, setLibraryPlace, setMailPlace, setMeetingId, setSubspaceId } = places;
   const { setDark, setTheme } = prefs;
   const { useTemplate } = props;
   const { favoriteOpenersRef, printOpenPageRef, sequenceHint, shortcutRef } = shortcutState;
@@ -219,6 +220,19 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
           transitionView(
             () => {
               setScreen("meetings");
+              if (!keepNav) setMobile(false);
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) setMobile(false);
+      } else if (parseMailHash(fragment)) {
+        const next = parseMailHash(fragment);
+        setMailPlace((before) => (samePlace(before, next) ? before : next));
+        if (screenRef.current !== "mail") {
+          screenRef.current = "mail";
+          transitionView(
+            () => {
+              setScreen("mail");
               if (!keepNav) setMobile(false);
             },
             { kind: "page" },

@@ -58,9 +58,12 @@ export const outlineFits = (column: number) => column >= OUTLINE_SIDE_MIN;
 
 // Whether the list must give way (a popover instead of a list beside the
 // text), for the page of the element `anchor` is in. False until measured.
-export function useOutlineNarrow(anchor: HTMLElement | null) {
+// `windowMin`: the window width from which the list fits beside a page
+// without a text column of the app (a published page with its side bar
+// needs more, modules/publishing/ui/public-site-nav.tsx).
+export function useOutlineNarrow(anchor: HTMLElement | null, windowMin = OUTLINE_WINDOW_MIN) {
   const [columnNarrow, setColumnNarrow] = useState<boolean | null>(false);
-  const windowNarrow = useMediaQuery(anchor && columnNarrow === null ? `(max-width: ${OUTLINE_WINDOW_MIN - 1}px)` : null, "immediate");
+  const windowNarrow = useMediaQuery(anchor && columnNarrow === null ? `(max-width: ${windowMin - 1}px)` : null, "immediate");
   useLayoutSync(() => {
     if (!anchor) return;
     const column = window.ResizeObserver && anchor.closest(".main") ? anchor.closest<HTMLElement>(".page-content") : null;
@@ -80,11 +83,11 @@ export function useOutlineNarrow(anchor: HTMLElement | null) {
 // hangs on. `giveWay`: the list gives way whatever the width – open text
 // comments in the margin (#387, modules/comments/ui/inline-comments.tsx) take the
 // room beside the text.
-export function useOutline(giveWay = false) {
+export function useOutline(giveWay = false, windowMin?: number) {
   const [open, setOpen] = useOutlineOpen();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  const narrow = useOutlineNarrow(anchor) || giveWay;
+  const narrow = useOutlineNarrow(anchor, windowMin) || giveWay;
   const [popover, setPopover] = useState(false);
   const [narrowSeen, setNarrowSeen] = useState(narrow);
   if (narrowSeen !== narrow) {
@@ -396,8 +399,8 @@ export function OutlineToggle({
 // Shared and published pages: the outline of the read-only document in the
 // page (its rendered headings), with the same toggle and list as in the
 // editor. Headings in embedded pages and comments do not count.
-export function PublicOutline() {
-  const outline = useOutline();
+export function PublicOutline({ windowMin }: { windowMin?: number } = {}) {
+  const outline = useOutline(false, windowMin);
   const [headings, setHeadings] = useState<OutlineHeading[]>([]);
   const [elements, setElements] = useState<HTMLElement[]>([]);
   useLayoutSync(() => {

@@ -29,3 +29,14 @@ export async function clearAccountData() {
   await disableOffline().catch((cause) => showToast({ tone: "error", text: authMessage(cause) }));
   clearAppCache();
 }
+
+// Signing out on this device from a button (the workspace menu and Settings →
+// Konto & Sicherheit → Konto, #1374): the data above, then the session; a
+// reverse proxy's portal signs out as well.
+export async function signOutHere() {
+  await clearAccountData();
+  const done = await fetch("/api/auth/logout", { method: "POST" })
+    .then((r) => r.json() as Promise<{ redirect?: string }>)
+    .catch(() => ({}) as { redirect?: string });
+  location.href = done.redirect || "/";
+}

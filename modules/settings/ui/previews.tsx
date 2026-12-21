@@ -21,6 +21,7 @@ import { useStrikeDoneTasks } from "@/modules/documents/done-strike-pref-client"
 import { personalFontOf } from "@/modules/appearance/personal-font";
 import { bundledFont, SYSTEM_FONT } from "@/modules/appearance/theme-fonts";
 import { aiSummary, storageSummary } from "@/modules/admin/limits-summary";
+import { useModuleShown } from "@/modules/feature-modules/feature-modules-client";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { QuotaStatus } from "@/modules/shared/quota-shared";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -202,6 +203,8 @@ export function UsageOverview({ quota }: { quota: QuotaStatus | null }) {
   const limits = boot.myLimits;
   const storage = limits ? storageSummary(limits, t, LOCALE_TAG) : null;
   const ai = aiSummary(boot.ai, quota, t, LOCALE_TAG);
+  // The AI switched off in Funktionen (#1374): storage only.
+  const aiShown = useModuleShown("ai");
   return (
     <SettingGroup id="usage-overview" title={t("Auf einen Blick", "At a glance")}>
       <div className="display-grid grid-cols-[repeat(auto-fit,minmax(13.75rem,1fr))] gap-3.5 px-4 pt-3.5 pb-4 main-narrow:grid-cols-[minmax(0,1fr)]">
@@ -214,6 +217,7 @@ export function UsageOverview({ quota }: { quota: QuotaStatus | null }) {
             </div>
           </div>
         )}
+        {aiShown && (
         <div className={USAGE_ITEM}>
           <Ring share={ai.share} tone={2} center={ringText(ai.share, ai.state === "off")} label={t("KI-Kontingent", "AI quota")} />
           <div className={USAGE_TEXT}>
@@ -221,6 +225,7 @@ export function UsageOverview({ quota }: { quota: QuotaStatus | null }) {
             <span className="text-secondary-text">{ai.text || t("keine KI auf dieser Instanz", "no AI on this instance")}</span>
           </div>
         </div>
+        )}
       </div>
     </SettingGroup>
   );

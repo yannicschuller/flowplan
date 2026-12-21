@@ -602,18 +602,18 @@ Flowplan speaks German and English natively; every other language is a JSON cata
 <!-- i18n:start -->
 | Language | Code | Translated | Coverage |
 | --- | --- | ---: | --- |
-| 🇩🇪 Deutsch (in the code) | `de` | 20,473 / 20,473 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
-| 🇬🇧 English (in the code) | `en` | 20,473 / 20,473 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
-| 🇺🇸 English (US) (in the code) | `en-US` | 20,473 / 20,473 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
-| 🇪🇸 Español | `es` | 20,192 / 20,473 | [![Español](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=es)](https://translate.flowplan.org/c/flowplan-web/es) |
-| 🇫🇷 Français | `fr` | 20,191 / 20,473 | [![Français](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=fr)](https://translate.flowplan.org/c/flowplan-web/fr) |
-| 🇮🇳 हिन्दी | `hi` | 20,192 / 20,473 | [![हिन्दी](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=hi)](https://translate.flowplan.org/c/flowplan-web/hi) |
-| 🇵🇱 Polski | `pl` | 20,191 / 20,473 | [![Polski](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pl)](https://translate.flowplan.org/c/flowplan-web/pl) |
-| 🇵🇹 Português | `pt` | 20,191 / 20,473 | [![Português](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pt)](https://translate.flowplan.org/c/flowplan-web/pt) |
-| 🇨🇳 简体中文 | `zh` | 20,191 / 20,473 | [![简体中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh)](https://translate.flowplan.org/c/flowplan-web/zh) |
-| 🇷🇺 Русский | `ru` | 20,191 / 20,473 | [![Русский](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=ru)](https://translate.flowplan.org/c/flowplan-web/ru) |
-| 🇯🇵 日本語 | `ja` | 20,473 / 20,473 | [![日本語](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=ja)](https://translate.flowplan.org/c/flowplan-web/ja) |
-| 🇹🇼 繁體中文 | `zh-Hant` | 20,191 / 20,473 | [![繁體中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh-Hant)](https://translate.flowplan.org/c/flowplan-web/zh-Hant) |
+| 🇩🇪 Deutsch (in the code) | `de` | 20,909 / 20,909 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇬🇧 English (in the code) | `en` | 20,909 / 20,909 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇺🇸 English (US) (in the code) | `en-US` | 20,909 / 20,909 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇪🇸 Español | `es` | 20,650 / 20,909 | [![Español](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=es)](https://translate.flowplan.org/c/flowplan-web/es) |
+| 🇫🇷 Français | `fr` | 20,649 / 20,909 | [![Français](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=fr)](https://translate.flowplan.org/c/flowplan-web/fr) |
+| 🇮🇳 हिन्दी | `hi` | 20,650 / 20,909 | [![हिन्दी](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=hi)](https://translate.flowplan.org/c/flowplan-web/hi) |
+| 🇵🇱 Polski | `pl` | 20,649 / 20,909 | [![Polski](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pl)](https://translate.flowplan.org/c/flowplan-web/pl) |
+| 🇵🇹 Português | `pt` | 20,649 / 20,909 | [![Português](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pt)](https://translate.flowplan.org/c/flowplan-web/pt) |
+| 🇨🇳 简体中文 | `zh` | 20,649 / 20,909 | [![简体中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh)](https://translate.flowplan.org/c/flowplan-web/zh) |
+| 🇷🇺 Русский | `ru` | 20,649 / 20,909 | [![Русский](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=ru)](https://translate.flowplan.org/c/flowplan-web/ru) |
+| 🇯🇵 日本語 | `ja` | 20,409 / 20,909 | [![日本語](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=ja)](https://translate.flowplan.org/c/flowplan-web/ja) |
+| 🇹🇼 繁體中文 | `zh-Hant` | 20,649 / 20,909 | [![繁體中文](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=zh-Hant)](https://translate.flowplan.org/c/flowplan-web/zh-Hant) |
 
 Help translate on [translate.flowplan.org](https://translate.flowplan.org) – sign in with GitHub; every change arrives as a pull request.
 

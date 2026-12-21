@@ -1,0 +1,153 @@
+import { test, expect, type Page } from "@playwright/test";
+import { switchOn } from "./workspace-modules";
+
+// The sidebar's Calendar tab, "agenda first" (modules/scheduling/ui/sidebar-calendar.tsx):
+// a week strip with today marked and dots on days with entries, one agenda of
+// the next days (events and meetings merged, a running meeting with "Jetzt
+// beitreten"), a strip day without entries shown on its own, the month
+// behind the title (remembered on the device), the footer links, and the
+// quiet empty line. The browser's clock is fixed on a Wednesday in 2031 and
+// both requests are answered here – nothing depends on today's date.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+test.use({ timezoneId: "Europe/Berlin" });
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async ({ page }) => {
+  await restore?.();
+  restore = null;
+  await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month")).catch(() => {});
+});
+
+const NOW = new Date("2031-03-12T10:00:00+01:00");
+const at = (local: string) => Date.parse(`${local}+01:00`);
+const meeting = (id: string, title: string, start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  title,
+  start: at(start),
+  end: at(start) + minutes * 60_000,
+  timeZone: "Europe/Berlin",
+  status: "scheduled",
+  series: false,
+  response: "accepted",
+  organizer: true,
+  people: 3,
+  call: false,
+  callRunning: false,
+  ...extra,
+});
+
+async function answer(page: Page, empty = false) {
+  const items = empty
+    ? []
+    : [
+        { type: "event", title: "Zahnarzt", day: "2031-03-12", start: "2031-03-12T14:00:00Z", end: "2031-03-12T15:00:00Z", timed: true, calendar: "Privat", url: "#home" },
+        { type: "event", title: "Feiertag planen", day: "2031-03-12", start: "2031-03-12", end: "2031-03-12", timed: false, calendar: "Team" },
+        { type: "event", title: "Mittagessen mit Sam", day: "2031-03-13", start: "2031-03-13T11:30:00Z", end: "2031-03-13T12:30:00Z", timed: true, calendar: "Privat", url: "#home" },
+        { type: "event", title: "Workshop", day: "2031-03-17", start: "2031-03-17T08:00:00Z", end: "2031-03-17T11:00:00Z", timed: true, calendar: "Team", url: "#home" },
+      ];
+  await page.route("**/api/home/data", (route) => {
+    const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+    const widget = body?.widgets?.find((w) => w.id === "sidebar-agenda" || w.id === "sidebar-day");
+    if (!widget) return route.continue();
+    return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 2, total: items.length } }] } });
+  });
+  const meetings = empty
+    ? []
+    : [
+        meeting("00000000-0000-4000-8000-00000000aa01", "Design-Review", "2031-03-12T09:45:00", 45, { call: true, callRunning: true }),
+        meeting("00000000-0000-4000-8000-00000000aa02", "Sprintplanung", "2031-03-13T09:00:00", 60),
+      ];
+  await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings } }));
+}
+
+async function openTab(page: Page, empty = false) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  restore = await switchOn(page.request, boot.workspace.id as string, ["scheduling", "calls"]);
+  await page.clock.setFixedTime(NOW);
+  await answer(page, empty);
+  await page.goto("/#home");
+  await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month"));
+  const sidebar = page.locator("aside.sidebar");
+  await sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ }).click();
+  return sidebar.locator("#sidebar-panel-calendar");
+}
+
+test("calendar tab: week strip, one agenda, a running meeting, a day on its own, the month", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same panel slides out on phones (gallery scenes).");
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const panel = await openTab(page);
+
+  // The strip: seven days of this week, today marked, dots as labels.
+  const week = panel.getByRole("group", { name: "Woche" });
+  await expect(week.getByRole("button")).toHaveCount(7);
+  const today = week.locator('[aria-current="date"]');
+  await expect(today).toHaveAccessibleName(/Mittwoch, 12\. März, mit Terminen/);
+  await expect(today).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".skeleton")).toHaveCount(0);
+
+  // One agenda: today, tomorrow and a later day, all-day first, then by time.
+  const agenda = panel.getByRole("region", { name: "Agenda" });
+  await expect(agenda.getByRole("heading", { name: /^Heute · / })).toBeVisible();
+  await expect(agenda.getByRole("heading", { name: /^Morgen · / })).toBeVisible();
+  const todayList = agenda.getByRole("list").first();
+  await expect(todayList.getByRole("listitem")).toHaveText([/Ganztägig.*Feiertag planen/, /Design-Review.*Läuft/, /Zahnarzt/]);
+  await expect(agenda.getByRole("button", { name: "Jetzt beitreten" })).toHaveCount(1);
+  await expect(agenda.getByText("Sprintplanung")).toBeVisible();
+  await expect(agenda.getByText("Workshop")).toBeVisible();
+  // The old separate list and its sentence are gone.
+  await expect(panel.getByRole("heading", { name: "Meetings", exact: true })).toHaveCount(0);
+  await expect(panel.getByText("Keine Meetings in den nächsten 7 Tagen.")).toHaveCount(0);
+
+  // A day with entries: picked, the agenda stays.
+  await week.getByRole("button", { name: /Donnerstag, 13\. März/ }).click();
+  await expect(week.getByRole("button", { name: /Donnerstag, 13\. März/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(agenda).toBeVisible();
+  // A day without entries: shown on its own, back to today.
+  await week.getByRole("button", { name: /Samstag, 15\. März/ }).click();
+  await expect(panel.getByText("An diesem Tag keine Termine.")).toBeVisible();
+  await panel.getByRole("button", { name: "Zurück zu heute" }).click();
+  await expect(agenda).toBeVisible();
+
+  // The keyboard: one day in the tab order, the arrows move it.
+  await today.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(week.getByRole("button", { name: /Donnerstag, 13\. März/ })).toBeFocused();
+
+  // The next week, then back with "Heute".
+  await panel.getByRole("button", { name: "Nächste Woche" }).click();
+  await expect(week.locator('[aria-current="date"]')).toHaveCount(0);
+  await panel.getByRole("button", { name: "Heute", exact: true }).click();
+  await expect(week.locator('[aria-current="date"]')).toHaveCount(1);
+
+  // The month behind the title, remembered on this device.
+  const title = panel.getByRole("button", { name: /März 2031/ });
+  await expect(title).toHaveAttribute("aria-expanded", "false");
+  await title.click();
+  await expect(panel.getByRole("table")).toBeVisible();
+  await expect(panel.getByRole("table").locator('[aria-current="date"]')).toHaveCount(1);
+  await page.reload();
+  await page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ }).click();
+  await expect(panel.getByRole("table")).toBeVisible();
+  await panel.getByRole("button", { name: /März 2031/ }).click();
+  await expect(panel.getByRole("group", { name: "Woche" })).toBeVisible();
+
+  // The footer: all meetings, and connecting a calendar opens the settings.
+  await expect(panel.getByRole("link", { name: "Alle Meetings" })).toBeVisible();
+  await panel.getByRole("link", { name: "Kalender verbinden" }).click();
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#settings\/connections/);
+  expect(errors).toEqual([]);
+});
+
+test("calendar tab: one quiet line when nothing is planned", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  test.setTimeout(60_000);
+  const panel = await openTab(page, true);
+  await expect(panel.getByText("Nichts geplant in den nächsten 7 Tagen.")).toBeVisible();
+  await expect(panel.locator(".skeleton")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Jetzt beitreten" })).toHaveCount(0);
+});

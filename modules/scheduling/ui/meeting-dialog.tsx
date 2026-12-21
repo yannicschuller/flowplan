@@ -3,7 +3,9 @@
 // the title; day, start – end and time zone; the repeat; who is invited
 // (members, and addresses by e-mail when the instance sends mail) with
 // "Zeit finden" below it – it asks for everyone's busy times (only blocks,
-// never what they are) and offers the free ones –; then, folded away under
+// never what they are), shows them in the scheduling grid
+// (modules/scheduling/ui/scheduling-grid.tsx) and offers the free ones –;
+// then, folded away under
 // "Mehr Optionen", the reminder and the agenda. Planning a new meeting is
 // the step dialog of modules/scheduling/ui/meeting-wizard.tsx.
 import { useState } from "react";
@@ -97,7 +99,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
 
         <PlanLine icon={<UsersThree size={18} />} label={t("Eingeladen", "Invited")}>
           <InviteeFields ctx={ctx} value={invitees} onChange={(patch) => setInvitees((i) => ({ ...i, ...patch }))} />
-          {!poll && <FindTime ctx={ctx} time={time} members={invitees.members} except={meeting.id} onPick={(start) => setTime((x) => ({ ...x, start }))} />}
+          {!poll && <FindTime ctx={ctx} time={time} members={invitees.members} except={meeting.id} onPick={(start, duration) => setTime((x) => ({ ...x, start, duration }))} />}
         </PlanLine>
 
         <details className="border-t border-t-border pt-3" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>

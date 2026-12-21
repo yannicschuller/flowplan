@@ -260,3 +260,15 @@ test("frames: encoding, masking, limits", () => {
     Reflect.set(process.env, "NODE_ENV", before);
   }
 });
+
+test("the browser specs' fake mail hosts: only with the e2e build and its runtime opt-in, only *.test names and mail ports", () => {
+  const config = JSON.stringify({ "mail.flowplan.test": { "993": 40993, "465": 40465, "25": 40025, "587": 80 }, "imap.gmail.com": { "993": 40993 }, "x.test": "nope" });
+  // A normal build (the constant false): never, whatever the environment says.
+  assert.equal(relay.e2eMailRoutes({ FLOWPLAN_E2E_DEMO: "1", FLOWPLAN_E2E_MAIL_RELAY: config }), null);
+  assert.equal(relay.e2eMailRoutes({ FLOWPLAN_E2E_DEMO: "1", FLOWPLAN_E2E_MAIL_RELAY: config }, false), null);
+  // The e2e build without the runtime opt-in of the specs' servers.
+  assert.equal(relay.e2eMailRoutes({ FLOWPLAN_E2E_MAIL_RELAY: config }, true), null);
+  assert.deepEqual(relay.e2eMailRoutes({ FLOWPLAN_E2E_DEMO: "1", FLOWPLAN_E2E_MAIL_RELAY: config }, true), { "mail.flowplan.test": { "993": 40993, "465": 40465 } });
+  assert.equal(relay.e2eMailRoutes({ FLOWPLAN_E2E_DEMO: "1", FLOWPLAN_E2E_MAIL_RELAY: JSON.stringify({ "imap.gmail.com": { "993": 40993 } }) }, true), null, "only made-up .test names");
+  assert.equal(relay.e2eMailRoutes({ FLOWPLAN_E2E_DEMO: "1", FLOWPLAN_E2E_MAIL_RELAY: "{" }, true), null);
+});

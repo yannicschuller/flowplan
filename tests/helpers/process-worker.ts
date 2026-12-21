@@ -87,8 +87,11 @@ const server = createServer(async (req, res) => {
     case "/table":
       return reply(await processes.processTable());
     case "/crash":
-      reply(true);
-      setTimeout(() => process.exit(1), 20);
+      // Only the processes 2 … n crash: the test retries until the request
+      // lands on one of them, and a crashed process 1 would still be in its
+      // restart back-off when the test sends SIGTERM (wrong exit order).
+      reply(index !== 1);
+      if (index !== 1) setTimeout(() => process.exit(1), 20);
       return;
   }
   res.statusCode = 404;

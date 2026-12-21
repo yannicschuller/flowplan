@@ -6,12 +6,42 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Device calendars (modules/calendar/device-calendars.ts).
+  "Ungültiger Zeitraum.": "Invalid range.",
+  "Keine Berechtigung für diese Datenbank.": "No permission for this database.",
+  "Die Datenbank liegt in einem verschlüsselten Bereich.": "The database is in an encrypted space.",
+  "Dieser Kalender ist in Flowplan nicht mehr verbunden. Verbinde ihn in der App erneut.": "This calendar is no longer connected in Flowplan. Connect it again in the app.",
+  "Dieser Kalender wird schon in einen anderen Arbeitsbereich übernommen.": "This calendar is already brought into another workspace.",
+  "Dieser Termin kommt aus einem Gerätekalender und kann nur dort geändert werden.": "This event comes from a device calendar and can only be changed there.",
+  // The kept scheduled backups: check and restore (#1390, modules/admin/backup-catalog.ts).
+  "Ungültiger Name einer Sicherung.": "Invalid backup name.",
+  "Diese Sicherung gibt es am Ziel nicht (mehr).": "This backup is not (or no longer) on the target.",
+  "Zu wenig Speicherplatz im Datenordner für die Kopie der Sicherung.": "Not enough space in the data folder for the copy of the backup.",
+  "Die Sicherung ist verschlüsselt, aber ihr Schlüssel ist hier nicht eingerichtet. Den Schlüssel, mit dem sie erstellt wurde, als FLOWPLAN_ENCRYPTION_KEY (oder FLOWPLAN_ENCRYPTION_KEY_PREVIOUS) setzen.":
+    "The backup is encrypted, but its key is not set up here. Set the key it was made with as FLOWPLAN_ENCRYPTION_KEY (or FLOWPLAN_ENCRYPTION_KEY_PREVIOUS).",
+  "Das ist keine Flowplan-Sicherung (weder SQLite-Datenbank noch PostgreSQL-Dump).": "This is not a Flowplan backup (neither a SQLite database nor a PostgreSQL dump).",
+  "Die Sicherung ließ sich nicht prüfen.": "The backup could not be checked.",
+  "Es wird schon eine Sicherung geprüft oder wiederhergestellt.": "A backup is already being checked or restored.",
+  "Zur Bestätigung den Namen der Instanz oder WIEDERHERSTELLEN eingeben.": "Type the instance's name or RESTORE to confirm.",
+  "Es ist schon eine Wiederherstellung vorgemerkt. Erst neu starten oder sie abbrechen.": "A restore is already staged. Restart first or cancel it.",
+  "Es ist keine Wiederherstellung vorgemerkt.": "No restore is staged.",
+  "Der Server kann sich hier nicht selbst neu starten. Bitte den Container oder Dienst neu starten.": "The server cannot restart itself here. Please restart the container or service.",
   // The mail client (docs/specs/mail.md, modules/mail/mail-client-config.ts, modules/mail/mail-vault-server.ts).
   "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
   "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",
   "Der Mail-Tresor wurde inzwischen geändert.": "The mail vault was changed in the meantime.",
-  "Bitte die öffentliche Client-ID von Google angeben (….apps.googleusercontent.com), kein Client-Secret.": "Please enter Google's public client ID (….apps.googleusercontent.com), not a client secret.",
+  // Shared mailboxes (modules/mail/mail-shares.ts).
+  "Nur die Eigentümerin oder der Eigentümer des Postfachs darf das.": "Only the mailbox's owner may do that.",
+  "Dir fehlt der Schlüssel dieses Postfachs. Bitte neu laden.": "You don't have this mailbox's key. Please reload.",
+  "Das geteilte Postfach wurde inzwischen geändert. Bitte neu laden.": "The shared mailbox was changed in the meantime. Please reload.",
+  "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.": "Sharing mailboxes is switched off on this instance.",
+  "Entsperre zuerst deinen Mail-Tresor.": "Unlock your mail vault first.",
+  "Das Postfach ist zu groß.": "The mailbox is too large.",
+  "Höchstens 20 geteilte Postfächer je Person.": "At most 20 shared mailboxes per person.",
+  "Höchstens 500 Personen je Postfach.": "At most 500 people per mailbox.",
+  "Diese Person hat noch keinen Mail-Tresor.": "This person has no mail vault yet.",
+  "Die Eigentümerin oder der Eigentümer bleibt. Beende das Teilen stattdessen.": "The owner stays. End the sharing instead.",
   "Bitte die Anwendungs-ID (Client-ID) von Microsoft angeben, kein Client-Secret.": "Please enter Microsoft's application (client) ID, not a client secret.",
   "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben.": "Please enter host names, *.domain, IP addresses or CIDR ranges.",
   // Checking the links of a bookmarks database (#1176, modules/capture/link-check.ts).
@@ -450,6 +480,7 @@ const exact = {
   // Worker threads (modules/platform/worker-pool.ts, #383).
   "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.": "The server is busy right now. Please try again in a moment.",
   "Zeitüberschreitung bei der Hintergrundarbeit.": "The background work timed out.",
+  "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.": "The server does not have enough memory for this work. Please choose less at once.",
   "Der Server wird gerade neu gestartet. Bitte versuche es gleich noch einmal.": "The server is restarting. Please try again in a moment.",
   "Der Worker-Thread wurde beendet.": "The worker thread ended.",
   "Bei dir laufen schon mehrere Exporte oder Importe. Bitte warte, bis einer fertig ist.": "You already have several exports or imports running. Please wait until one has finished.",
@@ -773,6 +804,15 @@ const exact = {
   "Diese Regel ist schon als Workflow erweitert.": "This rule has already been extended into a workflow.",
   "Eine neue Version des Entwurfs ist verfügbar. Er wird neu geladen.": "A new version of the draft is available. It is being reloaded.",
   "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.": "Workflow pages cannot be published or shared by link.",
+  // A whole space as one publication (modules/publishing/space-publication.ts).
+  "Diese Seite ist die Startseite des veröffentlichten Bereichs. Ändere die Veröffentlichung im Menü des Bereichs.":
+    "This page is the start page of the published space. Change the publication in the space's menu.",
+  "Verschlüsselte Bereiche lassen sich nicht veröffentlichen.": "Encrypted spaces can't be published.",
+  "Zum Veröffentlichen brauchst du Bearbeitungsrechte im Bereich.": "Publishing needs edit rights in the space.",
+  "Der Bereich hat noch keine Seite, die sich veröffentlichen lässt.": "The space has no page yet that can be published.",
+  "Die Startseite muss in diesem Bereich liegen.": "The start page must be in this space.",
+  "Diese Seite ist schon einzeln veröffentlicht. Beende dort die Veröffentlichung oder wähle eine andere Startseite.":
+    "This page is already published on its own. End that publication or choose another start page.",
   "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.": "Workflow pages cannot be saved as templates yet.",
   "Die Seite hat inzwischen Inhalt und bleibt, wie sie ist.": "The page has content by now and stays as it is.",
   "Workflow-Seiten lassen sich nur mit Mitgliedern teilen, nicht mit Gästen.": "Workflow pages can only be shared with members, not with guests.",
@@ -1259,6 +1299,7 @@ const exact = {
   "Dieser Termin hat keine Uhrzeit.": "This event has no time.",
   "Ein eindeutiger Zeitpunkt mit Zeitzonenoffset ist erforderlich.": "An unambiguous point in time with a time zone offset is required.",
   "Für Größenänderungen ein Enddatumsfeld auswählen.": "Choose an end date field for resizing.",
+  "Eine Formel bestimmt das Datum dieser Einträge; es lässt sich hier nicht ändern.": "A formula sets the date of these records; it can't be changed here.",
   "Mindestens einen Wert für den Filter wählen.": "Choose at least one value for the filter.",
   "„Liegt zwischen“ benötigt einen Anfangs- und Endwert.": "“Is between” needs a start and an end value.",
   "Relativer Datumsfilter benötigt einen gültigen Zeitraum, eine Zeitzone und gegebenenfalls die Anzahl Tage.": "A relative date filter needs a valid period, a time zone and, if needed, the number of days.",
@@ -1390,6 +1431,11 @@ const exact = {
   "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht freigeben oder veröffentlichen.": "A journal with a PIN or a protected page cannot be shared or published.",
   "Die PIN setzen nur, wer das Journal erstellt hat, und Besitzer des Arbeitsbereichs.": "Only whoever created the journal and the workspace's owners set the PIN.",
   "Die PIN stimmt nicht.": "The PIN is wrong.",
+  "Dieses Journal hat keine PIN.": "This journal has no PIN.",
+  "Mit einem Passkey entsperrt nur, wer die PIN gesetzt hat.": "Only whoever set the PIN unlocks with a passkey.",
+  "Mit Biometrie entsperrt nur, wer die PIN gesetzt hat.": "Only whoever set the PIN unlocks with biometrics.",
+  "Nur in der App mit deiner Anmeldung möglich.": "Only possible in the app with your sign-in.",
+  "In dieser App ist das Entsperren mit Biometrie noch nicht eingerichtet.": "Unlocking with biometrics is not set up in this app yet.",
   "Nur https- oder webcal-Adressen.": "Only https or webcal addresses.",
   "Das Datum passt nicht zur Serverzeit.": "The date does not match the server time.",
   "Einbettung benötigt ein Dokument.": "An embed needs a document.",
@@ -2531,6 +2577,11 @@ const patterns: [RegExp, string][] = [
   [/^Unbekannter Name „(.+)“\.$/, "Unknown name “$1”."],
   // Scheduled backups and the restore while setting up (modules/admin/scheduled-backup.ts, modules/admin/setup-restore.ts).
   [/^Liste der Sicherungen: HTTP (\d+)$/, "List of backups: HTTP $1"],
+  [/^Liste der Sicherungen im Bucket: HTTP (\d+)$/, "List of backups in the bucket: HTTP $1"],
+  [/^Herunterladen aus dem Bucket: HTTP (\d+)$/, "Download from the bucket: HTTP $1"],
+  [/^Herunterladen aus dem Bucket abgebrochen: (.+)$/s, "Download from the bucket interrupted: $1"],
+  [/^Herunterladen vom SFTP-Server abgebrochen: (.+)$/s, "Download from the SFTP server interrupted: $1"],
+  [/^Der S3-Speicher ist nicht erreichbar: (.+)$/s, "The S3 storage is not reachable: $1"],
   [/^Zu wenig Speicherplatz für die Kopie: (.+) frei, nötig sind etwa (.+)\.$/, "Not enough disk space for the copy: $1 free, about $2 needed."],
   [/^Herunterladen: HTTP (\d+)$/, "Download: HTTP $1"],
   // Scopes (#136).

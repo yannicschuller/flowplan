@@ -1,11 +1,11 @@
 "use client";
 // Settings → Über Flowplan: the running version, the licence (AGPL-3.0) with
 // the source of what runs here, links to website, docs, community and bug
-// reports. The source shown is decided on the server (modules/instance/about.ts):
-// FLOWPLAN_SOURCE_URL.
+// reports, and the terms for switchers (#1374). The source shown is decided on
+// the server (modules/instance/about.ts): FLOWPLAN_SOURCE_URL.
 import { formatDateTime } from "@/modules/ui/clock";
 import type { ReactNode } from "react";
-import { ArrowCircleUp, ArrowSquareOut, Gift } from "@phosphor-icons/react";
+import { ArrowCircleUp, ArrowSquareOut, Megaphone } from "@phosphor-icons/react";
 import { openWhatsNew } from "@/modules/instance/update-notes-client";
 import { DISCORD_URL, ISSUES_URL, LICENSE_URL } from "@/modules/instance/about";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -15,6 +15,7 @@ import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui"
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useUserSettings } from "../user-context";
 import { DiagnosticsCopy } from "../diagnostics-copy";
+import { MigrationTermsButton } from "@/modules/onboarding/ui/migration-terms";
 
 function External({ href, children, label }: { href: string; children: ReactNode; label?: string }) {
   const t = useT();
@@ -66,7 +67,7 @@ export default function AboutSection() {
         {/* "Was ist neu" (#223): the release notes bundled with this version. */}
         <SettingRow anchor="whats-new" label={t("Was ist neu", "What’s new")} description={t("Die Versionshinweise der letzten Versionen.", "The release notes of the latest versions.")}>
           <button type="button" className="button" onClick={openWhatsNew}>
-            <Gift size={16} aria-hidden="true" />
+            <Megaphone size={16} aria-hidden="true" />
             {t("Was ist neu anzeigen", "Show what’s new")}
           </button>
         </SettingRow>
@@ -112,6 +113,17 @@ export default function AboutSection() {
           <External href={docsUrl} label={t("Dokumentation", "Documentation")}>
             docs.flowplan.org
           </External>
+        </SettingRow>
+        {/* The introduction's term table again (#1374). */}
+        <SettingRow
+          anchor="glossary"
+          label={t("Begriffe für Umsteiger", "Terms for switchers")}
+          description={t(
+            "Was du aus Notion, AFFiNE, Obsidian und anderen Werkzeugen kennst – und wie es in K-Note heißt.",
+            "What you know from Notion, AFFiNE, Obsidian and other tools – and what it is called in K-Note.",
+          )}
+        >
+          <MigrationTermsButton />
         </SettingRow>
         <SettingRow label={t("Community", "Community")} description={t("Fragen stellen und Ideen teilen auf Discord.", "Ask questions and share ideas on Discord.")}>
           <External href={DISCORD_URL} label="Discord">

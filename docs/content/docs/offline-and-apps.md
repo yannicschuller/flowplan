@@ -124,7 +124,7 @@ Lesezeichen landen in der Datenbank **Lesezeichen** des gewählten Bereichs; sie
 
 ## Hell und dunkel
 
-Flowplan folgt von sich aus dem Hell- oder Dunkelmodus deines Geräts – auch wenn er sich ändert, während Flowplan offen ist (etwa abends automatisch). Unter **Einstellungen → Darstellung & Sprache → Erscheinungsbild** wählst du stattdessen fest **Hell** oder **Dunkel**; **Automatisch** folgt wieder dem Gerät. Die Wahl gilt pro Gerät. Anmeldung, öffentliche Seiten und Formulare, die Webseite und diese Dokumentation folgen ebenfalls dem Gerät, die Apps auch mit ihren eigenen Bildschirmen und Widgets.
+Flowplan folgt von sich aus dem Hell- oder Dunkelmodus deines Geräts – auch wenn er sich ändert, während Flowplan offen ist. Unter **Einstellungen → Darstellung & Sprache → Design** wählst du statt **Wie das Gerät** fest **Hell** oder **Dunkel**. {since=0.15.1} Die Wahl gilt pro Gerät. Anmeldung, öffentliche Seiten und Formulare, die Webseite und diese Dokumentation folgen ebenfalls dem Gerät, die Apps auch mit ihren eigenen Bildschirmen und Widgets.
 
 **Animationen** legt fest, wie viel sich in Flowplan bewegt. *Normal*: Menüs und Dialoge blenden kurz ein und wachsen dabei leicht aus ihrem Ausgangspunkt, Seitenleisten und Blätter gleiten vom Rand herein; beim Öffnen einer Seite blendet nur der Inhaltsbereich kurz über, der Titel steht sofort an seinem Platz. *Reduziert*: nur kurzes Einblenden, nichts gleitet oder wächst. *Aus*: nichts bewegt sich. Aufklappen, Ziehen und Ablegen und Seitenleisten funktionieren in jeder Stufe gleich. Ist auf deinem Gerät „Bewegung reduzieren“ eingeschaltet, bleiben Animationen immer aus. Die Einstellung gilt für dein Konto auf allen Geräten, auch in der Desktop-App und auf dem Handy. {since=0.9.6}
 

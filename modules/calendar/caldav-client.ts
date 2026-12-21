@@ -344,3 +344,6 @@ export class CalDavClient {
     if (![200, 202, 204, 404, 410].includes(answer.status)) throw new DavFailed("event delete", answer.status);
   }
 }
+
+// Moved to ical-event.ts with the rest of the iCalendar reader; re-exported for upstream callers.
+export { icsShow, type EventShow } from "./ical-event";

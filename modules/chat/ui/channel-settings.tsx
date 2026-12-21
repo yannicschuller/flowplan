@@ -42,6 +42,7 @@ const FOOT_NOTE = "m-0 border-t border-t-border px-4 py-3 text-sm leading-normal
 import type { ChannelPerson } from "@/modules/chat/chat-settings";
 import type { ChatWebhookView } from "@/modules/chat/chat-webhooks";
 import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 
 const EmojiPicker = dynamic(() => import("@/modules/ui/ui/emoji-picker"), { ssr: false });
 
@@ -491,6 +492,10 @@ function MembersSection({
   const [people, setPeople] = useState<ChannelPerson[] | null>(null);
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState<string[]>([]);
+  // Who is around, and the state from their calendars ("Im Termin bis
+  // 15:00", "Abwesend bis …", #951 and modules/scheduling/calendar-status.ts).
+  const presence = usePresence(ctx.workspaceId);
+  const presenceWords = usePresenceWords();
   const lifetime = useRef<AbortSignal | null>(null);
   const latest = useRef(0);
   const load = useCallback(async (given?: AbortSignal | null) => {
@@ -620,14 +625,16 @@ function MembersSection({
         <ul className="m-0 list-none px-0 py-1" aria-label={t("Mitglieder", "Members")}>
           {(people ?? []).map((p, i) => {
             const why = reason(p);
+            const here = presence[p.id];
             return (
               <li key={p.id} className={cn("flex items-center gap-3 px-4 py-2 at-sheet:flex-wrap", i > 0 && "border-t border-t-border")}>
                 <Avatar name={p.name} userId={p.id} />
                 <span className="display-grid min-w-0 flex-1 gap-0.5">
                   <span className="truncate font-medium">
-                    {p.name}
+                    {here && <PresenceDot presence={here} />} {p.name}
                     {p.id === ctx.me.id && <span className="muted"> {t("(du)", "(you)")}</span>}
                   </span>
+                  {here && (here.call || here.meeting || here.out) && <span className="truncate text-sm text-secondary-text">{presenceWords(here)}</span>}
                   {why && (
                     <span className="inline-flex items-center gap-1 text-sm text-primary">
                       <ShieldCheck size={12} aria-hidden="true" /> {p.admin === "promoted" ? why : `${t("Kanal-Admin", "Channel admin")} · ${why}`}

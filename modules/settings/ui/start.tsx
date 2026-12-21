@@ -45,7 +45,7 @@ import {
 import type { AdminSummary } from "@/modules/admin/admin-summary";
 import { FEATURE_MODULES } from "@/modules/instance/feature-modules";
 import { moduleLabels } from "@/modules/feature-modules/feature-block-texts";
-import { useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
+import { useFeatureModules, useModuleShown } from "@/modules/feature-modules/feature-modules-client";
 import { LANGUAGES } from "@/modules/i18n/i18n";
 import { aiSummary, storageSummary } from "@/modules/admin/limits-summary";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -222,12 +222,14 @@ const RING_SMALL = "text-sm-plus text-secondary-text";
 function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null }) {
   const t = useT();
   const storage = boot.myLimits ? storageSummary(boot.myLimits, t, LOCALE_TAG) : null;
-  const ai = boot.user.demo ? null : aiSummary(boot.ai, quota, t, LOCALE_TAG);
+  // The AI switched off in Funktionen (#1374): no AI ring.
+  const aiShown = useModuleShown("ai");
+  const ai = boot.user.demo || !aiShown ? null : aiSummary(boot.ai, quota, t, LOCALE_TAG);
   const showAi = !!ai && ai.state !== "none";
   if (!storage && !showAi) return null;
   return (
     <div className={cn(CARD, "sv-start-usage col-span-full")}>
-      <h3 className={CARD_HEADING}>{t("Speicher & KI", "Storage & AI")}</h3>
+      <h3 className={CARD_HEADING}>{showAi ? t("Speicher & KI", "Storage & AI") : t("Speicher", "Storage")}</h3>
       <div className="display-grid grid-cols-[repeat(auto-fit,minmax(10.625rem,1fr))] gap-2.5">
         {storage && (
           <a className={RING} href={settingsHash({ area: "settings", section: "usage", anchor: "storage" })} onClick={markOpenedFromHome}>
@@ -357,10 +359,10 @@ function SetupCard({ boot, theme, summaryOf, searchable }: { boot: Bootstrap; th
   const offline = useOfflineState(boot.user.id);
   const section = (id: string) => searchable.find((s) => s.area === "settings" && s.id === id);
   const notifications = section("notifications");
-  const themeName = theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Hell/Dunkel automatisch", "Light/dark automatic");
+  const themeName = theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Design wie das Gerät", "Theme follows device");
   const language = boot.language ? LANGUAGES[boot.language].name : t("Sprache automatisch", "Language automatic");
   const rows: StartRow[] = [
-    { id: "appearance", Icon: Palette, title: t("Erscheinungsbild", "Look"), line: `${themeName} · ${language}`, visual: <PagePreview small /> },
+    { id: "appearance", Icon: Palette, title: t("Design", "Theme"), line: `${themeName} · ${language}`, visual: <PagePreview small /> },
     ...(notifications ? [{ id: "notifications", Icon: Bell, title: t("Benachrichtigungen", "Notifications"), line: summaryOf(notifications)?.line || "" }] : []),
     {
       id: "devices",

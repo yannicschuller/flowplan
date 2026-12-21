@@ -145,3 +145,11 @@ export async function uiKitData() {
   if (!(await currentUser())) throw redirect({ href: "/", statusCode: 307 })
   return null
 }
+
+// Where Microsoft sends the browser back after "Mit … anmelden" for a mail
+// account (docs/specs/mail.md, modules/mail/ui/oauth-popup.ts). The page reads
+// nothing on the server: the browser hands code and state to the mail
+// client's tab and closes the window.
+export async function mailOAuthData() {
+  return { title: (await serverT())("Mail-Anmeldung · K-Note", "Mail sign-in · K-Note") }
+}

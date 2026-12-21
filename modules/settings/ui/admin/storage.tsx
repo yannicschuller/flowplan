@@ -23,6 +23,7 @@ import { useAdminAction, useAdminSave, AdminStatus, FixLink, InstanceNumber, Ins
 import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
 import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
+import { BackupCatalog } from "./backup-catalog";
 import { InstanceStorageChart } from "../previews";
 import { SECTION_TABS } from "@/modules/settings/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
@@ -124,6 +125,7 @@ export default function StorageSection() {
             </>
           ) : (
             <>
+              <BackupCatalog data={data} onChange={load} onError={onError} />
               <Backups data={data} storage={storage} onChange={load} />
               <SftpBackup onError={onError} onChange={load} />
               <InstanceBackup />
@@ -147,8 +149,8 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
   return (
     <SettingGroup
       id="backup"
-      title={t("Sicherungen", "Backups")}
-      description={t("Was wohin gesichert wird und wann zuletzt.", "What is backed up where, and when last.")}
+      title={t("Einstellungen der Sicherung", "Backup settings")}
+      description={t("S3-Spiegel, Litestream, Zeitplan und wie viele Sicherungen bleiben.", "S3 mirror, Litestream, schedule and how many backups are kept.")}
       actions={
         <button
           type="button"
@@ -167,9 +169,9 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
         </button>
       }
     >
-      {note && (
+      {(note || status.state !== "idle") && (
         <p className="setting-row admin-note m-[0] text-secondary-text [font-size:var(--text-md)]" role="status">
-          {note}
+          {note} <SaveState status={status} />
         </p>
       )}
       <SettingRow
@@ -261,19 +263,6 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
         max={365}
         fallback={7}
       />
-      <SettingRow
-        label={t("Letzte Sicherung", "Last backup")}
-        description={
-          backup.last
-            ? backup.last.error
-              ? `${formatDateTime(new Date(backup.last.at), LOCALE_TAG)}: ${backup.last.error}`
-              : `${formatDateTime(new Date(backup.last.at), LOCALE_TAG)} · ${backup.last.name} (${(backup.last.bytes / 1048576).toFixed(1)} MB) · ${t(`die neuesten ${backup.keep} bleiben erhalten`, `the latest ${backup.keep} are kept`)}`
-            : t("Noch keine.", "None yet.")
-        }
-      >
-        <SaveState status={status} />
-        {backup.last && <StatusBadge tone={backup.last.error ? "error" : "ok"}>{backup.last.error ? t("Fehlgeschlagen", "Failed") : t("In Ordnung", "Fine")}</StatusBadge>}
-      </SettingRow>
     </SettingGroup>
   );
 }
@@ -318,6 +307,17 @@ function Restore({ pending, onChange, onError }: { pending: AdminData["restorePe
         "The uploaded backup is checked and applied on the next server restart. The previous state stays in the data folder as “pre-restore-…”. All sessions end when it is applied.",
       )}
     >
+      <SettingRow
+        label={t("Geplante Sicherung", "Scheduled backup")}
+        description={t(
+          "Eine Sicherung aus dem Datenordner, dem Bucket oder vom SFTP-Server stellst du direkt aus der Liste unter „Sicherung“ wieder her – ohne Herunter- und Hochladen.",
+          "Restore a backup from the data folder, the bucket or the SFTP server straight from the list under “Backup” – no download and upload needed.",
+        )}
+      >
+        <a className="button" href="#settings/instance/storage/backup-list">
+          {t("Zur Liste", "To the list")}
+        </a>
+      </SettingRow>
       {pending ? (
         <SettingRow
           label={t("Bereit zur Übernahme beim Neustart", "Ready to apply on restart")}

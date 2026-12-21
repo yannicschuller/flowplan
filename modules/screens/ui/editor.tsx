@@ -1,4 +1,5 @@
 "use client";
+import { mailCardNode } from "@/modules/mail/ui/mail-card-view";
 import { z } from "zod";
 import { elementOf, htmlElementOf } from "@/modules/ui/dom-target";
 import { announcePageSaved } from "@/modules/document-model/page-saved";
@@ -1153,6 +1154,8 @@ function TiptapSession({
         // Images and links that name a renamed file show its current name (#1143).
         LiveFileNames,
         LinkCard,
+        // A mail from the mail client (docs/specs/mail.md "Mail cards").
+        mailCardNode(t),
         linkedDatabaseNode(bindings.linked),
         syncedBlockNode(bindings.synced),
         meetingNode(bindings.meeting),

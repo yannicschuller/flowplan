@@ -4,13 +4,14 @@
 // chat, the spaces with the pages filter). The Meetings tab shows today's
 // calendar. Without the row of tabs (stacked, or one tab only) the tabs'
 // contents follow one another in one list.
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { SkeletonBusyScope } from "@/modules/ui/ui/skeleton";
 import { CalendarCheck, ChatsCircle, ClockCounterClockwise, Database, FolderSimple, FunnelSimple, LockSimple, Plus, Stack, Star, Users } from "@phosphor-icons/react";
 import { rootSpaces, spaceAncestors } from "@/modules/workspaces/subspace-tree";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
 import { sectionKindAvailable, sectionSortOf, shownLimit, stackedSidebarTabs, type SidebarLayoutTab, type SidebarRow, type SidebarSection } from "@/modules/shared/sidebar-layout";
 import { ownPrivateSpace } from "@/modules/document-model/library";
-import { ChatNav, SidebarCalendar } from "../lazy-views";
+import { ChatNav, SidebarCalendar, SidebarMail } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { sidebarPanelId, sidebarTabId } from "../sidebar-tabs";
 import type { ShellModel } from "../shell-model";
@@ -27,11 +28,22 @@ import { SectionEmpty, SectionHeading, SectionMenuButton, SectionMenuContext } f
 // One tab's content in the sidebar (#1082): a tabpanel while there are
 // tabs – hidden, not unmounted, when another tab shows (the page tree keeps
 // its state) –, else its content as part of the one list.
+// While a placeholder of its content shows (its code or its data loads,
+// modules/ui/ui/skeleton.tsx), the panel is aria-busy.
 function SidebarPanel({ tab, active, shown, children }: { tab: string; active: boolean; shown: boolean; children: ReactNode }) {
+  const [loading, setLoading] = useState(0);
+  const mark = useCallback((delta: 1 | -1) => setLoading((n) => Math.max(0, n + delta)), []);
   if (!active) return <>{children}</>;
   return (
-    <div className={`sidebar-panel sidebar-panel-${tab}`} role="tabpanel" id={sidebarPanelId(tab)} aria-labelledby={sidebarTabId(tab)} hidden={!shown}>
-      {children}
+    <div
+      className={`sidebar-panel sidebar-panel-${tab}`}
+      role="tabpanel"
+      id={sidebarPanelId(tab)}
+      aria-labelledby={sidebarTabId(tab)}
+      aria-busy={loading > 0 || undefined}
+      hidden={!shown}
+    >
+      <SkeletonBusyScope.Provider value={mark}>{children}</SkeletonBusyScope.Provider>
     </div>
   );
 }
@@ -342,8 +354,10 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
 // stacked list beside other tabs).
 function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: SidebarLayoutTab; spaces: boolean; calendar: boolean }) {
   "use no memo";
-  const { core, frames, prefs, sidebarTabState } = shell;
-  const { boot } = core;
+  const { core, frames, places, prefs, sidebarPlaces, sidebarTabState } = shell;
+  const { boot, screen } = core;
+  const { mailPlace } = places;
+  const { mailCtx } = sidebarPlaces;
   const { setMobile } = frames;
   const { featureShown } = prefs;
   const { meetingsShown, sidebarTab } = sidebarTabState;
@@ -365,6 +379,8 @@ function TabContent({ shell, tab, spaces, calendar }: { shell: ShellModel; tab: 
         }}
       />
       )}
+      {/* The Mail tab (docs/specs/mail.md): the mail client's folders on top. */}
+      {tab.kind === "mail" && !customizing && mailCtx && <SidebarMail ctx={mailCtx} current={screen === "mail" ? mailPlace : null} />}
       <SidebarShortcuts shell={shell} tab={tab} divider={tab.sections.length > 0} />
       {spaces && !customizing && <SidebarPagesFilter shell={shell} />}
       {branchHere && shell.treeBranchState.branchPage && shell.spaceTree.treeBranchView(shell.treeBranchState.branchPage)}

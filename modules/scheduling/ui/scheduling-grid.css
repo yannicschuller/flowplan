@@ -1,0 +1,215 @@
+/* The scheduling grid of the meeting dialogs (modules/scheduling/ui/
+   scheduling-grid.tsx): names on the left, the hours of the day scrolling
+   sideways, busy times as grey blocks, the meeting as a frame over all
+   rows – red where it overlaps someone's busy time. --sg-hour (the width of
+   an hour) is set by the component from the visible width. */
+.sg {
+  --sg-row: var(--control-md);
+  --sg-names: 132px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.sg-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.sg-date {
+  width: auto;
+  min-height: var(--control-sm);
+  padding-block: 2px;
+}
+.sg-next {
+  margin-inline-start: auto;
+}
+.sg-body {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg);
+}
+.sg-names {
+  flex: none;
+  width: var(--sg-names);
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface);
+}
+.sg-corner,
+.sg-hours {
+  height: var(--control-sm);
+  border-block-end: 1px solid var(--border);
+}
+.sg-name {
+  display: flex;
+  align-items: center;
+  height: var(--sg-row);
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-block-end: 1px solid var(--border);
+}
+.sg-name:last-child {
+  border-block-end: 0;
+}
+.sg-name.all {
+  font-weight: 600;
+}
+.sg-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.sg-track {
+  position: relative;
+  width: calc(var(--sg-hour) * 24);
+}
+.sg-hours {
+  display: flex;
+}
+.sg-hour {
+  flex: none;
+  width: var(--sg-hour);
+  padding-inline-start: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--control-sm);
+  color: var(--muted);
+  border-inline-start: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sg-grid {
+  /* An hour line every --sg-hour. */
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
+  background-size: var(--sg-hour) 100%;
+}
+.sg-row {
+  height: var(--sg-row);
+  border-block-end: 1px solid var(--border);
+}
+.sg-row:last-child {
+  border-block-end: 0;
+}
+.sg-cell {
+  position: relative;
+  height: 100%;
+}
+.sg-busy {
+  position: absolute;
+  inset-block: 5px;
+  border-radius: var(--radius-xs);
+  background: var(--muted);
+  opacity: 0.55;
+}
+.sg-row.all .sg-busy {
+  opacity: 0.8;
+}
+/* Times not shared: striped, with "Keine Angabe". */
+.sg-row.hidden-times .sg-cell {
+  background-image: repeating-linear-gradient(135deg, var(--hover) 0 6px, transparent 6px 12px);
+}
+.sg-none {
+  position: sticky;
+  inset-inline-start: 0;
+  display: inline-block;
+  padding-inline: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--sg-row);
+  color: var(--secondary);
+}
+.sg-meeting {
+  position: absolute;
+  inset-block: calc(var(--control-sm) + 1px) 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 6px;
+  border: 2px solid var(--blue);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sg-meeting.dragging {
+  cursor: grabbing;
+}
+.sg-meeting.clash {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.sg-meeting:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.sg-meeting-time {
+  padding-inline: 2px;
+  font-size: var(--text-xs);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sg-edge {
+  position: absolute;
+  inset-block: 0;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.sg-edge.start {
+  inset-inline-start: -6px;
+}
+.sg-edge.end {
+  inset-inline-end: -6px;
+}
+.sg-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.sg-status.clash {
+  color: var(--danger);
+}
+/* Fingers: rows and edges of at least 44 px, the bar's buttons too. */
+@media (pointer: coarse), (max-width: 600px) {
+  .sg {
+    --sg-row: var(--control-touch);
+    --sg-names: 96px;
+  }
+  .sg-edge {
+    width: var(--control-touch);
+  }
+  .sg-edge.start {
+    inset-inline-start: calc(var(--control-touch) / -2);
+  }
+  .sg-edge.end {
+    inset-inline-end: calc(var(--control-touch) / -2);
+  }
+  .sg-bar .icon-button,
+  .sg-bar .button,
+  .sg-date {
+    min-height: var(--control-touch);
+    min-width: var(--control-touch);
+  }
+  .sg-next {
+    margin-inline-start: 0;
+  }
+}
+@media (hover: hover) {
+  .sg-meeting:hover {
+    background: color-mix(in srgb, var(--blue) 16%, transparent);
+  }
+  .sg-meeting.clash:hover {
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+  }
+}

@@ -21,23 +21,26 @@ import type { UserLimitField } from "@/modules/admin/user-limits";
 import { minutesShare, usedMinutesText, type TranscriptionQuotaInfo } from "@/modules/transcription/transcription-quota-text";
 import { UsageOverview } from "../previews";
 import { CALL_AUDIO_ONLY_FROM, CALL_MAX_PEOPLE } from "@/modules/shared/limits";
+import { useModuleShown } from "@/modules/feature-modules/feature-modules-client";
 
 export default function UsageSection() {
   const t = useT();
   const { boot } = useUserSettings();
+  // The AI switched off in Funktionen (#1374): storage only.
+  const aiShown = useModuleShown("ai");
   // The notice may have asked a while ago: this page shows the numbers of now.
-  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo), true);
+  const quota = useAiQuota(aiShown && quotaPossible(boot.ai, !!boot.user.demo), true);
   return (
     <>
       <UsageOverview quota={quota} />
       {boot.myLimits && <StorageCard limits={boot.myLimits} />}
       {boot.myLimits?.transcription && <TranscriptionCard limits={boot.myLimits} quota={boot.myLimits.transcription} />}
       {boot.myLimits?.mediaServerConfigured && <CallsCard limits={boot.myLimits} />}
-      <AiCard ai={boot.ai} quota={quota} />
+      {aiShown && <AiCard ai={boot.ai} quota={quota} />}
       {boot.myLimits?.moreUrl && (
         <div className="usage-more flex justify-start m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-18)]" id="more">
           <a className="button primary" href={boot.myLimits.moreUrl} target="_blank" rel="noopener noreferrer">
-            {t("Mehr Speicher oder KI?", "More storage or AI?")}
+            {aiShown ? t("Mehr Speicher oder KI?", "More storage or AI?") : t("Mehr Speicher?", "More storage?")}
             <ArrowSquareOut size={14} aria-hidden />
           </a>
         </div>

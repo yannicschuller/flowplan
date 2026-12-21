@@ -337,7 +337,6 @@
   {"from":"app/globals.css","selector":".offline-copy-age","to":["modules/offline/ui/offline-refresh.tsx"],"properties":["color","font-size","border-bottom"]},
   {"from":"app/globals.css","selector":".onboarding-check","to":["modules/onboarding/ui/onboarding.tsx"],"properties":["position","top","right","display"]},
   {"from":"app/globals.css","selector":".onboarding-starters","to":["modules/onboarding/ui/onboarding.tsx"],"properties":["display","gap","margin-top"]},
-  {"from":"app/globals.css","selector":".onboarding-tour-grid","to":["modules/onboarding/ui/onboarding.tsx"],"properties":["display","gap","margin-top"]},
   {"from":"app/globals.css","selector":".option-rename-confirm","to":["modules/screens/ui/database-view.tsx"],"properties":["margin-top","padding"]},
   {"from":"app/globals.css","selector":".passkey-list","to":["modules/auth/ui/account-security.tsx","modules/auth/ui/sign-in-methods.tsx","modules/settings/ui/admin/users.tsx"],"properties":["display","gap","padding","list-style"]},
   {"from":"app/globals.css","selector":".password-toggle","to":["modules/ui/ui/password-input.tsx"],"properties":["position","top","right","display","place-items","width","height","padding"]},

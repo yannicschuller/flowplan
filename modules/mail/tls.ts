@@ -16,6 +16,7 @@
 
 import { LazyReadFunctionReadQueue, startTls, type RootCertsDatabase } from "subtls";
 import { type ByteStream, normalizeHost, StreamReader } from "./transport";
+import { e2eBuild } from "@/modules/platform/e2e-build";
 
 export class TlsError extends Error {
   constructor(message: string) {
@@ -27,8 +28,22 @@ export class TlsError extends Error {
 let bundled: RootCertsDatabase | null = null;
 let testRoots: string | null = null;
 
+// The browser specs' and the pull requests' screenshot build only
+// (modules/platform/e2e-build.ts): the throwaway test CA a spec or gallery scene put on
+// the page before it loaded (tests/browser/mail.spec.ts, its local fake mail
+// server). `e2eBuild` is the constant false in every other build, so this
+// is gone from production code and no page script can add a root there.
+export const E2E_ROOTS_GLOBAL = "__FLOWPLAN_E2E_MAIL_ROOTS__";
+function e2eRoots(): string | null {
+  if (!e2eBuild) return null;
+  const pem = (globalThis as Record<string, unknown>)[E2E_ROOTS_GLOBAL];
+  return typeof pem === "string" && pem.includes("BEGIN CERTIFICATE") ? pem : null;
+}
+
 async function rootDatabase(): Promise<RootCertsDatabase | string> {
   if (testRoots) return testRoots;
+  const e2e = e2eRoots();
+  if (e2e) return e2e;
   if (!bundled) {
     const { ROOT_INDEX, ROOT_DATA_BASE64 } = await import("./roots.generated");
     const binary = atob(ROOT_DATA_BASE64);

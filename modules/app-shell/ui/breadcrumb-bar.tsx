@@ -153,6 +153,7 @@ export function BreadcrumbBar({
               inbox: t("Posteingang", "Inbox"),
               tasks: t("Meine Aufgaben", "My tasks"),
               chat: t("Chat", "Chat"),
+              mail: t("Mail", "Mail"),
               meetings: t("Meetings", "Meetings"),
               tags: t("Tags", "Tags"),
               collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),

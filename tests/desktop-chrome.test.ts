@@ -13,13 +13,13 @@ import { stepOf } from "../modules/settings-kit/navigation-place";
 
 const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 
-test("the workspace opts in to the window frame: title bar and material, once per load", () => {
-  const calls: { titleBar: boolean; material: boolean }[] = [];
-  const optIn = (features: { titleBar: boolean; material: boolean }) => {
+test("the workspace opts in to the window frame: title bar, overlay and material, once per load", () => {
+  const calls: { titleBar: boolean; material: boolean; overlay: boolean }[] = [];
+  const optIn = (features: { titleBar: boolean; material: boolean; overlay: boolean }) => {
     calls.push(features);
   };
   assert.equal(optInDesktopChrome({ windowChrome: { optIn } }), true);
-  assert.deepEqual(calls, [{ titleBar: true, material: true }]);
+  assert.deepEqual(calls, [{ titleBar: true, material: true, overlay: true }]);
   // A browser or an older app: nothing.
   assert.equal(optInDesktopChrome(undefined), false);
   assert.equal(optInDesktopChrome({}), false);
@@ -55,7 +55,7 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
     }
     return out.map((p) => p.trim());
   };
-  for (const selector of selectors) for (const part of parts(selector)) assert.match(part, /^html\[data-desktop-(titlebar="inset"|material="mica")\]/, part);
+  for (const selector of selectors) for (const part of parts(selector)) assert.match(part, /^html\[data-desktop-(titlebar="inset"|titlebar="overlay"|material="mica")\]/, part);
   // Not in full screen; the inset from the app's custom property.
   for (const selector of selectors.filter((s) => s.includes("titlebar") && s !== `html[data-desktop-titlebar="inset"]`)) assert.match(selector, /:not\(\[data-desktop-fullscreen\]\)/);
   assert.match(css, /var\(--desktop-titlebar-inset-left, 0px\)/);
@@ -66,6 +66,13 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
   // A look that differs from Windows' own (Mica follows Windows) keeps the sidebar solid.
   assert.match(css, /prefers-color-scheme: dark\) \{\s*html\[data-desktop-material="mica"\]\[data-theme="light"\] \.app-shell:not\(\.desktop-collapsed\) > \.sidebar \{\s*background: var\(--sidebar\);/);
   assert.match(css, /prefers-color-scheme: light\) \{\s*html\[data-desktop-material="mica"\]\[data-theme="dark"\] \.app-shell:not\(\.desktop-collapsed\) > \.sidebar \{\s*background: var\(--sidebar\);/);
+  // The overlay (Windows and Linux, #1374): the window buttons' room from
+  // Chromium's env(titlebar-area-*), plus the update button's; the top bar's
+  // colours for the buttons; a docked panel's head takes the room instead.
+  assert.match(css, /--desktop-titlebar-controls: max\(0px, calc\(100vw - env\(titlebar-area-x, 0px\) - env\(titlebar-area-width, 100vw\)\)\);/);
+  assert.match(css, /--desktop-titlebar-color: var\(--bg\);\s*--desktop-titlebar-symbol-color: var\(--text\);/);
+  assert.match(css, /html\[data-desktop-titlebar="overlay"\]:not\(\[data-desktop-fullscreen\]\) \.topbar \{\s*padding-right: max\(27px, calc\(var\(--desktop-titlebar-controls\) \+ var\(--desktop-titlebar-inset-right\)\)\);/);
+  assert.match(css, /:is\(\.ask-panel-head, \.side-panel-head\) \{\s*-webkit-app-region: drag;\s*padding-right: max\(10px, calc\(var\(--desktop-titlebar-controls\)/);
   // No style attributes anywhere (strict CSP): the app sets the properties through the CSSOM.
   assert.doesNotMatch(read("modules/ui/desktop-chrome.ts"), /style/);
 });

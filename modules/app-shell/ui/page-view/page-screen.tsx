@@ -341,6 +341,8 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 <JournalLockScreen
                   journalId={data.locked.journalId}
                   canReset={!!data.locked.canReset}
+                  passkey={!!data.locked.passkey}
+                  appUnlock={data.locked.appUnlock}
                   onUnlocked={refresh}
                 />
               ) : isOpenDatabase(data) ? (

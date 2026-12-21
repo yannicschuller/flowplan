@@ -87,7 +87,7 @@ type DatabaseViewProps = Parameters<Hosts["databaseView"]["default"]>[0];
 type RecordData = DatabaseData & {
   page: Page;
   role: Role;
-  locked?: { journalId: string; canReset?: boolean; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("@/modules/auth/ui/app-unlock").AppUnlockInfo; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
 };
 
 export function RelatedRecord(props: Parameters<typeof RelatedRecordBody>[0]) {
@@ -190,7 +190,7 @@ function RelatedRecordBody({
         // A database behind its space's protection (#950).
         <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />
       ) : data?.locked ? (
-        <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} onUnlocked={reload} />
+        <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} appUnlock={data.locked.appUnlock} onUnlocked={reload} />
       ) : (
         <p className="muted">
           {data?.database || failed

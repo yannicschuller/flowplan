@@ -235,10 +235,15 @@ const latin1 = new TextDecoder("latin1");
 /**
  * Line- and length-based reading on top of a ByteStream, for the text
  * protocols (IMAP, SMTP). Copes with chunks of any size, down to one byte.
+ * The buffer grows by doubling and is compacted only when half of it is
+ * free, so a large literal (a message with attachments, read in TLS records
+ * of 16 KB) costs linear time, not a copy of everything read so far per
+ * chunk.
  */
 export class StreamReader {
   private buffer = new Uint8Array(0);
   private start = 0;
+  private end = 0;
   private ended = false;
 
   constructor(
@@ -248,7 +253,22 @@ export class StreamReader {
 
   /** Bytes already read from the stream but not yet consumed. */
   get buffered(): number {
-    return this.buffer.length - this.start;
+    return this.end - this.start;
+  }
+
+  /** Room for `more` bytes after the unconsumed ones. */
+  private reserve(more: number) {
+    if (this.end + more <= this.buffer.length) return;
+    const used = this.end - this.start;
+    if (used + more <= this.buffer.length >> 1) {
+      this.buffer.copyWithin(0, this.start, this.end);
+    } else {
+      const next = new Uint8Array(Math.max(this.buffer.length * 2, used + more, 4096));
+      next.set(this.buffer.subarray(this.start, this.end));
+      this.buffer = next;
+    }
+    this.start = 0;
+    this.end = used;
   }
 
   private async fill(): Promise<boolean> {
@@ -258,28 +278,33 @@ export class StreamReader {
       this.ended = true;
       return false;
     }
-    const rest = this.buffer.subarray(this.start);
-    const next = new Uint8Array(rest.length + chunk.length);
-    next.set(rest);
-    next.set(chunk, rest.length);
-    this.buffer = next;
-    this.start = 0;
+    this.reserve(chunk.length);
+    this.buffer.set(chunk, this.end);
+    this.end += chunk.length;
     return true;
+  }
+
+  /** Advances past consumed bytes; an emptied large buffer is let go. */
+  private consume(to: number) {
+    this.start = to;
+    if (this.start === this.end) {
+      this.start = this.end = 0;
+      if (this.buffer.length > 1 << 22) this.buffer = new Uint8Array(0);
+    }
   }
 
   /** The next line including its CRLF (or LF), as bytes; null at the end of the stream. */
   async readLineBytes(): Promise<Uint8Array | null> {
     let searchFrom = this.start;
     for (;;) {
-      const index = this.buffer.indexOf(0x0a, searchFrom);
+      const index = this.buffer.subarray(0, this.end).indexOf(0x0a, searchFrom);
       if (index >= 0) {
         const line = this.buffer.slice(this.start, index + 1);
-        this.start = index + 1;
+        this.consume(index + 1);
         return line;
       }
-      searchFrom = this.buffer.length;
       if (this.buffered > this.maxLine) throw new Error("Line too long");
-      const offset = searchFrom - this.start;
+      const offset = this.end - this.start;
       if (!(await this.fill())) {
         if (this.buffered > 0) throw new Error("Connection closed in the middle of a line");
         return null;
@@ -297,11 +322,12 @@ export class StreamReader {
 
   /** Exactly `length` bytes. */
   async readBytes(length: number): Promise<Uint8Array> {
+    if (this.buffered < length) this.reserve(length - this.buffered);
     while (this.buffered < length) {
       if (!(await this.fill())) throw new Error("Connection closed before the data was complete");
     }
     const bytes = this.buffer.slice(this.start, this.start + length);
-    this.start += length;
+    this.consume(this.start + length);
     return bytes;
   }
 }

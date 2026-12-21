@@ -1,3 +1,5 @@
+/* eslint-disable */
+
 // @ts-nocheck
 
 // noinspection JSUnusedGlobalSymbols
@@ -23,6 +25,7 @@ import { Route as UiKitRouteImport } from './routes/ui-kit'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiDocsRouteImport } from './routes/api.docs'
 import { Route as FormsTokenRouteImport } from './routes/forms.$token'
+import { Route as MailOauthRouteImport } from './routes/mail.oauth'
 import { Route as MeetTokenRouteImport } from './routes/meet.$token'
 import { Route as TemplatesIndexRouteImport } from './routes/templates.index'
 import { Route as TemplatesIdRouteImport } from './routes/templates.$id'
@@ -118,6 +121,11 @@ const FormsTokenRoute = FormsTokenRouteImport.update({
   path: '/forms/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MailOauthRoute = MailOauthRouteImport.update({
+  id: '/mail/oauth',
+  path: '/mail/oauth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeetTokenRoute = MeetTokenRouteImport.update({
   id: '/meet/$token',
   path: '/meet/$token',
@@ -206,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
+  '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/ticket/$token': typeof TicketTokenRoute
@@ -238,6 +247,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
+  '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/ticket/$token': typeof TicketTokenRoute
@@ -271,6 +281,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
+  '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/ticket/$token': typeof TicketTokenRoute
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
+    | '/mail/oauth'
     | '/meet/$token'
     | '/templates/$id'
     | '/ticket/$token'
@@ -337,6 +349,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
+    | '/mail/oauth'
     | '/meet/$token'
     | '/templates/$id'
     | '/ticket/$token'
@@ -369,6 +382,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
+    | '/mail/oauth'
     | '/meet/$token'
     | '/templates/$id'
     | '/ticket/$token'
@@ -402,6 +416,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   ApiDocsRoute: typeof ApiDocsRoute
   FormsTokenRoute: typeof FormsTokenRoute
+  MailOauthRoute: typeof MailOauthRoute
   MeetTokenRoute: typeof MeetTokenRoute
   TemplatesIdRoute: typeof TemplatesIdRoute
   TicketTokenRoute: typeof TicketTokenRoute
@@ -532,6 +547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormsTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mail/oauth': {
+      id: '/mail/oauth'
+      path: '/mail/oauth'
+      fullPath: '/mail/oauth'
+      preLoaderRoute: typeof MailOauthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meet/$token': {
       id: '/meet/$token'
       path: '/meet/$token'
@@ -650,6 +672,7 @@ const rootRouteChildren: RootRouteChildren = {
   WelcomeRoute: WelcomeRoute,
   ApiDocsRoute: ApiDocsRoute,
   FormsTokenRoute: FormsTokenRoute,
+  MailOauthRoute: MailOauthRoute,
   MeetTokenRoute: MeetTokenRoute,
   TemplatesIdRoute: TemplatesIdRoute,
   TicketTokenRoute: TicketTokenRoute,
@@ -668,12 +691,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

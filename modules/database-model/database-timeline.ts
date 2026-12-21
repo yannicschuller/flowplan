@@ -3,6 +3,7 @@ import type { TimelineConfig } from "@/modules/shared/timeline-schema";
 export { timelineSchema, type TimelineConfig } from "@/modules/shared/timeline-schema";
 import { tr } from "@/modules/i18n/locale-tag";
 import type { Field, Row, View } from "@/modules/shared/types";
+import { isFormulaDate } from "./cell-links";
 import { clipRange, periodBounds, SCALE_DAY_WIDTH } from "./timeline-scale";
 export { clipRange };
 // What a timeline view created from 0.11.0 on starts with (#395).
@@ -82,9 +83,16 @@ export function todayKey() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
+// A calendar view may place its records by a formula with the format
+// "Datum" (#1385), chosen as its date field (never automatically). Such
+// entries are `computed`: the formula sets their date, so they can't be
+// moved, resized, unscheduled or created on a day – in the app, through
+// CalDAV or a synced calendar.
+export const placeableBy = (f: Field, view: Pick<View, "type">) =>
+  f.type === "date" || (view.type === "calendar" && isFormulaDate(f));
 export function scheduleFields(fields: Field[], view: View) {
   const start = view.dateField
-    ? fields.find((f) => f.id === view.dateField && f.type === "date")
+    ? fields.find((f) => f.id === view.dateField && placeableBy(f, view))
     : fields.find((f) => f.type === "date");
   const end = view.endDateField
     ? fields.find((f) => f.id === view.endDateField && f.type === "date")
@@ -93,8 +101,10 @@ export function scheduleFields(fields: Field[], view: View) {
     start,
     end: end?.id === start?.id ? undefined : end,
     invalidEnd: !!view.endDateField && (!end || end.id === start?.id),
+    computed: start?.type === "formula",
   };
 }
+export const COMPUTED_SCHEDULE_MESSAGE = "Eine Formel bestimmt das Datum dieser Einträge; es lässt sich hier nicht ändern.";
 export function rowRange(row: Pick<Row, "cells">, start?: Field, end?: Field) {
   const a = dateDay(row.cells[start?.id || ""]),
     rawEnd = row.cells[end?.id || ""],
@@ -126,11 +136,12 @@ export function schedulePatch(
   view: View,
   change: ScheduleChange,
 ) {
-  const { start, end, invalidEnd } = scheduleFields(fields, view);
+  const { start, end, invalidEnd, computed } = scheduleFields(fields, view);
   if (!start || invalidEnd)
     throw new Error(
       "Gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
     );
+  if (computed) throw new Error(COMPUTED_SCHEDULE_MESSAGE);
   const keepTime = (field: Field, day: number) => {
     const previous = row.cells[field.id];
     return (

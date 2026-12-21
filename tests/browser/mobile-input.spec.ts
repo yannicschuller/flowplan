@@ -159,8 +159,8 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   await command(page, { action: "profile.onboarded" });
   await page.goto("/#home");
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "off");
-  // The home page has no "⌘ K" line.
-  await expect(page.locator(".home-footnote")).toBeVisible();
+  // The home page has no "⌘ K" hint (#1374: nor anything else at its foot).
+  await expect(page.locator(".home-footnote")).toHaveCount(0);
   await expect(page.locator(".home-footnote .kbd-hint")).toHaveCount(0);
   await expect(page.getByText(/⌘|Ctrl \+/)).toHaveCount(0);
   // Titles carry no combinations either.
@@ -197,4 +197,20 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "on");
   await expect(page.locator(".home-footnote .kbd-hint")).toHaveCount(1);
+});
+
+test("the start page's search hint is a small box that its × hides for good (#1374)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a keyboard: the desktop run.");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  await page.goto("/#home");
+  const hint = page.locator(".home-search-hint");
+  await expect(hint).toContainText("zum schnellen Finden");
+  // The slogan is gone.
+  await expect(page.getByText("Weniger suchen. Mehr bewegen.")).toHaveCount(0);
+  await hint.getByRole("button", { name: "Hinweis ausblenden" }).click();
+  await expect(hint).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".home-grid, .home-page").first()).toBeVisible();
+  await expect(page.locator(".home-search-hint")).toHaveCount(0);
 });

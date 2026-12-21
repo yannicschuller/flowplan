@@ -1,6 +1,7 @@
-# Mail client – server side
+# Mail client
 
-Status: part 1 (server) implemented. Code: `modules/mail/mail-client-config.ts`
+Status: part 1 (server), part 2 (browser engine) and part 3 (interface)
+implemented. Part 1: Code: `modules/mail/mail-client-config.ts`
 (switch, policy, bootstrap), `modules/mail/mail-relay.ts` + `modules/mail/mail-relay-install.ts`
 (the relay), `modules/instance/mail-relay-filter.ts` (where it may connect),
 `modules/mail/mail-vault.ts` (vault cryptography, shared with the browser),
@@ -53,7 +54,6 @@ Instance settings (`modules/instance/instance-settings.ts`), edited under Admini
 | --- | --- | --- |
 | `mailClient` | `false` | The switch. `FLOWPLAN_MAIL_CLIENT=off` wins. |
 | `mailClientAi` | `false` | "KI für Mail". The AI routes check `requireMailClientAi()`. |
-| `mailClientGoogleId` | `""` | Public client id, must end in `.apps.googleusercontent.com` (secrets are refused by shape). |
 | `mailClientMicrosoftId` | `""` | Application (client) id, a GUID. |
 | `mailRelayConnections` | `4` | Connections at once per person (per process). |
 | `mailRelayDailyMb` | `2048` | Bytes per person and UTC day, both directions; 0 = unlimited. |
@@ -63,7 +63,7 @@ Instance settings (`modules/instance/instance-settings.ts`), edited under Admini
 Changing `mailClient` or `mailClientAi` writes a security event.
 
 The browser reads `boot.instance.mailClient` (`MailClientBoot`):
-`{ relay: "/api/mail/relay", ai, oauth: { google, microsoft }, connections, dailyMb }`;
+`{ relay: "/api/mail/relay", ai, oauth: { microsoft }, connections, dailyMb }`;
 missing while off, for demo accounts and accounts that still have to set up
 two-factor sign-in. Off, the relay refuses the upgrade with 404 and the vault
 API answers 404.
@@ -150,6 +150,12 @@ Format (`modules/mail/mail-vault.ts`, WebCrypto only, run by the tests as well):
 - `prf`: up to 10 passkeys, `{credentialId (base64url), input (base64, the
   PRF eval input), wrap}` – the WebAuthn PRF output → HKDF-SHA256 (info
   "flowplan mail prf v1") → AES-256-GCM.
+- `devices` (column `wrapped_key_devices`): up to 10 iPhone/iPad/Android
+  apps, whose web view has no WebAuthn, `{id (base64url), label, createdAt,
+  wrap}` – a random 32-byte secret the app keeps behind Face ID, Touch ID or
+  the fingerprint (`modules/ui/app-biometric.ts`, slot "mail") → HKDF-SHA256 (info
+  "flowplan mail app device v1") → AES-256-GCM. Left out of a PUT (an older
+  build) the stored ones stay; removing an entry revokes that app.
 - `data`: `{alg:"AES-256-GCM", v, iv, ct}`, the JSON of the account list
   (hosts, ports, user names, passwords, OAuth refresh tokens – whatever the
   client keeps), encrypted with the vault key.
@@ -170,6 +176,9 @@ API (session cookie only, same-origin for writes, 404 while off):
   + 1). Mismatch: 409 `{ error, version }` (the stored version, null for
   none) – reload, merge, retry. 400 for any other shape (strict), 413 above
   256 KB of stored text, 429 above 60 writes a minute.
+  An optional `identity: { publicKey, privateKey }` (the vault's key pair
+  for shared mailboxes) is kept when left out; a new public key deletes the
+  mailbox keys sealed for the old one.
 - `DELETE /api/mail/vault` → `{ deleted }`: the reset after losing both
   passphrase and recovery key.
 
@@ -180,12 +189,214 @@ add it to).
 ## Content Security Policy
 
 Pages get `connect-src 'self'` plus, while the mail client is on, the relay
-as `ws(s)://<host>` (for browsers whose `'self'` does not cover WebSockets)
-and the OAuth token endpoints of the providers with a client id:
-`https://oauth2.googleapis.com`, `https://login.microsoftonline.com`
-(`mailClientConnectOrigins`, `proxy.ts`, cached for 10 s).
+as `ws(s)://<host>` (for browsers whose `'self'` does not cover WebSockets),
+Thunderbird's ISPDB `https://autoconfig.thunderbird.net` (server settings
+looked up from the browser; a domain's own `autoconfig.<domain>` cannot be
+listed ahead, so the client skips it and uses its built-in table, the ISPDB
+and guesses) and, with a Microsoft client id, Microsoft's token endpoint
+`https://login.microsoftonline.com` (`mailClientConnectOrigins`, `proxy.ts`, cached for 10 s).
 
 ## Operations
 
 A reverse proxy must pass WebSocket upgrades on `/api/mail/relay`. The relay
 logs nothing per connection; errors are answered to the browser only.
+
+## Interface (part 3)
+
+Code: `modules/mail/ui/` (all in chunks loaded on demand: the sidebar's Mail
+tab and the screen `#mail…`; the shell only has `modules/mail/mail-unread.ts` for the
+badges), `modules/mail/mail-app/` (pure logic, `tests/mail-app.test.ts`),
+`modules/mail/mail-ai.ts` + `app/api/mail/ai/handler.ts` (`tests/mail-ai.test.ts`),
+`modules/mail/ui/mail.css`, `app/mail/oauth` (the OAuth return page). Browser spec:
+`tests/browser/mail.spec.ts` with a local fake IMAP/SMTP server
+(`tests/helpers/fake-mail-server.ts`).
+
+- **Addresses:** `#mail` (unified inbox), `#mail/<account>/<folder>[/<uid>]`,
+  `#mail/all/INBOX/<account>-<uid>` (`modules/mail/mail-app/route.ts`). Never sent to
+  the server.
+- **Vault contents** (`modules/mail/mail-app/accounts.ts`): accounts (IMAP 993, SMTP
+  465/587, password or OAuth refresh token, signature, whether the provider
+  files sent mail itself), settings with personal data (senders whose images
+  load, "KI-Hinweis nicht mehr zeigen", open = read, undo seconds,
+  notifications) and the recent recipients. Settings without personal data
+  that must work while locked (auto-lock, conversations) are kept per person
+  in `localStorage` (`modules/mail/mail-app/prefs.ts`).
+- **Runtime** (`modules/mail/ui/runtime.ts`): one IMAP connection per account
+  (commands serialized per account in a queue, `modules/mail/mail-app/command-queue.ts`:
+  opening a message, an attachment or a linked message goes before the
+  background work still waiting, after the command running now; the folder
+  counts are one STATUS task each; reconnect once on a lost connection),
+  the encrypted device cache (`modules/mail/cache.ts`, keys derived from the vault
+  key with HKDF), SEARCH ALL + the newest 50 per page, snippets from the
+  first 600 bytes of the first text part, IDLE in the folder shown (else the
+  inbox; STATUS of the inbox every two minutes), sending through the undo
+  queue (`modules/mail/mail-app/send-queue.ts`), a copy appended to Sent unless the
+  provider files it, drafts appended to Drafts while writing. Locking clears
+  the key, contents, tokens and connections; the mails waiting in their undo
+  time go out first.
+- **Opening** (`modules/mail/partial.ts`): from memory (the last 20 parsed) or
+  the device cache, else from the server. A message up to 1 MB
+  (RFC822.SIZE, known from the list) or without attachments comes whole
+  (`BODY.PEEK[]`, one FETCH). A larger one: `RFC822.SIZE BODYSTRUCTURE`
+  first, then in one FETCH the top header, the parts' MIME headers and the
+  bodies of the text parts, parts up to 256 KB and inline pictures (cid:)
+  up to 5 MB; the message is rebuilt with the same boundaries and parsed as
+  usual, the attachments left out are listed (`ParsedMail.omitted`) and
+  fetched one by one on download (`BODY.PEEK[<section>]`, decoded in the
+  browser). Forwarding and "Als .eml herunterladen" take the whole message.
+  Only whole messages go into the device cache, written after the content
+  is shown. The reader under IMAP (`StreamReader`, modules/mail/transport.ts)
+  grows its buffer by doubling, so a large literal costs linear time (before:
+  a copy of everything read so far per TLS record, 16 MB in ~3 s).
+- **Reading:** HTML through `sanitizeMailHtml` and then in an iframe with
+  `sandbox="allow-popups allow-popups-to-escape-sandbox"` (no scripts, no same
+  origin) and its own CSP (`default-src 'none'; img-src data: blob:` plus
+  `https:` only after "Bilder laden"); embedded `cid:` pictures become data
+  URLs (an opaque origin cannot read the page's blob URLs).
+- **Flowplan links:** "Als Aufgabe" (`task.add`, title only), "Als Seite"
+  (`page.import` Markdown: sender, date, quoted text), "Zu Datensatz" (that
+  page, then `page.toRecord`), "In Seite einfügen" (a mail card, see "Mail
+  cards"). Only on a click, each dialog says what is stored.
+- **AI** (`POST /api/mail/ai`, `requireMailClientAi`): summarize, tasks,
+  reply, compose, improve through `aiComplete` (features `summarize` and
+  `write`: the instance's provider, quotas, rate limits and rules). The text
+  is data in a block with a random boundary; nothing is stored or logged,
+  the statistics keep tokens only. The notice appears before the first
+  action per mail unless "Nicht mehr fragen".
+- **OAuth:** a popup to the provider, back to `/mail/oauth` on this origin,
+  which hands code and state to the tab over a `BroadcastChannel` and closes;
+  the code is exchanged in the browser with the PKCE verifier. The code
+  passes the server once as a query parameter of `/mail/oauth`, useless
+  without the verifier. Microsoft only (a "single-page application"
+  registration works as a public client). No Google sign-in (maintainer's
+  decision): Google's token endpoint wants a client secret for web clients,
+  so the exchange would have to run on the server, which would then see the
+  token. Gmail uses an app password; the setup shows how to make one. A
+  `mailClientGoogleId` stored by an earlier beta is ignored, and settings
+  files that carry it still import.
+
+## Shared mailboxes
+
+Code: `modules/mail/mail-shares.ts` + `app/api/mail/shares/handler.ts` (storage and
+access), `modules/mail/mail-vault.ts` (key pair, mailbox keys), `modules/mail/ui/runtime.ts`
+(`loadShares`, `shareAccount` …), `modules/mail/ui/share-dialog.tsx`. Tests:
+`tests/mail-shares.test.ts`, `tests/browser/mail-share.spec.ts`. Maintainer's
+decision: shared end-to-end encrypted, with chosen people or a whole
+workspace; owner and member roles.
+
+**Keys.** Every vault gets an X25519 key pair (`identity` in the vault body:
+the public key in the clear, the PKCS#8 private key encrypted with the vault
+key, associated data `flowplan:mail:private-key:v1`; columns
+`mail_vault.public_key`, `private_key`). Vaults made before get one at their
+next unlock (`ensureIdentity`); without it nothing can be shared with them.
+A shared mailbox has a random 256-bit **mailbox key** (versioned). It
+encrypts the account – exactly the `MailAccount` of the vault (hosts, user
+names, password or refresh token, signature) – as AES-256-GCM with
+`flowplan:mail:share-data:v1:<share>:<version>`, and is sealed for each
+person with access to their vault's public key (`sealKey` of `modules/auth/e2ee.ts`:
+ephemeral X25519, HKDF-SHA256, AES-256-GCM, context
+`flowplan:mail:share-key:v1:<share>:<version>`; not bound to the user id, so
+an account merge keeps it usable). There is no server-side key.
+
+**Tables** (no new schema number: an older version ignores them):
+`mail_shares(id, owner_id, workspace_id, key_version, rotate_pending,
+version, ciphertext, size, …)`, `mail_share_people(share_id, user_id)`,
+`mail_share_keys(share_id, user_id, key_version, sealed)`.
+
+**Access.** The owner; the people in `mail_share_people` (only people who
+share a workspace with the owner, as members, not guests); with
+`workspace_id`, every member of that workspace who is not a guest and not
+disabled. Roles: **owner** shares, removes people, sets the workspace, ends
+the sharing (the account goes back into the owner's vault) and deletes;
+**member** reads, sends as the address, moves and flags, and may leave. A
+member may also write the encrypted account back (`update`), because OAuth
+refresh tokens change on use; the interface offers editing to the owner only.
+
+**Joining.** People added who have a vault public key get the sealed key at
+once; the others (no vault yet, a newcomer to the workspace) are `pending`
+and get it from the next browser with the key that loads the list
+(`keys.seal`), the way encrypted spaces add members. A vault made anew (new
+key pair) or reset loses its sealed keys; access stays and the key is
+sealed again the same way.
+
+**Removing.** `people.remove` (owner, or oneself), narrowing the workspace,
+or someone leaving the workspace: their sealed key row is deleted (stale ones
+when anyone with access lists the mailboxes) and `rotate_pending` is set; the
+next browser with the key makes a new mailbox key, encrypts the account
+again and seals it for exactly the remaining holders (`rotate`; the server
+checks the set). The dialog says plainly that the removed person may have
+kept the password (or an OAuth session) and to change it at the provider
+(for Microsoft: sign in again and end old sessions) – a new key protects
+only what is changed afterwards.
+
+**API** (session cookie, same origin for writes, 404 while the mail client is
+off; 404 for a mailbox one has no access to):
+
+- `GET /api/mail/shares` → `{ shares: [{ id, role, owner, workspace,
+  keyVersion, rotatePending, version, data, myKey, people, holders, pending,
+  waiting }] }`; `?candidates=1` → `{ people: [{ userId, name, email,
+  publicKey }], workspaces }`.
+- `POST /api/mail/shares` `{ action, … }`: `create`, `people.add`,
+  `workspace.set`, `people.remove`, `keys.seal`, `rotate`, `update`,
+  `delete` (strict shapes, 64 KB of ciphertext, 20 mailboxes per owner, 500
+  people per mailbox, 120 writes a minute; 409 on a stale version).
+
+Instance setting `mailClientShare` ("Postfächer teilen erlauben", default
+on): off, nothing new is shared and no one added; existing shared mailboxes
+keep working until their owners end them.
+
+**Interface.** In the Mail tab shared mailboxes come after one's own under
+"Geteilte Postfächer", with "Geteilt von …" or "Geteilt mit …"; "Alle
+Posteingänge" includes them. A mail sent from a shared mailbox is sent as its
+address; who sent it is not recorded anywhere (Sent shows it like any other
+mail). Relay limits count per person, as before.
+
+**Threat model.**
+
+| | sees |
+| --- | --- |
+| A member | the account's credentials (in their browser: they need them to connect), all mail of the mailbox, who else has access (names) |
+| A removed member | everything they saw until removal, possibly the password or a token they copied; nothing encrypted after the next key – until the password is changed at the provider they can still sign in there directly |
+| The server operator | that a mailbox is shared, by whom, with whom and when it changed, sizes; never credentials, addresses or mail |
+| A malicious server | can hand out a wrong public key or modified JavaScript (as with encrypted spaces: not protected against) |
+
+## Mail cards
+
+Code: `modules/mail/mail-card.ts` (attributes, HTML, Markdown, hashes),
+`modules/document-model/document-schema.ts` (`MailCard`, block `mailCard`),
+`modules/mail/ui/mail-card-view.ts` (the editor's view), `modules/mail/mail-known.ts` (what
+the view knows of the mail client without loading it),
+`app/api/mail/card/handler.ts`. Tests: `tests/mail-card.test.ts`.
+
+"In Seite einfügen …" in a mail's menu inserts a card: appended to a chosen
+document (`POST /api/mail/card { pageId, card }`, the server builds the HTML
+from the checked attributes and appends it like the MCP's append), or copied
+as HTML to paste into any page. The card stores subject, sender, date and,
+only when the person ticks it (off by default), an excerpt of up to 280
+characters – ordinary page content, visible to everyone with access to the
+page; the dialog says so. The reference is the account id (random), the UID,
+and the folder path and Message-ID only as SHA-256 hashes bound to the
+account id (16 hex digits), so it tells no more than the card shows.
+
+Clicking "Mail öffnen" hands the card to the mail screen (unlock first if
+locked), which finds the folder by its hash, checks the message at the UID
+by the hash of its Message-ID and otherwise searches the mail's day in that
+folder. People without the mailbox see the card with "Diese Mail liegt im
+Postfach einer Person". Markdown export: a quote with subject, sender, date
+(UTC) and the excerpt.
+
+### Test hooks (never in production)
+
+Two hooks let the browser specs and the pull requests' screenshots use a
+local fake mail server. Both need the build-time constant `e2eBuild`
+(`modules/platform/e2e-build.ts`): `next.config.ts` inlines it as `""` in every normal
+build (the Docker image builds with `FLOWPLAN_E2E_BUILD=` emptied and refuses
+it together with `FLOWPLAN_CHANNEL`), so both branches are dead code there.
+
+- Server (`modules/mail/mail-relay.ts`, `e2eMailRoutes`): with `e2eBuild`,
+  `FLOWPLAN_E2E_DEMO=1` (the specs' servers only) and
+  `FLOWPLAN_E2E_MAIL_RELAY={"<name>.test":{"993":…,"465":…,"587":…},…}`,
+  those `.test` hosts go to 127.0.0.1 on those ports.
+- Browser (`modules/mail/tls.ts`): with `e2eBuild`, a PEM in
+  `window.__FLOWPLAN_E2E_MAIL_ROOTS__` (put there by the spec before the page
+  loads) is trusted instead of the bundled roots.

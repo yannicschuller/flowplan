@@ -4,8 +4,21 @@
 // a settings section. They shimmer softly (still with reduced motion, and in
 // the dark theme on its own colors – app/globals.css, .sk) and tell screen
 // readers once that something is loading.
-import type { CSSProperties } from "react";
+import { createContext, useContext, useLayoutEffect, type CSSProperties } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
+
+// A region whose content may still load (the sidebar's tab panels,
+// modules/app-shell/ui/workspace-app.tsx): told while a placeholder shows inside it,
+// so it can say so itself (aria-busy). +1 when one appears, -1 when it goes.
+export const SkeletonBusyScope = createContext<((delta: 1 | -1) => void) | null>(null);
+function useMarkBusy() {
+  const mark = useContext(SkeletonBusyScope);
+  useLayoutEffect(() => {
+    if (!mark) return;
+    mark(1);
+    return () => mark(-1);
+  }, [mark]);
+}
 
 export type SkeletonViewType = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart" | "feed" | "form" | "sprint" | "study" | "checklist";
 
@@ -120,6 +133,7 @@ function LinesBody({ rows, avatar = false, meta = true }: { rows: number; avatar
 
 // A labelled placeholder: one polite announcement, the shape is hidden.
 function Frame({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
+  useMarkBusy();
   return (
     <div className={`skeleton ${className}`} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>

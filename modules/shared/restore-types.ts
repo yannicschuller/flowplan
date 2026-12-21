@@ -11,6 +11,8 @@ export type Summary = {
   pages: number;
   files: number;
   schema?: number;
+  // Only the database was staged; the files stay (#1390).
+  databaseOnly?: boolean;
 };
 export type RestoreResult = Summary & { missingFiles: number; restart: boolean; restartFor?: "litestream" | "processes"; keyHint: boolean };
 export type RestoreProgress = {

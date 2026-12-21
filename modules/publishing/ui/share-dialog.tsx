@@ -47,9 +47,14 @@ export type SharePublication = {
   appearance?: PublicAppearance;
   password?: boolean;
   expiresAt?: number | null;
+  // The side bar with the tree of the published pages (on by default).
+  sidebar?: boolean;
+  // The page is the start page of a published space: changed in the
+  // space's menu (modules/publishing/space-publication.ts).
+  spaceId?: string | null;
 };
 
-type PublishOptions = { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; appearance?: PublicAppearanceChange };
+type PublishOptions = { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; sidebar?: boolean; appearance?: PublicAppearanceChange };
 type ShareCommand =
   | LinkCommand
   | ({ action: "page.publish"; pageId: string } & PublishOptions)
@@ -208,6 +213,7 @@ function SharePanel({
                   { externalLinkIcon: patch.externalLinkIcon ?? publication?.externalLinkIcon !== false }),
               // Only what was changed; the rest stays (modules/publishing/publication.ts).
               ...(!!patch.appearance && { appearance: patch.appearance }),
+              ...(patch.sidebar !== undefined && { sidebar: patch.sidebar }),
             }
           : { enabled: false }),
       });
@@ -221,6 +227,8 @@ function SharePanel({
   const expiresAt = publication?.expiresAt ?? null;
   const expiry = expiresAt ? (expiresAt <= now ? t("abgelaufen", "expired") : formatExpiry(expiresAt)) : t("Nie", "Never");
   const count = publication?.count || 1;
+  // The start page of a published space: its publication is the space's.
+  const spaceSite = !!publication?.spaceId;
   const panel = (key: Tab) => ({
     role: "tabpanel" as const,
     id: `${id}-panel-${key}`,
@@ -334,7 +342,7 @@ function SharePanel({
                 aria-checked={published}
                 aria-labelledby={`${id}-publish`}
                 aria-describedby={`${id}-publish-note`}
-                disabled={busy || !editable || (!published && (!mayShare || !publishing))}
+                disabled={busy || !editable || spaceSite || (!published && (!mayShare || !publishing))}
                 onClick={() => publish({ enabled: !published })}
               >
                 <span />
@@ -351,7 +359,15 @@ function SharePanel({
             )}
             {!published && !publishing && <HiddenFeatureHint module="publishing" />}
             {!published && editable && <PublicSharingNote status={sharing} />}
-            {published && (
+            {published && spaceSite && (
+              <p className="sh-publish-reason m-[theme(--spacing-fixed-8)_theme(--spacing-fixed-2)_0] text-secondary-text [font-size:var(--text-md)] [line-height:1.45]" role="note">
+                {t(
+                  "Diese Seite ist die Startseite des veröffentlichten Bereichs. Ändere die Veröffentlichung im Menü des Bereichs unter „Im Web veröffentlichen …“.",
+                  "This page is the start page of the published space. Change the publication in the space's menu under “Publish on the web …”.",
+                )}
+              </p>
+            )}
+            {published && !spaceSite && (
               <>
                 <div className="sh-url flex gap-fixed-6 items-center">
                   <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
@@ -411,6 +427,23 @@ function SharePanel({
                         </button>
                       </div>
                     )}
+                    <div className="sh-opt relative flex items-center justify-between min-h-fixed-42 p-[theme(--spacing-fixed-4)_0]">
+                      <span className="sh-opt-label min-w-[0]">
+                        <span id={`${id}-sidebar`}>{t("Seitenleiste mit allen veröffentlichten Seiten", "Side bar with all published pages")}</span>
+                        <Hint text={t("Ab zwei Seiten: links der Baum der Seiten mit Suche, auf dem Handy über die Menütaste.", "From two pages on: the tree of pages with search on the left, on phones behind the menu button.")} />
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        className="switch"
+                        aria-checked={!!publication?.includeChildren && publication?.sidebar !== false}
+                        aria-labelledby={`${id}-sidebar`}
+                        disabled={busy || !editable || !publication?.includeChildren}
+                        onClick={() => publish({ enabled: true, sidebar: publication?.sidebar === false })}
+                      >
+                        <span />
+                      </button>
+                    </div>
                   </div>
                   <div className="sh-opt relative flex items-center justify-between min-h-fixed-42 p-[theme(--spacing-fixed-4)_0]">
                     <span className="sh-opt-label min-w-[0]">
@@ -546,7 +579,7 @@ function SharePanel({
 // where the page icon sits, the font and whether done tasks are struck
 // through – preset from the publisher's appearance settings, changed here
 // for this publication only.
-function PublicationLook({
+export function PublicationLook({
   appearance,
   editable,
   onChange,

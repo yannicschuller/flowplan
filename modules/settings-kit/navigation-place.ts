@@ -1,6 +1,7 @@
 import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { browseHash, parseBrowseHash } from "@/modules/ui/browse-location";
+import { mailHash, parseMailHash } from "@/modules/shared/mail-app-route";
 
 const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "study"];
 
@@ -52,5 +53,10 @@ export function stepOf(fragment: string): string | null {
   // the list and a meeting (#meeting/<id>, also written #meetings/<id>).
   if ((base === "meetings" || base === "meeting") && !id) return "meetings";
   if ((base === "meetings" || base === "meeting") && UUID.test(id) && !rest.length) return `meeting/${id.toLowerCase()}`;
+  // The mail client (docs/specs/mail.md, modules/shared/mail-app-route.ts): a folder or a message.
+  if (base === "mail") {
+    const place = parseMailHash(hash);
+    return place ? mailHash(place) : null;
+  }
   return null;
 }

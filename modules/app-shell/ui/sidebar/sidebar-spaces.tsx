@@ -8,7 +8,7 @@ import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { libraryHash } from "@/modules/document-model/library";
-import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal } from "@phosphor-icons/react";
+import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal, Globe, ListDashes } from "@phosphor-icons/react";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -90,10 +90,10 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
   const { addPage, createLibraryPage, fileDrop, pickFilePages, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
-  const { setContentManager, setNewSpace, setSpaceExport, setSpaceKeys, setSpaceManager } = dialogs;
-  const { docPlaceChosen, placeFromTree } = docListPlace;
-  const { phone, t } = env;
-  const { docList, setMobile } = frames;
+  const { setContentManager, setNewSpace, setSpaceExport, setSpacePublish, setSpaceKeys, setSpaceManager } = dialogs;
+  const { showDocList } = docListPlace;
+  const { t } = env;
+  const { setMobile } = frames;
   const { offlineKeep } = offlineSetup;
   const { bulkPages, clearSelection, previewTops, selectionMenuItems, tooManyPages } = pageSelection;
   const { libraryPlace } = places;
@@ -103,7 +103,8 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
   const { branchPage, foldAll } = treeBranchState;
   const { foldSpace, folds } = treeFolds;
   const { branchNote } = treeUi;
-  const { activePages, canCreate } = view;
+  const { activePages, canCreate, writesIn } = view;
+  const { featureShown } = shell.prefs;
   const listed = branchPage ? [] : rootSpaces(boot.spaces).filter((space) => (only ? space.id === only : !exclude?.has(space.id) && (!among || among.has(space.id))) && spaceMatches(space.id));
   const whole = !only && !among;
   const pageLimit = shownLimit(limit);
@@ -199,24 +200,10 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
           <button
             type="button"
             className="space-toggle"
-            data-navigable={docList || undefined}
             aria-expanded={!spaceClosed}
             aria-controls={`space-tree-${space.id}`}
             title={spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`)}
-            onClick={(e) => {
-              // With the document list (#1010) the space becomes its
-              // place: unfolded, and folded only by a second click
-              // (on phones its list shows; the caret folds).
-              if (docList && !(phone && elementOf(e.target)?.closest(".space-caret"))) {
-                const chosen = docPlaceChosen?.kind === "space" && docPlaceChosen.id === space.id;
-                if (placeFromTree({ kind: "space", id: space.id })) return;
-                if (!chosen) {
-                  if (spaceClosed) foldSpace(space.id, false);
-                  return;
-                }
-              }
-              foldSpace(space.id, !folded);
-            }}
+            onClick={() => foldSpace(space.id, !folded)}
           >
             <CaretRight size={10} className="space-caret" aria-hidden="true" />
             <SpaceIcon icon={space.icon} color={space.icon_color} />
@@ -313,6 +300,11 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                         {t("Inhaltspflege …", "Content upkeep …")}
                       </Dropdown.Item>
                     )}
+                    {/* The space's pages in the document list (#1010), only on request (#1374). */}
+                    <Dropdown.Item className="dropdown-item" onSelect={() => showDocList({ kind: "space", id: space.id })}>
+                      <ListDashes />
+                      {t("Alle Seiten anzeigen", "Show all pages")}
+                    </Dropdown.Item>
                     <Dropdown.Separator className="dropdown-separator" />
                     {/* Folding every page of the space (#97). */}
                     <Dropdown.Item className="dropdown-item" onSelect={() => foldAll(space.id, true)}>
@@ -333,6 +325,13 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                           <DownloadSimple />
                           {t("Als Markdown exportieren …", "Export as Markdown …")}
                         </Dropdown.Item>
+                        {/* The whole space as a website; who may write in it. */}
+                        {writesIn(space.id) && featureShown("publishing") && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => setSpacePublish(space.id)}>
+                            <Globe />
+                            {t("Im Web veröffentlichen …", "Publish on the web …")}
+                          </Dropdown.Item>
+                        )}
                       </>
                     )}
                     {/* Each file a page of its own (#569). */}

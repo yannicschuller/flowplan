@@ -30,6 +30,8 @@ import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } f
 import { moduleShownIn, type FeatureModule } from "@/modules/instance/feature-modules";
 import { placeShownIn, type WorkspacePlace } from "@/modules/workspaces/workspace-navigation";
 import { setMotionPrefLocal, useMotionPref } from "@/modules/ui/motion-pref-client";
+import { setCornersLocal, useCorners } from "@/modules/ui/corners-pref-client";
+import { cornersOf } from "@/modules/shared/corners-pref";
 import { motionPrefOf } from "@/modules/shared/motion-pref";
 import { setFullWidthPagesLocal, useFullWidthPages } from "@/modules/document-model/page-width-pref-client";
 import { setCommentMarginLocal } from "@/modules/comments/comment-margin-pref-client";
@@ -110,6 +112,13 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     return () => { delete document.documentElement.dataset.motion; };
   }, [boot.motion]);
   const motion = useMotionPref(motionPrefOf(boot.motion));
+  // "Ecken" (#1374, modules/shared/corners-pref.ts): data-corners on <html> and the
+  // app's root, as "Animationen" above. Gone when the app is left.
+  useSubscription(() => {
+    setCornersLocal(boot.corners);
+    return () => { delete document.documentElement.dataset.corners; };
+  }, [boot.corners]);
+  const corners = useCorners(cornersOf(boot.corners));
   // "Textgröße" (#857, modules/shared/text-size-pref.ts): the factor of this person's
   // text size as a style element (modules/appearance/ui/text-size-style.tsx); from the
   // bootstrap until the browser's copy is set, so the first paint has it.
@@ -236,6 +245,6 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     setTheme(choice);
     setDark(setThemeChoice(choice));
   }
-  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, commentsAbove, commentsReveal, setCommentsReveal, commentsNoted, setCommentsNoted, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, resultsRoute, toggleTheme, chooseTheme };
+  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, commentsAbove, commentsReveal, setCommentsReveal, commentsNoted, setCommentsNoted, hiddenTools, placeShown, uiAi, motion, corners, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, resultsRoute, toggleTheme, chooseTheme };
 }
 export type ShellPreferences = ReturnType<typeof useShellPreferences>;

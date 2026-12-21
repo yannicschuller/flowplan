@@ -27,7 +27,7 @@ test("the encryption status is shown in the administration", async ({ page }, in
   // hourly backups are an instance setting (Instanz).
   if (admin.encryption.enabled) {
     await page.goto("/#settings/instance/storage");
-    await expect(page.getByRole("region", { name: "Sicherungen" })).toContainText("verschlüsselt");
+    await expect(page.getByRole("region", { name: "Einstellungen der Sicherung" })).toContainText("verschlüsselt");
   }
   // The backup settings have one home: Speicher & Sicherung.
   await page.goto("/#settings/instance/storage");

@@ -81,11 +81,11 @@ test("sidebar tabs: menu to stacked and back, reorder, kept, Alt + n in order", 
   await page.keyboard.press("Shift+F10");
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toBeDisabled();
   await menu.getByRole("menuitem", { name: "Nach rechts" }).click();
-  expect(await tabNames(page)).toEqual(["meetings", "home"]);
+  await expect.poll(() => tabNames(page)).toEqual(["meetings", "home"]);
   // The moved tab takes the focus in the next frame.
   await expect(tab(/^Start/)).toBeFocused();
   await page.keyboard.press("Alt+ArrowLeft");
-  expect(await tabNames(page)).toEqual(["home", "meetings"]);
+  await expect.poll(() => tabNames(page)).toEqual(["home", "meetings"]);
   await expect(tab(/^Start/)).toBeFocused();
   // The saves go one after another: the drag starts once this one is kept.
   await expect.poll(() => savedTabs(page)).toEqual(["pages", "calendar"]);

@@ -3,6 +3,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "./feature-levels";
 import { listDelta, type ListDelta } from "@/modules/shared/list-delta";
+import { registerAiShown } from "@/modules/ui/ai-usable";
 
 // The features switched off (#378, modules/instance/feature-modules.ts) in the browser:
 // set from the bootstrap (modules/app-shell/ui/workspace-app.tsx) and by the switches
@@ -26,6 +27,8 @@ export function hiddenModules(): FeatureModule[] {
   return current.effective;
 }
 export const moduleShown = (module: FeatureModule | undefined) => moduleShownIn(current.effective, module);
+// The AI entry points below this layer (modules/ui/ai-usable.ts, #1374) read it from here.
+registerAiShown(() => moduleShown("ai"));
 // Switched off for the instance (#386): what exists of it is read-only.
 export const moduleOffHere = (module: FeatureModule | undefined) => !!module && resolveLevels({ instanceOff: current.off }).instance.includes(module);
 // Switched off for the open workspace (#836): nothing new of it here; what
@@ -141,6 +144,11 @@ export function useFeatureModules(boot?: Partial<FeatureModulesBoot> | null): St
 }
 export function useHiddenModules(): FeatureModule[] {
   return useFeatureModules().effective;
+}
+// Whether an entry point of `module` shows, following the switches (#1374:
+// the settings ask it for the AI's sections and parts).
+export function useModuleShown(module: FeatureModule): boolean {
+  return moduleShownIn(useFeatureModules().effective, module);
 }
 // The instance's switches changed (Administration → Instanz, #386): this
 // browser follows at once.

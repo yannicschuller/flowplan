@@ -70,16 +70,16 @@ export function useDocListPlace({ boot, mobile, screen, pageId, activePages, doc
     setDocListScreen(next && isPhoneLayout());
     if (next && isPhoneLayout()) setMobile(false);
   };
-  // A click in the tree on a space or a page with sub-pages makes it the
-  // list's place. On phones that shows the list instead of the page.
-  // Returns true when the click is done (phones).
-  const placeFromTree = (place: DocPlace): boolean => {
-    if (!docList) return false;
+  // The list shows a place only on request (#1374): "Alle Seiten anzeigen"
+  // in a space's ⋯ menu, "Unterseiten in der Dokumentliste" in a page's.
+  // Clicks in the tree only open and fold, as without the list. On phones
+  // the list's screen shows at once.
+  const showDocList = (place: DocPlace) => {
     chooseDocPlace(place);
-    if (!isPhoneLayout()) return false;
+    setDocList(true);
+    if (!isPhoneLayout()) return;
     setMobile(false);
     setDocListScreen(true);
-    return true;
   };
   // Beside the page on wide windows (hidden by the stylesheet below 1024 px
   // and in focus mode); on phones only as its own screen.
@@ -114,7 +114,7 @@ export function useDocListPlace({ boot, mobile, screen, pageId, activePages, doc
     docIndex,
     docPlace,
     toggleDocList,
-    placeFromTree,
+    showDocList,
     docListShown,
     docPlaceInfo,
     openFromList,

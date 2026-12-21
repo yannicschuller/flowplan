@@ -91,6 +91,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Passkeys", en: "Passkeys" }, anchor: "passkeys" },
       { title: { de: "Zwei-Faktor-Anmeldung", en: "Two-factor sign-in" }, keywords: { de: "2fa authenticator code wiederherstellungscodes", en: "2fa authenticator code recovery codes" }, anchor: "two-factor" },
       { title: { de: "Angemeldete Geräte", en: "Signed-in devices" }, keywords: { de: "sitzungen abmelden", en: "sessions sign out" }, anchor: "sessions" },
+      { title: { de: "Abmelden", en: "Sign out" }, keywords: { de: "abmelden ausloggen logout dieses gerät", en: "sign out log out logout this device" }, anchor: "sign-out" },
       { title: { de: "Ende-zu-Ende-Verschlüsselung", en: "End-to-end encryption" }, keywords: { de: "e2ee schlüssel passphrase wiederherstellungsschlüssel", en: "e2ee key passphrase recovery key" }, anchor: "encryption", level: "expert" },
       {
         title: { de: "Notfallzugriff", en: "Emergency access" },
@@ -169,12 +170,17 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         keywords: { de: "uhrzeit 24 stunden 12 stunden am pm zeitformat uhr", en: "time clock 24-hour 12-hour am pm time format hours" },
         anchor: "clock",
       },
-      { title: { de: "Erscheinungsbild", en: "Appearance" }, keywords: { de: "hell dunkel", en: "light dark" }, anchor: "color-theme" },
+      { title: { de: "Design", en: "Theme" }, keywords: { de: "hell dunkel erscheinungsbild wie das gerät automatisch", en: "light dark appearance follow device automatic" }, anchor: "color-theme" },
       {
         title: { de: "Whiteboard-Fläche", en: "Whiteboard canvas" },
-        keywords: { de: "whiteboard board fläche hintergrund dunkel hell dunkelmodus farbschema immer hell", en: "whiteboard board canvas background dark light dark mode colour scheme color always light" },
+        keywords: { de: "whiteboard board fläche hintergrund dunkel hell dunkelmodus farbschema wie das gerät immer hell immer dunkel", en: "whiteboard board canvas background dark light dark mode colour scheme color follow device always light always dark" },
         anchor: "whiteboard-canvas",
         level: "normal",
+      },
+      {
+        title: { de: "Ecken", en: "Corners" },
+        keywords: { de: "ecken rund eckig abgerundet radius kanten form stil", en: "corners round rounded sharp square radius edges shape style" },
+        anchor: "corners",
       },
       {
         title: { de: "Animationen", en: "Animations" },
@@ -395,7 +401,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     keywords: { de: "offline synchronisierung gerät kopie cache", en: "offline sync device copy cache" },
     entries: [
       { title: { de: "Offline-Nutzung", en: "Offline use" }, anchor: "offline", level: "normal" },
-      { title: { de: "Apps für iPhone, iPad, Android und Computer", en: "Apps for iPhone, iPad, Android and computers" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop", en: "app download app store apk android iphone ipad desktop" }, anchor: "apps" },
+      { title: { de: "Apps für Computer, Android, iPhone und iPad", en: "Apps for computers, Android, iPhone and iPad" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop windows macos linux", en: "app download app store apk android iphone ipad desktop windows macos linux" }, anchor: "apps" },
+      { title: { de: "Hinweis „App installieren“", en: "“Install the app” hint" }, keywords: { de: "app installieren hinweis seitenleiste ausblenden nicht mehr zeigen", en: "install app hint sidebar hide do not show again" }, anchor: "install-hint" },
       // The desktop app (flowplan#1191): its card, and its own settings,
       // which open in the app's settings window (modules/ui/desktop-settings.ts).
       {
@@ -486,6 +493,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     entries: [
       { title: { de: "Kalender verbinden", en: "Connect calendar" }, anchor: "calendar" },
       { title: { de: "Kalender auf iPhone, iPad und Mac", en: "Calendars on iPhone, iPad and Mac" }, keywords: { de: "caldav apple kalender profil konfigurationsprofil mobileconfig", en: "caldav apple calendar profile configuration profile mobileconfig" }, anchor: "caldav-profile" },
+      { title: { de: "Gerätekalender", en: "Device calendars" }, keywords: { de: "iphone ipad android mac gerät kalender app übernehmen", en: "iphone ipad android mac device calendar app import" }, anchor: "device-calendars" },
       { title: { de: "GitHub, GitLab oder Forgejo verbinden", en: "Connect GitHub, GitLab or Forgejo" }, keywords: { de: "forgejo gitea codeberg", en: "forgejo gitea codeberg" }, anchor: "issues" },
     ],
   },
@@ -785,6 +793,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Version", en: "Version" }, keywords: { de: "build commit beta release update", en: "build commit beta release update" }, anchor: "version" },
       { title: { de: "Lizenz & Quellcode", en: "Licence & source code" }, keywords: { de: "lizenz agpl quellcode source github", en: "licence license agpl source code github" }, anchor: "licence" },
       { title: { de: "Für Bug-Report kopieren", en: "Copy for bug report" }, keywords: { de: "bug report fehlerbericht installation details diagnose kopieren zwischenablage gerät browser", en: "bug report installation details diagnostics copy clipboard device browser" }, anchor: "bug-report" },
+      { title: { de: "Begriffe für Umsteiger", en: "Terms for switchers" }, keywords: { de: "begriffe glossar umzug umsteigen notion affine obsidian anytype evernote confluence bookstack wie heißt", en: "terms glossary moving switching notion affine obsidian anytype evernote confluence bookstack what is it called" }, anchor: "glossary" },
       { title: { de: "Fehler melden", en: "Report a bug" }, keywords: { de: "bug issue github", en: "bug issue github" }, anchor: "bug" },
     ],
   },
@@ -846,6 +855,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Belegung, S3, Litestream, geplante Sicherung und die Sicherung der gesamten Instanz.", en: "Usage, S3, Litestream, scheduled backup and the backup of the whole instance." },
     keywords: { de: "speicher s3 bucket litestream sicherung backup stündlich aufbewahren wiederherstellen restore herunterladen sftp", en: "storage s3 bucket litestream backup hourly keep restore download sftp" },
     entries: [
+      { title: { de: "Überblick der Sicherung", en: "Backup overview" }, keywords: { de: "ziel zeitplan letzte sicherung enthalten aufbewahrung schlüssel", en: "target schedule last backup included retention keys" }, anchor: "backup-overview" },
+      { title: { de: "Vorhandene Sicherungen", en: "Existing backups" }, keywords: { de: "liste prüfen wiederherstellen lokal datenordner sftp s3", en: "list verify restore local data folder sftp s3" }, anchor: "backup-list" },
       { title: { de: "Geplante Sicherung", en: "Scheduled backup" }, keywords: { de: "täglich stündlich jetzt sichern", en: "daily hourly back up now" }, anchor: "backup" },
       { title: { de: "SFTP-Ziel", en: "SFTP target" }, keywords: { de: "sftp ssh server hostschlüssel nas smb nfs", en: "sftp ssh server host key nas smb nfs" }, anchor: "sftp-backup" },
       { title: { de: "Sicherung der gesamten Instanz", en: "Backup of the whole instance" }, anchor: "instance-backup" },

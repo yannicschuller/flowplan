@@ -177,7 +177,7 @@
   width: 300px;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -226,7 +226,7 @@
   display: grid;
   gap: 6px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -312,7 +312,7 @@
   max-height: 30%;
   overflow: auto;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -328,7 +328,7 @@
   display: block;
   max-width: none;
   background: #ffffff;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 /* ---------- Style bar menus ---------- */
@@ -560,7 +560,7 @@
 .wb-template-card .wb-static {
   width: 100%;
   background: #fafbfc;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   pointer-events: none;
 }
 .wb-template-card strong {
@@ -650,6 +650,20 @@
 .wb-template-card .wb-static.wb-dark-canvas,
 .whiteboard-embed:has(.wb-static.wb-dark-canvas) {
   background: var(--bg);
+}
+/* "Dunkel" (#1374): the dark canvas in light mode brings the dark theme's
+   colours along (globals.css [data-theme="dark"]), so the rules above and
+   the parts inside read the same as in dark mode. */
+:root:not([data-theme="dark"]) :is(.whiteboard.wb-dark-canvas, .wb-static.wb-dark-canvas, .whiteboard-embed:has(.wb-static.wb-dark-canvas)) {
+  --bg: #16151b;
+  --surface: #1d1c23;
+  --hover: #29272f;
+  --border: #2e2c35;
+  --text: #ecebf1;
+  --muted: #8e8a98;
+  --secondary: #b3afbd;
+  color: var(--text);
+  color-scheme: dark;
 }
 .wb-dark-canvas .wb-grid-dot {
   fill: color-mix(in srgb, var(--text) 22%, var(--bg));
@@ -742,7 +756,7 @@
   justify-content: center;
   width: 3.2em;
   height: 2.2em;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   background: #1f2937;
 }

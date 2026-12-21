@@ -151,7 +151,7 @@ export type AdminData = {
     encrypted: boolean;
     keep: number;
     target: "s3" | "local";
-    last: { at: number; target: string; name: string; bytes: number; error: string | null } | null;
+    last: { at: number; target: string; name: string; bytes: number; error: string | null; ms?: number } | null;
     // The additional SFTP target (modules/admin/sftp-backup.ts).
     sftp?: { enabled: boolean; hostKey: string | null; last: { at: number; error: string | null } | null };
   };

@@ -1,0 +1,8 @@
+{
+  "mail-desktop.flowplan.test": { "993": 24931, "465": 24932 },
+  "mail-mobile.flowplan.test": { "993": 24941, "465": 24942 },
+  "mail-gallery.flowplan.test": { "993": 24951, "465": 24952 },
+  "mail-share.flowplan.test": { "993": 24961, "465": 24962 },
+  "mail-menu.flowplan.test": { "993": 24971, "465": 24972 },
+  "mail-passkey.flowplan.test": { "993": 24981, "465": 24982 }
+}

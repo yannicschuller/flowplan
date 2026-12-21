@@ -1,0 +1,270 @@
+"use client";
+// "Mail-Einstellungen" (docs/specs/mail.md, part 3): reading and sending
+// (open = read, undo time, notifications, conversations), the lock (after how
+// long, passkeys), the passphrase and recovery key, images allowed per
+// sender, and deleting the vault.
+import { useState } from "react";
+import { Fingerprint, Key, LockSimple, Trash } from "@phosphor-icons/react";
+import { MAIL_PASSPHRASE_MIN } from "@/modules/mail/mail-vault";
+import { UNDO_CHOICES } from "@/modules/mail/mail-app/accounts";
+import { AUTO_LOCK_CHOICES, saveDevicePrefs, type DevicePrefs } from "@/modules/mail/mail-app/prefs";
+import { useT } from "@/modules/i18n/ui/i18n";
+import { PasswordInput } from "@/modules/ui/ui/password-input";
+import { Select } from "@/modules/ui/ui/select";
+import { Modal } from "@/modules/ui/ui/ui";
+import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { Button } from "@/modules/ui/ui/ui-kit";
+import { mailErrorText, useMail, useMailContext } from "./use-mail";
+import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
+import { passkeysPossible } from "./runtime";
+import { appDeviceLabel, useBiometricDevice } from "@/modules/auth/ui/app-unlock";
+import { devicePrefs, setDevicePrefs } from "./background";
+
+// `focus: "passkey"`: opened from the lock screen's hint, at the passkey
+// button (modules/mail/ui/passkey-offer.tsx).
+export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void; focus?: "passkey" }) {
+  const t = useT();
+  const ctx = useMailContext();
+  const { runtime, snapshot } = useMail();
+  const [prefs, setPrefs] = useState(() => devicePrefs(ctx.userId));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [passphrase, setPassphrase] = useState({ open: false, value: "", repeat: "" });
+  const [recoveryKey, setRecoveryKey] = useState("");
+  const settings = snapshot.settings;
+  // Face ID, Touch ID or the fingerprint in the iPhone, iPad and Android
+  // app (modules/ui/app-biometric.ts): set up here, listed below with the other
+  // apps that unlock; removing one revokes it.
+  const [deviceVersion, setDeviceVersion] = useState(0);
+  const device = useBiometricDevice(true, deviceVersion);
+  const thisApp = runtime.appDeviceId;
+  const appHere = !!device && device.slots.includes("mail") && snapshot.devices.some((d) => d.id === thisApp);
+  const run = async (name: string, work: () => Promise<unknown>) => {
+    setBusy(name);
+    setError("");
+    try {
+      await work();
+    } catch (e) {
+      setError(mailErrorText(e, t));
+    } finally {
+      setBusy("");
+    }
+  };
+  const changePrefs = (patch: Partial<DevicePrefs>) => {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    setDevicePrefs(next);
+    let storage: Storage | null = null;
+    try {
+      storage = window.localStorage;
+    } catch {}
+    saveDevicePrefs(storage, ctx.userId, next);
+    onPrefs(next);
+  };
+  const minutesLabel = (m: number) => (m === 0 ? t("Nur beim Neuladen", "Only on reload") : m < 60 ? t(`Nach ${m} Minuten`, `After ${m} minutes`) : t(`Nach ${m / 60} Stunde(n)`, `After ${m / 60} hour(s)`));
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("Mail-Einstellungen", "Mail settings")}
+      onOpenAutoFocus={
+        focus === "passkey"
+          ? (event) => {
+              const button = document.querySelector<HTMLButtonElement>("[data-mail-passkey-add]");
+              if (!button) return;
+              event.preventDefault();
+              button.focus();
+              button.scrollIntoView?.({ block: "center" });
+            }
+          : undefined
+      }
+    >
+      <div className="mail-form mail-settings">
+        <h3>{t("Lesen und Senden", "Reading and sending")}</h3>
+        <label className="checkbox-label mail-check">
+          <input type="checkbox" checked={settings.markReadOnOpen} onChange={(e) => void run("read", () => runtime.updateSettings({ markReadOnOpen: e.target.checked }))} />
+          {t("Geöffnete Mails als gelesen markieren", "Mark opened mails as read")}
+        </label>
+        <label className="checkbox-label mail-check">
+          <input type="checkbox" checked={prefs.threads} onChange={(e) => changePrefs({ threads: e.target.checked })} />
+          {t("Als Unterhaltungen gruppieren", "Group as conversations")}
+        </label>
+        <label>
+          {t("Senden rückgängig machen", "Undo send")}
+          <Select value={String(settings.undoSeconds)} onChange={(e) => void run("undo", () => runtime.updateSettings({ undoSeconds: Number(e.target.value) }))}>
+            {UNDO_CHOICES.map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? t("Sofort senden", "Send at once") : t(`${s} Sekunden`, `${s} seconds`)}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="checkbox-label mail-check">
+          <input
+            type="checkbox"
+            checked={settings.notify}
+            onChange={(e) => {
+              const on = e.target.checked;
+              void run("notify", async () => {
+                if (on && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
+                if (on && (typeof Notification === "undefined" || Notification.permission !== "granted"))
+                  throw new Error(t("Der Browser erlaubt keine Benachrichtigungen für Flowplan.", "The browser does not allow notifications for Flowplan."));
+                await runtime.updateSettings({ notify: on });
+              }).then(() => undefined);
+            }}
+          />
+          {t("Neue Mails melden, solange Flowplan offen ist", "Announce new mail while Flowplan is open")}
+        </label>
+        <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
+        {settings.remoteSenders.length > 0 && (
+          <p>
+            {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
+            <button type="button" className="text-button" onClick={() => void run("senders", () => runtime.updateSettings({ remoteSenders: [] }))}>
+              {t("Liste leeren", "Clear the list")}
+            </button>
+          </p>
+        )}
+
+        <h3>{t("Sperre und Schlüssel", "Lock and keys")}</h3>
+        <label>
+          {t("Automatisch sperren", "Lock automatically")}
+          <Select value={String(prefs.autoLockMinutes)} onChange={(e) => changePrefs({ autoLockMinutes: Number(e.target.value) })}>
+            {AUTO_LOCK_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                {minutesLabel(m)}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <div className="mail-actions-row">
+          <Button icon={<LockSimple size={16} />} onClick={() => runtime.lock()}>
+            {t("Jetzt sperren", "Lock now")}
+          </Button>
+          {passkeysPossible() && (
+            <Button data-mail-passkey-add="" icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => void run("passkey", () => runtime.addPasskey(`${ctx.userName} · Flowplan Mail`))}>
+              {t("Passkey zum Entsperren hinzufügen", "Add a passkey to unlock")}
+            </Button>
+          )}
+          {snapshot.passkeys.length > 0 && (
+            <Button variant="ghost" loading={busy === "passkeys"} onClick={() => void run("passkeys", () => runtime.removePasskeys())}>
+              {t(`Passkeys entfernen (${snapshot.passkeys.length})`, `Remove passkeys (${snapshot.passkeys.length})`)}
+            </Button>
+          )}
+          {device && !appHere && (
+            <Button
+              icon={<Fingerprint size={16} />}
+              loading={busy === "app"}
+              onClick={() =>
+                void run("app", async () => {
+                  await runtime.addAppDevice(appDeviceLabel());
+                  setDeviceVersion((v) => v + 1);
+                })
+              }
+            >
+              {t(`In dieser App mit ${device.name} entsperren`, `Unlock with ${device.name} in this app`)}
+            </Button>
+          )}
+        </div>
+        {snapshot.devices.length > 0 && (
+          <ul className="mail-app-devices" aria-label={t("Apps, die mit Biometrie entsperren", "Apps that unlock with biometrics")}>
+            {snapshot.devices.map((d) => (
+              <li key={d.id}>
+                <span>
+                  {d.label || t("App", "App")}
+                  {d.id === thisApp && device ? ` · ${t("dieses Gerät", "this device")}` : ""}
+                </span>
+                <Button
+                  variant="ghost"
+                  loading={busy === `app-${d.id}`}
+                  onClick={() =>
+                    void run(`app-${d.id}`, async () => {
+                      await runtime.removeAppDevice(d.id);
+                      setDeviceVersion((v) => v + 1);
+                    })
+                  }
+                >
+                  {t("Entfernen", "Remove")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!passphrase.open ? (
+          <div className="mail-actions-row">
+            <Button icon={<Key size={16} />} onClick={() => setPassphrase({ open: true, value: "", repeat: "" })}>
+              {t("Passphrase ändern", "Change passphrase")}
+            </Button>
+            <Button loading={busy === "recovery"} onClick={() => void run("recovery", async () => setRecoveryKey(await runtime.renewRecovery()))}>
+              {t("Neuer Wiederherstellungsschlüssel", "New recovery key")}
+            </Button>
+          </div>
+        ) : (
+          <form
+            method="post"
+            action="/api/auth/no-script"
+            className="mail-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (passphrase.value.length < MAIL_PASSPHRASE_MIN) return setError(t(`Die Passphrase braucht mindestens ${MAIL_PASSPHRASE_MIN} Zeichen.`, `The passphrase needs at least ${MAIL_PASSPHRASE_MIN} characters.`));
+              if (passphrase.value !== passphrase.repeat) return setError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+              void run("passphrase", async () => {
+                await runtime.changePassphrase(passphrase.value);
+                setPassphrase({ open: false, value: "", repeat: "" });
+              });
+            }}
+          >
+            <label>
+              {t("Neue Mail-Passphrase", "New mail passphrase")}
+              <PasswordInput autoComplete="new-password" value={passphrase.value} onChange={(e) => setPassphrase({ ...passphrase, value: e.target.value })} required autoFocus />
+            </label>
+            <StrengthMeter passphrase={passphrase.value} />
+            <label>
+              {t("Passphrase wiederholen", "Repeat passphrase")}
+              <PasswordInput autoComplete="new-password" value={passphrase.repeat} onChange={(e) => setPassphrase({ ...passphrase, repeat: e.target.value })} required />
+            </label>
+            <div className="mail-actions-row">
+              <Button onClick={() => setPassphrase({ open: false, value: "", repeat: "" })}>{t("Abbrechen", "Cancel")}</Button>
+              <Button type="submit" variant="primary" loading={busy === "passphrase"}>
+                {t("Passphrase speichern", "Save passphrase")}
+              </Button>
+            </div>
+          </form>
+        )}
+        {recoveryKey && (
+          <>
+            <p>{t("Dein neuer Wiederherstellungsschlüssel – der bisherige gilt nicht mehr:", "Your new recovery key – the previous one no longer works:")}</p>
+            <RecoveryKeyBox recoveryKey={recoveryKey} />
+          </>
+        )}
+        {error && (
+          <p className="form-error text-danger text-md wrap-anywhere" role="alert">
+            {error}
+          </p>
+        )}
+        <h3>{t("Tresor löschen", "Delete the vault")}</h3>
+        <p className="muted">
+          {t(
+            "Löscht die Zugangsdaten aller Konten und den Zwischenspeicher auf diesem Gerät. Deine Mails beim Anbieter bleiben.",
+            "Deletes the sign-in data of all accounts and the cache on this device. Your mail at the provider stays.",
+          )}
+        </p>
+        <div className="mail-actions-row">
+          <Button
+            variant="danger"
+            icon={<Trash size={16} />}
+            loading={busy === "reset"}
+            onClick={async () => {
+              if (!(await confirmDanger(t("Mail-Tresor endgültig löschen?", "Delete the mail vault for good?"), t("Löschen", "Delete")))) return;
+              void run("reset", async () => {
+                await runtime.reset();
+                onClose();
+              });
+            }}
+          >
+            {t("Tresor löschen", "Delete vault")}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

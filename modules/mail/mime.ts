@@ -303,6 +303,23 @@ export interface ParsedMail {
   html: string | null;
   attachments: ParsedAttachment[];
   headers: { key: string; value: string }[];
+  /**
+   * Attachments of a large message that were not downloaded to open it
+   * (modules/mail/partial.ts): fetched on demand, the whole message for a forward.
+   */
+  omitted?: OmittedAttachment[];
+}
+
+/** An attachment left out when a large message was opened (modules/mail/partial.ts). */
+export interface OmittedAttachment {
+  /** The IMAP section, e.g. "2" or "1.3". */
+  section: string;
+  filename: string | null;
+  mimeType: string;
+  /** Content-Transfer-Encoding, lower-cased. */
+  encoding: string;
+  /** About the size once decoded, in bytes. */
+  size: number;
 }
 
 type PmAddress = { name: string; address?: string; group?: { name: string; address: string }[] };

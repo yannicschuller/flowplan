@@ -340,8 +340,11 @@ export type MailClientBoot = {
   relay: string;
   // "KI für Mail" allowed by the administrators.
   ai: boolean;
+  // Mailboxes may be shared (new shares; existing ones work either way).
+  share: boolean;
   // Public OAuth client ids for sign-in with PKCE in the browser; null: not offered.
-  oauth: { google: string | null; microsoft: string | null };
+  // (Microsoft only: Gmail signs in with an app password.)
+  oauth: { microsoft: string | null };
   // The relay's limits, to explain a refusal.
   connections: number;
   dailyMb: number;
@@ -413,6 +416,10 @@ export type Bootstrap = {
   modules?: import("@/modules/shared/feature-modules-types").FeatureModulesBoot;
   // "Animationen" (#260, modules/shared/motion-pref.ts).
   motion?: import("./motion-pref").MotionPref;
+  // "Ecken" (#1374, modules/shared/corners-pref.ts).
+  corners?: import("./corners-pref").Corners;
+  // "App installieren" in the sidebar: how often it was closed (#1374, modules/shared/install-hint.ts).
+  installHint?: number;
   // "Seiten in voller Breite anzeigen" (#257, modules/document-model/page-width-pref.ts).
   fullWidthPages?: boolean;
   // "Textkommentare: am Rand / unter dem Dokument" (#387, modules/comments/comment-margin-pref.ts).

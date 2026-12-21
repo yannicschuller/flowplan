@@ -19,7 +19,8 @@
 //             admin answers propose as a checklist – only ticked lines
 //             change (admin.settings, audited as every change there).
 // With AI for the person (instance AI, the AI feature "assistant", "KI" not
-// hidden) a free text "Beschreib kurz, wofür du Flowplan nutzt" asks the AI
+// hidden) a free text "KI-Vorschlag aus deiner Beschreibung" – said plainly:
+// the AI proposes, it is not the person's own words (#1374) – asks the AI
 // (POST /api/ai/features, modules/ai/feature-suggest.ts); its proposal fills
 // the same cards, its reasons marked "Vorschlag der KI". Nothing is ever
 // applied without "Übernehmen".
@@ -420,7 +421,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     ? { label: t("Übernehmen", "Apply"), run: apply, disabled: busy || (mode === "instance" && !instance) }
     : index === questions.length - 1
       ? { label: t("Vorschlag ansehen", "Show proposal"), run: () => showProposal(), disabled: aiBusy }
-      : { label: t("Weiter", "Continue"), run: () => setIndex((i) => i + 1), disabled: aiBusy };
+      : { label: t("Nächste Frage", "Next question"), run: () => setIndex((i) => i + 1), disabled: aiBusy };
   return {
     mode,
     questions,
@@ -528,7 +529,7 @@ function AiFreeText({ a }: { a: FeatureAssistantState }) {
   return (
     <aside className="assistant-ai p-fixed-14 [background:var(--surface)]" aria-labelledby={title}>
       <h3 id={title}>
-        <Sparkle size={16} weight="duotone" aria-hidden /> {t("Mit eigenen Worten", "In your own words")}
+        <Sparkle size={16} weight="duotone" aria-hidden /> {t("KI-Vorschlag aus deiner Beschreibung", "AI suggestion from your description")}
       </h3>
       <label htmlFor={field}>
         {a.mode === "instance" ? t("Beschreib kurz, wofür eure Instanz da ist", "Describe briefly what your instance is for") : t("Beschreib kurz, wofür du K-Note nutzt", "Describe briefly what you use K-Note for")}

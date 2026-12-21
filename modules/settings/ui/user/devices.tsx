@@ -2,21 +2,56 @@
 // Settings → Offline & Geräte: the desktop app's own settings (inside the
 // app only), the offline copy on this device and how offline changes are
 // merged.
+import { useState } from "react";
 import { GearSix } from "@phosphor-icons/react";
+import { INSTALL_HINT_LIMIT, installHintCount, installHintOn, type InstallHintStep } from "@/modules/shared/install-hint";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
 import { desktopOnMac } from "@/modules/ui/native-app";
 import { OfflineSettings } from "@/modules/offline/ui/offline-settings";
-import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
+import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useUserSettings } from "../user-context";
+import { settingsError, useUserSettings } from "../user-context";
 
 export default function DevicesSection() {
   const { boot } = useUserSettings();
   return (
     <>
       <DesktopAppCard />
-      <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} workspaceName={boot.workspace.name} spaces={boot.spaces} pages={boot.pages} />
+      <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} workspaceName={boot.workspace.name} spaces={boot.spaces} pages={boot.pages} appsExtra={<InstallHintRow />} />
     </>
+  );
+}
+
+// "App installieren" in the sidebar (#1374, modules/shared/install-hint.ts): on, or
+// off for good (it also goes after three closes).
+function InstallHintRow() {
+  const t = useT();
+  const { boot, mutate, onRefresh, onError } = useUserSettings();
+  const [count, setCount] = useState(() => installHintCount(boot.installHint));
+  const choose = async (on: boolean) => {
+    const step: InstallHintStep = on ? "show" : "never";
+    const before = count;
+    setCount(on ? 0 : INSTALL_HINT_LIMIT);
+    try {
+      await mutate({ action: "profile.installHint", installHint: step });
+    } catch (e) {
+      setCount(before);
+      onError(settingsError(e));
+      return;
+    }
+    onRefresh().catch((cause) => onError(settingsError(cause)));
+  };
+  return (
+    <SwitchRow
+      anchor="install-hint"
+      label={t("Hinweis „App installieren“ in der Seitenleiste", "“Install the app” hint in the sidebar")}
+      description={t(
+        "Eine kleine Karte unten in der Seitenleiste, nur im Browser. Nach dreimal Schließen kommt sie nicht wieder.",
+        "A small card at the bottom of the sidebar, in the browser only. After closing it three times it does not come back.",
+      )}
+      checked={installHintOn(count)}
+      onChange={choose}
+    />
   );
 }
 

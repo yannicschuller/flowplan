@@ -149,6 +149,7 @@ const labels = {
   Prozent: "Percent",
   // formulas only (#1047)
   Link: "Link",
+  Datum: "Date",
   "Kurz (24. Sept. 2026)": "Short (24 Sept 2026)",
   "Lang (24. September 2026)": "Long (24 September 2026)",
   "Numerisch (24.09.2026)": "Numeric (24.09.2026)",

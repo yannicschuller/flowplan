@@ -10,9 +10,10 @@ import { AI_REASON_TEXT, AI_STREAM_ERROR_MARK as MARK, type AiFeature, type AiRe
 import { databaseNote } from "./database-note";
 import type { ResolvedTitle } from "./title-links";
 
-// Whether the feature can be used (boot.ai from the bootstrap), and whether the AI may read
-// this page (false: show "KI hat keinen Zugriff"): modules/shared/ai-usable.ts.
-export { aiUsable, aiPageReadable } from "@/modules/shared/ai-usable";
+// Whether the feature can be used (boot.ai from the bootstrap; never with the AI switched off in
+// Funktionen, #1374), and whether the AI may read this page (false: show "KI hat keinen
+// Zugriff"): modules/ui/ai-usable.ts.
+export { aiUsable, aiPageReadable } from "@/modules/ui/ai-usable";
 export const aiReasonText = (reason: AiReason | undefined, t: (de: string, en: string) => string) =>
   reason ? t(AI_REASON_TEXT[reason][0], AI_REASON_TEXT[reason][1]) : "";
 

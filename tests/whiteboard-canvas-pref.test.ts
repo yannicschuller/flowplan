@@ -26,10 +26,14 @@ async function account(name: string): Promise<Identity> {
 const rejects = async <Result>(fn: () => Promise<Result>) =>
   await assert.rejects(fn, statusOrZod(400));
 
-test("follows the colour scheme by default; only an explicit “light” keeps it light", () => {
+test("follows the colour scheme by default; only an explicit “light” or “dark” fixes it", () => {
   assert.equal(pref.DEFAULT_WHITEBOARD_CANVAS, "theme");
-  for (const value of [null, undefined, "", "dark", "theme", 0, 1, "LIGHT", {}]) assert.equal(pref.whiteboardCanvasOf(value), "theme", String(value));
+  for (const value of [null, undefined, "", "theme", 0, 1, "LIGHT", "DARK", {}]) assert.equal(pref.whiteboardCanvasOf(value), "theme", String(value));
   assert.equal(pref.whiteboardCanvasOf("light"), "light");
+  assert.equal(pref.whiteboardCanvasOf("dark"), "dark");
+  // #1374: "Dunkel" keeps the canvas dark in light mode too.
+  assert.equal(pref.showsDarkCanvas("dark", true), true);
+  assert.equal(pref.showsDarkCanvas("dark", false), true, "always dark");
   assert.equal(pref.showsDarkCanvas("theme", true), true, "dark mode: dark canvas");
   assert.equal(pref.showsDarkCanvas("theme", false), false, "light mode: light canvas");
   assert.equal(pref.showsDarkCanvas("light", true), false, "kept light");
@@ -60,7 +64,10 @@ test("each person saves the choice; the board itself is unchanged; values are va
   assert.equal((await bootstrap(ben, wid)).whiteboardCanvas, "theme", "only for that person");
   assert.deepEqual(await one<{ updated_at: unknown }>("SELECT updated_at FROM pages WHERE id=?", board.id), before, "the board is not touched");
 
-  for (const bad of ["dark", "", "LIGHT", null, undefined, true, 1, { value: "light" }])
+  assert.deepEqual(await command(anna, { action: "profile.whiteboardCanvas", whiteboardCanvas: "dark" }), { whiteboardCanvas: "dark" });
+  assert.equal((await bootstrap(anna, wid)).whiteboardCanvas, "dark");
+  await command(anna, { action: "profile.whiteboardCanvas", whiteboardCanvas: "light" });
+  for (const bad of ["DARK", "", "LIGHT", "purple", null, undefined, true, 1, { value: "light" }])
     await rejects(() => command(anna, { action: "profile.whiteboardCanvas", whiteboardCanvas: bad }));
   assert.equal((await bootstrap(anna, wid)).whiteboardCanvas, "light", "a rejected value changes nothing");
 
@@ -75,7 +82,8 @@ test("the command is documented in the API", () => {
   const doc = commandActions.find((a) => a.action === "profile.whiteboardCanvas");
   assert.ok(doc);
   assert.equal(doc!.input.safeParse({ action: "profile.whiteboardCanvas", whiteboardCanvas: "light" }).success, true);
-  assert.equal(doc!.input.safeParse({ action: "profile.whiteboardCanvas", whiteboardCanvas: "dark" }).success, false);
+  assert.equal(doc!.input.safeParse({ action: "profile.whiteboardCanvas", whiteboardCanvas: "dark" }).success, true);
+  assert.equal(doc!.input.safeParse({ action: "profile.whiteboardCanvas", whiteboardCanvas: "purple" }).success, false);
 });
 
 test("the setting can be found in the settings search", () => {
@@ -86,6 +94,8 @@ test("the setting can be found in the settings search", () => {
 test("the stylesheet gives the dark canvas the theme's background and grid", () => {
   const css = readFileSync(new URL("../app/whiteboard-board.css", import.meta.url), "utf8");
   assert.match(css, /\.whiteboard\.wb-dark-canvas[^{]*\{\s*background: var\(--bg\);/);
+  // #1374: "Dunkel" in light mode brings the dark theme's colours along.
+  assert.match(css, /:root:not\(\[data-theme="dark"\]\) :is\(\.whiteboard\.wb-dark-canvas[^{]*\{[^}]*--bg: #16151b;[^}]*--text: #ecebf1;/);
   assert.match(css, /\.wb-dark-canvas \.wb-grid-dot \{\s*fill: [^;]*var\(--/);
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(globals, /\.whiteboard \{[^}]*background: #fafbfc;/, "the light canvas stays as before");

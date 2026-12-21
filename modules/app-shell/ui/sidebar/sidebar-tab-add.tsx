@@ -6,7 +6,7 @@
 // a tab's name is edited in place, and its icon comes from a small set
 // (modules/shared/sidebar-layout.ts SIDEBAR_TAB_ICONS).
 import { useEffectEvent, useRef, useState } from "react";
-import { BookOpen, Briefcase, CalendarBlank, ChatsCircle, Flag, Folder, Heart, House, Lightning, Plus, Star, type Icon } from "@phosphor-icons/react";
+import { BookOpen, Briefcase, CalendarBlank, ChatsCircle, EnvelopeSimple, Flag, Folder, Heart, House, Lightning, Plus, Star, type Icon } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -118,7 +118,13 @@ function TabAddList({
   }, []);
   const choices: { id: SidebarTabPreset | "blank"; label: string; Icon: Icon }[] = [
     { id: "blank", label: t("Leerer Tab", "Blank tab"), Icon: Plus },
-    ...presets.map((preset) => (preset === "meetings" ? { id: preset, label: t("Meetings", "Meetings"), Icon: CalendarBlank } : { id: preset, label: t("Chat", "Chat"), Icon: ChatsCircle })),
+    ...presets.map((preset) =>
+      preset === "meetings"
+        ? { id: preset, label: t("Meetings", "Meetings"), Icon: CalendarBlank }
+        : preset === "mail"
+          ? { id: preset, label: t("Mail", "Mail"), Icon: EnvelopeSimple }
+          : { id: preset, label: t("Chat", "Chat"), Icon: ChatsCircle },
+    ),
   ];
   const needle = query.trim().toLocaleLowerCase();
   const shown = choices.filter((choice) => !needle || choice.label.toLocaleLowerCase().includes(needle));

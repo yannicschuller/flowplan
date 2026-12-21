@@ -526,7 +526,12 @@ if [ -z "$OVERLAP" ] && [ -z "$POSTGRES" ] && [ -f "$DATA/restore-pending/READY"
   if [ -f "$DATA/restore-pending/MOVE" ]; then kind=pre-move; fi
   previous="$DATA/$kind-$(date -u +%Y-%m-%dT%H-%M-%S)"
   mkdir -p "$previous"
+  # A scheduled backup restored from Administration brings only the
+  # database: the uploads stay (KEEP-UPLOADS, modules/platform/instance-restore-apply.ts).
+  keep_uploads=
+  if [ -f "$DATA/restore-pending/KEEP-UPLOADS" ] && [ ! -d "$DATA/restore-pending/uploads" ]; then keep_uploads=1; fi
   for name in flowplan.sqlite flowplan.sqlite-wal flowplan.sqlite-shm .flowplan.sqlite-litestream uploads; do
+    if [ "$name" = uploads ] && [ -n "$keep_uploads" ]; then continue; fi
     if [ -e "$DATA/$name" ]; then mv "$DATA/$name" "$previous/$name"; fi
   done
   if [ "$kind" = pre-move ]; then

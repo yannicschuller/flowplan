@@ -328,3 +328,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* Settings → Über Flowplan → "Begriffe für Umsteiger" (#1374,
+   modules/onboarding/ui/migration-terms.tsx). */
+.migration-terms-tool {
+  max-width: 280px;
+  margin-bottom: 14px;
+}

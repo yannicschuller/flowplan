@@ -18,6 +18,7 @@ import { MEETING_LIMITS } from "@/modules/calls/meeting-rules";
 import { REMIND_CHOICES, durationTo, endOf, type MeetingDraft, type MeetingProblem } from "@/modules/scheduling/meeting-wizard";
 import type { freeBusy } from "@/modules/scheduling/freebusy";
 import { formatWhen, localOf, timeZones, zonedMs } from "./meeting-format";
+import { SchedulingGrid } from "./scheduling-grid";
 
 export type MeetingDialogContext = {
   workspaceId: string;
@@ -213,9 +214,17 @@ export function InviteeFields({ ctx, value, onChange }: { ctx: MeetingDialogCont
 // "Zeit finden": everyone's busy times in the two weeks from the chosen day
 // (never what they are), and the free ones to pick; a meeting being moved
 // (`except`) does not count as busy.
-export function FindTime({ ctx, time, members, except, onPick }: { ctx: MeetingDialogContext; time: Time; members: readonly string[]; except?: string; onPick: (start: string) => void }) {
+// "Zeit finden": everyone's busy times in the scheduling grid
+// (modules/scheduling/ui/scheduling-grid.tsx) and the free ones as choices.
+// `onPick` gets the chosen start and length.
+export function FindTime({ ctx, time, members, except, onPick }: { ctx: MeetingDialogContext; time: Time; members: readonly string[]; except?: string; onPick: (start: string, duration: number) => void }) {
   const t = useT();
   const [free, setFree] = useState<FreeBusy | null>(null);
+  const gridPeople = useMemo(() => [ctx.me.id, ...members], [ctx.me.id, members]);
+  const nameOf = useMemo(() => {
+    const names = new Map([[ctx.me.id, ctx.me.name], ...ctx.members.map((m) => [m.id, m.name] as const)]);
+    return (id: string) => names.get(id) ?? "";
+  }, [ctx.me, ctx.members]);
   async function find() {
     const from = Math.max(Date.now(), zonedMs(`${time.start.slice(0, 10)}T00:00`, time.zone));
     const q = new URLSearchParams({
@@ -234,6 +243,18 @@ export function FindTime({ ctx, time, members, except, onPick }: { ctx: MeetingD
       <button type="button" className="button compact" onClick={() => { find().catch(reportError); }}>
         <MagnifyingGlass size={14} aria-hidden="true" /> {t("Zeit finden", "Find a time")}
       </button>
+      {free && (
+        <SchedulingGrid
+          workspaceId={ctx.workspaceId}
+          people={gridPeople}
+          names={nameOf}
+          start={time.start}
+          duration={time.duration}
+          zone={time.zone}
+          except={except}
+          onChange={onPick}
+        />
+      )}
       {free && free.people.some((p) => !p.shared) && (
         <p className={NOTE}>
           {t("Ohne freigegebene Zeiten:", "Without shared times:")} {free.people.filter((p) => !p.shared).map((p) => p.name).join(", ")}
@@ -245,7 +266,7 @@ export function FindTime({ ctx, time, members, except, onPick }: { ctx: MeetingD
             {free.slots.map((s) => {
               const value = localOf(s, time.zone);
               return (
-                <button type="button" key={s} className="button compact aria-pressed:border-ring" aria-pressed={value === time.start} onClick={() => onPick(value)}>
+                <button type="button" key={s} className="button compact aria-pressed:border-ring" aria-pressed={value === time.start} onClick={() => onPick(value, time.duration)}>
                   {formatWhen(s, time.duration, time.zone, LOCALE_TAG)}
                 </button>
               );

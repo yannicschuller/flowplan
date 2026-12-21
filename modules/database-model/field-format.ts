@@ -1,11 +1,11 @@
 import { isCellNumber, isCellText } from "./empty-value";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { currencies } from "@/modules/i18n/currencies";
-import { formatDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
+import { formatDateValue, sqlTimestampToIso, validDateValue } from "@/modules/shared/date-values";
 import type { ClockHours } from "@/modules/shared/clock-pref";
 import { cellText } from "@/modules/shared/cell-text";
 import { isTimestampType } from "./date-field-types";
-import { LINK_FORMAT } from "./cell-links";
+import { FORMULA_DATE_FORMAT, isFormulaDate, LINK_FORMAT } from "./cell-links";
 import type { Field, Row } from "@/modules/shared/types";
 
 export { isTimestampType, currencies };
@@ -27,7 +27,11 @@ export const numberFormats = Object.fromEntries<string>([
 // Formulas also offer "Link" (#1047): a text result that is an http(s)
 // address shows as a link (modules/database-model/cell-links.ts formulaHref). Not for number
 // properties.
-export const formulaFormats = Object.fromEntries<string>([...Object.entries(numberFormats), [LINK_FORMAT, "Link"]]);
+// And "Datum" (#1385): a date or timestamp result shows like a date property
+// in the standard format, times in the reader's clock; any other result
+// stays as computed.
+export { FORMULA_DATE_FORMAT, isFormulaDate } from "./cell-links";
+export const formulaFormats = Object.fromEntries<string>([...Object.entries(numberFormats), [LINK_FORMAT, "Link"], [FORMULA_DATE_FORMAT, "Datum"]]);
 export const dateFormats = Object.fromEntries<string>([
   ["", "Kurz (24. Sept. 2026)"],
   ["long", "Lang (24. September 2026)"],
@@ -77,11 +81,12 @@ export function formatNumber(value: number, format = "", decimals?: number, tag:
 // carry their own sign, so they show none. Stored values stay plain numbers.
 export const UNIT_MAX = 12;
 export const UNIT_SPACE = "\u202f";
-export const unitFormat = (format = "") => format !== "percent" && format !== LINK_FORMAT && !Object.hasOwn(currencies, format);
+export const unitFormat = (format = "") =>
+  format !== "percent" && format !== LINK_FORMAT && format !== FORMULA_DATE_FORMAT && !Object.hasOwn(currencies, format);
 // A formula's number result in the chosen number format or with a unit;
-// "Link" is no number format, so a number stays as computed.
+// "Link" and "Datum" are no number formats, so a number stays as computed.
 export const formulaNumberFormat = (field: Pick<Field, "format" | "unit">) =>
-  (!!field.format && field.format !== LINK_FORMAT) || !!fieldUnit(field);
+  (!!field.format && field.format !== LINK_FORMAT && field.format !== FORMULA_DATE_FORMAT) || !!fieldUnit(field);
 export function fieldUnit(field?: Pick<Field, "format" | "unit">) {
   const unit = field?.unit?.trim();
   return unit && unitFormat(field?.format) ? unit : "";
@@ -134,6 +139,19 @@ export function formatTimestamp(
 ) {
   return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours) : "";
 }
+// A formula's date or timestamp result with the format "Datum" (#1385),
+// like a date property in the standard format (times in the reader's clock,
+// `hours` where the caller knows it); null for any other formula or result
+// (it then shows as computed). Exports and the API keep the ISO value.
+export function formulaDateText(
+  field: Pick<Field, "type" | "format">,
+  value: Row["cells"][string],
+  zone?: string,
+  hours?: ClockHours,
+): string | null {
+  if (!isFormulaDate(field) || !validDateValue(value)) return null;
+  return formatFieldDate(value, undefined, zone, hours);
+}
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
@@ -147,6 +165,8 @@ export function displayText(
     return formatFieldDate(value, field, zone, hours);
   if (isTimestampType(field.type) && isCellText(value))
     return formatTimestamp(value, field, zone, hours);
+  const formulaDate = formulaDateText(field, value, zone, hours);
+  if (formulaDate !== null) return formulaDate;
   return cellText(value);
 }
 

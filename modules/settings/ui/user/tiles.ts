@@ -11,17 +11,18 @@ import type { TileBar, TileSummary } from "../shell";
 type T = (de: string, en: string) => string;
 
 // Speicher & KI: storage and the AI quota as bars, where the storage comes
-// from as the line. No AI on the instance: no AI bar.
-export function usageTile(boot: Bootstrap, quota: QuotaStatus | null, t: T, tag: string): TileSummary {
+// from as the line. No AI on the instance, or switched off in Funktionen
+// (#1374): no AI bar.
+export function usageTile(boot: Bootstrap, quota: QuotaStatus | null, t: T, tag: string, aiShown = true): TileSummary {
   const bars: TileBar[] = [];
   const storage = boot.myLimits ? storageSummary(boot.myLimits, t, tag) : null;
   if (storage) bars.push({ label: t("Speicher", "Storage"), text: storage.text, share: storage.share });
-  const ai = boot.user.demo ? null : aiSummary(boot.ai, quota, t, tag);
+  const ai = boot.user.demo || !aiShown ? null : aiSummary(boot.ai, quota, t, tag);
   if (ai && ai.state !== "none") bars.push({ label: t("KI", "AI"), text: ai.text, share: ai.share });
   return { line: storage?.source, bars };
 }
 
-export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: QuotaStatus | null = null, tag = "de-DE") {
+export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: QuotaStatus | null = null, tag = "de-DE", aiShown = true) {
   const managed = boot.managedSpaces?.length ?? 0;
   const members = boot.members.length;
   const guests = boot.members.filter((m) => m.guest).length;
@@ -33,7 +34,7 @@ export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: Quot
   const custom = prefs ? kindsFor(!!boot.user.isAdmin).filter((k) => prefs[k] && (["inbox", "push", "email", "messenger"] as const).some((c) => prefs[k][c] !== notificationDefaults[k][c])).length : 0;
   const webhookOwner = owner && !boot.user.demo;
   return {
-    usage: usageTile(boot, quota, t, tag),
+    usage: usageTile(boot, quota, t, tag, aiShown),
     account: {
       line: boot.user.email,
       badge: boot.localAccount ? t("E-Mail-Konto", "E-mail account") : boot.ldapAccount ? "LDAP" : "SSO",
@@ -50,7 +51,7 @@ export function userTiles(boot: Bootstrap, theme: ThemeChoice, t: T, quota: Quot
     appearance: {
       line: [
         boot.language ? LANGUAGES[boot.language].name : t("Sprache automatisch", "Language automatic"),
-        theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Hell/Dunkel automatisch", "Light/dark automatic"),
+        theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Design wie das Gerät", "Theme follows device"),
       ].join(" · "),
     },
     // The workspace group (work package B): what the bootstrap knows.

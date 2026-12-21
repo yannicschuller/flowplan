@@ -88,7 +88,7 @@ test.describe("tabs in long settings sections", () => {
     await page.goto("/#settings/instance/storage/restore");
     await expect(page.getByRole("tab", { name: "Umzug & Wiederherstellen" })).toHaveAttribute("aria-selected", "true", { timeout: LOAD });
     await expect(page.getByRole("region", { name: "Aus Sicherung wiederherstellen" })).toBeVisible({ timeout: LOAD });
-    await expect(page.getByRole("region", { name: "Sicherungen" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Einstellungen der Sicherung" })).toHaveCount(0);
     // Two cards once named "Belegung": the picture is "Auf einen Blick".
     await page.getByRole("tab", { name: "Belegung" }).click();
     await expect(page.getByRole("region", { name: "Auf einen Blick" })).toBeVisible({ timeout: LOAD });

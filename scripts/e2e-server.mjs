@@ -57,6 +57,10 @@ const child = spawn(process.execPath, several ? [join(root, "scripts/processes.m
     FLOWPLAN_E2E_DEMO: "1",
     // German for the specs (scripts/build-e2e.mjs; modules/i18n/i18n.ts).
     NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: process.env.NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES ?? "de",
+    // The mail client's fake servers (tests/browser/mail.spec.ts): these
+    // made-up hosts go to local ports through the relay – honoured only by
+    // this build (modules/mail/mail-relay.ts e2eMailRoutes).
+    FLOWPLAN_E2E_MAIL_RELAY: readFileSync(join(root, "tests/fixtures/mail/e2e-hosts.json"), "utf8"),
     // The update check asks the stand-in above, never GitHub.
     FLOWPLAN_UPDATE_URL: process.env.FLOWPLAN_UPDATE_URL || releasesUrl,
     // The BookStack import's spec asks a mock on 127.0.0.1 (#329).

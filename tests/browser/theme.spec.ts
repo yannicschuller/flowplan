@@ -19,7 +19,7 @@ test("the appearance follows the device unless light or dark is chosen", async (
 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#settings/appearance");
-  const appearance = page.getByRole("combobox", { name: "Erscheinungsbild" });
+  const appearance = page.getByRole("combobox", { name: "Design", exact: true });
   await expect(appearance).toHaveValue("system");
   expect(await theme()).toBe("dark");
   // The device switches to light: the open page follows.
@@ -31,10 +31,10 @@ test("the appearance follows the device unless light or dark is chosen", async (
   await expect.poll(theme).toBe("dark");
   await page.reload();
   expect(await theme()).toBe("dark");
-  await expect(page.getByRole("combobox", { name: "Erscheinungsbild" })).toHaveValue("dark");
+  await expect(page.getByRole("combobox", { name: "Design", exact: true })).toHaveValue("dark");
 
   // Back to automatic: light again, like the device.
-  await page.getByRole("combobox", { name: "Erscheinungsbild" }).selectOption("system");
+  await page.getByRole("combobox", { name: "Design", exact: true }).selectOption("system");
   await expect.poll(theme).toBe("light");
   expect(await page.evaluate(() => localStorage.getItem("flowplan-theme"))).toBeNull();
 });

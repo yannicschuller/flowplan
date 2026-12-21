@@ -3557,15 +3557,16 @@
     },
     {
       "from": "modules/ai/client.ts",
-      "to": "modules/shared/ai-usable.ts",
+      "to": "modules/ui/ai-usable.ts",
       "names": [
         "aiUsable",
         "aiPageReadable"
       ],
       "importers": [
         "modules/admin/ui/setup-link-dialog.tsx",
-        "modules/ui/ui/ai-context.tsx",
+        "modules/notifications/ui/weekly-digest-settings.tsx",
         "modules/ui/device.ts",
+        "modules/ui/ui/ai-context.tsx",
         "modules/whiteboards/ui/ai-panel.tsx"
       ]
     },
@@ -5709,6 +5710,60 @@
       ],
       "importers": [
         "modules/mail/mail-relay.ts"
+      ]
+    },
+    {
+      "from": "modules/calendar/caldav-client.ts",
+      "to": "modules/calendar/ical-event.ts",
+      "names": [
+        "EventShow",
+        "icsShow"
+      ]
+    },
+    {
+      "from": "modules/calendar/ui/calendar-connections.tsx",
+      "to": "modules/calendar/ui/calendar-list.tsx",
+      "names": [
+        "useDocsLink",
+        "useSynced",
+        "RowMenu",
+        "CalendarListRow"
+      ]
+    },
+    {
+      "from": "modules/calendar/ui/calendar-sync-status.tsx",
+      "to": "modules/calendar/ui/calendar-mapping-status.tsx",
+      "names": [
+        "MappingStatus",
+        "syncedAt"
+      ]
+    },
+    {
+      "from": "modules/calendar/ui/calendar-sync-status.tsx",
+      "to": "modules/calendar/calendar-sync-view.ts",
+      "names": [
+        "providerName"
+      ]
+    },
+    {
+      "from": "modules/calendar/ui/device-calendar-notice.tsx",
+      "to": "modules/database-model/database-data.ts",
+      "names": [
+        "DeviceCalendarData"
+      ]
+    },
+    {
+      "from": "modules/auth/ui/app-unlock-light.tsx",
+      "to": "modules/auth/ui/app-unlock-cancelled.ts",
+      "names": [
+        "AppUnlockCancelled"
+      ]
+    },
+    {
+      "from": "modules/chat/chat-presence.ts",
+      "to": "modules/chat/presence.ts",
+      "names": [
+        "SourceState"
       ]
     }
   ],

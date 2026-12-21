@@ -4,6 +4,7 @@
 // pass (their own changes do not trigger further automations, so rules
 // cannot loop). Overdue rules are checked by a background tick.
 import { assertContactWritable } from "@/modules/record-access/contact-writable";
+import { assertDeviceCalendarWritable } from "@/modules/record-access/device-calendar-records";
 import { and, eq, isNull, like } from "drizzle-orm";
 import { inSavepoint, one, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
@@ -139,6 +140,8 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   const props = fields || (await storedFields(page.id));
   // Properties an LDAP directory keeps stay as it says (modules/contacts/contacts.ts).
   if (user !== "system") await assertContactWritable(page.id, rowId, before, after);
+  // …and those a device calendar keeps (modules/calendar/device-calendars.ts).
+  if (user !== "system") await assertDeviceCalendarWritable(page.id, rowId, before, after);
   await checkParent(page, rowId, props, before, after);
   await checkWipLimits(page, props, before, after);
   await checkWorkflow(user, page, props, settings, before, after);

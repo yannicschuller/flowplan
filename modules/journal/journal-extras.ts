@@ -16,6 +16,7 @@ import { journalUnlocksTable } from "@/modules/platform/db-schema/journal-unlock
 import { loginFailuresTable } from "@/modules/platform/db-schema/login-failures";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
+import { passkeysTable } from "@/modules/platform/db-schema/passkeys";
 import { publicationPagesTable } from "@/modules/platform/db-schema/publication-pages";
 import { publicationsTable } from "@/modules/platform/db-schema/publications";
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
@@ -25,7 +26,8 @@ import { isContinuedTask, taskStatusOf } from "@/modules/document-model/task-sta
 import { failuresSince } from "@/modules/auth/login-failures";
 import { htmlState, stateHtml } from "@/modules/document-model/document-server";
 import { HttpError } from "@/modules/platform/http-error";
-import { isGuest, memberRole, pageRole } from "@/modules/workspaces/permissions";
+import { appUnlockInfo, dropAppUnlockTarget } from "@/modules/auth/app-unlock";
+import { isGuest, memberRole, pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { isCellText } from "@/modules/database-model/empty-value";
 import { calendarRange } from "@/modules/database-model/database-calendar";
 import { visibleRows } from "@/modules/record-access/row-access";
@@ -418,11 +420,14 @@ export async function setJournalLock(user: Identity, journal: Page, pin: string 
         kind: "security",
       });
   }
+  // Whoever sets the PIN may later unlock with their passkey.
   await orm
     .update(journalSettingsTable)
-    .set({ lock_hash: pin ? pinHash(pinSchema.parse(pin)) : null })
+    .set({ lock_hash: pin ? pinHash(pinSchema.parse(pin)) : null, lock_set_by: pin ? user.id : null })
     .where(eq(journalSettingsTable.page_id, journal.id));
   await orm.delete(journalUnlocksTable).where(eq(journalUnlocksTable.page_id, journal.id));
+  // Face ID in the app (modules/auth/app-unlock.ts) was set up with the old PIN.
+  await dropAppUnlockTarget({ kind: "journal", id: journal.id });
   if (pin) await unlockUntil(user, journal);
   return { revoked: pin ? (await revokePublicAccess(user, journal)) : 0 };
 }
@@ -527,6 +532,58 @@ async function pinAttemptsAlert(user: Identity, journal: Page): Promise<[string,
       journal.id,
     ],
   ];
+}
+// Unlocking with a passkey instead of the PIN: only the person who set
+// the PIN – for a PIN set before that was stored, whoever created the
+// journal. Everybody else still enters the PIN. The device verifies the
+// person (Face ID, Touch ID, Windows Hello, device PIN), checked in
+// modules/auth/local-auth.ts passkeyUnlock like the unlock of protected pages
+// (modules/page-locks/protected-pages.ts). Without a PIN there is nothing to unlock.
+export const JOURNAL_NO_PIN = "Dieses Journal hat keine PIN.";
+export const JOURNAL_PASSKEY_SETTER_ONLY = "Mit einem Passkey entsperrt nur, wer die PIN gesetzt hat.";
+function pinSetter(journal: Page, row?: Awaited<ReturnType<typeof settingsRow>>) {
+  if (!row?.lock_hash) return null;
+  return row.lock_set_by || journal.created_by || null;
+}
+export async function mayUnlockJournalWithPasskey(user: Identity, journal: Page) {
+  return !user.apiScope && pinSetter(journal, await settingsRow(journal.id)) === user.id;
+}
+// What the lock screen offers the person: the passkey button only to the
+// one who set the PIN, and only with a passkey in their account.
+export async function journalLockPasskey(user: Identity, journal: Page) {
+  return (await mayUnlockJournalWithPasskey(user, journal)) && (await orm.select({ one: q`1` }).from(passkeysTable).where(eq(passkeysTable.user_id, user.id)).limit(1)).length > 0;
+}
+// Face ID, Touch ID or the fingerprint in the app (modules/auth/app-unlock.ts): the
+// same rule as the passkey – only whoever set the PIN.
+export async function journalAppUnlock(user: Identity, journal: Page) {
+  return await appUnlockInfo(user, { kind: "journal", id: journal.id }, await mayUnlockJournalWithPasskey(user, journal));
+}
+// After the passkey was confirmed: the journal opens like with the right
+// PIN (15 minutes, the lock button ends it). Failed or cancelled passkeys
+// never count against the PIN's limits.
+export async function unlockJournalWithPasskey(user: Identity, journal: Page, setterOnly = JOURNAL_PASSKEY_SETTER_ONLY) {
+  const row = await settingsRow(journal.id);
+  if (!row?.lock_hash) throw new HttpError(409, JOURNAL_NO_PIN);
+  if (!(await mayUnlockJournalWithPasskey(user, journal))) throw new HttpError(403, setterOnly);
+  await unlockUntil(user, journal);
+}
+// The route's step (POST /api/auth/journal-passkey) once the passkey is
+// verified: the journal by its id, readable for the person. The same for
+// Face ID in the app (POST /api/auth/journal-app-unlock, modules/auth/app-unlock.ts).
+export async function unlockJournalPageWithPasskey(user: Identity, pageId: string, setterOnly = JOURNAL_PASSKEY_SETTER_ONLY) {
+  const journal = await requirePage(user, pageId);
+  if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
+  await unlockJournalWithPasskey(user, journal, setterOnly);
+}
+export const JOURNAL_APP_SETTER_ONLY = "Mit Biometrie entsperrt nur, wer die PIN gesetzt hat.";
+// Setting up Face ID in the app for a journal (POST
+// /api/auth/app-unlock-register): only whoever set the PIN, and only with
+// the PIN – checked under its limits like at the lock screen.
+export async function proveJournalPin(user: Identity, pageId: string, pin: string) {
+  const journal = await requirePage(user, pageId);
+  if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
+  if (!(await mayUnlockJournalWithPasskey(user, journal))) throw new HttpError(403, JOURNAL_APP_SETTER_ONLY);
+  await unlockJournal(user, journal, pin);
 }
 export async function lockJournalNow(user: Identity, journal: Page) {
   await orm.delete(journalUnlocksTable).where(and(eq(journalUnlocksTable.user_id, user.id), eq(journalUnlocksTable.page_id, journal.id)));

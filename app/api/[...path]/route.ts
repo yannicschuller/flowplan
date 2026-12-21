@@ -5,6 +5,7 @@ import { apiRoutes, matchApiRoute, routeMethod } from "@/modules/platform/api-ro
 import { blockedRequest } from "@/modules/auth/security-events";
 import { isBrandingAssetRead, isPublicApiPath, publicPagesHost, requestHost } from "@/modules/publishing/public-pages";
 import * as general from "./handler";
+import * as adminBackups from "../admin/backups/handler";
 import * as adminDirectory from "../admin/directory/handler";
 import * as adminInstanceBackup from "../admin/instance-backup/handler";
 import * as adminInstanceMove from "../admin/instance-move/handler";
@@ -30,6 +31,7 @@ import * as chatWebhooksToken from "../chat/webhooks/[token]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as contacts from "../contacts/handler";
+import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
 import * as exportConfluence from "../export/confluence/handler";
 import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
@@ -41,7 +43,10 @@ import * as filesIdHtml from "../files/[id]/html/handler";
 import * as filesIdInk from "../files/[id]/ink/handler";
 import * as filesIdName from "../files/[id]/name/handler";
 import * as filesIdOffice from "../files/[id]/office/handler";
+import * as mailAi from "../mail/ai/handler";
 import * as mailVault from "../mail/vault/handler";
+import * as mailShares from "../mail/shares/handler";
+import * as mailCard from "../mail/card/handler";
 import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
@@ -100,6 +105,7 @@ import * as shareTokenInk from "../share/[token]/ink/handler";
 import * as shareTokenLive from "../share/[token]/live/handler";
 import * as shareTokenNotebook from "../share/[token]/notebook/handler";
 import * as shareToken from "../share/[token]/handler";
+import * as shareTokenSearch from "../share/[token]/search/handler";
 import * as shareTokenUnlock from "../share/[token]/unlock/handler";
 import * as siteInfo from "../site-info/handler";
 import * as ticketsToken from "../tickets/[token]/handler";
@@ -114,6 +120,7 @@ import * as whiteboardsIdLinks from "../whiteboards/[id]/links/handler";
 import * as workflowHooksToken from "../workflow-hooks/[token]/handler";
 
 const routes = apiRoutes([
+  ["admin/backups", adminBackups],
   ["admin/directory", adminDirectory],
   ["admin/instance-backup", adminInstanceBackup],
   ["admin/instance-move", adminInstanceMove],
@@ -139,6 +146,7 @@ const routes = apiRoutes([
   ["clipper/[action]", clipperAction],
   ["clips/[...path]", clipsPath],
   ["contacts", contacts],
+  ["device-calendars/[[...path]]", deviceCalendarsPath],
   ["export/confluence", exportConfluence],
   ["export/docx", exportDocx],
   ["export/epub", exportEpub],
@@ -165,7 +173,10 @@ const routes = apiRoutes([
   ["issue-sync/hook/[token]", issueSyncHookToken],
   ["issue-sync/preview", issueSyncPreview],
   ["issue-sync", issueSync],
+  ["mail/ai", mailAi],
   ["mail/vault", mailVault],
+  ["mail/shares", mailShares],
+  ["mail/card", mailCard],
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
   ["mcp", mcp],
@@ -209,6 +220,7 @@ const routes = apiRoutes([
   ["share/[token]/nextcloud/[[...path]]", shareTokenNextcloudPath],
   ["share/[token]/notebook", shareTokenNotebook],
   ["share/[token]", shareToken],
+  ["share/[token]/search", shareTokenSearch],
   ["share/[token]/unlock", shareTokenUnlock],
   ["site-info", siteInfo],
   ["tickets/[token]", ticketsToken],

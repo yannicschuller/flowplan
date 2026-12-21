@@ -79,6 +79,8 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
         return view(t("Papierkorb", "Trash"));
       case "chat":
         return view(t("Chat", "Chat"));
+      case "mail":
+        return view(t("Mail", "Mail"));
       case "meetings":
         return view(t("Meetings", "Meetings"));
       case "home":

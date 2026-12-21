@@ -5,7 +5,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useRef, useState } from "react";
 import { CalendarPlus, Copy } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
-import { canInstallProfile, installProfile } from "./caldav-profile";
+import { canInstallProfile, installProfile } from "./caldav-profile-install";
 import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";

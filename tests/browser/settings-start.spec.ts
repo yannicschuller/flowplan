@@ -57,7 +57,7 @@ test("a member: the start page's tiles, no instance anywhere", async ({ page }, 
   await expect(usage.getByRole("img", { name: /^Speicher: / })).toBeVisible();
   await expect(usage.getByRole("link", { name: /^Speicher/ })).toHaveAttribute("href", "#settings/usage/storage");
   const setup = page.locator(".sv-start-setup");
-  await expect(setup.getByRole("link", { name: /^Erscheinungsbild/ })).toHaveAttribute("href", "#settings/appearance");
+  await expect(setup.getByRole("link", { name: /^Design/ })).toHaveAttribute("href", "#settings/appearance");
   await expect(setup.getByRole("link", { name: /^Benachrichtigungen/ })).toHaveAttribute("href", "#settings/notifications");
   await expect(setup.getByRole("link", { name: /^Dieses Gerät/ })).toHaveAttribute("href", "#settings/devices");
   await expect(page.getByRole("radiogroup", { name: "Einstellungsstufe" })).toBeVisible();

@@ -4,7 +4,12 @@
 //     events modules/calendar/calendar-sync.ts brings into the database views they
 //     mapped; no request leaves the server for this),
 //   - Flowplan calendars: records of calendar views in the workspace whose
-//     person property names them.
+//     person property names them,
+//   - further sources registered with registerBusySource.
+// A synced event marked free (transparent) is not busy; one marked out of
+// office is busy and also "out" – all-day ones too, over their whole days
+// in the view's time zone (the chat's "Abwesend bis …",
+// modules/scheduling/calendar-status.ts).
 // Only busy blocks leave the server – start and end, merged – never a
 // title, a database, a record or which source it came from. Who switched
 // it off (Settings → Profil, "In der Terminsuche zeigen") shows as
@@ -14,8 +19,8 @@
 import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { HttpError } from "@/modules/platform/http-error";
-import { and, eq, isNull, like } from "drizzle-orm";
-import { all } from "@/modules/platform/db";
+import { and, eq, inArray, isNull, like } from "drizzle-orm";
+import { all, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -30,7 +35,7 @@ import { fullMember, timeOf, type MeetingRow } from "@/modules/calls/meetings";
 import { occurrenceStarts, validZone } from "@/modules/shared/time";
 import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/modules/calls/meeting-rules";
 
-type Block = [number, number];
+export type Block = [number, number];
 const DAY = 86_400_000;
 const FREEBUSY_MAX_DAYS = 62;
 export const FREEBUSY_MAX_PEOPLE = 30;
@@ -72,25 +77,53 @@ export function freeSlots(busy: Block[][], from: number, to: number, duration: n
   return out;
 }
 
+// The first time from `after` on when all of `busy` are free for
+// `duration` minutes – on weekdays 8–18 in `zone`, as the suggestions –
+// within `days` days; null when there is none ("Nächste freie Zeit").
+export function nextFreeSlot(busy: Block[][], after: number, duration: number, zone: string, days = 28): number | null {
+  return freeSlots(busy, after, after + days * DAY, duration, zone, { max: 1 })[0] ?? null;
+}
+
 // ---- Sources ----
 
-async function meetingBlocks(userId: string, from: number, to: number, except?: string): Promise<Block[]> {
+// Busy blocks of a person; `out`: the part of them that is out of office
+// (an all-day or timed event shown as "oof" in a connected calendar).
+export type PersonBusy = { busy: Block[]; out: Block[] };
+// Which meetings make someone busy: "invited" (finding a time) – organiser
+// or invited and not declined; "attending" (the chat's status) – organiser,
+// or accepted or tentative, as "Im Meeting" reads it.
+type MeetingRule = "invited" | "attending";
+type Collected = Map<string, { busy: Block[]; out: Block[] }>;
+const slot = (map: Collected, userId: string) => {
+  let entry = map.get(userId);
+  if (!entry) map.set(userId, (entry = { busy: [], out: [] }));
+  return entry;
+};
+
+async function meetingBlocks(map: Collected, userIds: string[], from: number, to: number, rule: MeetingRule, except?: string) {
+  const answers = rule === "invited" ? "a.response<>'declined'" : "a.response IN ('accepted','tentative')";
+  const people = JSON.stringify(userIds);
   // Raw: the whole meeting row, read as a MeetingRow.
   const rows = await all<MeetingRow>(
     `SELECT m.* FROM sched_meetings m WHERE m.status='scheduled' AND m.starts_at<? AND (m.ends_at IS NULL OR m.ends_at>?)
-       AND (m.organizer_id=? OR EXISTS(SELECT 1 FROM sched_attendees a WHERE a.meeting_id=m.id AND a.user_id=? AND a.response<>'declined'))
-     LIMIT 1000`,
+       AND (m.organizer_id IN ${sql.jsonValues()} OR EXISTS(SELECT 1 FROM sched_attendees a WHERE a.meeting_id=m.id AND a.user_id IN ${sql.jsonValues()} AND ${answers}))
+     LIMIT 2000`,
     to,
     from,
-    userId,
-    userId,
+    people,
+    people,
   );
-  const out: Block[] = [];
+  const wanted = new Set(userIds);
   for (const m of rows) {
     if (m.id === except) continue;
-    for (const s of occurrenceStarts(timeOf(m), from, to, 500)) out.push([s, s + m.duration_min * 60_000]);
+    const who = new Set<string>();
+    if (m.organizer_id && wanted.has(m.organizer_id)) who.add(m.organizer_id);
+    for (const a of await all<{ user_id: string }>(`SELECT a.user_id FROM sched_attendees a WHERE a.meeting_id=? AND a.user_id IS NOT NULL AND ${answers}`, m.id))
+      if (wanted.has(a.user_id)) who.add(a.user_id);
+    if (!who.size) continue;
+    const blocks = occurrenceStarts(timeOf(m), from, to, 500).map<Block>((s) => [s, s + m.duration_min * 60_000]);
+    for (const u of who) slot(map, u).busy.push(...blocks);
   }
-  return out;
 }
 
 const calendarEntries = z.array(z.unknown());
@@ -115,20 +148,42 @@ const calendarColumns = z.object({
   dateField: dateFieldId,
   endDateField: dateFieldId,
 });
-function calendarView(json: string, viewId?: string): View | undefined {
+// The view's time zone: all-day out-of-office records cover their whole
+// days there.
+const calendarZone = z.object({ calendar: z.object({ timeZone: z.string().optional() }).optional() }).catch({});
+function calendarView(json: string, viewId?: string): { view: View; zone?: string } | undefined {
   for (const view of calendarEntries.parse(JSON.parse(json))) {
     if (!z.util.isObject(view) || (viewId === undefined ? view.type !== "calendar" : view.id !== viewId)) continue;
     const columns = calendarColumns.safeParse(view);
     if (!columns.success) return;
-    return { ...columns.data, type: "calendar", filters: [], sorts: [] };
+    return { view: { ...columns.data, type: "calendar", filters: [], sorts: [] }, zone: calendarZone.parse(view).calendar?.timeZone };
   }
 }
-// Timed records of a database view in the window (all-day ones are dates,
-// not busy hours; they are left out).
-async function rowBlocks(pageId: string, fields: Field[], view: View, from: number, to: number, keep: (cells: Row["cells"]) => boolean): Promise<Block[]> {
-  const out: Block[] = [];
+// The instants of an all-day range (first and last day, inclusive) in a zone.
+export function dayRange(first: string, last: string, zone: string): Block {
+  const at = (date: Temporal.PlainDate) => date.toZonedDateTime({ timeZone: zone }).epochMilliseconds;
+  return [at(Temporal.PlainDate.from(first)), at(Temporal.PlainDate.from(last).add({ days: 1 }))];
+}
+// Records of a database view in the window, each read once: timed ones
+// are busy; all-day ones are dates, not busy hours, and are left out –
+// unless `show` marks them out of office (then the whole days, in the
+// view's time zone). `found` gets each record's block, its cells and
+// whether it is out of office. `show`: how a record's event counts
+// (connected calendars; else busy).
+async function eachRowBlock(
+  pageId: string,
+  fields: Field[],
+  { view, zone }: { view: View; zone?: string },
+  from: number,
+  to: number,
+  found: (block: Block, cells: Row["cells"], out: boolean) => void,
+  show: Map<string, string | null> = new Map(),
+) {
+  const dayZone = zone && validZone(zone) ? zone : "UTC";
   const rows = await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, pageId)).limit(5000);
   for (const r of rows) {
+    const kind = show.get(r.id) ?? null;
+    if (kind === "free") continue;
     let cells: Row["cells"];
     try {
       cells = JSON.parse(r.cells);
@@ -136,26 +191,60 @@ async function rowBlocks(pageId: string, fields: Field[], view: View, from: numb
       console.error("Free/busy: a record's cells are no JSON, left out", { database: pageId, row: r.id });
       continue;
     }
-    if (!keep(cells)) continue;
     const range = calendarRange({ cells }, fields, view, "UTC");
-    if (!range || !range.timed || range.endMs <= from || range.startMs >= to) continue;
-    out.push([range.startMs, range.endMs]);
+    if (!range) continue;
+    let block: Block;
+    if (range.timed) block = [range.startMs, range.endMs];
+    else if (kind === "oof") {
+      try {
+        block = dayRange(range.start, range.end, dayZone);
+      } catch {
+        continue;
+      }
+    } else continue;
+    if (block[1] <= from || block[0] >= to) continue;
+    found(block, cells, kind === "oof");
   }
-  return out;
 }
-async function connectedBlocks(userId: string, from: number, to: number): Promise<Block[]> {
-  const out: Block[] = [];
+async function connectedBlocks(map: Collected, userIds: string[], from: number, to: number) {
   const c = calendarSyncMappingsTable;
   const d = databasesTable;
-  for (const map of await orm.select({ page_id: c.page_id, view_id: c.view_id }).from(c).where(eq(c.user_id, userId)).limit(20)) {
-    const [db] = await orm.select({ page_id: d.page_id, fields: d.fields, views: d.views }).from(d).where(eq(d.page_id, map.page_id)).limit(1);
-    const view = db && calendarView(db.views, map.view_id);
-    if (db && view) out.push(...(await rowBlocks(db.page_id, calendarFields(db.fields), view, from, to, () => true)));
+  const mappings = await orm.select({ id: c.id, user_id: c.user_id, page_id: c.page_id, view_id: c.view_id }).from(c).where(inArray(c.user_id, userIds)).limit(500);
+  const perUser = new Map<string, number>();
+  for (const mapping of mappings) {
+    // At most 20 calendars per person, as before.
+    const n = (perUser.get(mapping.user_id) ?? 0) + 1;
+    perUser.set(mapping.user_id, n);
+    if (n > 20) continue;
+    const [db] = await orm.select({ page_id: d.page_id, fields: d.fields, views: d.views }).from(d).where(eq(d.page_id, mapping.page_id)).limit(1);
+    const calendar = db && calendarView(db.views, mapping.view_id);
+    if (!db || !calendar) continue;
+    // Raw: free_busy is newer than the generated table schema.
+    const show = new Map(
+      (await all<{ row_id: string; free_busy: string | null }>("SELECT row_id,free_busy FROM calendar_sync_items WHERE mapping_id=? AND free_busy IS NOT NULL", mapping.id)).map((i) => [
+        i.row_id,
+        i.free_busy,
+      ]),
+    );
+    const entry = slot(map, mapping.user_id);
+    await eachRowBlock(
+      db.page_id,
+      calendarFields(db.fields),
+      calendar,
+      from,
+      to,
+      (block, _cells, out) => {
+        entry.busy.push(block);
+        if (out) entry.out.push(block);
+      },
+      show,
+    );
   }
-  return out;
 }
-async function assignedBlocks(userId: string, workspaceId: string, from: number, to: number): Promise<Block[]> {
-  const out: Block[] = [];
+// Flowplan calendars: each calendar database of the workspace read once
+// for everyone asked about.
+async function assignedBlocks(map: Collected, userIds: string[], workspaceId: string, from: number, to: number) {
+  const wanted = new Set(userIds);
   const d = databasesTable;
   const p = pagesTable;
   const dbs = await orm
@@ -165,18 +254,55 @@ async function assignedBlocks(userId: string, workspaceId: string, from: number,
     .where(and(eq(p.workspace_id, workspaceId), isNull(p.deleted_at), like(d.views, '%"calendar"%')))
     .limit(50);
   for (const db of dbs) {
-    const view = calendarView(db.views);
-    if (!view) continue;
+    const calendar = calendarView(db.views);
+    if (!calendar) continue;
     const fields = calendarFields(db.fields);
     const people = fields.filter((f) => f.type === "person");
     if (!people.length) continue;
-    out.push(...(await rowBlocks(db.page_id, fields, view, from, to, (cells) => people.some((f) => personIds(cells[f.id]).includes(userId)))));
+    await eachRowBlock(db.page_id, fields, calendar, from, to, (block, cells) => {
+      const named = new Set(people.flatMap((f) => personIds(cells[f.id])));
+      for (const userId of named) if (wanted.has(userId)) slot(map, userId).busy.push(block);
+    });
   }
-  return out;
 }
 
-async function busyBlocks(userId: string, workspaceId: string, from: number, to: number, except?: string): Promise<Block[]> {
-  return mergeBlocks([...(await meetingBlocks(userId, from, to, except)), ...(await connectedBlocks(userId, from, to)), ...(await assignedBlocks(userId, workspaceId, from, to))], from, to);
+// Further sources of busy times (e.g. calendars read from a device): blocks
+// per person in [from, to). Registered once; a failing source is skipped.
+export type BusySource = (userIds: string[], workspaceId: string, from: number, to: number) => Promise<Map<string, Partial<PersonBusy>>>;
+const busySources = ((globalThis as { flowplanBusySources?: Set<BusySource> }).flowplanBusySources ??= new Set());
+export function registerBusySource(source: BusySource) {
+  busySources.add(source);
+  return () => {
+    busySources.delete(source);
+  };
+}
+
+// Busy and out-of-office blocks of these people in [from, to), merged.
+export async function busyOfPeople(userIds: string[], workspaceId: string, from: number, to: number, options: { except?: string; rule?: MeetingRule } = {}): Promise<Map<string, PersonBusy>> {
+  const map: Collected = new Map();
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return new Map();
+  await meetingBlocks(map, ids, from, to, options.rule ?? "invited", options.except);
+  await connectedBlocks(map, ids, from, to);
+  await assignedBlocks(map, ids, workspaceId, from, to);
+  for (const source of busySources) {
+    try {
+      for (const [userId, found] of await source(ids, workspaceId, from, to)) {
+        if (!ids.includes(userId)) continue;
+        const entry = slot(map, userId);
+        entry.busy.push(...(found.busy ?? []), ...(found.out ?? []));
+        entry.out.push(...(found.out ?? []));
+      }
+    } catch (error) {
+      console.error("Busy source failed", error);
+    }
+  }
+  const out = new Map<string, PersonBusy>();
+  for (const id of ids) {
+    const entry = map.get(id);
+    out.set(id, { busy: mergeBlocks(entry?.busy ?? [], from, to), out: mergeBlocks(entry?.out ?? [], from, to) });
+  }
+  return out;
 }
 
 const freeBusyQuery = z
@@ -207,12 +333,16 @@ export async function freeBusy(user: Identity, input: Parameters<typeof freeBusy
       .limit(1);
     if (!person) continue;
     // Off: nothing at all – not even that the person is free.
-    if (person.freebusy_off && person.id !== user.id) {
-      people.push({ id: person.id, name: person.name, shared: false, busy: [] });
-      continue;
-    }
-    people.push({ id: person.id, name: person.name, shared: true, busy: await busyBlocks(person.id, q.workspaceId, q.from, q.to, q.except) });
+    people.push({ id: person.id, name: person.name, shared: !person.freebusy_off || person.id === user.id, busy: [] });
   }
+  const found = await busyOfPeople(
+    people.filter((p) => p.shared).map((p) => p.id),
+    q.workspaceId,
+    q.from,
+    q.to,
+    { except: q.except },
+  );
+  for (const p of people) if (p.shared) p.busy = found.get(p.id)?.busy ?? [];
   const zone = q.timeZone && validZone(q.timeZone) ? q.timeZone : "UTC";
   const slots = q.duration ? freeSlots(people.filter((p) => p.shared).map((p) => p.busy), Math.max(q.from, Date.now()), q.to, q.duration, zone) : [];
   return { people, slots };

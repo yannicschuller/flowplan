@@ -21,6 +21,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { ForeignObjectsError, dumpSummary } from "@/modules/platform/pg-backup";
 import type { Summary } from "@/modules/shared/restore-types";
 import { localCacheMode, localUploadNames, openUploadStream } from "@/modules/platform/storage";
+import { KEEP_UPLOADS } from "@/modules/platform/instance-restore-apply";
 
 // Whole-instance backups for admins: a consistent SQLite copy, all uploads
 // and a manifest, streamed as ZIP. Restores are validated and applied on
@@ -286,6 +287,36 @@ export async function stageDumpRestore(dumpPath: string, createdAt = ""): Promis
     renameSync(dumpPath, dump);
     const { checked } = await checkDumpBackup(dump);
     const summary: Summary = { createdAt, ...checked, files: 0 };
+    writeFileSync(resolve(staging, "READY"), JSON.stringify(summary));
+    cancelRestore();
+    renameSync(staging, resolve(dir, "restore-pending"));
+    return summary;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+// Stages a scheduled backup of the database (flowplan-….sqlite, moved here
+// from `sqlitePath`) for Administration → Speicher & Sicherung → the list
+// of kept backups (modules/admin/backup-catalog.ts, #1390). Only the database: the
+// files stay as they are (KEEP-UPLOADS; the backup refers to them by id).
+// Applied like every restore at the next start: the database moves to
+// pre-restore-…, on PostgreSQL modules/platform/db-restore.ts loads the file. `check`
+// is the check of the database file (a worker thread in the catalogue).
+export async function stageDatabaseRestore(
+  sqlitePath: string,
+  createdAt = "",
+  check: (path: string) => Promise<Omit<Summary, "createdAt" | "files">> = async (path) => checkBackupDatabase(path),
+): Promise<Summary> {
+  const dir = dataDir(),
+    staging = resolve(dir, `restore-staging-${id()}`);
+  mkdirSync(staging, { recursive: true });
+  try {
+    const database = resolve(staging, "flowplan.sqlite");
+    renameSync(sqlitePath, database);
+    const checked = await check(database);
+    const summary: Summary = { createdAt, ...checked, files: 0, databaseOnly: true };
+    writeFileSync(resolve(staging, KEEP_UPLOADS), "");
     writeFileSync(resolve(staging, "READY"), JSON.stringify(summary));
     cancelRestore();
     renameSync(staging, resolve(dir, "restore-pending"));

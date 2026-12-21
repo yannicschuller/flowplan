@@ -1,38 +1,30 @@
 "use client";
-// Settings → Kalender & Issues → "Kalender auf iPhone, iPad und Mac": the
-// person picks calendar views and gets a configuration profile with a CalDAV
-// account for each (modules/calendar/caldav-profile.ts). In the app the profile opens in
+// Settings → Kalender & Issues → "Auf iPhone, iPad und Mac": the person
+// picks calendar views and gets a configuration profile with a CalDAV
+// account for each (modules/calendar/caldav-profile.ts). A section of its own, folded
+// (the summary says how many are chosen); inside, one row per view grouped
+// by workspace – database, view and space – with a filter once the list is
+// long. In the app the profile opens in
 // Safari (window.FlowplanApp.openInBrowser), on Apple devices the link
 // downloads it, elsewhere a QR code carries it to the phone.
 import { calendarError } from "./calendar-error";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useState } from "react";
-import { DeviceMobile, DownloadSimple } from "@phosphor-icons/react";
+import { DeviceMobile, DownloadSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import { nativeApp } from "@/modules/ui/native-app";
 import { qrModules, qrPath } from "@/modules/shared/qr";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState } from "@/modules/ui/ui/form-primitives";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
+import { useDocsLink } from "./calendar-list";
 
-type Calendar = { pageId: string; viewId: string; page: string; view: string; workspace: string; syncing: boolean };
+type Calendar = { pageId: string; viewId: string; page: string; view: string; workspace: string; space?: string; syncing: boolean };
+// A filter field once there are more than this many views.
+const FILTER_FROM = 8;
 const key = (c: Pick<Calendar, "pageId" | "viewId">) => `${c.pageId}|${c.viewId}`;
-const appleDevice = () =>
-  typeof navigator !== "undefined" && (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-// Whether this device can take the profile directly (the app, Safari, a Mac).
-export const canInstallProfile = () => !!nativeApp()?.openInBrowser || appleDevice();
-
-// A profile link for these calendars, opened where it installs; the link
-// itself when this device cannot install it (shown as QR code).
-export async function installProfile(calendars: Pick<Calendar, "pageId" | "viewId">[]) {
-  const { url } = await api<{ url: string }>("/api/calendar-profile", { calendars });
-  const app = nativeApp();
-  // Profiles install from Safari only, not from the app's web view.
-  if (app?.openInBrowser) app.openInBrowser(url);
-  else if (appleDevice()) location.assign(url);
-  else return url;
-  return null;
-}
+export { canInstallProfile, installProfile } from "./caldav-profile-install";
+import { installProfile } from "./caldav-profile-install";
 
 export function CalDavProfile({ onError }: { onError: (message: string) => void }) {
   const t = useT();
@@ -40,6 +32,8 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
+  const [query, setQuery] = useState("");
+  const docs = useDocsLink();
   const load = useCallback((signal: AbortSignal) => api<{ calendars: Calendar[] }>("/api/calendar-profile", undefined, {}, signal), []);
   useAbortableTask(load, {
     onSuccess: (r) => {
@@ -77,14 +71,22 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
       else next.delete(key(calendar));
       return next;
     });
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = needle ? calendars.filter((c) => [c.page, c.view, c.space, c.workspace].some((v) => v?.toLocaleLowerCase().includes(needle))) : calendars;
+  const workspaces = [...new Set(calendars.map((c) => c.workspace))];
+  const groups = workspaces.map((w) => ({ workspace: w, items: shown.filter((c) => c.workspace === w) })).filter((g) => g.items.length);
   return (
     <SettingGroup
       id="caldav-profile"
-      title={t("Kalender auf iPhone, iPad und Mac", "Calendars on iPhone, iPad and Mac")}
-      description={t(
-        "Ein Konfigurationsprofil richtet die gewählten Kalenderansichten als CalDAV-Konten in Apple Kalender ein – in beide Richtungen, ohne Passwörter abzutippen. Danach in den Einstellungen unter „Profil geladen“ installieren.",
-        "A configuration profile sets up the chosen calendar views as CalDAV accounts in Apple Calendar – both ways, without typing passwords. Then install it in Settings under “Profile Downloaded”.",
-      )}
+      title={t("Auf iPhone, iPad und Mac", "On iPhone, iPad and Mac")}
+      description={
+        <>
+          {t("Kalenderansichten als CalDAV-Konten in Apple Kalender, mit einem Konfigurationsprofil.", "Calendar views as CalDAV accounts in Apple Calendar, with a configuration profile.")}{" "}
+          <a href={docs("views", "kalender-abonnieren", "subscribe-to-a-calendar")} target="_blank" rel="noopener noreferrer">
+            {t("Mehr dazu", "Learn more")}
+          </a>
+        </>
+      }
     >
       {!calendars.length ? (
         <div className="setting-row wide">
@@ -94,46 +96,68 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
         </div>
       ) : (
         <div className="setting-row wide">
-          <div className="setting-control min-w-0 display-grid justify-items-start gap-3">
-            <fieldset className="m-0 display-grid w-full gap-2 border-0 p-0">
-              <legend className="sr-only">{t("Kalender", "Calendars")}</legend>
-              {calendars.map((c) => (
-                <label key={key(c)} className="flex items-start gap-2 text-[0.875rem]">
-                  <input type="checkbox" checked={chosen.has(key(c))} onChange={(e) => toggle(c, e.target.checked)} />
-                  <span>
-                    {c.page || t("Ohne Titel", "Untitled")} · {c.view}
-                    <small className="muted"> – {c.workspace}</small>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-            <button type="button" className="button primary" disabled={busy || !chosen.size} onClick={create}>
-              <DownloadSimple size={15} /> {app ? t("In Apple Kalender einrichten", "Set up in Apple Calendar") : t("Profil laden", "Download profile")}
-            </button>
-            <p className="muted small">
-              {t(
-                "Jedes Profil bekommt eigene Zugänge. „Zugang beenden“ oder ein neues Passwort im Abo-Dialog eines Kalenders beendet alle Zugänge zu ihm, auch die der Profile. Android: DAVx⁵ mit den Zugangsdaten aus diesem Dialog.",
-                "Each profile gets accesses of its own. “End access” or a new password in a calendar's subscribe dialog ends all accesses to it, also those of profiles. Android: DAVx⁵ with the credentials from that dialog.",
+          <details>
+            <summary className="cursor-pointer font-medium wrap-anywhere [[open]>&]:mb-3">
+              {t("Kalenderansichten wählen", "Choose calendar views")} <span className="muted">({t(`${chosen.size} gewählt`, `${chosen.size} chosen`)})</span>
+            </summary>
+            <div className="setting-control min-w-0 display-grid justify-items-start gap-3">
+              {calendars.length > FILTER_FROM && (
+                <div className="flex w-80 max-w-full items-center gap-1.5 rounded-md border border-border px-2 text-muted-foreground">
+                  <MagnifyingGlass size={14} aria-hidden />
+                  <input
+                    type="search"
+                    className="min-w-0 flex-1 border-0 bg-transparent py-1.5 px-0"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t("Filtern …", "Filter …")}
+                    aria-label={t("Kalenderansichten filtern", "Filter calendar views")}
+                  />
+                </div>
               )}
-            </p>
-            {link && (
-              <div className="flex flex-wrap items-center gap-4" role="status">
-                {qr && (
-                  <svg className="totp-qr w-fixed-200 h-fixed-200 max-w-full" role="img" aria-label={t("QR-Code für das Profil", "QR code for the profile")} viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`} shapeRendering="crispEdges">
-                    <rect x={-4} y={-4} width={qr.size + 8} height={qr.size + 8} className="fill-white" />
-                    <path d={qr.path} className="fill-black" />
-                  </svg>
+              {!groups.length && <p className="muted small">{t("Keine Ansicht passt.", "No view matches.")}</p>}
+              {groups.map((g) => (
+                <fieldset key={g.workspace} className="m-0 display-grid w-full min-w-0 gap-0.5 border-0 p-0">
+                  <legend className={workspaces.length > 1 ? "mb-1 p-0 text-xs font-semibold text-muted-foreground" : "sr-only"}>{g.workspace || t("Arbeitsbereich", "Workspace")}</legend>
+                  {g.items.map((c) => (
+                    // A row, not the global label's column with its gap below.
+                    <label key={key(c)} className="mb-0 flex min-w-0 flex-row items-start gap-2.5 rounded-(--radius-sm) px-1 py-1.5 text-md hover:bg-hover">
+                      <input type="checkbox" className="mt-0.5 flex-none" checked={chosen.has(key(c))} onChange={(e) => toggle(c, e.target.checked)} />
+                      <span className="display-grid min-w-0 wrap-anywhere">
+                        <span>{c.page || t("Ohne Titel", "Untitled")}</span>
+                        <small className="muted text-xs">{[c.view, c.space].filter(Boolean).join(" · ")}</small>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+              <button type="button" className="button primary" disabled={busy || !chosen.size} onClick={create}>
+                <DownloadSimple size={15} /> {app ? t("In Apple Kalender einrichten", "Set up in Apple Calendar") : t("Profil laden", "Download profile")}
+              </button>
+              <p className="muted small">
+                {t(
+                  "Danach in den Einstellungen des Geräts unter „Profil geladen“ installieren. Jedes Profil bekommt eigene Zugänge; „Zugang beenden“ im Abo-Dialog eines Kalenders beendet sie alle. Android: DAVx⁵ mit den Zugangsdaten aus diesem Dialog.",
+                  "Then install it in the device's Settings under “Profile Downloaded”. Each profile gets accesses of its own; “End access” in a calendar's subscribe dialog ends them all. Android: DAVx⁵ with the credentials from that dialog.",
                 )}
-                <p className="muted small m-0 flex-[1_1_12.5rem]">
-                  {t(
-                    "Mit der Kamera des iPhones oder iPads scannen und in Safari öffnen. Der Link gilt zehn Minuten und nur einmal.",
-                    "Scan with the camera of the iPhone or iPad and open it in Safari. The link works for ten minutes and only once.",
-                  )}{" "}
-                  <a href={link}>{t("Auf diesem Gerät laden", "Download on this device")}</a>
-                </p>
-              </div>
-            )}
-          </div>
+              </p>
+              {link && (
+                <div className="flex flex-wrap items-center gap-4" role="status">
+                  {qr && (
+                    <svg className="totp-qr w-fixed-200 h-fixed-200 max-w-full" role="img" aria-label={t("QR-Code für das Profil", "QR code for the profile")} viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`} shapeRendering="crispEdges">
+                      <rect x={-4} y={-4} width={qr.size + 8} height={qr.size + 8} className="fill-white" />
+                      <path d={qr.path} className="fill-black" />
+                    </svg>
+                  )}
+                  <p className="muted small m-0 flex-[1_1_12.5rem]">
+                    {t(
+                      "Mit der Kamera des iPhones oder iPads scannen und in Safari öffnen. Der Link gilt zehn Minuten und nur einmal.",
+                      "Scan with the camera of the iPhone or iPad and open it in Safari. The link works for ten minutes and only once.",
+                    )}{" "}
+                    <a href={link}>{t("Auf diesem Gerät laden", "Download on this device")}</a>
+                  </p>
+                </div>
+              )}
+            </div>
+          </details>
         </div>
       )}
     </SettingGroup>

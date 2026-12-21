@@ -35,3 +35,58 @@ export const meetingLive = (m: ListedMeeting, now: number) => m.status === "sche
 // Whether a scheduled meeting is still listed: before its end, or while its
 // call runs past it (#1126).
 export const meetingListed = (m: ListedMeeting, now: number) => m.status === "scheduled" && (m.end > now || !!m.callRunning);
+
+// The agenda of the Calendar tab: the events of the calendars and the
+// scheduled meetings of the next days in one list per day, all-day entries
+// first, then by their start. A meeting whose call runs on (#1126) stays
+// on today. `tone` picks the colour bar: the meetings' own, or one of the
+// chart colours by the calendar's name (the same calendar, the same colour).
+export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string };
+export type AgendaMeeting = ListedMeeting & { id: string; title: string };
+export type AgendaEntry = {
+  key: string;
+  title: string;
+  timed: boolean;
+  start: number | null;
+  end: number | null;
+  source: string;
+  tone: "meeting" | 1 | 2 | 3 | 4 | 5;
+  url?: string;
+  meeting?: AgendaMeeting;
+};
+export type AgendaDay = { day: string; entries: AgendaEntry[] };
+
+export function sourceTone(name: string): 1 | 2 | 3 | 4 | 5 {
+  let hash = 0;
+  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  return ((hash % 5) + 1) as 1 | 2 | 3 | 4 | 5;
+}
+
+// days: the days of the agenda in order (today first).
+export function agendaDays(input: { days: string[]; events: AgendaEvent[]; meetings: AgendaMeeting[]; now: number }): AgendaDay[] {
+  const { days, events, meetings, now } = input;
+  const byDay = new Map<string, AgendaEntry[]>(days.map((d) => [d, []]));
+  events.forEach((e, n) => {
+    const timed = e.timed && Number.isFinite(Date.parse(e.start));
+    byDay.get(e.day)?.push({
+      key: `e:${e.url ?? ""}:${e.day}:${n}`,
+      title: e.title,
+      timed,
+      start: timed ? Date.parse(e.start) : null,
+      end: timed ? Date.parse(e.end) : null,
+      source: e.calendar ?? "",
+      tone: sourceTone(e.calendar ?? ""),
+      url: e.url,
+    });
+  });
+  for (const m of meetings) {
+    if (!meetingListed(m, now)) continue;
+    const live = meetingLive(m, now);
+    const day = live && dayOf(m.start) < days[0] ? days[0] : dayOf(m.start);
+    byDay.get(day)?.push({ key: `m:${m.id}:${m.start}`, title: m.title, timed: true, start: m.start, end: m.end, source: "", tone: "meeting", meeting: m });
+  }
+  return days.map((day) => ({
+    day,
+    entries: byDay.get(day)!.sort((a, b) => Number(a.timed) - Number(b.timed) || (a.start ?? 0) - (b.start ?? 0) || a.title.localeCompare(b.title)),
+  }));
+}

@@ -8,7 +8,9 @@
 //   2 Wann    day, start – end, time zone and repeat; for a poll the
 //             proposed times (three working days pre-filled) and the length
 //   3 Wer     members and addresses by e-mail (where the instance sends
-//             mail), "Zeit finden" (free/busy), the guest link
+//             mail), "Zeit finden" (free/busy: the scheduling grid,
+//             modules/scheduling/ui/scheduling-grid.tsx, and suggestions),
+//             the guest link
 //   4 Extras  where the agenda and minutes page goes, the agenda, the
 //             reminder, and what the call offers (recording)
 //   5 Übersicht  everything at a glance
@@ -345,7 +347,7 @@ function WhoStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogContext
     <div className={STEP}>
       <PlanLine icon={<UsersThree size={18} />} label={t("Eingeladen", "Invited")}>
         <InviteeFields ctx={ctx} value={draft} onChange={change} />
-        {draft.kind === "time" && <FindTime ctx={ctx} time={draft} members={draft.members} onPick={(start) => change({ start })} />}
+        {draft.kind === "time" && <FindTime ctx={ctx} time={draft} members={draft.members} onPick={(start, duration) => change({ start, duration })} />}
       </PlanLine>
       {ctx.guestLinks && (
         <div className="display-grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 text-secondary-text">

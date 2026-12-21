@@ -2,6 +2,7 @@ import { request } from "@playwright/test";
 import { testServers } from "./test-servers";
 
 // Every spec signs in as the development demo account (POST /api/auth/demo).
+// Its "App installieren" card in the sidebar is switched off (#1374).
 // On a fresh data directory that account has not been through the
 // introduction, so the first spec of a run (of a CI shard) gets "Willkommen
 // bei Flowplan" over the page – once it has loaded, on top of whatever the
@@ -22,7 +23,12 @@ async function onboard(baseURL: string) {
     extraHTTPHeaders: { origin: new URL(baseURL).origin, "Accept-Language": "de-DE,de;q=0.9" },
   });
   try {
-    if ((await context.post("/api/auth/demo")).ok()) await context.post("/api/command", { data: { action: "profile.onboarded" } });
+    if ((await context.post("/api/auth/demo")).ok()) {
+      await context.post("/api/command", { data: { action: "profile.onboarded" } });
+      // The sidebar's "App installieren" card (#1374) stays out of the way of
+      // the other specs; tests/browser/workspace-menu.spec.ts switches it on.
+      await context.post("/api/command", { data: { action: "profile.installHint", installHint: "never" } });
+    }
   } catch {
     // No server yet or no demo sign-in: the specs report that themselves.
   } finally {

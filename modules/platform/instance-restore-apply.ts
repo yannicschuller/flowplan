@@ -11,6 +11,9 @@ import { resolve } from "node:path";
 // The files of the data folder an instance move brings along besides the
 // database and uploads (modules/admin/instance-move-pull.ts, MOVE_EXTRAS).
 const MOVE_EXTRAS = ["web-push-keys.json", "secrets.key"];
+// In restore-pending: only the database is restored, the uploads stay
+// (docker/entrypoint.sh reads the same marker).
+export const KEEP_UPLOADS = "KEEP-UPLOADS";
 
 // Swaps a validated instance restore into place before the database opens.
 // The previous state moves to pre-restore-<time> (pre-move-<time> after an
@@ -29,8 +32,10 @@ export function applyPendingRestore(dir: string, options: { dumps?: boolean } = 
   }
   const move = existsSync(resolve(pending, "MOVE"));
   // A dump without files (Administration's restore of a scheduled backup,
-  // modules/admin/instance-backup.ts stageDumpRestore) keeps the files there are.
-  const keepUploads = dump && !existsSync(resolve(pending, "uploads"));
+  // modules/admin/instance-backup.ts stageDumpRestore) keeps the files there are, as
+  // does a scheduled SQLite backup restored from Administration
+  // (KEEP-UPLOADS, modules/admin/instance-backup.ts stageDatabaseRestore, #1390).
+  const keepUploads = (dump || existsSync(resolve(pending, KEEP_UPLOADS))) && !existsSync(resolve(pending, "uploads"));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const previous = resolve(dir, `${move ? "pre-move" : "pre-restore"}-${stamp}`);
   mkdirSync(previous, { recursive: true });

@@ -16,7 +16,6 @@ import { JournalTreeItem, monthLabel } from "@/modules/journal/ui/journal-nav";
 import { childSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
 import { RecordTreeItem } from "../record-tree-item";
 import { PageTreeRow, treeHaptic, useStableActions } from "../page-tree-row";
-import { hasListedChildren } from "@/modules/app-shell/document-list";
 import { allDaysKey, DEFAULT_SIDEBAR_MODE, isFolderKey, journalSidebar, shownTreeIds, todayKey, type SidebarEntry } from "@/modules/shared/journal-nav";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
@@ -25,7 +24,7 @@ import { runWorkspaceAction } from "../background-tasks";
 import type { AddPage } from "../new-page/use-add-page";
 import type { PageDataState } from "../shell-data/use-page-data";
 import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
-import type { DocListPlace } from "../use-doc-list-place";
+import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { ShellEnvironment } from "../use-shell-environment";
 import type { ShellFrames } from "../frames/use-shell-frames";
 import type { JournalOpeners } from "../journal/use-journal-openers";
@@ -45,12 +44,12 @@ import type { WorkspaceView } from "../shell-data/use-workspace-view";
 import { indexById } from "@/modules/document-model/page-path";
 import { useMemo, useRef } from "react";
 import { levelItemOf, VIRTUAL_LEVEL_MIN, VirtualTreeLevel, virtualStep } from "./virtual-tree-level";
-export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view }: { addPageFlow: AddPage; core: PageDataState; dialogs: ShellDialogs; docListPlace: DocListPlace; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; offlineSetup: OfflineSetup; pageOpening: PageOpening; pageSelection: PageSelection; places: Places; selection: SelectionState; sidebarTabState: SidebarTabsState; spaceOrder: SpaceOrder; treeBranchState: TreeBranch; treeDrag: TreeDrag; treeFolds: TreeFolds; treeHandle: TreeHandle; treeUi: TreeUi; view: WorkspaceView }) {
+export function useSpaceTree({ addPageFlow, core, dialogs, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, prefs, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view }: { addPageFlow: AddPage; core: PageDataState; dialogs: ShellDialogs; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; offlineSetup: OfflineSetup; pageOpening: PageOpening; pageSelection: PageSelection; places: Places; prefs: ShellPreferences; selection: SelectionState; sidebarTabState: SidebarTabsState; spaceOrder: SpaceOrder; treeBranchState: TreeBranch; treeDrag: TreeDrag; treeFolds: TreeFolds; treeHandle: TreeHandle; treeUi: TreeUi; view: WorkspaceView }) {
   "use no memo";
   const { addPage, fileDrop, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { act, boot, notify, notifyError, pageId, screen } = core;
-  const { setSpaceExport, setSpaceManager } = dialogs;
-  const { docIndex, placeFromTree } = docListPlace;
+  const { setSpaceExport, setSpacePublish, setSpaceManager } = dialogs;
+  const { featureShown } = prefs;
   const { coarsePointer, phone, t, touchPhone } = env;
   const { pageDrag, pageDragEnded: pageDragEndedRef, setMobile, setPageDrag, tabs, treeDragSource: treeDragSourceRef } = frames;
   const { openJournalToday } = journalOpeners;
@@ -186,8 +185,6 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
         toggleSelected(p.id, e.shiftKey);
         return;
       }
-      // A page with sub-pages becomes the document list's place (#1010).
-      if (hasListedChildren(docIndex, p.id) && placeFromTree({ kind: "page", id: p.id })) return;
       // In the frame worked in (the right one shows it there).
       if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
       runWorkspaceAction(openPage(p.id));
@@ -474,7 +471,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
                 label={sub.name}
                 open={open}
                 onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
-                onOpen={() => !placeFromTree({ kind: "space", id: sub.id }) && openSubspace(sub.id)}
+                onOpen={() => openSubspace(sub.id)}
                 selected={screen === "subspace" && subspaceId === sub.id}
                 className="subspace-row"
                 badge={
@@ -617,6 +614,7 @@ export function useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, fr
         }}
         onOffline={(keep) => runWorkspaceAction(offlineKeep.toggle(item, keep))}
         onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}
+        onPublish={!encrypted && writesIn(sub.id) && featureShown("publishing") ? () => setSpacePublish(sub.id) : undefined}
         onDelete={manage ? () => setSpaceManager({ space: sub, remove: true }) : undefined}
         onClose={close}
         onRestoreFocus={() =>

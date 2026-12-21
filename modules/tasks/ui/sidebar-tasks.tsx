@@ -3,15 +3,16 @@
 // tasks – the start page widget's list (modules/tasks/ui/my-tasks.tsx with
 // `widget`, #1029): overdue, today and the next seven days first ("Fällig:
 // Diese Woche"), its filter chip to see more, "Alle" opens My tasks.
-// Loaded when the tab is first shown (modules/app-shell/ui/workspace-app.tsx); the
-// filters chosen here last for this visit.
+// Loaded when the tab is first shown (modules/app-shell/ui/workspace-app.tsx) – or
+// ahead, when the pointer rests on the tab (modules/app-shell/ui/sidebar-tab-preload.ts,
+// its list as well); the filters chosen here last for this visit.
 import { useState, type ReactNode } from "react";
-import { MY_TASKS_DEFAULTS, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
+import { SIDEBAR_TASK_FILTERS, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
 import { MyTasks } from "./my-tasks";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { CountBadge } from "@/modules/ui/ui/ui-kit";
+import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 
-const SIDEBAR_FILTERS: MyTasksFilters = { ...MY_TASKS_DEFAULTS, range: "week" };
 const MAX_ROWS = 40;
 
 export default function SidebarTasks({
@@ -29,7 +30,7 @@ export default function SidebarTasks({
   onChanged: () => void;
 }) {
   const t = useT();
-  const [filters, setFilters] = useState<MyTasksFilters>(SIDEBAR_FILTERS);
+  const [filters, setFilters] = useState<MyTasksFilters>(SIDEBAR_TASK_FILTERS);
   const heading = (tools: ReactNode, count: number | null) => (
     <div className="mt-0.5 mb-2 flex flex-wrap items-center gap-1.5">
       <h2 className="m-0 inline-flex items-center gap-1.5 text-md font-semibold text-muted-foreground">
@@ -56,7 +57,8 @@ export default function SidebarTasks({
           onFilters: setFilters,
           max: MAX_ROWS,
           heading,
-          placeholder: <p className="sidebar-empty">{t("Lädt …", "Loading …")}</p>,
+          // The rows' shape while the list loads (#1357).
+          placeholder: <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />,
           refresh: 0,
         }}
       />

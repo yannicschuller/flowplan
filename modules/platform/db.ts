@@ -1348,6 +1348,17 @@ function migrate(d: DatabaseSync) {
   // ignores the column, so the schema number stays.
   if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("motion"))
     d.exec("ALTER TABLE users ADD COLUMN motion TEXT");
+  // "Ecken" per person (#1374, modules/shared/corners-pref.ts): users.corners, NULL =
+  // the default ('medium'), 'sharp' or 'round'. Only the interface reads
+  // it – an older version ignores the column – so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "corners"))
+    d.exec("ALTER TABLE users ADD COLUMN corners TEXT");
+  // "App installieren" in the sidebar per person (#1374,
+  // modules/shared/install-hint.ts): users.install_hint, how often the hint was
+  // closed (NULL = never); from INSTALL_HINT_LIMIT on it stays away. Only
+  // the interface reads it, so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "install_hint"))
+    d.exec("ALTER TABLE users ADD COLUMN install_hint INTEGER");
   // "Seiten in voller Breite anzeigen" per person (#257,
   // modules/document-model/page-width-pref.ts): users.full_width_pages, NULL = the default
   // (off), 0 or 1. An older version ignores the column, so the schema number
@@ -2029,6 +2040,46 @@ function migrate(d: DatabaseSync) {
   // sees. An older version ignores the table (and offers no mail), so no
   // new number.
   migrateMailVault(d);
+  // Shared mailboxes (docs/specs/mail.md "Shared mailboxes",
+  // modules/mail/mail-shares.ts): mail_vault.public_key / private_key (the vault's
+  // key pair, the private key encrypted in the browser), mail_shares (one
+  // encrypted account per shared mailbox), mail_share_people (who it is
+  // shared with) and mail_share_keys (the mailbox key sealed for each
+  // person). An older version ignores the columns and tables (and shows
+  // no shared mailboxes), so no new number.
+  migrateMailShares(d);
+  // Device calendars (modules/calendar/device-calendars.ts): device_calendar_links (a
+  // calendar of a person's phone or Mac → its database) and
+  // device_calendar_items (an event → its record). An older version ignores
+  // the tables (the records stay, editable), so no new number.
+  migrateDeviceCalendars(d);
+  // How a synced calendar event counts in free/busy (modules/calendar/calendar-sync.ts,
+  // modules/scheduling/freebusy.ts): calendar_sync_items.free_busy – NULL busy,
+  // 'free' (transparent) or 'oof' (out of office). An older version ignores
+  // the column (every event counts as busy, as before), so no new number.
+  migrateCalendarSyncShow(d);
+  // Publishing a whole space and the side bar of published pages
+  // (docs/content/docs/publishing.md, modules/publishing/publication.ts):
+  // publications.space_id – the space a publication shows (its start page
+  // holds the publication and the token) – and publications.sidebar (0: no
+  // side bar). An older version reads a space's publication as its start
+  // page with the sub-pages joining by themselves (less is public, not
+  // more) and shows no side bar, so no new number.
+  migratePublicationSite(d);
+  // Unlocking a journal's PIN with a passkey (docs/content/docs/journal.md,
+  // modules/journal/journal-extras.ts): journal_settings.lock_set_by – who set the PIN;
+  // only they may unlock with their passkey. NULL for PINs set earlier (the
+  // journal's creator counts then). An older version ignores the column, so
+  // no new number.
+  migrateJournalLockSetter(d);
+  // Unlocking in the iPhone, iPad and Android app with Face ID, Touch ID or
+  // the fingerprint (modules/auth/app-unlock.ts, modules/mail/mail-vault.ts): app_unlock_keys
+  // – per session the SHA-256 of the secret the app keeps behind the
+  // biometrics and the journals and spaces it opens – and
+  // mail_vault.wrapped_key_devices, the vault key wrapped for such apps. An
+  // older version ignores both (the PIN, the password and the passphrase
+  // still open everything), so no new number.
+  migrateAppUnlock(d);
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2345,8 +2396,45 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
 }
+export function migrateAppUnlock(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
+  if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
+    d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
+}
+export function migrateJournalLockSetter(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
+    d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+}
+export function migratePublicationSite(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
+  if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migrateCalendarSyncShow(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))
+    d.exec("ALTER TABLE calendar_sync_items ADD COLUMN free_busy TEXT");
+}
 export function migrateMailVault(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_vault(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,version INTEGER NOT NULL,format INTEGER NOT NULL DEFAULT 1,wrapped_key_passphrase TEXT NOT NULL,wrapped_key_recovery TEXT NOT NULL,wrapped_key_prf TEXT,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)`);
+}
+export function migrateMailShares(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("public_key")) d.exec("ALTER TABLE mail_vault ADD COLUMN public_key TEXT");
+  if (!columns.includes("private_key")) d.exec("ALTER TABLE mail_vault ADD COLUMN private_key TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_shares(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,key_version INTEGER NOT NULL DEFAULT 1,rotate_pending INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS mail_shares_owner ON mail_shares(owner_id);
+    CREATE INDEX IF NOT EXISTS mail_shares_workspace ON mail_shares(workspace_id);
+    CREATE TABLE IF NOT EXISTS mail_share_people(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
+    CREATE INDEX IF NOT EXISTS mail_share_people_user ON mail_share_people(user_id);
+    CREATE TABLE IF NOT EXISTS mail_share_keys(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,sealed TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
+    CREATE INDEX IF NOT EXISTS mail_share_keys_user ON mail_share_keys(user_id);`);
+}
+export function migrateDeviceCalendars(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
+    CREATE INDEX IF NOT EXISTS device_calendar_links_page ON device_calendar_links(page_id);
+    CREATE TABLE IF NOT EXISTS device_calendar_items(link_id TEXT NOT NULL REFERENCES device_calendar_links(id) ON DELETE CASCADE,uid TEXT NOT NULL,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,hash TEXT NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,synced_at INTEGER NOT NULL,PRIMARY KEY(link_id,uid));
+    CREATE INDEX IF NOT EXISTS device_calendar_items_row ON device_calendar_items(row_id);`);
 }
 export function migrateViewPersonalFilters(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS view_personal_filters(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,filter_group TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,page_id,view_id));

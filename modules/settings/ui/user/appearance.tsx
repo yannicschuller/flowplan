@@ -24,7 +24,7 @@
 import { parsedJson } from "@/modules/shared/json-value";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useInFlowplanApp } from "@/modules/ui/native-app";
-import { Gift, Keyboard } from "@phosphor-icons/react";
+import { Keyboard, Megaphone } from "@phosphor-icons/react";
 import { useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -59,6 +59,8 @@ import { SidebarToolsSettings } from "./sidebar-tools-settings";
 import { PostponeSettings } from "./postpone-settings";
 import type { MotionPref } from "@/modules/shared/motion-pref";
 import { motionPref, setMotionPrefLocal, useMotionPref } from "@/modules/ui/motion-pref-client";
+import type { Corners } from "@/modules/shared/corners-pref";
+import { cornersPref, setCornersLocal, useCorners } from "@/modules/ui/corners-pref-client";
 import type { TextSize } from "@/modules/shared/text-size-pref";
 import { setTextSizeLocal, textSizePref, useTextSize } from "@/modules/appearance/text-size-pref-client";
 import { fullWidthPages, setFullWidthPagesLocal, useFullWidthPages } from "@/modules/document-model/page-width-pref-client";
@@ -215,6 +217,21 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.motion", motion: value });
       } catch (e) {
         setMotionPrefLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Ecken" (#1374, modules/shared/corners-pref.ts): applies at once, back on failure.
+  const corners = useCorners(boot.corners);
+  const [cornersStatus, runCorners] = useSettingsSave();
+  const chooseCorners = (value: Corners) => {
+    const before = cornersPref();
+    setCornersLocal(value);
+    runCorners(async () => {
+      try {
+        await mutate({ action: "profile.corners", corners: value });
+      } catch (e) {
+        setCornersLocal(before);
         throw e;
       }
     });
@@ -708,7 +725,7 @@ export default function AppearanceSection() {
                 description={t("Die Versionshinweise der letzten Versionen, unabhängig von der Einstellung darüber.", "The release notes of the latest versions, whatever the setting above.")}
               >
                 <button type="button" className="button" onClick={openWhatsNew}>
-                  <Gift size={16} aria-hidden="true" />
+                  <Megaphone size={16} aria-hidden="true" />
                   {t("Was ist neu anzeigen", "Show what’s new")}
                 </button>
               </SettingRow>
@@ -716,7 +733,7 @@ export default function AppearanceSection() {
           </>
         ) : (
           <>
-            <SettingGroup id="language" title={t("Sprache und Erscheinungsbild", "Language and appearance")}>
+            <SettingGroup id="language" title={t("Sprache und Design", "Language and theme")}>
               <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
                 <SaveState status={status} />
                 <Select
@@ -744,15 +761,15 @@ export default function AppearanceSection() {
               </SettingRow>
               <SettingRow
                 anchor="color-theme"
-                label={t("Erscheinungsbild", "Appearance")}
-                description={t("Automatisch folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "Automatic follows the device's light or dark mode. On this device only.")}
+                label={t("Design", "Theme")}
+                description={t("„Wie das Gerät“ folgt dem Hell- oder Dunkelmodus des Geräts. Nur auf diesem Gerät.", "“Follow device” follows the device's light or dark mode. On this device only.")}
               >
                 <PillSelect
                   name="profile-theme"
-                  label={t("Erscheinungsbild", "Appearance")}
+                  label={t("Design", "Theme")}
                   value={theme}
                   options={[
-                    ["system", t("Automatisch", "Automatic")],
+                    ["system", t("Wie das Gerät", "Follow device")],
                     ["light", t("Hell", "Light")],
                     ["dark", t("Dunkel", "Dark")],
                   ]}
@@ -763,8 +780,8 @@ export default function AppearanceSection() {
                 anchor="whiteboard-canvas"
                 label={t("Whiteboard-Fläche", "Whiteboard canvas")}
                 description={t(
-                  "Im Dunkelmodus ist die Fläche der Whiteboards dunkel: Schwarze Striche und Texte erscheinen hell, helle Notizen und Formen gedämpft. Nur die Anzeige ändert sich – gespeicherte Farben, die Ansicht der anderen und Exporte bleiben, wie sie sind. Gilt auf allen Geräten.",
-                  "In dark mode the whiteboard canvas is dark: black strokes and text appear light, light notes and shapes toned down. Only the display changes – stored colours, what others see and exports stay as they are. Applies on all devices.",
+                  "„Wie das Gerät“ folgt dem Hell- oder Dunkelmodus des Geräts. Auf der dunklen Fläche erscheinen schwarze Striche und Texte hell, helle Notizen und Formen gedämpft. Nur die Anzeige ändert sich – gespeicherte Farben, die Ansicht der anderen und Exporte bleiben, wie sie sind. Gilt auf allen Geräten.",
+                  "“Follow device” follows the device's light or dark mode. On the dark canvas black strokes and text appear light, light notes and shapes toned down. Only the display changes – stored colours, what others see and exports stay as they are. Applies on all devices.",
                 )}
               >
                 <SaveState status={canvasStatus} />
@@ -773,8 +790,9 @@ export default function AppearanceSection() {
                   label={t("Whiteboard-Fläche", "Whiteboard canvas")}
                   value={canvas}
                   options={[
-                    ["theme", t("Folgt dem Farbschema", "Follows the colour scheme")],
-                    ["light", t("Immer hell", "Always light")],
+                    ["theme", t("Wie das Gerät", "Follow device")],
+                    ["light", t("Hell", "Light")],
+                    ["dark", t("Dunkel", "Dark")],
                   ]}
                   onChange={chooseCanvas}
                 />
@@ -799,6 +817,34 @@ export default function AppearanceSection() {
                   ]}
                   onChange={chooseMotion}
                 />
+              </SettingRow>
+              <SettingRow
+                anchor="corners"
+                label={t("Ecken", "Corners")}
+                description={t(
+                  "Wie rund die Ecken von Knöpfen, Feldern, Karten, Menüs, Dialogen und Einstellungen sind – überall gleich. Mittel ist der Standard. Gilt auf allen Geräten.",
+                  "How round the corners of buttons, fields, cards, menus, dialogs and settings are – the same everywhere. Medium is the default. Applies on all devices.",
+                )}
+              >
+                <SaveState status={cornersStatus} />
+                {/* Preview tiles (#1374): each draws one corner at its radius. */}
+                <div className="corner-tiles" role="radiogroup" aria-label={t("Ecken", "Corners")}>
+                  {(
+                    [
+                      ["sharp", t("Eckig", "Sharp")],
+                      ["medium", t("Mittel", "Medium")],
+                      ["round", t("Rund", "Round")],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} className="corner-tile" data-active={corners === value}>
+                      <input type="radio" name="corners" checked={corners === value} onChange={() => chooseCorners(value)} />
+                      <span className="corner-tile-preview" aria-hidden="true" data-corner={value}>
+                        <i />
+                      </span>
+                      <span className="corner-tile-label">{label}</span>
+                    </label>
+                  ))}
+                </div>
               </SettingRow>
               <LookChoiceRows boot={boot} status={lookStatus} save={(b) => runLook(async () => await mutate(b))} />
               <SettingRow

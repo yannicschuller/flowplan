@@ -121,6 +121,7 @@ test("search targets of the personal and connection sections exist in their pane
     "modules/auth/ui/integration-settings.tsx",
     "modules/calendar/ui/calendar-connections.tsx",
     "modules/calendar/ui/caldav-profile.tsx",
+    "modules/calendar/ui/device-calendars-settings.tsx",
     "modules/issues/ui/issue-sync-settings.tsx",
     "modules/capture/ui/clipper-settings.tsx",
     "modules/capture/ui/capture-target.tsx",

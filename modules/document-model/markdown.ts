@@ -1,5 +1,6 @@
 import type { Awaitable, LookupPass } from "@/modules/shared/resolve-ahead";
 import { z } from "zod";
+import { mailCardAttrs, mailCardMarkdown } from "@/modules/document-model/mail-card";
 import type { DOMOutputSpec, Mark, Node } from "@tiptap/pm/model";
 import { embedOpenUrl, embedProvider } from "@/modules/document-model/embed-providers";
 import { tabTitle } from "@/modules/document-model/tabs-commands";
@@ -303,6 +304,7 @@ const blockLabels = {
   drawioBlock: () => tr("draw.io-Diagramm", "draw.io diagram"),
   media: () => tr("Medium", "Media"),
   linkCard: () => tr("Linkvorschau", "Link preview"),
+  mailCard: () => tr("Mail", "Mail"),
   functionPlot: () => tr("Funktionsgraph", "Function graph"),
   metricBlock: () => tr("Kennzahl", "Metric"),
   queryBlock: () => tr("Abfrage", "Query"),
@@ -899,6 +901,12 @@ export function htmlToMarkdown(
         const tabs: MarkdownTab[] = [];
         node.forEach((tab) => tabs.push({ title: tabTitle(tab.attrs.title), body: children(tab, inTable) }));
         return tabsMarkdown(tabs);
+      }
+      // A mail card (modules/document-model/mail-card.ts): a quote with subject, sender and date.
+      case "mailCard": {
+        const card = mailCardAttrs(node.attrs);
+        if (!card) return "";
+        return mailCardMarkdown(card, { mail: ct("Mail", "Mail"), noSubject: ct("(ohne Betreff)", "(no subject)"), from: ct("Von", "From"), date: ct("Datum", "Date") });
       }
       case "whiteboardEmbed": {
         const board = context.whiteboard?.(String(node.attrs.pageId || ""));

@@ -44,7 +44,7 @@
 .wf-canvas .react-flow__controls {
   box-shadow: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .wf-canvas .react-flow__controls-button svg {
@@ -52,7 +52,7 @@
 }
 .wf-canvas .react-flow__minimap {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 /* Connection points: a filled dot with a ring in the page colour, so they

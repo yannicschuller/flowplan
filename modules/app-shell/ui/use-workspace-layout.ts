@@ -1,6 +1,7 @@
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { navDrawerShown, showNavDrawer } from "../nav-drawer";
+import { afterDrawerSlide, longestDurationMs } from "@/modules/app-shell/drawer-settle";
 import { useCallback, startTransition, useEffectEvent, useRef, useState } from "react";
 import { writeAskPinned, writeAskWidth } from "@/modules/ai/ask-panel";
 import { readOverlayWidth, writeOverlayWidth } from "@/modules/ui/edge-swipe";
@@ -9,11 +10,31 @@ import { TABLET_UP_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
 
 export function useWorkspaceLayout(layout?: StoredLayout | null) {
   const [mobile, renderMobile] = useState(false);
+  // Opening, the app's state for the open drawer comes only once the drawer
+  // has slid in (modules/app-shell/drawer-settle.ts): rendered and committed
+  // during the slide, it made the drawer start late and stutter on phones
+  // (the scrim takes the taps meanwhile). Closing, at once: the page must
+  // take taps again.
+  const navSettle = useRef<(() => void) | null>(null);
   const setMobile = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     const open = next instanceof Function ? next(navDrawerShown()) : next;
     showNavDrawer(open);
-    if (next instanceof Function || open) startTransition(() => renderMobile(open));
-    else renderMobile(false);
+    navSettle.current?.();
+    navSettle.current = null;
+    if (!open) {
+      if (next instanceof Function) startTransition(() => renderMobile(false));
+      else renderMobile(false);
+      return;
+    }
+    const sidebar = document.querySelector<HTMLElement>(".app-shell > .sidebar");
+    let duration = 0;
+    try {
+      if (sidebar) duration = longestDurationMs(getComputedStyle(sidebar).transitionDuration);
+    } catch {}
+    navSettle.current = afterDrawerSlide(sidebar, duration, () => {
+      navSettle.current = null;
+      if (navDrawerShown()) startTransition(() => renderMobile(true));
+    });
   }, []);
   // The sidebar hidden on wide screens. It starts as the person left it on
   // this device (#331; the cookie below, so the server's first paint already

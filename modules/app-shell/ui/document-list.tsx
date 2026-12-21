@@ -1,6 +1,7 @@
 "use client";
 // The document list (#1010, modules/app-shell/document-list.ts): the pages of the place
-// chosen in the sidebar's tree – a space or a page with sub-pages – with a
+// chosen on request – "Alle Seiten anzeigen" in a space's ⋯ menu,
+// "Unterseiten in der Dokumentliste" in a page's (#1374) – with a
 // filter, sorting and a line of each page's text. Beside the tree and the
 // page on wide windows (modules/app-shell/ui/workspace-app.tsx puts it into the app
 // shell's grid, app/document-list.css); on phones a screen of its own

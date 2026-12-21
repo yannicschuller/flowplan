@@ -1,0 +1,259 @@
+/* The side bar of a publication with more than one page
+   (modules/publishing/ui/public-site-nav.tsx, modules/publishing/public-site.ts): from 1024 px at the
+   window's left edge with the page beside it, the outline at the right
+   from 1280 px (modules/documents/ui/document-outline.tsx PublicOutline); narrower,
+   a drawer opened from the button in the top bar. */
+.public-site-nav-button {
+  display: none;
+  border-radius: var(--radius-md);
+}
+.public-site-nav-button:hover {
+  background: var(--hover);
+}
+.public-site-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 264px;
+  padding: var(--space-4) var(--space-3) var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+  font-size: var(--text-base);
+  font-weight: 400;
+}
+.public-site-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+.public-site-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.public-site-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--muted);
+}
+.public-site-search:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.public-site-search input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+/* The box around it shows the focus (above): the field's own ring and
+   border from the global input styles stay off. */
+.public-site-search input:focus,
+.public-site-search input:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+}
+.public-site-tree,
+.public-site-results ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public-site-tree .public-site-tree {
+  padding-left: var(--space-4);
+}
+.public-site-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+}
+.public-site-row:hover {
+  background: var(--hover);
+}
+.public-site-row[data-current] {
+  background: var(--hover);
+}
+.public-site-row a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 5px var(--space-1);
+  color: var(--secondary);
+  text-decoration: none;
+}
+.public-site-row a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.public-site-row[data-current] a {
+  color: var(--text);
+  font-weight: 600;
+}
+.public-site-caret {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+button.public-site-caret:hover {
+  background: var(--border);
+}
+.public-site-caret svg {
+  transition: rotate var(--motion-base) var(--ease-standard);
+}
+.public-site-caret[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.public-site-results a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+.public-site-results a:hover,
+.public-site-results a[aria-current] {
+  background: var(--hover);
+}
+.public-site-hit-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.public-site-snippet {
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+.public-site-snippet mark {
+  border-radius: var(--radius-xs);
+  background: var(--mark-bg);
+  color: var(--mark-fg);
+}
+.public-site-empty {
+  margin: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+@media (min-width: 1024px) {
+  /* Centred in the window while there is room, else beside the bar. */
+  .public-page.with-site-nav {
+    margin-left: max(288px, calc((100vw - 850px) / 2));
+  }
+  .public-page.with-site-nav.public-wide {
+    margin-left: 264px;
+  }
+  /* Embedded database tables leave the reading column for the window's
+     width elsewhere (app/globals.css, #391); beside the bar they would run
+     under it, so here they keep to the column and scroll in it. */
+  .public-page.with-site-nav:not(.public-wide) .public-embed {
+    width: auto;
+    margin-inline: 0;
+  }
+  body:has(.public-page.with-site-nav) .legal-footer {
+    margin-left: 264px;
+  }
+  /* A record open beside the view (app/side-panel.css): still beside the bar. */
+  html.public-peek-open main.public-page.with-site-nav {
+    margin-left: 288px;
+  }
+  html.public-peek-open main.public-page.with-site-nav.public-wide {
+    margin-left: 264px;
+  }
+}
+@media (max-width: 1023.98px) {
+  .public-site-nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .public-site-nav:not([data-open]) {
+    display: none;
+  }
+  .public-site-nav[data-open] {
+    z-index: calc(var(--z-modal) + 1);
+    width: min(320px, 86vw);
+    padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+    padding-left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    box-shadow: var(--shadow);
+    animation: public-site-in var(--motion-base) var(--ease-standard);
+  }
+  .public-site-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    background: color-mix(in srgb, var(--text) 30%, transparent);
+  }
+  html.public-site-nav-locked {
+    overflow: hidden;
+  }
+  /* The button at the start of the top bar, the brand beside it. */
+  .public-header:has(.public-site-nav-button) .public-brand {
+    margin-right: auto;
+  }
+}
+@keyframes public-site-in {
+  from {
+    translate: calc(-16px * var(--motion-move)) 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-site-nav[data-open],
+  .public-site-caret svg {
+    animation: none;
+    transition: none;
+  }
+}
+@media print {
+  .public-site-nav,
+  .public-site-nav-button {
+    display: none !important;
+  }
+  .public-page.with-site-nav {
+    margin-left: auto;
+  }
+}
+
+/* The sub-page list under a page: on wide windows the side bar shows the
+   sub-pages, on narrow ones (its drawer closed) the list stays. */
+@media (min-width: 1024px) {
+  .public-children.with-site-nav {
+    display: none;
+  }
+}

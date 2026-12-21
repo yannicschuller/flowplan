@@ -26,6 +26,7 @@ import { At, CaretRight, ChatsCircle, Hash, Lock, MagnifyingGlass, PhoneCall, Pl
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Collapse } from "@/modules/ui/ui/motion";
 import { Avatar } from "@/modules/ui/ui/ui";
+import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
@@ -42,7 +43,7 @@ const StatusDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ defau
 // The call log with the badge of missed calls (modules/calls/history.ts).
 const CallLogButton = dynamic(() => import("@/modules/calls/ui/call-history-views").then((m) => ({ default: m.CallLogButton })), { ssr: false });
 
-// "Lädt …" and "Alle 12 Direktnachrichten" under the rows.
+// "Keine Unterhaltung heißt so." and "Alle 12 Direktnachrichten" under the rows.
 const NAV_NOTE = cn("mx-3 my-0.5 block text-left text-sm text-muted-foreground");
 const NAV_ICON = "inline-flex size-(--sidebar-list-icon-size) flex-none items-center justify-center overflow-visible text-(color:--sidebar-list-icon)";
 
@@ -320,7 +321,7 @@ export default function ChatNav({
         {!shut ? (
           <div id="chat-nav-list">
             {list && query && !channels.length && !direct.length && <p className={cn("sidebar-empty pl-fixed-25", NAV_NOTE)}>{t("Keine Unterhaltung heißt so.", "No conversation has that name.")}</p>}
-            {!list && <div className={cn("sidebar-empty pl-fixed-25", NAV_NOTE)}>{t("Lädt …", "Loading…")}</div>}
+            {!list && <ListSkeleton rows={4} avatar />}
             {groups.map(([spaceId, items]) => (
               <div key={spaceId} role="group" aria-label={groups.length > 1 ? spaceName(spaceId) : t("Kanäle", "Channels")}>
                 {groups.length > 1 && <div className="collection-nav-heading text-muted-foreground text-sm font-semibold overflow-hidden whitespace-nowrap text-ellipsis mt-1.5">{spaceName(spaceId)}</div>}

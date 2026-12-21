@@ -396,3 +396,52 @@ test("Android: widget pushes switched on through the notification registration, 
   assert.equal(none.sent.length, 0);
   assert.equal(await one("SELECT 1 FROM mobile_widget_push WHERE device_id=?", await deviceOf(fay.user.id)), undefined);
 });
+
+// The app renews its registration (POST /api/mobile/register, which replaces
+// the installation's entry) while it sends the widget token with the
+// previous device token: the entry checked a moment ago is gone when the
+// widget token is written – "FOREIGN KEY constraint failed", a 500. The
+// stale device token is refused like a signed-out one (401), the new
+// registration keeps its widget token, and nothing points at the old entry.
+test("a widget token sent while the registration is renewed: 401 for the old device token, never a foreign key error", async () => {
+  const { user, token } = await account("wp-renew-race");
+  const installationId = randomUUID();
+  const widget = relayToken();
+  const first = await registerMobileDevice(user, token, { installationId, platform: "ios", widgetPush: { relayToken: widget, relayUrl: RELAY } });
+  const ctx = { params: Promise.resolve({ action: "widget-push" }) };
+  const post = (deviceToken: string) =>
+    route.POST(
+      new Request("http://localhost/api/mobile/widget-push", { method: "POST", headers: { authorization: bearer(deviceToken) }, body: JSON.stringify({ relayToken: relayToken(), relayUrl: RELAY }) }),
+      ctx,
+    );
+  // Every interleaving of the two: one request started 0…n microtasks
+  // after the other.
+  const turn = () => Promise.resolve();
+  let deviceToken = first.deviceToken;
+  const statuses = new Set<number>();
+  for (const widgetFirst of [true, false])
+    for (let turns = 0; turns < 40; turns++) {
+      let sending: Promise<Response>, renewal: Promise<Awaited<ReturnType<typeof registerMobileDevice>>>;
+      if (widgetFirst) {
+        sending = post(deviceToken);
+        for (let i = 0; i < turns; i++) await turn();
+        renewal = registerMobileDevice(user, token, { installationId, platform: "ios" });
+      } else {
+        renewal = registerMobileDevice(user, token, { installationId, platform: "ios" });
+        for (let i = 0; i < turns; i++) await turn();
+        sending = post(deviceToken);
+      }
+      const [sent, renewed] = await Promise.all([sending, renewal]);
+      assert.ok(sent.status === 200 || sent.status === 401, `${widgetFirst ? "widget token" : "renewal"} first, ${turns} turns: ${sent.status} ${JSON.stringify(await sent.clone().json())}`);
+      assert.equal(renewed.widgetPush, true);
+      statuses.add(sent.status);
+      deviceToken = renewed.deviceToken;
+    }
+  // Both outcomes came up: the race was run into.
+  assert.deepEqual([...statuses].sort(), [200, 401]);
+  const device = await deviceOf(user.id);
+  assert.equal((await all("SELECT 1 FROM mobile_widget_push WHERE device_id NOT IN (SELECT id FROM mobile_devices)")).length, 0);
+  assert.equal((await all("SELECT 1 FROM mobile_widget_push WHERE device_id=?", device)).length, 1);
+  // An old device token is refused from now on.
+  assert.equal((await post(first.deviceToken)).status, 401);
+});

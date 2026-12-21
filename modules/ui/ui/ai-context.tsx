@@ -13,7 +13,7 @@ import { useSubscription } from "./effects";
 import { Cloud, DeviceMobile, HardDrives } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { AI_PROVIDER_NAMES, AI_PROVIDER_NAMES_EN, type AiFeature, type AiStatus } from "@/modules/shared/features";
-import { aiPageReadable, aiUsable } from "@/modules/shared/ai-usable";
+import { aiPageReadable, aiUsable } from "@/modules/ui/ai-usable";
 import { aiRoute, checkDeviceAi, deviceAiState, subscribeDeviceAi, type AiRoute, type DeviceAiState } from "@/modules/ui/device";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { AiModelSelect } from "./ai-model-choice";

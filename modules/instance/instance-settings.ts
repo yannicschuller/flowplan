@@ -214,15 +214,16 @@ export const instanceSettingsSchema = z.object({
   // person asks, and then the mail's text goes through this server to the
   // AI provider. Off by default.
   mailClientAi: z.boolean().default(false),
-  // Public OAuth client ids (PKCE in the browser, no client secret ever):
-  // Google ("….apps.googleusercontent.com") and Microsoft (the
-  // application's GUID). '' = no sign-in with that provider.
-  mailClientGoogleId: z
-    .string()
-    .trim()
-    .max(200)
-    .refine((v) => v === "" || /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v), "Bitte die öffentliche Client-ID von Google angeben (….apps.googleusercontent.com), kein Client-Secret.")
-    .default(""),
+  // "Postfächer teilen erlauben" (docs/specs/mail.md "Shared mailboxes"):
+  // a person may share a connected mailbox, end-to-end encrypted, with
+  // people or a workspace. Off: nothing new is shared; existing shared
+  // mailboxes keep working until their owners end them.
+  mailClientShare: z.boolean().default(true),
+  // The public OAuth client id of a Microsoft app (its GUID; PKCE in the
+  // browser, no client secret ever). '' = no sign-in with Microsoft. Gmail
+  // works with an app password only: Google's token endpoint wants a client
+  // secret for web clients, which would put the token on the server. A
+  // stored mailClientGoogleId of an earlier beta is ignored.
   mailClientMicrosoftId: z
     .string()
     .trim()

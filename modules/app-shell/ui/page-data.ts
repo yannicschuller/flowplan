@@ -25,7 +25,7 @@ export type PageData = (DatabaseData | DocumentData) & {
   };
   // Behind a journal PIN that was not entered yet – or a protected page
   // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("@/modules/auth/ui/app-unlock").AppUnlockInfo; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
   // An unlocked protected page (#950): its space, the protected page above
   // (or itself) and until when the space stays open.
   protection?: { spaceId: string; rootId: string; until: number | null };

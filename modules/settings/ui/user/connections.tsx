@@ -1,6 +1,9 @@
 "use client";
-// Settings → Kalender & Issues: Google and Microsoft calendars, Apple
-// Calendar by configuration profile (CalDAV), GitHub, GitLab and Forgejo/Gitea issues.
+// Settings → Kalender & Issues: one list of the connected calendars (Google,
+// Microsoft, CalDAV and the device calendars the apps bring in) with
+// "Kalender verbinden", the calendars for iPhone, iPad and Mac by
+// configuration profile (CalDAV, folded), then GitHub, GitLab and
+// Forgejo/Gitea issues.
 import { CalendarConnections } from "@/modules/calendar/ui/calendar-connections";
 import { CalDavProfile } from "@/modules/calendar/ui/caldav-profile";
 import { IssueSyncSettings } from "@/modules/issues/ui/issue-sync-settings";

@@ -86,7 +86,7 @@
   height: 24px;
   padding: 0;
   border: 2px solid var(--bg);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--tape-fill);
   box-shadow: 0 0 0 1px var(--border);
   cursor: pointer;

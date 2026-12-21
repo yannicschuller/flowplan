@@ -98,7 +98,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { leaveDeleted } = addressNav;
   const { act, boot, busy, data, localOpen, missingPage, notify, notifyError, offlineQueue, online, pageId, readHtml, screen, signedOut } = core;
   const { comments, share, setAiSummary, setComments, setCoverPicker, setHistory, setIconPicker, setMove, setPageExport, setPageQr, setShare, setSourcePage, setSpaceKeys, setTasksToDatabase, setTemplateName, setToRecord } = dialogs;
-  const { chooseDocPlace, docIndex, setDocListScreen, toggleDocList } = docListPlace;
+  const { docIndex, setDocListScreen, showDocList, toggleDocList } = docListPlace;
   const { hydrated, phone, saveStatus, sheetMenus, t } = env;
   const { chooseCollapsed, docList, hint, keyHints, mac, setDesktopCollapsed, setDocList, setMobile, wide } = frames;
   const { toggleTodayFavorite } = journalOpeners;
@@ -661,11 +661,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 {hasListedChildren(docIndex, data.page.id) && (
                   <PageMenu.Item
                     className="dropdown-item"
-                    onSelect={() => {
-                      chooseDocPlace({ kind: "page", id: data.page.id });
-                      setDocList(true);
-                      if (phone) setDocListScreen(true);
-                    }}
+                    onSelect={() => showDocList({ kind: "page", id: data.page.id })}
                   >
                     <ListDashes />
                     {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
@@ -789,12 +785,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
             </PageMenu.Root>
             </>)}
           </div>
-        ) : (
-          <span className="topbar-note items-center gap-fixed-7 text-muted-foreground [font-size:var(--text-xs)]">
-            <span className="subtle-dot size-fixed-5 [background:theme(--color-topbar-dot)] rounded-[50%]" />
-            {t("Dein Raum für Ideen", "Your room for ideas")}
-          </span>
-        )}
+        ) : null}
       </header>
     </>
   );

@@ -43,6 +43,8 @@ import "@/modules/import-export/workflow-pdf";
 import "@/modules/chat/chat-archive";
 // The chat's conversations as the context of a call, what calls ask of the chat and where their recordings go (modules/chat/chat-registrations.ts).
 import "@/modules/chat/chat-registrations";
+// The calendar statuses of the chat's presence register from scheduling (modules/chat/presence.ts).
+import "@/modules/scheduling/calendar-status";
 // The command runner the task actions of the database rules write
 // through (modules/workflows/command-runner.ts): every entry point
 // loads this file before the database is opened, and the automation

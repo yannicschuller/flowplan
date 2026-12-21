@@ -379,6 +379,9 @@ export type DatabaseQuery = {
   // the answer needs computed cells anyway (a search, a filter or sort on
   // a formula, …, or one of these is computed) the records come whole.
   cells?: string[];
+  // Computed cells whatever the view reads (a calendar placed by a
+  // formula, #1385).
+  computed?: boolean;
 };
 type Light = {
   id: string;
@@ -474,6 +477,7 @@ export async function queryDatabaseRows(
   const innerParams: Param[] = found ? [JSON.stringify(found)] : [];
   // Computed cells, a search, or a sort by the titles of related records.
   const computed =
+    !!options.computed ||
     !!search ||
     [...reads].some(isComputed) ||
     sorts.some((s) => byId.get(s.field)?.type === "relation");

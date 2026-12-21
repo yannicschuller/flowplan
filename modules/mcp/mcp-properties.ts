@@ -14,7 +14,7 @@ import { database } from "@/modules/databases/database-row";
 import { databaseSnapshot } from "@/modules/databases/database-operations";
 import { holdsValues } from "@/modules/databases/removed-field-values";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
-import { dateFormats, formulaFormats, numberFormats } from "@/modules/database-model/field-format";
+import { dateFormats, FORMULA_DATE_FORMAT, formulaFormats, numberFormats } from "@/modules/database-model/field-format";
 import { LINK_FORMAT, linkIconOffered } from "@/modules/database-model/cell-links";
 import { FORMULA_MAX_LENGTH, rewriteFormulaReferences, validateFormula } from "@/modules/shared/formula";
 import { OPTION_COLORS } from "@/modules/database-model/option-colors";
@@ -94,7 +94,7 @@ export const propertySettings = {
     .max(40)
     .optional()
     .describe(
-      `number/formula: "" (plain number), ${Object.keys(numberFormats).filter(Boolean).join(", ")}; formula only: link (a text result that is an http(s) address shows as a clickable link); date/created_at/updated_at: "" (short), ${Object.keys(dateFormats).filter(Boolean).join(", ")}`,
+      `number/formula: "" (plain number), ${Object.keys(numberFormats).filter(Boolean).join(", ")}; formula only: link (a text result that is an http(s) address shows as a clickable link), date (a date or timestamp result shows like a date property in the standard format, times in the reader's 12/24-hour setting; values, exports and the API keep the ISO value); date/created_at/updated_at: "" (short), ${Object.keys(dateFormats).filter(Boolean).join(", ")}`,
     ),
   decimals: z.number().int().min(0).max(10).optional().describe("number/formula/rollup: fixed number of decimal places"),
   unit: z.string().trim().max(12).optional().describe("number/formula: own unit such as kg (not for currencies and percent); empty removes it"),
@@ -341,6 +341,8 @@ export async function updateProperty(user: Identity, page: Page, key: string, ch
     field = { ...rest, type };
     // "Link" is a format of formulas only (#1047).
     if (field.format === LINK_FORMAT && type !== "formula") delete field.format;
+    // So is "date" (#1385).
+    if (field.format === FORMULA_DATE_FORMAT && type !== "formula") delete field.format;
     if (type === "id" && !field.prefix && change.prefix === undefined) field.prefix = suggestedPrefix(page.title);
   }
   // Renamed options take their records, views and defaults along (the

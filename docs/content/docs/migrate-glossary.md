@@ -6,7 +6,7 @@ keywords: Begriffe, Glossar, Umzug, Notion, AFFiNE, Anytype, Obsidian, Evernote,
 
 Was du aus Notion, AFFiNE, Anytype, Obsidian, Evernote, Confluence, Google Docs oder BookStack kennst – und wie es in Flowplan heißt.
 
-Dieselbe Übersicht zeigt die [Einführung](/settings#die-einfuehrung) im Schritt **So heißt das hier**, nachdem du unter **Woher kommst du?** ein Werkzeug gewählt hast. **Gleich** heißt: dieselbe Idee unter diesem Namen; **ähnlich**: nah dran, mit dem Unterschied im Hinweis; **keine Entsprechung**: Flowplan hat nichts Vergleichbares – der Hinweis sagt, was du stattdessen nimmst. Wie du die Inhalte herüberholst, steht unter [Umzug zu Flowplan](/migrate).
+Dieselbe Übersicht zeigt die [Einführung](/settings#die-einfuehrung) im Schritt **So heißt das hier**, nachdem du unter **Woher kommst du?** ein Werkzeug gewählt hast, und jederzeit **Einstellungen → Über Flowplan → Begriffe für Umsteiger** {since=0.15.1}. **Gleich** heißt: dieselbe Idee unter diesem Namen; **ähnlich**: nah dran, mit dem Unterschied im Hinweis; **keine Entsprechung**: Flowplan hat nichts Vergleichbares – der Hinweis sagt, was du stattdessen nimmst. Wie du die Inhalte herüberholst, steht unter [Umzug zu Flowplan](/migrate).
 
 ## Was überall gleich bleibt {since=0.9.7}
 
@@ -36,7 +36,7 @@ So ziehst du um: [Notion](/migrate#von-notion).
 | Sub-items | Unteraufgaben | gleich |  |
 | Inbox / Updates | Posteingang | gleich |  |
 | Page history | Versionen | gleich |  |
-| Publish / Sites | Im Web veröffentlichen | ähnlich | Seiten einzeln veröffentlichen, mit oder ohne Unterseiten; keine eigenen Websites mit Navigation. |
+| Publish / Sites | Im Web veröffentlichen | ähnlich | Seiten mit ihren Unterseiten oder ganze Bereiche veröffentlichen, mit Seitenleiste, Suche und eigener Domain. |
 | Notion Calendar / Mail | – | keine Entsprechung | Keine eigenen Apps dafür – Datenbanken haben eine Kalenderansicht und lassen sich als Kalender abonnieren. |
 
 ## AFFiNE {since=0.9.7}

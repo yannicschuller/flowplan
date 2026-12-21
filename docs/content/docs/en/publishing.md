@@ -4,7 +4,7 @@ keywords: publish, public, website, web, public link, custom domain, appearance,
 
 # Publish on the web
 
-Make a page and its sub-pages readable for everyone with the link – with a look of its own and, if you like, under your own domain. People and links with their own permissions are covered in [Sharing](/sharing).
+Make a page and its sub-pages or a whole space readable for everyone with the link – with a side bar, a look of its own and, if you like, under your own domain. People and links with their own permissions are covered in [Sharing](/sharing).
 
 In the **Web** tab, the **Publish on the web** switch makes the page readable for everyone with the link. Then come the public link (**Copy** or open it) and the options:
 
@@ -18,6 +18,24 @@ In the **Web** tab, the **Publish on the web** switch makes the page readable fo
 - Files linked in published pages are public; other uploads are not.
 - Switching it off, deleting or moving a page out of the published tree revokes access immediately, including to files.
 - If a page has headings, visitors show its **outline** with the list icon to the right of the text (on a phone, the round button at the bottom right). It marks where you are reading and jumps to a heading on click. The browser remembers whether it is open – as in the editor.
+- **Side bar with all published pages:** tree and search on the left, see [Side bar and search](#side-bar-and-search). {since=0.15.1}
+
+## Side bar and search {since=0.15.1}
+
+When a publication has more than one page, visitors see it like a website: on the left a **side bar** with the publication's title, a search field and the tree of the published pages. The open page is marked and the pages above it are expanded; the arrows expand and collapse branches. The path above the title names every page above, and the list of sub-pages below the page is left out.
+
+- **Search:** from two characters, over the titles and text of the published pages – never over unpublished pages, records, comments or files. A result opens the page at the match where the browser can. With a password, it searches only after unlocking.
+- **Width:** on wide windows the side bar is on the left, the text in the middle and the **outline** on the right. When it gets narrower, the outline makes room first (then behind its button); on tablets and phones the menu button at the top left opens the side bar as a drawer, <kbd>Esc</kbd> closes it.
+- **Switch it off:** **Side bar with all published pages** in the **Web** tab (only with sub-pages). Without it, the path and the list of sub-pages stay. A single page never shows one.
+
+## Publish a whole space {since=0.15.1}
+
+`⋯` next to a space in the sidebar → **Publish on the web …** turns the whole space into one website. The **Publish on the web** switch publishes every page of the space; pages that are later created there, moved in or restored join by themselves – as with **Publish new sub-pages automatically**.
+
+- **Start page:** the page the link opens (preset: the first page at the top of the space). Another start page keeps the link, the look and the custom domain. A page that is already published on its own can't become the start page; the start page's **Web** tab is changed here, not there.
+- The same options as for a page: side bar, copying, arrow after links, look, password, expiry and [custom domain](#custom-domain). The domain's sitemap lists every page of the space.
+- **Never included:** pages the publishing person may not edit, journals with a PIN, protected pages, workflow pages and sub-pages of private records. Encrypted spaces can't be published at all; sub-spaces are not part of it.
+- Everyone who may write in the space can do this, within the same [limits of public sharing](#who-may-share-publicly-on-this-instance). If the start page goes to the trash, the publication ends; if it is moved to another space, the website can't be reached until you choose a new start page.
 
 ## Who can publish {since=0.11.6}
 

@@ -158,7 +158,8 @@ test("marking a page revokes its share links and publications and blocks new one
 test("locked: no content of the page, its sub-pages, records and record documents", async () => {
   for (const page of [secret, child, db]) {
     const data = await api.pageData(max, page);
-    assert.equal(locked(data)?.protected?.spaceId, team, page);
+    const lock = locked(data);
+    assert.equal(lock && "protected" in lock ? lock.protected.spaceId : undefined, team, page);
     const text = JSON.stringify(data);
     assert.doesNotMatch(text, /SECRET-(BODY|CHILD|COMMENT|RECORD)|Zeile Eins|lohn\.pdf/);
   }

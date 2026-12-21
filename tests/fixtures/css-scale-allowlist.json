@@ -37,9 +37,9 @@
     "hex": 4
   },
   "app/globals.css": {
-    "radius": 155,
+    "radius": 127,
     "fontSize": 114,
-    "hex": 491
+    "hex": 490
   },
   "app/group-access.css": {
     "fontSize": 1
@@ -56,12 +56,12 @@
     "hex": 1
   },
   "app/notebook-panels.css": {
-    "radius": 8,
+    "radius": 5,
     "fontSize": 6,
     "hex": 49
   },
   "app/notebook-tape.css": {
-    "radius": 2,
+    "radius": 1,
     "hex": 2
   },
   "app/notebook-text-style.css": {
@@ -106,19 +106,17 @@
     "fontSize": 1
   },
   "app/whiteboard-board.css": {
-    "radius": 14,
+    "radius": 8,
     "fontSize": 12,
     "hex": 26
   },
   "app/whiteboard-diagrams.css": {
-    "radius": 1,
     "hex": 1
   },
   "app/whiteboard-draw.css": {
     "hex": 10
   },
   "app/whiteboard-title-card.css": {
-    "radius": 1,
     "fontSize": 3
   },
   "app/workspace-look.css": {

@@ -39,6 +39,8 @@ export function useShellDialogs({ props }: { props: WorkspaceAppProps }) {
   // The page shown as Markdown ("Als Markdown bearbeiten").
   const [sourcePage, setSourcePage] = useState<string | null>(null);
   const [spaceExport, setSpaceExport] = useState<string | null>(null);
+  // "Im Web veröffentlichen …" of a space (modules/publishing/space-publication.ts).
+  const [spacePublish, setSpacePublish] = useState<string | null>(null);
   // The content manager (#806): a space's or the whole workspace's.
   const [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null);
   const [onboarding, setOnboarding] = useState(!!initial.onboarding);
@@ -89,7 +91,7 @@ export function useShellDialogs({ props }: { props: WorkspaceAppProps }) {
     id: string;
     label: string;
   } | null>(null);
-  return { aiCards, setAiCards, studyDeck, setStudyDeck, ask, setAsk, capture, setCapture, customizeHome, setCustomizeHome, toRecord, setToRecord, toRecords, setToRecords, tasksToDatabase, setTasksToDatabase, share, setShare, shareMounted, setShareMounted, pageExport, setPageExport, pageQr, setPageQr, inboxSort, setInboxSort, sourcePage, setSourcePage, spaceExport, setSpaceExport, contentManager, setContentManager, onboarding, setOnboarding, onboardingStep, setOnboardingStep, setupCode, setSetupCode, firstIntro, setFirstIntro, find, setFind, spaceManager, setSpaceManager, history, setHistory, reminderFor, setReminderFor, comments, setComments, inboxPanel, setInboxPanel, aiSummary, setAiSummary, focusMode, setFocusMode, iconPicker, setIconPicker, coverPicker, setCoverPicker, newWorkspace, setNewWorkspace, importWizard, setImportWizard, ankiImport, setAnkiImport, newSpace, setNewSpace, spaceName, setSpaceName, spaceIcon, setSpaceIcon, spaceColor, setSpaceColor, privateSpace, setPrivateSpace, encryptedSpace, setEncryptedSpace, encryptTitles, setEncryptTitles, e2eeDialog, setE2eeDialog, spaceKeys, setSpaceKeys, epoch, setEpoch, move, setMove, templateName, setTemplateName, templateTitle, setTemplateTitle, versionChanges, setVersionChanges };
+  return { aiCards, setAiCards, studyDeck, setStudyDeck, ask, setAsk, capture, setCapture, customizeHome, setCustomizeHome, toRecord, setToRecord, toRecords, setToRecords, tasksToDatabase, setTasksToDatabase, share, setShare, shareMounted, setShareMounted, pageExport, setPageExport, pageQr, setPageQr, inboxSort, setInboxSort, sourcePage, setSourcePage, spaceExport, setSpaceExport, spacePublish, setSpacePublish, contentManager, setContentManager, onboarding, setOnboarding, onboardingStep, setOnboardingStep, setupCode, setSetupCode, firstIntro, setFirstIntro, find, setFind, spaceManager, setSpaceManager, history, setHistory, reminderFor, setReminderFor, comments, setComments, inboxPanel, setInboxPanel, aiSummary, setAiSummary, focusMode, setFocusMode, iconPicker, setIconPicker, coverPicker, setCoverPicker, newWorkspace, setNewWorkspace, importWizard, setImportWizard, ankiImport, setAnkiImport, newSpace, setNewSpace, spaceName, setSpaceName, spaceIcon, setSpaceIcon, spaceColor, setSpaceColor, privateSpace, setPrivateSpace, encryptedSpace, setEncryptedSpace, encryptTitles, setEncryptTitles, e2eeDialog, setE2eeDialog, spaceKeys, setSpaceKeys, epoch, setEpoch, move, setMove, templateName, setTemplateName, templateTitle, setTemplateTitle, versionChanges, setVersionChanges };
 }
 export type ShellDialogs = ReturnType<typeof useShellDialogs>;
 

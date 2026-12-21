@@ -119,6 +119,10 @@ export type MarkdownExportOptions = {
   // what MCP's read_page gives, so a round trip keeps them. The download
   // keeps the human-friendly forms.
   directives?: boolean;
+  // Only these records of the database (MCP read_page, by position after
+  // the person's visibility): the table and the records' texts of a large
+  // database are read in parts; the answer says how many there are.
+  recordWindow?: { offset: number; limit: number };
 };
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record||database noun");
@@ -301,6 +305,15 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const own = <T,>(map: Record<string, T>): Record<string, T> => (page.id in map ? { [page.id]: map[page.id] } : {});
     return { related: own(data.related), relatedSchemas: own(data.relatedSchemas) };
   };
+  // The record window (options.recordWindow) of the exported database.
+  let records: { total: number; offset: number; count: number } | null = null;
+  const windowed = (page: Page, list: Row[]) => {
+    if (!options.recordWindow || page.id !== root?.id) return list;
+    const { offset, limit } = options.recordWindow;
+    const part = list.slice(offset, offset + limit);
+    records = { total: list.length, offset, count: part.length };
+    return part;
+  };
   const dbs = new Map(
     await mapAsync(selected
       .filter((page) => page.kind === "database"), async (page) => [
@@ -308,7 +321,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         {
           // Properties hidden from this person are left out (modules/record-access/field-access.ts).
           schema: await readableDatabase(user, page, await database(page.id)),
-          rows: (await visibleRows(user, page, await rows(page.id))).filter((row) => !options.rowId || row.id === options.rowId),
+          rows: windowed(page, (await visibleRows(user, page, await rows(page.id))).filter((row) => !options.rowId || row.id === options.rowId)),
           ...(await relatedFor(page)),
         },
       ]),
@@ -1090,7 +1103,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     );
   const record = options.rowId ? dbs.get(root!.id)!.rows[0] : null;
   const name = record ? cellText(record.cells[dbs.get(root!.id)!.schema.fields[0].id]) || recordWord() : space ? space.name : root!.title;
-  return { entries, root, space, name, pending, archived: selected.some((page) => !!page.archived_at) };
+  return { entries, root, space, name, pending, archived: selected.some((page) => !!page.archived_at), records: records as { total: number; offset: number; count: number } | null };
 }
 // In a worker thread (modules/platform/worker-pool.ts): converting every page's HTML
 // held the request thread for seconds (a space of 120 pages: 16 s). There
@@ -1103,7 +1116,7 @@ async function markdownHere(
   user: Identity,
   options: MarkdownExportOptions,
 ) {
-  const { entries, root, space, name, pending, archived } = await transaction(async () => await collect(user, options));
+  const { entries, root, space, name, pending, archived, records } = await transaction(async () => await collect(user, options));
   // Notebooks as PDF (built outside the transaction).
   if (options.format !== "markdown")
     for (const item of pending) {
@@ -1117,6 +1130,7 @@ async function markdownHere(
       bytes: entries.get("index.md")!,
       name: `${exportName(name)}.md`,
       mime: "text/markdown; charset=utf-8",
+      ...(records ? { records } : {}),
     };
   const spaceNote = space
     ? ct(

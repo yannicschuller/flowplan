@@ -82,10 +82,11 @@ export async function personalTaskPage(user: Identity, workspaceId: string): Pro
   return page;
 }
 
-// The person's private space for it: the first one they own that the
+// The person's private space for it (also the device calendars,
+// modules/calendar/device-calendars.ts): the first one they own that the
 // server can write into and that is not shown as a library (a page there
 // would open as a book, not as the document), else a new one.
-async function privateSpace(user: Identity, workspaceId: string) {
+export async function privateSpace(user: Identity, workspaceId: string) {
   // Raw: SPACE_ORDER is a SQL fragment shared by every list of spaces.
   const own = await one<{ id: string }>(
     `SELECT id FROM spaces WHERE workspace_id=? AND owner_id=? AND visibility='private' AND deleted_at IS NULL AND COALESCE(encrypted,0)=0 AND COALESCE(library,0)=0 AND parent_id IS NULL
@@ -279,6 +280,23 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
   };
 }
 
+// Dates with a time from the shorthand ("morgen 15:00") as instants in the
+// person's zone; without a zone (or an impossible time) only the day.
+function cellsAtInstants(cells: Row["cells"], zone: string | null): Row["cells"] {
+  const out: Row["cells"] = {};
+  for (const [key, value] of Object.entries(cells)) {
+    const text = textCell.safeParse(value).data;
+    if (text && /T\d{2}:\d{2}$/.test(text)) {
+      try {
+        out[key] = zone ? localToInstant(text, zone, "earlier") : text.slice(0, 10);
+      } catch {
+        out[key] = text.slice(0, 10);
+      }
+    } else out[key] = value;
+  }
+  return out;
+}
+
 // A record of the task database, mapped like "Aufgaben in Datenbank
 // verschieben" (#420) and quick capture: the text without the shorthand is
 // the title, its date goes into the due date property, "@name" into the
@@ -321,7 +339,8 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
       unassignedReason = "property";
     }
   }
-  const cells = { ...parsed.cells };
+  const zone = input.zone && validZone(input.zone) ? input.zone : null;
+  const cells = cellsAtInstants(parsed.cells, zone);
   if (personField && cells[personField.id] === undefined) cells[personField.id] = user.id;
   const due = properties.find((p) => p.type === "date" && p.due);
   if (due && input.due !== undefined) {
@@ -351,7 +370,6 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   if (due && rule) {
     const [current] = await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, row.id)).limit(1);
     const version = Number(current?.version || 1);
-    const zone = input.zone && validZone(input.zone) ? input.zone : undefined;
     await command(
       user,
       { action: "row.repeat", pageId: db.id, rowId: row.id, version, repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(!!zone && { timeZone: zone }) } },
@@ -497,17 +515,7 @@ async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, b
   const { text: written, rule } = repeatInText(input.text);
   const { parsed, properties } = await databaseShorthand(user, db, written, input);
   const zone = input.zone && validZone(input.zone) ? input.zone : null;
-  const cells: Row["cells"] = {};
-  for (const [key, value] of Object.entries(parsed.cells)) {
-    const text = textCell.safeParse(value).data;
-    if (text && /T\d{2}:\d{2}$/.test(text)) {
-      try {
-        cells[key] = zone ? localToInstant(text, zone, "earlier") : text.slice(0, 10);
-      } catch {
-        cells[key] = text.slice(0, 10);
-      }
-    } else cells[key] = value;
-  }
+  const cells = cellsAtInstants(parsed.cells, zone);
   const due = properties.find((p) => p.type === "date" && p.due);
   if (due && input.due !== undefined) {
     if (input.due) cells[due.id] = input.due;

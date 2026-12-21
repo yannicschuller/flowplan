@@ -27892,28 +27892,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".onboarding-tip"
-      ],
-      "to": [
-        "modules/onboarding/ui/onboarding.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".onboarding-feature-actions"
-      ],
-      "to": [
-        "modules/onboarding/ui/onboarding.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".onboarding-push"
       ],
       "to": [
@@ -92547,6 +92525,360 @@
         "tests/mail-sanitize.test.ts"
       ],
       "note": "Strict lint: the jsdom module from createRequire validated with zod instead of a cast."
+    },
+    {
+      "from": "modules/ai/client.ts",
+      "names": [
+        "aiUsable"
+      ],
+      "to": [
+        "modules/ui/ai-usable.ts"
+      ],
+      "note": "Upstream reads feature-modules for the AI switch; from ui that is upward, so ai-usable.ts holds a switch that feature-modules-client.ts sets on load (on until then)."
+    },
+    {
+      "from": "modules/ui/device.ts",
+      "names": [
+        "aiRoute"
+      ],
+      "to": [
+        "modules/ui/device.ts"
+      ],
+      "note": "Uses aiShown() of modules/ui/ai-usable.ts instead of importing feature-modules."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "journalLockInfo"
+      ],
+      "to": [
+        "modules/api/page-data.ts"
+      ],
+      "note": "The fork's page data lives in page-data.ts; journalLockInfo (passkey, app unlock) and deviceCalendar went there."
+    },
+    {
+      "from": "modules/mail/mail-client-config.ts",
+      "names": [
+        "MailClientBoot"
+      ],
+      "to": [
+        "modules/shared/types.ts"
+      ],
+      "note": "The fork keeps MailClientBoot in shared/types.ts; upstream's share and Microsoft-only oauth fields went there."
+    },
+    {
+      "from": "modules/admin/instance-backup.ts",
+      "names": [
+        "Summary"
+      ],
+      "to": [
+        "modules/shared/restore-types.ts"
+      ],
+      "note": "The fork keeps the restore Summary in shared/restore-types.ts; upstream's databaseOnly field went there."
+    },
+    {
+      "from": "modules/calendar/device-calendars.ts",
+      "names": [
+        "createDatabase"
+      ],
+      "to": [
+        "modules/calendar/device-calendars.ts"
+      ],
+      "note": "Writes through registeredCommandRunner() instead of importing modules/api (layer rule)."
+    },
+    {
+      "from": "modules/platform/worker-pool.ts",
+      "names": [
+        "spawn"
+      ],
+      "to": [
+        "modules/platform/worker-pool.ts",
+        "modules/platform/job-worker-registry.ts",
+        "modules/api/job-worker-start.ts"
+      ],
+      "note": "resourceLimits passes through JobWorkerOptions to the fork's registered worker entry."
+    },
+    {
+      "from": "app/api/admin/backups/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/admin/backups/handler.ts"
+      ],
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+    },
+    {
+      "from": "app/api/device-calendars/[[...path]]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/device-calendars/[[...path]]/handler.ts"
+      ],
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+    },
+    {
+      "from": "app/api/mail/ai/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mail/ai/handler.ts"
+      ],
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+    },
+    {
+      "from": "app/api/mail/card/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mail/card/handler.ts"
+      ],
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+    },
+    {
+      "from": "app/api/mail/shares/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/mail/shares/handler.ts"
+      ],
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+    },
+    {
+      "from": "app/api/share/[token]/search/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share/[token]/search/handler.ts"
+      ],
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+    },
+    {
+      "from": "modules/settings-kit/history-nav.ts",
+      "names": [
+        "stepOf"
+      ],
+      "to": [
+        "modules/settings-kit/navigation-place.ts"
+      ],
+      "note": "The fork's navigation place builder holds the mail branch; the mail route comes from modules/shared/mail-app-route.ts."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx",
+        "modules/app-shell/ui/use-workspace-layout.ts",
+        "modules/app-shell/ui/sidebar/use-sidebar-tabs.ts",
+        "modules/app-shell/ui/sidebar/use-sidebar-places.ts",
+        "modules/app-shell/ui/page-view/shell-screens.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-model.tsx",
+        "modules/app-shell/ui/sidebar/account-menu.tsx",
+        "modules/app-shell/ui/use-doc-list-place.tsx",
+        "modules/shared/sidebar-layout.ts",
+        "modules/app-shell/ui/lazy-views.tsx"
+      ],
+      "note": "Sync 816d49b1 ported into the split shell: SidebarPanel busy scope (sidebar-home), drawer settle (setMobile in use-workspace-layout), mailShown/mailCtx/setMailAvailable, HomeSearchHint (shell-screens), accountItems → accountRows, placeFromTree → showDocList, the mail tab as kind mail in sidebar-layout. Upstream's search row with the tree-filter toggle (#1374) is not ported: K-Note keeps its compact header and toolbar funnel."
+    },
+    {
+      "from": "app/sidebar.css",
+      "names": [
+        ".sidebar-search-row",
+        ".sidebar-search-row > .sidebar-filter-toggle"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Not ported: K-Note keeps its compact sidebar header with the toolbar funnel, so upstream's search row (#1374) has no element."
+    },
+    {
+      "from": "app/layout.tsx",
+      "names": [
+        "(module scope)",
+        "generateMetadata"
+      ],
+      "to": [
+        "src/routes/__root.tsx",
+        "src/server/document.ts"
+      ],
+      "note": "TanStack Start: the stylesheet imports live in __root.tsx, the window title (app name alone, #1374) in src/server/document.ts."
+    },
+    {
+      "from": "modules/journal/ui/journal-parts.tsx",
+      "names": [
+        "JournalLockScreen"
+      ],
+      "to": [
+        "modules/page-locks/ui/journal-lock-screen.tsx"
+      ],
+      "note": "The fork's lock screen lives in page-locks; passkey and app unlock use a static passkey-unlock import with useHydrated instead of a lazy useEffect."
+    },
+    {
+      "from": "modules/publishing/public-site.ts",
+      "names": [
+        "documentText"
+      ],
+      "to": [
+        "modules/publishing/public-site.ts"
+      ],
+      "note": "Built from document-model's htmlText and footnoteTexts; importing search made a publishing → search cycle."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar.tsx"
+      ],
+      "note": "Upstream's week strip and agenda in the fork's hooks (useAbortableTask, useSubscription, useLayoutSync), zod event check and reportError; the sheet's rules as utilities."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar-data.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar-data.ts"
+      ],
+      "note": "MeetingListItem from calls/meetings; the prefetch catch has a named handler (lint)."
+    },
+    {
+      "from": "modules/chat/chat-presence.ts",
+      "names": [
+        "StatusSource",
+        "workspacePresence"
+      ],
+      "to": [
+        "modules/chat/chat-presence.ts",
+        "modules/chat/presence.ts"
+      ],
+      "note": "No source set: presenceStates is called directly; calendar statuses come through the registerCalendarStatuses slot (chat ↔ scheduling cycle)."
+    },
+    {
+      "from": "modules/chat/ui/presence.css",
+      "names": [
+        ".chat-presence.out"
+      ],
+      "to": [
+        "modules/chat/ui/presence.tsx"
+      ],
+      "note": "Tailwind: out of office as border-warn bg-warn."
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "names": [
+        "keepShow",
+        "googleShow",
+        "graphShow"
+      ],
+      "to": [
+        "modules/calendar/calendar-sync.ts"
+      ],
+      "note": "keepShow writes through Drizzle; googleShow and graphShow read zod-typed events (graphShow accepts null)."
+    },
+    {
+      "from": "modules/scheduling/freebusy.ts",
+      "names": [
+        "meetingBlocks",
+        "eachRowBlock",
+        "connectedBlocks",
+        "assignedBlocks",
+        "busyOfPeople",
+        "freeBusy",
+        "busyBlocks"
+      ],
+      "to": [
+        "modules/scheduling/freebusy.ts"
+      ],
+      "note": "Orm/zod port of upstream's busy times for several people; free_busy read with raw SQL; busyBlocks dropped as unused."
+    },
+    {
+      "from": "modules/scheduling/ui/plan-fields.tsx",
+      "names": [
+        "FindTime"
+      ],
+      "to": [
+        "modules/scheduling/ui/plan-fields.tsx"
+      ],
+      "note": "Uses upstream's SchedulingGrid."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks.tsx",
+      "names": [
+        "useMyTasksData"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks-data.ts"
+      ],
+      "note": "The fork's data hook takes upstream's prefetchedOr."
+    },
+    {
+      "from": "modules/settings/ui/user/devices.tsx",
+      "names": [
+        "InstallHintRow"
+      ],
+      "to": [
+        "modules/settings/ui/user/devices.tsx"
+      ],
+      "note": "Async with try/catch and settingsError (lint: no-void)."
+    },
+    {
+      "from": "modules/mobile/ui/install-hint.tsx",
+      "names": [
+        "InstallHint"
+      ],
+      "to": [
+        "modules/mobile/ui/install-hint.tsx"
+      ],
+      "note": "In-app check through useSyncExternalStore instead of an effect."
+    },
+    {
+      "from": "modules/onboarding/ui/onboarding.tsx",
+      "names": [
+        "Onboarding"
+      ],
+      "to": [
+        "modules/onboarding/ui/onboarding.tsx"
+      ],
+      "note": "AI choice seeded during render, chooseAi with try/catch, tour heading and texts in K-Note wording."
+    },
+    {
+      "from": "modules/settings/ui/user/appearance.tsx",
+      "names": [
+        "AppearanceSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/appearance.tsx"
+      ],
+      "note": "Theme and canvas as PillSelect, corners saved with useSettingsSave; upstream's AppearancePreview move not taken."
+    },
+    {
+      "from": "modules/settings/ui/settings.tsx",
+      "names": [
+        "SettingsScreen"
+      ],
+      "to": [
+        "modules/settings/ui/settings.tsx"
+      ],
+      "note": "user, listed and searchable computed without useMemo; settingsWithoutAi feeds lookup, list, search and tiles."
+    },
+    {
+      "from": "modules/notifications/weekly-digest.ts",
+      "names": [
+        "digestLanguage"
+      ],
+      "to": [
+        "modules/notifications/weekly-digest.ts"
+      ],
+      "note": "Not ported: the fork names the language natively (tests/ai-digest.test.ts expects 日本語)."
     }
   ]
 }

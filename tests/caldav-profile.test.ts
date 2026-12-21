@@ -48,6 +48,8 @@ test("the settings list the person's calendar views", async () => {
     calendars.map((c) => [c.pageId, c.viewId, c.page, c.view, c.syncing]),
     [[pageId, "cal", "Termine <Team>", "Kalender", false]],
   );
+  // The space's name sets apart databases of the same name.
+  assert.equal(calendars[0].space, boot.spaces[0].name);
   assert.deepEqual(await profileCalendars(outsider), []);
   await assert.rejects(async () => await profileCalendars({ ...owner, apiScope: "write" }), /API-Token/);
 });

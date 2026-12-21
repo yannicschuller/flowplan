@@ -3,8 +3,11 @@
 // modules/journal/ui/journal-parts.tsx, which re-exports it, so that the
 // databases module (a related record that is a locked journal) need not
 // import the journal module above it.
+import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
-import { LockKey } from "@phosphor-icons/react";
+import { Fingerprint, LockKey } from "@phosphor-icons/react";
+import { passkeyUsableHere, unlockWithPasskey } from "@/modules/auth/ui/passkey-unlock";
+import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "@/modules/auth/ui/app-unlock-light";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -18,17 +21,52 @@ const message = (e: Error | undefined) =>
 export function JournalLockScreen({
   journalId,
   canReset = false,
+  passkey = false,
+  appUnlock,
   onUnlocked,
 }: {
   journalId: string;
   // Owners of the workspace remove a PIN nobody knows any more.
   canReset?: boolean;
+  // Whoever set the PIN (and has a passkey) may unlock with it instead,
+  // where this window offers passkeys (modules/auth/ui/passkey-unlock.ts).
+  passkey?: boolean;
+  // Face ID, Touch ID or the fingerprint in the app, for whoever set the
+  // PIN (modules/auth/ui/app-unlock.tsx).
+  appUnlock?: AppUnlockInfo;
   onUnlocked: () => Promise<void> | void;
 }) {
   const t = useT();
+  const app = useAppUnlock(appUnlock);
+  const [offer, setOffer] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const passkeyHere = useHydrated() && passkey && passkeyUsableHere();
+  const withPasskey = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await unlockWithPasskey("journal-passkey", { pageId: journalId });
+      await onUnlocked();
+    } catch (err) {
+      setError(message(err instanceof Error ? err : undefined));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const withApp = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await unlockWithApp({ kind: "journal", id: journalId });
+      await onUnlocked();
+    } catch (err) {
+      if (!(err instanceof AppUnlockCancelled)) setError(message(err instanceof Error ? err : undefined));
+    } finally {
+      setBusy(false);
+    }
+  };
   // The reset is confirmed once more (modules/auth/step-up.ts), in the same dialog as
   // the sign-in methods: password, code from the app, passkey or a fresh
   // sign-in.
@@ -71,6 +109,7 @@ export function JournalLockScreen({
         setError("");
         try {
           await api("/api/command", { action: "journal.unlock", pageId: journalId, pin });
+          if (offer && app.canOffer && appUnlock) await acceptAppUnlockOffer({ kind: "journal", id: journalId }, { pin }, appUnlock, app.stored, app.name);
           await onUnlocked();
         } catch (err) {
           setError(message(err instanceof Error ? err : undefined));
@@ -93,9 +132,16 @@ export function JournalLockScreen({
         onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
       />
       {error && <p className="journal-lock-error" role="alert">{error}</p>}
+      {app.canOffer && <AppUnlockOffer name={app.name} checked={offer} onChange={setOffer} />}
       <button type="submit" className="button primary" disabled={busy || pin.length < 4}>
         {t("Entsperren", "Unlock")}
       </button>
+      {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} disabled={busy} onClick={withApp} />}
+      {passkeyHere && (
+        <button type="button" className="button" disabled={busy} onClick={withPasskey}>
+          <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}
+        </button>
+      )}
       {canReset && (
         <button
           type="button"

@@ -14,6 +14,8 @@ import type { FeedFolds } from "./feed-folds";
 import type { RowWindowInfo } from "./ui/page-rows";
 
 export type ContactsData = { ldapFields: string[]; synced: Record<string, { missing: boolean }>; lastSync: number | null };
+// A database a calendar on a phone or Mac fills (modules/calendar/ui/device-calendar-notice.tsx).
+export type DeviceCalendarData = { title: string; deviceName: string; platform: string; fields: string[]; rows: string[]; lastSync: number | null };
 // The card of a mentioned contact (modules/contacts/contacts-io.ts contactCard),
 // shown on hover by modules/documents/ui/link-preview.tsx.
 export type ContactCardData = {
@@ -57,6 +59,8 @@ export type DatabaseData = {
   readOnlyFields?: string[];
   // Contacts databases: records the LDAP directory keeps (modules/contacts/contacts.ts).
   contacts?: ContactsData;
+  // A calendar on a phone or Mac fills it: records the device keeps (modules/calendar/device-calendars.ts).
+  deviceCalendar?: DeviceCalendarData;
   // Whether this person folds the records' properties, on phones and on
   // larger screens (#186; null: the default applies).
   recordPropertiesCollapsed?: RecordPropertiesChoice;

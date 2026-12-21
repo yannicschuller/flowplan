@@ -40,7 +40,8 @@ const HOUR_MS = 3600_000;
 // copies and pg_dump archives as well (they sort by time all the same).
 const BACKUP_NAME = /flowplan-[\d-]+\.(sqlite|dump)(\.enc)?$/;
 
-export type BackupRun = { at: number; target: "s3" | "local"; name: string; bytes: number; error: string | null };
+// ms: how long the run took (#1390; runs before that have none).
+export type BackupRun = { at: number; target: "s3" | "local"; name: string; bytes: number; error: string | null; ms?: number };
 
 const st = instanceStateTable;
 // The value stored under an instance_state key.
@@ -69,7 +70,7 @@ export async function backupRuns(): Promise<BackupRun[]> {
 async function remember(result: BackupRun) {
   const runs = [...(await backupRuns()).filter((r) => r.at !== result.at), result].sort((a, b) => a.at - b.at).slice(-BACKUP_RUNS_KEEP);
   await storeState("scheduledBackup", JSON.stringify(result));
-  await storeState("scheduledBackupRuns", JSON.stringify(runs.map(({ at, target, name, bytes, error }) => ({ at, target, name, bytes, error }))));
+  await storeState("scheduledBackupRuns", JSON.stringify(runs.map(({ at, target, name, bytes, error, ms }) => ({ at, target, name, bytes, error, ms }))));
 }
 
 // All keys under a prefix (1000 per page).
@@ -135,6 +136,7 @@ export async function runScheduledBackup(now = Date.now()): Promise<BackupRun> {
   }
 }
 async function backupOnce(now: number): Promise<BackupRun> {
+  const started = Date.now();
   const keep = Math.max(1, (await instanceSettings()).backupKeep ?? 14);
   let name = backupName(now, false);
   // This run holds the lock: what an earlier, killed run left goes first.
@@ -165,7 +167,7 @@ async function backupOnce(now: number): Promise<BackupRun> {
       await purgeDeleted(prefix, oldestBackup(keys.filter((k) => !old.includes(k))), now).catch((error) =>
         console.error("Gelöschte Dateien im Bucket aufräumen fehlgeschlagen", errorMessage(error) || "Unknown error"),
       );
-      result = { at: now, target: "s3", name, bytes, error: null };
+      result = { at: now, target: "s3", name, bytes, error: null, ms: Date.now() - started };
     } else {
       const folder = resolve(dataDir(), "backups");
       mkdirSync(folder, { recursive: true });
@@ -173,10 +175,10 @@ async function backupOnce(now: number): Promise<BackupRun> {
       // A move that also works onto a mounted share (#161).
       ((await sftpBackupActive()) ? copyFileSync : moveFile)(copy, resolve(folder, name));
       for (const file of beyondKeep(readdirSync(folder).filter((f) => BACKUP_NAME.test(f)), keep)) rmSync(resolve(folder, file));
-      result = { at: now, target: "local", name, bytes, error: null };
+      result = { at: now, target: "local", name, bytes, error: null, ms: Date.now() - started };
     }
   } catch (error) {
-    result = { at: now, target: config ? "s3" : "local", name, bytes: 0, error: errorText(error).slice(0, 300) };
+    result = { at: now, target: config ? "s3" : "local", name, bytes: 0, error: errorText(error).slice(0, 300), ms: Date.now() - started };
   }
   try {
     await remember(result);

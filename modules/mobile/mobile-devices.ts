@@ -334,7 +334,7 @@ async function requireDevice(authorization: string | null) {
   const device = tokenHash
     ? (
         await orm
-          .select({ id: devices.id, platform: devices.platform, push_enabled: devices.push_enabled })
+          .select({ id: devices.id, user_id: devices.user_id, platform: devices.platform, push_enabled: devices.push_enabled })
           .from(devices)
           .innerJoin(s, eq(s.token, devices.session_token))
           .innerJoin(u, eq(u.id, devices.user_id))
@@ -345,9 +345,27 @@ async function requireDevice(authorization: string | null) {
   if (!device) throw new HttpError(401, "Bitte melde dich an.");
   return device;
 }
+// Writes for the installation behind the device token, in one transaction
+// with a fresh look at it: the app renews its registration (which replaces
+// the entry, registerMobileDevice) or signs out while it sends a widget or
+// Live Activity token with the previous device token. Checked only before,
+// the entry could be gone by the time its token was written – "FOREIGN KEY
+// constraint failed", a 500. Now the stale token gets the 401 of a
+// signed-out one (the app registers again and sends it with the new one).
+// The lock is the one of the registration (PostgreSQL; SQLite has one
+// writer anyway).
+async function withDevice<T>(device: { user_id: string }, authorization: string | null, work: (device: Awaited<ReturnType<typeof requireDevice>>) => Promise<T>) {
+  return await transaction(async () => {
+    await lockFor(`mobile-devices:${device.user_id}`);
+    return await work(await requireDevice(authorization));
+  });
+}
 export async function setLiveActivityToken(authorization: string | null, input: Parameters<typeof liveInput.parse>[0]) {
-  const device = await requireDevice(authorization);
+  const first = await requireDevice(authorization);
   const b = liveInput.parse(input);
+  return await withDevice(first, authorization, async (device) => await liveActivityToken(device, b));
+}
+async function liveActivityToken(device: { id: string }, b: z.infer<typeof liveInput>) {
   const relay = pushRelayInfo();
   if (b.relayToken && (!relay || (b.relayUrl && strictOrigin(b.relayUrl) !== relay.url))) return { ok: false, liveActivities: await liveKinds(device.id), pushRelay: relay };
   await storeLiveToken(device.id, b.kind, b.relayToken, parseLabels(b.labels));
@@ -373,8 +391,11 @@ const widgetInput = z.union([
   z.object({ platform: z.literal("android"), relayToken: relayTokenSchema.nullable().optional(), relayUrl: z.string().max(300).nullable().optional() }).strict(),
 ]);
 export async function setWidgetPushToken(authorization: string | null, input: Parameters<typeof widgetInput.parse>[0]) {
-  const device = await requireDevice(authorization);
+  const first = await requireDevice(authorization);
   const b = widgetInput.parse(input);
+  return await withDevice(first, authorization, async (device) => await widgetPushToken(device, b));
+}
+async function widgetPushToken(device: { id: string; platform: string }, b: z.infer<typeof widgetInput>) {
   const relay = pushRelayInfo();
   const refused = async (reason: "relay" | "registration" | "platform") => ({ ok: false, widgetPush: await hasWidgetPush(device.id), pushRelay: relay, reason });
   if (b.relayToken === null) {

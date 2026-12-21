@@ -1208,6 +1208,12 @@ a.icon-button {
 .sidebar-panel[hidden] {
   display: none;
 }
+/* A tab's content while it loads (its code or its data): rows in the
+   sidebar's own indent, at once instead of an empty panel. */
+.sidebar-panel .skeleton-list {
+  gap: 10px;
+  padding: 8px 12px;
+}
 /* Unread @mentions on the Chat tab: a dot of its own, below the count. */
 .sidebar-tab-mention {
   position: absolute;
@@ -1316,8 +1322,10 @@ a.icon-button {
   overscroll-behavior: contain;
 }
 /* Entries scrolled into view stay below the sticky filter field – only
-   while it shows: the pages filter opens from the toolbar's funnel. */
-.sidebar-scroll:has(> .tree-filter, > .sidebar-panel:not([hidden]) .tree-filter) {
+   while one is there: the pages' field shows once the toolbar's funnel
+   opens it (#1374), and without it a click near the top must not move the
+   list (#1100). */
+.sidebar-scroll:has(> .tree-filter, > .sidebar-panel:not([hidden]) > .tree-filter, > .sidebar-panel:not([hidden]) .chat-nav-tools) {
   scroll-padding-top: 46px;
 }
 .tree-filter {
@@ -1555,29 +1563,9 @@ a.icon-button {
 .space-collapsed .space-toggle .space-caret {
   transform: none;
 }
-/* With the document list on, the space name navigates. Its fold target
-   belongs in the leading icon slot, as on a page with children. */
-.space-toggle[data-navigable] .space-caret {
-  order: -1;
-  width: var(--sidebar-list-icon-size);
-  height: var(--sidebar-list-icon-size);
-  padding: 3px;
-  margin-inline-end: calc(var(--sidebar-list-gap) - 4px);
-}
-.space-toggle[data-navigable] .space-icon {
-  display: none;
-}
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .space-toggle:not(:hover, :focus-visible) .space-caret {
     opacity: 0;
-  }
-  .space-toggle[data-navigable]:not(:hover, :focus-visible) .space-icon {
-    display: inline-flex;
-    width: var(--sidebar-list-icon-size);
-    height: var(--sidebar-list-icon-size);
-  }
-  .space-toggle[data-navigable]:not(:hover, :focus-visible) .space-caret {
-    margin-inline-end: calc(-1 * var(--sidebar-list-icon-size) - 4px);
   }
   .space-toggle .space-caret:hover {
     background: var(--sidebar-list-active);
@@ -2356,6 +2344,22 @@ a.icon-button {
 }
 .home-footnote > .kbd-hint {
   margin-left: auto;
+}
+/* The search's shortcut on the start page (#1374): a small box with its ×. */
+.home-search-hint {
+  width: fit-content;
+  margin-left: auto;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.home-search-hint > .kbd-hint {
+  margin-left: 0;
+}
+.home-search-hint > .icon-button {
+  width: 22px;
+  height: 22px;
 }
 .page-top-actions {
   display: flex;
@@ -5999,6 +6003,185 @@ tr:hover .row-open,
   flex: none;
   margin-inline: 2px;
 }
+/* Signing out in the danger colour (#1374): text, icon and hover. */
+.dropdown .dropdown-item.workspace-menu-sign-out,
+.dropdown .dropdown-item.workspace-menu-sign-out[data-highlighted] {
+  color: var(--danger);
+}
+.dropdown .dropdown-item.workspace-menu-sign-out[data-highlighted] {
+  background: var(--danger-soft);
+}
+/* "Ecken" (#1374, Settings → Darstellung): one tile per choice, each
+   drawing one corner at that mode's --radius-lg, fixed whatever mode is on. */
+.corner-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+label.corner-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 84px;
+  margin: 0;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.corner-tile input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.corner-tile:hover {
+  background: var(--hover);
+}
+.corner-tile[data-active="true"] {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  color: var(--text);
+  font-weight: 600;
+}
+.corner-tile:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.corner-tile-preview {
+  display: block;
+  width: 44px;
+  height: 32px;
+  overflow: hidden;
+}
+.corner-tile-preview[data-corner="sharp"] {
+  --corner-preview: 2px;
+}
+.corner-tile-preview[data-corner="medium"] {
+  --corner-preview: 12px;
+}
+.corner-tile-preview[data-corner="round"] {
+  --corner-preview: 18px;
+}
+.corner-tile-preview i {
+  display: block;
+  width: 60px;
+  height: 48px;
+  margin: 8px 0 0 8px;
+  border-top: 3px solid currentColor;
+  border-left: 3px solid currentColor;
+  border-top-left-radius: var(--corner-preview);
+}
+/* "App installieren" at the bottom of the sidebar (#1374,
+   modules/mobile/ui/install-hint.tsx). */
+.install-hint {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: var(--space-2) var(--space-2) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.install-hint-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 32px 8px 10px;
+  border-radius: var(--radius-md);
+  color: var(--secondary);
+  text-decoration: none;
+}
+.install-hint-link:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.install-hint-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.install-hint-link > svg {
+  flex: none;
+  color: var(--blue);
+}
+.install-hint-link > span {
+  flex: 1;
+  min-width: 0;
+}
+.install-hint-link strong,
+.install-hint-link small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.install-hint-link strong {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.install-hint-link small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.icon-button.install-hint-close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  translate: 0 -50%;
+}
+/* "Abmelden" in Settings → Konto & Sicherheit → Konto (#1374). */
+.button.account-sign-out {
+  color: var(--danger);
+}
+/* "Arbeitsbereich erstellen" right below the workspaces (#1374): a button
+   in the accent, not one more workspace. */
+.dropdown .dropdown-item.workspace-menu-create {
+  justify-content: center;
+  margin-top: 4px;
+  border: 1px solid var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+.dropdown .dropdown-item.workspace-menu-create[data-highlighted] {
+  background: var(--blue);
+  color: var(--on-accent);
+}
+/* Two entries side by side in one row (#1374): "Impressum |
+   Datenschutzerklärung", "Über Flowplan | Was ist neu" (an icon only). */
+.workspace-menu-split {
+  display: flex;
+  gap: 2px;
+}
+.workspace-menu-split > .dropdown-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.workspace-menu-split > .dropdown-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-menu-split > .dropdown-item.workspace-menu-icon-only {
+  flex: none;
+  justify-content: center;
+  min-width: 36px;
+}
+.dropdown-item svg.workspace-menu-external {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--muted);
+}
 /* The own order of the workspaces (#991, modules/app-shell/ui/workspace-menu-list.tsx):
    dragged with a mouse, by the handle in "Anordnen" on touch screens. */
 .workspace-menu-check {
@@ -6618,6 +6801,22 @@ td:hover .link-cell-edit,
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+/* A database a calendar on a phone or Mac fills (modules/calendar/device-calendars.ts). */
+.device-calendar-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.device-calendar-notice svg {
+  flex: none;
+}
 /* A related record on top of another view (#192): its database and the
    way there; the database's own views are not shown. */
 .database[hidden] {
@@ -7033,6 +7232,35 @@ mark[data-color],
   max-width: 35%;
   object-fit: cover;
   flex-shrink: 0;
+}
+/* A mail card (docs/specs/mail.md "Mail cards", modules/mail/ui/mail-card-view.ts). */
+.mail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  color: var(--text);
+}
+.mail-card > span,
+.mail-card > p {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.mail-card > p {
+  margin: 4px 0 0;
+}
+.mail-card-footer {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}
+.mail-card-note {
+  color: var(--secondary);
+  font-size: var(--text-sm);
 }
 .template-card {
   border: 1px solid var(--border);
@@ -8876,7 +9104,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     margin-top: 30px;
     font-size: var(--text-sm);
   }
-  .home-footnote > .kbd-hint {
+  .home-footnote > .kbd-hint,
+  .home-search-hint {
     display: none;
   }
   .page-content,
@@ -14364,6 +14593,26 @@ tr.row-sliding > td {
   bottom: -9.5px;
 }
 
+/* Corners (#1374): "Ecken" (Settings → Appearance, modules/shared/corners-pref.ts)
+   sets data-corners on <html> and the app's root. It scales the radius
+   tokens of the scale, so every button, field, card, menu, dialog and
+   settings panel follows at once; "medium" (no attribute) is the scale in
+   :root above. --radius-full (pills, avatars, round buttons) stays. */
+[data-corners="sharp"] {
+  /* K-Note's control corner (--radius-control, :root) follows too. */
+  --radius-control: 2px;
+  --radius-xs: 0px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+}
+[data-corners="round"] {
+  --radius-control: 12px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
 /* ---------- Motion (#260) ----------
    One standard for the whole app:
    - Opening a page, a record or another screen: a short fade-in of the
@@ -15119,7 +15368,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   height: calc(100dvh - 190px);
   min-height: 420px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   /* Clipped, not a scroll box: with overflow hidden, scrollIntoView or a
      focus scrolled the board inside its frame whenever an overlay reached
      past its edges (the style bar of an element the camera flies away
@@ -15193,7 +15442,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   box-sizing: border-box;
   max-width: 100%;
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: #fafbfc;
   line-height: 1.3;
   text-align: center;
@@ -15419,7 +15668,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   padding: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -15507,7 +15756,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   min-width: 18px;
   padding: 1px 5px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
   font: 500 var(--text-sm)/1.4 var(--font-ui);
   text-align: center;
@@ -15641,7 +15890,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   resize: none;
   border: 0;
   outline: 2px solid var(--blue);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   line-height: 1.3;
   transform-origin: center;
@@ -15668,7 +15917,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-cursor span {
   margin-top: 12px;
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: #fff;
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -15768,7 +16017,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard-embed {
   margin: 12px 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: #fafbfc;
 }
@@ -15882,7 +16131,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: inline;
   padding: 1px 6px 1px 5px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-weight: 500;
@@ -16020,7 +16269,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: grid;
   gap: 8px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -16216,7 +16465,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -16474,7 +16723,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -18591,6 +18840,25 @@ th[data-field-drop] {
   color: #c2410c;
   font-size: var(--text-md);
 }
+/* "In dieser App künftig mit Face ID entsperren" on the lock screens of
+   journals and protected pages (modules/auth/ui/app-unlock.tsx): a row, not the
+   global label's column, and the checkbox without the PIN field's look. */
+.journal-lock .app-unlock-offer {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--secondary);
+  text-align: start;
+}
+.journal-lock .app-unlock-offer input {
+  width: auto;
+  padding: 0;
+  font-size: inherit;
+  letter-spacing: normal;
+}
 @container main (max-width: 700px) {
   .journal-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -20034,7 +20302,7 @@ h3 .block-reactions {
 .notebook-audio-list li {
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-audio-list li.is-current {
   background: var(--blue-light);
@@ -20350,7 +20618,7 @@ h3 .block-reactions {
 }
 .wb-row-props span {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: #f1f3f5;
   color: #495057;
   font-size: 11px;
@@ -21698,7 +21966,7 @@ h3 .block-reactions {
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -22118,7 +22386,7 @@ h3 .block-reactions {
 .annotator-canvas canvas {
   touch-action: none;
   cursor: crosshair;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .annotator-canvas canvas[data-tool="text"] {
@@ -22371,7 +22639,7 @@ h3 .block-reactions {
 }
 .ink-ai-convert-preview {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .ink-ai-convert-label {
   font-size: var(--text-md);
@@ -22535,7 +22803,7 @@ h3 .block-reactions {
   gap: 6px;
   width: min(300px, calc(100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -22728,7 +22996,7 @@ h3 .block-reactions {
   width: 100%;
   height: auto;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .plot-grid {
@@ -25153,60 +25421,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-card[aria-pressed="true"] svg {
   color: var(--blue);
 }
-.onboarding-tour-grid {
-  grid-template-columns: 220px 1fr;
-}
-.onboarding-tour-grid [role="tablist"] {
-  display: grid;
-  gap: 2px;
-  align-content: start;
-}
-.onboarding-tour-grid [role="tab"] {
-  display: flex;
-  justify-content: flex-start;
-  width: 100%;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--secondary);
-  font: inherit;
-  font-size: var(--text-base);
-  text-align: left;
-  cursor: pointer;
-}
-.onboarding-tour-grid [role="tab"]:hover,
-.onboarding-tour-grid [role="tab"]:focus-visible {
-  background: var(--hover);
-}
-.onboarding-tour-grid [role="tab"][aria-selected="true"] {
-  background: var(--blue-light);
-  color: var(--blue);
-  font-weight: 600;
-}
-.onboarding-feature {
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-.onboarding-feature > svg {
-  color: var(--blue);
-}
-.onboarding-feature h3 {
-  margin: 8px 0 6px;
-}
-.onboarding-feature p {
-  line-height: 1.55;
-}
-.onboarding-tip svg {
-  flex: none;
-  color: #9a6700;
-}
-.onboarding-feature-actions .button {
-  margin-left: auto;
-}
 .onboarding-email {
   margin: 14px 0;
 }
@@ -25222,19 +25436,91 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-actions .text-button {
   margin-right: auto;
 }
+/* The bar within the assistant's steps: one part per question (#1374). */
+.onboarding-steps li[data-partial] {
+  position: relative;
+  overflow: hidden;
+  background: var(--border);
+}
+.onboarding-step-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--blue);
+  transition: width 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-step-fill {
+    transition: none;
+  }
+}
+/* "KI" on the first screen (#1374). */
+.onboarding-ai .muted {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+/* "Schritt überspringen" above the step's button, a link; "Einführung
+   überspringen" stays quiet on the left (#1374). */
+.onboarding-actions {
+  flex-wrap: wrap;
+}
+.onboarding-skip-row {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+.onboarding-skip-step {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: var(--text-md);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.onboarding-skip-step:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
+}
+.onboarding-actions .onboarding-skip-all {
+  font-size: var(--text-sm);
+}
+/* "Was Flowplan anders macht" (#1374): five points, no tour. */
+.onboarding-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.onboarding-points li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.onboarding-points li > svg {
+  flex: none;
+  color: var(--blue);
+}
+.onboarding-points span {
+  display: grid;
+  gap: 2px;
+}
+.onboarding-points small {
+  color: var(--secondary);
+  line-height: 1.45;
+}
+.onboarding-terms-later {
+  margin-top: 12px;
+}
 @media (max-width: 640px) {
   .onboarding-starters,
-  .onboarding-tour-grid {
+  .onboarding-points {
     grid-template-columns: 1fr;
-  }
-  .onboarding-tour-grid [role="tablist"] {
-    display: flex;
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-  }
-  .onboarding-tour-grid [role="tab"] {
-    flex: none;
-    width: auto;
   }
   .onboarding-body {
     min-height: 0;
@@ -30723,7 +31009,7 @@ label.ws-search input {
   height: calc(100dvh - 190px);
   min-height: 420px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface);
 }
@@ -30809,7 +31095,7 @@ label.ws-search input {
 }
 .notebook-thumb {
   position: relative;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-thumb.is-dragging {
   opacity: 0.4;
@@ -31322,7 +31608,7 @@ label.ws-search input {
   padding: 4px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   list-style: none;
 }
 .notebook-peers li button {
@@ -31350,7 +31636,7 @@ label.ws-search input {
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .notebook-trash-list li > span {
   display: grid;
@@ -31401,7 +31687,7 @@ label.ws-search input {
   color: var(--on-accent);
 }
 .notebook-link-edit {
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 1px 3px #0003;
@@ -31601,7 +31887,7 @@ label.ws-search input {
    hand drawing does not cover it; gone after a few seconds or a tap. */
 .ink-block-tip {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   transform: translateX(-50%);
 }
 .ink-block-tip-close {
@@ -31650,7 +31936,7 @@ label.ws-search input {
   height: 36px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background-color: var(--bg);
   color: var(--text);
   font-size: var(--text-field);
@@ -33156,7 +33442,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid #0000001f;
 }
 .wb-ai-preview {
@@ -33172,7 +33458,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   display: grid;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   font-size: var(--text-md);
 }
@@ -34313,7 +34599,7 @@ html.native-app body {
   cursor: ew-resize;
 }
 :is(.ink-image-handle.is-n, .ink-image-handle.is-s, .ink-image-handle.is-e, .ink-image-handle.is-w) {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .is-cropping .ink-image-handle {
   border-radius: 2px;

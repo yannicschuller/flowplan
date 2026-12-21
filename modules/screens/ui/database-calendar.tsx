@@ -170,10 +170,12 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
   const config = local ||
       view.calendar || { mode: "month", timeZone: calendarZone },
     zone = displayZoneManaged ? defaultZone : config.timeZone || defaultZone,
-    { start, end, invalidEnd } = scheduleFields(fields, view),
+    { start, end, invalidEnd, computed } = scheduleFields(fields, view),
     // Today in the calendar's zone: marked in the month and the week (#714).
     today = dateInZone(zone),
-    canEdit = editable && !!start && !invalidEnd,
+    // Placed by a formula (#1385): the dates are computed, so entries are
+    // not dragged, resized, unscheduled or created on a day.
+    canEdit = editable && !!start && !invalidEnd && !computed,
     weekends = config.showWeekends !== false,
     showIcons = config.showIcons !== false,
     wrapTitles = !!config.wrapTitles,
@@ -964,6 +966,14 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
         </p>
       ) : (
         <>
+          {computed && editable && (
+            <p className="timeline-notice p-fixed-15 text-secondary-text [font-size:var(--text-md)]">
+              {t(
+                `Die Formel „${start.name}“ bestimmt die Daten: Einträge lassen sich hier nicht verschieben.`,
+                `The formula “${start.name}” sets the dates: entries can't be moved here.`,
+              )}
+            </p>
+          )}
           {config.mode === "month" ? (
             <>
               <div className="calendar-scroll overflow-x-auto">

@@ -32,6 +32,7 @@ import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-sty
 import { WorkspaceFavicon } from "@/modules/appearance/ui/workspace-favicon";
 import { DocumentTitle } from "./document-title";
 import { motionAttribute } from "@/modules/shared/motion-pref";
+import { cornersAttribute } from "@/modules/shared/corners-pref";
 import { OpenAsMenu } from "@/modules/databases/ui/open-as-menu";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "@/modules/calls/ui/other-device-call";
@@ -135,7 +136,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const treeUi = useTreeUi();
   const newPageDraft = useNewPageDraft({ props });
   const prefs = useShellPreferences({ core, env });
-  const { commentsShown, commentsShownRef, uiAi, motion, textSize, allPagesWide } = prefs;
+  const { commentsShown, commentsShownRef, uiAi, motion, corners, textSize, allPagesWide } = prefs;
   commentsShownRef.current = commentsShown;
   const preload = usePreloadOpening({ core });
   const frames = useShellFrames({ core, props });
@@ -268,7 +269,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   favoriteOpenersRef.current = favoriteOpeners;
   const docListPlace = useDocListPlace({ boot, mobile, screen, pageId, activePages, docList, setDocList, setMobile, phone, t, tabs, openPage });
   const { setDocListScreen, docIndex, docPlace, toggleDocList, docListShown, docPlaceInfo, openFromList, auxOpenFromList } = docListPlace;
-  const spaceTree = useSpaceTree({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view });
+  const spaceTree = useSpaceTree({ addPageFlow, core, dialogs, env, frames, journalOpeners, offlineSetup, pageOpening, pageSelection, places, prefs, selection, sidebarTabState, spaceOrder, treeBranchState, treeDrag, treeFolds, treeHandle, treeUi, view });
   const commands = useShellCommands({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, pageView, places, prefs, shortcutState, sidePanels, sidebarTabState, view });
   const { canAsk } = commands;
   const sidebarModel = useSidebarModel({ addPageFlow, addressNav, commands, core, dialogs, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, paletteHandle, prefs, shortcutState, treeDrag, treeFolds, treeUi, view });
@@ -293,6 +294,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     <div
       ref={e2eBuild ? countWorkspaceRender : shellRef}
       data-motion={motionAttribute(motion)}
+      data-corners={cornersAttribute(corners)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
       style={
         sidebarWidth || askWidth || overlayWidth || dock || docListWidth

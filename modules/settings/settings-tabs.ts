@@ -54,7 +54,7 @@ export const SECTION_TABS = {
     area: "admin",
     section: "storage",
     tabs: [
-      { id: "backups", anchors: ["backup", "sftp-backup", "instance-backup"] },
+      { id: "backups", anchors: ["backup-overview", "backup-list", "backup", "sftp-backup", "instance-backup"] },
       { id: "space", anchors: ["storage-chart", "usage", "contents", "sftp-space"] },
       { id: "move-restore", anchors: ["instance-move", "move-in", "restore"] },
     ],
@@ -82,6 +82,7 @@ export const SECTION_TABS = {
           "color-theme",
           "whiteboard-canvas",
           "motion",
+          "corners",
           "workspace-look",
           "font",
           "text-size",

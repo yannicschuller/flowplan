@@ -222,7 +222,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
       ) : (
         <>
           <button type="button" className="pdf-inline-page flex justify-center p-[0]" onClick={open} aria-label={t(`PDF „${name}“ öffnen`, `Open PDF “${name}”`)}>
-            <canvas ref={canvas} className="pdf-inline-canvas w-auto h-auto max-w-full max-h-[75vh] rounded-[theme(--spacing-fixed-6)] [background:theme(--color-white)] [box-shadow:theme(--pdf-inline-shadow)]" />
+            <canvas ref={canvas} className="pdf-inline-canvas w-auto h-auto max-w-full max-h-[75vh] rounded-(--radius-sm) [background:theme(--color-white)] [box-shadow:theme(--pdf-inline-shadow)]" />
           </button>
           <div className="pdf-inline-nav flex items-center justify-center gap-fixed-10 min-h-fixed-32 text-muted-foreground [font-size:var(--text-sm)] [font-variant-numeric:tabular-nums]">
             {total > 1 && (

@@ -2,16 +2,16 @@
 // The lock screen of a protected page (#950, modules/page-locks/protected-pages.ts):
 // the space's protection password, or a passkey of the person – Face ID,
 // Touch ID, Windows Hello or the fingerprint, where the browser offers
-// passkeys for this instance. The iPhone, iPad and Android app and the
-// desktop app on macOS and Linux have no passkeys in their window
-// (modules/ui/native-app.ts): there only the password. Workspace owners remove a
+// passkeys for this instance (modules/auth/ui/passkey-unlock.ts, shared with
+// the journal PIN); in the iPhone, iPad and Android app Face ID, Touch ID
+// or the fingerprint once set up there (modules/auth/ui/app-unlock.tsx). Workspace owners remove a
 // password nobody knows any more, confirmed once more (modules/auth/step-up.ts).
 // Loaded only when a protected page is opened locked.
 import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 import { Fingerprint, LockKey } from "@phosphor-icons/react";
-import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
-import { appPasskeysInBrowser, desktopPasskeysInBrowser } from "@/modules/ui/native-app";
+import { passkeyUsableHere, unlockWithPasskey } from "@/modules/auth/ui/passkey-unlock";
+import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "@/modules/auth/ui/app-unlock-light";
 import type { StepUpMethods } from "@/modules/auth/step-up";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -28,16 +28,13 @@ export type ProtectedLockInfo = {
   password: boolean;
   // The person has a passkey to unlock with.
   passkey: boolean;
+  // Face ID, Touch ID or the fingerprint in the app (modules/auth/app-unlock.ts);
+  // missing from an instance before it.
+  appUnlock?: AppUnlockInfo;
   canReset: boolean;
   canManage: boolean;
 };
 const message = (e: Error | undefined) => (e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work."));
-// Whether a passkey can be used in this window: a browser with WebAuthn,
-// not the app's web view or a desktop window without an authenticator.
-export function passkeyUsableHere() {
-  if (globalThis.window === undefined || !browserSupportsWebAuthn()) return false;
-  return !appPasskeysInBrowser() && !desktopPasskeysInBrowser();
-}
 
 export default function ProtectedLockScreen({ info, onUnlocked }: { info: ProtectedLockInfo; onUnlocked: () => Promise<void> | void }) {
   const t = useT();
@@ -46,6 +43,8 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
     [busy, setBusy] = useState(""),
     [stepUp, setStepUp] = useState<{ pending: Pending; methods: StepUpMethods } | null>(null);
   const passkeyHere = useHydrated() && info.passkey && info.password && passkeyUsableHere();
+  const app = useAppUnlock(info.password ? info.appUnlock : undefined);
+  const [offer, setOffer] = useState(false);
   const run = async (key: string, work: () => Promise<void>) => {
     setBusy(key);
     setError("");
@@ -53,6 +52,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
       await work();
       await onUnlocked();
     } catch (e) {
+      if (e instanceof AppUnlockCancelled) return;
       setError(message(e instanceof Error ? e : undefined));
       setPassword("");
     } finally {
@@ -61,14 +61,11 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
   };
   const withPasskey = () =>
     run("passkey", async () => {
-      const options = await post<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("protection-passkey-options");
-      let passkey: Awaited<ReturnType<typeof startAuthentication>>;
-      try {
-        passkey = await startAuthentication({ optionsJSON: options });
-      } catch {
-        throw new Error(t("Der Passkey wurde nicht bestätigt.", "The passkey was not confirmed."));
-      }
-      await post("protection-passkey", { spaceId: info.spaceId, passkey });
+      await unlockWithPasskey("protection-passkey", { spaceId: info.spaceId });
+    });
+  const withApp = () =>
+    run("app", async () => {
+      await unlockWithApp({ kind: "space", id: info.spaceId });
     });
   const reset = async () => {
     if (
@@ -114,6 +111,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
           e.preventDefault();
           return run("password", async () => {
             await api("/api/command", { action: "protection.unlock", spaceId: info.spaceId, password });
+            if (offer && app.canOffer && info.appUnlock) await acceptAppUnlockOffer({ kind: "space", id: info.spaceId }, { password }, info.appUnlock, app.stored, app.name);
           });
         }}
       >
@@ -141,9 +139,11 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
                 {error}
               </p>
             )}
+            {app.canOffer && <AppUnlockOffer name={app.name} checked={offer} onChange={setOffer} />}
             <button type="submit" className="button primary" disabled={!!busy || !password}>
               {t("Entsperren", "Unlock")}
             </button>
+            {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} disabled={!!busy} onClick={withApp} />}
             {passkeyHere && (
               <button type="button" className="button" disabled={!!busy} onClick={withPasskey}>
                 <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}

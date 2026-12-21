@@ -25,6 +25,8 @@ import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "@/modules/n
 import { setUserFormattingToolbar, userFormattingToolbar } from "@/modules/documents/user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "@/modules/documents/user-toolbar-layout";
 import { setUserMotion, userMotion } from "@/modules/appearance/user-motion";
+import { setUserCorners, userCorners } from "@/modules/appearance/user-corners";
+import { setUserInstallHint, userInstallHint } from "@/modules/mobile/user-install-hint";
 import { setUserFullWidthPages, userFullWidthPages } from "@/modules/documents/user-page-width";
 import { setUserCommentMargin, userCommentMargin } from "@/modules/comments/user-comment-margin";
 import { setUserPageComments, setUserSubpageList, userPageLayout } from "@/modules/document-model/user-page-layout";
@@ -124,6 +126,8 @@ import { studyOptimize } from "@/modules/study/study-optimize";
 import { chatCommand, isChatAction, UNAUDITED_CHAT_ACTIONS } from "@/modules/chat/chat";
 // The chat's conversations as the context of a call, what calls ask of the chat and where their recordings go (modules/chat/chat-registrations.ts).
 import "@/modules/chat/chat-registrations";
+// The calendar statuses of the chat's presence register from scheduling (modules/chat/presence.ts).
+import "@/modules/scheduling/calendar-status";
 // Install the document search port for command and data-step entry points.
 // Collections now depend only on index maintenance.
 import "@/modules/search/search-index";
@@ -308,6 +312,7 @@ import { convertPersonValues } from "@/modules/databases/person-values-server";
 import { field, view } from "@/modules/databases/database-schema";
 import { publishPage, protectPublication } from "@/modules/publishing/publication";
 import { publicAppearanceSchema } from "@/modules/publishing/public-appearance";
+import { publishSpace, spacePublication } from "@/modules/publishing/space-publication";
 import { protectionChanges } from "@/modules/publishing/share-access";
 import { adminResetTwoFactor } from "@/modules/auth/two-factor";
 import { manageShareLink } from "@/modules/publishing/share-links";
@@ -594,6 +599,10 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     ...(await userToolbarLayoutState(user.id).then(({ layout, standard, custom }) => ({ toolbarLayout: layout, toolbarLayoutDefault: standard, toolbarLayoutCustom: custom }))),
     // "Animationen" (#260, modules/shared/motion-pref.ts).
     motion: await userMotion(user.id),
+    // "Ecken" (#1374, modules/shared/corners-pref.ts).
+    corners: await userCorners(user.id),
+    // "App installieren" in the sidebar: how often it was closed (#1374, modules/shared/install-hint.ts).
+    installHint: await userInstallHint(user.id),
     // "Seiten in voller Breite anzeigen" (#257, modules/document-model/page-width-pref.ts).
     fullWidthPages: await userFullWidthPages(user.id),
     // "Textkommentare: am Rand / unter dem Dokument" (#387, modules/comments/comment-margin-pref.ts).
@@ -1293,6 +1302,14 @@ async function runCommand(
       // "Animationen": normal, reduced or off (#260, modules/shared/motion-pref.ts).
       case "profile.motion":
         result = await setUserMotion(user, motionPrefSchema.parse(b.motion));
+        break;
+      // "Ecken": sharp, medium or round (#1374, modules/shared/corners-pref.ts).
+      case "profile.corners":
+        result = await setUserCorners(user, b.corners);
+        break;
+      // "App installieren" closed, off for good or on again (#1374, modules/shared/install-hint.ts).
+      case "profile.installHint":
+        result = await setUserInstallHint(user, b.installHint);
         break;
       // Every page at full width for the caller (#257, modules/document-model/page-width-pref.ts).
       case "profile.fullWidthPages":
@@ -4544,10 +4561,20 @@ async function runCommand(
           z.boolean().optional().parse(b.externalLinkIcon),
           // Page icon, font and done tasks for visitors (#526).
           b.appearance === undefined ? undefined : publicAppearanceSchema.parse(b.appearance),
+          // The side bar with the published pages.
+          z.boolean().optional().parse(b.sidebar),
         );
         if (enabled) securityEvent("share.public", { actorId: user.id, detail: `page ${p.id}${b.includeChildren === true ? (b.autoChildren === true ? " with subpages, new ones automatically" : " with subpages") : ""}` });
         break;
       }
+      // A whole space as one publication (modules/publishing/space-publication.ts).
+      case "space.publication":
+        result = await spacePublication(user, z.string().parse(b.spaceId));
+        break;
+      case "space.publish":
+        result = await publishSpace(user, b);
+        if (b.enabled === true) securityEvent("share.public", { actorId: user.id, detail: `space ${String(b.spaceId).slice(0, 64)}` });
+        break;
       case "publication.copy":
         result = await copyPublication(user, b);
         break;

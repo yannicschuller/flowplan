@@ -1,31 +1,49 @@
 "use client";
-// Settings → Kalender & Issues → "Kalender verbinden": the person's Google,
-// Microsoft 365 and CalDAV accounts for the two-way calendar sync
-// (modules/calendar/calendar-sync.ts) and the database views synced with them. CalDAV
-// connects with server address, username and app password (no sign-in page).
-// A new connection is made in "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx).
+// Settings → Kalender & Issues → "Verbundene Kalender": one list of every
+// calendar the person connected – the Google, Microsoft 365 and CalDAV
+// accounts of the two-way sync (modules/calendar/calendar-sync.ts) with the database
+// views synced with them, and the device calendars the apps bring in
+// (modules/calendar/ui/device-calendars-settings.tsx). Each row: its kind, name,
+// account, where it stands, and a ⋯ menu with its actions. CalDAV connects
+// with server address, username and app password (no sign-in page); a new
+// connection is made in "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx).
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { calendarError } from "./calendar-error";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useCallback, useState } from "react";
-import { CalendarBlank, CalendarCheck } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CloudSlash, GoogleLogo, LinkBreak, MicrosoftOutlookLogo, Plugs, StopCircle } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
+import { EmptyState } from "@/modules/ui/ui/form-primitives";
 import { useT } from "@/modules/i18n/ui/i18n";
+import type { ContextMenuItem } from "@/modules/ui/ui/context-menu-item";
+import { DeviceCalendarRows, useDeviceCalendars } from "./device-calendars-settings";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
 import { CALENDAR_CHANGED_EVENT, connectCalendar } from "./calendar-wizard-event";
 import { MappingStatus, syncedAt } from "./calendar-mapping-status";
-import { mappingState, providerName, type CalendarSyncStatus } from "@/modules/calendar/calendar-sync-view";
+import { mappingState, providerName, unsyncedCount, type CalendarSyncStatus } from "@/modules/calendar/calendar-sync-view";
 import type { JsonValue } from "@/modules/shared/json-value";
+
+export type { CalendarSyncStatus } from "@/modules/calendar/calendar-sync-view";
+export { providerName } from "@/modules/calendar/calendar-sync-view";
+export { MappingStatus, syncedAt } from "./calendar-mapping-status";
+// Upstream keeps these here; in ./calendar-list.tsx so device-calendars-settings.tsx can use them without an import cycle.
+export { CalendarListRow, RowMenu, useDocsLink, useSynced } from "./calendar-list";
+import { CalendarListRow, RowMenu, useDocsLink, useSynced } from "./calendar-list";
+
+const providerIcon = (provider: string) =>
+  provider === "google" ? <GoogleLogo size={18} /> : provider === "microsoft" ? <MicrosoftOutlookLogo size={18} /> : <CalendarBlank size={18} />;
 
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();
+  const docs = useDocsLink();
+  const synced = useSynced();
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
   const [acting, setActing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const busy = acting || refreshing;
+  const devices = useDeviceCalendars();
   const [reload, setReload] = useState(0);
   const load = () => setReload((n) => n + 1);
   const readStatus = useCallback((signal: AbortSignal) => api<CalendarSyncStatus>("/api/calendar-sync/status", undefined, {}, signal), []);
@@ -56,91 +74,116 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
     load();
   };
   const run = (body: { id: string }) => act(body, "/api/calendar-sync/run");
+  const empty = !status.connections.length && !devices.links?.length;
   return (
     <SettingGroup
       id="calendar"
-      title={t("Kalender verbinden", "Connect calendar")}
-      description={t(
-        "Synchronisiere Datenbankansichten in beide Richtungen mit Google Kalender, Outlook oder einem CalDAV-Server (Nextcloud, iCloud, Fastmail, mailbox.org …). Welche Ansicht zu welchem Kalender gehört, legst du in der Datenbank unter „Kalender-Sync“ fest.",
-        "Sync database views both ways with Google Calendar, Outlook or a CalDAV server (Nextcloud, iCloud, Fastmail, mailbox.org …). Which view belongs to which calendar is set in the database under “Calendar sync”.",
-      )}
+      title={t("Verbundene Kalender", "Connected calendars")}
+      description={
+        <>
+          {t(
+            "Google, Outlook und CalDAV gleichen Datenbankansichten in beide Richtungen ab; Gerätekalender bringt die App.",
+            "Google, Outlook and CalDAV sync database views both ways; device calendars come from the app.",
+          )}{" "}
+          <a href={docs("views", "kalender", "calendar")} target="_blank" rel="noopener noreferrer">
+            {t("Mehr dazu", "Learn more")}
+          </a>
+        </>
+      }
+      actions={
+        <button type="button" className="button primary" aria-haspopup="dialog" onClick={() => connectCalendar()}>
+          <CalendarCheck size={16} aria-hidden="true" /> {t("Kalender verbinden", "Connect a calendar")}
+        </button>
+      }
     >
-      {!configured.length && !status.connections.length && (
+      {empty && (
         <div className="setting-row wide">
-          <EmptyState icon={<CalendarBlank size={20} />} title={t("Kein Kalenderanbieter eingerichtet", "No calendar provider set up")}>
-            {t(
-              "Die Administration richtet Google oder Microsoft ein (GOOGLE_CALENDAR_CLIENT_ID oder MS_CALENDAR_CLIENT_ID).",
-              "The administrators set up Google or Microsoft (GOOGLE_CALENDAR_CLIENT_ID or MS_CALENDAR_CLIENT_ID).",
-            )}
+          <EmptyState icon={<CalendarBlank size={20} />} title={t("Noch kein Kalender verbunden", "No calendar connected yet")}>
+            {configured.length
+              ? t("Ein iCal-Link, ein CalDAV-Konto oder Google bzw. Microsoft – Schritt für Schritt, mit Verbindungstest.", "An iCal link, a CalDAV account or Google or Microsoft – step by step, with a connection test.")
+              : t("Ein iCal-Link oder ein CalDAV-Konto – Schritt für Schritt, mit Verbindungstest.", "An iCal link or a CalDAV account – step by step, with a connection test.")}
           </EmptyState>
         </div>
       )}
-      {status.connections.map((c) => {
-        const mappings = status.mappings.filter((m) => m.connectionId === c.id);
-        const failing = !!c.lastError || mappings.some((m) => mappingState(m) !== "ok");
-        return (
-          <SettingRow
-            key={c.id}
-            label={`${providerName(c.provider)}${c.account ? ` · ${c.account}` : ""}`}
-            description={
-              <>
-                {mappings.length === 0 && t("Noch keine Ansicht verbunden.", "No view connected yet.")}
-                {mappings.map((m) => (
-                  <span key={m.id} className="block">
-                    {m.pageTitle}
-                    {m.viewName && ` · ${m.viewName}`} → {m.calendarName || m.calendarId} · {t("zuletzt", "last")} {syncedAt(m.lastSyncAt)}{" "}
-                    <MappingStatus mapping={m} />
-                    {/* Here too, for a database that is gone, locked or no longer editable (#964). */}
-                    <span className="flex flex-wrap gap-3">
-                      {mappingState(m) !== "paused" && (
-                        <button type="button" className="text-button" disabled={busy} onClick={() => run({ id: m.id })}>
-                          {t("Jetzt synchronisieren", "Sync now")}
-                        </button>
-                      )}
-                      <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "calendarSync.unmap", id: m.id })}>
-                        {t("Synchronisierung beenden", "Stop syncing")}
-                      </button>
-                    </span>
-                  </span>
-                ))}
-                {c.lastError && <span className="error mx-0 mt-1 mb-0 block wrap-anywhere px-2.5 py-2">{serverMessage(c.lastError)}</span>}
-              </>
-            }
-          >
-            <StatusBadge tone={failing ? "error" : "ok"}>{failing ? t("Fehler", "Error") : t("Verbunden", "Connected")}</StatusBadge>
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={async () => {
-                try {
-                  if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends."), t("Trennen", "Disconnect")))
-                    await act({ action: "calendarSync.disconnect", connectionId: c.id });
-                } catch (e) {
-                  onError(calendarError(e instanceof Error ? e : undefined));
-                }
-              }}
-            >
-              {t("Trennen", "Disconnect")}
-            </button>
-          </SettingRow>
-        );
-      })}
-      <SettingRow
-        label={t("Neuer Kalender", "New calendar")}
-        description={
-          configured.length
-            ? t(
-                "Ein iCal-Link für die Tagesleiste eines Journals, ein CalDAV-Konto oder Google bzw. Microsoft – Schritt für Schritt, mit Verbindungstest.",
-                "An iCal link for a journal's day bar, a CalDAV account or Google or Microsoft – step by step, with a connection test.",
-              )
-            : t("Ein iCal-Link für die Tagesleiste eines Journals – Schritt für Schritt, mit Verbindungstest.", "An iCal link for a journal's day bar – step by step, with a connection test.")
-        }
-      >
-        <button type="button" className="button" aria-haspopup="dialog" onClick={() => connectCalendar()}>
-          <CalendarCheck size={16} aria-hidden="true" /> {t("Kalender verbinden", "Connect a calendar")}
-        </button>
-      </SettingRow>
+      {!empty && (
+        <div className="setting-row wide calendar-list-wrap">
+          <ul className="calendar-list" aria-label={t("Verbundene Kalender", "Connected calendars")}>
+            {status.connections.map((c) => {
+              const mappings = status.mappings.filter((m) => m.connectionId === c.id);
+              const failing = !!c.lastError || mappings.some((m) => mappingState(m) !== "ok");
+              const last = Math.max(0, ...mappings.map((m) => m.lastSyncAt ?? 0)) || null;
+              const name = providerName(c.provider);
+              const items: ContextMenuItem[] = [
+                ...mappings.flatMap((m): ContextMenuItem[] => {
+                  const view = `${m.pageTitle}${m.viewName ? ` · ${m.viewName}` : ""}`;
+                  return [
+                    ...(mappingState(m) !== "paused"
+                      ? [{ icon: <ArrowsClockwise size={16} />, label: mappings.length > 1 ? `${t("Jetzt synchronisieren", "Sync now")}: ${view}` : t("Jetzt synchronisieren", "Sync now"), run: async () => { await run({ id: m.id }); } }]
+                      : []),
+                    { icon: <StopCircle size={16} />, label: mappings.length > 1 ? `${t("Synchronisierung beenden", "Stop syncing")}: ${view}` : t("Synchronisierung beenden", "Stop syncing"), run: async () => { await act({ action: "calendarSync.unmap", id: m.id }); } },
+                  ];
+                }),
+                ...(mappings.length ? ["separator" as const] : []),
+                {
+                  icon: <LinkBreak size={16} />,
+                  label: t("Trennen", "Disconnect"),
+                  danger: true,
+                  run: async () => {
+                    try {
+                      if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends."), t("Trennen", "Disconnect")))
+                        await act({ action: "calendarSync.disconnect", connectionId: c.id });
+                    } catch (e) {
+                      onError(calendarError(e instanceof Error ? e : undefined));
+                    }
+                  },
+                },
+              ];
+              return (
+                <CalendarListRow
+                  key={c.id}
+                  icon={providerIcon(c.provider)}
+                  name={name}
+                  source={c.account || undefined}
+                  error={failing}
+                  status={
+                    c.lastError
+                      ? serverMessage(c.lastError)
+                      : failing
+                        ? t("Fehler beim Synchronisieren", "Sync failed")
+                        : mappings.length
+                          ? synced(last)
+                          : t("Verbunden, noch keine Ansicht", "Connected, no view yet")
+                  }
+                  menu={<RowMenu label={t(`Aktionen für ${name}`, `Actions for ${name}`)} items={items} disabled={busy} />}
+                >
+                  {!!mappings.length && (
+                    <ul className="calendar-list-views">
+                      {mappings.map((m) => (
+                        <li key={m.id} className="block">
+                          <Plugs size={12} aria-hidden /> {m.pageTitle}
+                          {m.viewName && ` · ${m.viewName}`} → {m.calendarName || m.calendarId}
+                          {mappingState(m) === "ok" && !unsyncedCount(m) && <span className="muted"> · {syncedAt(m.lastSyncAt)}</span>}
+                          <MappingStatus mapping={m} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CalendarListRow>
+              );
+            })}
+          </ul>
+          <DeviceCalendarRows devices={devices} onError={onError} />
+        </div>
+      )}
+      {!configured.length && !status.connections.length && (
+        <p className="calendar-list-note muted small">
+          <CloudSlash size={14} aria-hidden />{" "}
+          {t(
+            "Google und Microsoft richtet die Administration ein (GOOGLE_CALENDAR_CLIENT_ID oder MS_CALENDAR_CLIENT_ID).",
+            "The administrators set up Google and Microsoft (GOOGLE_CALENDAR_CLIENT_ID or MS_CALENDAR_CLIENT_ID).",
+          )}
+        </p>
+      )}
     </SettingGroup>
   );
 }

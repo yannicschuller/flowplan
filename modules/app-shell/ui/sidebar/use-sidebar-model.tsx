@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { parsePageLocation, notificationUrl } from "@/modules/ui/page-location";
-import { Tag as TagIcon, type Icon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Gift, Question, Info as InfoIcon } from "@phosphor-icons/react";
+import { Tag as TagIcon, type Icon, Images, Cards, Trash, GearSix, ShieldCheck, Scales, Sun, Moon, SquaresFour, Graph, Megaphone, SlidersHorizontal, Question, Info as InfoIcon } from "@phosphor-icons/react";
 import { SidebarMore, type SidebarTool } from "../sidebar-tools";
+import type { AccountItem } from "./account-menu";
 import { FeedbackSheetPart, HelpMenu } from "../help-menu";
 import { docsLanguage } from "@/modules/i18n/i18n";
 import { showUndo } from "@/modules/ui/ui/toast";
@@ -127,15 +128,22 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   };
   // The account's entries: in the workspace menu (#565) on every screen –
   // the phone's "Mehr" sheet holds the tools alone (#613); signing out
-  // comes last, set apart.
+  // comes last, set apart, in the danger colour (#1374). Rows of two
+  // (#1374): the legal pages (both open outside the app) and "Über
+  // K-Note" with "Was ist neu" as an icon.
   const legal = boot.instance?.legal;
-  type AccountItem = { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void };
-  const accountItems: AccountItem[] = [
-    { id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme },
-    { id: "about", label: t("Über K-Note", "About K-Note"), icon: InfoIcon, href: "#settings/about" },
-    { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Gift, onSelect: openWhatsNew },
+  const legalItems: AccountItem[] = [
     ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
-    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutz", "Privacy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
+    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
+  ];
+  const accountRows: AccountItem[][] = [
+    ...(boot.workspace.guest ? [] : [[{ id: "workspace-settings", label: t("Arbeitsbereich-Einstellungen", "Workspace settings"), icon: SlidersHorizontal, href: settingsHash({ area: "settings", section: "workspace" }) }]]),
+    ...(legalItems.length ? [legalItems] : []),
+    [
+      { id: "about", label: t("Über K-Note", "About K-Note"), icon: InfoIcon, href: "#settings/about" },
+      { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: true },
+    ],
+    [{ id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme }],
   ];
   // Opens what a notification leads to (the inbox).
   const openNotification = (n: Bootstrap["notifications"][number]) => {
@@ -244,6 +252,6 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   const sidebarMore = (
     <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} after={(close) => <FeedbackSheetPart entries={feedback()} onChosen={close} />} />
   );
-  return { trashOpen, setTrashOpen, settingsTools, extraTools, hideSidebarTool, customizeSidebarTools, signOut, accountItems, openNotification, openAddedWorkspace, unreadNotifications, gettingStarted, hasFavorites, favoritesSection, chipNav, mainNavShown, sidebarMore };
+  return { trashOpen, setTrashOpen, settingsTools, extraTools, hideSidebarTool, customizeSidebarTools, signOut, accountRows, openNotification, openAddedWorkspace, unreadNotifications, gettingStarted, hasFavorites, favoritesSection, chipNav, mainNavShown, sidebarMore };
 }
 export type SidebarModel = ReturnType<typeof useSidebarModel>;

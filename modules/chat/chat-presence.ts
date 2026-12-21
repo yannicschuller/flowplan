@@ -14,13 +14,16 @@
 //   offline  otherwise.
 //   In a call: in a call of this workspace right now (call_members, #952).
 //   In a meeting: a running meeting of the calendar (#953,
-//   modules/chat/presence.ts inMeetingNow).
+//   modules/chat/presence.ts presenceStates). With it, from calendars:
+//   "in a meeting until" and "away until" (out of office) –
+//   modules/scheduling/calendar-status.ts.
 // Kept in memory per instance; several instances or processes tell each
 // other over the bus (at most every SHARE_EVERY_MS per person).
 //
 // Who sees it: full members of a workspace (no guests, no share links)
 // see the state of the full members of that workspace – of nobody else,
-// and nothing but the state: no times, no places (not which call or page).
+// and nothing but the state: no places (not which call, page or meeting);
+// the only time is when an automatic state from calendars ends.
 //
 // Status (table user_status, schema 172): an emoji and a short text, with
 // an optional end; do not disturb until a time; daily quiet hours in the
@@ -39,7 +42,7 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { HttpError } from "@/modules/platform/http-error";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { CHAT_TEXTS, chatRole, EMOJI_ONLY, uuid } from "./chat-access";
-import { inMeetingNow } from "./presence";
+import { presenceStates, type SourceState } from "./presence";
 import type { Identity } from "@/modules/shared/types";
 
 export const ACTIVE_MS = 5 * 60_000;
@@ -51,7 +54,9 @@ export const STATUS_LIMITS = { text: 100, emoji: 32, presenceIds: 2000 } as cons
 
 export type PresenceState = "online" | "away" | "offline";
 export type Seen = { live: number; active: number };
-export type PersonPresence = { state: PresenceState; call?: true; meeting?: true; dnd?: true; status?: { emoji: string | null; text: string | null } };
+// `until`: when the meeting or busy time ends; `out`: out of office until
+// then (the automatic status from calendars, modules/scheduling/calendar-status.ts).
+export type PersonPresence = { state: PresenceState; call?: true; meeting?: true; until?: number; out?: number; dnd?: true; status?: { emoji: string | null; text: string | null } };
 
 // The rule, pure (tests/chat-presence.test.ts).
 export function presenceState(seen: Seen | undefined, streams: number, now: number): PresenceState {
@@ -136,6 +141,27 @@ export function resetPresence() {
   shared.clear();
 }
 
+// ---- "In a meeting" (#953) ----
+
+// What the calendar knows of a person: modules/chat/presence.ts.
+export type { SourceState };
+
+// The automatic state on a person's presence. A status set by hand (emoji
+// or text) wins: then only a running meeting of the workspace shows, as
+// before, without its end. Pure (tests/chat-presence.test.ts).
+export function applyAutoStatus(entry: PersonPresence, state: SourceState) {
+  const manual = !!entry.status;
+  if (state.meeting) entry.meeting = true;
+  if (!state.auto || manual) return entry;
+  if (state.auto.kind === "out") {
+    entry.out = state.auto.until;
+    return entry;
+  }
+  entry.meeting = true;
+  entry.until = Math.max(entry.until ?? 0, state.auto.until);
+  return entry;
+}
+
 // ---- Who sees what ----
 
 // The full members (no guests, not disabled) of a workspace.
@@ -175,9 +201,9 @@ export async function workspacePresence(user: Identity, workspaceId: Parameters<
     ).map((r) => r.user_id),
   );
   // Without the calendar's answer the others still show (no "in a meeting").
-  const meeting = await inMeetingNow(wid, people, now).catch((error) => {
+  const found = await presenceStates(wid, people, now).catch((error) => {
     console.error("Chat presence: running meetings unreadable", { workspaceId: wid, error });
-    return new Set<string>();
+    return new Map<string, SourceState>();
   });
   const statuses = new Map(
     (people.length ? await statusesOf(people) : []).map((r) => [r.user_id, r]),
@@ -186,10 +212,11 @@ export async function workspacePresence(user: Identity, workspaceId: Parameters<
   for (const person of people) {
     const entry: PersonPresence = { state: presenceOf(person, now) };
     if (inCall.has(person)) entry.call = true;
-    if (meeting.has(person)) entry.meeting = true;
     const s = statuses.get(person);
     if (s && silencedBy(s, now)) entry.dnd = true;
     if (s && (s.emoji || s.text) && (s.expires_at === null || Number(s.expires_at) > now)) entry.status = { emoji: s.emoji, text: s.text };
+    const state = found.get(person);
+    if (state) applyAutoStatus(entry, state);
     if (entry.state !== "offline" || Object.keys(entry).length > 1) out[person] = entry;
   }
   return { people: out };

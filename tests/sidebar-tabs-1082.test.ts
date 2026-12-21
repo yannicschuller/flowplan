@@ -242,13 +242,54 @@ test("the small month: weeks of seven days from Monday or Sunday", () => {
   assert.equal(month.meetingLive({ status: "poll", start: now - 1000, end: now + 1000 }, now), false);
 });
 
+test("the agenda: events and meetings in one list per day, all-day first, then by time", () => {
+  const at = (day: string, time: string) => Date.parse(`${day}T${time}:00Z`);
+  const now = at("2031-03-10", "10:30");
+  const meeting = (id: string, title: string, start: number, end: number, extra: Record<string, unknown> = {}) => ({ id, title, status: "scheduled", start, end, ...extra });
+  const days = month.agendaDays({
+    days: ["2031-03-10", "2031-03-11", "2031-03-12"],
+    events: [
+      { title: "Dentist", day: "2031-03-10", start: "2031-03-10T14:00:00Z", end: "2031-03-10T15:00:00Z", timed: true, calendar: "Home", url: "#page=a" },
+      { title: "Holiday", day: "2031-03-10", start: "2031-03-10", end: "2031-03-10", timed: false, calendar: "Team" },
+      { title: "Outside", day: "2031-03-20", start: "2031-03-20", end: "2031-03-20", timed: false },
+      { title: "Review", day: "2031-03-11", start: "2031-03-11T09:00:00Z", end: "2031-03-11T10:00:00Z", timed: true, calendar: "Home" },
+    ],
+    meetings: [
+      meeting("m1", "Stand-up", at("2031-03-10", "10:00"), at("2031-03-10", "10:45")),
+      meeting("m2", "Over", at("2031-03-10", "08:00"), at("2031-03-10", "09:00")),
+      // Its call still runs from yesterday: on today, with "Beitreten".
+      meeting("m3", "Late call", at("2031-03-09", "20:00"), at("2031-03-09", "21:00"), { callRunning: true }),
+      meeting("m4", "Poll", at("2031-03-12", "09:00"), at("2031-03-12", "10:00"), { status: "poll" }),
+    ],
+    now,
+  });
+  assert.deepEqual(
+    days.map((d) => [d.day, d.entries.map((e) => e.title)]),
+    [
+      ["2031-03-10", ["Holiday", "Late call", "Stand-up", "Dentist"]],
+      ["2031-03-11", ["Review"]],
+      ["2031-03-12", []],
+    ],
+  );
+  const today = days[0].entries;
+  assert.equal(today.find((e) => e.title === "Stand-up")?.tone, "meeting");
+  assert.equal(today.find((e) => e.title === "Dentist")?.tone, month.sourceTone("Home"), "a calendar keeps its colour");
+  assert.equal(days[1].entries[0].tone, month.sourceTone("Home"));
+  assert.ok([1, 2, 3, 4, 5].includes(month.sourceTone("")));
+});
+
 test("the stylesheet hides a tab's panel without unmounting it", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.sidebar-panel\[hidden\]\s*\{\s*display: none;/);
   const app = [shellSource(), readFileSync(new URL("../modules/app-shell/ui/lazy-views.tsx", import.meta.url), "utf8")].join("\n");
   assert.ok(app.includes('role="tabpanel"') && app.includes("hidden={!shown}"), "Pages stays mounted, hidden");
-  assert.ok(app.includes('import("@/modules/scheduling/ui/sidebar-calendar")'), "the Calendar tab is loaded when needed");
-  assert.ok(app.includes('import("@/modules/tasks/ui/sidebar-tasks")'), "so is the Aufgaben tab");
+  // The panels' chunks: loaded when needed or hovered (modules/app-shell/ui/sidebar-tab-preload.ts
+  // asks for the same modules ahead).
+  const preload = readFileSync(new URL("../modules/app-shell/ui/sidebar-tab-preload.ts", import.meta.url), "utf8");
+  const calendar = 'import("@/modules/scheduling/ui/sidebar-calendar")';
+  const tasks = 'import("@/modules/tasks/ui/sidebar-tasks")';
+  assert.ok(preload.includes(calendar) && app.includes("dynamic(loadSidebarCalendar,"), "the Calendar tab is loaded when needed");
+  assert.ok(preload.includes(tasks) && app.includes("dynamic(loadSidebarTasks,"), "so is the Aufgaben tab");
   // Swiping never moves the list with reduced motion, and the stylesheet
   // animates only without "reduce motion".
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.sidebar-scroll\[data-swipe-enter="left"\]/);

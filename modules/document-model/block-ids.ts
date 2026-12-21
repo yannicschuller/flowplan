@@ -49,6 +49,7 @@ export const BLOCK_ID_TYPES = [
   "pageBreak",
   "media",
   "linkCard",
+  "mailCard",
   "linkedDatabase",
   "whiteboardEmbed",
   "drawBlock",

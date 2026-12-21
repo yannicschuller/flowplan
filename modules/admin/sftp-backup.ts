@@ -412,6 +412,17 @@ export async function refreshSftpSpace() {
   }
 }
 
+// A session on the configured target with its folder, for the list of
+// kept backups and a restore from it (modules/admin/backup-catalog.ts, #1390): signs
+// in with the confirmed host key only. The caller ends the session.
+export async function openSftpTarget(): Promise<{ session: SftpSession; directory: string; host: string }> {
+  const s = await stored();
+  if (!s?.enabled || !s.host) throw new HttpError(400, "Zuerst das SFTP-Ziel speichern.");
+  if (!s.hostKey) throw new HttpError(409, "Der Hostschlüssel des SFTP-Servers ist noch nicht bestätigt.");
+  const session = await connectSftp(login(s), s.hostKey);
+  return { session, directory: s.directory, host: s.port === 22 ? s.host : `${s.host}:${s.port}` };
+}
+
 const failureText = (cause: unknown) => (cause instanceof HttpError ? cause.message || "SFTP: Unknown error" : `SFTP: ${errorMessage(cause) || "Unknown error"}`).slice(0, 300);
 
 // Sends a finished copy and records the outcome; never throws.

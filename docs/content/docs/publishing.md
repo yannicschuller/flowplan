@@ -4,7 +4,7 @@ keywords: veröffentlichen, öffentlich, Website, Web, öffentlicher Link, eigen
 
 # Im Web veröffentlichen
 
-Eine Seite samt Unterseiten für alle mit dem Link lesbar machen – mit eigenem Aussehen und auf Wunsch unter deiner Domain. Personen und Links mit eigenen Berechtigungen stehen unter [Teilen](/sharing).
+Eine Seite samt Unterseiten oder einen ganzen Bereich für alle mit dem Link lesbar machen – mit Seitenleiste, eigenem Aussehen und auf Wunsch unter deiner Domain. Personen und Links mit eigenen Berechtigungen stehen unter [Teilen](/sharing).
 
 Im Reiter **Web** macht der Schalter **Im Web veröffentlichen** die Seite für alle mit dem Link lesbar. Darauf folgen der öffentliche Link (**Kopieren** oder öffnen) und die Optionen:
 
@@ -18,6 +18,24 @@ Im Reiter **Web** macht der Schalter **Im Web veröffentlichen** die Seite für 
 - Dateien, die in veröffentlichten Seiten verlinkt sind, sind öffentlich; andere Uploads nicht.
 - Ausschalten, Löschen oder Verschieben aus dem veröffentlichten Baum entzieht den Zugriff sofort, auch auf Dateien.
 - Hat eine Seite Überschriften, blenden Besucher über das Listen-Symbol rechts neben dem Text die **Gliederung** ein (auf dem Smartphone der runde Knopf unten rechts). Sie zeigt, wo man gerade liest, und springt per Klick zur Überschrift. Ob sie offen ist, merkt sich der Browser – wie im Editor.
+- **Seitenleiste mit allen veröffentlichten Seiten:** Baum und Suche links, siehe [Seitenleiste und Suche](#seitenleiste-und-suche). {since=0.15.1}
+
+## Seitenleiste und Suche {since=0.15.1}
+
+Hat eine Veröffentlichung mehr als eine Seite, sehen Besucher sie wie eine Website: links eine **Seitenleiste** mit dem Titel der Veröffentlichung, einem Suchfeld und dem Baum der veröffentlichten Seiten. Die geöffnete Seite ist markiert, die Seiten darüber sind aufgeklappt; die Pfeile klappen Zweige auf und zu. Der Pfad über dem Titel nennt alle Seiten darüber, die Liste der Unterseiten unter der Seite entfällt.
+
+- **Suche:** ab zwei Zeichen, über Titel und Text der veröffentlichten Seiten – nie über unveröffentlichte Seiten, Einträge, Kommentare oder Dateien. Ein Treffer öffnet die Seite an der Fundstelle, soweit der Browser das kann. Bei einer Veröffentlichung mit Passwort sucht sie erst nach dem Entsperren.
+- **Breite:** Auf breiten Fenstern steht die Seitenleiste links, der Text in der Mitte und die **Gliederung** rechts. Wird es enger, macht zuerst die Gliederung Platz (dann über ihren Knopf); auf Tablets und Smartphones öffnet die Menütaste oben links die Seitenleiste als Schublade, <kbd>Esc</kbd> schließt sie.
+- **Ausschalten:** **Seitenleiste mit allen veröffentlichten Seiten** im Reiter **Web** (nur mit Unterseiten). Ohne Seitenleiste bleibt es bei Pfad und Unterseiten-Liste. Eine einzelne Seite zeigt nie eine.
+
+## Einen ganzen Bereich veröffentlichen {since=0.15.1}
+
+`⋯` neben einem Bereich in der Seitenleiste → **Im Web veröffentlichen …** macht den ganzen Bereich zu einer Website. Der Schalter **Im Web veröffentlichen** veröffentlicht alle Seiten des Bereichs; Seiten, die später dort entstehen, hineinverschoben oder wiederhergestellt werden, kommen von selbst dazu – wie bei **Neue Unterseiten automatisch veröffentlichen**.
+
+- **Startseite:** die Seite, die der Link öffnet (voreingestellt die erste Seite oben im Bereich). Eine andere Startseite behält Link, Aussehen und eigene Domain. Eine Seite, die schon einzeln veröffentlicht ist, kann nicht Startseite werden; den Reiter **Web** der Startseite ändert man hier, nicht dort.
+- Dieselben Optionen wie bei einer Seite: Seitenleiste, Kopieren, Pfeil hinter Links, Aussehen, Passwort, Ablaufdatum und [eigene Domain](#eigene-domain). Die Sitemap der Domain nennt alle Seiten des Bereichs.
+- **Nie dabei:** Seiten, die die veröffentlichende Person nicht bearbeiten darf, Journale mit PIN, geschützte Seiten, Workflow-Seiten und Unterseiten privater Einträge. Verschlüsselte Bereiche lassen sich gar nicht veröffentlichen, Unterbereiche gehören nicht dazu.
+- Das dürfen alle, die im Bereich schreiben dürfen, mit denselben [Grenzen für öffentliches Teilen](#wer-auf-dieser-instanz-oeffentlich-teilen-darf). Landet die Startseite im Papierkorb, endet die Veröffentlichung; wird sie in einen anderen Bereich verschoben, ist die Website nicht erreichbar, bis du eine neue Startseite wählst.
 
 ## Wer veröffentlichen darf {since=0.11.6}
 

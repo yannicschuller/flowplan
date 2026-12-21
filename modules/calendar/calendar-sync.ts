@@ -43,7 +43,7 @@ import { pageRole } from "@/modules/workspaces/permissions";
 import { visibleRows } from "@/modules/record-access/row-access";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { assertFieldsWritable } from "@/modules/record-access/field-access";
-import { queryRows } from "@/modules/database-model/database";
+import { computedCells, queryRows } from "@/modules/database-model/database";
 import { calendarSchema } from "@/modules/database-model/database-calendar";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { cellText } from "@/modules/shared/cell-text";
@@ -59,7 +59,7 @@ import type { Attendee } from "@/modules/database-model/synced-attendees";
 import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { privateAddress, safeSend } from "@/modules/platform/safe-fetch";
 import { calendarProviders, oauthProviders, type CalendarInfo, type CalendarSyncProvider, type CalendarSyncStatus, type UnsyncedReason } from "./calendar-sync-view";
-import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, canonicalUrl, type DavRequest } from "./caldav-client";
+import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, canonicalUrl, type DavRequest, type EventShow } from "./caldav-client";
 import { excludeIcsOccurrence, icsOccurrences, newIcsEvent, patchIcsEvent, ridStart, type IcsOrganizer } from "./ical-event";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -423,12 +423,18 @@ export type EventContent = {
 // own text can look like HTML ("<b>"), so its echo is matched against both.
 // `etag`: the version of a CalDAV event, for If-Match on the next change.
 // `place`, `organizedBy`: LOCATION and the ORGANIZER's address as read (CalDAV).
-export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string };
+// `show`: how the event counts in free/busy – busy, free (transparent) or
+// out of office – kept with the synced item (calendar_sync_items.free_busy) for
+// finding a time and the chat's status (modules/scheduling/freebusy.ts). Not
+// part of the content: it never goes back to the calendar.
+export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string; show?: EventShow };
 
-const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
+// Also the device calendars (modules/calendar/device-calendars.ts): an all-day event's
+// exclusive end as its last day, a time as the UTC minute Flowplan stores.
+export const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
 // Moved to modules/database-model/calendar-event-text.ts (#844); still exported from here.
 export { htmlToText, normalizeText };
-const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
+export const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
 // The link back to the record at the end of a description.
 const FOOTER = /\s*— Flowplan: \S+\s*$/;
 export const stripFooter = (text: string) => normalizeText(text.replace(FOOTER, ""));
@@ -513,6 +519,8 @@ const googleEvent = z.object({
   start: googleTime.nullish(),
   end: googleTime.nullish(),
   attendees: z.array(z.object({ email: z.string().nullish(), displayName: z.string().nullish(), resource: z.boolean().nullish() })).nullish(),
+  transparency: z.string().nullish(),
+  eventType: z.string().nullish(),
 });
 type GoogleEvent = z.infer<typeof googleEvent>;
 const deletedGoogleEvent = googleEvent.pick({ id: true, updated: true });
@@ -520,6 +528,9 @@ function readGoogleEvent(item: ProviderValue) {
   const deleted = z.util.isObject(item) && (item.status === "cancelled" || !item.start);
   return fromGoogle((deleted ? deletedGoogleEvent : googleEvent).parse(item));
 }
+// Google: an out-of-office event, or one marked "free" (transparent).
+export const googleShow = (item: Pick<GoogleEvent, "transparency" | "eventType">): EventShow =>
+  item.eventType === "outOfOffice" ? "oof" : item.transparency === "transparent" ? "free" : "busy";
 // Google descriptions are HTML when edited in its web UI; our pushes are plain
 // text that may contain "<u8>" or "<anna@example.org>". Only the tags Google
 // writes mark a description as HTML.
@@ -550,6 +561,7 @@ export function fromGoogle(item: GoogleEvent): RemoteEvent {
     end,
     description: stripFooter(html ? htmlToText(description) : description),
     ...(html && { plain: stripFooter(description) }),
+    show: googleShow(item),
     attendees: (item.attendees || [])
       .filter((a) => a.email && !a.resource)
       .map((a) => ({ email: String(a.email).toLowerCase(), name: a.displayName || "" }))
@@ -647,6 +659,7 @@ const graphEvent = z.object({
     emailAddress: z.object({ address: z.string().nullish(), name: z.string().nullish() }).nullish(),
     type: z.string().nullish(),
   })).nullish(),
+  showAs: z.string().nullish(),
 });
 type GraphEvent = z.infer<typeof graphEvent>;
 const deletedGraphEvent = graphEvent.pick({ id: true, lastModifiedDateTime: true });
@@ -654,6 +667,9 @@ function readGraphEvent(item: ProviderValue) {
   const deleted = z.util.isObject(item) && (item["@removed"] || item.isCancelled || !item.start);
   return fromGraph((deleted ? deletedGraphEvent : graphEvent).parse(item));
 }
+// Microsoft: showAs "oof" is out of office; "free" and "workingElsewhere"
+// leave the time free; "busy", "tentative" and anything else are busy.
+export const graphShow = (showAs: string | null | undefined): EventShow => (showAs === "oof" ? "oof" : showAs === "free" || showAs === "workingElsewhere" ? "free" : "busy");
 function graphInstant(time: GraphTime) {
   const local = time.dateTime.slice(0, 19);
   const zone = time.timeZone || "UTC";
@@ -684,6 +700,7 @@ export function fromGraph(item: GraphEvent): RemoteEvent {
     start,
     end,
     description: stripFooter(item.body?.contentType === "html" ? htmlToText(body) : body),
+    show: graphShow(item.showAs),
     attendees: (item.attendees || [])
       .filter((a) => a.emailAddress?.address && a.type !== "resource")
       .map((a) => ({ email: String(a.emailAddress!.address).toLowerCase(), name: a.emailAddress!.name || "" }))
@@ -940,6 +957,7 @@ function davEvents(url: string, ics: string, etag: string, zone: string): Remote
       attendees: o.attendees,
       place: o.location,
       organizedBy: o.organizer,
+      show: o.show,
       etag,
     };
   });
@@ -1363,7 +1381,7 @@ type MappingRow = {
 // it, when the conflict rule kept the record's side – a later write or
 // removal of the event is not refused for that version (#977).
 // `attendees`: as stored (the event's attendees, Flowplan's own flagged, #1035).
-type Item = { row_id: string; event_id: string; hash: string; etag: string | null; seen?: string; attendees?: string | null };
+type Item = { row_id: string; event_id: string; hash: string; etag: string | null; seen?: string; attendees?: string | null; free_busy?: string | null };
 type Context = {
   mapping: MappingRow;
   conn: ConnectionRow;
@@ -1438,7 +1456,8 @@ async function contextOf(mapping: MappingRow): Promise<Context> {
     view,
     fields,
     zone,
-    canWrite: (role === "owner" || role === "editor") && !page.locked,
+    // A view placed by a formula (#1385) only sends: its dates are computed.
+    canWrite: (role === "owner" || role === "editor") && !page.locked && !scheduleFields(fields, view).computed,
     decor: await eventDecor(user, page, fields, view, zone),
     extras,
     organizer,
@@ -1453,7 +1472,9 @@ async function rowsOf(ctx: Context, ids?: string[]): Promise<LiveRow[]> {
       }))
     : (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id));
   const parsed = raw.map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
-  return await visibleRows(ctx.user, ctx.page, parsed);
+  const rows = await visibleRows(ctx.user, ctx.page, parsed);
+  // Placed by a formula (#1385): the events go out with its computed value.
+  return scheduleFields(ctx.fields, ctx.view).computed ? rows.map((r) => ({ ...r, cells: computedCells(r, ctx.fields) })) : rows;
 }
 const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "owner" || row.role === "editor");
 // What the calendar shows of a record. With the view's event text (#844)
@@ -1588,6 +1609,16 @@ async function conflict(ctx: Context, rowId: string, detail: ConflictDetail) {
   await audit(ctx.user.id, "calendar.sync.conflict", rowId, JSON.stringify({ mapping: ctx.mapping.id, ...detail }));
 }
 
+// How the event counts in free/busy, kept with its item when it changed
+// (NULL: busy, as for every item synced before).
+async function keepShow(mappingId: string, event: RemoteEvent, items: Map<string, Item>) {
+  const item = !event.deleted && event.show !== undefined ? items.get(event.id) : undefined;
+  if (!item) return;
+  const show = event.show === "busy" ? null : event.show!;
+  if ((item.free_busy ?? null) === show) return;
+  await orm.update(calendarSyncItemsTable).set({ free_busy: show }).where(and(eq(calendarSyncItemsTable.mapping_id, mappingId), eq(calendarSyncItemsTable.row_id, item.row_id)));
+  item.free_busy = show;
+}
 // A calendar change applied to the database.
 async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, Item>, result: SyncResult) {
   const item = items.get(event.id);
@@ -1870,7 +1901,7 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     const stored = readToken(mapping.sync_token);
     const items = new Map(
       (
-        await orm.select({ row_id: calendarSyncItemsTable.row_id, event_id: calendarSyncItemsTable.event_id, hash: calendarSyncItemsTable.hash, etag: calendarSyncItemsTable.etag, attendees: calendarSyncItemsTable.attendees }).from(calendarSyncItemsTable).where(eq(calendarSyncItemsTable.mapping_id, mapping.id))
+        await orm.select({ row_id: calendarSyncItemsTable.row_id, event_id: calendarSyncItemsTable.event_id, hash: calendarSyncItemsTable.hash, etag: calendarSyncItemsTable.etag, attendees: calendarSyncItemsTable.attendees, free_busy: calendarSyncItemsTable.free_busy }).from(calendarSyncItemsTable).where(eq(calendarSyncItemsTable.mapping_id, mapping.id))
       ).map((i): [string, Item] => [i.event_id, i]),
     );
     const known = new Map([...items.values()].map((i) => [i.event_id, i.etag]));
@@ -1888,6 +1919,7 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     for (const event of changes.events) {
       try {
         await applyRemote(ctx, event, items, result);
+        await keepShow(mapping.id, event, items);
       } catch (error) {
         result.skipped++;
         if (!(error instanceof HttpError)) console.error("Calendar sync: event", error);

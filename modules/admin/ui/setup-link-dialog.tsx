@@ -25,7 +25,7 @@ import { EyeSlash } from "@phosphor-icons/react";
 import { decodeSetupConfig, personPart, type SetupConfig, type SetupLinkError } from "@/modules/feature-modules/feature-assistant/setup-link";
 import { featureBlock } from "@/modules/feature-modules/feature-blocks";
 import { saveFeatureModules, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
-import { aiUsable } from "@/modules/shared/ai-usable";
+import { aiUsable } from "@/modules/ui/ai-usable";
 import type { AiStatus } from "@/modules/shared/features";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";

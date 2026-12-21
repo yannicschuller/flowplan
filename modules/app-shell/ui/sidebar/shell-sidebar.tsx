@@ -11,13 +11,22 @@ import { SidebarToolbar } from "./sidebar-toolbar";
 import { AccountMenu } from "./account-menu";
 import { SidebarTabPanels } from "./sidebar-home";
 import type { ShellModel } from "../shell-model";
+import { preloadSidebarTab } from "../sidebar-tab-preload";
+import { InstallHint } from "@/modules/mobile/ui/install-hint";
+import { elementOf } from "@/modules/ui/dom-target";
+import type { SidebarTab } from "@/modules/chat/sidebar-tabs";
+
+// The panel a tab of this kind loads (sidebar-tab-preload.ts): Meetings
+// shows the calendar; Home and custom tabs load nothing of their own.
+const intentKind = (kind: string | undefined): SidebarTab | null =>
+  kind === "meetings" ? "calendar" : kind === "chat" || kind === "mail" || kind === "tasks" ? kind : null;
 export function ShellSidebar({ shell }: { shell: ShellModel }) {
   "use no memo";
   const { addPageFlow, addressNav, commands, core, dialogs, env, frames, navigation, paletteHandle, prefs, sidePanels, sidebarModel, sidebarTabState, treeHandle, treeUi, view } = shell;
   const { newPageFromNavigation } = addPageFlow;
   const { reorderWorkspaces, switchWorkspace } = addressNav;
   const { canAsk } = commands;
-  const { act, boot } = core;
+  const { act, boot, mutate } = core;
   const { inboxPanel, setNewWorkspace } = dialogs;
   const { hydrated, phone, t, touchPhone } = env;
   const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
@@ -25,8 +34,8 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { openSearch } = paletteHandle;
   const { profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
-  const { accountItems, unreadNotifications, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
-  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, resetTab, setTabNamesHidden, tabNamesHidden, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, visibleTabs } = sidebarTabState;
+  const { accountRows, unreadNotifications, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
+  const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, resetTab, setTabNamesHidden, tabNamesHidden, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, tabsVisited, visibleTabs } = sidebarTabState;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -51,7 +60,8 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
         }}
         onBlur={(e) => {
           const field = e.target;
-          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
+          // Left empty: folded again – not when the focus goes to the filter's own button, which folds it itself.
+          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value && !elementOf(e.relatedTarget)?.closest(".sidebar-filter-toggle")) setDrawerFilter(false);
         }}
       >
         <SidebarToolbar
@@ -91,6 +101,11 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             onMove={moveTab}
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
+            onIntent={(tab) => {
+              // The tab's panel code and data, asked for ahead (sidebar-tab-preload.ts).
+              const kind = intentKind(tabItems.find((item) => item.id === tab)?.kind);
+              if (tab !== sidebarTab && kind) preloadSidebarTab(kind, { workspaceId: boot.workspace.id, meetings: meetingsShown, data: !tabsVisited.has(tab) });
+            }}
             list={treeRoot}
             presets={tabPresets}
             onAdd={addTab}
@@ -151,7 +166,18 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             </button>
           </div>
         ) : (
-          !touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>
+          !touchPhone && (
+            <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">
+              {/* "App installieren" in the browser (#1374, modules/shared/install-hint.ts). */}
+              <InstallHint
+                count={boot.installHint}
+                guest={!!boot.workspace.guest}
+                demo={!!boot.user.demo}
+                onStep={(installHint) => void mutate({ action: "profile.installHint", installHint }).catch(() => {})}
+              />
+              {gettingStarted}
+            </div>
+          )
         )}
         <AccountMenu
           safePadding={safeCollisionPadding()}
@@ -168,7 +194,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           setNewWorkspace={setNewWorkspace}
           profileSwitcher={profileSwitcher}
           go={go}
-          accountItems={accountItems}
+          accountRows={accountRows}
           signOut={signOut}
           trashOpen={trashOpen}
           setTrashOpen={setTrashOpen}

@@ -46,10 +46,15 @@ function refuse(user: Identity) {
 export async function profileCalendars(user: Identity) {
   refuse(user);
   // Raw: p.* read as a Page.
-  const pages = await all<Page & { workspace_name: string }>(
-    `SELECT p.*,w.name workspace_name FROM pages p JOIN members m ON m.workspace_id=p.workspace_id AND m.user_id=?
+  // The space tells apart databases of the same name (one per space); the
+  // name of someone else's private space is left out.
+  const pages = await all<Page & { workspace_name: string; space_name: string | null }>(
+    `SELECT p.*,w.name workspace_name,CASE WHEN s.visibility='private' AND (s.owner_id IS NULL OR s.owner_id<>?) THEN NULL ELSE s.name END space_name
+       FROM pages p JOIN members m ON m.workspace_id=p.workspace_id AND m.user_id=?
        JOIN workspaces w ON w.id=p.workspace_id
+       LEFT JOIN spaces s ON s.id=p.space_id
      WHERE p.kind='database' AND p.deleted_at IS NULL ORDER BY lower(w.name),lower(p.title) LIMIT 2000`,
+    user.id,
     user.id,
   );
   const syncing = new Set(
@@ -64,6 +69,7 @@ export async function profileCalendars(user: Identity) {
         page: page.title || "",
         view: view.name || "",
         workspace: page.workspace_name || "",
+        space: page.space_name || "",
         syncing: syncing.has(`${page.id}|${view.id}`),
       })),
     ))

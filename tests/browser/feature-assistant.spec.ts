@@ -49,6 +49,9 @@ keepInstanceAi();
 //      nothing changes before "Übernehmen"; an unusable answer shows an
 //      error and the questions keep working; AI off: no field.
 //   7. English: the whole person step in English.
+//   8. "Ohne KI" on the first screen (#1374): AI off for the person (their
+//      AI settings, the block "KI" hidden), no AI field in the questions,
+//      "Möchtest du KI nutzen?" answered "Nein".
 // Screenshots for the review with ASSISTANT_SHOTS (a folder): light and
 // dark, desktop and phone (the projects), German and English (7.).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -94,6 +97,12 @@ const command = async <Input extends { action: string }>(page: Page, data: Input
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
 const modulesOf = async (page: Page) => z.looseObject({ hidden: z.array(z.string()), own: z.boolean() }).parse((await bootOf(page)).modules);
 const adminSettings = async (page: Page) => z.record(z.string(), parsedJson.optional()).parse((await (await page.request.get(`${origin}/api/admin`)).json()).settings);
+// "Einführung überspringen" after the first screen asks first (#1374).
+async function skipIntroduction(page: Page, intro: ReturnType<Page["getByRole"]>) {
+  await intro.getByRole("button", { name: "Einführung überspringen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Einführung beenden" }).click();
+  await expect(intro).toBeHidden();
+}
 const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
 const pick = (settings: Record<string, JsonValue | undefined>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
 
@@ -107,9 +116,9 @@ async function shot(page: Page, info: TestInfo, name: string) {
   await page.emulateMedia({ colorScheme: "light" });
 }
 
-// One question: tick the answers by their label, then "Weiter" (or the
-// last question's "Vorschlag ansehen").
-async function answer(scope: ReturnType<Page["getByRole"]>, labels: string[], next = "Weiter") {
+// One question: tick the answers by their label, then "Nächste Frage" (or
+// the last question's "Vorschlag ansehen").
+async function answer(scope: ReturnType<Page["getByRole"]>, labels: string[], next = "Nächste Frage") {
   for (const label of labels) await scope.locator(".assistant-tile", { hasText: label }).first().click();
   await scope.getByRole("button", { name: next, exact: true }).click();
 }
@@ -149,7 +158,12 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
       expect(Math.abs(b!.x - a!.x)).toBeLessThan(2);
     }
     await shot(page, info, "838-onboarding-q1");
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
+    // The bar at the top moves on with every question (#1374).
+    const fill = intro.locator(".onboarding-steps .onboarding-step-fill");
+    const before = (await fill.boundingBox())!.width;
+    await expect(intro.getByRole("button", { name: "Schritt überspringen" })).toBeVisible();
+    await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
+    await expect.poll(async () => (await fill.boundingBox())!.width).toBeGreaterThan(before);
 
     // By keyboard: the question's heading has the focus, Tab reaches the
     // first answer, Space chooses it.
@@ -160,7 +174,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     await expect(intro.getByRole("radio", { name: "Allein" })).toBeChecked();
     await expect(intro.getByText("Eine Antwort – oder keine.")).toBeVisible();
     await expect(intro.locator(".assistant-count", { hasText: "Frage 2 von 6" })).toBeVisible();
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
+    await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await answer(intro, ["Mit Stift"]);
     await answer(intro, ["Aufgaben"]);
     await answer(intro, ["Nein"]);
@@ -204,13 +218,12 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
       await expect(ask).toContainText("trotzdem ausblenden?");
       await ask.getByRole("button", { name: "Ausblenden" }).click();
     }
-    await expect(intro.getByRole("heading", { name: "Das kann K-Note" })).toBeVisible();
+    await expect(intro.getByRole("heading", { name: "Was K-Note anders macht" })).toBeVisible();
     // Chat and calls are locked while the workspace has them off: their
     // stored value stays (nothing hidden), whatever the proposal says.
     const expected = personChange({ chosenOff: off.filter((m) => m !== "journal"), hidden: [], workspaceOff }).hidden;
     await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: expected }));
-    await intro.getByRole("button", { name: "Überspringen" }).click();
-    await expect(intro).toBeHidden();
+    await skipIntroduction(page, intro);
 
     // Settings → Funktionen shows the result.
     await page.goto("about:blank");
@@ -249,13 +262,12 @@ test("skipped: nothing changes, and the introduction opened again has no such st
     await expect(intro.getByRole("heading", { name: "Was brauchst du?" })).toBeVisible();
     await intro.locator(".assistant-tile", { hasText: "Persönliches" }).click();
     await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await expect(intro.getByRole("heading", { name: "Das kann K-Note" })).toBeVisible();
+    await expect(intro.getByRole("heading", { name: "Was K-Note anders macht" })).toBeVisible();
     // Back: the step is still there, with the answer.
     await intro.getByRole("button", { name: "Zurück" }).click();
     await expect(intro.getByRole("checkbox", { name: "Persönliches" })).toBeChecked();
     await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await intro.getByRole("button", { name: "Überspringen" }).click();
-    await expect(intro).toBeHidden();
+    await skipIntroduction(page, intro);
     expect(await modulesOf(page)).toEqual(expect.objectContaining({ own: false, hidden: [] }));
 
     // Opened again (Settings → Darstellung & Sprache): no "Was brauchst du?".
@@ -264,7 +276,7 @@ test("skipped: nothing changes, and the introduction opened again has no such st
     await page.getByRole("button", { name: "Einführung starten" }).click();
     await expect(intro.getByRole("heading", { name: /^Hallo / })).toBeVisible();
     for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Das kann K-Note" })).toBeVisible();
+    await expect(intro.getByRole("heading", { name: "Was K-Note anders macht" })).toBeVisible();
     await expect(intro.getByRole("heading", { name: "Was brauchst du?" })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
@@ -294,7 +306,7 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
     await shot(page, info, "838-settings-q1");
     await answer(assistant, ["Persönliches"]);
     // purpose answered; team, talk, video, guests, writing, planning, automation follow (#956).
-    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
+    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await assistant.getByRole("button", { name: "Vorschlag ansehen" }).click();
     // Locked by the workspace: greyed, its switch disabled, no reason of the
     // assistant.
@@ -405,8 +417,7 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await expect(intro.getByRole("status").filter({ hasText: "Funktionen für dich" })).toBeVisible();
     await expect(intro.getByRole("button", { name: "Antworten ändern" })).toBeVisible();
     await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await intro.getByRole("button", { name: "Überspringen" }).click();
-    await expect(intro).toBeHidden();
+    await skipIntroduction(page, intro);
     expect(errors).toEqual([]);
   } finally {
     if (before) await page.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "admin.settings", settings: before } });
@@ -431,7 +442,7 @@ test("Administration → Instanz → Assistent öffnen: Für alle abschalten ask
     await group.getByRole("button", { name: "Assistent öffnen" }).click();
     const assistant = page.getByRole("dialog", { name: "Was braucht deine Instanz?" });
     await answer(assistant, ["Arbeit & Projekte"]);
-    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
+    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await answer(assistant, ["Nein"]);
     await answer(assistant, []);
     await answer(assistant, [], "Vorschlag ansehen");
@@ -539,7 +550,7 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
     await assistant.getByRole("button", { name: "Mit KI vorschlagen" }).click();
     await expect(assistant.getByRole("alert")).toContainText("Die KI hat keine verwertbare Antwort geliefert");
     await assistant.locator(".assistant-tile", { hasText: "Lernen" }).click();
-    await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
+    await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 9" })).toBeVisible();
     await assistant.getByRole("button", { name: "Abbrechen" }).click();
 
@@ -549,6 +560,49 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
     await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
     await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
     await expect(assistant.getByRole("textbox")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+    await mock.close();
+  }
+});
+
+// #1374: AI is a choice on the first screen. "Ohne KI" switches AI off for
+// the person (their AI settings and the block "KI"), before any step that
+// uses it: no free text in "Was brauchst du?", and "Möchtest du KI nutzen?"
+// is answered with "Nein".
+test("Ohne KI on the first screen: AI off for the person, no AI field in the questions", async ({ browser, page: admin }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  test.skip(isMobile(info), "The choice is the same on the phone (1. covers the layout).");
+  const mock = await startMock();
+  const nia = account("Nia Ohne", { fresh: true });
+  const { context, page, errors } = await signedIn(browser, nia.token, info);
+  try {
+    await admin.request.post(`${origin}/api/auth/demo`, { headers: { origin } });
+    await command(admin, { action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: mock.base, model: "mock-model", embeddingModel: "" } } });
+    await page.goto(`${origin}/`);
+    const intro = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
+    await expect(intro.getByRole("heading", { name: "Hallo Nia!" })).toBeVisible({ timeout: LOAD });
+    const choice = intro.getByRole("radiogroup", { name: "KI" });
+    await expect(choice.getByRole("radio", { name: "Mit KI-Vorschlägen" })).toBeChecked();
+    await choice.getByText("Ohne KI").click();
+    await expect(choice.getByRole("radio", { name: "Ohne KI" })).toBeChecked();
+    await expect(intro).toContainText("Alle KI-Funktionen sind für dich aus");
+    await expect.poll(async () => (await modulesOf(page)).hidden).toContain("ai");
+    await expect.poll(async () => (await bootOf(page)).ai?.features?.assistant?.reason).toBe("user-off");
+    await shot(page, info, "1374-welcome-without-ai");
+    for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: "Weiter", exact: true }).click();
+    await expect(intro.getByRole("heading", { name: "Was brauchst du?", level: 2 })).toBeVisible();
+    // No AI field, and the AI question is answered already.
+    await expect(intro.locator(".assistant-ai")).toHaveCount(0);
+    await expect(intro.getByRole("textbox")).toHaveCount(0);
+    // purpose, team, talk, video, guests, writing, planning, automation, ai.
+    for (let i = 0; i < 8; i++) await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
+    await expect(intro.getByRole("heading", { name: "Möchtest du KI nutzen?" })).toBeVisible();
+    await expect(intro.getByRole("radio", { name: "Nein", exact: true })).toBeChecked();
+    await intro.getByRole("button", { name: "Schritt überspringen" }).click();
+    await expect(intro.getByRole("heading", { name: "Was K-Note anders macht" })).toBeVisible();
+    expect(mock.prompts).toHaveLength(0);
     expect(errors).toEqual([]);
   } finally {
     await context.close();
@@ -572,10 +626,10 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await expect(intro.getByRole("heading", { name: "What do you need?", level: 2 })).toBeFocused();
     await expect(intro.getByRole("checkbox", { name: "Work & projects" })).toBeChecked();
     await shot(page, info, "838-en-q1");
-    await intro.getByRole("button", { name: "Continue", exact: true }).click();
+    await intro.getByRole("button", { name: "Next question", exact: true }).click();
     await expect(intro.getByRole("radio", { name: "As a team" })).toBeChecked();
     await shot(page, info, "838-en-q2");
-    for (let i = 0; i < 7; i++) await intro.getByRole("button", { name: "Continue", exact: true }).click();
+    for (let i = 0; i < 7; i++) await intro.getByRole("button", { name: "Next question", exact: true }).click();
     await intro.locator(".assistant-tile", { hasText: "Yes" }).click();
     await intro.getByRole("button", { name: "Show proposal" }).click();
     const off = proposalOff(proposeFeatures({ purpose: ["work"], team: "team", ai: "yes" }));
@@ -585,7 +639,7 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await intro.locator('[data-block="flashcards"]').scrollIntoViewIfNeeded();
     await shot(page, info, "838-en-cards");
     await intro.getByRole("button", { name: "Apply" }).click();
-    await expect(intro.getByRole("heading", { name: "What K-Note does" })).toBeVisible();
+    await expect(intro.getByRole("heading", { name: "What makes K-Note different" })).toBeVisible();
     await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: off }));
     expect(errors).toEqual([]);
   } finally {

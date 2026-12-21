@@ -89,7 +89,7 @@
   max-width: min(440px, calc(100% - 24px - 180px));
   max-height: min(70%, 560px);
   padding: 6px 6px 6px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);

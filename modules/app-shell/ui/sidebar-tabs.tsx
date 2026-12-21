@@ -20,7 +20,7 @@
 import { elementOf } from "@/modules/ui/dom-target";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowCounterClockwise, ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, House, PencilSimple, Rows, Smiley, SlidersHorizontal, SquaresFour, TextAa, Trash } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, EnvelopeSimple, House, PencilSimple, Rows, Smiley, SlidersHorizontal, SquaresFour, TextAa, Trash } from "@phosphor-icons/react";
 import { SIDEBAR_TAB_ICONS, type SidebarTabIcon, type SidebarTabPreset } from "@/modules/shared/sidebar-layout";
 import { openSidebarCustomize } from "./sidebar/sidebar-customize";
 import { SidebarTabAdd, TAB_ICON_COMPONENTS, TabNameInput, useTabIconName } from "./sidebar/sidebar-tab-add";
@@ -30,6 +30,7 @@ import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu"
 import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
 import { api } from "@/modules/ui/ui/ui";
 import { chatBadgeTotal } from "@/modules/chat/chat-client";
+import { useMailUnread } from "@/modules/mail/mail-unread";
 import { meetingStatus, mentionTotal, sidebarTabDropTarget, tabBadgeText, tabForKey } from "@/modules/chat/sidebar-tabs";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 
@@ -51,12 +52,14 @@ export function useSidebarTabName() {
         ? t("Meetings", "Meetings")
         : tab.kind === "chat"
           ? t("Chat", "Chat")
-          : tab.kind === "tasks"
-            ? t("Aufgaben", "Tasks")
-            : t("Tab", "Tab"));
+          : tab.kind === "mail"
+            ? t("Mail", "Mail")
+            : tab.kind === "tasks"
+              ? t("Aufgaben", "Tasks")
+              : t("Tab", "Tab"));
 }
-const ICONS = { home: House, meetings: CalendarBlank, chat: ChatsCircle, tasks: CheckSquare } as const;
-const iconOf = (kind: string, icon?: SidebarTabIcon) => (icon ? TAB_ICON_COMPONENTS[icon] : kind === "home" || kind === "meetings" || kind === "chat" || kind === "tasks" ? ICONS[kind] : SquaresFour);
+const ICONS = { home: House, meetings: CalendarBlank, chat: ChatsCircle, mail: EnvelopeSimple, tasks: CheckSquare } as const;
+const iconOf = (kind: string, icon?: SidebarTabIcon) => (icon ? TAB_ICON_COMPONENTS[icon] : kind === "home" || kind === "meetings" || kind === "chat" || kind === "mail" || kind === "tasks" ? ICONS[kind] : SquaresFour);
 
 // Touch: held this long, a tab opens its menu – or, moved then, is dragged.
 const HOLD_MS = 480;
@@ -74,6 +77,7 @@ export function SidebarTabBar({
   onStacked,
   meetings,
   strip,
+  onIntent,
   after,
   list,
   presets,
@@ -105,6 +109,10 @@ export function SidebarTabBar({
   // The phone's compact drawer: the row as a slim strip, with `after`
   // beside it (the Chat tab's magnifier).
   strip?: boolean;
+  // A tab is about to be chosen – hovered, pressed or reached with the
+  // keyboard: its panel's code and data load ahead
+  // (modules/app-shell/ui/sidebar-tab-preload.ts).
+  onIntent?: (tab: string) => void;
   after?: ReactNode;
   // The list below the row: it follows a swipe on the row (phones).
   list?: RefObject<HTMLElement | null>;
@@ -195,6 +203,7 @@ export function SidebarTabBar({
     press.current = null;
   };
   const onPointerDown = (tab: string) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    onIntent?.(tab);
     if (e.button !== 0) return;
     clearPress();
     const touch = e.pointerType === "touch";
@@ -356,6 +365,8 @@ export function SidebarTabBar({
                 else onChoose(tab);
               }}
               onPointerDown={onPointerDown(tab)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && onIntent?.(tab)}
+              onFocus={() => onIntent?.(tab)}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}
@@ -363,6 +374,7 @@ export function SidebarTabBar({
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
               <span className="sidebar-tab-name sidebar-tab-label">{name}</span>
               {item?.kind === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
+              {item?.kind === "mail" && !active && <MailTabBadge />}
               {item?.kind === "meetings" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
             </button>
           );
@@ -395,6 +407,21 @@ export function SidebarTabBar({
         />
       )}
     </>
+  );
+}
+
+// Unread mail in the inboxes (docs/specs/mail.md): known only once the mail
+// client is unlocked (modules/mail/mail-unread.ts, written by its chunk).
+function MailTabBadge() {
+  const t = useT();
+  const count = useMailUnread();
+  const text = tabBadgeText(count);
+  if (!text) return null;
+  return (
+    <span className="notification-count sidebar-tab-badge" data-sidebar-tab-badge="">
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{t(`, ${count} ungelesen`, `, ${count} unread`)}</span>
+    </span>
   );
 }
 

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { parseLibraryHash } from "@/modules/document-model/library";
 import type { CollectionDraft } from "@/modules/database-model/ui/collection-editor";
 import { type ChatPlace } from "@/modules/chat/chat-client";
+import { type MailPlace } from "@/modules/shared/mail-app-route";
 import { type PlanMeeting } from "@/modules/scheduling/ui/schedule-button";
 import { type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 export function usePlaces() {
@@ -14,6 +15,8 @@ export function usePlaces() {
   // on the library's start (#library).
   const [libraryPlace, setLibraryPlace] = useState<ReturnType<typeof parseLibraryHash>>(null);
   const [chatPlace, setChatPlace] = useState<ChatPlace | null>(null);
+  // The mail client's place (#mail/…, modules/shared/mail-app-route.ts).
+  const [mailPlace, setMailPlace] = useState<MailPlace | null>(null);
   const [meetingId, setMeetingId] = useState<string | null>(null);
   const [planning, setPlanning] = useState<PlanMeeting | null>(null);
   const [connectingCalendar, setConnectingCalendar] = useState<ConnectCalendar | null>(null);
@@ -24,6 +27,6 @@ export function usePlaces() {
   const [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
   // For "Retry" on a page that failed to open.
   const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
-  return { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace, openPageRef };
+  return { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, mailPlace, setMailPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace, openPageRef };
 }
 export type Places = ReturnType<typeof usePlaces>;

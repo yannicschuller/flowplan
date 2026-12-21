@@ -32,8 +32,9 @@ test("the document is OpenAPI 3.1 with the instance address and bearer tokens", 
   const security = z.object({ securitySchemes: z.object({ bearerAuth: z.object({ scheme: z.unknown() }) }) }).parse(doc.components).securitySchemes;
   assert.equal(security.bearerAuth.scheme, "bearer");
   assert.ok(String(z.object({ description: z.unknown() }).parse(doc.info).description).includes("429"));
-  // The document survives JSON (no functions, no cycles) and stays below a megabyte.
-  assert.ok(JSON.stringify(doc).length < 1_000_000);
+  // The document survives JSON (no functions, no cycles) and stays near a megabyte
+  // (the fork's own actions, e.g. profile.sidebarLayout, add to upstream's).
+  assert.ok(JSON.stringify(doc).length < 1_100_000);
 });
 
 test("every operation has a unique operationId, a known tag, responses and resolvable references", () => {

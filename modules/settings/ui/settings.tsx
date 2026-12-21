@@ -15,6 +15,8 @@ import type { AdminSummary } from "@/modules/admin/admin-summary";
 import { OVERVIEW_HASH, OVERVIEW_SEGMENT, settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
 import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 import { sectionVisible } from "@/modules/settings-kit/settings-level";
+import { settingsWithoutAi } from "@/modules/settings-kit/settings-ai";
+import { useModuleShown } from "@/modules/feature-modules/feature-modules-client";
 import { setOwnSettingsLevel, useSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { quotaPossible } from "@/modules/admin/limits-summary";
@@ -115,14 +117,17 @@ function SettingsScreen(props: UserSettingsProps) {
     },
   };
   // Speicher & KI: the AI ring and the sidebar's line.
-  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
+  const aiShown = useModuleShown("ai");
+  const quota = useAiQuota(aiShown && quotaPossible(boot.ai, !!boot.user.demo));
   const route = useSettingsRoute();
+  // The AI switched off in Funktionen (#1374, modules/settings-kit/settings-ai.ts): no AI section or part.
+  const user = aiShown ? USER : settingsWithoutAi(USER);
   // The dialog (wide screens) opens on "Darstellung & Sprache", not on the
   // overview: the overview is one item of its sidebar (#settings/overview).
   const dialog = useSettingsDialog();
   const overview = route.area === "settings" && !route.section && route.anchor === OVERVIEW_SEGMENT;
-  const landing = dialog && route.area === "settings" && !route.section && !overview ? USER.find((s) => s.id === "appearance") || null : null;
-  const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : USER).find((s) => s.id === route.section) || null : landing;
+  const landing = dialog && route.area === "settings" && !route.section && !overview ? user.find((s) => s.id === "appearance") || null : null;
+  const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : user).find((s) => s.id === route.section) || null : landing;
   const onHome = !found;
   const { summary, load: loadSummary } = useAdminSummary(admin, onHome, props.onError);
   // The instance's addresses are for admins: everyone else gets the start page.
@@ -134,14 +139,14 @@ function SettingsScreen(props: UserSettingsProps) {
     // In the dialog the start page is the "Übersicht" item, so that is where they stay.
     if (refused) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${dialog ? OVERVIEW_HASH : settingsHash({ area: "settings" })}`);
   }, [refused, dialog]);
-  const userSummaries: Record<string, TileSummary> = userTiles(boot, props.theme, t, quota, LOCALE_TAG);
+  const userSummaries: Record<string, TileSummary> = userTiles(boot, props.theme, t, quota, LOCALE_TAG, aiShown);
   const adminSummaries: Record<string, TileSummary> = summary ? adminTiles(summary, t) : {};
   const summaryOf = (s: SectionDef) => (s.area === "admin" ? adminSummaries[s.id] : userSummaries[s.id]);
   const listed = (() => {
-    const own = USER.filter((s) => sectionVisible(s, level));
+    const own = user.filter((s) => sectionVisible(s, level));
     return admin ? [...own, ...ADMIN] : own;
   })();
-  const searchable = admin ? [...USER, ...ADMIN] : USER;
+  const searchable = admin ? [...user, ...ADMIN] : user;
   const groups: GroupMeta[] = admin ? [...USER_GROUPS, ...ADMIN_GROUPS] : USER_GROUPS;
   const groupName = (g: GroupMeta) => (g.id === "workspace" && g.area === "settings" ? t(`Arbeitsbereich „${boot.workspace.name}“`, `Workspace “${boot.workspace.name}”`) : tx(g.title));
   const root = useRef<HTMLDivElement>(null);

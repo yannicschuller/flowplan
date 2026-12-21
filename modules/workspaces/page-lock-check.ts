@@ -44,6 +44,8 @@ type SettingsRow = {
   template: string;
   trackers: string;
   lock_hash: string | null;
+  // Who set the PIN (NULL for PINs set before it was stored).
+  lock_set_by: string | null;
   ics_url: string | null;
   options: string;
 };

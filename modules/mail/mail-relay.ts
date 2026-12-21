@@ -44,6 +44,7 @@ import { sessionIdentityFromRequest } from "@/modules/auth/auth";
 import { appUrl } from "@/modules/platform/app-url";
 import { aliasOriginAllowed } from "@/modules/instance/branding-hosts";
 import { mailClientAllowedFor, mailClientPolicy, type MailClientPolicy } from "./mail-client-config";
+import { e2eBuild } from "@/modules/platform/e2e-build";
 import { isMailRelayPort, judgeHost, localName, normalHost } from "@/modules/instance/mail-relay-filter";
 import { isMailRelayRequest } from "./mail-relay-path";
 
@@ -105,6 +106,35 @@ export function setMailRelayTestOptions(options: TestOptions) {
   testOptions = { ...options };
 }
 const timeout = (key: keyof typeof RELAY_TIMEOUTS) => testOptions.timeouts?.[key] ?? RELAY_TIMEOUTS[key];
+
+// The browser specs' and the pull requests' screenshot build only
+// (modules/platform/e2e-build.ts): made-up host names of local fake mail servers
+// (tests/helpers/fake-mail-server.ts) go to 127.0.0.1, their ports 993, 465
+// and 587 to the fakes' ports. Needs both keys of the demo sign-in: the
+// build-time constant `e2eBuild` (false, and this code dead, in every other
+// build – the Docker image builds with it emptied) and the runtime opt-in
+// FLOWPLAN_E2E_DEMO=1 of the specs' servers; then FLOWPLAN_E2E_MAIL_RELAY =
+// {"mail.flowplan.test":{"993":40993,"465":40465}, …}. Only names under
+// .test, only mail ports; everything else is judged as always.
+type E2eMailRoutes = Record<string, Record<string, number>>;
+export function e2eMailRoutes(env: Record<string, string | undefined> = process.env, built = e2eBuild): E2eMailRoutes | null {
+  if (!built || env.FLOWPLAN_E2E_DEMO !== "1" || !env.FLOWPLAN_E2E_MAIL_RELAY) return null;
+  try {
+    const parsed = JSON.parse(env.FLOWPLAN_E2E_MAIL_RELAY) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const routes: E2eMailRoutes = {};
+    for (const [host, ports] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.test$/.test(host) || !ports || typeof ports !== "object") continue;
+      const mapped: Record<string, number> = {};
+      for (const [from, to] of Object.entries(ports as Record<string, unknown>))
+        if (isMailRelayPort(Number(from)) && typeof to === "number" && Number.isInteger(to) && to > 1024 && to < 65536) mapped[from] = to;
+      if (Object.keys(mapped).length) routes[host] = mapped;
+    }
+    return Object.keys(routes).length ? routes : null;
+  } catch {
+    return null;
+  }
+}
 
 // ---- Limits and counters (in this process) ----
 
@@ -433,6 +463,7 @@ class Relay {
     if (!isMailRelayPort(port) && !(testOptions.ports ?? []).includes(port)) return this.fail("port_not_allowed");
     const host = normalHost(request.data.host);
     if (!host || (localName(host) && !testOptions.allowLoopback)) return this.fail("host_invalid");
+    const fake = e2eMailRoutes()?.[host]?.[String(port)] ?? null;
     // Limits: connections at once, bytes today.
     if ((active.get(this.userId) || 0) >= this.policy.connections) return this.fail("limit_connections");
     if (this.policy.dailyBytes && usedToday(this.userId) >= this.policy.dailyBytes) return this.fail("limit_bytes");
@@ -440,14 +471,14 @@ class Relay {
     this.counted = true;
     let addresses: string[];
     try {
-      addresses = isIP(host) ? [host] : await resolve(host);
+      addresses = fake ? ["127.0.0.1"] : isIP(host) ? [host] : await resolve(host);
     } catch {
       return this.fail("dns_failed");
     }
     if (this.state !== "connecting") return;
-    const verdict = judgeHost(host, addresses, this.policy, { allowLoopback: testOptions.allowLoopback });
+    const verdict = judgeHost(host, addresses, this.policy, { allowLoopback: testOptions.allowLoopback || !!fake });
     if (!verdict.ok) return this.fail(verdict.code);
-    const tcp = await connectFirst(verdict.addresses, port, timeout("connect"));
+    const tcp = await connectFirst(verdict.addresses, fake ?? port, timeout("connect"));
     if (this.state !== "connecting") {
       if (tcp instanceof Socket) tcp.destroy();
       return;

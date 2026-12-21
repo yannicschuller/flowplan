@@ -82,7 +82,7 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `search` | Full-text search across pages, records, comments and file contents; also understands #tag, OR, NOT, created_by:, created:, type:, in:, title: | Read |
 | `list_collections` | A workspace's collections (your own and shared ones) with their query | Read |
 | `run_collection` | The pages and records that match a collection now, with your permissions | Read |
-| `read_page` | A page as Markdown; databases with their records, whiteboards with their racks, devices, ports and cables; mentions, badges, link cards, columns and embeds as [directives](/mcp-blocks) {since=0.13.3} | Read |
+| `read_page` | A page as Markdown; databases with their records, whiteboards with their racks, devices, ports and cables; mentions, badges, link cards, columns and embeds as [directives](/mcp-blocks) {since=0.13.3}; long texts in parts of 100,000 characters (`offset`), databases 50 records per call (`recordOffset`, `recordLimit`) {since=0.15.1} | Read |
 | `read_whiteboard` | A [whiteboard's elements](/mcp-blocks#whiteboards) with their IDs {since=0.13.3} | Read |
 | `query_database` | Records with properties by name, property definitions, views; text filter, a saved view, paging | Read |
 | `get_record` | One record with all properties and its record document | Read |

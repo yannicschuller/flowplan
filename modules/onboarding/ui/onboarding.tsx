@@ -12,7 +12,16 @@
 // introduction, and for administrators "Was braucht deine Instanz?" after
 // the instance's traffic light (modules/feature-modules/feature-assistant/onboarding.ts). Both
 // can be skipped ("Schritt überspringen" changes nothing); the footer
-// drives their questions and "Übernehmen".
+// drives their questions and "Übernehmen", and the bar at the top moves on
+// with every question (#1374).
+// AI is a choice on the first screen (#1374), before any step that uses
+// it: "Ohne KI" switches AI off for this person – their AI settings
+// (ai.settings, "user-off") and the block "KI" hidden (profile.modules) –,
+// so no AI field shows in the introduction or later. Nothing of the
+// instance or the workspace changes.
+// "Einführung überspringen" ends the whole introduction: after the first
+// screen it asks first; "Schritt überspringen" (the assistant's steps) sits
+// apart, above the step's own button.
 // Loaded only when shown (modules/app-shell/ui/workspace-app.tsx).
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useInFlowplanApp } from "@/modules/ui/native-app";
@@ -20,7 +29,6 @@ import { useRef, useState } from "react";
 import { z } from "zod";
 import { errorMessage } from "@/modules/platform/error-message";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { prefersReducedMotion } from "@/modules/ui/motion";
 import {
   Bell,
   BookOpen,
@@ -36,12 +44,11 @@ import {
   GraduationCap,
   HardDrives,
   Kanban,
-  Lightning,
-  MagnifyingGlass,
+  LockKey,
   Moon,
   Notebook,
   PresentationChart,
-  ShareNetwork,
+  Prohibit,
   Sparkle,
   SquaresFour,
   Sun,
@@ -68,10 +75,12 @@ import { importLimitOf, type ImportOutcome } from "@/modules/import-export/ui/im
 import { suggestedLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
 import { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import type { AiStatus } from "@/modules/shared/features";
-import { aiUsable } from "@/modules/ai/client";
+import { aiUsable } from "@/modules/ui/ai-usable";
 import { assistantSteps, seedAnswers } from "@/modules/feature-modules/feature-assistant";
-import { useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
+import { saveFeatureModules, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
+import { resolveLevels } from "@/modules/feature-modules/feature-levels";
 import { FeatureAssistantView, useFeatureAssistant } from "@/modules/feature-modules/ui/feature-assistant";
+import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 
 export type OnboardingBoot = {
   user: { id: string; name: string; isAdmin?: boolean; demo?: boolean };
@@ -132,7 +141,6 @@ export function Onboarding<RefreshResult>({
   const [imported, setImported] = useState<(ImportOutcome & { source: OnboardingSource }) | null>(null);
   const [importing, setImporting] = useState(false);
   const [email, setEmail] = useState(true);
-  const [feature, setFeature] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<{ id: string; title: string }[]>([]);
@@ -159,7 +167,17 @@ export function Onboarding<RefreshResult>({
   // text with AI where the person may use it (instance AI, the feature
   // "assistant", "KI" not hidden).
   const ownModules = useFeatureModules();
-  const assistantAi = aiUsable(boot.ai, "assistant") && !boot.user.demo && !ownModules.effective.includes("ai");
+  // "Mit KI-Vorschlägen" / "Ohne KI" (#1374): offered where the instance has
+  // AI and neither it nor the workspace switched the block "KI" off. It
+  // starts as the person has it now; `aiChosen` once they chose here.
+  const aiLocked = resolveLevels({ instanceOff: ownModules.off, workspaceOff: ownModules.workspaceOff }).workspace.includes("ai");
+  // (A person who switched AI off has `enabled` false, but "user-off" says
+  // the instance has it.)
+  const aiUserOff = Object.values(boot.ai?.features ?? {}).some((f) => f.reason === "user-off");
+  const aiOffered = (!!boot.ai?.enabled || aiUserOff) && !boot.user.demo && !boot.workspace.guest && !aiLocked;
+  const [aiChosen, setAiChosen] = useState<"with" | "without" | null>(null);
+  const withoutAi = aiChosen ? aiChosen === "without" : aiUserOff || ownModules.hidden.includes("ai");
+  const assistantAi = aiUsable(boot.ai, "assistant") && !boot.user.demo && !ownModules.effective.includes("ai") && !withoutAi;
   const personAssistant = useFeatureAssistant({ mode: "person", mutate, ai: assistantAi, workspaceId: boot.workspace.id, active: current === "features" });
   const instanceAssistant = useFeatureAssistant({ mode: "instance", mutate, ai: assistantAi, workspaceId: boot.workspace.id, active: current === "instanceFeatures" });
   const assistant = current === "features" ? personAssistant : current === "instanceFeatures" ? instanceAssistant : null;
@@ -168,26 +186,13 @@ export function Onboarding<RefreshResult>({
   const [seeded, setSeeded] = useState(false);
   if (current === "features" && !seeded) {
     setSeeded(true);
-    const given = seedAnswers({}, { goal, answers: instanceAssistant.answers });
+    // The choice on the first screen answers "Möchtest du KI nutzen?".
+    const given = seedAnswers(aiChosen ? { ai: [aiChosen === "with" ? "yes" : "no"] } : {}, { goal, answers: instanceAssistant.answers });
     if (Object.keys(given).length) personAssistant.seed(given, instanceAssistant.applied);
   }
   // Each step starts at its heading, not at the Close button: screen readers
   // hear what the step is about first.
   const heading = useRef<HTMLHeadingElement>(null);
-  // "Das kann Flowplan": on phones the feature tabs are one row that scrolls
-  // sideways; the chosen one ("Nächste Funktion") scrolls into view – the
-  // row only, not the dialog around it.
-  const featureTabs = useRef<HTMLDivElement>(null);
-  useLayoutSync(() => {
-    if (current !== "tour") return;
-    const list = featureTabs.current;
-    const tab = list?.querySelectorAll<HTMLElement>('[role="tab"]')[feature];
-    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
-    const row = list.getBoundingClientRect(),
-      box = tab.getBoundingClientRect();
-    if (box.left >= row.left && box.right <= row.right) return;
-    list.scrollTo({ left: list.scrollLeft + box.left - row.left - (row.width - box.width) / 2, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }, [feature, current]);
   const focusedStep = useRef<number | null>(null);
   useLayoutSync(() => {
     if (focusedStep.current !== step) heading.current?.focus({ preventScroll: true });
@@ -218,65 +223,44 @@ export function Onboarding<RefreshResult>({
     study: { icon: GraduationCap, title: t("Studium & Schreiben", "Study & writing") },
     other: { icon: Circle, title: t("Etwas anderes", "Something else") },
   } satisfies Record<OnboardingGoal, { icon: Icon; title: string }>;
-  const features: { icon: Icon; title: string; text: string; tip: string; slug: string }[] = [
+  // "Was K-Note anders macht" (#1374): only what sets K-Note apart –
+  // not a tour of what every notes app does.
+  const features: { icon: Icon; title: string; text: string; slug: string }[] = [
     {
-      icon: FileText,
-      title: t("Seiten und Blöcke", "Pages and blocks"),
-      text: t("Schreibe in Seiten mit Überschriften, Listen, Tabellen, Bildern, Formeln und Diagrammen. Seiten lassen sich beliebig verschachteln.", "Write in pages with headings, lists, tables, images, formulas and diagrams. Pages nest as deep as you like."),
-      tip: t("Tippe / in einer Seite für alle Blöcke.", "Type / in a page for all blocks."),
-      slug: "documents",
+      icon: HardDrives,
+      title: t("Deine Daten, dein Server", "Your data, your server"),
+      text: t(
+        "Open Source und selbst gehostet, ohne Tracking. Alles lässt sich jederzeit exportieren.",
+        "Open source and self-hosted, without tracking. Everything can be exported at any time.",
+      ),
+      slug: "installation",
     },
     {
-      icon: Table,
-      title: t("Datenbanken und Ansichten", "Databases and views"),
-      text: t("Tabelle, Board, Kalender, Galerie und Zeitleiste – mit Eigenschaften, Formeln, Beziehungen und Filtern. Jeder Eintrag ist auch eine Seite.", "Table, board, calendar, gallery and timeline – with properties, formulas, relations and filters. Every record is also a page."),
-      tip: t("Einträge per Markdown importieren und exportieren.", "Import and export records as Markdown."),
-      slug: "databases",
+      icon: LockKey,
+      title: t("Verschlüsselte Bereiche", "Encrypted spaces"),
+      text: t("Für Vertrauliches: Ende-zu-Ende verschlüsselt, der Server sieht nur Chiffretext.", "For anything confidential: end-to-end encrypted, the server only sees ciphertext."),
+      slug: "encrypted-spaces",
     },
     {
-      icon: PresentationChart,
-      title: "Whiteboards",
-      text: t("Formen, Notizzettel, Verbindungen und Freihand – gemeinsam und live.", "Shapes, sticky notes, connectors and freehand – together and live."),
-      tip: t("Seiten lassen sich als Karte aufs Whiteboard ziehen.", "Drag pages onto the whiteboard as cards."),
-      slug: "whiteboards",
-    },
-    {
-      icon: BookOpen,
-      title: "Journal",
-      text: t("Eine Seite pro Tag mit Vorlage, Stimmung, Gewohnheiten und Kalender – auf Wunsch mit PIN.", "One page per day with a template, mood, habits and calendar – with a PIN if you like."),
-      tip: t("Sprachnotizen werden auf dem Server in Text umgewandelt, wenn eingerichtet.", "Voice notes become text on the server, when set up."),
-      slug: "journal",
-    },
-    {
-      icon: UsersThree,
-      title: t("Zusammenarbeit", "Collaboration"),
-      text: t("Gemeinsam schreiben mit Cursorn, Kommentare, @-Erwähnungen, Änderungsvorschläge und ein Posteingang für alles, was dich betrifft.", "Write together with cursors, comments, @mentions, suggested changes and an inbox for everything that concerns you."),
-      tip: t("Mit @ erwähnst du Personen, Seiten und Daten.", "@ mentions people, pages and dates."),
-      slug: "collaboration",
-    },
-    {
-      icon: ShareNetwork,
-      title: t("Teilen und Rechte", "Sharing and permissions"),
-      text: t("Bereiche für Teams oder privat, Rechte bis auf den einzelnen Eintrag, Freigabelinks, Gäste und veröffentlichte Seiten.", "Spaces for teams or private, permissions down to a single record, share links, guests and published pages."),
-      tip: t("Einzelne Einträge einer Datenbank lassen sich privat stellen.", "Single records of a database can be made private."),
-      slug: "sharing",
-    },
-    {
-      icon: MagnifyingGlass,
-      title: t("Suchen und erfassen", "Search and capture"),
-      text: t("Volltextsuche über alles, auch in PDFs und Bildern. Schnellerfassung landet direkt in einer Datenbank deiner Wahl.", "Full-text search across everything, also in PDFs and images. Quick capture lands right in a database of your choice."),
-      tip:
-        keyHints.action("search") && keyHints.action("capture")
-          ? t(`${keyHints.action("search")} sucht, ${keyHints.action("capture")} erfasst.`, `${keyHints.action("search")} searches, ${keyHints.action("capture")} captures.`)
-          : t("Die Suche in der Seitenleiste findet alles, auch Text in PDFs.", "The search in the sidebar finds everything, text in PDFs too."),
-      slug: "search-and-notifications",
+      icon: SquaresFour,
+      title: t("Alles an einem Ort", "All in one place"),
+      text: t(
+        "Dokumente, Datenbanken, Whiteboards, Journal, Chat und Anrufe in einem Seitenbaum – gemeinsam und live.",
+        "Documents, databases, whiteboards, a journal, chat and calls in one page tree – together and live.",
+      ),
+      slug: "pages-and-spaces",
     },
     {
       icon: CloudArrowDown,
-      title: t("Offline und Apps", "Offline and apps"),
-      text: t("Als App installierbar, Desktop-Apps für macOS, Windows und Linux, auf Wunsch offline nutzbar.", "Installable as an app, desktop apps for macOS, Windows and Linux, usable offline on request."),
-      tip: t("Offline schaltest du je Gerät unter Einstellungen → Offline & Geräte ein.", "Turn offline on per device under Settings → Offline & devices."),
+      title: t("Offline und als App", "Offline and as an app"),
+      text: t("Apps für Desktop und Handy; auf Wunsch arbeitest du auch ohne Verbindung weiter.", "Apps for desktop and phone; work on without a connection too, if you like."),
       slug: "offline-and-apps",
+    },
+    {
+      icon: Sparkle,
+      title: t("KI nur, wenn du willst", "AI only if you want it"),
+      text: t("KI ist optional und lässt sich ganz ausschalten – auf Wunsch komplett lokal.", "AI is optional and can be switched off entirely – fully local if you like."),
+      slug: "ai",
     },
   ];
 
@@ -299,6 +283,40 @@ export function Onboarding<RefreshResult>({
       await mutate({ action: "profile.onboarded" });
     } catch {}
     onClose();
+  };
+  // "Einführung überspringen": on the first screen nothing is set up yet;
+  // later it asks first, so it is never taken for "Weiter" (#1374).
+  const skipAll = async () => {
+    if (step > 0 && !(await confirmAsk(
+      t(
+        "Einführung beenden? Was du bisher eingestellt hast, bleibt. Du kannst sie jederzeit unter Einstellungen → Darstellung & Sprache → Einführung ansehen wieder starten.",
+        "End the introduction? What you set so far is kept. You can start it again any time under Settings → Appearance & language → Show introduction.",
+      ),
+      t("Einführung beenden", "End introduction"),
+      { dismiss: t("Weitermachen", "Keep going") },
+    )))
+      return;
+    await finish();
+  };
+  // "Mit KI-Vorschlägen" / "Ohne KI": the person's AI settings and the
+  // block "KI" follow at once (as the language does).
+  const chooseAi = async (choice: "with" | "without") => {
+    setAiChosen(choice);
+    setError("");
+    const hidden = ownModules.hidden.filter((m) => m !== "ai");
+    try {
+      await mutate({ action: "ai.settings", enabled: choice === "with" });
+      if (choice === "without" ? !ownModules.hidden.includes("ai") : ownModules.hidden.includes("ai"))
+        await saveFeatureModules(mutate, choice === "without" ? [...hidden, "ai"] : hidden);
+    } catch (e) {
+      setError(errorMessage(e) ?? "");
+      return;
+    }
+    try {
+      await refresh();
+    } catch {
+      return;
+    }
   };
   const leaveTo = async (hash: string) => {
     await finish();
@@ -354,8 +372,10 @@ export function Onboarding<RefreshResult>({
   const offered = startersFor(goal);
   const title = (id: string, fallback: string) => boot.pages?.find((p) => p.id === id)?.title || fallback;
   const importedPages = imported ? imported.rootIds.slice(0, 5).map((id) => ({ id, title: title(id, t("Importierte Seite", "Imported page")) })) : [];
-  const shown = features[feature];
   const stopped = busy || importing;
+  // The bar at the top: within the assistant's steps it moves on with
+  // every question (#1374), the proposal fills it.
+  const within = assistant && !assistant.inProposal ? (assistant.index + 1) / (assistant.questions.length + 1) : 1;
   return (
     <Modal sheet={false}
       open
@@ -370,8 +390,9 @@ export function Onboarding<RefreshResult>({
     >
       <ol className="onboarding-steps flex gap-fixed-6 m-[0_0_theme(--spacing-fixed-18)] p-[0] [list-style:none]" aria-label={t("Schritte", "Steps")}>
         {steps.map((s, index) => (
-          <li key={s} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined}>
+          <li key={s} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined} data-partial={(index === step && within < 1) || undefined}>
             <span className="sr-only">{t(`Schritt ${index + 1} von ${steps.length}`, `Step ${index + 1} of ${steps.length}`)}</span>
+            {index === step && within < 1 && <span className="onboarding-step-fill" style={{ width: `${Math.round(within * 100)}%` }} aria-hidden />}
           </li>
         ))}
       </ol>
@@ -426,6 +447,35 @@ export function Onboarding<RefreshResult>({
                   ))}
                 </div>
               </div>
+              {aiOffered && (
+                <div className="onboarding-ai">
+                  <span className="onboarding-label block mb-fixed-6 [font-size:var(--text-md)] text-secondary-text" id="onboarding-ai-label">{t("KI", "AI")}</span>
+                  <div className="segmented" role="radiogroup" aria-labelledby="onboarding-ai-label" aria-describedby="onboarding-ai-hint">
+                    {(
+                      [
+                        ["with", Sparkle, t("Mit KI-Vorschlägen", "With AI suggestions")],
+                        ["without", Prohibit, t("Ohne KI", "Without AI")],
+                      ] as const
+                    ).map(([value, Glyph, label]) => (
+                      <label key={value} data-active={(value === "without") === withoutAi}>
+                        <input type="radio" name="onboarding-ai" checked={(value === "without") === withoutAi} onChange={() => chooseAi(value)} />
+                        <Glyph size={15} aria-hidden /> {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p id="onboarding-ai-hint" className="muted small">
+                    {withoutAi
+                      ? t(
+                          "Alle KI-Funktionen sind für dich aus – auch in dieser Einführung. Einschalten kannst du sie jederzeit unter Einstellungen → Funktionen.",
+                          "All AI features are off for you – in this introduction too. You can switch them on any time under Settings → Features.",
+                        )
+                      : t(
+                          "KI kann Vorschläge machen, etwa welche Funktionen zu dir passen. Sie schlägt nur vor; ausschalten geht jederzeit unter Einstellungen → Funktionen.",
+                          "AI can make suggestions, such as which features suit you. It only suggests; you can switch it off any time under Settings → Features.",
+                        )}
+                  </p>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -493,6 +543,15 @@ export function Onboarding<RefreshResult>({
             <h2 id="onboarding-terms" tabIndex={-1} ref={heading}>{t("So heißt das hier", "What it's called here")}</h2>
             <p>{t(`Was du aus ${tool.name} kennst – und wie es in K-Note heißt.`, `What you know from ${tool.name} – and what it is called in K-Note.`)}</p>
             <TermsTable source={tool.id} />
+            <p className="muted small onboarding-terms-later">
+              {t(
+                "Du musst dir das nicht merken: Die Übersicht findest du jederzeit unter Einstellungen → Über K-Note → Begriffe für Umsteiger.",
+                "No need to remember this: you find the overview any time under Settings → About K-Note → Terms for switchers.",
+              )}{" "}
+              <a href={docs("migrate-glossary")} target="_blank" rel="noreferrer">
+                {t("In der Dokumentation", "In the documentation")}
+              </a>
+            </p>
           </section>
         )}
         {current === "start" && (
@@ -598,44 +657,23 @@ export function Onboarding<RefreshResult>({
         )}
         {current === "tour" && (
           <section aria-labelledby="onboarding-tour" className="onboarding-tour">
-            <h2 id="onboarding-tour" tabIndex={-1} ref={heading}>{t("Das kann K-Note", "What K-Note does")}</h2>
-            <div className="onboarding-tour-grid display-grid gap-fixed-18 mt-fixed-12">
-              <div role="tablist" aria-label={t("Funktionen", "Features")} aria-orientation="vertical" ref={featureTabs}>
-                {features.map((f, index) => (
-                  <button
-                    key={f.slug}
-                    type="button"
-                    role="tab"
-                    aria-selected={index === feature}
-                    aria-controls="onboarding-feature"
-                    onClick={() => setFeature(index)}
-                  >
-                    <f.icon size={18} aria-hidden /> {f.title}
-                  </button>
-                ))}
-              </div>
-              <div id="onboarding-feature" role="tabpanel" className="onboarding-feature" aria-live="polite">
-                <shown.icon size={34} weight="duotone" aria-hidden />
-                <h3>{shown.title}</h3>
-                <p>{shown.text}</p>
-                <p className="onboarding-tip flex gap-fixed-6 items-baseline p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[theme(--spacing-fixed-8)] [background:var(--hover)] [font-size:var(--text-md)]">
-                  <Lightning size={15} weight="fill" aria-hidden /> {shown.tip}
-                </p>
-                <div className="onboarding-feature-actions flex flex-wrap gap-fixed-12 items-center mt-fixed-14">
-                  <a href={docs(shown.slug)} target="_blank" rel="noreferrer">
-                    {t("Mehr in der Dokumentation", "More in the documentation")}
-                  </a>
-                  <span className="muted small">
-                    {feature + 1} / {features.length}
+            <h2 id="onboarding-tour" tabIndex={-1} ref={heading}>{t("Was K-Note anders macht", "What makes K-Note different")}</h2>
+            <ul className="onboarding-points">
+              {features.map((f) => (
+                <li key={f.slug}>
+                  <f.icon size={24} weight="duotone" aria-hidden />
+                  <span>
+                    <strong>{f.title}</strong>
+                    <small>
+                      {f.text}{" "}
+                      <a href={docs(f.slug)} target="_blank" rel="noreferrer" aria-label={t(`Mehr zu „${f.title}“ in der Dokumentation`, `More on “${f.title}” in the documentation`)}>
+                        {t("Mehr", "More")}
+                      </a>
+                    </small>
                   </span>
-                  {feature < features.length - 1 && (
-                    <button type="button" className="button compact" onClick={() => setFeature((f) => f + 1)}>
-                      {t("Nächste Funktion", "Next feature")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         {current === "notify" && (
@@ -742,9 +780,18 @@ export function Onboarding<RefreshResult>({
         )}
       </div>
       <div className={`modal-actions onboarding-actions${assistant ? " sticky" : ""}`}>
+        {/* "Schritt überspringen" (#1374): above the step's own button, apart
+            from "Einführung überspringen", which ends everything. */}
+        {assistant && (
+          <div className="onboarding-skip-row">
+            <button type="button" className="onboarding-skip-step" disabled={stopped} onClick={() => setStep((s) => s + 1)}>
+              {t("Schritt überspringen", "Skip step")}
+            </button>
+          </div>
+        )}
         {current !== "done" && (
-          <button type="button" className="text-button" disabled={stopped} onClick={() => (assistant ? setStep((s) => s + 1) : finish())}>
-            {assistant ? t("Schritt überspringen", "Skip step") : t("Überspringen", "Skip")}
+          <button type="button" className="text-button onboarding-skip-all" disabled={stopped} onClick={skipAll}>
+            {t("Einführung überspringen", "Skip introduction")}
           </button>
         )}
         {(assistant?.back || step > 0) && (

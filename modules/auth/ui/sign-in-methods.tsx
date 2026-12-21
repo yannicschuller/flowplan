@@ -24,7 +24,11 @@ import { PasswordInput } from "@/modules/ui/ui/password-input";
 export type Overview = SignInOverview & { confirm: StepUpMethods };
 type StepFields =
   | { confirm: Confirm; email?: string; next?: string; identityId?: string; spaceId?: string; pageId?: string }
-  | { spaceId: string; passkey: Confirm["passkey"] };
+  | { spaceId: string; passkey: Confirm["passkey"] }
+  | { pageId: string; passkey: Confirm["passkey"] }
+  // The apps that unlock with biometrics (modules/auth/ui/app-unlocks.tsx).
+  | Record<string, never>
+  | { id: string };
 export async function post<T = Overview>(path: string, body?: StepFields, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/auth/${path}`, {
     method: "POST",

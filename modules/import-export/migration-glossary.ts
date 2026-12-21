@@ -79,7 +79,7 @@ export const MIGRATION_GLOSSARY = {
     { theirs: "Sub-items", ours: T.subtasks, match: "same" },
     { theirs: "Inbox / Updates", ours: T.inbox, match: "same" },
     { theirs: "Page history", ours: T.versions, match: "same" },
-    { theirs: "Publish / Sites", ours: { de: "Im Web veröffentlichen", en: "Publish on the web" }, match: "similar", note: { de: "Seiten einzeln veröffentlichen, mit oder ohne Unterseiten; keine eigenen Websites mit Navigation.", en: "Publish pages one by one, with or without sub-pages; no separate websites with navigation." } },
+    { theirs: "Publish / Sites", ours: { de: "Im Web veröffentlichen", en: "Publish on the web" }, match: "similar", note: { de: "Seiten mit ihren Unterseiten oder ganze Bereiche veröffentlichen, mit Seitenleiste, Suche und eigener Domain.", en: "Publish pages with their sub-pages or whole spaces, with a side bar, search and your own domain." } },
     { theirs: "Notion Calendar / Mail", ours: null, match: "none", note: { de: "Keine eigenen Apps dafür – Datenbanken haben eine Kalenderansicht und lassen sich als Kalender abonnieren.", en: "No separate apps for this – databases have a calendar view and can be subscribed to as a calendar." } },
   ],
   affine: [

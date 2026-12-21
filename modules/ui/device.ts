@@ -24,7 +24,7 @@ import { errorMessage } from "@/modules/platform/error-message";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
-import { aiPageReadable, aiUsable } from "@/modules/shared/ai-usable";
+import { aiPageReadable, aiShown, aiUsable } from "@/modules/ui/ai-usable";
 import { DEVICE_LIMITS, devicePartPrompt, deviceSummaryLanguage, deviceSummaryMarkdown, deviceSummaryPrompt, type DevicePrompt } from "@/modules/shared/device-prompts";
 import type { AiFeature, AiStatus } from "@/modules/shared/features";
 import { chunkText, type AiLocale } from "@/modules/shared/prompts";
@@ -198,7 +198,8 @@ export type AiRouteInput = {
 export function aiRoute({ status, feature, pageId, encrypted, device, locale }: AiRouteInput): AiRoute {
   const serverFeature = !encrypted && aiUsable(status, feature);
   const serverPage = serverFeature && (!pageId || aiPageReadable(status, pageId));
-  const allowed = status?.device;
+  // Switched off in Funktionen (#1374): not on the device either.
+  const allowed = aiShown() ? status?.device : undefined;
   const deviceFeature = !!allowed?.features[feature] && !!device?.available && deviceSpeaks(device, locale);
   const devicePage = deviceFeature && (!pageId || !allowed!.excludedPages.includes(pageId));
   if (!serverFeature && !deviceFeature) return { availability: "hidden", primary: null, fallback: null };

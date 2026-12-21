@@ -28,8 +28,8 @@ export async function loadDocument() {
     publicPages: publicPagesOrigin(),
     origin: siteUrl(),
     signedIn: await currentUser().then(Boolean, () => false),
-    // An own app name (#1127) is the title; K-Note's keeps its line.
-    title: appName !== DEFAULT_APP_NAME ? appName : t("K-Note — Dein Raum für Ideen", "K-Note — Room for your ideas"),
+    // The app's name alone (an own one, #1127, or K-Note's): no tagline in the window's title (#1374).
+    title: appName,
     appName,
     siteName: brand?.name || appName,
     icons: brand?.icons ?? null,

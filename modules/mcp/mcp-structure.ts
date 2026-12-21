@@ -21,8 +21,8 @@ import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { database } from "@/modules/databases/database-row";
 import { view as viewSchema } from "@/modules/databases/database-schema";
 import { calendarSchema } from "@/modules/database-model/database-calendar";
-import { timelineSchema, NEW_TIMELINE } from "@/modules/database-model/database-timeline";
-import { defaultGallery, GALLERY_COVERS, newGallery } from "@/modules/database-model/database-gallery";
+import { timelineSchema, NEW_TIMELINE, placeableBy } from "@/modules/database-model/database-timeline";
+import { defaultGallery, GALLERY_COVERS, newGallery } from "@/modules/shared/database-gallery";
 import { feedSchema, defaultFeed } from "@/modules/database-model/database-feed";
 import { CHECKLIST_META_MAX } from "@/modules/shared/checklist-schema";
 import { checklistGroupField, checklistRule, groupableForChecklist } from "@/modules/database-model/checklist-view";
@@ -180,7 +180,7 @@ export const setViewInput = z.object({
   default: z.boolean().optional().describe("Opens first when the database opens"),
   groupBy: property.nullable().optional().describe("Property to group by (board: the columns); null removes the grouping"),
   subGroupBy: property.nullable().optional().describe("Second level (board: swimlanes); null removes it"),
-  dateProperty: property.nullable().optional().describe("calendar, timeline: the date property; null = the first one"),
+  dateProperty: property.nullable().optional().describe('calendar, timeline: the date property; null = the first one. A calendar may also use a formula with the format "date" (its entries are then placed by the computed date and cannot be moved)'),
   endDateProperty: property.nullable().optional().describe("calendar, timeline: the end date property; null = none"),
   filters: z.array(condition).max(30).nullable().optional().describe("Conditions that all must hold (replaces the filters; null or [] removes them)"),
   filterGroup: group.nullable().optional().describe("Instead of filters: nested groups {join: and|or, rules: [conditions or groups]}"),
@@ -417,14 +417,16 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
     next.subGroupBy = id;
     if (!id || next.groupLevels?.includes(id)) next.groupLevels = undefined;
   }
-  const dateProperty = (key: string | null) => {
+  // The start of a calendar may also be a formula with the format "date"
+  // (#1385); the end is always a date property.
+  const dateProperty = (key: string | null, start = false) => {
     if (key === null) return undefined;
     const f = findProperty(fields, key);
-    if (f.type !== "date")
+    if (f.type !== "date" && !(start && placeableBy(f, next)))
       throw new HttpError(400, `„${f.name}“ ist keine Datumseigenschaft. Möglich: ${dateProperties(fields).map((d) => d.name).join(", ") || "–"}.`);
     return f.id;
   };
-  if (args.dateProperty !== undefined) next.dateField = dateProperty(args.dateProperty);
+  if (args.dateProperty !== undefined) next.dateField = dateProperty(args.dateProperty, true);
   if (args.endDateProperty !== undefined) next.endDateField = dateProperty(args.endDateProperty);
   if (args.filters !== undefined && args.filterGroup !== undefined && args.filters?.length && args.filterGroup)
     throw new HttpError(400, "Gib filters oder filterGroup an, nicht beides.");

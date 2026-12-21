@@ -7,7 +7,7 @@ import { SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { type PlaceLook } from "../frame-tabs";
 import { type ShortcutAction } from "@/modules/ui/keymap";
 import { LIBRARY_HOME, parseLibraryHash } from "@/modules/document-model/library";
-import { Tag as TagIcon, Cards, CheckSquare, House, Bell, Trash, GearSix, ImageSquare, Graph, CalendarCheck, FolderSimple, Books, ChatsCircle } from "@phosphor-icons/react";
+import { Tag as TagIcon, Cards, CheckSquare, House, Bell, Trash, GearSix, ImageSquare, Graph, CalendarCheck, FolderSimple, Books, ChatsCircle, EnvelopeSimple } from "@phosphor-icons/react";
 import { aiUsable } from "@/modules/ai/client";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { PageIcon } from "@/modules/ui/ui/ui";
@@ -184,6 +184,7 @@ export function useShortcuts({ core, dialogs, docListPlace, env, frames, journal
     if (base === "tags" && id) return { title: kept?.title || t("Tag", "Tag"), detail: t("Tags", "Tags"), icon: <TagIcon size={16} /> };
     if (base === "meetings" || base === "meeting")
       return { title: kept?.title || t("Meetings", "Meetings"), detail: id ? t("Meetings", "Meetings") : undefined, icon: <CalendarCheck size={16} /> };
+    if (base === "mail") return { title: kept?.title || t("Mail", "Mail"), icon: <EnvelopeSimple size={16} /> };
     if (base === "chat") {
       const conversation = id ? knownChat(id) : undefined;
       const name = conversation ? conversationTitle(conversation, boot.user.id, { general: t("Allgemein", "General"), self: t("Nur du", "Just you") }) : "";

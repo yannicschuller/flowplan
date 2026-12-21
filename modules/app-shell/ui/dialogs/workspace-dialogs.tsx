@@ -13,7 +13,7 @@ import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // Calls (#952): the call screen's place.
 import { CallHost } from "@/modules/calls/ui/call-host";
-import { SpaceExportDialog, SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard } from "../lazy-views";
+import { SpacePublishDialog, SpaceExportDialog, SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard } from "../lazy-views";
 import { runWorkspaceAction, refreshFailed } from "../background-tasks";
 import { BulkMoveDialog } from "../page-selection/bulk-move-dialog";
 import type { ShellModel } from "../shell-model";
@@ -27,8 +27,8 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
   const { addressNav, commands, core, dialogs, env, frames, journalDay, navigation, offlineSetup, pageOpening, pageSelection, pageView, paletteHandle, places, prefs, selection, shortcutState, sidePanels, sidebarPlaces, sidebarTabState, startChecklist, treeFolds, view } = shell;
   const { switchWorkspace } = addressNav;
   const { canAsk, openPaletteHit, paletteCommands, runPaletteCommand } = commands;
-  const { act, boot, data, mutate, refresh, screen, setBoot, signedOut } = core;
-  const { ask, contentManager, find, firstIntro, focusMode, onboarding, onboardingStep, setAsk, setContentManager, setFind, setFirstIntro, setOnboarding, setOnboardingStep, setSetupCode, setSpaceExport, setSpaceManager, setupCode, spaceExport, spaceManager } = dialogs;
+  const { act, boot, data, mutate, notifyError, refresh, screen, setBoot, signedOut } = core;
+  const { ask, contentManager, find, firstIntro, focusMode, onboarding, onboardingStep, setAsk, setContentManager, setFind, setFirstIntro, setOnboarding, setOnboardingStep, setSetupCode, setSpaceExport, setSpacePublish, setSpaceManager, setupCode, spaceExport, spacePublish, spaceManager } = dialogs;
   const { clock, phone, t } = env;
   const { askPinned, askWidth, setAskPinned, setAskWidth, tabs } = frames;
   const { workspaceHasJournal } = journalDay;
@@ -164,6 +164,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
           setKeymapOverrides(result.bindings);
         }}
       />
+      {spacePublish && <SpacePublishDialog spaceId={spacePublish} onClose={() => setSpacePublish(null)} onError={notifyError} />}
       {spaceExport && (
         <SpaceExportDialog spaces={boot.spaces} initial={spaceExport} onClose={() => setSpaceExport(null)} />
       )}

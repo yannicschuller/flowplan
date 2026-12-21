@@ -167,7 +167,7 @@ export function InkSelectionBar({
           <div className="ink-selection-widths flex gap-fixed-6" role="group" aria-label={t("Strichstärke", "Line width")}>
             {Array.from({ length: WIDTH_STEPS }, (_, i) => (
               <button key={i} type="button" aria-label={widthLabels[i]} title={widthLabels[i]} aria-pressed={step === i} className={step === i ? "active" : ""} onClick={() => editor.setSelectionWidth(i)}>
-                <span className="ink-width block rounded-[theme(--spacing-fixed-4)] [background:currentColor]" style={{ height: 2 + i * 2.5 }} />
+                <span className="ink-width block rounded-(--radius-xs) [background:currentColor]" style={{ height: 2 + i * 2.5 }} />
               </button>
             ))}
           </div>

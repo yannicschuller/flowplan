@@ -1,0 +1,349 @@
+"use client";
+// One mail open (docs/specs/mail.md, part 3). HTML mail goes through
+// sanitizeMailHtml (DOMPurify, modules/mail/sanitize.ts) and is shown in a
+// sandboxed frame (no scripts, no same origin) whose own Content Security
+// Policy allows only the mail's embedded pictures – remote ones after "Bilder
+// laden" (once, or always for the sender). Plain text gets its links. The
+// actions: reply, reply all, forward, archive, delete, flag, unread, move,
+// and handing the mail to Flowplan (task, page, record, reference) and to
+// the AI, both only on a click.
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Archive,
+  ArrowBendDoubleUpLeft,
+  ArrowBendUpLeft,
+  ArrowBendUpRight,
+  CaretLeft,
+  DotsThree,
+  DownloadSimple,
+  EnvelopeOpen,
+  EnvelopeSimple,
+  Flag,
+  FolderSimple,
+  ImageBroken,
+  Paperclip,
+  Trash,
+} from "@phosphor-icons/react";
+import { sanitizeMailHtml } from "@/modules/mail/sanitize";
+import type { OmittedAttachment, ParsedAttachment, ParsedMail } from "@/modules/mail/mime";
+import { frameDocument, linkify } from "@/modules/mail/mail-app/content";
+import { isFlagged, isUnread, type ListedEnvelope } from "@/modules/mail/mail-app/inbox";
+import { allowSender, remoteAllowed } from "@/modules/mail/mail-app/prefs";
+import { accountLabel } from "@/modules/mail/mail-app/accounts";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { downloadBlob } from "@/modules/ui/ui/ui";
+import { Button, EmptyState, IconButton } from "@/modules/ui/ui/ui-kit";
+import { FolderIcon, folderName } from "./folder-icon";
+import { mailErrorText, useMail, useMailContext } from "./use-mail";
+import { MailLinkMenuItems, MailAiBar, type MailLinkAction } from "./mail-actions";
+
+export type ReplyKind = "reply" | "replyAll" | "forward";
+
+const formatBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const who = (a: { name?: string; address: string } | null | undefined) => (a ? (a.name ? `${a.name} <${a.address}>` : a.address) : "");
+
+function base64(bytes: Uint8Array) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+// The app's colours for the frame's text, background and links.
+function frameColors() {
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  return { text: read("--text", "#222"), background: read("--bg", "#fff"), link: read("--blue", "#2563eb") };
+}
+
+export function MailReader({
+  envelope,
+  onBack,
+  onReply,
+  onLink,
+  onClosed,
+}: {
+  envelope: ListedEnvelope;
+  // Phones: back to the list.
+  onBack?: () => void;
+  // `draft`: the AI's reply text to start with.
+  onReply: (kind: ReplyKind, mail: ParsedMail, draft?: string) => void;
+  onLink: (action: MailLinkAction, mail: ParsedMail) => void;
+  // The mail left this folder (archived, deleted, moved).
+  onClosed: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const ctx = useMailContext();
+  const { runtime, snapshot } = useMail();
+  const [mail, setMail] = useState<ParsedMail | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [loadOnce, setLoadOnce] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { account, folder, uid } = envelope;
+  const accountInfo = runtime.account(account);
+  const sender = envelope.from[0]?.address ?? mail?.from?.address ?? "";
+
+  useEffect(() => {
+    let live = true;
+    setMail(null);
+    setError(null);
+    setLoadOnce(false);
+    runtime
+      .message(account, folder, uid)
+      .then((parsed) => {
+        if (!live) return;
+        setMail(parsed);
+        requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+      })
+      .catch((e) => live && setError(e));
+    return () => {
+      live = false;
+    };
+  }, [runtime, account, folder, uid]);
+
+  // Open = read (Settings → Mail), once the content is there.
+  useEffect(() => {
+    if (mail && snapshot.settings.markReadOnOpen && isUnread(envelope)) void runtime.setFlag(account, folder, [uid], "\\Seen", true).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mail]);
+
+  const allowRemote = remoteAllowed(snapshot.settings, sender, loadOnce);
+  const body = useMemo(() => {
+    if (!mail?.html) return null;
+    // Embedded pictures (cid:) as data: URLs – the sandboxed frame has an
+    // opaque origin and could not read this page's blob: URLs.
+    const blobs: string[] = [];
+    const cidMap: Record<string, string> = {};
+    const dataUrls = new Map<string, string>();
+    for (const part of mail.attachments) {
+      if (!part.contentId || !part.mimeType.startsWith("image/") || part.content.length > 5 * 1024 * 1024) continue;
+      const url = URL.createObjectURL(new Blob([part.content as BlobPart], { type: part.mimeType }));
+      blobs.push(url);
+      cidMap[part.contentId] = url;
+      dataUrls.set(url, `data:${part.mimeType.replace(/[^a-z0-9.+/-]/gi, "")};base64,${base64(part.content)}`);
+    }
+    const result = sanitizeMailHtml(mail.html, { allowRemote, cidMap });
+    let html = result.html;
+    for (const [blob, data] of dataUrls) html = html.split(blob).join(data);
+    for (const url of blobs) URL.revokeObjectURL(url);
+    return { doc: frameDocument(html, { allowRemote, dark: ctx.dark, colors: frameColors() }), blocked: result.blockedRemote };
+  }, [mail, allowRemote, ctx.dark]);
+
+  const files = (mail?.attachments ?? []).filter((a) => !(a.related && a.contentId) || a.disposition === "attachment");
+  const date = mail?.date ?? new Date(envelope.date);
+  const dateText = date.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const flagged = isFlagged(envelope);
+  const folders = snapshot.folders[account] ?? [];
+  const archive = runtime.folderOf(account, "archive");
+  const act = (work: () => Promise<unknown>, closes = false) => {
+    if (closes) onClosed();
+    void work().catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)));
+  };
+
+  return (
+    <article className="mail-reader" aria-labelledby="mail-reader-subject">
+      <div className="mail-reader-bar" role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
+        {onBack && <IconButton label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
+        <IconButton label={t("Antworten (R)", "Reply (R)")} icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
+        <IconButton label={t("Allen antworten (A)", "Reply all (A)")} icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
+        <IconButton label={t("Weiterleiten (F)", "Forward (F)")} icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
+        <span className="mail-reader-bar-gap" />
+        {archive && archive.path !== folder && (
+          <IconButton label={t("Archivieren (E)", "Archive (E)")} icon={<Archive size={18} />} onClick={() => act(() => runtime.move(account, folder, [uid], archive.path), true)} />
+        )}
+        <IconButton label={t("Löschen (#)", "Delete (#)")} icon={<Trash size={18} />} onClick={() => act(() => runtime.remove(account, folder, [uid]), true)} />
+        <IconButton
+          label={flagged ? t("Markierung entfernen (S)", "Unflag (S)") : t("Markieren (S)", "Flag (S)")}
+          pressed={flagged}
+          icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
+          onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}
+        />
+        <Dropdown.Root>
+          <Dropdown.Trigger asChild>
+            <IconButton label={t("Weitere Aktionen", "More actions")} icon={<DotsThree size={18} weight="bold" />} />
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown mail-menu" align="end" sideOffset={4}>
+              <Dropdown.Item className="dropdown-item" onSelect={() => act(() => runtime.setFlag(account, folder, [uid], "\\Seen", false), true)}>
+                <EnvelopeSimple />
+                {t("Als ungelesen markieren (U)", "Mark as unread (U)")}
+              </Dropdown.Item>
+              {folders.length > 1 && (
+                <Dropdown.Sub>
+                  <Dropdown.SubTrigger className="dropdown-item">
+                    <FolderSimple />
+                    {t("Verschieben nach …", "Move to …")}
+                  </Dropdown.SubTrigger>
+                  <Dropdown.Portal>
+                    <MenuSubContent className="dropdown mail-menu" collisionPadding={safeCollisionPadding()}>
+                      {folders
+                        .filter((f) => f.selectable && f.path !== folder)
+                        .map((f) => (
+                          <Dropdown.Item key={f.path} className="dropdown-item" onSelect={() => act(() => runtime.move(account, folder, [uid], f.path), true)}>
+                            <FolderIcon use={f.use} />
+                            {folderName(f, t)}
+                          </Dropdown.Item>
+                        ))}
+                    </MenuSubContent>
+                  </Dropdown.Portal>
+                </Dropdown.Sub>
+              )}
+              {mail && <MailLinkMenuItems onSelect={(action) => onLink(action, mail)} />}
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item
+                className="dropdown-item"
+                disabled={!mail}
+                onSelect={() =>
+                  act(async () => {
+                    const raw = await runtime.raw(account, folder, uid);
+                    if (raw) downloadBlob(`${(mail?.subject || "mail").replace(/[^\p{L}\d ._-]+/gu, "").slice(0, 80) || "mail"}.eml`, new Blob([raw as BlobPart], { type: "message/rfc822" }));
+                  })
+                }
+              >
+                <DownloadSimple />
+                {t("Als .eml herunterladen", "Download as .eml")}
+              </Dropdown.Item>
+            </MenuContent>
+          </Dropdown.Portal>
+        </Dropdown.Root>
+      </div>
+      <header className="mail-reader-head">
+        <h2 id="mail-reader-subject" ref={heading} tabIndex={-1}>
+          {envelope.subject || t("(ohne Betreff)", "(no subject)")}
+        </h2>
+        <dl className="mail-reader-meta">
+          <dt>{t("Von", "From")}</dt>
+          <dd>{who(mail?.from ?? envelope.from[0])}</dd>
+          {(mail?.to.length ?? envelope.to.length) > 0 && (
+            <>
+              <dt>{t("An", "To")}</dt>
+              <dd>{(mail?.to ?? envelope.to).map(who).join(", ")}</dd>
+            </>
+          )}
+          {(mail?.cc.length ?? 0) > 0 && (
+            <>
+              <dt>{t("Cc", "Cc")}</dt>
+              <dd>{mail!.cc.map(who).join(", ")}</dd>
+            </>
+          )}
+          <dt>{t("Datum", "Date")}</dt>
+          <dd>
+            <time dateTime={date.toISOString()}>{dateText}</time>
+            {snapshot.accounts.length > 1 && accountInfo && <span className="mail-reader-account"> · {accountLabel(accountInfo)}</span>}
+          </dd>
+        </dl>
+      </header>
+      {ctx.boot.ai && mail && <MailAiBar envelope={envelope} mail={mail} onDraftReply={(text) => onReply("reply", mail, text)} />}
+      {body && body.blocked > 0 && !allowRemote && (
+        <div className="mail-images-bar" role="note">
+          <ImageBroken size={16} aria-hidden="true" />
+          <span>{t("Externe Bilder wurden blockiert, damit der Absender nicht sieht, wann du die Mail öffnest.", "External images were blocked so the sender can't see when you open the mail.")}</span>
+          <Button size="sm" variant="ghost" onClick={() => setLoadOnce(true)}>
+            {t("Einmal laden", "Load once")}
+          </Button>
+          {sender && (
+            <Button size="sm" variant="ghost" onClick={() => void runtime.update((c) => ({ ...c, settings: allowSender(c.settings, sender) })).catch((e) => ctx.notifyError(mailErrorText(e, t)))}>
+              {t("Immer für diesen Absender", "Always for this sender")}
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="mail-reader-body">
+        {error ? (
+          <EmptyState size="sm" role="alert" icon={<EnvelopeOpen />} title={t("Die Mail lässt sich nicht laden", "The mail can't be loaded")} text={mailErrorText(error, t, ctx.boot)} />
+        ) : !mail ? (
+          <p className="muted mail-reader-loading" role="status">
+            {t("Wird geladen …", "Loading …")}
+          </p>
+        ) : body ? (
+          <iframe
+            className="mail-frame"
+            title={t("Inhalt der Mail", "Content of the mail")}
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            referrerPolicy="no-referrer"
+            srcDoc={body.doc}
+          />
+        ) : (
+          <div className="mail-text">
+            {linkify(mail.text ?? "").map((part, i) =>
+              part.href ? (
+                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
+                  {part.text}
+                </a>
+              ) : (
+                <span key={i}>{part.text}</span>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+      {(files.length > 0 || !!mail?.omitted?.length) && (
+        <Attachments
+          files={files}
+          omitted={mail?.omitted ?? []}
+          onDownload={(file, name) =>
+            act(async () => downloadBlob(name, new Blob([(await runtime.attachment(account, folder, uid, file)) as BlobPart], { type: file.mimeType || "application/octet-stream" })))
+          }
+        />
+      )}
+    </article>
+  );
+}
+
+// `omitted`: attachments of a large message not downloaded to open it
+// (modules/mail/partial.ts), fetched from the server on a click.
+function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onDownload: (file: OmittedAttachment, name: string) => void }) {
+  const t = useT();
+  const [urls, setUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const made = files.map((f) => URL.createObjectURL(new Blob([f.content as BlobPart], { type: f.mimeType || "application/octet-stream" })));
+    setUrls(made);
+    return () => made.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+  const count = files.length + omitted.length;
+  return (
+    <section className="mail-attachments" aria-label={t("Anhänge", "Attachments")}>
+      <h3>
+        <Paperclip size={14} aria-hidden="true" /> {count === 1 ? t("1 Anhang", "1 attachment") : t(`${count} Anhänge`, `${count} attachments`)}
+      </h3>
+      <ul>
+        {files.map((file, i) => {
+          const name = file.filename || t(`Anhang ${i + 1}`, `Attachment ${i + 1}`);
+          const image = /^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.mimeType);
+          return (
+            <li key={i} className="mail-attachment">
+              {image && urls[i] ? <img src={urls[i]} alt="" className="mail-attachment-preview" /> : <Paperclip size={18} aria-hidden="true" />}
+              <span className="mail-attachment-name" title={name}>
+                {name}
+              </span>
+              <span className="muted">{formatBytes(file.content.length)}</span>
+              <IconButton
+                size="sm"
+                label={t(`${name} herunterladen`, `Download ${name}`)}
+                icon={<DownloadSimple size={16} />}
+                onClick={() => downloadBlob(name, new Blob([file.content as BlobPart], { type: file.mimeType || "application/octet-stream" }))}
+              />
+            </li>
+          );
+        })}
+        {omitted.map((file, i) => {
+          const name = file.filename || t(`Anhang ${files.length + i + 1}`, `Attachment ${files.length + i + 1}`);
+          return (
+            <li key={`omitted-${file.section}`} className="mail-attachment">
+              <Paperclip size={18} aria-hidden="true" />
+              <span className="mail-attachment-name" title={name}>
+                {name}
+              </span>
+              <span className="muted">{formatBytes(file.size)}</span>
+              <IconButton size="sm" label={t(`${name} herunterladen`, `Download ${name}`)} icon={<DownloadSimple size={16} />} onClick={() => onDownload(file, name)} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

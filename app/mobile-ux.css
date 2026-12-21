@@ -308,7 +308,7 @@
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
-  .onboarding-feature h3,
+  .onboarding-points strong,
   .template-grid strong,
   .record-card > strong,
   .not-found h1
@@ -325,8 +325,7 @@
   .setting-text small,
   .login-card > p,
   .onboarding-body > section > p,
-  .onboarding-feature p,
-  .onboarding-tip,
+  .onboarding-points small,
   .home-unconfigured
 ) {
   text-wrap: pretty;
@@ -596,6 +595,14 @@ label.hit-check {
     content: "";
     flex: none;
     width: 9px;
+  }
+  .sidebar-scroll {
+    /* What is scrolled into view keeps clear of the list's top as when the
+       sticky filter field lay there (#1374: it is folded until opened, the
+       desktop's pointer list scrolls without, #1100): in a short window the
+       list is lower than a two-line row, and a row centred in it would reach
+       up under the tabs' areas, 5 px below their bar. */
+    scroll-padding-top: 46px;
   }
   .topbar > .breadcrumb {
     align-self: stretch;

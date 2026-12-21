@@ -6,7 +6,7 @@
 import { isCellNumber } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { CSV_FORMULA, cellText } from "@/modules/shared/cell-text";
-import { formatFieldDate, formatFieldNumber, formatTimestamp, formulaNumberFormat } from "@/modules/database-model/field-format";
+import { formatFieldDate, formatFieldNumber, formatTimestamp, formulaDateText, formulaNumberFormat } from "@/modules/database-model/field-format";
 import { fileLabel, fileUrls } from "@/modules/database-model/file-cells";
 import { formatDuration } from "@/modules/shared/durations";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -84,7 +84,9 @@ export function clipboardCell(field: Field, value: Row["cells"][string], ctx: Cl
         ...(percentAggregate(field.aggregate) && { style: "percent" as const }),
       }).format(value);
     case "formula":
-      return isCellNumber(value) && formulaNumberFormat(field) ? formatFieldNumber(value, field) : cellText(value);
+      if (isCellNumber(value) && formulaNumberFormat(field)) return formatFieldNumber(value, field);
+      // A date result in the chosen date format (#1385).
+      return formulaDateText(field, value, ctx.zone) ?? cellText(value);
     case "checklist":
       return list(value)
         .filter((item): item is { done?: unknown; text?: unknown } => z.util.isObject(item) || Array.isArray(item))

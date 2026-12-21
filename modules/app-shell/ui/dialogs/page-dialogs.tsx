@@ -8,6 +8,7 @@ import { LinkPreview } from "@/modules/documents/ui/link-preview";
 import { Toaster } from "@/modules/ui/ui/toast";
 import { importLimitOf } from "@/modules/import-export/import-limit";
 import { MobileTabBar } from "../mobile-tab-bar";
+import { useMailUnread } from "@/modules/mail/mail-unread";
 import { HideKeyboardButton } from "../hide-keyboard-button";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import { FilePageUploadDialog } from "@/modules/files/ui/file-page-uploads";
@@ -29,6 +30,8 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
   const { act, boot, data, html, mutate, notify, notifyError, offlineQueue, online, pageId, refresh, refreshInBackground, screen } = core;
   const { ankiImport, coverPicker, e2eeDialog, encryptTitles, encryptedSpace, focusMode, history, iconPicker, importWizard, inboxSort, move, newSpace, newWorkspace, pageExport, pageQr, privateSpace, reminderFor, setAnkiImport, setCoverPicker, setE2eeDialog, setEncryptTitles, setEncryptedSpace, setEpoch, setHistory, setIconPicker, setImportWizard, setInboxSort, setMove, setNewSpace, setNewWorkspace, setPageExport, setPageQr, setPrivateSpace, setReminderFor, setShare, setSpaceColor, setSpaceIcon, setSpaceKeys, setSpaceManager, setSpaceName, setTemplateName, setTemplateTitle, setVersionChanges, share, shareMounted, spaceColor, spaceIcon, spaceKeys, spaceName, templateName, templateTitle, versionChanges } = dialogs;
   const { t } = env;
+  // Unread mail in the inboxes, once the mail client is unlocked (modules/mail/mail-unread.ts).
+  const mailUnread = useMailUnread();
   const { setMobile, tabs, wide } = frames;
   const { openJournalToday, todayFavoriteLabel, toggleTodayFavorite } = journalOpeners;
   const { go, openCollection, openPageAs, openSplit } = navigation;
@@ -397,6 +400,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
         active={screen === "home" ? "home" : screen === "inbox" ? "inbox" : null}
         unread={unreadNotifications}
         newTasks={screen === "tasks" ? 0 : boot.newTasks || 0}
+        mailUnread={screen === "mail" ? 0 : mailUnread}
         hidden={keyboardOpen || (focusMode && screen === "page")}
         onHome={() => go("home")}
         onSearch={(restoreFocus) => {

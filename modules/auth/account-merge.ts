@@ -103,6 +103,9 @@ const userReferences = {
   "mobile_devices.user_id": "drop",
   // Device keys of the apps (modules/auth/app-devices.ts): registered again at the next sign-in.
   "app_devices.user_id": "drop",
+  // Unlocking with biometrics in the app (modules/auth/app-unlock.ts): bound to a
+  // session, which the merge ends anyway.
+  "app_unlock_keys.user_id": "drop",
   // Emergency access (#281): designations of and for the source end; the
   // target names its own trusted contacts again.
   "emergency_contacts.holder_id": "drop",
@@ -229,6 +232,8 @@ const userReferences = {
   "sample_spaces.user_id": "move",
   "home_defaults.updated_by": "move",
   "journal_unlocks.user_id": "move",
+  // Who set a journal's PIN: they may unlock it with their passkey.
+  "journal_settings.lock_set_by": "move",
   // Protected pages (#950): an unlock belongs to a session (dropped with
   // the sessions); who set a space's protection password moves.
   "space_unlocks.user_id": "drop",
@@ -287,6 +292,15 @@ const userReferences = {
   // unless the target has one of its own (then the target's stays). It is
   // not bound to the account, so its passphrase still opens it.
   "mail_vault.user_id": "move",
+  // Shared mailboxes (modules/mail/mail-shares.ts): ownership, access and the sealed
+  // keys move along (a sealed key is not bound to the account id); where
+  // both had one, the target's stays.
+  "mail_shares.owner_id": "move",
+  "mail_share_people.user_id": "move",
+  "mail_share_keys.user_id": "move",
+  // Device calendars (modules/calendar/device-calendars.ts): the links move along; where
+  // both synced the same calendar of the same device, the target's stays.
+  "device_calendar_links.user_id": "move",
   "page_ink.updated_by": "move",
   "page_ink_versions.created_by": "move",
   "notebook_recordings.created_by": "move",

@@ -124,7 +124,7 @@ Bookmarks land in the **Bookmarks** database of the chosen space, created on fir
 
 ## Light and dark
 
-Flowplan follows your device's light or dark mode by itself – also when it changes while Flowplan is open (for example automatically in the evening). Under **Settings → Appearance & language → Appearance** you choose a fixed **Light** or **Dark** instead; **Automatic** follows the device again. The choice applies per device. Sign-in, public pages and forms, the website and this documentation follow the device as well, the apps also with their own screens and widgets.
+Flowplan follows your device's light or dark mode by itself – also when it changes while Flowplan is open. Under **Settings → Appearance & language → Theme** you pick **Light** or **Dark** instead of **Follow device**. {since=0.15.1} The choice applies per device. Sign-in, public pages and forms, the website and this documentation follow the device as well, the apps also with their own screens and widgets.
 
 **Animations** sets how much moves in Flowplan. *Normal*: menus and dialogs fade in briefly and grow slightly from where they open, side panels and sheets slide in from the edge; opening a page only cross-fades the content area, and the title is in its place at once. *Reduced*: only a short fade, nothing slides or grows. *Off*: nothing moves. Toggles, drag and drop and side panels work the same at every level. If "Reduce motion" is on in your device's settings, animations always stay off. The setting belongs to your account and applies on all devices, including the desktop app and phones. {since=0.9.6}
 

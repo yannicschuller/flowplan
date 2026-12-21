@@ -1,0 +1,31 @@
+---
+keywords: device calendars, calendar, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
+---
+
+# Device calendars
+
+The app for iPhone, iPad and Android and the Mac app bring calendars on your device into a calendar database – read-only, and they keep it up to date.
+
+**Related:** [Apps for iPhone, iPad and Android](/mobile-apps) · [Desktop app](/desktop-app) · [Views](/views#calendar) · [Databases](/databases)
+
+## What comes along {since=0.15.1}
+
+The apps read every calendar the device knows: iCloud, Google and Exchange as well as **On My iPhone**, local Android calendars and work accounts set up only on the device. That is the difference to the [calendar sync](/views#sync-with-google-calendar-or-outlook), which signs in with the provider itself and works both ways.
+
+The events from about 30 days back to a year ahead come along, each event of a series as a record of its own, with **Title**, **Date** (start) and **End** – all-day or with a time –, **Location**, **Notes** and **URL**.
+
+## Connecting a calendar {since=0.15.1}
+
+You pick the calendars in the app under **Device calendars** and allow it to read your calendars the first time. On the first sync Flowplan makes the database **“Calendar (device)”**, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.
+
+After that the app syncs the calendar regularly: new events are added, changed ones are updated, and events that are no longer on the device go to the trash.
+
+## Read-only {since=0.15.1}
+
+Above the database it says where it comes from: “From the calendar “Private” on “Anna's iPhone” – please make changes there.” Title, date, end, location, notes and URL of these events can't be changed in Flowplan, not by dragging in the calendar either; change the event on the device. Properties you add yourself and each record's page stay editable.
+
+## Overview and disconnecting {since=0.15.1}
+
+**Settings → Calendars & issues → Connected calendars** lists your calendars next to Google, Outlook and CalDAV, with device, database, last sync and number of events. **Disconnect** in the `⋯` menu ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.
+
+For admins: device calendars belong to calendar sync; when it is switched off for the instance, the server accepts no device calendars. The apps' interface is in the [OpenAPI description](/openapi) (`/api/device-calendars`).

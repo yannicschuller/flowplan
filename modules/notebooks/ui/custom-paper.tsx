@@ -305,7 +305,7 @@ function AddTemplateDialog({ pageId, onClose, onAdded, onError }: { pageId: stri
           }}
         />
         {preview && (
-          <div className="notebook-template-chosen relative w-fixed-160 max-h-fixed-240 overflow-hidden rounded-[theme(--spacing-fixed-6)] [box-shadow:theme(--notebook-template-shadow)]">
+          <div className="notebook-template-chosen relative w-fixed-160 max-h-fixed-240 overflow-hidden rounded-(--radius-sm) [box-shadow:theme(--notebook-template-shadow)]">
             {pdf ? <PdfBackground src={preview} page={page} width={160} eager /> : <img src={preview} alt="" />}
           </div>
         )}

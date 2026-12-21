@@ -9,7 +9,8 @@ import { useCallback, useRef, useState } from "react";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { localToday } from "@/modules/document-model/task-due";
-import { recordsFilter, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
+import { myTasksUrl, recordsFilter, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
+import { prefetchedOr } from "@/modules/ui/tab-prefetch";
 import type { TaskTarget } from "@/modules/tasks/my-task-target";
 import type { TaskPropertiesOfDatabase } from "@/modules/tasks/my-task-properties";
 import type { RecordStatuses } from "@/modules/tasks/cross-records";
@@ -137,13 +138,18 @@ export function useMyTasksData({
           .catch((e) => console.warn("tasks.seen failed", errorText(e)));
       }
     }, [onSeen, compact]);
+  const tasksAsked = useRef(false);
+  const recordsAsked = useRef(false);
   const loadTasks = useCallback(async (signal?: AbortSignal) => {
     if (!ready) return;
     try {
-      const result = await api<{ tasks: Task[]; others?: Others; personal?: Personal; unassigned?: boolean }>(
-        `/api/tasks?workspace=${workspaceId}${done ? "&done=1" : ""}`,
-        undefined, {}, signal,
-      );
+      // The first list may have been asked for ahead (the sidebar's tab
+      // hovered, modules/ui/tab-prefetch.ts); every later one asks the server.
+      const url = myTasksUrl(workspaceId, done);
+      const ask = () => api<{ tasks: Task[]; others?: Others; personal?: Personal; unassigned?: boolean }>(url, undefined, {}, signal);
+      const first = !tasksAsked.current;
+      tasksAsked.current = true;
+      const result = await (first ? prefetchedOr(url, ask) : ask());
       if (signal?.aborted || everywhereNowRef.current !== false) return;
       setTasks(result.tasks);
       setOthers(result.others || []);
@@ -159,8 +165,14 @@ export function useMyTasksData({
     if (!ready || !wantRecords) return;
     const turn = ++recordsTurn.current;
     try {
+      // The same address as myRecordsUrl builds (recordsFilter puts the day
+      // last), so the sidebar's request asked for ahead is found.
       const filter = { ...recordFilter, today: today() };
-      const result = await api<RecordsResult>(`/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`, undefined, {}, signal);
+      const url = `/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`;
+      const ask = () => api<RecordsResult>(url, undefined, {}, signal);
+      const first = !recordsAsked.current;
+      recordsAsked.current = true;
+      const result = await (first ? prefetchedOr(url, ask) : ask());
       if (!signal?.aborted && turn === recordsTurn.current && everywhereNowRef.current === false) setRecords(result);
     } catch (e) {
       if (!signal?.aborted && turn === recordsTurn.current) onError(errorText(e));

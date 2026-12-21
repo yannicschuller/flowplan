@@ -22,6 +22,7 @@ import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { shareLinkPagesTable } from "@/modules/platform/db-schema/share-link-pages";
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
+import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { fileLinksTable } from "@/modules/files/db-schema/file-links";
 import { shareUploadsTable } from "./db-schema/share-uploads";
 import { HttpError } from "@/modules/platform/http-error";
@@ -39,6 +40,8 @@ import { DEFAULT_PUBLIC_APPEARANCE, publicAppearanceJson, type PublicAppearance,
 import { storedPublicAppearance, userPublicAppearance } from "./user-public-appearance";
 import { withLiveFileNames } from "@/modules/document-model/file-live-names-server";
 
+// The start page of a published space is changed in the space's menu.
+export const SPACE_START_PAGE = "Diese Seite ist die Startseite des veröffentlichten Bereichs. Ändere die Veröffentlichung im Menü des Bereichs.";
 export async function publicationSettings(pageId: string) {
   const p = publicationsTable;
   const [row] = await orm
@@ -52,6 +55,8 @@ export async function publicationSettings(pageId: string) {
       published_at: p.published_at,
       password: sql<number>`${p.password_hash} is not null`,
       expires_at: p.expires_at,
+      space_id: p.space_id,
+      sidebar: p.sidebar,
     })
     .from(p)
     .where(eq(p.page_id, pageId))
@@ -68,6 +73,11 @@ export async function publicationSettings(pageId: string) {
     publishedAt: row?.published_at || null,
     password: !!row?.password,
     expiresAt: row?.expires_at ?? null,
+    // The side bar with the tree of the published pages (on by default).
+    sidebar: row ? !!row.sidebar : true,
+    // The page is the start page of a published space (changed in the
+    // space's menu, not in the page's dialog).
+    spaceId: row?.space_id || null,
     // With new sub-pages joining by themselves, the pages visitors reach
     // right now (the stored list alone would miss them).
     count: autoChildren
@@ -149,6 +159,9 @@ export async function publishPage(
   // fields given; the others what the publication had, or for a new one
   // the publisher's own settings.
   appearance?: PublicAppearanceChange,
+  // The side bar with the published pages; not given: what the
+  // publication had (on for a new one).
+  sidebar?: boolean,
 ) {
   // A journal with a PIN is never published (setting the PIN ended its
   // publications, modules/journal/journal-extras.ts); below a published page it stays
@@ -187,10 +200,16 @@ export async function publishPage(
       external_link_icon: publicationsTable.external_link_icon,
       appearance: publicationsTable.appearance,
       published_by: publicationsTable.published_by,
+      space_id: publicationsTable.space_id,
+      sidebar: publicationsTable.sidebar,
     })
     .from(publicationsTable)
     .where(eq(publicationsTable.page_id, page.id))
     .limit(1);
+  // The start page of a published space: changed with the space
+  // (publishSpace); ending it here ends the space's publication (an
+  // administrator acting on a report, modules/publishing/content-reports.ts).
+  if (enabled && kept?.space_id) throw new HttpError(409, SPACE_START_PAGE);
   const linkIcon = enabled
     ? externalLinkIcon ?? (kept ? !!kept.external_link_icon : await userExternalLinkIcon(user.id))
     : true;
@@ -219,6 +238,7 @@ export async function publishPage(
       appearance: publicAppearanceJson(look!),
       password_hash: kept?.password_hash ?? null,
       expires_at: kept?.expires_at ?? null,
+      sidebar: (sidebar ?? (kept ? !!kept.sidebar : true)) ? 1 : 0,
     });
     for (const p of pages) await orm.insert(publicationPagesTable).values({ root_id: page.id, page_id: p.id });
   }
@@ -307,12 +327,16 @@ async function resolveTree(token: string, protect: boolean) {
             include_children: publicationsTable.include_children,
             auto_children: publicationsTable.auto_children,
             published_by: publicationsTable.published_by,
+            space_id: publicationsTable.space_id,
+            sidebar: publicationsTable.sidebar,
           })
           .from(publicationsTable)
           .where(eq(publicationsTable.page_id, root.id))
           .limit(1)
       )[0];
   if (protect) checkShareProtection(token, link || publication || { password_hash: null, expires_at: null });
+  // A published space: its own tree (the start page holds the token).
+  if (publication?.space_id) return await spaceTree(root, publication as typeof publication & { space_id: string });
   // The explicit publication set is intersected with the current tree. Moving a page out revokes inherited publication.
   // Raw: WITH RECURSIVE, whole pages.
   const descendants = await all<Page>(
@@ -351,6 +375,67 @@ async function resolveTree(token: string, protect: boolean) {
     root,
     role: link?.role || ("viewer" as const),
     pages: descendants.filter((p) => accessible.has(p.id)),
+    // What a publication's side bar shows (modules/publishing/public-site.ts); none for
+    // links with their own permissions.
+    site: publication ? { space: null, sidebar: !!publication.sidebar } : null,
+  } as PublicTree;
+}
+export type PublicSite = {
+  // The published space, or null for a published page.
+  space: { id: string; name: string; icon: string; icon_color: string } | null;
+  sidebar: boolean;
+};
+export type PublicTree = { root: Page; role: "viewer" | "commenter" | "editor"; pages: Page[]; site: PublicSite | null };
+
+// "Im Web veröffentlichen" of a space (publishSpace): every page of the
+// space that the person who published it could publish by hand – the rule
+// of "Neue Unterseiten automatisch veröffentlichen" for all of them, checked
+// on every visit: created, moved in or restored later, they join; moved
+// out, to the trash or out of the publisher's edit rights, they leave. Never
+// an encrypted space (nor a space in the trash), workflow pages, journals
+// with a PIN and what is below them, protected pages, sub-pages of private
+// records. The start page (`root`, it holds the token) must still lie in
+// the space; it stays published as a published page's root does. Sub-spaces
+// are spaces of their own and not part of it.
+async function spaceTree(root: Page, publication: { space_id: string; published_by: string | null; sidebar: number }): Promise<PublicTree> {
+  const [space] = await orm
+    .select({
+      id: spacesTable.id,
+      name: spacesTable.name,
+      icon: spacesTable.icon,
+      icon_color: spacesTable.icon_color,
+      workspace_id: spacesTable.workspace_id,
+      deleted_at: spacesTable.deleted_at,
+      encrypted: spacesTable.encrypted,
+    })
+    .from(spacesTable)
+    .where(eq(spacesTable.id, publication.space_id))
+    .limit(1);
+  if (!space || space.deleted_at || space.encrypted || space.workspace_id !== root.workspace_id || root.space_id !== space.id)
+    throw new HttpError(404, "Veröffentlichung nicht gefunden.");
+  // Raw: whole pages.
+  const spacePages = await all<Page>("SELECT * FROM pages WHERE space_id=? AND deleted_at IS NULL ORDER BY position", space.id);
+  const pinned = await pinJournalPageIds(root.workspace_id);
+  const selected = new Set(await joinedSubPages(root, publication.published_by, spacePages, new Set([root.id]), pinned));
+  selected.add(root.id);
+  for (const id of await privateRecordPageIds(spacePages.filter((p) => p.id !== root.id))) selected.delete(id);
+  // From the top: a page whose parent is not published is not reached
+  // (the start page always is), nor one below a page of another space.
+  const accessible = new Set([root.id]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const p of spacePages)
+      if (selected.has(p.id) && !accessible.has(p.id) && (!p.parent_id || accessible.has(p.parent_id))) {
+        accessible.add(p.id);
+        changed = true;
+      }
+  }
+  return {
+    root,
+    role: "viewer",
+    pages: spacePages.filter((p) => accessible.has(p.id)),
+    site: { space: { id: space.id, name: space.name, icon: space.icon || "folder", icon_color: space.icon_color || "none" }, sidebar: !!publication.sidebar },
   };
 }
 export async function publicPage(token: string, pageId?: string) {

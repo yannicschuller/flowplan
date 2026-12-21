@@ -39,7 +39,7 @@ export function useShellCommands({ addPageFlow, core, dialogs, docListPlace, env
   const { commentsShown, dark, featureShown, placeShown, toggleTheme, uiAi } = prefs;
   const { printOpenPage, setShortcuts } = shortcutState;
   const { openAsk, showCommentsPanel } = sidePanels;
-  const { chatShown, meetingsShown } = sidebarTabState;
+  const { chatShown, mailShown, meetingsShown } = sidebarTabState;
   const { hasLibrary, todayJournal } = view;
   // Commands for the quick search ("> …" or matching words): built only
   // while the palette is open and asks for them, not on every render of
@@ -80,6 +80,7 @@ export function useShellCommands({ addPageFlow, core, dialogs, docListPlace, env
     go,
     setCustomizeHome,
     chatShown,
+    mailShown,
     meetingsShown,
     setPlanning,
     hasLibrary,

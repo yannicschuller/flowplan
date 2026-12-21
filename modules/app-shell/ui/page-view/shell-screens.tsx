@@ -1,17 +1,48 @@
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { shortcutHint } from "@/modules/ui/keymap";
 import { CollectionView } from "@/modules/search/ui/collection-view";
-import { Stack } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
+import { useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useT } from "@/modules/i18n/ui/i18n";
 import { Inbox } from "@/modules/notifications/ui/inbox";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
-import { TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
+import { TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
 import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
+// The start page's search hint, hidden for good with its × (#1374): per
+// person in this browser, read after mount (the first paint has it).
+function HomeSearchHint({ userId, keys }: { userId: string; keys: string }) {
+  const t = useT();
+  const key = `flowplan.home-search-hint-hidden:${userId}`;
+  const [hidden, setHidden] = useState(false);
+  useLayoutSync(() => {
+    try {
+      setHidden(localStorage.getItem(key) === "1");
+    } catch {}
+  }, [key]);
+  if (hidden) return null;
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(key, "1");
+    } catch {}
+  };
+  return (
+    <div className="home-footnote home-search-hint">
+      <span className="kbd-hint">{t(`${keys} zum schnellen Finden`, `${keys} to find things fast`)}</span>
+      <button type="button" className="icon-button" aria-label={t("Hinweis ausblenden", "Hide hint")} title={t("Hinweis ausblenden", "Hide hint")} onClick={hide}>
+        <X size={12} />
+      </button>
+    </div>
+  );
+}
+
 export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; settingsDialog: boolean }) {
   "use no memo";
   const { addPageFlow, addressNav, core, dialogs, env, frames, navigation, pageOpening, places, prefs, shortcutActions, sidebarModel, sidebarPlaces, sidebarTabState, spaceTree, view } = shell;
@@ -23,11 +54,11 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
   const { keyHints, mac } = frames;
   const { deleteCollection, duplicateCollection, go, openPageByClick } = navigation;
   const { openPage } = pageOpening;
-  const { chatPlace, collectionId, libraryPlace, meetingId, setCollectionDraft, setNewSubspace, subspaceId } = places;
+  const { chatPlace, collectionId, libraryPlace, mailPlace, meetingId, setCollectionDraft, setNewSubspace, subspaceId } = places;
   const { chooseTheme, theme } = prefs;
   const { describeStep } = shortcutActions;
   const { openAddedWorkspace, openNotification, unreadNotifications } = sidebarModel;
-  const { chatCtx, meetingCtx, meetingDatabases } = sidebarPlaces;
+  const { chatCtx, mailCtx, meetingCtx, meetingDatabases } = sidebarPlaces;
   const { chatShown, meetingsShown } = sidebarTabState;
   const { openSubspace } = spaceTree;
   const { activePages, canCreate, librarySpace, manageableSpaces } = view;
@@ -50,13 +81,8 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
           notifyError={notifyError}
           onHome={(home) => setBoot((b) => ({ ...b, home }))}
           footnote={
-            <div className="home-footnote">
-              <Stack size={16} />
-              <span>{t("Weniger suchen. Mehr bewegen.", "Search less. Get more done.")}</span>
-              {keyHints.visible && shortcutHint("search", mac) && (
-                <span className="kbd-hint">{t(`${shortcutHint("search", mac)} zum schnellen Finden`, `${shortcutHint("search", mac)} to find things fast`)}</span>
-              )}
-            </div>
+            // The search's shortcut as a small hint, gone for good with its × (#1374).
+            keyHints.visible && shortcutHint("search", mac) ? <HomeSearchHint userId={boot.user.id} keys={shortcutHint("search", mac)} /> : null
           }
         />
       )}
@@ -190,6 +216,10 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
         />
       )}
       {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
+      {screen === "mail" && mailPlace && mailCtx && <MailView ctx={mailCtx} place={mailPlace} />}
+      {screen === "mail" && !mailCtx && (
+        <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Mail-Client ist auf dieser Instanz ausgeschaltet.", "The mail client is switched off on this instance.")}</div>
+      )}
       {screen === "meetings" && (meetingsShown || meetingId) && (
         <MeetingScreen
           ctx={meetingCtx}

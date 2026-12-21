@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Mail-Client (von Admins einschaltbar): eigene Postfächer per IMAP/SMTP im Tab „Mail“ lesen, schreiben, suchen, als Aufgabe oder Seite übernehmen. TLS im Browser, Zugangsdaten in einem Tresor mit eigener Passphrase – der Server liest nichts mit. KI nur auf Klick.",
+  "en": "Mail client (admins switch it on): read, write and search your own IMAP/SMTP mailboxes in the “Mail” tab, turn mail into tasks or pages. TLS in the browser, sign-in data in a vault with its own passphrase – the server reads nothing. AI only on a click.",
+  "issues": []
+}

@@ -28,7 +28,7 @@ import {
 import {
   HttpError,
 } from "@/modules/platform/http-error";
-import { one, run, transaction } from "@/modules/platform/db";
+import { one, run, transaction, transactionKeepingRefusals } from "@/modules/platform/db";
 import { ensureWorkspace } from "@/modules/workspaces/seed";
 import { syncSsoMemberships } from "@/modules/auth/sso-mappings";
 import { command } from "@/modules/api/api";
@@ -190,7 +190,9 @@ const LINK_COOKIE = "flowplan_link";
 // "Stay signed in on this device" from the sign-in form.
 const rememberChoice = z.object({ remember: z.literal(true) });
 import { addressKey, clientAddress } from "@/modules/platform/client-address";
-import { unlockSpaceWithPasskey } from "@/modules/page-locks/protected-pages";
+import { protectionAttemptKey, unlockSpace, unlockSpaceWithPasskey } from "@/modules/page-locks/protected-pages";
+import { JOURNAL_APP_SETTER_ONLY, pinAttemptKey, proveJournalPin, unlockJournalPageWithPasskey } from "@/modules/journal/journal-extras";
+import { checkAppUnlock, listAppUnlockKeys, registerAppUnlock, removeAppUnlockKey } from "@/modules/auth/app-unlock";
 import { groupsClaimMissing, groupsClaimName, recordSsoGroups } from "@/modules/auth/sso-group-report";
 import { demoSignInAllowed } from "@/modules/platform/e2e-build";
 import { SIGNED_OUT_HEADERS } from "@/modules/auth/sign-out";
@@ -689,7 +691,7 @@ async function handlePOST(
     // ---- Sign-in methods of the signed-in person (#101): SSO identities,
     // removing or setting the password; sensitive steps are confirmed
     // again (modules/auth/step-up.ts) ----
-    if (["sign-in-methods", "confirm-passkey-options", "sso-link-start", "sso-unlink", "password-remove", "password-set", "journal-pin-reset", "protection-reset", "protection-passkey-options", "protection-passkey", "email-change-status", "email-change", "email-change-cancel"].includes(action)) {
+    if (["sign-in-methods", "confirm-passkey-options", "sso-link-start", "sso-unlink", "password-remove", "password-set", "journal-pin-reset", "protection-reset", "protection-passkey-options", "protection-passkey", "unlock-passkey-options", "journal-passkey", "app-unlock-register", "journal-app-unlock", "protection-app-unlock", "app-unlocks", "app-unlock-remove", "email-change-status", "email-change", "email-change-cancel"].includes(action)) {
       const user = await currentUser();
       if (!user || user.demo || user.twoFactorSetup) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
       if (user.apiScope) throw new HttpError(403, translate(locale)("Mit einem API-Token nicht möglich.", "Not possible with an API token."));
@@ -702,25 +704,96 @@ async function handlePOST(
         await rememberChallenge(token);
         return Response.json(options);
       }
-      // Protected pages (#950, modules/page-locks/protected-pages.ts): unlocking a space
-      // with a passkey of the person, the device verifying them (Face ID,
-      // Touch ID, Windows Hello …). A failed passkey counts against the
-      // same limits as confirming a step.
-      if (action === "protection-passkey-options") {
+      // Unlocking with a passkey of the person, the device verifying them
+      // (Face ID, Touch ID, Windows Hello …): a space of protected pages
+      // (#950, modules/page-locks/protected-pages.ts) or a journal's PIN, for whoever set
+      // it (modules/journal/journal-extras.ts). A failed passkey counts against the
+      // same limits as confirming a step – never against a PIN's.
+      // "protection-passkey-options" is the older name of the options.
+      if (action === "protection-passkey-options" || action === "unlock-passkey-options") {
         const { options, token } = await passkeyUnlockOptions(user.id, locale);
         await rememberChallenge(token);
         return Response.json(options);
       }
-      if (action === "protection-passkey") {
-        const input = z.object({ spaceId: z.uuid(), passkey: z.unknown() }).parse(await body());
+      const verifyUnlockPasskey = async (passkey: unknown) => {
         const t = translate(locale);
         await checkAttempt(
           [...addressKey("ip", clientAddress(req.headers)), `totp:${user.id}`],
-          async () => await passkeyUnlock(user.id, await takeChallengeCookie(), input.passkey),
+          async () => await passkeyUnlock(user.id, await takeChallengeCookie(), passkey),
           t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."),
           t("Der Passkey konnte nicht bestätigt werden.", "The passkey could not be confirmed."),
         );
+      };
+      if (action === "protection-passkey") {
+        const input = z.object({ spaceId: z.uuid(), passkey: z.unknown() }).parse(await body());
+        await verifyUnlockPasskey(input.passkey);
         return Response.json({ ok: true, ...(await transaction(async () => await unlockSpaceWithPasskey(user, input.spaceId))) });
+      }
+      if (action === "journal-passkey") {
+        const input = z.object({ pageId: z.uuid(), passkey: z.unknown() }).parse(await body());
+        await verifyUnlockPasskey(input.passkey);
+        await transaction(async () => await unlockJournalPageWithPasskey(user, input.pageId));
+        return Response.json({ ok: true });
+      }
+      // Face ID, Touch ID or the fingerprint in the iPhone, iPad and Android
+      // app (modules/auth/app-unlock.ts): its web view has no passkeys. Setting it up
+      // for a journal or space needs its PIN or protection password (under
+      // their limits); unlocking sends the secret the app kept behind the
+      // biometrics, failures count like a failed passkey.
+      if (action === "app-unlock-register") {
+        const input = z
+          .object({ kind: z.enum(["journal", "space"]), id: z.uuid(), pin: z.string().max(20).optional(), password: z.string().max(200).optional(), verifier: z.string().max(100).optional() })
+          .parse(await body());
+        const agent = req.headers.get("user-agent") || "";
+        const target = { kind: input.kind, id: input.id };
+        if (input.kind === "journal")
+          await transactionKeepingRefusals(
+            async () => {
+              await proveJournalPin(user, input.id, input.pin ?? "");
+              await registerAppUnlock(user, target, input.verifier, agent);
+            },
+            user,
+            [pinAttemptKey(user, input.id)],
+          );
+        else
+          await transactionKeepingRefusals(
+            async () => {
+              await unlockSpace(user, input.id, input.password ?? "");
+              await registerAppUnlock(user, target, input.verifier, agent);
+            },
+            user,
+            [protectionAttemptKey(user, input.id)],
+          );
+        return Response.json({ ok: true });
+      }
+      const verifyAppUnlock = async (target: { kind: "journal" | "space"; id: string }, secret: unknown) => {
+        const t = translate(locale);
+        await checkAttempt(
+          [...addressKey("ip", clientAddress(req.headers)), `totp:${user.id}`],
+          async () => await checkAppUnlock(user, target, secret),
+          t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."),
+          t(
+            "Das Entsperren mit Biometrie hat nicht geklappt. Entsperre einmal mit PIN oder Passwort und richte es neu ein.",
+            "Unlocking with biometrics did not work. Unlock once with the PIN or password and set it up again.",
+          ),
+        );
+      };
+      if (action === "journal-app-unlock") {
+        const input = z.object({ pageId: z.uuid(), secret: z.string().max(100) }).parse(await body());
+        await verifyAppUnlock({ kind: "journal", id: input.pageId }, input.secret);
+        await transaction(async () => await unlockJournalPageWithPasskey(user, input.pageId, JOURNAL_APP_SETTER_ONLY));
+        return Response.json({ ok: true });
+      }
+      if (action === "protection-app-unlock") {
+        const input = z.object({ spaceId: z.uuid(), secret: z.string().max(100) }).parse(await body());
+        await verifyAppUnlock({ kind: "space", id: input.spaceId }, input.secret);
+        return Response.json({ ok: true, ...(await transaction(async () => await unlockSpaceWithPasskey(user, input.spaceId))) });
+      }
+      // Settings → Konto & Sicherheit: the apps that unlock with biometrics.
+      if (action === "app-unlocks") return Response.json({ keys: await listAppUnlockKeys(user) }, { headers: { "Cache-Control": "no-store" } });
+      if (action === "app-unlock-remove") {
+        await removeAppUnlockKey(user, ((await body()) as { id?: unknown } | null)?.id);
+        return Response.json({ keys: await listAppUnlockKeys(user) });
       }
       // Profile → "E-Mail ändern …" (#405, modules/auth/email-change.ts): the pending
       // change, a new one after the confirmation, or cancelling it.

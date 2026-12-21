@@ -113,6 +113,10 @@ type FlowplanApp = {
   // `expiresAt`: a call token for the app's own requests of this call only
   // (modules/calls/app-tokens.ts) – the app never reads the page's session.
   calls?: { join: (context: { kind: string; id: string; token?: string; expiresAt?: number }) => boolean };
+  // Face ID, Touch ID or the fingerprint for the locks (flowplan-app's
+  // biometric unlock; modules/ui/app-biometric.ts): secrets the page made, kept in
+  // the keychain / Keystore behind the biometrics, per slot.
+  biometricUnlock?: import("@/modules/shared/native-app-types").AppBiometricBridge;
 };
 // Made by the app per instance on first launch, kept in the system's key
 // store: a public id and its secret.
@@ -207,14 +211,15 @@ type FlowplanDesktop = {
   callActive?: (on: boolean) => void;
   // The window's frame (desktop 1.5.0, its README "Window frame", contract
   // version 1; modules/ui/desktop-chrome.ts): the page opts in on every
-  // load – it leaves room for the traffic lights in its top bar (macOS) and
-  // lets Mica show through its sidebar (Windows 11). The state comes as
-  // attributes on <html> (data-desktop-titlebar="inset",
+  // load – it leaves room for the traffic lights in its top bar (macOS), for
+  // the window buttons over its right end (Windows and Linux, `overlay`,
+  // #1374) and lets Mica show through its sidebar (Windows 11). The state
+  // comes as attributes on <html> (data-desktop-titlebar="inset" | "overlay",
   // data-desktop-material="mica", data-desktop-fullscreen) and the custom
   // properties --desktop-titlebar-inset-left / --desktop-titlebar-height.
   windowChrome?: {
     get?: () => DesktopWindowChrome;
-    optIn: (features: { titleBar?: boolean; material?: boolean }) => void;
+    optIn: (features: { titleBar?: boolean; material?: boolean; overlay?: boolean }) => void;
     onChange?: (callback: (chrome: DesktopWindowChrome) => void) => void;
   };
   // false when the app's setting "Restore windows and tabs" is off: the
@@ -243,7 +248,7 @@ type FlowplanDesktop = {
 };
 export type DesktopWindowChrome = {
   version: 1;
-  titleBar: "inset" | "native";
+  titleBar: "inset" | "overlay" | "native";
   insetLeft: number;
   height: number;
   fullScreen: boolean;

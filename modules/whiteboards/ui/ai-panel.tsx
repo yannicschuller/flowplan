@@ -20,7 +20,7 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
-import { aiPageReadable, aiUsable } from "@/modules/shared/ai-usable";
+import { aiPageReadable, aiUsable } from "@/modules/ui/ai-usable";
 import { serverMessage } from "@/modules/i18n/server-message";
 import {
   freeSpot,

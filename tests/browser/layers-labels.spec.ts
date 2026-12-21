@@ -188,7 +188,7 @@ test("the browser bar takes the colour of the chosen appearance (#691)", async (
   // In the app: "Dark" on a light device.
   await signIn(page);
   await page.goto("/#settings/appearance");
-  const appearance = page.getByRole("combobox", { name: "Erscheinungsbild" });
+  const appearance = page.getByRole("combobox", { name: "Design", exact: true });
   await appearance.selectOption("dark");
   await expect.poll(color).toBe("rgb(32, 32, 32)");
   // Also before the app's scripts, after a reload.

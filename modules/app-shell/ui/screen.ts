@@ -23,6 +23,8 @@ export type Screen =
   | "chat"
   // Scheduled meetings (#953, modules/scheduling/ui/): #meetings, #meeting/<id>.
   | "meetings"
+  // The mail client (docs/specs/mail.md, modules/mail/ui/): #mail, #mail/<account>/<folder>[/<uid>].
+  | "mail"
   // Every page a level at a time (modules/app-shell/ui/browse/browse-screen.tsx):
   // #browse, #browse/<tab>, #browse/all/<space>.
   | "browse";

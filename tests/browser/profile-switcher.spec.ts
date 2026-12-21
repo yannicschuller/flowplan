@@ -80,7 +80,7 @@ for (const phone of [false, true]) {
       // entries follow (#565), signing out last.
       const texts = await menu.getByRole("menuitem").allTextContents();
       expect(texts[texts.indexOf("Instanz wechseln …") - 1]).toBe("Arbeitsbereich erstellen");
-      expect(texts[texts.indexOf("Instanz wechseln …") + 1]).toMatch(/^(Dunkles|Helles) Design$/);
+      expect(texts[texts.indexOf("Instanz wechseln …") + 1]).toMatch(/^(Einstellungen|Arbeitsbereich-Einstellungen)$/);
       expect(texts.at(-1)).toBe("Abmelden");
       await entry.click();
       await expect(menu).toBeHidden();

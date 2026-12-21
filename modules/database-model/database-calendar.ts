@@ -13,7 +13,7 @@ import {
   hasOffset,
 } from "@/modules/shared/date-values";
 import type { ClockHours } from "@/modules/shared/clock-pref";
-import { scheduleFields, schedulePatch } from "./database-timeline";
+import { COMPUTED_SCHEDULE_MESSAGE, scheduleFields, schedulePatch } from "./database-timeline";
 import type { Field, Row, View } from "@/modules/shared/types";
 
 export const isWeekend = (date: string) =>
@@ -112,12 +112,14 @@ export function calendarPatch(
   view: View,
   change: CalendarChange,
 ) {
-  const { start, end, invalidEnd } = scheduleFields(fields, view),
+  const { start, end, invalidEnd, computed } = scheduleFields(fields, view),
     zone = change.timeZone;
   if (!start || invalidEnd)
     throw new Error(
       "Gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.",
     );
+  // Placed by a formula (#1385): its value is computed.
+  if (computed) throw new Error(COMPUTED_SCHEDULE_MESSAGE);
   if (!validZone(zone)) throw new Error("Ungültige Zeitzone.");
   // The caller may use a personal display zone in a read-only linked view.
   // scheduleRow still checks the captured view version and source write rights.

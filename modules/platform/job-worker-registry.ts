@@ -16,7 +16,8 @@ export type WorkerJobName = keyof WorkerJobs & string;
 
 // The options the pool starts a thread with, every key named: the api file
 // passes them on key by key (the bundler needs them readable there).
-export type JobWorkerOptions = Required<Pick<WorkerOptions, "env" | "workerData" | "name">>;
+// resourceLimits: the threads' memory limits, set by tests only.
+export type JobWorkerOptions = Required<Pick<WorkerOptions, "env" | "workerData" | "name">> & Pick<WorkerOptions, "resourceLimits">;
 export type StartJobWorker = (options: JobWorkerOptions) => Worker;
 
 const holder: typeof globalThis & { flowplanJobWorker?: StartJobWorker } = globalThis;

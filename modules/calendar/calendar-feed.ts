@@ -16,6 +16,7 @@ import { pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { calendarRange, calendarSchema } from "@/modules/database-model/database-calendar";
+import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { rowEventLines } from "./ical-row";
 import { fold, icsText, utc } from "./ical-format";
 import { eventDecor } from "./calendar-event-context";
@@ -80,7 +81,8 @@ export async function calendarFeed(token: string) {
   const zone = calendarSchema.safeParse(view.calendar).data?.timeZone ?? "UTC";
   // The view's filter on the server (modules/databases/database-query.ts); no related
   // records, as before.
-  const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} } })).rows;
+  // A view placed by a formula (#1385) needs the records' computed cells.
+  const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} }, computed: scheduleFields(fields, view).computed })).rows;
   const titleField = fields[0];
   // The view's properties in title and description (#844); null: as before.
   const decor = await eventDecor(user, page, fields, view, zone);

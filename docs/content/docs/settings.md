@@ -12,21 +12,21 @@ Nach dem Anlegen eines Kontos führt Flowplan einmal kurz durch das Wichtigste. 
 
 ::: steps
 
-1. **Willkommen**: Sprache und Erscheinungsbild (automatisch, hell oder dunkel).
+1. **Willkommen**: Sprache und Erscheinungsbild (automatisch, hell oder dunkel). Mit [KI](/ai) auf der Instanz wählst du außerdem **Mit KI-Vorschlägen** oder **Ohne KI**, bevor ein Schritt KI anbietet; **Ohne KI** schaltet KI nur für dich aus. {since=0.15.1}
 2. **Instanz einrichten** (nur für Admins): eine Ampel für Adresse und HTTPS, E-Mail-Versand, Sicherung, Anmeldung und KI, jeweils mit dem Weg zum passenden Abschnitt unter **Einstellungen → Instanz** ([Instanz einrichten](/administration#instanz-einrichten)). {since=0.9.7}
 3. **Was braucht deine Instanz?** (nur für Admins): ein paar Fragen zur Instanz, dann ein Vorschlag, welche Funktionen sie anbietet – für alle abgeschaltet oder nur für neue Konten ausgeblendet –, dazu Schutz-Einstellungen zum Anhaken ([Für die ganze Instanz](/feature-assistant#fuer-die-ganze-instanz)). {since=0.13.0}
 4. **Woher kommst du?** **Notion**, **AFFiNE**, **Obsidian**, **Evernote**, **Confluence**, **Google Docs / Word**, **BookStack** {since=0.10.0} oder **Neu anfangen**. Wählst du ein Werkzeug, zeigt Flowplan Schritt für Schritt, wo dort der Export steckt und welche Datei du brauchst, und importiert sie mit **Datei auswählen und importieren** gleich in deinen ersten Bereich – mit Fortschritt und Ergebnis ([Umzug zu Flowplan](/migrate)). {since=0.9.7} Bei BookStack trägst du stattdessen Adresse und API-Token ein ([Von BookStack](/migrate-office#von-bookstack)). {since=0.10.0}
-5. **So heißt das hier** (nur nach der Wahl eines Werkzeugs): was du aus dem Werkzeug kennst und wie es in Flowplan heißt – gleich, ähnlich oder ohne Entsprechung ([Begriffe beim Umzug](/migrate-glossary)). {since=0.9.7}
+5. **So heißt das hier** (nur nach der Wahl eines Werkzeugs): was du aus dem Werkzeug kennst und wie es in Flowplan heißt – gleich, ähnlich oder ohne Entsprechung ([Begriffe beim Umzug](/migrate-glossary)). {since=0.9.7} **Einstellungen → Über Flowplan → Begriffe für Umsteiger** zeigt sie jederzeit wieder. {since=0.15.1}
 6. **Womit möchtest du starten?** Den Namen des Arbeitsbereichs festlegen (als Eigentümer) und sagen, **wofür du Flowplan vor allem nutzt**: **Persönlich**, **Team & Wissen**, **Projekte & Tickets**, **Studium & Schreiben** oder **Etwas anderes**. Dazu schlägt Flowplan passende Seiten vor – etwa Aufgabenliste, Journal, Gewohnheiten-Tracker und Leseliste für dich persönlich, Team-Wiki, Besprechungsprotokolle, Entscheidungsprotokoll und Projektplanung fürs Team –, die du anklickst und beim Weitergehen erstellst (etwa **2 erstellen und weiter**). **Beispielbereich erstellen** erstellt einen privaten Bereich mit Beispielseiten (Projekt, Wiki mit Besprechungsnotiz, Whiteboard); **Beispielbereich entfernen** nimmt genau diese Seiten wieder heraus, eigene Seiten darin bleiben. Hast du noch keine eigene [Einstellungsstufe](#einstellungsstufen), stellt die Antwort eine ein: **Persönlich** Einsteiger, Team, Projekte und Studium Normal; **Etwas anderes** lässt den Standard der Instanz. {since=0.9.7}
-7. **Was brauchst du?** (nur in der ersten Einführung eines neuen Kontos): ein paar kurze Fragen, dann die Funktionen als Karten mit dem Grund für jede; **Übernehmen** blendet für dein Konto aus, was aus ist ([Funktionen auswählen](/feature-assistant)). {since=0.13.0}
-8. **Das kann Flowplan**: eine kurze Tour durch Seiten und Blöcke, Datenbanken, Whiteboards, Journal, Zusammenarbeit, Teilen, Suche und Offline – mit einem Tipp und einem Link in diese Dokumentation.
+7. **Was brauchst du?** (nur in der ersten Einführung eines neuen Kontos): ein paar kurze Fragen, dann die Funktionen als Karten mit dem Grund für jede; **Übernehmen** blendet für dein Konto aus, was aus ist ([Funktionen auswählen](/feature-assistant)). {since=0.13.0} Der Balken oben rückt mit jeder Frage weiter. {since=0.15.1}
+8. **Was Flowplan anders macht**: fünf Punkte – eigener Server, verschlüsselte Bereiche, alles an einem Ort, offline und Apps, KI nur auf Wunsch. {since=0.15.1}
 9. **Benachrichtigungen**: E-Mail-Zusammenfassungen (wenn die Instanz E-Mails verschickt) und Push auf diesem Gerät.
 10. **Auch ohne Verbindung arbeiten?** bietet die [Offline-Nutzung](/offline-and-apps#offline-nutzung-einschalten) auf diesem Gerät an, mit dem, was dafür gespeichert wird: **Offline nutzen**, **Später** oder **Nicht mehr fragen**. Fehlt, wo Offline nicht geht, in den Apps (sie fragen selbst) und wenn es schon an ist. {since=0.9.7}
 11. **Fertig**: die angelegten und importierten Seiten zum Öffnen und die wichtigsten Tastenkürzel.
 
 :::
 
-Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
+**Einführung überspringen** beendet sie; nach dem ersten Schritt fragt es vorher. {since=0.15.1} Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
 
 > [!TIP]
 > Du ziehst von Notion, AFFiNE, Obsidian, Evernote, Confluence oder Google Docs um? Das geht in der Einführung (Schritt **Woher kommst du?**) und jederzeit unter **Einstellungen → Import & Export**. Was mitkommt und wie du am besten vorgehst, steht unter [Umzug zu Flowplan](/migrate).
@@ -51,7 +51,6 @@ Auf den Seiten selbst sind die früheren Reiter ein Blatt mit Abschnitten, und A
 
 **Übersicht** in der Liste (`/#settings/overview`) ist die Startseite:
 
-- **Suche**: dieselbe Suche wie in der Liste.
 - **Für dich**: **Konto & Sicherheit** mit der Adresse, mit der du angemeldet bist, der Kontoart (E-Mail, LDAP oder SSO) und dem Weg zu Anmeldung & Geräten und – ab Stufe Normal – zum **Sicherheitscheck** {since=0.13.0}; **Dein Setup** mit **Erscheinungsbild**, **Benachrichtigungen** und **Dieses Gerät** (Offline-Nutzung hier); dein Speicher und dein KI-Kontingent als Ringe ([Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen)).
 - **Arbeitsbereich auf einen Blick**: deine Rolle, Mitglieder und Gäste, Bereiche und Seiten, je eine Kachel, die zu **Allgemein**, **Mitglieder**, **Bereiche** und **Import & Export** führt – bis zu deiner Stufe. {since=0.13.0}
 - **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**. {since=0.13.0}
@@ -59,11 +58,11 @@ Auf den Seiten selbst sind die früheren Reiter ein Blatt mit Abschnitten, und A
 
 ### Vorschauen {since=0.11.6}
 
-Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt unter den Einstellungen eine Beispielseite, die Design, Akzentfarbe, Platz des Seitensymbols, Breite und durchgestrichene Aufgaben sofort übernimmt. **Benachrichtigungen** zeigt je Kanal eine Beispielnachricht, gekennzeichnet mit „Beispiel“. Auch Abschnitte der Instanz haben Vorschauen, etwa die [Funktionen dieser Instanz](/administration#instanz) und die Belegung unter [Speicher & Sicherung](/administration#speicher-sicherung).
+Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, **Benachrichtigungen** je Kanal eine Beispielnachricht; auch Abschnitte der Instanz zeigen Vorschauen.
 
 ### Auf dem Telefon {since=0.11.6}
 
-Auf dem Telefon bleiben die Einstellungen eine ganze Seite, kein Dialog. Die Startseite steht untereinander: Suche, **Konto & Sicherheit**, **Dein Setup**, die Ringe, die Kacheln des Arbeitsbereichs – zwei nebeneinander – und für Admins die Karte der Instanz, dann der Schalter für die Stufe und **Alle Bereiche**. Darunter folgt die Liste aller Abschnitte nach Gruppen, mit einer Zeile Fakten je Abschnitt und einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; oben bleibt **← Einstellungen** stehen und führt zurück.
+Auf dem Telefon steht die Startseite untereinander, darunter alle Abschnitte nach Gruppen mit einem Punkt bei Warnungen. Ein Abschnitt öffnet sich bildschirmfüllend; **← Einstellungen** führt zurück.
 
 ## Einstellungsstufen {since=0.9.7}
 
@@ -81,6 +80,8 @@ Neue Konten beginnen mit dem Standard der Instanz – **Normal**, solange Admins
 Welche Symbole unten stehen, wählst du selbst: unter **Einstellungen → Darstellung & Sprache → Seitenleiste & Öffnen → Seitenleiste** {since=0.14.1} mit einem Häkchen je Symbol, oder per Rechtsklick auf ein Symbol – auf Touchscreens langes Drücken – mit **Aus Leiste ausblenden**. **Leiste anpassen …** im selben Menü führt zur Einstellung, **Alle anzeigen** holt alles zurück. Die Wahl gilt für dich auf allen Geräten.
 
 Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreichbar. Auf dem Telefon fehlt es auch unter **Mehr**, nur **Einstellungen** bleibt dort immer. **Einstellungen** steht auch immer im Menü des Arbeitsbereichs oben links, darunter für Eigentümer **Mitglieder einladen**. {since=0.15.1} Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.
+
+**App installieren:** Im Browser führt eine kleine Karte unten in der Seitenleiste zu **Einstellungen → Offline & Geräte → Apps**. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit **Hinweis „App installieren“ in der Seitenleiste** aus, bleibt sie weg. Nicht in den Apps. {since=0.15.1}
 
 ## Hilfe und Feedback {since=0.13.0}
 
@@ -107,6 +108,8 @@ Die Einstellungsdatei enthält die Wahl, nicht das Formular.
 ## Funktionen ein- und ausblenden {since=0.11.0}
 
 Brauchst du etwas nicht, blendest du es unter **Einstellungen → Funktionen** aus. Je Funktion gibt es einen Schalter: **Lernkarten**, **Whiteboards**, **Notizbücher**, **Journal**, **Dashboards**, **Workflows**, **draw.io**, **KI**, **Weitere Ansichten** (Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints – Tabelle und Liste bleiben immer), **Formulare**, **Besprechungen** und **Kommentare** – Kommentare blendet der Schalter auch aus, wo es sie schon gibt ([Kommentare ausblenden](/collaboration#kommentare-ausblenden)).
+
+Ist **KI** aus – von dir, für den Arbeitsbereich oder für die Instanz –, verschwindet alles, was zur KI gehört: in den Einstellungen der Bereich **KI**, die KI-Teile von **Speicher & KI** (dann **Speicher**) und **API & KI-Assistenten** (dann **API**, ohne KI-Assistenten und KI-Recht der Tokens) und der **Funktionsassistent**; in der App jeder KI-Knopf und jedes KI-Menü, auch KI auf dem Gerät. {since=0.15.1}
 
 {{screenshot:settings-features-desktop}}
 

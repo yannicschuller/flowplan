@@ -12,6 +12,10 @@ export default async function globalSetup() {
   const api = await request.newContext({ baseURL: server.origin, extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
   try {
     const ids = await seedAccount(api, server.origin);
+    // The sidebar's "App installieren" card (#1374) stays out of the baselines:
+    // the screens are about other things, and it shows only in the browser.
+    const hint = await api.post("/api/command", { headers: { origin: server.origin }, data: { action: "profile.installHint", installHint: "never" } });
+    if (!hint.ok()) throw new Error(`profile.installHint: ${hint.status()}`);
     fixEditTimes(server.data);
     mkdirSync(dirname(STORAGE_FILE), { recursive: true });
     await api.storageState({ path: STORAGE_FILE });

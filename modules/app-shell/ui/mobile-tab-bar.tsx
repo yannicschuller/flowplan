@@ -299,12 +299,16 @@ export function MobileTabBar({
   onInbox,
   onMenu,
   newTasks = 0,
+  mailUnread = 0,
 }: {
   active: "home" | "inbox" | null;
   unread: number;
   // Tasks given to the person since they last opened My tasks (#208): a
   // badge on "Navigation", where My tasks is.
   newTasks?: number;
+  // Unread mail in the inboxes (docs/specs/mail.md): the Mail tab is in the
+  // drawer too, so its count joins the badge on "Navigation".
+  mailUnread?: number;
   hidden: boolean;
   onHome: () => void;
   onSearch: (restoreFocus: () => void) => void;
@@ -398,15 +402,19 @@ export function MobileTabBar({
         aria-label={
           menuOpen
             ? t("Navigation schließen", "Close navigation")
-            : newTasks > 0
-              ? t(`Navigation öffnen, ${newTasks} neue Aufgaben`, `Open navigation, ${newTasks} new tasks`)
-              : t("Navigation öffnen", "Open navigation")
+            : [
+                t("Navigation öffnen", "Open navigation"),
+                newTasks > 0 ? t(`${newTasks} neue Aufgaben`, `${newTasks} new tasks`) : "",
+                mailUnread > 0 ? t(`${mailUnread} ungelesene Mails`, `${mailUnread} unread mails`) : "",
+              ]
+                .filter(Boolean)
+                .join(", ")
         }
         onClick={onMenu}
       >
         <span className="mobile-tab-icon" aria-hidden="true">
           {menuOpen ? <X size={22} /> : <List size={22} />}
-          {newTasks > 0 && !menuOpen && <span className="mobile-tab-badge">{newTasks > 99 ? "99+" : newTasks}</span>}
+          {newTasks + mailUnread > 0 && !menuOpen && <span className="mobile-tab-badge">{newTasks + mailUnread > 99 ? "99+" : newTasks + mailUnread}</span>}
         </span>
         {/* Part of the name ("Navigation öffnen"), as WCAG 2.5.3 asks of a visible label. */}
         <span aria-hidden="true">{t("Navigation", "Navigation")}</span>

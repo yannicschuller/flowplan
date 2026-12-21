@@ -112,7 +112,8 @@ test.describe("Japanese by default", () => {
     const english = page.getByRole("combobox", { name: "Language" });
     await expect(english).toBeAttached({ timeout: 30_000 });
     await expect(english).toHaveValue("en");
-    await expect(page.getByText("Language and appearance").first()).toBeVisible();
+    // The card "Sprache und Design" (#1374).
+    await expect(page.getByText("Language and theme").first()).toBeVisible();
     await page.screenshot({ path: `test-results/language-menu/${info.project.name}-settings-en.png` });
     // The workspace in English.
     await page.goto("/");

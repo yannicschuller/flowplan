@@ -182,9 +182,9 @@ jobs:
       - run: tar -xf "$RUNNER_TEMP/e2e-build.tar"
       # Playwright starts the servers (playwright.config.ts). One retry: a
       # spec that passes on the second attempt is reported as flaky, not as
-      # passed. At night every spec runs twice. e2ee.spec.ts runs in a job
-      # of its own (below). The JSON report feeds the summary of failed
-      # specs and the flake report.
+      # passed. At night every spec runs twice. e2ee.spec.ts and
+      # mobile-drawer-smooth.spec.ts run in a job of their own (below). The
+      # JSON report feeds the summary of failed specs and the flake report.
       - name: Browser specs
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/reports/browser-${{ matrix.shard }}.json
@@ -192,7 +192,7 @@ jobs:
         run: |
           repeat=""
           if [ "$NIGHTLY" = true ]; then repeat="--repeat-each=2"; fi
-          pnpm exec playwright test $(ls tests/browser/*.spec.ts | grep -v '/e2ee\.spec\.ts$') \
+          pnpm exec playwright test $(ls tests/browser/*.spec.ts | grep -v -e '/e2ee\.spec\.ts$' -e '/mobile-drawer-smooth\.spec\.ts$') \
             --shard="$SHARD/$SHARDS" --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
       - name: Failed specs in the summary
         if: failure()
@@ -222,6 +222,9 @@ jobs:
 
   # The end-to-end encryption spec on a server of its own: its own data
   # directory (/tmp/flowplan-e2ee-e2e.*).
+  # Also the drawer's timing spec (mobile-drawer-smooth.spec.ts): it measures
+  # the slide's frames, which the other browsers of a shard on the same
+  # machine stretch; alone here, one browser at a time.
   e2ee:
     needs: build
     runs-on: ubuntu-latest
@@ -247,7 +250,7 @@ jobs:
         run: |
           repeat=""
           if [ "$NIGHTLY" = true ]; then repeat="--repeat-each=2"; fi
-          pnpm exec playwright test tests/browser/e2ee.spec.ts --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
+          pnpm exec playwright test tests/browser/e2ee.spec.ts tests/browser/mobile-drawer-smooth.spec.ts --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
       - name: Failed specs in the summary
         if: failure()
         run: node scripts/playwright-summary.mjs "$RUNNER_TEMP/reports/e2ee.json" "E2EE spec" >> "$GITHUB_STEP_SUMMARY"

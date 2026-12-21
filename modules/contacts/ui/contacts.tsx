@@ -37,7 +37,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { api, ApiError, downloadBlob, friendlyError, Modal } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showToast } from "@/modules/ui/ui/toast";
-import { canInstallProfile } from "@/modules/calendar/ui/caldav-profile";
+import { canInstallProfile } from "@/modules/calendar/ui/caldav-profile-install";
 import type { ContactsData } from "@/modules/database-model/database-data";
 import { CONTACT_FIELDS as F } from "@/modules/database-model/database-setup";
 import type { ContactsSourceStatus } from "@/modules/contacts/contacts-ldap";

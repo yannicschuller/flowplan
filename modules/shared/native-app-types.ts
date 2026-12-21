@@ -55,3 +55,15 @@ export type DesktopIdentityWorkspace = {
 };
 export type DesktopIdentity = { version: 1; workspace: DesktopIdentityWorkspace; call: boolean; dnd: boolean };
 export type DesktopIdentityBridge = { version: 1; report: (state: DesktopIdentity) => void };
+
+// The biometric unlock bridge of the iPhone, iPad and Android app (modules/ui/app-biometric.ts).
+export type AppBiometricSlot = "unlock" | "mail";
+export type AppBiometricKind = "face" | "fingerprint" | "iris" | "biometrics";
+export type AppBiometricStatus = { available: boolean; kind: AppBiometricKind | null; slots: AppBiometricSlot[] };
+export type AppBiometricBridge = {
+  version: number;
+  status: () => Promise<AppBiometricStatus>;
+  save: (slot: AppBiometricSlot, secret: string) => Promise<void>;
+  read: (slot: AppBiometricSlot) => Promise<string>;
+  remove: (slot: AppBiometricSlot) => Promise<void>;
+};

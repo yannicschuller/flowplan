@@ -4,7 +4,7 @@ import { observeOfflineRead } from "./offline-read";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { ANDROID_APK_URL, APP_STORE_URL, DOWNLOAD_URL } from "@/modules/shared/app-links";
 import { friendlyError } from "@/modules/ui/ui/ui";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { CircleNotch } from "@phosphor-icons/react";
 import { ago } from "@/modules/ui/ui/format";
 import {
@@ -52,10 +52,13 @@ export function OfflineSettings({
   workspaceName = "",
   spaces = [],
   pages = [],
+  appsExtra,
 }: {
   userId: string;
   workspaceId: string;
   workspaceName?: string;
+  // More rows for "Apps" (#1374: the sidebar's "App installieren" hint).
+  appsExtra?: ReactNode;
   // For the storage per space and the kept items (#417).
   spaces?: Space[];
   pages?: Page[];
@@ -653,24 +656,9 @@ export function OfflineSettings({
             "K-Note on more devices – signed in to the same instance.",
           )}
         >
+          {/* Computers first, then Android, then iPhone and iPad (#1374). */}
           <SettingRow
-            label={t("iPhone und iPad", "iPhone and iPad")}
-            description={t(
-              "Im App Store erhältlich – mit Widgets, Siri und Kurzbefehlen und Teilen aus jeder App.",
-              "Available on the App Store – with widgets, Siri and Shortcuts and sharing from any app.",
-            )}
-          >
-            <a
-              className="button"
-              href={APP_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("Im App Store laden", "Download on the App Store")}
-            </a>
-          </SettingRow>
-          <SettingRow
-            label={t("macOS, Windows und Linux", "macOS, Windows and Linux")}
+            label={t("Windows, macOS und Linux", "Windows, macOS and Linux")}
             description={t(
               "Desktop-App mit Schnellerfassung von überall.",
               "Desktop app with quick capture from anywhere.",
@@ -701,6 +689,23 @@ export function OfflineSettings({
               {t("Herunterladen", "Download")}
             </a>
           </SettingRow>
+          <SettingRow
+            label={t("iPhone und iPad", "iPhone and iPad")}
+            description={t(
+              "Im App Store erhältlich – mit Widgets, Siri und Kurzbefehlen und Teilen aus jeder App.",
+              "Available on the App Store – with widgets, Siri and Shortcuts and sharing from any app.",
+            )}
+          >
+            <a
+              className="button"
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("Im App Store laden", "Download on the App Store")}
+            </a>
+          </SettingRow>
+          {appsExtra}
         </SettingGroup>
       )}
     </>

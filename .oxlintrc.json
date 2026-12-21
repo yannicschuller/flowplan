@@ -1210,7 +1210,7 @@
               "mw-summary", "mw-card", "mw-card-title", "mw-note",
               "meetings-screen", "meetings-list", "meetings-empty", "meetings-item-open", "meeting-detail", "meeting-dialog", "meeting-wizard",
               "mv", "mv-top", "mv-footer", "mv-link-field", "mv-guest", "meet-join", "meet-name", "meet-pulse", "meet-share-frame", "meet-error",
-              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-grid"
+              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-name", "sidebar-month-grid"
             ]
           }
         ],
@@ -2292,7 +2292,7 @@
     {
       "files": ["modules/calendar/ui/calendar-connections.tsx", "modules/calendar/ui/calendar-mapping-status.tsx"],
       "rules": {
-        "shadcn/no-unknown-classes": ["error", { "allow": ["setting-row", "wide", "muted", "error", "text-button", "button"] }],
+        "shadcn/no-unknown-classes": ["error", { "allow": ["setting-row", "wide", "muted", "error", "text-button", "button", "primary", "small", "calendar-list-wrap", "calendar-list", "calendar-list-views", "calendar-list-note"] }],
         "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
         "shadcn/no-arbitrary-values": ["error", { "allow": ["text-[0.8125rem]"] }],
         "shadcn/require-static-classes": "error",

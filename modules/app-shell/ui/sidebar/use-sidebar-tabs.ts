@@ -36,11 +36,14 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   const meetingsShown = featureShown("scheduling") && !boot.workspace.guest;
   const sidebarTabsOn = useSidebarTabsPref();
   const calendarShown = (featureShown("calendar") || meetingsShown) && !boot.workspace.guest;
+  // The Mail tab while the instance offers the mail client to this person
+  // (docs/specs/mail.md: boot.instance.mailClient, absent while off).
+  const mailShown = !!boot.instance?.mailClient && !boot.workspace.guest;
   const layout = useSidebarLayout();
   const tabName = useSidebarTabName();
   // The tabs this sidebar shows, whether as a row or stacked: worked out
   // from the layout alone (Meetings while calendar or meetings are on).
-  const available = { calendar: calendarShown, chat: chatShown };
+  const available = { calendar: calendarShown, chat: chatShown, mail: mailShown };
   const visibleTabs: SidebarLayoutTab[] = visibleSidebarTabs(layout, available);
   const visibleIds = visibleTabs.map((tab) => tab.id);
   const tabItems: SidebarTabItem[] = visibleTabs.map((tab) => ({
@@ -246,6 +249,6 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
     showToast({ text: t("Ansicht in der Seitenleiste abgelegt", "View added to the sidebar") });
   });
   useSubscription(() => watchSidebarViewShortcut(addViewShortcut), []);
-  return { chatShown, meetingsShown, calendarShown, layout, visibleTabs, tabItems, tabNamesHidden, setTabNamesHidden, resetTab, sidebarTabs, chooseStacked, editLayout, moveTab, tabPresets, addTab, renamingTab, tabRowShown, setRenamingTab, renameTab, setTabIcon, removeTab, sidebarTabsOn, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
+  return { chatShown, meetingsShown, calendarShown, mailShown, layout, visibleTabs, tabItems, tabNamesHidden, setTabNamesHidden, resetTab, sidebarTabs, chooseStacked, editLayout, moveTab, tabPresets, addTab, renamingTab, tabRowShown, setRenamingTab, renameTab, setTabIcon, removeTab, sidebarTabsOn, drawerFilter, setDrawerFilter, touchHandles, setTouchHandles, tabsPossible, tabsActive, sidebarTab, tabsVisited, chooseSidebarTab, sidebarTabKey };
 }
 export type SidebarTabsState = ReturnType<typeof useSidebarTabs>;

@@ -43,6 +43,7 @@ export const SIDEBAR_TAB_KINDS = [
   "home",
   "meetings",
   "chat",
+  "mail",
   "tasks",
   "custom",
 ] as const;
@@ -364,8 +365,9 @@ export function legacyTabLayoutOf(
 // custom tabs always, Meetings while calendar or meetings are on. Unknown
 // kinds are skipped (kept in the layout). With none left, the default Home
 // tab stands in, so there is always one.
-// `chat`: the Chat tab (P3) shows only while the chat is on.
-export type SidebarAvailability = { calendar: boolean; chat?: boolean };
+// `chat`: the Chat tab (P3) shows only while the chat is on; `mail`: the
+// Mail tab only while the instance offers the mail client (docs/specs/mail.md).
+export type SidebarAvailability = { calendar: boolean; chat?: boolean; mail?: boolean };
 // Whether a section of this kind can show here (and "+ Add section" offers
 // it): the chat while it is on, upcoming meetings and events while the
 // calendar or meetings are (both never for guests: `available`); kinds of
@@ -384,18 +386,19 @@ export function visibleSidebarTabs(
       tab.kind === "home" ||
       tab.kind === "custom" ||
       (tab.kind === "meetings" && available.calendar) ||
-      (tab.kind === "chat" && !!available.chat),
+      (tab.kind === "chat" && !!available.chat) ||
+      (tab.kind === "mail" && !!available.mail),
   );
   return shown.length ? shown : defaultSidebarLayout().tabs.slice(0, 1);
 }
 // The tabs listed one below the other when there is no tab row (the tabs
-// are off, or only one shows): Meetings is left out beside others – its
-// month and events belong in a tab – unless rows were added to it, and
-// shown when it is the only one.
+// are off, or only one shows): Meetings and Mail are left out beside
+// others – the month and events, the mail folders belong in a tab – unless
+// rows were added to them, and shown when one is the only one.
 export function stackedSidebarTabs(
   visible: readonly SidebarLayoutTab[],
 ): SidebarLayoutTab[] {
-  const listed = visible.filter((tab) => tab.kind !== "meetings" || tab.shortcuts.length + tab.sections.length > 0);
+  const listed = visible.filter((tab) => (tab.kind !== "meetings" && tab.kind !== "mail") || tab.shortcuts.length + tab.sections.length > 0);
   return listed.length ? listed : [...visible];
 }
 // The tab in effect: the chosen one while it shows, else the first. Only
@@ -718,21 +721,25 @@ export const addTabOp = (tab: SidebarLayoutTab): SidebarLayoutOp => ({
   apply: (layout) => addSidebarTab(layout, tab),
 });
 // The built-in tabs offered again once removed: Meetings (empty: its
-// calendar shows on top) and Chat (with the chat section).
-export type SidebarTabPreset = "meetings" | "chat";
+// calendar shows on top), Chat (with the chat section) and Mail (empty: the
+// mail client's folders show on top).
+export type SidebarTabPreset = "meetings" | "chat" | "mail";
+export const MAIL_TAB_ID = "mail";
 // No tab or row of the layout has this id.
 export const sidebarIdFree = (layout: SidebarLayout, id: string) =>
   !layout.tabs.some((tab) => tab.id === id || tab.shortcuts.some((row) => row.id === id) || tab.sections.some((row) => row.id === id));
 // The built-in tabs offered by the "+": not there by kind, and their fixed
 // id taken by nothing else (else adding one would do nothing).
 export function offeredSidebarPresets(layout: SidebarLayout, available: SidebarAvailability): SidebarTabPreset[] {
-  const kinds: SidebarTabPreset[] = [...(available.calendar ? (["meetings"] as const) : []), ...(available.chat ? (["chat"] as const) : [])];
+  const kinds: SidebarTabPreset[] = [...(available.calendar ? (["meetings"] as const) : []), ...(available.chat ? (["chat"] as const) : []), ...(available.mail ? (["mail"] as const) : [])];
   return kinds.filter((kind) => !layout.tabs.some((tab) => tab.kind === kind) && sidebarIdFree(layout, presetTab(kind).id));
 }
 export const presetTab = (kind: SidebarTabPreset): SidebarLayoutTab =>
   kind === "meetings"
     ? { id: MEETINGS_TAB_ID, kind: "meetings", shortcuts: [], sections: [] }
-    : { id: CHAT_TAB_ID, kind: "chat", shortcuts: [], sections: [newSection("chat")] };
+    : kind === "mail"
+      ? { id: MAIL_TAB_ID, kind: "mail", shortcuts: [], sections: [] }
+      : { id: CHAT_TAB_ID, kind: "chat", shortcuts: [], sections: [newSection("chat")] };
 
 // A tab's name: trimmed, at most 60 characters; empty takes the name off,
 // so a built-in tab shows its default (in the person's language) again.

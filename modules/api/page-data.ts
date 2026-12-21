@@ -11,10 +11,11 @@ import { syncedUsage } from "@/modules/documents/synced-blocks";
 import { textBacklinks } from "@/modules/document-model/text-backlinks";
 import { notePresence, pagePresence } from "@/modules/document-model/page-presence";
 import { hiddenFileIds } from "@/modules/databases/row-files";
-import { dayEntry, journalDayDetails, mayResetJournalLock, journalOf, journalSettings } from "@/modules/journal/journal-extras";
+import { dayEntry, journalAppUnlock, journalDayDetails, journalLockPasskey, mayResetJournalLock, journalOf, journalSettings } from "@/modules/journal/journal-extras";
 import { pageLock, journalUnlock } from "@/modules/page-locks/page-locks";
 import { openProtection, protectedLockInfo } from "@/modules/page-locks/protected-pages";
 import { contactsPageData } from "@/modules/contacts/contacts";
+import { deviceCalendarPageData } from "@/modules/record-access/device-calendar-records";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { readOnlyFieldIds } from "@/modules/record-access/field-access";
 import { visibleFields } from "@/modules/record-access/visible-fields";
@@ -99,6 +100,9 @@ async function assemblePageData(user: Identity, pid: string, options: PageOption
   const meta = properties ? { properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : {};
   return { ...data, ...records, ...draft, ...shielded, ...meta };
 }
+async function journalLockInfo(user: Identity, journal: Page) {
+  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal), appUnlock: await journalAppUnlock(user, journal) };
+}
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
   const role = await pageRole(user, p);
@@ -112,11 +116,12 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     return {
       page: p,
       role,
-      // Owners of the workspace may reset the PIN from the lock screen.
+      // Owners of the workspace may reset the PIN from the lock screen;
+      // whoever set it may unlock with their passkey.
       // Whole rows go to permission checks or other modules: raw.
       locked: lock.protectedSpace
         ? { journalId: "", protected: await protectedLockInfo(user, lock.protectedSpace) }
-        : { journalId: lockedBy, canReset: await mayResetJournalLock(user, (await one<Page>("SELECT * FROM pages WHERE id=?", lockedBy))!) },
+        : await journalLockInfo(user, (await one<Page>("SELECT * FROM pages WHERE id=?", lockedBy))!),
       comments: [],
       snapshots: [],
       present: [],
@@ -229,6 +234,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       form: await withBlockedAnswers(await formSettings(pid), role),
       // Contacts databases: records kept by the LDAP directory (modules/contacts/contacts.ts).
       contacts: await contactsPageData(pid),
+      // Device calendars: records the phone's or Mac's calendar keeps (modules/record-access/device-calendar-records.ts).
+      deviceCalendar: await deviceCalendarPageData(pid),
     };
   }
   if (p.kind === "dashboard")

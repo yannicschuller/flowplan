@@ -359,8 +359,9 @@ async function calendarRecord(user: Identity, m: MeetingRow, calendar: { pageId:
   const views: View[] = JSON.parse(db.views);
   const view = views.find((v) => v.id === calendar.viewId);
   if (!view) return null;
-  const { start, end } = scheduleFields(fieldsList, view);
-  if (!start) return null;
+  const { start, end, computed } = scheduleFields(fieldsList, view);
+  // A calendar placed by a formula (#1385) takes no records with a date.
+  if (!start || computed) return null;
   const cells = { [fieldsList[0]?.id || "title"]: m.title, [start.id]: new Date(m.starts_at).toISOString() };
   if (end) cells[end.id] = new Date(m.starts_at + m.duration_min * 60_000).toISOString();
   const command = registeredCommandRunner();
@@ -379,8 +380,8 @@ async function moveCalendarRecord(user: Identity, m: MeetingRow) {
   const views: View[] = JSON.parse(db.views);
   const view = views.find((v) => v.type === "calendar");
   if (!view) return;
-  const { start, end } = scheduleFields(fieldsList, view);
-  if (!start) return;
+  const { start, end, computed } = scheduleFields(fieldsList, view);
+  if (!start || computed) return;
   const cells = { [fieldsList[0]?.id || "title"]: m.title, [start.id]: new Date(m.starts_at).toISOString() };
   if (end) cells[end.id] = new Date(m.starts_at + m.duration_min * 60_000).toISOString();
   const command = registeredCommandRunner();

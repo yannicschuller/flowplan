@@ -170,7 +170,7 @@ const BLOCK_DETAILS: BlockDetails = {
   // ---- Sharing & extending
   publishing: {
     icon: "Globe",
-    description: { de: "Seiten im Web veröffentlichen und Links für Menschen ohne Konto teilen.", en: "Publish pages on the web and share links with people without an account." },
+    description: { de: "Seiten und ganze Bereiche im Web veröffentlichen, mit Seitenleiste und Suche, und Links für Menschen ohne Konto teilen.", en: "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account." },
     content: { one: { de: "öffentlicher Link", en: "public link" }, other: { de: "öffentliche Links", en: "public links" } },
   },
   workflows: {

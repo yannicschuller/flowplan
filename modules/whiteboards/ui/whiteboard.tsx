@@ -644,7 +644,8 @@ export default function Whiteboard({
   // as in Settings → Appearance.
   const toggleDarkCanvas = () => {
     const before = whiteboardCanvas();
-    const next = before === "light" ? "theme" : "light";
+    // Dark now: light; light: back to the theme in dark mode, "Dunkel" in light mode (#1374).
+    const next = darkCanvas ? "light" : darkTheme ? "theme" : "dark";
     setWhiteboardCanvasLocal(next);
     api("/api/command", { action: "profile.whiteboardCanvas", whiteboardCanvas: next }).catch((e: Error) => {
       setWhiteboardCanvasLocal(before);
@@ -4492,8 +4493,8 @@ export default function Whiteboard({
           },
         ]
       : []),
-    // Only in dark mode, and only with an account to keep the choice (#399).
-    ...(darkTheme && userId && !guest
+    // In dark mode or on a dark canvas (#1374), and only with an account to keep the choice (#399).
+    ...((darkTheme || darkCanvas) && userId && !guest
       ? [
           {
             key: "dark-canvas",

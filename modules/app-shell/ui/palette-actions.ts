@@ -43,7 +43,8 @@ import {
   Plus,
   Keyboard,
   Info as InfoIcon,
-  Gift,
+  Megaphone,
+  EnvelopeSimple,
   ShieldCheck,
   Sun,
   Moon,
@@ -78,7 +79,7 @@ import { pageOpen as pageOpenPref } from "@/modules/database-model/page-open-pre
 import { snippetHit, jumpTo, byText } from "@/modules/app-shell/jump";
 import { openQuickCapture } from "./open-quick-capture";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
-export function paletteActions({ screen, data, t, addPage, setCapture, journalsByUse, openJournalToday, boot, setFind, setOnboardingStep, setOnboarding, mutate, openTemplates, setImportWizard, go, setCustomizeHome, chatShown, meetingsShown, setPlanning, hasLibrary, openLibraryHome, setStudyDeck, uiAi, featureShown, setAiCards, setNewWorkspace, setShortcuts, feedback, toPlace, dark, toggleTheme, toggleCollapsed, docList, toggleDocList, wide, splitShown, tabs, openSplitSearch, setFocusMode, canRead, reading, toggleReading, act, todayJournal, toggleTodayFavorite, commentsShown, showCommentsPanel, setPageExport, printOpenPage, setPageQr, startPresentation, setSourcePage, setHistory, setShare, canAsk, openAsk, placeShown, commandTab, openSplit, besideRoom, openPageAs, openPage }: {
+export function paletteActions({ screen, data, t, addPage, setCapture, journalsByUse, openJournalToday, boot, setFind, setOnboardingStep, setOnboarding, mutate, openTemplates, setImportWizard, go, setCustomizeHome, chatShown, mailShown, meetingsShown, setPlanning, hasLibrary, openLibraryHome, setStudyDeck, uiAi, featureShown, setAiCards, setNewWorkspace, setShortcuts, feedback, toPlace, dark, toggleTheme, toggleCollapsed, docList, toggleDocList, wide, splitShown, tabs, openSplitSearch, setFocusMode, canRead, reading, toggleReading, act, todayJournal, toggleTodayFavorite, commentsShown, showCommentsPanel, setPageExport, printOpenPage, setPageQr, startPresentation, setSourcePage, setHistory, setShare, canAsk, openAsk, placeShown, commandTab, openSplit, besideRoom, openPageAs, openPage }: {
   screen: Screen;
   data: PageData | null;
   t: ReturnType<typeof useT>;
@@ -96,6 +97,7 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
   go: (s: Screen, keepNav?: boolean) => void;
   setCustomizeHome: Dispatch<SetStateAction<number>>;
   chatShown: boolean;
+  mailShown: boolean;
   meetingsShown: boolean;
   setPlanning: Dispatch<SetStateAction<PlanMeeting | null>>;
   hasLibrary: boolean;
@@ -198,6 +200,7 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
       },
       { label: t("Posteingang öffnen", "Open inbox"), keywords: "inbox benachrichtigungen", icon: Bell, run: () => go("inbox") },
       ...(chatShown ? [{ label: t("Chat öffnen", "Open chat"), keywords: "chat kanal channel nachricht message", icon: ChatsCircle, module: "chat" as const, run: () => go("chat") }] : []),
+      ...(mailShown ? [{ label: t("Mail öffnen", "Open mail"), keywords: "mail e-mail email posteingang inbox imap", icon: EnvelopeSimple, run: () => go("mail") }] : []),
       ...(meetingsShown
         ? [
             { label: t("Meetings öffnen", "Open meetings"), keywords: t("meetings termine besprechung kalender", "meetings termine appointments calendar"), icon: CalendarCheck, module: "scheduling" as const, run: () => go("meetings") },
@@ -253,7 +256,7 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
       // the instance's own form; none when the instance switched it off.
       ...feedback().map((entry) => ({ label: entry.label, keywords: entry.keywords, icon: entry.icon, run: () => openFeedbackEntry(entry) })),
       { label: t("Über K-Note", "About K-Note"), keywords: t("über info version lizenz quellcode hilfe", "über info about version licence license source code help"), icon: InfoIcon, run: () => { if (!toPlace("settings/about")) location.hash = "settings/about"; } },
-      { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Gift, run: openWhatsNew },
+      { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Megaphone, run: openWhatsNew },
       // The instance's part of the settings (#532; formerly "Administration").
       ...(boot.user.isAdmin
         ? [{ label: t("Einstellungen: Instanz", "Settings: instance"), keywords: t("admin administration instanz betrieb", "admin administration instanz betrieb instance operations"), icon: ShieldCheck, run: () => { if (!toPlace(settingsHash({ area: "admin" }).slice(1))) location.hash = settingsHash({ area: "admin" }); } }]

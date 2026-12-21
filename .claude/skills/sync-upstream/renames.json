@@ -60,6 +60,11 @@
       "from": "tests/pexels-mock.ts",
       "to": "tests/pexels.test-utils.ts",
       "note": "anti-slop/test-file-names: a test helper is named <subject>.test-utils.ts"
+    },
+    {
+      "from": "lib/mail-app/route.ts",
+      "to": "modules/shared/mail-app-route.ts",
+      "note": "Layer rule: settings-kit (history-nav's navigation-place.ts) reads the mail route; the file has no imports, so it sits in shared instead of mail."
     }
   ]
 }

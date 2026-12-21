@@ -612,7 +612,7 @@ export function NotebookOverview({
             </p>
           )}
           {drag && (
-            <span className="notebook-drag-ghost position-fixed z-50 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--blue)] text-white [font-size:var(--text-md)] [font-weight:600] pointer-events-none [box-shadow:theme(--notebook-drag-shadow)]" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+            <span className="notebook-drag-ghost position-fixed z-50 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-(--radius-md) [background:var(--blue)] text-white [font-size:var(--text-md)] [font-weight:600] pointer-events-none [box-shadow:theme(--notebook-drag-shadow)]" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
               {drag.ids.length > 1 ? t(`${drag.ids.length} Blätter`, `${drag.ids.length} sheets`) : t(`Blatt ${(indexOf.get(drag.ids[0]) ?? 0) + 1}`, `Sheet ${(indexOf.get(drag.ids[0]) ?? 0) + 1}`)}
             </span>
           )}

@@ -25,6 +25,7 @@ import {
   type NoticeMemory,
 } from "@/modules/admin/limits-summary";
 import { resetText, useAiQuota } from "./ai-quota";
+import { useModuleShown } from "@/modules/feature-modules/feature-modules-client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { BANNER, BANNERS, BANNER_CLOSE, BANNER_ICONS, BANNER_LINK, BANNER_TEXT } from "./admin-parts";
@@ -73,13 +74,16 @@ function noticeMemory(userId: string) {
 
 export function LimitsNotice({ boot }: { boot: Bootstrap }) {
   const t = useT();
-  const quota = useAiQuota(quotaPossible(boot.ai, !!boot.user.demo));
+  // The AI switched off in Funktionen (#1374): no notice about its quota.
+  const aiShown = useModuleShown("ai");
+  const possible = aiShown && quotaPossible(boot.ai, !!boot.user.demo);
+  const quota = useAiQuota(possible);
   const userId = boot.user.id;
   const store = useMemo(() => noticeMemory(userId), [userId]);
   const storage = boot.myLimits ? storageSummary(boot.myLimits, t, LOCALE_TAG) : null;
   const ai = aiSummary(boot.ai, quota, t, LOCALE_TAG);
-  const loading = quotaPossible(boot.ai, !!boot.user.demo) && !quota;
-  const periodKey = ai.period ? aiPeriodKey(ai.period) : null;
+  const loading = possible && !quota;
+  const periodKey = aiShown && ai.period ? aiPeriodKey(ai.period) : null;
   const input = useMemo<NoticeInput>(() => ({
     storage: storage?.level || 0,
     ai: loading ? undefined : periodKey === null ? null : { level: ai.level, key: periodKey },

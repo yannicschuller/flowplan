@@ -119,7 +119,7 @@ import { leaveTo, replaceHash } from "@/modules/settings-kit/history-nav";
 import { cameFrom, recordPosition, type LastPlace } from "@/modules/databases/record-step";
 import { RecordCameFrom, RecordPager } from "@/modules/databases/ui/record-pager";
 import { useHistorySteps } from "@/modules/settings-kit/ui/history-buttons";
-import { NEW_TIMELINE, scheduleFields } from "@/modules/database-model/database-timeline";
+import { NEW_TIMELINE, placeableBy, scheduleFields } from "@/modules/database-model/database-timeline";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "@/modules/ui/ui/pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/modules/ui/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "@/modules/databases/ui/board-card-drag";
@@ -224,6 +224,7 @@ import { DatabaseExportMenu } from "@/modules/import-export/ui/record-export";
 import { DatabaseImportInput, DatabaseImportMenu, DatabaseImportSub } from "@/modules/databases/ui/database-import-menu";
 import { hasBookmarkLinks, useLinkCheck } from "@/modules/capture/ui/link-check";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked } from "@/modules/contacts/ui/contacts";
+import { DeviceCalendarNotice, deviceLocked } from "@/modules/calendar/ui/device-calendar-notice";
 import { RecordToPage } from "@/modules/databases/ui/record-to-page";
 import { RollupValue } from "@/modules/databases/ui/rollup-value";
 import {
@@ -341,6 +342,8 @@ import {
   formatTimestamp,
   isTimestampType,
   formatFieldNumber,
+  FORMULA_DATE_FORMAT,
+  formulaDateText,
   formulaFormats,
   formulaNumberFormat,
   numberFormats,
@@ -2968,9 +2971,15 @@ function DatabaseViewBody({
       ? describeRule(f.access?.write, "write", data.groups || [], t)
       : r && contactLocked(data.contacts, r.id, f.id)
         ? t("Kommt aus dem LDAP-Verzeichnis und wird dort gepflegt.", "Comes from the LDAP directory and is kept there.")
-        : undefined;
-  // Also properties of contacts the LDAP directory keeps (modules/contacts/contacts.ts).
-  const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id);
+        : r && deviceLocked(data.deviceCalendar, r.id, f.id)
+          ? t("Kommt aus dem Kalender auf dem Gerät und wird dort geändert.", "Comes from the calendar on the device and is changed there.")
+          : undefined;
+  // Also properties of contacts the LDAP directory keeps (modules/contacts/contacts.ts)
+  // and of events a device calendar keeps (modules/calendar/device-calendars.ts).
+  const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id) || deviceLocked(data.deviceCalendar, r.id, f.id);
+  // The calendar and the timeline move whole records: there the device's
+  // properties are locked for every record.
+  const scheduleLocked = data.deviceCalendar ? [...(data.readOnlyFields || []), ...data.deviceCalendar.fields] : data.readOnlyFields;
   // The database's version once this person's last change of the schema
   // is saved (see updateSchema).
   const expectedVersion = useRef(0);
@@ -3011,9 +3020,10 @@ function DatabaseViewBody({
   const unscheduleCommand = (rowId: string) => {
     if (!editable || (view.type !== "timeline" && view.type !== "calendar")) return null;
     const row = data.rows.find((r) => r.id === rowId);
-    const { start, end, invalidEnd } = scheduleFields(fields, view);
+    const { start, end, invalidEnd, computed } = scheduleFields(fields, view);
     const locked = new Set(data.readOnlyFields || []);
-    if (!row || !start || invalidEnd || row.role === "viewer" || locked.has(start.id) || (end && locked.has(end.id))) return null;
+    // Placed by a formula (#1385): its date is computed.
+    if (!row || !start || invalidEnd || computed || row.role === "viewer" || locked.has(start.id) || (end && locked.has(end.id))) return null;
     if (![start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "")) return null;
     return { action: "row.schedule", viewId: view.id, version: data.database.version, rowId, rowVersion: row.version, change: { operation: "clear" } };
   };
@@ -3022,9 +3032,9 @@ function DatabaseViewBody({
   const calendarDateEditable = (rowId: string) => {
     if (!editable || view.type !== "calendar") return false;
     const row = data.rows.find((r) => r.id === rowId);
-    const { start, end, invalidEnd } = scheduleFields(fields, view);
+    const { start, end, invalidEnd, computed } = scheduleFields(fields, view);
     const locked = new Set(data.readOnlyFields || []);
-    return !!row && !!start && !invalidEnd && row.role !== "viewer" && !locked.has(start.id) && !(end && locked.has(end.id));
+    return !!row && !!start && !invalidEnd && !computed && row.role !== "viewer" && !locked.has(start.id) && !(end && locked.has(end.id));
   };
   async function updateSchema(
     nextFields: Field[] = fields,
@@ -4261,6 +4271,16 @@ function DatabaseViewBody({
     // Formulas with the format "Link" (#1047): an http(s) address opens,
     // like a URL property; any other result stays text.
     if (formulaHref(f, v)) return <LinkValue type="url" value={v} />;
+    // Formulas with the format "Datum" and a date result (#1385): like a
+    // date property.
+    const formulaDate = formulaDateText(f, v);
+    if (formulaDate !== null)
+      return (
+        <span className="date-cell inline-flex items-center gap-fixed-5 [font-size:var(--text-sm)]">
+          <CalendarBlank size={14} />
+          <span className="date-cell-text">{formulaDate}</span>
+        </span>
+      );
     // Formulas with a number result take the chosen number format and unit.
     if (f.type === "formula" && isCellNumber(v) && formulaNumberFormat(f))
       return formatFieldNumber(v, f);
@@ -4285,6 +4305,7 @@ function DatabaseViewBody({
         .join(", ");
     else if (f.type === "date") text = isCellText(v) ? formatFieldDate(v, f) : "";
     else if (f.type === "number") text = isCellNumber(v) ? formatFieldNumber(v, f) : cellText(v);
+    else if (f.type === "formula" && formulaDateText(f, v) !== null) text = formulaDateText(f, v) || "";
     else if (f.type === "sprint") text = data.database.settings?.sprints?.find((s) => s.id === v)?.name || "";
     else if (f.type === "files") {
       const names = new Map((data.files || []).map((x) => [x.url, x.name]));
@@ -6756,8 +6777,9 @@ function DatabaseViewBody({
             <SettingsRow label={t("Datumsfeld", "Date field")}>
               <Select aria-label={t("Datumsfeld", "Date field")} value={view.dateField || ""} onChange={(e) => updateView({ dateField: e.target.value })}>
                 <option value="">{t("Automatisch", "Automatic")}</option>
+                {/* A calendar also by a formula with the format "Datum" (#1385). */}
                 {fields
-                  .filter((f) => f.type === "date")
+                  .filter((f) => placeableBy(f, view))
                   .map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
@@ -7244,6 +7266,7 @@ function DatabaseViewBody({
       {/* A related record on top of another view: its dialog only (#192);
           a record as a page of its own (#231): only the record. */}
       {!record && !pageRecord && (<>
+      {data.deviceCalendar && !compact && <DeviceCalendarNotice device={data.deviceCalendar} />}
       {/* Compact (#852): only a search field, while asked for or searching. */}
       {compact && (compactSearch || !!query) && (
         <div className="database-compact-search flex p-[0_theme(--spacing-fixed-40)_theme(--spacing-fixed-10)_0]">
@@ -8532,7 +8555,7 @@ function DatabaseViewBody({
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
           titleText={recordTitleText}
-          readOnlyFields={data.readOnlyFields}
+          readOnlyFields={scheduleLocked}
           editDateRequest={editDateRequest}
           openSetting={
             <label className="calendar-setting">
@@ -8571,7 +8594,7 @@ function DatabaseViewBody({
           editable={editable}
           viewEditable={viewEditable}
           selectedId={dockedId}
-          readOnlyFields={data.readOnlyFields}
+          readOnlyFields={scheduleLocked}
           headerExtra={phoneLayout ? undefined : <CalendarSubscribe pageId={page.id} viewId={view.id} />}
           onOpen={setRowId}
           onView={updateView}
@@ -9249,7 +9272,8 @@ function DatabaseViewBody({
                         // Another type starts without a default (#411).
                         defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
                         // "Link" is a format of formulas only (#1047).
-                        ...(f.format === LINK_FORMAT && e.target.value !== "formula" && { format: undefined }),
+                        // So is "Datum" (#1385).
+                        ...((f.format === LINK_FORMAT || f.format === FORMULA_DATE_FORMAT) && e.target.value !== "formula" && { format: undefined }),
                         // "Als Symbol" belongs to the type it was chosen for (#1079).
                         linkDisplay: undefined,
                         ...(e.target.value === "id" && !f.prefix && { prefix: suggestedPrefix(page.title) }),

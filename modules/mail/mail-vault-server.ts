@@ -1,6 +1,7 @@
 // The mail vault's storage (docs/specs/mail.md "Vault"): one row per person
 // in mail_vault, holding only what the browser encrypted (modules/mail/mail-vault.ts)
-// – the wrapped vault key (passphrase, recovery key, passkeys) and the
+// – the wrapped vault key (passphrase, recovery key, passkeys, apps with
+// biometrics) and the
 // encrypted account list. The server checks shapes and sizes, keeps
 // versions apart (a write must name the version it started from) and never
 // sees a key or a plaintext; nothing here can decrypt.
@@ -18,7 +19,7 @@
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { one, run } from "@/modules/platform/db";
-import { MAIL_VAULT_FORMAT, MAIL_VAULT_MAX_BYTES, MAIL_VAULT_MAX_PRF, type StoredVault, type VaultBody } from "./mail-vault";
+import { MAIL_VAULT_FORMAT, MAIL_VAULT_MAX_BYTES, MAIL_VAULT_MAX_DEVICES, MAIL_VAULT_MAX_PRF, type StoredVault, type VaultBody } from "./mail-vault";
 import type { Identity } from "@/modules/shared/types";
 
 const b64 = (max: number) => z.string().max(max).regex(/^[A-Za-z0-9+/]*={0,2}$/);
@@ -40,6 +41,16 @@ const prfWrap = z
     wrap: secretWrap,
   })
   .strict();
+// An app that unlocks with its biometrics (modules/mail/mail-vault.ts addDevice).
+const deviceWrap = z
+  .object({
+    id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
+    label: z.string().max(100),
+    createdAt: z.number().int().min(0),
+    wrap: secretWrap,
+  })
+  .strict();
+export const x25519PublicKey = b64(64).refine((value) => Buffer.from(value, "base64").length === 32, "Ungültiger Schlüssel.");
 const vaultData = z.object({ alg: z.literal("AES-256-GCM"), v: z.number().int().min(1).max(10), iv: b64(32), ct: b64(MAIL_VAULT_MAX_BYTES) }).strict();
 export const vaultBodySchema = z
   .object({
@@ -50,7 +61,16 @@ export const vaultBodySchema = z
       .array(prfWrap)
       .max(MAIL_VAULT_MAX_PRF)
       .refine((list) => new Set(list.map((p) => p.credentialId)).size === list.length, "Each passkey once."),
+    // Left out by a browser of an older build: the stored ones stay.
+    devices: z
+      .array(deviceWrap)
+      .max(MAIL_VAULT_MAX_DEVICES)
+      .refine((list) => new Set(list.map((d) => d.id)).size === list.length, "Each app once.")
+      .optional(),
     data: vaultData,
+    // The vault's key pair for shared mailboxes (modules/mail/mail-shares.ts). Left
+    // out, the stored one stays (a browser of an older build).
+    identity: z.object({ publicKey: x25519PublicKey, privateKey: vaultData }).strict().optional(),
   })
   .strict();
 export const vaultPutSchema = vaultBodySchema.extend({ baseVersion: z.number().int().min(1).nullable() }).strict();
@@ -65,10 +85,10 @@ export class MailVaultConflict extends HttpError {
   }
 }
 
-type Row = { version: number; format: number; wrapped_key_passphrase: string; wrapped_key_recovery: string; wrapped_key_prf: string | null; ciphertext: string; updated_at: number };
+type Row = { version: number; format: number; wrapped_key_passphrase: string; wrapped_key_recovery: string; wrapped_key_prf: string | null; wrapped_key_devices: string | null; ciphertext: string; updated_at: number; public_key: string | null; private_key: string | null };
 
 export async function getMailVault(user: Pick<Identity, "id">): Promise<StoredVault | null> {
-  const row = await one<Row>("SELECT version,format,wrapped_key_passphrase,wrapped_key_recovery,wrapped_key_prf,ciphertext,updated_at FROM mail_vault WHERE user_id=?", user.id);
+  const row = await one<Row>("SELECT version,format,wrapped_key_passphrase,wrapped_key_recovery,wrapped_key_prf,wrapped_key_devices,ciphertext,updated_at,public_key,private_key FROM mail_vault WHERE user_id=?", user.id);
   if (!row) return null;
   return {
     version: Number(row.version),
@@ -77,8 +97,16 @@ export async function getMailVault(user: Pick<Identity, "id">): Promise<StoredVa
     passphrase: JSON.parse(row.wrapped_key_passphrase),
     recovery: JSON.parse(row.wrapped_key_recovery),
     prf: row.wrapped_key_prf ? JSON.parse(row.wrapped_key_prf) : [],
+    devices: row.wrapped_key_devices ? JSON.parse(row.wrapped_key_devices) : [],
     data: JSON.parse(row.ciphertext),
+    ...(row.public_key && row.private_key ? { identity: { publicKey: row.public_key, privateKey: JSON.parse(row.private_key) } } : {}),
   };
+}
+
+// The public key others seal a shared mailbox's key for (null: no vault, or
+// one from before shared mailboxes that was not unlocked since).
+export async function mailPublicKey(userId: string): Promise<string | null> {
+  return (await one<{ public_key: string | null }>("SELECT public_key FROM mail_vault WHERE user_id=?", userId))?.public_key ?? null;
 }
 
 export async function mailVaultVersion(userId: string): Promise<number | null> {
@@ -96,8 +124,10 @@ export async function putMailVault(user: Pick<Identity, "id">, input: MailVaultP
     recovery: JSON.stringify(body.recovery),
     prf: body.prf.length ? JSON.stringify(body.prf) : null,
     data: JSON.stringify(body.data),
+    privateKey: body.identity ? JSON.stringify(body.identity.privateKey) : null,
+    devices: body.devices?.length ? JSON.stringify(body.devices) : null,
   };
-  const size = fields.passphrase.length + fields.recovery.length + (fields.prf?.length ?? 0) + fields.data.length;
+  const size = fields.passphrase.length + fields.recovery.length + (fields.prf?.length ?? 0) + (fields.devices?.length ?? 0) + fields.data.length + (fields.privateKey?.length ?? 0);
   if (size > MAIL_VAULT_MAX_BYTES) throw new HttpError(413, "Der Mail-Tresor ist zu groß.");
   // A new vault starts at the time in ms, above any version a deleted one reached, so a
   // device that still holds the old version cannot overwrite it.
@@ -134,10 +164,24 @@ export async function putMailVault(user: Pick<Identity, "id">, input: MailVaultP
           )
         ).changes;
   if (!Number(changes)) throw new MailVaultConflict(await mailVaultVersion(user.id));
+  // The apps that unlock (modules/mail/mail-vault.ts addDevice): an older build
+  // leaves them out and keeps the stored ones; a new vault starts without.
+  if (body.devices !== undefined || baseVersion === null) await run("UPDATE mail_vault SET wrapped_key_devices=? WHERE user_id=?", fields.devices, user.id);
+  if (body.identity) {
+    // A new key pair (a vault made again): the mailbox keys sealed for the
+    // old one open nothing any more; a person with access seals them anew.
+    const before = await mailPublicKey(user.id);
+    if (before !== body.identity.publicKey) await run("DELETE FROM mail_share_keys WHERE user_id=?", user.id);
+    await run("UPDATE mail_vault SET public_key=?,private_key=? WHERE user_id=?", body.identity.publicKey, fields.privateKey, user.id);
+  }
   return { version: baseVersion === null ? created : baseVersion + 1, updatedAt: now };
 }
 
 export async function deleteMailVault(user: Pick<Identity, "id">) {
+  // The key pair goes with the vault: so do the mailbox keys sealed for it
+  // (access to shared mailboxes stays; they are sealed again for the new
+  // vault by someone who has them).
+  await run("DELETE FROM mail_share_keys WHERE user_id=?", user.id);
   return { deleted: Number((await run("DELETE FROM mail_vault WHERE user_id=?", user.id)).changes) > 0 };
 }
 

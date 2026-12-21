@@ -140,9 +140,13 @@ export async function copyPublication(user: Identity, input: { token?: string; w
     });
   // Parents before children, so every copy can be attached immediately.
   const ordered: Page[] = [];
+  // The tops: the published page – or, for a published space, every page
+  // whose parent is not part of it (its top-level pages).
+  const inTree = new Set(pages.map((p) => p.id));
+  const top = (x: Page) => x.id === root.id || !x.parent_id || !inTree.has(x.parent_id);
   const visit = (parent: string | null) => {
     for (const p of pages.filter((x) =>
-      parent === null ? x.id === root.id : x.parent_id === parent,
+      parent === null ? top(x) : x.parent_id === parent && !top(x),
     )) {
       ordered.push(p);
       visit(p.id);
@@ -158,7 +162,7 @@ export async function copyPublication(user: Identity, input: { token?: string; w
       user.id,
       p.id === root.id ? `${p.title} ${ct("(Kopie)", "(copy)")}` : p.title,
       p.kind,
-      p.id === root.id ? null : pageIds.get(p.parent_id!) || null,
+      top(p) ? null : pageIds.get(p.parent_id!) || null,
     );
     pageIds.set(p.id, copy);
   }

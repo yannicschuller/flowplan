@@ -17,6 +17,7 @@ import {
   FilePlus,
   FolderSimplePlus,
   GearSix,
+  Globe,
   Link as LinkIcon,
   Trash,
 } from "@phosphor-icons/react";
@@ -46,6 +47,8 @@ export type SubspaceMenuProps = {
   onCopyLink: () => void;
   onOffline?: (keep: boolean) => void;
   onExport?: () => void;
+  // "Im Web veröffentlichen …" (modules/publishing/space-publication.ts).
+  onPublish?: () => void;
   onDelete?: () => void;
   onClose: () => void;
   // Back to the row once the menu closes without opening anything else.
@@ -139,6 +142,12 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
             <Dropdown.Item className="dropdown-item" onSelect={props.onExport}>
               <DownloadSimple />
               {t("Als Markdown exportieren …", "Export as Markdown …")}
+            </Dropdown.Item>
+          )}
+          {props.onPublish && (
+            <Dropdown.Item className="dropdown-item" onSelect={props.onPublish}>
+              <Globe />
+              {t("Im Web veröffentlichen …", "Publish on the web …")}
             </Dropdown.Item>
           )}
           {props.onDelete && (

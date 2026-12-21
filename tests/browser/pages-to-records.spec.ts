@@ -42,7 +42,28 @@ test("two selected pages dragged onto a database become two records", async ({ p
   await row(first).locator(".page-nav-title").click({ modifiers: ["Shift"] });
   await row(second).locator(".page-nav-title").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.getByText("2 ausgewählt")).toBeVisible();
-  await row(second).dragTo(row(database));
+  // The drag in one task of the page, at the rows' places right then: other
+  // specs create pages in the same demo workspace meanwhile, and a mouse
+  // drag that measures first and presses later can grab a row that moved
+  // in between.
+  await page.evaluate(
+    ({ from, to }) => {
+      const source = document.querySelector<HTMLElement>(`.page-nav[data-page-id="${from}"]`)!;
+      const target = document.querySelector<HTMLElement>(`.page-nav[data-page-id="${to}"]`)!;
+      const dataTransfer = new DataTransfer();
+      const at = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      };
+      const fire = (el: HTMLElement, type: string) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, ...at(el) }));
+      fire(source, "dragstart");
+      fire(target, "dragenter");
+      fire(target, "dragover");
+      fire(target, "drop");
+      fire(source, "dragend");
+    },
+    { from: second, to: database },
+  );
 
   const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });
   await expect(dialog).toContainText("2 Seite(n) kommen in die gewählte Datenbank.");

@@ -43,6 +43,7 @@ import { rememberMoveTarget, type MoveTarget } from "@/modules/database-model/mo
 import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier } from "@/modules/capture/inbox-sort-match";
 import type { SortFile, SortItem, applySort, sortQueue } from "../inbox-sort";
 import { slot, type Slots } from "@/modules/ui/host-slots";
+import { moduleShown } from "@/modules/feature-modules/feature-modules-client";
 
 type Queue = Awaited<ReturnType<typeof sortQueue>>;
 type AiProposal = { state: "loading" } | { state: "failed" } | { state: "done"; target: string | null; title: string; content: string };
@@ -95,7 +96,8 @@ function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
   useAbortableTask(load, {
     reload,
     onSuccess: (next) => {
-      setQueue(next);
+      // The AI switched off in Funktionen (#1374): no AI suggestion.
+      setQueue(moduleShown("ai") ? next : { ...next, ai: false });
       setItems(next.items);
       // Stay on the same item after saving rules.
       setIndex(Math.max(0, keep ? next.items.findIndex((i) => i.rowId === keep) : 0));

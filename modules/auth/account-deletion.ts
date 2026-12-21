@@ -185,7 +185,12 @@ const PERSONAL = [
   "e2ee_identities",
   // The mail client's encrypted vault (docs/specs/mail.md).
   "mail_vault",
+  "mail_share_keys",
+  "mail_share_people",
+  // Device calendars (modules/calendar/device-calendars.ts): the databases stay.
+  "device_calendar_links",
   "app_devices",
+  "app_unlock_keys",
   "idempotency_keys",
   "push_tests",
   "background_jobs",
@@ -433,6 +438,9 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   await orm.delete(callAttendanceTable).where(eq(callAttendanceTable.person_id, userId));
   // Own collections (#86), shared ones too: they are queries of this person.
   await orm.delete(collectionsTable).where(eq(collectionsTable.owner_id, userId));
+  // Mailboxes this person shared (modules/mail/mail-shares.ts): the sharing ends.
+  // Raw: the table has no schema file.
+  await run("DELETE FROM mail_shares WHERE owner_id=?", userId);
   await orm.delete(grantsTable).where(eq(grantsTable.user_id, userId));
   // Open requests for someone (#528): nobody asks any more.
   await orm.delete(accessRequestsTable).where(eq(accessRequestsTable.requested_by, userId));

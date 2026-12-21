@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CALLOUT_TYPES, type CalloutType } from "@/modules/document-model/callout-kinds";
 export { CALLOUT_TYPES, type CalloutType } from "@/modules/document-model/callout-kinds";
+import { mailCardAttrs, mailCardDataAttributes, mailCardDate, mailCardFromElement } from "@/modules/document-model/mail-card";
 import { DrawBlock } from "@/modules/document-model/draw-block-node";
 import { Suggestion } from "./suggestions";
 import { BlockReactionAttribute } from "./block-reactions";
@@ -1580,7 +1581,47 @@ export const LinkCard = Node.create({
     ];
   },
 });
+// A mail from the mail client (docs/specs/mail.md "Mail cards",
+// modules/document-model/mail-card.ts): subject, sender, date and an excerpt only if the
+// person inserting it chose one, plus a reference of hashes. The editor
+// draws it with a note and opens the mail for who has the mailbox
+// (modules/mail/ui/mail-card-view.ts).
+export const MailCard = Node.create({
+  name: "mailCard",
+  group: "block",
+  atom: true,
+  addAttributes() {
+    return {
+      account: { default: "" },
+      folder: { default: "" },
+      message: { default: "" },
+      uid: { default: 0 },
+      subject: { default: "" },
+      from: { default: "" },
+      date: { default: "" },
+      excerpt: { default: "" },
+    };
+  },
+  parseHTML: () => [
+    {
+      tag: "div[data-mail-card]",
+      getAttrs: (element) => mailCardFromElement(element as HTMLElement) ?? false,
+    },
+  ],
+  renderHTML: ({ node }) => {
+    const attrs = mailCardAttrs(node.attrs);
+    if (!attrs) return ["p", {}, String(node.attrs.subject || "Mail")];
+    const meta = [attrs.from, mailCardDate(attrs.date)].filter(Boolean).join(" · ");
+    return [
+      "div",
+      { class: "mail-card", ...mailCardDataAttributes(attrs) },
+      ["strong", {}, attrs.subject || "Mail"],
+      ["span", {}, meta],
+      ...(attrs.excerpt ? [["p", {}, attrs.excerpt]] : []),
+    ];
+  },
+});
 // Tags in the text (#984, modules/document-model/tag-mention.ts).
-documentExtensions.push(Mention, PageLink, TagMention, Columns, Column, Tabs, Tab, Media, LinkCard, Citation, Bibliography, ...meetingExtensions);
+documentExtensions.push(Mention, PageLink, TagMention, Columns, Column, Tabs, Tab, Media, LinkCard, MailCard, Citation, Bibliography, ...meetingExtensions);
 // A date in the text (#983, modules/document-model/date-chip-node.ts).
 documentExtensions.push(DateChip);
