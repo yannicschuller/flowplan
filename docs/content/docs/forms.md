@@ -30,7 +30,7 @@ Pflichtfelder und Eingabetypen prüft Flowplan im Browser und auf dem Server. Da
 
 **Formatierte Beschreibungen** {since=0.9.8}: Die Beschreibung des Formulars und die Hilfetexte der Fragen sind kleine Editoren. Markierter Text bekommt über eine kleine Leiste **fett**, *kursiv*, unterstrichen, durchgestrichen, `Code`, einen Link (http, https oder mailto) oder eine Textfarbe; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ und ++⌘ K++ gehen auch. <kbd>Enter</kbd> beginnt eine neue Zeile. So erscheint es im Formular in Flowplan und im veröffentlichten Formular; bisherige Beschreibungen bleiben, wie sie sind.
 
-### Langer Text mit Formatierung und Bildern {since=0.15.1}
+### Langer Text mit Formatierung und Bildern {since=0.16.0}
 
 Eine Frage mit langem Text kann formatierten Text und Bilder aufnehmen, wie das Dokument eines Eintrags. Schalte dazu in **Formular gestalten** bei der Frage **Formatierung und Bilder** ein; neue Fragen mit langem Text haben es an, bestehende Formulare behalten ihr einfaches Textfeld, bis du es einschaltest.
 

@@ -38,8 +38,8 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
 - **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
 - While you scroll, the header row stays at the top, also in documents, open records and the split view. {since=0.9.7}
-- **Wrap cells** under **Configure view** shows the whole content of every cell on several lines (at most ten, then "…"). Per view, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails; a click opens them to page through. {since=0.15.1}
-- Per view under **Configure view**: **Alternate row shading** {since=0.15.1} gives every other row a subtle background. **Table style** {since=0.15.1}: **Classic** (the default) with a frame, column lines and shaded header rows, or **Minimal** with only light lines between the rows. **Collapse all groups** and **Expand all groups** are icons at the end of the tab row (on a computer when you point at the view).
+- **Wrap cells** under **Configure view** shows the whole content of every cell on several lines (at most ten, then "…"). Per view, also in linked databases and published tables. {since=0.12.3} Images of a Files property then sit side by side as thumbnails; a click opens them to page through. {since=0.16.0}
+- Per view under **Configure view**: **Alternate row shading** {since=0.16.0} gives every other row a subtle background. **Table style** {since=0.16.0}: **Classic** (the default) with a frame, column lines and shaded header rows, or **Minimal** with only light lines between the rows. **Collapse all groups** and **Expand all groups** are icons at the end of the tab row (on a computer when you point at the view).
 
 ## Board
 
@@ -114,7 +114,7 @@ Good to know:
 - **Conflicts**: when both sides change the same event, the later change wins, noted in the audit log.
 - **Permissions**: only records you may see and edit go to the calendar and are changed by it. Workflow and automations apply as for any change.
 - **Range**: events from 90 days back to one year ahead. Recurring events from the calendar arrive as single records; a recurring record goes to the calendar with its first date.
-- **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.15.1} ends all its syncs; revoking access at Google or Microsoft works too.
+- **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.16.0} ends all its syncs; revoking access at Google or Microsoft works too.
 - An administrator sets up the providers once, see [Configuration](/configuration-integrations#calendar-sync).
 
 ## Sprints

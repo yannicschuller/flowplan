@@ -6,7 +6,7 @@ keywords: terms, glossary, moving, Notion, AFFiNE, Anytype, Obsidian, Evernote, 
 
 What you know from Notion, AFFiNE, Anytype, Obsidian, Evernote, Confluence, Google Docs or BookStack – and what it is called in Flowplan.
 
-The [introduction](/settings#the-introduction) shows the same overview in the step **What it's called here**, after you picked a tool under **Where are you coming from?**, and so does **Settings → About Flowplan → Terms for switchers** at any time {since=0.15.1}. **The same** means the same idea under this name; **similar**: close, with the difference in the note; **no counterpart**: Flowplan has nothing comparable – the note says what to use instead. How to bring your content over is in [Moving to Flowplan](/migrate).
+The [introduction](/settings#the-introduction) shows the same overview in the step **What it's called here**, after you picked a tool under **Where are you coming from?**, and so does **Settings → About Flowplan → Terms for switchers** at any time {since=0.16.0}. **The same** means the same idea under this name; **similar**: close, with the difference in the note; **no counterpart**: Flowplan has nothing comparable – the note says what to use instead. How to bring your content over is in [Moving to Flowplan](/migrate).
 
 ## What stays the same everywhere {since=0.9.7}
 

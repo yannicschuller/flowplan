@@ -43,7 +43,7 @@ Unter **… → Statusregeln und Erledigt** legst du es fest, wenn es anders sei
 ## Wann ist ein Eintrag fällig?
 
 „Meine Aufgaben“, die Erinnerungen an fällige Einträge (auch die tägliche Übersicht für Chat-Apps und Webhooks), die Widgets der App und die Schnellerfassung nehmen das Fälligkeitsdatum einer Datenbank. Unter **… → Statusregeln und Erledigt → Fälligkeitsdatum** wählst du:
-- **Automatisch** (Standard): eine Datums-Eigenschaft, die wie ein Fälligkeitsdatum heißt – etwa „Fällig“, „Deadline“, „Échéance“ oder „截止日期“, danach Namen wie „Termin“ oder „Gültig bis“ –, sonst die erste Datums-Eigenschaft. Beginnt dort ein Zeitraum (Kalender- oder Zeitleisten-Ansicht), zählt sein Ende, falls gesetzt. {since=0.15.1} Die Auswahl zeigt, welche das gerade ist.
+- **Automatisch** (Standard): eine Datums-Eigenschaft, die wie ein Fälligkeitsdatum heißt – etwa „Fällig“, „Deadline“, „Échéance“ oder „截止日期“, danach Namen wie „Termin“ oder „Gültig bis“ –, sonst die erste Datums-Eigenschaft. Beginnt dort ein Zeitraum (Kalender- oder Zeitleisten-Ansicht), zählt sein Ende, falls gesetzt. {since=0.16.0} Die Auswahl zeigt, welche das gerade ist.
 - **Eine bestimmte Datums-Eigenschaft**, z. B. „Fin de validité“ statt „Date d'achat“.
 - **Kein Fälligkeitsdatum**: Einträge erscheinen überall ohne Datum und lösen keine Erinnerungen aus.
 
@@ -129,7 +129,7 @@ In einem Board legst du unter **Ansicht → WIP-Limits** eine Höchstzahl je Spa
 - Wird es mehr, ist die Spalte markiert.
 - Mit **sperren** nimmt die Spalte keine weiteren Einträge an – egal, von wo sie kommen.
 
-## SLA {since=0.15.1}
+## SLA {since=0.16.0}
 
 **… → SLA (Fristen)** gibt neuen Einträgen Fristen für die **erste Antwort** und die **Lösung**, in **Arbeitszeit** (Arbeitstage, Uhrzeiten, Zeitzone, Feiertage).
 
