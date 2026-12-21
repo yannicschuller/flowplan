@@ -2,7 +2,7 @@ import { assertMayPublish } from "./public-sharing";
 import { privateRecordPageIds } from "./record-pages";
 import { z } from "zod";
 import { all, one, run, id, lockFor } from "./db";
-import { requirePage } from "./permissions";
+import { requirePageSharer } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "./journal-extras";
 import { HttpError } from "./auth";
 import { requireModule } from "./instance-modules";
@@ -23,7 +23,7 @@ export type ShareLink = {
   expires_at: number | null;
 };
 export async function listShareLinks(user: Identity, pageId: string): Promise<ShareLink[]> {
-  await requirePage(user, pageId, true);
+  await requirePageSharer(user, pageId);
   return (await all<Omit<ShareLink, "password"> & { password: number }>(
     `SELECT token,name,role,include_children,password_hash IS NOT NULL password,expires_at,
     (SELECT count(*) FROM share_link_pages p WHERE p.token=l.token) count
@@ -37,7 +37,7 @@ export async function manageShareLink(
   input: Record<string, unknown>,
 ) {
   const pageId = z.string().uuid().parse(input.pageId);
-  const root = await requirePage(user, pageId, true);
+  const root = await requirePageSharer(user, pageId);
   // A journal behind a PIN is shared only by someone who has entered it.
   await requireUnlocked(user, root);
   if (input.action !== "share.revoke" && root.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.");
@@ -76,7 +76,7 @@ export async function manageShareLink(
       "SELECT s.page_id id FROM share_link_pages s JOIN pages p ON p.id=s.page_id WHERE s.token=? AND p.deleted_at IS NULL",
       token,
     )) {
-      await requirePage(user, page.id, true);
+      await requirePageSharer(user, page.id);
       if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
     }
     await run("UPDATE share_links SET role=? WHERE token=?", role, token);
@@ -115,7 +115,7 @@ export async function manageShareLink(
   if (belowPrivate.size) pages.splice(0, pages.length, ...pages.filter((p) => !belowPrivate.has(p.id)));
   const locked = await lockedPageIds(user, root.workspace_id);
   for (const page of pages) {
-    await requirePage(user, page.id, true);
+    await requirePageSharer(user, page.id);
     if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
   }
   // Who may share publicly (#819, lib/public-sharing.ts).
