@@ -7,9 +7,10 @@
 // suggestions in the browser.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PencilSimple, Plus, Trash } from "@phosphor-icons/react";
-import { MAX_SNIPPETS, SNIPPET_NAME_MAX, SNIPPET_TEXT_MAX, type MailSnippet } from "@/lib/mail-app/accounts";
+import { MAX_SNIPPETS, SNIPPET_NAME_MAX, SNIPPET_SUBJECT_MAX, SNIPPET_TEXT_MAX, type MailSnippet } from "@/lib/mail-app/accounts";
 import type { Address } from "@/lib/mail-app/addresses";
 import { contactsFromRecords, matchSnippets, newSnippetId } from "@/lib/mail-app/compose";
+import { recordValues, type PlaceholderContext } from "@/lib/mail-app/placeholders";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { api } from "../ui";
@@ -19,18 +20,36 @@ import { mailErrorText, useMail, useMailContext } from "./use-mail";
 // ---- Contacts ----
 
 const CONTACTS_TTL_MS = 5 * 60_000;
-const contactsCache = new Map<string, { at: number; contacts: Promise<Address[]> }>();
+type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string }[] }; rows?: { cells: Record<string, unknown> }[] };
+const contactsCache = new Map<string, { at: number; data: Promise<ContactsData> }>();
+
+function contactsData(databaseId: string): Promise<ContactsData> {
+  const known = contactsCache.get(databaseId);
+  if (known && Date.now() - known.at < CONTACTS_TTL_MS) return known.data;
+  const data = api<ContactsData>(`/api/pages/${encodeURIComponent(databaseId)}`);
+  contactsCache.set(databaseId, { at: Date.now(), data });
+  data.catch(() => contactsCache.delete(databaseId));
+  return data;
+}
 
 // The addresses of a database's records, kept five minutes.
 export function loadContacts(databaseId: string): Promise<Address[]> {
-  const known = contactsCache.get(databaseId);
-  if (known && Date.now() - known.at < CONTACTS_TTL_MS) return known.contacts;
-  const contacts = api<{ database?: { fields: { id: string; name: string; type: string }[] }; rows?: { cells: Record<string, unknown> }[] }>(`/api/pages/${encodeURIComponent(databaseId)}`).then((data) =>
-    data.database ? contactsFromRecords(data.database.fields, data.rows ?? []) : [],
-  );
-  contactsCache.set(databaseId, { at: Date.now(), contacts });
-  contacts.catch(() => contactsCache.delete(databaseId));
-  return contacts;
+  return contactsData(databaseId).then((data) => (data.database ? contactsFromRecords(data.database.fields, data.rows ?? []) : []));
+}
+
+// The placeholders' values (#1441, lib/mail-app/placeholders.ts) of the
+// record an address belongs to: null when no record has it.
+export type ContactValues = (address: string) => Map<string, string> | null;
+export function loadContactValues(databaseId: string, ctx: PlaceholderContext): Promise<ContactValues> {
+  return contactsData(databaseId).then((data) => {
+    const fields = data.database?.fields ?? [];
+    const byAddress = new Map<string, Record<string, unknown>>();
+    for (const row of data.rows ?? []) for (const a of contactsFromRecords(fields, [row])) if (!byAddress.has(a.address)) byAddress.set(a.address, row.cells);
+    return (address: string) => {
+      const cells = byAddress.get(address.trim().toLowerCase());
+      return cells ? recordValues(fields, cells, ctx) : null;
+    };
+  });
 }
 
 // ---- Snippets in the editor ----
@@ -139,6 +158,7 @@ export function SnippetsEditor() {
           {snippets.map((s) => (
             <li key={s.id}>
               <span className="mail-snippets-name">/{s.name}</span>
+              {s.subject && <span className="mail-snippets-kind">{t("Vorlage", "Template")}</span>}
               <span className="muted mail-snippets-text">{s.text.replace(/\s+/g, " ").slice(0, 60)}</span>
               <IconButton size="sm" label={t(`„${s.name}“ bearbeiten`, `Edit “${s.name}”`)} icon={<PencilSimple size={14} />} onClick={() => setEditing(s)} />
               <IconButton size="sm" label={t(`„${s.name}“ löschen`, `Delete “${s.name}”`)} icon={<Trash size={14} />} onClick={() => void save(snippets.filter((x) => x.id !== s.id))} />
@@ -151,7 +171,8 @@ export function SnippetsEditor() {
           className="mail-snippet-form"
           onSubmit={(e) => {
             e.preventDefault();
-            const clean = { ...editing, name: editing.name.trim().replace(/\s+/g, "-").slice(0, SNIPPET_NAME_MAX) };
+            const subject = (editing.subject ?? "").replace(/[\r\n]+/g, " ").trim();
+            const clean: MailSnippet = { id: editing.id, text: editing.text, name: editing.name.trim().replace(/\s+/g, "-").slice(0, SNIPPET_NAME_MAX), ...(subject ? { subject } : {}) };
             if (!clean.name) return setError(t("Bitte einen Namen eingeben.", "Please enter a name."));
             const exists = snippets.some((s) => s.id === clean.id);
             void save(exists ? snippets.map((s) => (s.id === clean.id ? clean : s)) : [...snippets, clean]);
@@ -162,9 +183,19 @@ export function SnippetsEditor() {
             <input ref={name} value={editing.name} maxLength={SNIPPET_NAME_MAX} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder={t("gruss", "regards")} />
           </label>
           <label>
+            {t("Betreff (macht daraus eine Vorlage)", "Subject (makes it a template)")}
+            <input value={editing.subject ?? ""} maxLength={SNIPPET_SUBJECT_MAX} onChange={(e) => setEditing({ ...editing, subject: e.target.value })} placeholder={t("optional", "optional")} />
+          </label>
+          <label>
             {t("Text", "Text")}
             <textarea value={editing.text} rows={4} maxLength={SNIPPET_TEXT_MAX} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
           </label>
+          <p className="muted mail-setting-note">
+            {t(
+              "Platzhalter aus dem Datensatz des Empfängers (Kontakte aus Datenbank): {Vorname}, {Firma} oder jede Eigenschaft, mit Ersatz {Vorname|zusammen}.",
+              "Placeholders from the recipient's record (contacts from a database): {First name}, {Company} or any property, with a fallback {First name|there}.",
+            )}
+          </p>
           <div className="mail-actions-row">
             <Button size="sm" onClick={() => setEditing(null)}>
               {t("Abbrechen", "Cancel")}

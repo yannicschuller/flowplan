@@ -4,8 +4,9 @@
 // the workspace's people, addresses written to before and the contacts
 // database (all in the browser), subject, plain-text body with the account's
 // signature (above or below the quote; an HTML signature goes into an HTML
-// part), text snippets with "/" or the picker (./compose-helpers.tsx, loaded
-// on first use),
+// part), text snippets and templates with "/" or the picker
+// (./compose-helpers.tsx, loaded on first use) – their placeholders filled
+// from the recipient's record in the contacts database (#1441),
 // attachments (picker or drop, size checked), drafts saved to the account's
 // Drafts folder while writing, "Mit KI schreiben/verbessern" where the
 // administrators allow it. Sending waits the undo time (lib/mail-app/send-queue.ts).
@@ -19,6 +20,7 @@ import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } fro
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount, type MailSnippet } from "@/lib/mail-app/accounts";
 import { composeBody, htmlWithSignature, insertText, matchSnippets, slashQuery } from "@/lib/mail-app/compose";
+import { fillPlaceholders, hasPlaceholders, oneLine } from "@/lib/mail-app/placeholders";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import { completeToken, currentToken, formatAddressForField, parseAddressList, suggestAddresses, type Address } from "@/lib/mail-app/addresses";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
@@ -32,6 +34,7 @@ import { Button, IconButton } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
+import type { ContactValues } from "./compose-helpers";
 
 const SnippetSuggestions = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetSuggestions })));
 const SnippetPicker = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetPicker })));
@@ -252,18 +255,46 @@ export function MailCompose({
 
   // The contacts database's addresses (Mail settings), loaded with the helpers.
   const [contacts, setContacts] = useState<Address[]>([]);
+  const [contactValues, setContactValues] = useState<ContactValues | null>(null);
   const contactsDatabase = snapshot.settings.contactsDatabase;
   useEffect(() => {
-    if (!contactsDatabase) return setContacts([]);
+    if (!contactsDatabase) {
+      setContactValues(null);
+      return setContacts([]);
+    }
     let live = true;
     void import("./compose-helpers")
-      .then((m) => m.loadContacts(contactsDatabase))
-      .then((list) => live && setContacts(list))
+      .then(async (m) => {
+        const list = await m.loadContacts(contactsDatabase);
+        const values = await m.loadContactValues(contactsDatabase, { locale: LOCALE_TAG, yes: t("ja", "yes"), no: t("nein", "no") });
+        if (!live) return;
+        setContacts(list);
+        setContactValues(() => values);
+      })
       .catch(() => undefined);
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactsDatabase]);
+  // Placeholders of a snippet or template (lib/mail-app/placeholders.ts):
+  // filled from the record of the one recipient when it is known; else
+  // they stay in the text and are filled (or take their fallbacks) when
+  // the mail is sent.
+  const templated = useRef(false);
+  const recipientValues = (to: string) => {
+    const list = parseAddressList(to).addresses;
+    return list.length === 1 && contactValues ? contactValues(list[0].address) : null;
+  };
+  const fillNow = (text: string) => {
+    if (!hasPlaceholders(text)) return text;
+    const values = recipientValues(draftRef.current.to);
+    if (!values) {
+      templated.current = true;
+      return text;
+    }
+    return fillPlaceholders(text, values).text;
+  };
 
   // Text snippets: "/name" in the text, or the picker.
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -284,11 +315,12 @@ export function MailCompose({
     const area = bodyRef.current;
     const end = area ? area.selectionEnd : draft.body.length;
     const start = from ?? (area ? area.selectionStart : draft.body.length);
-    const next = insertText(draft.body, start, end, snippet.text);
+    const next = insertText(draft.body, start, end, fillNow(snippet.text));
     caretAfter.current = next.caret;
     setSlash(null);
     setPickerOpen(false);
-    update({ body: next.text });
+    // A template also fills an empty subject.
+    update(snippet.subject && !draft.subject.trim() ? { body: next.text, subject: oneLine(fillNow(snippet.subject)) } : { body: next.text });
   };
   const onBodyKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!slashItems.length || !slash) return;
@@ -355,19 +387,22 @@ export function MailCompose({
 
   const send = (later = false) => {
     if (!account) return setError(t("Bitte zuerst ein Konto hinzufügen.", "Please add an account first."));
-    const built = draftMessage(draft, account);
+    // Placeholders still in the text: the recipient's values or the fallbacks.
+    const values = templated.current ? recipientValues(draft.to) : null;
+    const filled = templated.current ? { ...draft, subject: oneLine(fillPlaceholders(draft.subject, values).text), body: fillPlaceholders(draft.body, values).text } : draft;
+    const built = draftMessage(filled, account);
     if (built.invalid.length) return setError(t(`Diese Adressen stimmen nicht: ${built.invalid.join(", ")}`, `These addresses are not valid: ${built.invalid.join(", ")}`));
     if (!built.recipients) return setError(t("Bitte mindestens einen Empfänger angeben.", "Please add at least one recipient."));
     setError("");
     // An HTML signature: an HTML part with it in place of its text.
     if (account.signatureHtml.trim()) {
-      const html = htmlWithSignature(draft.body, account, sanitizeMailHtml(account.signatureHtml, { allowRemote: true }).html);
+      const html = htmlWithSignature(filled.body, account, sanitizeMailHtml(account.signatureHtml, { allowRemote: true }).html);
       if (html) built.message.html = html;
     }
     // Later: what is written goes into Drafts first (no autosave runs
     // after it), the copy that waits there replaces it.
     if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account));
-    else onSend(draft, built.message, account);
+    else onSend(filled, built.message, account);
   };
 
   const discard = async () => {

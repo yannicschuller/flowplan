@@ -1006,6 +1006,11 @@
   flex: none;
   font-weight: 600;
 }
+.mail-snippets-kind {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
 .mail-snippets-text {
   flex: 1;
   min-width: 0;

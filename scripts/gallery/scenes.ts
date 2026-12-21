@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { GALLERY_MAIL, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -6715,6 +6715,58 @@ const mailScenes: Scene[] = [
       await compose.getByRole("option", { name: /thanks/ }).waitFor();
     },
   },
+  // Serial mail to a database view (#1441): unlocking mail in the dialog,
+  // the recipients of the view, a template with placeholders and the
+  // preview of one recipient's mail with the unsubscribe line.
+  {
+    id: "mail-serial-dialog",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: serial mail to a database view",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/serial-mail-dialog.tsx", "lib/mail-app/serial.ts", "lib/mail-app/placeholders.ts", "app/serial-mail.css", "components/database-view.tsx", "lib/mail-known.ts", "components/mail/background.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      const fake = galleryMailServer();
+      if (!fake) throw new Error("No fake mail server: run the gallery with --dist .next-e2e (and openssl).");
+      await galleryMailVault(ctx);
+      await page.addInitScript((pem) => {
+        (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+      }, fake.caPem);
+      const db = await ctx.fixture({ kind: "database", title: "Leads" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "first", name: "First name", type: "text" },
+          { id: "company", name: "Company", type: "text" },
+          { id: "mail", name: "E-mail", type: "email" },
+          { id: "out", name: "Unsubscribed", type: "checkbox" },
+        ],
+        views: database.views,
+      });
+      for (const cells of [
+        { title: "Grace Hopper", first: "Grace", company: "Navy Labs", mail: "grace@example.org" },
+        { title: "Alan Turing", first: "Alan", company: "", mail: "alan@example.org" },
+        { title: "Katherine Johnson", first: "Katherine", company: "Langley", mail: "katherine@example.org", out: true },
+      ])
+        await ctx.command({ action: "row.create", pageId: db, cells });
+      await ctx.open(`#page=${db}`);
+      await page.getByRole("button", { name: "Send to this view …" }).click();
+      await waitDialog(page, "Send to this view");
+      const box = dialog(page, "Send to this view");
+      await box.getByLabel("Mail passphrase").fill(GALLERY_MAIL.passphrase);
+      await box.getByRole("button", { name: "Unlock", exact: true }).click();
+      await box.getByTestId("serial-mail-count").waitFor({ timeout: 30_000 });
+      await box.getByLabel("Template").selectOption({ label: "newsletter" });
+      await box.getByTestId("serial-mail-preview-subject").getByText("News for Navy Labs").waitFor();
+    },
+  },
+  // The unsubscribe link of a serial mail, signed out (nothing happens before the button).
+  { id: "serial-unsubscribe", group: "Auth", title: "Unsubscribe from serial mail", path: "/unsubscribe?token=gallery-example-token-0000", signedOut: true, covers: ["components/serial-unsubscribe.tsx", "app/unsubscribe/page.tsx"] },
   {
     id: "mail-signature",
     instanceSettings: MAIL_ON,

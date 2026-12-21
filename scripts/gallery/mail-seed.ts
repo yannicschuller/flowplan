@@ -62,6 +62,8 @@ export function galleryMailVault(ctx: SceneContext) {
         { id: "snipthanks1", name: "thanks", text: "Thanks a lot, I'll get back to you by Friday." },
         { id: "snipcall001", name: "call", text: "Does Tuesday at 10:00 work for a short call?" },
         { id: "snipaddress", name: "address", text: "Analytical Engines Ltd., 12 St James's Square, London" },
+        // A template (a subject) with placeholders from a record (#1441).
+        { id: "snipnews001", name: "newsletter", subject: "News for {Company|you}", text: "Hello {First name|there},\n\nour new engines ship in January. May I send you the details?\n\nBest regards" },
       ],
     });
     const response = await ctx.api.put("/api/mail/vault", { headers: { origin: ctx.origin }, data: { baseVersion: null, ...body } });

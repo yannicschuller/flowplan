@@ -455,6 +455,53 @@ server ever getting a credential.
   the tray icon stays while an account is watched, so closing the window
   keeps the app running.
 
+## Templates and serial mail
+
+Issue #1441. Code: `lib/mail-app/placeholders.ts` and `lib/mail-app/serial.ts`
+(pure), `components/mail/serial-mail-dialog.tsx` (loaded with the button),
+`lib/serial-mail.ts` with `app/api/mail/serial` and `app/api/mail/unsubscribe`,
+`app/unsubscribe` (the page behind the link). Tests: `tests/serial-mail.test.ts`.
+
+- **Templates** are snippets with a `subject` (vault, at most 300 characters).
+  Inserting one fills an empty subject.
+- **Placeholders** `{Name}` / `{Name|fallback}` name a property; matched without
+  case, accents and repeated spaces. Values: plain text, options joined with
+  ", ", dates in the page's language, people by name (serial mail only: the
+  server sends the names), checkboxes yes/no; relations, rollups and formulas
+  are empty. An unknown name stays as written and blocks a serial mail. In
+  the editor the values come from the contacts database
+  (`settings.contactsDatabase`) for exactly one recipient; placeholders left
+  when sending take their fallbacks.
+- **Serial mail** ("An diese Ansicht senden …", database views with an `email`
+  property, edit rights, instance setting `mailClientSerial`, default on):
+  `POST /api/mail/serial {action:"list"}` gives the view's recipients
+  (`viewRowIds`: filter, sorts, search of the view; readable properties only),
+  skipping no address, duplicates, a ticked unsubscribe checkbox and addresses
+  unsubscribed earlier in this database. `{action:"start", rowIds}` (≤ 200,
+  6 runs an hour, the rows must still be in the list) creates one
+  `serial_mail_sends` row per mail with the SHA-256 of a random token and
+  returns the links (`/unsubscribe?token=…` for the text,
+  `/api/mail/unsubscribe?token=…` for `List-Unsubscribe` with
+  `List-Unsubscribe-Post`, https only). The browser sends one mail at a time
+  (`MailRuntime.sendSerial`: no undo, a copy in Sent, recipients not added to
+  the recents), waits the pause (2–600 s, default 10), stops after 3 failures
+  in a row or on "Anhalten", keeps mail unlocked meanwhile
+  (`MailRuntime.hold()`), and reports each mail with `{action:"sent", sendId,
+  subject}`. Unsent rows are removed after 30 days. No open tracking.
+- **What was sent, per record** – for the record's timeline (#1440): table
+  `serial_mail_sends(id, run_id, page_id, row_id, user_id, address, subject,
+  token_hash, unsubscribe_field, created_at, sent_at, unsubscribed_at)`, times
+  in ms. A mail counts once `sent_at` is set. Read it with
+  `serialMailHistory(user, pageId, rowId)` from `lib/serial-mail.ts` (checks
+  read access to the record) or `GET /api/mail/serial?page=<db>&row=<record>`
+  → `{ sends: [{ id, runId, sentAt, subject, address, sentBy: { id, name } |
+  null, unsubscribedAt }] }`, newest first, at most 200. Deleting the record
+  or database deletes its rows; a deleted account leaves `sentBy` null.
+- **Unsubscribe**: the page's button or the one-click POST finds the row by
+  the token's hash, ticks `unsubscribe_field` on the record (when it is still
+  a checkbox) and sets `unsubscribed_at`. No sign-in; works while the mail
+  client or serial mail is off.
+
 ## Shared mailboxes
 
 Code: `lib/mail-shares.ts` + `app/api/mail/shares/handler.ts` (storage and
