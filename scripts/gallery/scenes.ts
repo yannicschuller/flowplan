@@ -22,20 +22,21 @@ import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // The iPhone app's bridge with Face ID (lib/app-biometric.ts) for the
 // lock screens' "Unlock with Face ID": `slots` already hold a secret.
+// A script as text, not a function: tsx (keepNames) wraps the bridge's
+// arrow functions in `__name(…)`, which the page does not have, so the
+// script threw and the page never saw a bridge.
 async function fakeBiometricApp(page: Page, slots: string[]) {
-  await page.addInitScript((held) => {
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = Object.freeze({
-      platform: "ios",
-      version: "1.5.0",
-      biometricUnlock: Object.freeze({
-        version: 1,
-        status: async () => ({ available: true, kind: "face", slots: held }),
-        save: async () => undefined,
-        read: async () => "A".repeat(43),
-        remove: async () => undefined,
-      }),
-    });
-  }, slots);
+  await page.addInitScript(`window.FlowplanApp = Object.freeze({
+    platform: "ios",
+    version: "1.5.0",
+    biometricUnlock: Object.freeze({
+      version: 1,
+      status: async () => ({ available: true, kind: "face", slots: ${JSON.stringify(slots)} }),
+      save: async () => undefined,
+      read: async () => "${"A".repeat(43)}",
+      remove: async () => undefined,
+    }),
+  });`);
 }
 // A journal with a PIN, locked, its lock screen's app unlock as given.
 async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
