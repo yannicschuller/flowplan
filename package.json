@@ -103,7 +103,7 @@
     "nodemailer": "^10.6.7",
     "occt-import-js": "^0.0.23",
     "openid-client": "^6.9.1",
-    "papaparse": "^5.7.0",
+    "papaparse": "^5.7.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
