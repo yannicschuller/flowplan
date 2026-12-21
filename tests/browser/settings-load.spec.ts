@@ -37,6 +37,10 @@ function count(page: Page, path: string) {
   return seen;
 }
 
+// The app keeps a live connection open (no "network idle"): the requests
+// a step causes start within this time.
+const settle = (page: Page) => page.waitForTimeout(1500);
+
 test.beforeEach(() => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
 });
@@ -47,7 +51,7 @@ test("an instance section asks /api/admin once; the start page keeps its summary
   const summary = count(page, "/api/admin/summary");
   await page.goto(`${origin}/#settings/instance/general`);
   await expect(page.locator('.settings-detail[data-detail="general"] .setting-group').first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForLoadState("networkidle");
+  await settle(page);
   expect(admin.length, "one request for the screen and the section together").toBe(1);
   expect(summary.length, "the sidebar's lines: once").toBe(1);
   // Home and back again within 30 seconds: the kept summary, no new request.
@@ -57,7 +61,7 @@ test("an instance section asks /api/admin once; the start page keeps its summary
   await expect(page.locator('.settings-detail[data-detail="audit"]')).toBeVisible();
   await page.evaluate(() => (location.hash = "#settings/instance"));
   await expect(page.locator(".sv-glance-grid:not(.placeholder)")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await settle(page);
   expect(summary.length, "the summary is younger than 30 s").toBe(1);
 });
 
@@ -65,7 +69,7 @@ test("a section's code loads while the pointer rests on its link", async ({ page
   await signIn(page);
   await page.goto(`${origin}/#settings`);
   await expect(page.getByRole("heading", { name: "Einstellungen", level: 1 })).toBeVisible({ timeout: 30_000 });
-  await page.waitForLoadState("networkidle");
+  await settle(page);
   const scripts: string[] = [];
   page.on("request", (r) => {
     if (r.resourceType() === "script") scripts.push(r.url());

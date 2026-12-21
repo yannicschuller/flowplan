@@ -572,16 +572,7 @@ const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
 // In the settings' own layout: the sidebar, a section's head and cards –
 // or the start page's head and tiles (#1354).
 const SettingsLoading = () => <SettingsScreenLoading home={typeof location !== "undefined" && !/^#(settings|admin)\/[^/]/.test(location.hash)} />;
-// The section the address names loads together with the settings, not
-// after them (components/settings/registry.tsx preloadSection).
-const Settings = dynamic(
-  () => {
-    const parsed = typeof location === "undefined" ? null : parseSettingsHash(location.hash);
-    if (parsed?.section) void import("./settings/registry").then((m) => m.preloadSection(parsed.area, parsed.section)).catch(() => {});
-    return loadView(() => import("./settings"));
-  },
-  { ssr: false, loading: SettingsLoading },
-);
+const Settings = dynamic(() => loadView(() => import("./settings")), { ssr: false, loading: SettingsLoading });
 // "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
 const TasksToDatabase = dynamic(() => import("./tasks-to-database"), { ssr: false });
 // "In Datenbank verschieben …" and files dropped on a database whose Files
