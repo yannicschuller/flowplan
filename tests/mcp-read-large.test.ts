@@ -30,18 +30,21 @@ const limitsApply = ![...process.execArgv, process.env.NODE_OPTIONS ?? ""].some(
 const noLimits = limitsApply ? false : "--max-old-space-size is set: the threads' memory limits do not apply";
 import type { Identity } from "../modules/shared/types";
 import { mcpResult, toolResult, type McpArguments } from "./helpers/mcp-response";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
+import { z } from "zod";
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
 const session = randomBytes(16).toString("hex");
 await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(session).digest("hex"), uid, "[]", Date.now() + 3600_000);
 const ana = (await identityFromToken(session))!;
-const { token } = (await command(ana, { action: "token.create", name: "MCP", scope: "read" })) as { token: string };
+const { token } = tokenResult(await command(ana, { action: "token.create", name: "MCP", scope: "read" }));
 const reader = (await identityFromApiToken(`Bearer ${token}`))!;
 const wid = await createWorkspace(uid, "Team");
-const space = ((await command(ana, { action: "space.create", workspaceId: wid, name: "Archiv" })) as { id: string }).id;
+const space = createdResult(await command(ana, { action: "space.create", workspaceId: wid, name: "Archiv" })).id;
 const page = async (title: string, kind = "document") =>
-  ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })) as { id: string }).id;
+  createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind })).id;
 
 let seq = 0;
 async function readPage(user: Identity, args: McpArguments) {
@@ -95,7 +98,7 @@ test("read_page reads a document too large for a thread's memory as a whole, in 
   const first = await readPage(reader, { pageId: doc });
   assert.equal(first.error, false, first.text);
   assert.equal(pool.workerPoolState().completed, 1, "converted in the worker thread");
-  const text = first.facts.text as { offset: number; end: number; length: number; nextOffset: number };
+  const text = z.object({ offset: z.number(), end: z.number(), length: z.number(), nextOffset: z.number() }).parse(first.facts.text);
   assert.equal(text.offset, 0);
   assert.ok(text.length > READ_PAGE_CHARS && text.nextOffset === text.end && text.end <= READ_PAGE_CHARS);
   assert.match(first.text, new RegExp(`Call read_page again with offset=${text.nextOffset} for the rest`));
@@ -129,7 +132,7 @@ test("a short page comes whole", async () => {
 
 test("read_page gives a database's records a window at a time", async () => {
   const db = await page("Tickets", "database");
-  for (let i = 0; i < 120; i++) await command(ana, { action: "row.create", pageId: db, cells: { title: `Ticket ${i}` } } as never);
+  for (let i = 0; i < 120; i++) await command(ana, { action: "row.create", pageId: db, cells: { title: `Ticket ${i}` } });
   const first = await readPage(reader, { pageId: db });
   assert.equal(first.error, false, first.text);
   assert.deepEqual(first.facts.records, { total: 120, offset: 0, returned: READ_PAGE_RECORDS, nextRecordOffset: READ_PAGE_RECORDS });

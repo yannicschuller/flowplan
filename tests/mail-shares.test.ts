@@ -10,6 +10,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-shares-"));
@@ -23,6 +24,7 @@ const vaultHandler = await import("../app/api/mail/vault/handler");
 const { USER_REFERENCES } = await import("../modules/auth/account-merge");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { identityFromToken } = await import("../modules/auth/auth");
+const { sealedKey } = await import("../modules/auth/e2ee-server");
 
 const ACCOUNT = {
   id: "shared1",
@@ -38,12 +40,14 @@ const ACCOUNT = {
 const SECRETS = ["team@example.org", "imap.example.org", "correct horse"];
 
 type Person = Awaited<ReturnType<typeof person>>;
+type MailKeys = { key: Awaited<ReturnType<typeof vault.createVault>>["key"] | null; privateKey: CryptoKey | null; publicKey: string };
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
-  return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))!, key: null as null | Awaited<ReturnType<typeof vault.createVault>>["key"], privateKey: null as CryptoKey | null, publicKey: "" };
+  const keys: MailKeys = { key: null, privateKey: null, publicKey: "" };
+  return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))!, ...keys };
 }
 
 const call = async (method: "GET" | "POST", who: Person | null, body?: JsonValue, query = "") => {
@@ -52,7 +56,7 @@ const call = async (method: "GET" | "POST", who: Person | null, body?: JsonValue
   const init: RequestInit = { method, headers };
   if (body !== undefined) init.body = JSON.stringify(body);
   const res = await handler[method](new Request(`${ORIGIN}/api/mail/shares${query}`, init));
-  return { status: res.status, body: (await res.json()) as Record<string, any> | null };
+  return { status: res.status, body: z.json().parse(await res.json()) };
 };
 // A person sets up mail: a vault with its key pair, stored through the API.
 async function setUpMail(p: Person) {
@@ -67,11 +71,31 @@ async function setUpMail(p: Person) {
   p.publicKey = body.identity!.publicKey;
 }
 // What a member's browser does with the list: open the key, decrypt.
-async function openShared(p: Person, info: Record<string, any>) {
+const sharePerson = z.looseObject({ userId: z.string(), name: z.string() });
+const keyHolder = sharePerson.extend({ publicKey: z.string() });
+// The answer of GET /api/mail/shares (SharedMailboxInfo in modules/mail/mail-shares.ts).
+const sharedMailbox = z.looseObject({
+  id: z.string(),
+  role: z.enum(["owner", "member"]),
+  owner: sharePerson,
+  keyVersion: z.number(),
+  rotatePending: z.boolean(),
+  data: z.object({ alg: z.literal("AES-256-GCM"), v: z.number(), iv: z.string(), ct: z.string() }),
+  myKey: sealedKey.nullable(),
+  holders: z.array(keyHolder),
+  pending: z.array(keyHolder),
+  waiting: z.array(sharePerson),
+});
+const shareCandidates = z.looseObject({
+  people: z.array(z.looseObject({ name: z.string(), publicKey: z.string().nullish() })),
+  workspaces: z.array(z.looseObject({ name: z.string() })),
+});
+async function openShared(p: Person, info: z.infer<typeof sharedMailbox>) {
+  assert.ok(info.myKey, "a sealed key for this person");
   const key = await vault.openMailboxKey(info.myKey, p.privateKey!, info.id, info.keyVersion);
   return { key, account: await vault.decryptShare(key, info.id, info.data) };
 }
-const shareOf = async (p: Person, shareId: string): Promise<Record<string, any>> => ((await call("GET", p)).body!.shares as Record<string, any>[]).find((s) => s.id === shareId)!;
+const shareOf = async (p: Person, shareId: string) => z.object({ shares: z.array(sharedMailbox) }).parse((await call("GET", p)).body).shares.find((s) => s.id === shareId)!;
 
 test("crypto: a vault key pair, mailbox keys sealed per person and bound to mailbox and version", async () => {
   const { key, body } = await vault.createVault("my mail passphrase", {}, 100_000);
@@ -125,9 +149,9 @@ test("API: share, members by person and workspace, roles, removal with a new key
   assert.equal(evil.status, 403);
 
   // Candidates: people sharing a workspace, with public keys (Dora has no vault).
-  const candidates = (await call("GET", anna, undefined, "?candidates=1")).body!;
-  assert.deepEqual(candidates.people.map((p: any) => [p.name, !!p.publicKey]), [["Ben", true], ["Cara", true], ["Dora", false]]);
-  assert.deepEqual(candidates.workspaces.map((w: any) => w.name), ["Team"]);
+  const candidates = shareCandidates.parse((await call("GET", anna, undefined, "?candidates=1")).body);
+  assert.deepEqual(candidates.people.map((p) => [p.name, !!p.publicKey]), [["Ben", true], ["Cara", true], ["Dora", false]]);
+  assert.deepEqual(candidates.workspaces.map((w) => w.name), ["Team"]);
 
   // Ben gets it by person; Eve (no common workspace) cannot be added.
   assert.equal((await call("POST", anna, { action: "people.add", shareId, keyVersion: 1, people: [{ userId: eve.id, sealed: null }] })).status, 404);
@@ -158,8 +182,8 @@ test("API: share, members by person and workspace, roles, removal with a new key
   assert.equal((await call("POST", anna, { action: "workspace.set", shareId, workspaceId: ws })).status, 200);
   const caraBefore = await shareOf(cara, shareId);
   assert.equal(caraBefore.myKey, null);
-  assert.deepEqual(caraBefore.pending.map((p: any) => p.name), ["Cara"]);
-  assert.deepEqual(caraBefore.waiting.map((p: any) => p.name), ["Dora"]);
+  assert.deepEqual(caraBefore.pending.map((p) => p.name), ["Cara"]);
+  assert.deepEqual(caraBefore.waiting.map((p) => p.name), ["Dora"]);
   // Cara cannot seal for herself (no key); Ben, who has it, does (any holder).
   assert.equal((await call("POST", cara, { action: "keys.seal", shareId, keyVersion: 1, keys: [{ userId: cara.id, sealed: benView.myKey }] })).status, 409);
   assert.equal((await call("POST", ben, { action: "keys.seal", shareId, keyVersion: 1, keys: [{ userId: cara.id, sealed: await vault.sealMailboxKey(k1, cara.publicKey, shareId) }] })).status, 200);
@@ -182,7 +206,7 @@ test("API: share, members by person and workspace, roles, removal with a new key
   // Listing drops his stale key and marks the rotation; Anna rotates for exactly the remaining holders.
   const annaView = await shareOf(anna, shareId);
   assert.equal(annaView.rotatePending, true);
-  assert.deepEqual(annaView.holders.map((h: any) => h.name).sort(), ["Anna", "Cara"]);
+  assert.deepEqual(annaView.holders.map((h) => h.name).sort(), ["Anna", "Cara"]);
   assert.equal((await all("SELECT 1 FROM mail_share_keys WHERE share_id=? AND user_id=?", shareId, ben.id)).length, 0);
   const k2 = await vault.newMailboxKey(2);
   const data2 = await vault.encryptShare(k2, shareId, updated);
@@ -190,7 +214,7 @@ test("API: share, members by person and workspace, roles, removal with a new key
   // Sealing for Ben too (or leaving Cara out) is refused.
   const withBen = [...annaView.holders, { userId: ben.id, publicKey: ben.publicKey }];
   assert.equal((await call("POST", anna, { action: "rotate", shareId, keyVersion: 2, baseVersion: 2, data: data2, keys: await sealFor(withBen) })).status, 409);
-  assert.equal((await call("POST", anna, { action: "rotate", shareId, keyVersion: 2, baseVersion: 2, data: data2, keys: await sealFor(annaView.holders.filter((h: any) => h.name === "Anna")) })).status, 409);
+  assert.equal((await call("POST", anna, { action: "rotate", shareId, keyVersion: 2, baseVersion: 2, data: data2, keys: await sealFor(annaView.holders.filter((h) => h.name === "Anna")) })).status, 409);
   assert.equal((await call("POST", cara, { action: "rotate", shareId, keyVersion: 2, baseVersion: 2, data: data2, keys: await sealFor(annaView.holders) })).status, 200);
   const caraAfter = await shareOf(cara, shareId);
   assert.equal(caraAfter.keyVersion, 2);
@@ -223,7 +247,7 @@ test("API: share, members by person and workspace, roles, removal with a new key
   await setUpMail(cara);
   const caraNew = await shareOf(cara, shareId);
   assert.equal(caraNew.myKey, null);
-  assert.ok(caraNew.pending.some((p: any) => p.userId === cara.id));
+  assert.ok(caraNew.pending.some((p) => p.userId === cara.id));
 
   // Deleting: owner only, for everyone.
   assert.equal((await call("POST", anna, { action: "delete", shareId })).status, 200);

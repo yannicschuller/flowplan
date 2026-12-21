@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Field, Identity, Page, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-formula-date-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -56,7 +58,7 @@ test("a date result in the date property's standard format", () => {
   // displayText (public pages, labels) and the clipboard the same.
   assert.equal(displayText(formula(DATE), "2027-01-06", "UTC"), formulaDateText(formula(DATE), "2027-01-06", "UTC"));
   const ctx = { yes: "Ja", no: "Nein", untitled: "Ohne Titel", unavailable: "Nicht verfügbar", zone: "UTC" };
-  const field = { id: "f", name: "Nächster Geburtstag", ...formula(DATE) } as Field;
+  const field: Field = { id: "f", name: "Nächster Geburtstag", ...formula(DATE) };
   assert.equal(clipboardCell(field, "2027-01-06", ctx), formulaDateText(formula(DATE), "2027-01-06", "UTC"));
   assert.equal(clipboardCell(field, "Hallo", ctx), "Hallo");
 });
@@ -143,12 +145,12 @@ test("the format is stored for formulas only; the calendar's feed places records
 
   const d = await database(dbId);
   await command(owner, { action: "database.update", pageId: dbId, version: d.version, fields: d.fields, views: [calendar(next)] });
-  const row = (await command(owner, { action: "row.create", pageId: dbId, cells: { title: "Ana", [birthday]: "2026-01-06" } })) as { id: string };
+  const row = createdResult(await command(owner, { action: "row.create", pageId: dbId, cells: { title: "Ana", [birthday]: "2026-01-06" } }));
   // The API keeps the ISO value.
   const listed = await queryDatabaseRows(owner, await page(), (await database(dbId)).fields, calendar(next), { computed: true });
   assert.equal(listed.rows.find((r) => r.id === row.id)?.cells[next], "2027-01-06");
   // The ICS feed places the record on the formula's day.
-  const { url } = (await command(owner, { action: "calendar.feed", pageId: dbId, viewId: "cal" })) as { url: string };
+  const { url } = z.object({ url: z.string() }).parse(await command(owner, { action: "calendar.feed", pageId: dbId, viewId: "cal" }));
   const ics = String(await calendarFeed(/\/api\/calendar\/([^/]+)\.ics$/.exec(url)![1]));
   assert.match(ics, /DTSTART;VALUE=DATE:20270106/);
   // Moving it is refused.

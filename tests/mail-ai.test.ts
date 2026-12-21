@@ -101,7 +101,7 @@ test("summary, tasks and drafts: the mail is data in a delimited block, the answ
   assert.match(sent[3].system, /in English/);
   // Nowhere in the database: not the mail, not the answers.
   for (const table of await tableNames()) {
-    const rows = await all<Record<string, unknown>>(`SELECT * FROM "${table}"`);
+    const rows = await all(`SELECT * FROM "${table}"`);
     const text = JSON.stringify(rows);
     // A word of the mail, not its number: "4711" also turns up in timestamps.
     assert.ok(!text.includes("Seerose"), `mail text in ${table}`);

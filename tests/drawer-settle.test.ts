@@ -24,9 +24,7 @@ function fakeEnv() {
   return { env, timers, frames, runTimers, runFrame };
 }
 const transitionEnd = (target: EventTarget, propertyName: string) => {
-  const e = new Event("transitionend") as Event & { propertyName: string };
-  Object.defineProperty(e, "propertyName", { value: propertyName });
-  target.dispatchEvent(e);
+  target.dispatchEvent(Object.assign(new Event("transitionend"), { propertyName }));
 };
 
 test("longestDurationMs reads CSS time lists", () => {

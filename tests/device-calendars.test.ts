@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Identity, Page, View } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-device-calendars-"));
 const { id, one, all, run } = await import("../modules/platform/db");
@@ -27,7 +27,7 @@ async function account(name: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  return { user: { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity, token };
+  return { user: { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity, token };
 }
 const anna = await account("Anna"),
   ben = await account("Ben"),
@@ -47,8 +47,9 @@ type Ev = { uid: string; title: string; start: string; end: string; allDay?: boo
 const syncBody = (user: Identity, body: z.input<typeof syncInput>) => syncDeviceCalendar(user, syncInput.parse(body));
 const sync = (user: Identity, events: Ev[], extra: Partial<z.input<typeof syncInput>> = {}) =>
   withContentLocale("de", () => syncBody(user, { workspaceId: wid, source: source(), range: RANGE, events, ...extra }));
+const cellsOf = z.record(z.string(), z.json());
 const rowsOf = async (pageId: string) =>
-  (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => ({ ...(JSON.parse(r.cells) as Record<string, unknown>), id: r.id }) as Record<string, unknown> & { id: string });
+  (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r): Record<string, z.JSONType> & { id: string } => ({ ...cellsOf.parse(JSON.parse(r.cells)), id: r.id }));
 const versionOf = async (rowId: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version;
 
 const dentist: Ev = { uid: "evt-1@2031-03-10", title: "Zahnarzt", start: "2031-03-10T09:00:00+01:00", end: "2031-03-10T10:00:00+01:00", location: "Praxis Dr. Weiß", notes: "Karte mitnehmen", url: "https://example.test/termin" };
@@ -86,7 +87,7 @@ test("the first sync makes a calendar database in the private space; later ones 
   const db = await database(databaseId);
   assert.deepEqual(db.fields.map((f: { id: string; type: string }) => [f.id, f.type]), [["title", "text"], ["start", "date"], ["end", "date"], ["location", "text"], ["notes", "text"], ["url", "url"]]);
   assert.deepEqual(db.fields.map((f: { name: string }) => f.name).slice(0, 5), ["Titel", "Datum", "Ende", "Ort", "Notizen"]);
-  const calendar = (db.views as View[])[0];
+  const calendar = db.views[0];
   assert.equal(calendar.type, "calendar");
   assert.equal(calendar.dateField, "start");
   assert.equal(calendar.endDateField, "end");
@@ -177,7 +178,8 @@ test("the device's properties are read-only in Flowplan; others stay editable", 
   const now = (await rowsOf(databaseId)).find((r) => r.id === tooth.id)!;
   assert.deepEqual([now.title, now.mine], ["Zahnarzt (neu)", "Versichertenkarte"]);
   // The database view knows which records the device keeps.
-  const data = (await pageData(anna.user, databaseId)) as { deviceCalendar?: { title: string; deviceName: string; fields: string[]; rows: string[] } };
+  const answer = await pageData(anna.user, databaseId);
+  const data = { deviceCalendar: "deviceCalendar" in answer ? answer.deviceCalendar : undefined };
   assert.equal(data.deviceCalendar!.title, "Privat");
   assert.equal(data.deviceCalendar!.deviceName, "Annas iPhone");
   assert.ok(data.deviceCalendar!.rows.includes(tooth.id));
@@ -235,7 +237,7 @@ test("the route: device token, input and limits", async () => {
   // The list with the device token.
   const list = await route.GET(new Request("http://localhost/api/device-calendars", { headers: { authorization: `Bearer ${deviceToken}` } }), ctx());
   assert.equal(list.status, 200);
-  const links = (await list.json()) as { calendarId: string; count: number; platform: string }[];
+  const links = z.array(z.looseObject({ calendarId: z.string(), count: z.number(), platform: z.string() })).parse(await list.json());
   assert.deepEqual(links.map((l) => [l.calendarId, l.count, l.platform]), [["cal-carla", 1, "android"]]);
   // Too many requests in a minute.
   let limited = 0;

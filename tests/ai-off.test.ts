@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { AiStatus } from "../modules/shared/features";
+import type { FeatureModulesBoot } from "../modules/shared/feature-modules-types";
+import type { DeviceAvailability } from "../modules/ui/device";
 
 const { settingsWithoutAi, AI_ONLY_SECTIONS, AI_ENTRIES } = await import("../modules/settings-kit/settings-ai");
 const { SETTINGS_SECTIONS } = await import("../modules/settings-kit/settings-sections");
@@ -53,10 +55,11 @@ test("no AI feature is usable while the AI is switched off – by the person, th
     features: { write: ok, summarize: ok, ask: ok, actions: ok, titles: ok, links: ok, database: ok, dashboards: ok, flashcards: ok, workflows: ok, assistant: ok, whiteboard: ok, handwriting: ok },
     device: { mode: "prefer", features: { write: true }, excludedPages: [] },
   };
-  const device = { available: true, languages: ["de", "en"] } as never;
+  const device: DeviceAvailability = { available: true, languages: ["de", "en"] };
+  const boots: Partial<FeatureModulesBoot>[] = [{ hidden: ["ai"], own: true }, { workspaceOff: ["ai"] }, { off: ["ai"] }];
   assert.equal(aiUsable(status, "write"), true);
-  for (const boot of [{ hidden: ["ai"], own: true }, { workspaceOff: ["ai"] }, { off: ["ai"] }]) {
-    setFeatureModulesFromServer(boot as never);
+  for (const boot of boots) {
+    setFeatureModulesFromServer(boot);
     assert.equal(moduleShown("ai"), false, JSON.stringify(boot));
     for (const feature of ["write", "ask", "whiteboard"] as const) assert.equal(aiUsable(status, feature), false, feature);
     assert.equal(aiRoute({ status, feature: "write", device, locale: "de" }).availability, "hidden", "not on the device either");

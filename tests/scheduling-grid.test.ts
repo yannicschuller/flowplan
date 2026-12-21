@@ -43,9 +43,9 @@ test("snapping, moving and resizing stay on 15 minutes and within the day", () =
 });
 
 test("overlaps: who is busy during the meeting, never those without shared times", () => {
-  const people = [
-    { id: "a", name: "Mara", shared: true, busy: [[at("2026-03-10T10:00Z"), at("2026-03-10T11:00Z")]] as [number, number][] },
-    { id: "b", name: "Ben", shared: true, busy: [[at("2026-03-10T11:00Z"), at("2026-03-10T12:00Z")]] as [number, number][] },
+  const people: Parameters<typeof grid.conflicts>[0] = [
+    { id: "a", name: "Mara", shared: true, busy: [[at("2026-03-10T10:00Z"), at("2026-03-10T11:00Z")]] },
+    { id: "b", name: "Ben", shared: true, busy: [[at("2026-03-10T11:00Z"), at("2026-03-10T12:00Z")]] },
     { id: "c", name: "Cleo", shared: false, busy: [] },
   ];
   assert.deepEqual(grid.conflicts(people, at("2026-03-10T10:30Z"), at("2026-03-10T11:30Z")).map((p) => p.name), ["Mara", "Ben"]);
@@ -68,7 +68,7 @@ test("next free time: after the given time, for the whole length, weekdays 8–1
 
 test("status from calendars: out of office first, then busy until the end of the run", () => {
   const now = at("2026-03-10T14:00Z");
-  const meeting = { busy: [[at("2026-03-10T13:30Z"), at("2026-03-10T14:30Z")], [at("2026-03-10T14:30Z"), at("2026-03-10T15:00Z")]] as [number, number][], out: [] };
+  const meeting: Parameters<typeof statusAt>[0] = { busy: [[at("2026-03-10T13:30Z"), at("2026-03-10T14:30Z")], [at("2026-03-10T14:30Z"), at("2026-03-10T15:00Z")]], out: [] };
   assert.deepEqual(statusAt(meeting, now), { kind: "meeting", until: at("2026-03-10T15:00Z") }, "back-to-back meetings as one");
   assert.equal(statusAt(meeting, at("2026-03-10T15:00Z")), null, "over at its end");
   assert.equal(statusAt(undefined, now), null);

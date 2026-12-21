@@ -10,6 +10,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "../modules/shared/json-value";
+import type { mailCardFor } from "../modules/document-model/mail-card";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-card-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -36,7 +38,7 @@ async function person(name: string) {
   return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))! };
 }
 
-const MAIL = {
+const MAIL: Parameters<typeof mailCardFor>[0] = {
   account: "abc123xyz",
   folder: "Kunden/Geheimprojekt",
   uid: 4711,
@@ -44,7 +46,7 @@ const MAIL = {
   subject: "Angebot für Q3",
   from: "Ben Beispiel <ben@example.org>",
   date: new Date("2026-03-04T10:20:30Z"),
-  excerpt: null as string | null,
+  excerpt: null,
 };
 
 test("the reference: hashes instead of folder and Message-ID, checked attributes", async () => {
@@ -100,7 +102,7 @@ test("API: appends the card for writers only, 404 while the mail client is off",
   const wid = await createWorkspace(anna.id, "Team");
   await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'viewer')", wid, vera.id);
   const space = (await bootstrap(anna.identity, wid)).spaces[0].id;
-  const pageId = ((await command(anna.identity, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notizen", kind: "document" })) as { id: string }).id;
+  const pageId = createdResult(await command(anna.identity, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notizen", kind: "document" })).id;
   const attrs = await card.mailCardFor(MAIL);
   const post = async (who: { cookie: string }, body: JsonValue) => {
     const res = await handler.POST(new Request(`${ORIGIN}/api/mail/card`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN, cookie: who.cookie }, body: JSON.stringify(body) }));

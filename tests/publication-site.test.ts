@@ -8,7 +8,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-site-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one } = await import("../modules/platform/db");
@@ -33,17 +36,22 @@ const owner = await user("owner"),
   firstSpace = boot.spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
-const newSpace = async (name: string) => ((await command(owner, { action: "space.create", workspaceId: wid, name })) as { id: string }).id;
-const create = async (who: Identity, space: string, title: string, parentId?: string | null, extra: Record<string, unknown> = {}) =>
-  ((await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId, ...extra })) as { id: string }).id;
+const newSpace = async (name: string) => createdResult(await command(owner, { action: "space.create", workspaceId: wid, name })).id;
+const create = async (who: Identity, space: string, title: string, parentId?: string | null, extra: { kind?: string } = {}) =>
+  createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId, ...extra })).id;
 const write = async (pageId: string, text: string) => await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pageId, `<p>${text}</p>`);
 const tokenOf = async (pageId: string) => (await one<{ public_token: string | null }>("SELECT public_token FROM pages WHERE id=?", pageId))?.public_token ?? null;
 const ids = async (token: string) => new Set((await publicTree(token)).pages.map((p) => p.id));
 const status = (code: number) => (e: { status?: number }) => e.status === code;
 const search = async (token: string, q: string) => (await site.publicationSearch(token, q)).results.map((r) => r.id);
-type SpaceState = { published: boolean; token: string | null; startPageId: string | null; settings: { sidebar: boolean; count: number } | null };
-const publishSpace = async (who: Identity, spaceId: string, extra: Record<string, unknown> = {}) =>
-  (await command(who, { action: "space.publish", spaceId, enabled: true, ...extra })) as SpaceState;
+const spaceState = z.object({
+  published: z.boolean(),
+  token: z.string().nullable(),
+  startPageId: z.string().nullable(),
+  settings: z.object({ sidebar: z.boolean(), count: z.number() }).nullable(),
+});
+const publishSpace = async (who: Identity, spaceId: string, extra: { startPageId?: string; sidebar?: boolean } = {}) =>
+  spaceState.parse(await command(who, { action: "space.publish", spaceId, enabled: true, ...extra }));
 
 test("the tree's nodes, the open path and the search are pure and plain", () => {
   const pages = [
@@ -86,7 +94,7 @@ test("a page publication: side bar on by default, off by the publisher's choice"
   await command(owner, { action: "page.publish", pageId: root, enabled: true, includeChildren: true, allowCopy: false });
   assert.equal((await publicTree(token)).site?.sidebar, false);
   // A link with its own permissions has no side bar and no search.
-  const link = (await command(owner, { action: "share.create", pageId: root, role: "viewer", name: "Team" })) as { token: string };
+  const link = tokenResult(await command(owner, { action: "share.create", pageId: root, role: "viewer", name: "Team" }));
   assert.equal((await publicTree(link.token)).site, null);
   await assert.rejects(site.publicationSearch(link.token, "Kapitel"), status(404));
 });
@@ -191,7 +199,7 @@ test("who may publish a space, its start page, and the page dialog's limits", as
   // …but ending it there (an administrator acting on a report) ends it.
   await publishPage(owner, (await one("SELECT * FROM pages WHERE id=?", b))!, false, false);
   await assert.rejects(publicTree(first.token!), status(404));
-  assert.equal(((await command(owner, { action: "space.publication", spaceId: space })) as SpaceState).published, false);
+  assert.equal(spaceState.parse(await command(owner, { action: "space.publication", spaceId: space })).published, false);
 });
 
 test("the search endpoint: 404 unknown, 401 behind the password, results after unlocking", async () => {
@@ -206,7 +214,7 @@ test("the search endpoint: 404 unknown, 401 behind the password, results after u
   assert.equal((await get("no-such-token", "x1")).status, 404);
   const open = await get(token, "handbuch");
   assert.equal(open.status, 200);
-  assert.deepEqual(((await open.json()) as { results: { id: string }[] }).results.map((r) => r.id), [start]);
+  assert.deepEqual(z.object({ results: z.array(z.looseObject({ id: z.string() })) }).parse(await open.json()).results.map((r) => r.id), [start]);
   await command(owner, { action: "publication.protect", pageId: start, password: "geheim-123" });
   const locked = await get(token, "handbuch");
   assert.equal(locked.status, 401);
@@ -214,7 +222,7 @@ test("the search endpoint: 404 unknown, 401 behind the password, results after u
   const { value } = await access.unlockShare(token, "geheim-123", "10.0.0.7");
   const unlocked = await get(token, "handbuch", `${access.SHARE_COOKIE}=${encodeURIComponent(value)}`);
   assert.equal(unlocked.status, 200);
-  assert.equal(((await unlocked.json()) as { results: unknown[] }).results.length, 1);
+  assert.equal(z.object({ results: z.array(z.json()) }).parse(await unlocked.json()).results.length, 1);
 });
 
 test("a custom domain answers the publication's search and nothing beside it", () => {

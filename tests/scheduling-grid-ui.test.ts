@@ -1,10 +1,10 @@
 // The scheduling grid as rendered (modules/scheduling/ui/scheduling-grid.tsx,
-// happy-dom, the server answers replaced): rows with what they say to a
+// happy-dom, the server answered through its fetch interceptor): rows with what they say to a
 // screen reader, the frame red with the names where it overlaps, the arrow
 // keys moving it and Shift changing the length, "Next free time" taking the
 // first suggestion, and the frame following the start given from outside.
 // A fixed day, never today's.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { registerHooks } from "node:module";
@@ -17,13 +17,39 @@ registerHooks({
   },
 });
 
-const win = new Window({ url: "https://flowplan.test/" });
+const zone = "Europe/Berlin";
+const day = "2030-03-12";
+// Berlin is UTC+1 in March before the change.
+const at = (hhmm: string) => Date.parse(`${day}T${hhmm}:00+01:00`);
+const asked: string[] = [];
+// The server's answers, through happy-dom's fetch interceptor.
+const win = new Window({
+  url: "https://flowplan.test/",
+  settings: {
+    fetch: {
+      interceptor: {
+        beforeAsyncRequest: async ({ request }) => {
+          asked.push(request.url);
+          const u = new URL(request.url);
+          const people = [
+            { id: "me", name: "Mara", shared: true, busy: [] },
+            { id: "ben", name: "Ben", shared: true, busy: [[at("10:00"), at("11:00")], [at("12:30"), at("13:30")]] },
+            { id: "cleo", name: "Cleo", shared: false, busy: [] },
+          ];
+          const slots = u.searchParams.get("duration") ? [at("13:30")] : [];
+          return win.Response.json({ people, slots });
+        },
+      },
+    },
+  },
+});
 // The fork's default language is Japanese: this test reads the German texts.
 win.document.documentElement.lang = "de";
-Object.assign(globalThis, {
+const browser = {
   window: win,
   document: win.document,
   location: win.location,
+  fetch: win.fetch.bind(win),
   HTMLElement: win.HTMLElement,
   HTMLInputElement: win.HTMLInputElement,
   Element: win.Element,
@@ -35,32 +61,20 @@ Object.assign(globalThis, {
   FocusEvent: win.FocusEvent,
   MutationObserver: win.MutationObserver,
   getComputedStyle: win.getComputedStyle.bind(win),
-  requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
-  cancelAnimationFrame: (handle: number) => clearTimeout(handle),
-  ResizeObserver: class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
+  requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+  ResizeObserver: win.ResizeObserver,
   IS_REACT_ACT_ENVIRONMENT: true,
-});
-
-const zone = "Europe/Berlin";
-const day = "2030-03-12";
-// Berlin is UTC+1 in March before the change.
-const at = (hhmm: string) => Date.parse(`${day}T${hhmm}:00+01:00`);
-const asked: string[] = [];
-globalThis.fetch = (async (url: string) => {
-  asked.push(String(url));
-  const u = new URL(String(url), "https://flowplan.test");
-  const people = [
-    { id: "me", name: "Mara", shared: true, busy: [] },
-    { id: "ben", name: "Ben", shared: true, busy: [[at("10:00"), at("11:00")], [at("12:30"), at("13:30")]] },
-    { id: "cleo", name: "Cleo", shared: false, busy: [] },
-  ];
-  const slots = u.searchParams.get("duration") ? [at("13:30")] : [];
-  return new Response(JSON.stringify({ people, slots }), { status: 200, headers: { "content-type": "application/json" } });
-}) as typeof fetch;
+};
+for (const [key, value] of Object.entries(browser)) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  after(() => {
+    if (previous) Object.defineProperty(globalThis, key, previous);
+    else Reflect.deleteProperty(globalThis, key);
+  });
+}
+after(() => win.happyDOM.close());
 
 const React = await import("react");
 const { act } = React;

@@ -14,7 +14,8 @@ import { SmtpClient } from "../modules/mail/smtp";
 import { buildMessage, parseMessage } from "../modules/mail/mime";
 import { orderFolders, toCachedEnvelope } from "../modules/mail/mail-app/inbox";
 
-(process.env as Record<string, string>).NODE_ENV = "test";
+const env: Record<string, string | undefined> = process.env;
+env.NODE_ENV = "test";
 const HOST = "mail.flowplan.test";
 const server = hasOpenssl ? await FakeMailServer.start({ host: HOST, user: "anna@flowplan.test", password: "geheim-123" }) : null;
 after(() => server?.close());

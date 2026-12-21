@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-pin-passkey-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -19,9 +21,8 @@ const journals = await import("../modules/journal/journal-extras");
 async function account(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   writer = await account("Wanda"),
   editor = await account("Eddi");
@@ -30,20 +31,25 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, writer.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 for (const user of [owner, writer, editor])
   await run("INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?)", id(), user.id, Buffer.from([1]), 0, "[]", "Touch ID", Date.now());
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await api.command(as, input);
+const withStatus = z.object({ status: z.number() });
 const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? String(e);
+    const refused = withStatus.safeParse(e);
+    return refused.success ? refused.data.status : String(e);
   }
 };
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
 type Locked = { journalId: string; canReset?: boolean; passkey?: boolean };
-const locked = async (as: Identity, page: string) => ((await api.pageData(as, page)) as { locked?: Locked }).locked;
+const locked = async (as: Identity, page: string): Promise<Locked | undefined> => {
+  const data = await api.pageData(as, page);
+  return "locked" in data ? data.locked : undefined;
+};
 const page = async (pageId: string) => (await one<import("../modules/shared/types").Page>("SELECT * FROM pages WHERE id=?", pageId))!;
-const journal = async (title: string, as = writer) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "journal" }, as)).id;
+const journal = async (title: string, as = writer) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "journal" }, as)).id;
 
 test("whoever set the PIN unlocks with a passkey, the others need the PIN", async () => {
   const j = await journal("Wandas Tagebuch");
@@ -59,9 +65,9 @@ test("whoever set the PIN unlocks with a passkey, the others need the PIN", asyn
   assert.equal(await status(() => journals.unlockJournalPageWithPasskey(owner, j)), 403);
   assert.ok(await locked(editor, j));
   // Never with an API token.
-  assert.equal(await status(() => journals.unlockJournalPageWithPasskey({ ...writer, apiScope: "read" } as Identity, j)), 403);
+  assert.equal(await status(() => journals.unlockJournalPageWithPasskey({ ...writer, apiScope: "read" } satisfies Identity, j)), 403);
   // Not a journal: refused.
-  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Notiz" }, writer)).id;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Notiz" }, writer)).id;
   assert.equal(await status(() => journals.unlockJournalPageWithPasskey(writer, doc)), 400);
   // She does: the journal opens like with the PIN, for 15 minutes.
   const before = Date.now();

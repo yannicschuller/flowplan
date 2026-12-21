@@ -15,7 +15,8 @@ import { parseBodyStructure, parseResponse, readResponse, type BodyPart } from "
 import { memoryPipe, StreamReader, utf8, type ByteStream } from "../modules/mail/transport";
 import { CommandQueue } from "../modules/mail/mail-app/command-queue";
 
-(process.env as Record<string, string>).NODE_ENV = "test";
+const env: Record<string, string | undefined> = process.env;
+env.NODE_ENV = "test";
 const HOST = "mail.flowplan.test";
 const USER = "anna@flowplan.test";
 const PASSWORD = "geheim-123";

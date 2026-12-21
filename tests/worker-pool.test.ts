@@ -291,7 +291,7 @@ test("a job out of memory is refused with 413 and the pool carries on", { skip: 
   };
   await assert.rejects(job({ hog: true }, here), (e) => e instanceof HttpError && pool.outOfMemory(e) && e.status === 413);
   assert.equal(ranHere, false);
-  assert.equal(((await job({ echo: "weiter" })) as { echo: string }).echo, "weiter");
+  assert.equal(reply.parse(await job({ echo: "weiter" })).echo, "weiter");
 });
 
 test("on shutdown waiting jobs are refused with 503, the running one may finish", async (t) => {

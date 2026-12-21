@@ -12,7 +12,10 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { isZodRejection } from "./helpers/rejection";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-app-unlock-"));
 const { id, one, run, transactionKeepingRefusals } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -26,14 +29,13 @@ const { USER_REFERENCES } = await import("../modules/auth/account-merge");
 async function account(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } satisfies Identity;
 }
 // A live session of the person (the stored token hash is the text given).
 async function session(user: Identity, key: string) {
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", `${user.id}-${key}`, user.id, "[]", Date.now() + 86_400_000);
-  return { ...user, unlockKey: sessionUnlockKey(`${user.id}-${key}`) } as Identity;
+  return { ...user, unlockKey: sessionUnlockKey(`${user.id}-${key}`) } satisfies Identity;
 }
-type Result = { id: string } & Record<string, unknown>;
 const owner = await account("Olga"),
   writer = await account("Wanda"),
   editor = await account("Eddi");
@@ -44,13 +46,15 @@ const olga = await session(owner, "browser"),
   wanda = await session(writer, "phone"),
   wandaTablet = await session(writer, "tablet"),
   eddi = await session(editor, "phone");
-const act = async (input: Record<string, unknown>, as: Identity) => (await api.command(as, input)) as Result;
+const act = async <Input extends { action: string }>(input: Input, as: Identity) => await api.command(as, input);
+const withStatus = z.object({ status: z.number() });
 const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
     return 200;
   } catch (e) {
-    return (e as { status?: number }).status ?? ((e as Error).name === "ZodError" ? 400 : String(e));
+    const refused = withStatus.safeParse(e);
+    return refused.success ? refused.data.status : isZodRejection(e) ? 400 : String(e);
   }
 };
 const secretA = "A".repeat(42) + "w",
@@ -76,10 +80,13 @@ const registerSpace = async (as: Identity, spaceId: string, password: string, se
     as,
     [protection.protectionAttemptKey(as, spaceId)],
   );
-const team = (await act({ action: "space.create", workspaceId: wid, name: "Team" }, olga)).id;
-const journal = async (title: string) => (await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "journal" }, wanda)).id;
+const team = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Team" }, olga)).id;
+const journal = async (title: string) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "journal" }, wanda)).id;
 type Locked = { journalId: string; appUnlock?: { allowed: boolean; key: boolean; ready: boolean }; protected?: { appUnlock?: { allowed: boolean; key: boolean; ready: boolean } } };
-const locked = async (as: Identity, page: string) => ((await api.pageData(as, page)) as { locked?: Locked }).locked;
+const locked = async (as: Identity, page: string): Promise<Locked | undefined> => {
+  const data = await api.pageData(as, page);
+  return "locked" in data ? data.locked : undefined;
+};
 const pinFailures = async (as: Identity, pageId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM login_failures WHERE key=?", journals.pinAttemptKey(as, pageId)))?.n ?? 0);
 
 test("only the SHA-256 is kept; setting up needs the right PIN and is for whoever set it", async () => {
@@ -130,9 +137,9 @@ test("the secret is checked in constant time, per session and per lock", async (
   // A journal it was not set up for.
   assert.equal(await unlock.checkAppUnlock(wanda, { kind: "journal", id: j }, secretA), false);
   // Never with an API token.
-  assert.equal(await status(() => unlock.checkAppUnlock({ ...wanda, apiScope: "write" } as Identity, target, secretA)), 403);
-  assert.equal(await status(() => unlock.registerAppUnlock({ ...wanda, apiScope: "write" } as Identity, target, verifier(secretA), agent)), 403);
-  assert.equal(await status(() => unlock.registerAppUnlock({ ...writer } as Identity, target, verifier(secretA), agent)), 403);
+  assert.equal(await status(() => unlock.checkAppUnlock({ ...wanda, apiScope: "write" } satisfies Identity, target, secretA)), 403);
+  assert.equal(await status(() => unlock.registerAppUnlock({ ...wanda, apiScope: "write" } satisfies Identity, target, verifier(secretA), agent)), 403);
+  assert.equal(await status(() => unlock.registerAppUnlock({ ...writer }, target, verifier(secretA), agent)), 403);
   // After the check the route opens it like the passkey: setter only.
   await act({ action: "journal.relock", pageId: first }, wanda);
   await journals.unlockJournalPageWithPasskey(wanda, first, journals.JOURNAL_APP_SETTER_ONLY);
@@ -159,7 +166,7 @@ test("a new PIN takes the journal away; a new secret replaces the key and what i
 
 test("protected pages: set up with the protection password, gone with a new one", async () => {
   await act({ action: "protection.set", spaceId: team, password: "geheim-genug-1" }, olga);
-  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Gehälter" }, olga)).id;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Gehälter" }, olga)).id;
   await act({ action: "protection.page", pageId: doc, protected: true }, olga);
   await act({ action: "protection.lock", spaceId: team }, olga);
   assert.deepEqual((await locked(eddi, doc))?.protected?.appUnlock, { allowed: true, key: false, ready: false });
@@ -181,7 +188,7 @@ test("the key ends with its session; the list marks this one and removes only on
   assert.equal(listed[0].current, true);
   assert.equal(listed[0].label, "Flowplan app · iPhone");
   assert.equal((await unlock.listAppUnlockKeys(wandaTablet))[0].current, false);
-  assert.equal(await status(() => unlock.listAppUnlockKeys({ ...wanda, apiScope: "read" } as Identity)), 403);
+  assert.equal(await status(() => unlock.listAppUnlockKeys({ ...wanda, apiScope: "read" } satisfies Identity)), 403);
   // Someone else cannot remove it.
   await unlock.removeAppUnlockKey(eddi, listed[0].id);
   assert.equal((await unlock.listAppUnlockKeys(wanda)).length, 1);

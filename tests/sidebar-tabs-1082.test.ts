@@ -245,7 +245,7 @@ test("the small month: weeks of seven days from Monday or Sunday", () => {
 test("the agenda: events and meetings in one list per day, all-day first, then by time", () => {
   const at = (day: string, time: string) => Date.parse(`${day}T${time}:00Z`);
   const now = at("2031-03-10", "10:30");
-  const meeting = (id: string, title: string, start: number, end: number, extra: Record<string, unknown> = {}) => ({ id, title, status: "scheduled", start, end, ...extra });
+  const meeting = (id: string, title: string, start: number, end: number, extra: { callRunning?: boolean; status?: string } = {}) => ({ id, title, status: "scheduled", start, end, ...extra });
   const days = month.agendaDays({
     days: ["2031-03-10", "2031-03-11", "2031-03-12"],
     events: [

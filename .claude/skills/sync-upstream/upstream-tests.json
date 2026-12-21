@@ -2240,7 +2240,7 @@
     },
     "tests/ai-off.test.ts": {
       "upstream": "0e9f2bd7773a6c4f6436daf91897d4fdd728f163",
-      "fork": "953096ea74a22e2395c1e84d589ff36d25c819ad"
+      "fork": "df519a17cf05f7ed72e2d28425664724d08f957b"
     },
     "tests/ai-page-context.test.ts": {
       "upstream": "1e1cdc84c7e73a4928a3728197eb54cafa95a92e",
@@ -2336,7 +2336,7 @@
     },
     "tests/app-unlock.test.ts": {
       "upstream": "61ba941bc9b8c8a33489da155b421733afcb7c4b",
-      "fork": "cc870ef974f59ba771f6d9ea112eb8527de75a13"
+      "fork": "5256cee0c979d34dcdb91e0da93558202efe754d"
     },
     "tests/archive-extras.test.ts": {
       "upstream": "0639b75724c44e1e06d71db8d542a8d2c0e28325",
@@ -2408,7 +2408,7 @@
     },
     "tests/backup-catalog.test.ts": {
       "upstream": "e527cdcd72e6e93cb807ab5c4892837d91e06d49",
-      "fork": "e6442642a8c56505a85288a6190138534109c9c6"
+      "fork": "91438c7e83f5d1981c71725ccf4a57a32bee8e33"
     },
     "tests/block-captions.test.ts": {
       "upstream": "6670081b4360387d086b55f45e72e853eeea97c5",
@@ -5784,7 +5784,7 @@
     },
     "tests/corners-pref.test.ts": {
       "upstream": "f782a01f800d9017a887c82a848f608bfb682081",
-      "fork": "9c573b3428b893fc3768571b1f2b776f1e828416"
+      "fork": "e639424639170429fe926a7b1116de1911fe73a9"
     },
     "tests/covers.test.ts": {
       "upstream": "6394ad41ace992fe6b8f4d445ceb8447c8046be7",
@@ -5956,7 +5956,7 @@
     },
     "tests/device-calendars.test.ts": {
       "upstream": "dd8ff5c36ac8f65a13ce7748bfc5cbff5ba2492a",
-      "fork": "1288871f98c414daf5b2501a94ad023e588e730f"
+      "fork": "67cf769979e6467dcc57630084485b8bdfc1554c"
     },
     "tests/diagnostics.test.ts": {
       "upstream": "1581b4cc3ecdf59d73a1843b49ef0b82ac6d0c10",
@@ -6044,7 +6044,7 @@
     },
     "tests/drawer-settle.test.ts": {
       "upstream": "784d800542701a7021628b2a59a077a497e983de",
-      "fork": "876f1970e0abb7bac07bb9e567206d4b7bfa2397"
+      "fork": "f9d76f6fa6a2a65921c226d4038b7282364a3a16"
     },
     "tests/drawing-viewer.test.ts": {
       "upstream": "dd34e3b2256576d444381f3587c9817c277b7248",
@@ -6312,7 +6312,7 @@
     },
     "tests/formula-date-format-1385.test.ts": {
       "upstream": "3d358941db913453685281baebae465b6b7712b7",
-      "fork": "cba5537f7c2e17e9559ce99fb859c67de636b27e"
+      "fork": "d9da47583ffc2bce621294970086944c344acf89"
     },
     "tests/formula.test.ts": {
       "upstream": "0bfe319d58043258447484200ce5613164f9890a",
@@ -6440,7 +6440,7 @@
     },
     "tests/helpers/fake-mail-server.ts": {
       "upstream": "be94ed07cee61efc01090aa7509d57a96b1dad1f",
-      "fork": "ded047f05f453fa76164f32516274ce46238ada2"
+      "fork": "68d7bcbeac7f7ac256ea64507acd3b0e690332e3"
     },
     "tests/helpers/fake-redis.ts": {
       "upstream": "d8755393b77d3a6936557420a5438d3c6f3a4b9c",
@@ -6714,6 +6714,10 @@
       "upstream": "e678b0941585894f357fbac65e1fbc008bf58306",
       "fork": "4707d029fc714ccf79f3c1c6fbcd02e2e7005bf7"
     },
+    "tests/install-hint.test.ts": {
+      "upstream": "5ff4635aeacacb04cb5c83ec6dfaf64443cf6db5",
+      "fork": "91aa97768a8690bc714783ee234dc97e2bd02c74"
+    },
     "tests/instance-alerts.test.ts": {
       "upstream": "d97ec21e7c4085438c3ac6efeee108f18de85a3c",
       "fork": "8dc5575b2491968ca36dc05cfc330d59aabbc54a"
@@ -6852,7 +6856,7 @@
     },
     "tests/journal-pin-passkey.test.ts": {
       "upstream": "fc49e847034373cc8208163f08f89e6da1943ea6",
-      "fork": "c86dd41104fc030f3c7784e70b35736856ffadcc"
+      "fork": "493aadf4f8b818ce768d1e79a5ac990e497a4353"
     },
     "tests/journal-pin-readers.test.ts": {
       "upstream": "47b036ea77c81f2a8c025b7a36972cc9c042898e",
@@ -6976,7 +6980,7 @@
     },
     "tests/mail-ai.test.ts": {
       "upstream": "855741c7cf3c114afb8bf8bbfba92fc1cb73328c",
-      "fork": "6861045ba137723be06850ca9e849859132625db"
+      "fork": "9311dd64ec893cb2b54b6859a246dae555030f6c"
     },
     "tests/mail-app.test.ts": {
       "upstream": "44627428b5481681be21231bb4d4a64417f3213f",
@@ -6984,7 +6988,7 @@
     },
     "tests/mail-card.test.ts": {
       "upstream": "f3ce50adfd2cf36e713aeb856b8b9f266b503d9c",
-      "fork": "70df63824d6fa0bbf6d5430ecc7308b09b0c6f8d"
+      "fork": "79565c75f71e11735743d6042d32d5115347b3aa"
     },
     "tests/mail-failures.test.ts": {
       "upstream": "ba10fa8d8199e382ee8932575af2af35b42dc379",
@@ -6992,7 +6996,7 @@
     },
     "tests/mail-fake-server.test.ts": {
       "upstream": "b221034c7dfc507061598fb1d2fe1b18da584705",
-      "fork": "5e318ec3cb5011fb78c4e67a57df0dcde7237c7a"
+      "fork": "7ac163081196bf618e84fa361de55fb069bbc0d6"
     },
     "tests/mail-imap.test.ts": {
       "upstream": "dbfa9b66fa83ba07302e7b01e78cc6cb724f5c50",
@@ -7004,7 +7008,7 @@
     },
     "tests/mail-open-speed.test.ts": {
       "upstream": "c097dfecc740908bf4c4facf184f69d56c444f1f",
-      "fork": "297cf4006c583ffd1af7116bab9e53aff4793774"
+      "fork": "9477ad65afccaf2cb75d33dc5dc6dc69bbcc6d1d"
     },
     "tests/mail-passkey-offer.test.ts": {
       "upstream": "f6695a3308ad5b257410e5103c80ecad95b2ef77",
@@ -7024,7 +7028,7 @@
     },
     "tests/mail-shares.test.ts": {
       "upstream": "c14306118dc3b1086b997c4819bc29bff178a185",
-      "fork": "3913ebf2cf457c8fc5bc015de185b3ecd0db7400"
+      "fork": "445edeeeec83f2c6715b9315df87a8fd874c4428"
     },
     "tests/mail-smtp.test.ts": {
       "upstream": "b169a4727aeb6e91312aac33f17ef0933a715220",
@@ -7144,7 +7148,7 @@
     },
     "tests/mcp-read-large.test.ts": {
       "upstream": "2e78bbbb860948f1284beac9995b88b71c37d325",
-      "fork": "911738bbe388d91b811a596f30110b53dc11ea1b"
+      "fork": "0321218c452ade070dea33b7f06a19e9326eee18"
     },
     "tests/mcp-revisions.test.ts": {
       "upstream": "ca8bd4b8de672def7220024fb8b168972eb645e8",
@@ -7920,7 +7924,7 @@
     },
     "tests/publication-site.test.ts": {
       "upstream": "4c37896d44c9180eb54e0a90089fc7ac9472264b",
-      "fork": "d255bc37528a02625411287ddc4887dba437bc0f"
+      "fork": "baafb77d6c255f0b8647bc1af654e9cd1eefb7d2"
     },
     "tests/purge-used-files.test.ts": {
       "upstream": "7081852902f18465d47b0e5297d0854ebdbf4035",
@@ -7953,6 +7957,10 @@
     "tests/query-sort.test.ts": {
       "upstream": "dc46b65107dfab7fc9ec59afedce1b22886e98d7",
       "fork": "b5c448298b306e3b78a00d675473b82c7e39b607"
+    },
+    "tests/quick-capture-task-time-1379.test.ts": {
+      "upstream": "76734118f4c30591085631304ab23db4ec05b281",
+      "fork": "e51f84c7345b595b6cbe11614206da62be5ec795"
     },
     "tests/reactions.test.ts": {
       "upstream": "7f3d7d7db6a2b4ff0f2d4ef9fa283614024c09ef",
@@ -8156,15 +8164,19 @@
     },
     "tests/scheduling-grid-ui.test.ts": {
       "upstream": "0da5b53ee658240c0b2abed226955e29f9de4bef",
-      "fork": "694e92e72422fd492faa07cccec74440f3b3a588"
+      "fork": "1909f7fbb1c2429c628a5a981c1f4d471a918151"
     },
     "tests/scheduling-grid.test.ts": {
       "upstream": "f48b20d95c10ee329621771e5f1816759a762854",
-      "fork": "7d2daf7fc9447338f93c32ca94dda4d46ec94351"
+      "fork": "92eebfa2bc08d2a35f2d890f57a2c1530679d8c9"
     },
     "tests/scheduling-ics.test.ts": {
       "upstream": "bea348dcb67490bde0ac4e7646295d2034bf1f3a",
       "fork": "53953ed87b6b32b895820f3364e2fbd7d1875c97"
+    },
+    "tests/scheduling-status.test.ts": {
+      "upstream": "fadfdfaaa9b8fb8fe9a45617ad28b73a515adca7",
+      "fork": "ad94cebf7d7006808f4294939da9bf71d8531593"
     },
     "tests/scheduling-wizards.test.ts": {
       "upstream": "35b11915e8294951a119cc9d0e313dcfe59c085d",
@@ -8332,7 +8344,7 @@
     },
     "tests/sidebar-tabs-1082.test.ts": {
       "upstream": "0af61c6ed4f111eafd5667093a897ca2287d5758",
-      "fork": "be5ba0ee6f152634f515219d650cd067ffe6b976"
+      "fork": "f2a28e878d049feaa74f8f711fe4d02088c78464"
     },
     "tests/sidebar-tools-pref.test.ts": {
       "upstream": "a7e72b8c0142b5133e9b0414dd0dd36304fd490d",
@@ -9172,7 +9184,7 @@
     },
     "tests/worker-pool.test.ts": {
       "upstream": "43d537303726d09a8b74a0e4f7102b04b7ff9658",
-      "fork": "068c281c88e7601021959bcc2f677cc9bbaca132"
+      "fork": "875087a4ab0d746ae51cd8d62d94ca392774eafc"
     },
     "tests/workflow-run-messages.test.ts": {
       "upstream": "41db689edaa95a83314135ecc1a11c755b8cdee7",

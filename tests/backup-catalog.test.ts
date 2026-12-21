@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
 import { startFakeS3 } from "./helpers/fake-s3";
 import { startSftpServer } from "./helpers/sftp-server";
 
@@ -235,7 +236,7 @@ test("the endpoint: administrators in the browser only, with the origin check", 
   assert.equal((await get(member)).status, 403);
   const shown = await get(admin);
   assert.equal(shown.status, 200);
-  const body = (await shown.json()) as { targets: { target: string }[]; restart: boolean };
+  const body = z.looseObject({ targets: z.array(z.looseObject({ target: z.string() })), restart: z.boolean() }).parse(await shown.json());
   assert.ok(body.targets.some((x) => x.target === "local"));
   assert.equal((await post(member, { action: "verify", target: "local", name: NAME })).status, 403);
   assert.equal((await post(admin, { action: "verify", target: "local", name: NAME }, null)).status, 403);

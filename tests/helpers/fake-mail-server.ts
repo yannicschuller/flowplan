@@ -10,6 +10,10 @@
 // (modules/mail/mail-relay.ts e2eMailRoutes). Never touches the network.
 import { createServer, type Server, type TLSSocket } from "node:tls";
 import { makeTestPki, type TestPki } from "./mail-net";
+import { tcpAddress } from "./tcp-address";
+import { z } from "zod";
+
+const appendFlags = z.array(z.string());
 
 export type FakeMessage = { uid: number; flags: string[]; raw: Buffer; internalDate: Date };
 export type FakeMailbox = { path: string; specialUse: string | null; uidValidity: number; uidNext: number; messages: FakeMessage[] };
@@ -247,7 +251,7 @@ export class FakeMailServer {
     this.servers.push(server);
     return new Promise((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, "127.0.0.1", () => resolve((server.address() as { port: number }).port));
+      server.listen(port, "127.0.0.1", () => resolve(tcpAddress(server.address()).port));
     });
   }
 
@@ -441,7 +445,7 @@ export class FakeMailServer {
       case "APPEND": {
         const target = this.mailboxes.get(String(args[0]));
         if (!target) return no("[TRYCREATE] no such mailbox");
-        const flags = Array.isArray(args[1]) ? (args[1] as string[]) : [];
+        const flags = appendFlags.catch([]).parse(args[1]);
         const raw = command.literals[command.literals.length - 1];
         const message = { uid: target.uidNext++, flags, raw: Buffer.from(raw), internalDate: this.clock() };
         target.messages.push(message);

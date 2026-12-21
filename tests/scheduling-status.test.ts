@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-scheduling-status-"));
 const { id, run } = await import("../modules/platform/db");
@@ -23,9 +24,10 @@ const { Temporal } = await import("@js-temporal/polyfill");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(who: Identity, body: Input) => await command(who, body);
+type Cells = { [field: string]: string | string[] };
 const anna = await user("Anna"),
   ben = await user("Ben"),
   cleo = await user("Cleo");
@@ -41,7 +43,7 @@ const day = "2027-03-09";
 const midnight = (date: string) => Temporal.PlainDate.from(date).toZonedDateTime({ timeZone: zone }).epochMilliseconds;
 
 async function calendarDatabase(title: string) {
-  const pageId = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id as string;
+  const pageId = createdResult(await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title })).id;
   await act(anna, {
     action: "database.update",
     pageId,
@@ -57,7 +59,7 @@ async function calendarDatabase(title: string) {
   return pageId;
 }
 const utc = (ms: number) => `${new Date(ms).toISOString().slice(0, 16)}Z`;
-const row = async (pageId: string, cells: Record<string, unknown>) => (await act(anna, { action: "row.create", pageId, cells })).id as string;
+const row = async (pageId: string, cells: Cells) => createdResult(await act(anna, { action: "row.create", pageId, cells })).id;
 
 // Ben's connected calendar: a database mapped to it, with the items the sync keeps.
 const synced = await calendarDatabase("Ben (Google)");
@@ -65,7 +67,7 @@ const connection = id(),
   mapping = id();
 await run("INSERT INTO calendar_connections(id,user_id,provider,account,refresh_token,created_at) VALUES(?,?,?,?,?,?)", connection, ben.id, "google", "ben@example.test", "sealed", Date.now());
 await run("INSERT INTO calendar_sync_mappings(id,connection_id,user_id,page_id,view_id,calendar_id,created_at) VALUES(?,?,?,?,?,?,?)", mapping, connection, ben.id, synced, "cal", "primary", Date.now());
-async function event(cells: Record<string, unknown>, show: string | null) {
+async function event(cells: Cells, show: string | null) {
   const rid = await row(synced, cells);
   await run("INSERT INTO calendar_sync_items(mapping_id,row_id,event_id,hash,synced_at,free_busy) VALUES(?,?,?,?,?,?)", mapping, rid, `e-${rid}`, "h", Date.now(), show);
 }
@@ -94,7 +96,8 @@ test("free/busy for one day: blocks per person, clipped to the day; free events 
 });
 
 test("a further busy source (e.g. a device calendar) counts too", async () => {
-  const forget = registerBusySource(async (ids) => new Map(ids.includes(anna.id) ? [[anna.id, { busy: [[berlin(`${day}T08:00`), berlin(`${day}T09:00`)] as [number, number]] }]] : []));
+  const block: [number, number] = [berlin(`${day}T08:00`), berlin(`${day}T09:00`)];
+  const forget = registerBusySource(async (ids) => new Map(ids.includes(anna.id) ? [[anna.id, { busy: [block] }]] : []));
   const found = await busyOfPeople([anna.id], wid, midnight(day), midnight("2027-03-10"));
   assert.deepEqual(found.get(anna.id)!.busy, [[berlin(`${day}T08:00`), berlin(`${day}T09:00`)]]);
   forget();
