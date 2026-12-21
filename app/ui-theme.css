@@ -256,6 +256,11 @@ article:has(.document-editor .is-editor-empty) .page-starters {
 article:has(.page-starters) .document-editor:has(.is-editor-empty) {
   min-height: 0;
 }
+/* Phones keep room below the text for the formatting bar (app/mobile-ux.css);
+   the empty page has no text to keep clear, the starters come first. */
+article:has(.page-starters) .editor-wrapper:has(.document-editor .is-editor-empty) {
+  padding-bottom: 0;
+}
 .page-starters-title {
   margin: 0 0 var(--space-2);
   color: var(--muted);
