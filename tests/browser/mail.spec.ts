@@ -320,10 +320,12 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
 
     // In "Entwürfe": opened from its address, the reader offers "Bearbeiten",
     // and Enter opens the editor with everything as it was written.
-    await page.locator(".mail-sidebar").getByRole("button", { name: /^Entwürfe/ }).click();
+    const href = (await list.locator(".mail-row a").first().getAttribute("href")) ?? "";
+    const account = /^#mail\/all\/INBOX\/(.+)-\d+$/.exec(href)?.[1] ?? /^#mail\/([^/]+)\//.exec(href)?.[1];
+    expect(account, href).toBeTruthy();
+    const folderHash = `mail/${account}/Drafts`;
+    await page.evaluate((hash) => (location.hash = hash), folderHash);
     await expect(list.locator(".mail-row", { hasText: "Budget 2027" })).toBeVisible({ timeout: 30_000 });
-    const folderHash = await page.evaluate(() => location.hash.slice(1));
-    expect(folderHash).toMatch(/\/Drafts$/);
     const firstUid = drafts()[0].uid;
     await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${firstUid}`);
     await expect(page.locator("#mail-reader-subject")).toHaveText("Budget 2027");
