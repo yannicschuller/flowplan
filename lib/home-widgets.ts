@@ -75,7 +75,16 @@ function limit(user: Pick<Identity, "id">, what: "data" | "action" | "options") 
 
 // Pages of this workspace only: a layout shared across workspaces may name
 // pages of another one, which then simply do not show here.
-type Scope = { user: Identity; workspaceId: string; inside: (pageId: string | null | undefined) => Promise<boolean>; need: (pageId: string | null | undefined) => Promise<string> };
+type Scope = {
+  user: Identity;
+  workspaceId: string;
+  inside: (pageId: string | null | undefined) => Promise<boolean>;
+  need: (pageId: string | null | undefined) => Promise<string>;
+  // My tasks' lists, read once per request for the same range and filters
+  // (two task widgets, a task widget and the week's numbers …). Different
+  // ranges stay separate reads: each list is cut at 500 records.
+  taskLists: (range: Parameters<typeof myTaskLists>[2], today: string) => ReturnType<typeof myTaskLists>;
+};
 function scopeOf(user: Identity, workspaceId: string): Scope {
   const cache = new Map<string, string | null>();
   const inside = async (pageId: string | null | undefined) => {
@@ -87,7 +96,14 @@ function scopeOf(user: Identity, workspaceId: string): Scope {
     if (!(await inside(pageId))) throw new HttpError(404, ct("Seite nicht gefunden.", "Page not found."));
     return pageId!;
   };
-  return { user, workspaceId, inside, need };
+  const lists = new Map<string, ReturnType<typeof myTaskLists>>();
+  const taskLists = (range: Parameters<typeof myTaskLists>[2], today: string) => {
+    const key = JSON.stringify([range, today]);
+    let found = lists.get(key);
+    if (!found) lists.set(key, (found = myTaskLists(user, workspaceId, range, today)));
+    return found;
+  };
+  return { user, workspaceId, inside, need, taskLists };
 }
 // Whether the person can tick off tasks in a page.
 function editableIn(user: Identity) {
@@ -132,7 +148,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   // with the widget's own filters of My tasks (#1029). The browser shows
   // this until the widget's list (components/my-tasks.tsx) has loaded.
   const canEdit = editableIn(ctx.user);
-  const lists = await myTaskLists(ctx.user, scope.workspaceId, widgetTaskFilters(config), today);
+  const lists = await scope.taskLists(widgetTaskFilters(config), today);
   const readable = await shownRecords(lists.records);
   type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
   const entries: Entry[] = [
@@ -191,7 +207,7 @@ const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
   // My tasks of these days, as My tasks lists them (#1019): the tasks from
   // documents and the records of task databases given to the person.
   if (config.tasks) {
-    const lists = await myTaskLists(ctx.user, scope.workspaceId, "dated", ctx.today);
+    const lists = await scope.taskLists("dated", ctx.today);
     const inside = (due: string | null): due is string => !!due && due >= ctx.today && due <= last;
     for (const t of lists.tasks)
       if (inside(t.due))
@@ -382,7 +398,7 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
   ), async (l) => await countable(l.page_id, l.row_id));
   // Open and overdue as My tasks counts them (#1019): tasks from documents
   // and the records of task databases given to the person.
-  const lists = await myTaskLists(user, workspaceId, "any", ctx.today);
+  const lists = await scope.taskLists("any", ctx.today);
   const open = [...lists.tasks, ...lists.records];
   // The same sum as the focus widget and the mobile widget (#1044).
   const time = (await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES)) as { week?: number; weekSeconds?: number };
