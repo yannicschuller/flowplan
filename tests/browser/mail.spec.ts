@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { addMailTab } from "./mail-tab";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -71,6 +72,8 @@ async function setUpMail(page: Page, host: string, caPem: string) {
   }, caPem);
   // The first visit of a new person sets up their workspace on the start page.
   await page.goto("/");
+  await addMailTab(page);
+  await page.reload();
   await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
   // Once the app listens (after hydration), the address opens the mail screen.
   await expect(async () => {
@@ -101,7 +104,6 @@ async function setUpMail(page: Page, host: string, caPem: string) {
 test("mail: set up, add an account, read safely, reply with undo, archive, search, new mail, unlock again", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The phone has its own test below.");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-desktop.flowplan.test";
@@ -209,7 +211,6 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
 test("mail: the passkey hint on the lock screen, the offer after unlocking, \"Nicht mehr fragen\"", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The same screens on phones.");
-  test.setTimeout(180_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-passkey.flowplan.test";
@@ -262,7 +263,6 @@ test("mail: the passkey hint on the lock screen, the offer after unlocking, \"Ni
 test("mail on a phone: the list, then the reader as its own screen, writing in full screen", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "mobile", "The desktop has its own test above.");
-  test.setTimeout(180_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-mobile.flowplan.test";
@@ -294,7 +294,6 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
 test("mail: a row's own context menu – right-click, the context menu key, mark read and unread, Escape", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The floating menu at the pointer (phones get the same items as a sheet).");
-  test.setTimeout(180_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-menu.flowplan.test";

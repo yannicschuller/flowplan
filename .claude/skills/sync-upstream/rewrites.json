@@ -93700,7 +93700,7 @@
       "to": [
         "tests/browser/mail.spec.ts"
       ],
-      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign."
+      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build."
     },
     {
       "from": "tests/browser/mail-share.spec.ts",
@@ -93708,7 +93708,7 @@
       "to": [
         "tests/browser/mail-share.spec.ts"
       ],
-      "note": "Strict lint: window global via Object.assign, no cast."
+      "note": "Strict lint: window global via Object.assign, no cast. K-Note offers Mail as a \"+\" preset tab: the first visit adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking)."
     },
     {
       "from": "tests/mail-ai.test.ts",

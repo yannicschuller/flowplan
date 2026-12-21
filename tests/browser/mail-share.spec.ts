@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { addMailTab } from "./mail-tab";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -48,7 +49,6 @@ async function signedInPerson(page: Page, name: string) {
 test("shared mailbox: share with a person, encrypted on the server, remove with a warning, stop sharing; a mail card opens the mail", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Desktop only.");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
@@ -61,6 +61,8 @@ test("shared mailbox: share with a person, encrypted on the server, remove with 
       Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
     }, fake.caPem);
     await page.goto("/");
+    await addMailTab(page);
+    await page.reload();
     await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
     // Ben is in Anna's workspace; a document for the mail card.
     const { workspace, space } = sql((db) => {

@@ -3660,11 +3660,11 @@
     },
     "tests/browser/mail-share.spec.ts": {
       "upstream": "7bbccd958eacbab714640556cc62044fadab7ada",
-      "fork": "2793e583d002352ab289093a5250c013af7475a9"
+      "fork": "55a2d1f97ea51ea49a21d7f908bd8eeeb91cb76d"
     },
     "tests/browser/mail.spec.ts": {
       "upstream": "0ae036d241f09b19228e9261bc2f21354f27ff0f",
-      "fork": "915e0739a2d0dcdd094fbd721efb8a6f3dbc7331"
+      "fork": "12dcb391cb05077d8572f2db91312f533bc5625b"
     },
     "tests/browser/markdown-export.spec.ts": {
       "upstream": "09095c29c18343d727820902ce1692ef9b3cf9b9",
