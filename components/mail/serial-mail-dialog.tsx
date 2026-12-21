@@ -95,6 +95,8 @@ function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSna
   };
   return (
     <form
+      method="post"
+      action="/api/auth/no-script"
       className="serial-mail-unlock"
       onSubmit={(e) => {
         e.preventDefault();
