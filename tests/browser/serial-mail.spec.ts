@@ -118,8 +118,9 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await command({ action: "row.create", pageId: db.id, cells: { title: "Max Muster", first: "Max", mail: "max@partner.test" } });
     await command({ action: "row.create", pageId: db.id, cells: { title: "Ohne Adresse", first: "Olga" } });
 
-    // A reload: mail is locked and unlocks in the dialog.
+    // A reload (a new hash alone is no reload): mail is locked and unlocks in the dialog.
     await page.goto(`/#page=${db.id}`);
+    await page.reload();
     await page.getByRole("button", { name: "An diese Ansicht senden …" }).click();
     const dialog = page.getByRole("dialog", { name: /^An diese Ansicht senden/ });
     // What the page shows when the dialog is not as expected (CI has no screenshots here).
