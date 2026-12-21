@@ -82,7 +82,7 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   await expect(menu.getByRole("menuitemcheckbox", { name: "Kalender" })).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  expect(await tabNames(page)).toEqual(["pages", "chat", "tasks", "favorites"]);
+  await expect.poll(() => tabNames(page)).toEqual(["pages", "chat", "tasks", "favorites"]);
   // The favourites moved to their own tab; Aufgaben shows My tasks' list.
   await tab(/^Aufgaben/).click();
   await expect(sidebar.locator("#sidebar-panel-tasks .my-tasks-compact")).toBeVisible({ timeout: 30_000 });
@@ -95,21 +95,21 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   for (const name of ["Chat", "Aufgaben", "Favoriten"]) await menu.getByRole("menuitemcheckbox", { name }).click();
   await expect(menu.getByRole("menuitemcheckbox", { name: "Seiten" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  expect(await tabNames(page)).toEqual(["pages"]);
+  await expect.poll(() => tabNames(page)).toEqual(["pages"]);
   // Back: Chat, Kalender, Aufgaben.
   await tab(/^Seiten/).click({ button: "right" });
   for (const name of ["Chat", "Kalender", "Aufgaben"]) await menu.getByRole("menuitemcheckbox", { name }).click();
   await page.keyboard.press("Escape");
-  expect(await tabNames(page)).toEqual(["pages", "chat", "calendar", "tasks"]);
+  await expect.poll(() => tabNames(page)).toEqual(["pages", "chat", "calendar", "tasks"]);
 
   // Reorder: "Nach rechts" in the menu of Seiten, Alt + ← on Aufgaben, dragging Kalender to the front.
   await tab(/^Seiten/).click({ button: "right" });
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toBeDisabled();
   await menu.getByRole("menuitem", { name: "Nach rechts" }).click();
-  expect(await tabNames(page)).toEqual(["chat", "pages", "calendar", "tasks"]);
+  await expect.poll(() => tabNames(page)).toEqual(["chat", "pages", "calendar", "tasks"]);
   await tab(/^Aufgaben/).focus();
   await page.keyboard.press("Alt+ArrowLeft");
-  expect(await tabNames(page)).toEqual(["chat", "pages", "tasks", "calendar"]);
+  await expect.poll(() => tabNames(page)).toEqual(["chat", "pages", "tasks", "calendar"]);
   await expect(tab(/^Aufgaben/)).toBeFocused();
   const from = (await tab(/^Kalender/).boundingBox())!;
   const to = (await tab(/^Chat/).boundingBox())!;
