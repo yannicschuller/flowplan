@@ -4608,7 +4608,7 @@
     },
     "tests/browser/sidebar-calendar-agenda.spec.ts": {
       "upstream": "b6fa27f57d8a7ef812ea9978ee9386a9b7178398",
-      "fork": "53e3496fb08cc7ce53e2106453a3a11a1fac8410"
+      "fork": "e47c4a373647323648e91603df6b894f69a280ae"
     },
     "tests/browser/sidebar-collapsed-reload.spec.ts": {
       "upstream": "dd72225b47538c10c238fb876c0015062f3b27f6",
@@ -4644,7 +4644,7 @@
     },
     "tests/browser/sidebar-tab-loading.spec.ts": {
       "upstream": "7b994874b3f7f5cd0bd8a279e8da676262ea606a",
-      "fork": "91c4353739f8f9dbc1b50be1aae06795f96d4ec6"
+      "fork": "8049fed63b7503e9db29302c579562569132c109"
     },
     "tests/browser/sidebar-tabs-arrange.spec.ts": {
       "upstream": "9c0479d16ec8df8be5c44f8455be8aac79eddc5f",

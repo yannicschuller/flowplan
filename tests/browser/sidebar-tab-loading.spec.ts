@@ -35,7 +35,7 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   });
 
   const sidebar = page.locator("aside.sidebar");
-  const tab = sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ });
+  const tab = sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Meetings/ });
   await expect(tab).toBeVisible();
 
   // Hovered: its data is asked for before the click.
@@ -43,7 +43,7 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   await expect.poll(() => asked, { timeout: 10_000 }).toBe(1);
 
   await tab.click();
-  const panel = sidebar.locator("#sidebar-panel-calendar");
+  const panel = sidebar.locator("#sidebar-panel-meetings");
   // At once: the panel with a placeholder (its code) or the week strip with
   // placeholder rows (its data) – busy, never empty.
   await expect(panel).toBeVisible({ timeout: 2_000 });
@@ -58,7 +58,7 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   expect(asked).toBe(1);
 
   // Back and forth: kept, shown at once without loading again.
-  await sidebar.getByRole("tab", { name: /^Seiten/ }).click();
+  await sidebar.getByRole("tab", { name: /^Start/ }).click();
   await tab.click();
   await expect(panel.getByRole("group", { name: "Woche" })).toBeVisible();
   await expect(panel.locator(".skeleton")).toHaveCount(0);

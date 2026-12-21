@@ -93020,7 +93020,7 @@
       "to": [
         "tests/browser/sidebar-calendar-agenda.spec.ts"
       ],
-      "note": "Cleanup failure noted on the test; no raised timeouts."
+      "note": "Cleanup failure noted on the test; no raised timeouts. K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings, the tab id), dates read 2031-03-12 (Mittwoch)."
     },
     {
       "from": "modules/shared/corners-pref.ts",
@@ -93361,7 +93361,7 @@
       "to": [
         "tests/browser/sidebar-tab-loading.spec.ts"
       ],
-      "note": "No raised test.setTimeout (anti-slop/no-flake-masking)."
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings), the first tab is Start."
     },
     {
       "from": "modules/mail/ui/account-dialog.tsx",

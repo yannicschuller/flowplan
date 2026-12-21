@@ -76,8 +76,8 @@ async function openTab(page: Page, empty = false) {
   await page.goto("/#home");
   await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-calendar-month"));
   const sidebar = page.locator("aside.sidebar");
-  await sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ }).click();
-  return sidebar.locator("#sidebar-panel-calendar");
+  await sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Meetings/ }).click();
+  return sidebar.locator("#sidebar-panel-meetings");
 }
 
 test("calendar tab: week strip, one agenda, a running meeting, a day on its own, the month", async ({ page }, info) => {
@@ -90,7 +90,7 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
   const week = panel.getByRole("group", { name: "Woche" });
   await expect(week.getByRole("button")).toHaveCount(7);
   const today = week.locator('[aria-current="date"]');
-  await expect(today).toHaveAccessibleName(/Mittwoch, 12\. März, mit Terminen/);
+  await expect(today).toHaveAccessibleName(/2031-03-12 \(Mittwoch\), mit Terminen/);
   await expect(today).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator(".skeleton")).toHaveCount(0);
 
@@ -108,11 +108,11 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
   await expect(panel.getByText("Keine Meetings in den nächsten 7 Tagen.")).toHaveCount(0);
 
   // A day with entries: picked, the agenda stays.
-  await week.getByRole("button", { name: /Donnerstag, 13\. März/ }).click();
-  await expect(week.getByRole("button", { name: /Donnerstag, 13\. März/ })).toHaveAttribute("aria-pressed", "true");
+  await week.getByRole("button", { name: /2031-03-13 \(Donnerstag\)/ }).click();
+  await expect(week.getByRole("button", { name: /2031-03-13 \(Donnerstag\)/ })).toHaveAttribute("aria-pressed", "true");
   await expect(agenda).toBeVisible();
   // A day without entries: shown on its own, back to today.
-  await week.getByRole("button", { name: /Samstag, 15\. März/ }).click();
+  await week.getByRole("button", { name: /2031-03-15 \(Samstag\)/ }).click();
   await expect(panel.getByText("An diesem Tag keine Termine.")).toBeVisible();
   await panel.getByRole("button", { name: "Zurück zu heute" }).click();
   await expect(agenda).toBeVisible();
@@ -120,7 +120,7 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
   // The keyboard: one day in the tab order, the arrows move it.
   await today.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(week.getByRole("button", { name: /Donnerstag, 13\. März/ })).toBeFocused();
+  await expect(week.getByRole("button", { name: /2031-03-13 \(Donnerstag\)/ })).toBeFocused();
 
   // The next week, then back with "Heute".
   await panel.getByRole("button", { name: "Nächste Woche" }).click();
@@ -135,7 +135,7 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
   await expect(panel.getByRole("table")).toBeVisible();
   await expect(panel.getByRole("table").locator('[aria-current="date"]')).toHaveCount(1);
   await page.reload();
-  await page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Kalender/ }).click();
+  await page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Meetings/ }).click();
   await expect(panel.getByRole("table")).toBeVisible();
   await panel.getByRole("button", { name: /März 2031/ }).click();
   await expect(panel.getByRole("group", { name: "Woche" })).toBeVisible();
