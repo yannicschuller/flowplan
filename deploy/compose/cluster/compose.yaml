@@ -30,6 +30,8 @@ x-flowplan: &flowplan
     FLOWPLAN_ENCRYPTION_KEY: ${FLOWPLAN_ENCRYPTION_KEY:?set FLOWPLAN_ENCRYPTION_KEY in .env (openssl rand -base64 32)}
     WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:?set WEB_PUSH_PUBLIC_KEY in .env (npx web-push generate-vapid-keys)}
     WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:?set WEB_PUSH_PRIVATE_KEY in .env (npx web-push generate-vapid-keys)}
+    # The first account only through the setup link.
+    FLOWPLAN_SETUP_TOKEN: ${FLOWPLAN_SETUP_TOKEN:?set FLOWPLAN_SETUP_TOKEN in .env (openssl rand -hex 24)}
     # The local folder is only a cache of the bucket in cluster mode.
     FLOWPLAN_DATA_DIR: /app/data
     # Connections per instance: instances × pool (+1 each) < max_connections.

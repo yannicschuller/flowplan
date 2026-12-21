@@ -229,6 +229,21 @@ export async function requirePage(
     throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   return page;
 }
+// Sharing a page further – links, publishing, their passwords and end
+// dates, record links, own domains – needs an editing right of the
+// person's own. A right that only a running call gives (callShareRole) is
+// for working on the content while the call lasts, never for access that
+// outlives it.
+export async function assertSharingRight(user: Identity, page: Page) {
+  if (user.apiScope) return;
+  const stored = await storedPageRole(user, page);
+  if (!stored || rank[stored] < 2) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
+}
+export async function requirePageSharer(user: Identity, pageId: string): Promise<Page> {
+  const page = await requirePage(user, pageId, true);
+  await assertSharingRight(user, page);
+  return page;
+}
 export function requireAdmin(user: Identity) {
   if (!user.isAdmin)
     throw new HttpError(403, "Administrator-Gruppe erforderlich.");

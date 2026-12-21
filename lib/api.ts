@@ -403,6 +403,7 @@ import {
   canJoinGroup,
   writableSpaceIds,
   callShareOnly,
+  assertSharingRight,
 } from "./permissions";
 import {
   createPage,
@@ -4923,9 +4924,12 @@ async function runCommand(
       case "record.publication.protect":
         result = await recordShareCommand(user, action, b);
         break;
-      case "publication.protect":
-        await protectPublication(await write(), protectionChanges(b));
+      case "publication.protect": {
+        const p = await write();
+        await assertSharingRight(user, p);
+        await protectPublication(p, protectionChanges(b));
         break;
+      }
       case "page.publish": {
         const p = await write();
         const enabled = z.boolean().parse(b.enabled);
@@ -5001,6 +5005,8 @@ async function runCommand(
           internal = b.internal === undefined ? (previous?.internal ?? 1) : b.internal ? 1 : 0;
         // No public form in a journal with a PIN (lib/journal-extras.ts).
         if (enabled && !internal && await inPinJournal({ id: pid() })) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+        // A public form is a link that outlives a call: not on a call's right alone.
+        if (enabled && !internal) await assertSharingRight(user, formPage);
         // A form that becomes public counts against who may share publicly
         // (#819, lib/public-sharing.ts); one that stays public does not.
         if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user, formPage.workspace_id);
