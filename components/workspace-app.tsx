@@ -638,7 +638,7 @@ type PageData = DatabaseData & {
   };
   // Behind a journal PIN that was not entered yet – or a protected page
   // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; protected?: import("./protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
   // An unlocked protected page (#950): its space, the protected page above
   // (or itself) and until when the space stays open.
   protection?: { spaceId: string; rootId: string; until: number | null };
@@ -8477,6 +8477,7 @@ export default function WorkspaceApp({
                       journalId={data.locked.journalId}
                       canReset={!!data.locked.canReset}
                       passkey={!!data.locked.passkey}
+                      appUnlock={data.locked.appUnlock}
                       onUnlocked={refresh}
                     />
                   ) : data.page.kind === "database" ? (
