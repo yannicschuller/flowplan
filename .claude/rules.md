@@ -75,6 +75,11 @@ The misses that came back in review and CI again and again:
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
+- The next server release is **0.16.0** (a minor release, Yannic's decision of 2026-12-21): new
+  sections carry `{since=0.16.0}`, the release runs `release.yml` with `bump: minor`. Branches that
+  still say `{since=0.15.1}` switch to 0.16.0 when main is merged into them.
+- flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
+  straight to their `main` (Yannic's OK of 2026-12-21).
 - Legal pages (terms, privacy, imprint) change only with Yannic's OK.
 
 ## Issues
