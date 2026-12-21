@@ -343,6 +343,9 @@ test("sidebar tabs: with all six on, icons and the chosen tab's whole name, noth
     db.exec("PRAGMA busy_timeout=5000;");
     return db;
   };
+  // The demo's workspace with chat and meetings on (its owner, the demo,
+  // switches them on and, in afterEach, off again); the person a member of it.
+  const boot = await setUp(page, ["chat", "scheduling"]);
   const uid = randomUUID(),
     token = randomBytes(32).toString("hex");
   const db = database();
@@ -350,19 +353,13 @@ test("sidebar tabs: with all six on, icons and the chosen tab's whole name, noth
     db.prepare("INSERT INTO instance_settings(key,value) VALUES('mailClient','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
     db.prepare("INSERT INTO users(id,subject,name,email,email_verified,onboarded_at) VALUES(?,?,?,?,1,?)").run(uid, `local:${uid}`, "Tara Tabs", `${uid.slice(0, 8)}@example.test`, Date.now());
     db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
+    db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
   } finally {
     db.close();
   }
   try {
     await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-    await page.addInitScript(() => {
-      try {
-        localStorage.removeItem("flowplan.sidebar-tab");
-        localStorage.setItem("flowplan-app-promo", "1");
-      } catch {}
-    });
-    const boot = await (await page.request.get("/api/bootstrap")).json();
-    restore = await switchOn(page.request, boot.workspace.id as string, ["chat", "scheduling"]);
+    expect((await (await page.request.get("/api/bootstrap")).json()).workspace.id).toBe(boot.workspace.id);
     await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
     const all = ["pages", "chat", "calendar", "tasks", "favorites", "mail"];
     const layout = await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: all, hidden: [] } } });
@@ -437,5 +434,7 @@ test("sidebar tabs: with all six on, icons and the chosen tab's whole name, noth
     } finally {
       off.close();
     }
+    // The demo again, for afterEach (switching the modules off is its).
+    await page.request.post("/api/auth/demo", { headers: { origin } });
   }
 });
