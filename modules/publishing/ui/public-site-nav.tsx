@@ -7,6 +7,7 @@
 // dialog: Escape and the backdrop close it, focus stays inside and returns
 // to the button).
 import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { z } from "zod";
 import { CaretRight, List, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -47,6 +48,9 @@ export function PublicSiteNav({
 }) {
   const t = useT();
   const id = useId();
+  // The buttons and the search work only once hydrated: until then they are
+  // disabled, as the other widgets of a published page (src/server/share-view.tsx).
+  const hydrated = useHydrated();
   const [expanded, setExpanded] = useState(() => new Set(initiallyOpen));
   const [drawer, setDrawer] = useState(false);
   const narrow = useMedia(DRAWER_QUERY);
@@ -164,6 +168,7 @@ export function PublicSiteNav({
                     className="public-site-caret"
                     aria-expanded={open}
                     aria-controls={`${id}-${n.id}`}
+                    disabled={!hydrated}
                     aria-label={open ? t(`${n.title || "Ohne Titel"} zuklappen`, `Collapse ${n.title || "Untitled"}`) : t(`${n.title || "Ohne Titel"} aufklappen`, `Expand ${n.title || "Untitled"}`)}
                     onClick={() => toggle(n.id)}
                   >
@@ -194,6 +199,7 @@ export function PublicSiteNav({
         aria-label={t("Seiten anzeigen", "Show pages")}
         aria-expanded={drawer}
         aria-controls={`${id}-panel`}
+        disabled={!hydrated}
         onClick={() => setDrawer(true)}
       >
         <List aria-hidden="true" />
@@ -226,6 +232,7 @@ export function PublicSiteNav({
             value={query}
             onChange={(e) => changeQuery(e.target.value)}
             aria-label={t("Seiten durchsuchen", "Search pages")}
+            disabled={!hydrated}
             placeholder={t("Suchen …", "Search …")}
             maxLength={100}
           />
