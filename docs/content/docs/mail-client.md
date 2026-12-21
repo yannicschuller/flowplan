@@ -51,10 +51,13 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit d
 | `E` / `#` | Archivieren / löschen |
 | `S` / `U` | Markieren / als ungelesen markieren |
 | `C` / `/` | Neue Mail / suchen |
+| `Enter` | Offenen Entwurf weiter bearbeiten {since=0.15.1} |
 
 ## Schreiben und senden {since=0.15.1}
 
 **Verfassen** öffnet ein Fenster (auf dem Handy den ganzen Bildschirm). Bei **An**, **Cc** und **Bcc** schlägt Flowplan Personen deines Arbeitsbereichs und Adressen vor, an die du schon geschrieben hast. Anhänge ziehst du hinein oder wählst sie aus, zusammen bis 20 MB. Deine Signatur steht schon unten. Während du schreibst, speichert Flowplan den Entwurf im Ordner **Entwürfe** deines Kontos.
+
+Einen gespeicherten Entwurf schreibst du weiter, indem du ihn in **Entwürfe** anklickst: Er öffnet sich im Fenster zum Schreiben, mit Empfängern (auch Bcc), Betreff, Text und Anhängen. Ist er schon im Lesebereich offen, nimmst du **Bearbeiten** oder `Enter`. Beim nächsten Speichern ersetzt Flowplan den alten Entwurf, nach dem Senden ist er weg. Entwürfe aus anderen Mailprogrammen mit HTML übernimmt Flowplan als Text. {since=0.15.1}
 
 Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab).
 

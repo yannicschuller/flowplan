@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { openGalleryMail, routeGallerySharedMailbox } from "./mail-seed";
+import { galleryMailServer, openGalleryMail, routeGallerySharedMailbox } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -6428,6 +6428,28 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
       await page.getByRole("button", { name: /^Reply/ }).first().click();
       await page.getByTestId("mail-compose").waitFor();
+    },
+  },
+  // A saved draft opened from its address: the reader offers "Edit"
+  // (flowplan#1409); a click on its row opens the editor directly.
+  {
+    id: "mail-draft-reader",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a saved draft with Edit",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-compose.tsx", "lib/mail-app/draft.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const draft = galleryMailServer()!.deliver(
+        "Drafts",
+        `From: Ada Lovelace <ada@mail-gallery.flowplan.test>\nTo: Jonas Weber <jonas@team.test>\nSubject: Budget 2027\nDate: ${new Date().toUTCString()}\nMessage-ID: <draft-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nHi Jonas,\n\nhere is the first part of the budget.\n`,
+        ["\\Draft", "\\Seen"],
+      );
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Drafts/${uid}`), draft.uid);
+      // Enabled once the draft is loaded.
+      await page.locator(".mail-reader-bar button.ui-button-primary:enabled").waitFor({ timeout: 20_000 });
     },
   },
   {

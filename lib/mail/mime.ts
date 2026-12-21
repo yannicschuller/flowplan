@@ -241,8 +241,12 @@ function serialize(part: Part): string {
   return `${head}\r\n\r\n${inner}--${part.boundary}--`;
 }
 
-/** Builds a complete RFC 5322 message, 7-bit clean (quoted-printable and base64). */
-export function buildMessage(message: OutgoingMessage): BuiltMessage {
+/**
+ * Builds a complete RFC 5322 message, 7-bit clean (quoted-printable and base64).
+ * `keepBcc` writes the Bcc header too: only for a draft, which keeps it to be
+ * sent later (never for a mail that goes out).
+ */
+export function buildMessage(message: OutgoingMessage, options: { keepBcc?: boolean } = {}): BuiltMessage {
   const messageId = message.messageId ?? newMessageId(message.from.address);
   const attachments = message.attachments ?? [];
   const inline = attachments.filter((a) => a.inline && a.contentId);
@@ -260,6 +264,7 @@ export function buildMessage(message: OutgoingMessage): BuiltMessage {
   const addressList = (list?: MailAddress[]) => (list ?? []).map(formatAddress).join(", ");
   if (message.to?.length) headers.push(["To", addressList(message.to)]);
   if (message.cc?.length) headers.push(["Cc", addressList(message.cc)]);
+  if (options.keepBcc && message.bcc?.length) headers.push(["Bcc", addressList(message.bcc)]);
   if (message.replyTo?.length) headers.push(["Reply-To", addressList(message.replyTo)]);
   headers.push(["Subject", encodeWords(message.subject)]);
   headers.push(["Message-ID", messageId]);
