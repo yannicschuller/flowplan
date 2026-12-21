@@ -181,6 +181,10 @@ export const reasoningEffortValue = (raw: unknown) => {
   return value.length <= REASONING_EFFORT_MAX && REASONING_EFFORT_PATTERN.test(value) ? value : "";
 };
 
+// Custom instructions (#1457, lib/ai/instructions.ts): the administration's
+// and each person's, in characters.
+export const AI_INSTRUCTIONS_MAX = 4000;
+
 // Why AI is not available (resolveAi → { ok: false, reason }).
 export type AiReason =
   | "unknown-feature"

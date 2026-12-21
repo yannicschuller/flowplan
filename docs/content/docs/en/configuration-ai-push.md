@@ -107,6 +107,8 @@ All optional; the values apply until an admin saves under **Settings → Instanc
 | `FLOWPLAN_AI_EMBED_PER_HOUR` | `5000` | Maximum chunks embedded per hour for semantic search. |
 | `FLOWPLAN_AI_REQUESTS_PER_HOUR` | `300` | Maximum AI requests per person and hour (plus 30 per minute, 3 at once). |
 
+{since=0.16.0} `FLOWPLAN_AI_INSTRUCTIONS` (default: *empty*) presets the instance's [custom instructions](/ai-writing#custom-instructions): plain text, at most 4000 characters (longer text is cut), sent with every request to the instance provider. For longer text, `FLOWPLAN_AI_INSTRUCTIONS_FILE` with the path of a text file. Values saved under **Settings → Instance → AI** take precedence.
+
 {since=0.14.2} `FLOWPLAN_AI_REASONING_EFFORT` (default: *empty*) sets the [reasoning effort](/ai#providers) of an OpenAI-compatible provider from the variables, e.g. `none` or `low`: it goes with every request as `reasoning_effort`. Empty, nothing is sent; only lowercase letters, `_` and `-` are allowed.
 
 ## Push notifications

@@ -417,6 +417,13 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "KI", en: "AI" },
     description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, an own provider and what the AI may access." },
     keywords: { de: "ki künstliche intelligenz anbieter ollama openai schlüssel zugriff", en: "ai artificial intelligence provider ollama openai key access" },
+    entries: [
+      {
+        title: { de: "Meine Anweisungen", en: "My instructions" },
+        keywords: { de: "anweisungen systemprompt sprache stil ton schreibweise", en: "instructions system prompt language style tone spelling" },
+        anchor: "ai-my-instructions",
+      },
+    ],
   },
   {
     id: "devices",
@@ -982,6 +989,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Anbieter, wer KI nutzen darf und welche Funktionen es gibt.", en: "Provider, who may use AI and which features exist." },
     keywords: { de: "ki anbieter ollama openai funktionen zugriff semantische suche", en: "ai provider ollama openai features access semantic search" },
     entries: [
+      {
+        title: { de: "Eigene Anweisungen", en: "Custom instructions" },
+        keywords: { de: "anweisungen systemprompt sprache stil ton schreibweise alle", en: "instructions system prompt language style tone spelling everyone" },
+        anchor: "ai-instructions",
+      },
       {
         title: { de: "Kontingente", en: "Quotas" },
         keywords: { de: "kontingent limit grenze tokens kosten zeitzone woche hinweis workflows", en: "quota limit tokens cost time zone week warning workflows" },
