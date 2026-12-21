@@ -120,7 +120,7 @@ function consentEmbedCards(html: string) {
     if (src && provider?.consent) {
       IFRAME_END.lastIndex = end;
       if (IFRAME_END.test(html)) end = IFRAME_END.lastIndex;
-      out += html.slice(last, match.index) + `<div class="consent-embed" data-consent-embed="${src}"><a href="${embedOpenUrl(src)}">${provider.name}</a></div>`;
+      out += html.slice(last, match.index) + `<div class="consent-embed" data-consent-embed="${escaped(src)}"><a href="${escaped(embedOpenUrl(src))}">${escaped(provider.name)}</a></div>`;
       last = end;
     }
     IFRAME_START.lastIndex = end;
