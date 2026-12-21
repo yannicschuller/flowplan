@@ -272,4 +272,8 @@
 ["auf-einen-geteilten-bildschirm-zeigen","pointing-at-a-shared-screen","call-effects-and-privacy","auf-einen-geteilten-bildschirm-zeigen","pointing-at-a-shared-screen"],
 ["wie-gross-ein-anruf-werden-kann","how-big-a-call-can-get","call-effects-and-privacy","wie-gross-ein-anruf-werden-kann","how-big-a-call-can-get"],
 ["datenschutz-und-sicherheit","privacy-and-security","call-effects-and-privacy","datenschutz-und-sicherheit","privacy-and-security"]],"configuration-integrations":[
-["bildbibliothek-pexels","image-library-pexels","configuration-integrations","bildbibliothek","image-library"]]}
+["bildbibliothek-pexels","image-library-pexels","configuration-integrations","bildbibliothek","image-library"]],"mail-client":[
+["was-der-server-sieht-und-was-nicht","what-the-server-sees-and-what-not","mail-privacy","was-der-server-sieht-und-was-nicht","what-the-server-sees-and-what-not"],
+["ki-fuer-mail","ai-for-mail","mail-privacy","ki-fuer-mail","ai-for-mail"],
+["anmeldung-mit-microsoft-gmail-mit-app-passwort","signing-in-with-microsoft-gmail-with-an-app-password","mail-privacy","anmeldung-mit-microsoft-gmail-mit-app-passwort","signing-in-with-microsoft-gmail-with-an-app-password"],
+["grenzen-des-relays","limits-of-the-relay","mail-privacy","grenzen-des-relays","limits-of-the-relay"]]}
