@@ -40,10 +40,13 @@ test("a formula with a date format shows its date result like a date property", 
     const ana = await command({ action: "row.create", pageId: p.id, cells: { title: "Ana", geburtstag: "2026-09-24" } });
     await page.goto(`/#page=${p.id}`);
     const cell = page.locator(`.data-table tr[data-row-id="${ana.id}"]`);
-    // Without a format: the ISO value.
+    // Without a format: the ISO value as text, not a date.
     await expect(cell).toContainText("2027-09-24");
+    await expect(cell.locator(".date-cell", { hasText: "2027-09-24" })).toHaveCount(0);
 
+    // K-Note: the column head opens a menu; "Eigenschaft bearbeiten" opens the dialog.
     await page.locator('th[data-field-id="naechster"] > button').first().click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten", exact: true });
     const format = dialog.getByLabel("Format", { exact: true });
     // One "Datum" option, no time format of its own; no unit with it.
@@ -59,14 +62,14 @@ test("a formula with a date format shows its date result like a date property", 
       })
       .toBe("date");
 
-    // The standard format of a date property ("24. Sept. 2027").
-    await expect(cell.locator(".date-cell", { hasText: /24\. Sept?\. 2027/ })).toBeVisible();
-    await expect(cell).not.toContainText("2027-09-24");
+    // The standard format of a date property: K-Note's is ISO ("2027-09-24"),
+    // shown as a date cell like the date property beside it.
+    await expect(cell.locator(".date-cell", { hasText: "2027-09-24" })).toBeVisible();
     await page.screenshot({ path: `test-results/formula-date-format-verification/${testInfo.project.name}-table.png` });
 
     // The record: the same date.
     await page.goto(`/#page=${p.id}&row=${ana.id}`);
-    await expect(page.locator(".record-value.readonly").filter({ hasText: /24\. Sept?\. 2027/ })).toBeVisible();
+    await expect(page.locator(".record-value.readonly .date-cell", { hasText: "2027-09-24" })).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await command({ action: "page.delete", pageId: p.id });
