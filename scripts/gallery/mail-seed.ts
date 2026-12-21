@@ -137,3 +137,13 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext) {
     });
   });
 }
+
+// A device with Touch ID / Windows Hello as far as the page can tell
+// (components/mail/passkey-offer.tsx): the headless browser has no built-in
+// authenticator, so the scenes of the passkey offer answer the question.
+export async function stubPlatformAuthenticator(page: Page) {
+  await page.addInitScript(() => {
+    const credential = window.PublicKeyCredential as unknown as Record<string, unknown> | undefined;
+    if (credential) credential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
+  });
+}

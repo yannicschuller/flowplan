@@ -31,6 +31,7 @@ import { MailSettingsDialog } from "./mail-settings";
 import { listKey, type SendJob } from "./runtime";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
+import { PasskeyOffer } from "./passkey-offer";
 import "@/app/mail.css";
 
 // A conversation of several mails (./mail-thread.tsx), loaded when the first opens.
@@ -58,7 +59,13 @@ function MailScreen({ place }: { place: MailPlace }) {
   else if (snapshot.phase === "error") content = <MailLoadFailed />;
   else if (snapshot.phase === "none") content = <MailSetup />;
   else if (snapshot.phase === "locked") content = <MailUnlock />;
-  else content = <MailWorkspace place={place} />;
+  else
+    content = (
+      <>
+        <PasskeyOffer />
+        <MailWorkspace place={place} />
+      </>
+    );
   return (
     <div className="mail-screen" data-phase={snapshot.phase}>
       {content}
@@ -208,7 +215,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [prefs, setPrefs] = useState<DevicePrefs>(() => devicePrefs(ctx.userId));
   const [compose, setCompose] = useState<ComposeDraft | null>(null);
   const [editing, setEditing] = useState<MailAccount | "new" | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean | "passkey">(false);
   const [link, setLink] = useState<{ action: MailLinkAction; envelope: ListedEnvelope; mail: ParsedMail } | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown } | null>(null);
@@ -256,6 +263,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     const intent = runtime.takeIntent();
     if (intent?.kind === "compose") setCompose((c) => c ?? blankDraft(runtime.account(unified ? accounts[0]?.id ?? "" : place.account) ?? accounts[0] ?? null));
     else if (intent?.kind === "settings") setSettingsOpen(true);
+    else if (intent?.kind === "passkey") setSettingsOpen("passkey");
   }, [snapshot.intent, runtime, unified, place.account, accounts]);
 
   // Sending: the undo toast, and the draft back on "Rückgängig" or failure.
@@ -627,7 +635,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} />}
       {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {link && link.action !== "card" && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
-      {settingsOpen && <MailSettingsDialog onClose={() => setSettingsOpen(false)} onPrefs={setPrefs} />}
+      {settingsOpen && <MailSettingsDialog focus={settingsOpen === "passkey" ? "passkey" : undefined} onClose={() => setSettingsOpen(false)} onPrefs={setPrefs} />}
       {editing && <AccountDialog account={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );
