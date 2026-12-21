@@ -6,5 +6,6 @@
   "mail-menu.flowplan.test": { "993": 24971, "465": 24972 },
   "mail-passkey.flowplan.test": { "993": 24981, "465": 24982 },
   "mail-thread.flowplan.test": { "993": 25001, "465": 25002 },
-  "mail-organise.flowplan.test": { "993": 25011, "465": 25012 }
+  "mail-organise.flowplan.test": { "993": 25011, "465": 25012 },
+  "mail-draft.flowplan.test": { "993": 24991, "465": 24992 }
 }

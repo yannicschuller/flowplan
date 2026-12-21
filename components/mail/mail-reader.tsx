@@ -25,6 +25,7 @@ import {
   FolderSimple,
   ImageBroken,
   Paperclip,
+  PencilSimple,
   Trash,
 } from "@phosphor-icons/react";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
@@ -78,6 +79,7 @@ export function MailReader({
   onCollapse,
   focusOnLoad = true,
   onSnooze,
+  onEdit,
 }: {
   envelope: ListedEnvelope;
   // One mail of a conversation (./mail-thread.tsx): the sender as its
@@ -94,6 +96,8 @@ export function MailReader({
   onLink: (action: MailLinkAction, mail: ParsedMail) => void;
   // The mail left this folder (archived, deleted, moved).
   onClosed: () => void;
+  // A saved draft (flowplan#1409): continue writing it in the editor.
+  onEdit?: (mail: ParsedMail) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -242,6 +246,11 @@ export function MailReader({
       {embedded && head}
       <div className="mail-reader-bar" role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
         {onBack && <IconButton label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
+        {onEdit && (
+          <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>
+            {t("Bearbeiten", "Edit")}
+          </Button>
+        )}
         <IconButton label={t("Antworten (R)", "Reply (R)")} icon={<ArrowBendUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("reply", mail)} />
         <IconButton label={t("Allen antworten (A)", "Reply all (A)")} icon={<ArrowBendDoubleUpLeft size={18} />} disabled={!mail} onClick={() => mail && onReply("replyAll", mail)} />
         <IconButton label={t("Weiterleiten (F)", "Forward (F)")} icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />

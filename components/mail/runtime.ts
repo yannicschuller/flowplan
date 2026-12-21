@@ -1523,12 +1523,13 @@ export class MailRuntime {
     this.onSent?.(job);
   }
 
-  // A draft in the account's Drafts folder (APPEND); the previous version
-  // of the same draft is removed. Returns where it is now.
+  // A draft in the account's Drafts folder (APPEND), with its Bcc kept for
+  // opening it again; the previous version of the same draft is removed
+  // once the new one is stored. Returns where it is now.
   async saveDraft(accountId: string, message: OutgoingMessage, previous: { folder: string; uid: number } | null) {
     const drafts = this.folderOf(accountId, "drafts");
     if (!drafts) return null;
-    const built = buildMessage({ ...message, date: new Date() });
+    const built = buildMessage({ ...message, date: new Date() }, { keepBcc: true });
     const appended = await this.exclusive(accountId, (client) => client.append(drafts.path, built.raw, { flags: ["\\Draft", "\\Seen"] }));
     if (previous) await this.discardDraft(accountId, previous).catch(() => undefined);
     const listed = this.snapshot.lists[listKey(accountId, drafts.path)];

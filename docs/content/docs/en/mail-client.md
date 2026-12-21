@@ -55,6 +55,7 @@ Right-clicking a mail in the list (a long press on phones, the context menu key 
 | `E` / `#` | Archive / delete |
 | `S` / `U` | Flag / mark as unread |
 | `C` / `/` | New mail / search |
+| `Enter` | Continue the open draft {since=0.15.1} |
 
 ## Conversations {since=0.16.0}
 
@@ -65,6 +66,8 @@ Opened, read older mails are folded to a line; a click opens one, a click on its
 ## Writing and sending {since=0.16.0}
 
 **Compose** opens a window (on phones the whole screen). For **To**, **Cc** and **Bcc** Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. While you write, Flowplan saves the draft in your account's **Drafts** folder.
+
+To continue a saved draft, click it in **Drafts**: it opens in the compose window with its recipients (Bcc too), subject, text and attachments. If it is already open in the reader, use **Edit** or `Enter`. The next save replaces the old draft, and sending removes it. Drafts with HTML from other mail programs come in as text. {since=0.15.1}
 
 After **Send** (`Ctrl`/`⌘` + `Enter`) the mail waits a few seconds – 5 by default – and **Undo** takes it back. Then it goes out over SMTP, and a copy lands in **Sent** (with Gmail and Microsoft the provider files it itself). The wait is set under **Undo send**.
 

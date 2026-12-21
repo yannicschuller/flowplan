@@ -22,6 +22,7 @@ import { composeBody, htmlWithSignature, insertText, matchSnippets, slashQuery }
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import { completeToken, currentToken, formatAddressForField, parseAddressList, suggestAddresses, type Address } from "@/lib/mail-app/addresses";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
+import { draftFields } from "@/lib/mail-app/draft";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatCombo } from "@/lib/keymap";
 import { appleOS, currentOS } from "@/lib/device-os";
@@ -94,6 +95,13 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
     references: threading.references,
     answered: { folder: envelope.folder, uid: envelope.uid },
   };
+}
+
+// A saved draft opened again (flowplan#1409): the whole message, in its
+// account; the next save replaces it, sending or discarding removes it.
+export function editDraft(mail: ParsedMail, envelope: ListedEnvelope, account: MailAccount | null): ComposeDraft {
+  const html = (value: string) => mailPlainText({ ...mail, text: null, html: value });
+  return { ...blankDraft(account), accountId: envelope.account, ...draftFields(mail, envelope, html) };
 }
 
 export function draftMessage(draft: ComposeDraft, account: MailAccount): { message: OutgoingMessage; invalid: string[]; recipients: number } {

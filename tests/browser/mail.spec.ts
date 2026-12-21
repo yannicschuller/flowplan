@@ -563,3 +563,93 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     mailClientOff();
   }
 });
+
+test("mail: a saved draft opens in the editor again, is saved over and sent (#1409)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The editor on phones has its own test above.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-draft.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const drafts = () => fake.mailboxes.get("Drafts")!.messages.filter((m) => !m.flags.includes("\\Deleted"));
+
+    // Written with To, Bcc, subject, text and an attachment, then kept as a draft.
+    await page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" }).click();
+    const compose = page.getByTestId("mail-compose");
+    await compose.getByLabel("An", { exact: true }).fill("Jonas Weber <jonas@team.test>");
+    await compose.getByRole("button", { name: "Cc und Bcc" }).click();
+    await compose.getByLabel("Bcc", { exact: true }).fill("chef@team.test");
+    await compose.getByLabel("Betreff", { exact: true }).fill("Budget 2027");
+    await compose.getByLabel("Text der Mail").fill("Hallo Jonas,\n\nhier der erste Teil.");
+    await compose.getByTestId("mail-compose-files").setInputFiles({ name: "budget.csv", mimeType: "text/csv", buffer: Buffer.from("Posten;Betrag\nMiete;1200\n") });
+    await expect(compose.getByRole("list", { name: "Anhänge" })).toContainText("budget.csv");
+    await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
+    await expect(compose).toBeHidden();
+    await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(1);
+    expect(drafts()[0].flags).toContain("\\Draft");
+
+    // In "Entwürfe": opened from its address, the reader offers "Bearbeiten",
+    // and Enter opens the editor with everything as it was written.
+    const href = (await list.locator(".mail-row a").first().getAttribute("href")) ?? "";
+    const account = /^#mail\/all\/INBOX\/(.+)-\d+$/.exec(href)?.[1] ?? /^#mail\/([^/]+)\//.exec(href)?.[1];
+    expect(account, href).toBeTruthy();
+    const folderHash = `mail/${account}/Drafts`;
+    await page.evaluate((hash) => (location.hash = hash), folderHash);
+    await expect(list.locator(".mail-row", { hasText: "Budget 2027" })).toBeVisible({ timeout: 30_000 });
+    const firstUid = drafts()[0].uid;
+    await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${firstUid}`);
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Budget 2027");
+    const edit = page.getByRole("button", { name: /^Bearbeiten/ });
+    await expect(edit).toBeEnabled();
+    await page.locator("#mail-reader-subject").focus();
+    await page.keyboard.press("Enter");
+    await expect(compose).toBeVisible();
+    await expect(compose.getByLabel("An", { exact: true })).toHaveValue("Jonas Weber <jonas@team.test>");
+    await expect(compose.getByLabel("Bcc", { exact: true })).toHaveValue("chef@team.test");
+    await expect(compose.getByLabel("Betreff", { exact: true })).toHaveValue("Budget 2027");
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue("Hallo Jonas,\n\nhier der erste Teil.");
+    await expect(compose.getByRole("list", { name: "Anhänge" })).toContainText("budget.csv");
+    // The reader made way for it.
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // Closed unchanged: the same draft stays. A click on its row opens the editor directly.
+    await compose.getByLabel("Text der Mail").press("Escape");
+    await expect(compose).toBeHidden();
+    expect(drafts().map((m) => m.uid)).toEqual([firstUid]);
+    await list.locator(".mail-row", { hasText: "Budget 2027" }).locator("a").click();
+    await expect(compose).toBeVisible();
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // Continued: the saved copy replaces the old one (only one draft left).
+    await compose.getByLabel("Text der Mail").press("Control+End");
+    await compose.getByLabel("Text der Mail").pressSequentially(" Und der zweite.");
+    await expect(compose.getByText("Entwurf gespeichert")).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => drafts().map((m) => m.uid), { timeout: 20_000 }).not.toContain(firstUid);
+    expect(drafts()).toHaveLength(1);
+    expect(drafts()[0].raw.toString()).toContain("Und der zweite.");
+
+    // Sent: to everyone (Bcc in the envelope, not in the headers), with the
+    // attachment; the draft is gone from the server and the list.
+    await compose.getByLabel("Text der Mail").press("Control+Enter");
+    await expect(compose).toBeHidden();
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    expect(fake.sent[0].to.sort()).toEqual(["chef@team.test", "jonas@team.test"]);
+    expect(fake.sent[0].data).toContain("Und der zweite.");
+    expect(fake.sent[0].data).toContain("budget.csv");
+    expect(fake.sent[0].data).not.toMatch(/^Bcc:/m);
+    await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(0);
+    await expect(list.locator(".mail-row", { hasText: "Budget 2027" })).toHaveCount(0);
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

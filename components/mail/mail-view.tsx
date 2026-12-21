@@ -4,7 +4,8 @@
 // folder or the unified inbox (newest first, conversations, paged, synced
 // on open and kept current with IDLE) next to the reader – on phones one
 // after the other – the editor, search (cache at once, then the server),
-// and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c and /. Loaded on
+// and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c, / and Enter (a
+// draft: back into the editor, flowplan#1409). Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +22,8 @@ import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
 import { folderName } from "./folder-icon";
-import { blankDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
+import { blankDraft, editDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
+import { isEditableDraft } from "@/lib/mail-app/draft";
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
 import { pendingMailCardOpen, subscribeMailKnown, takeMailCardOpen } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
@@ -426,6 +428,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     if (selected) replyTo(kind, mail, selected, aiText);
   };
 
+  // A saved draft opens in the editor (flowplan#1409), as the whole message
+  // (a large one was opened without its attachments), and leaves the reader:
+  // the next save replaces it with a new copy.
+  const draftish = (e: ListedEnvelope) => isEditableDraft(e, runtime.folderOf(e.account, "drafts")?.path);
+  const editDraftOf = (envelope: ListedEnvelope) => {
+    if (compose?.saved && compose.accountId === envelope.account && compose.saved.folder === envelope.folder && compose.saved.uid === envelope.uid) return;
+    void runtime
+      .message(envelope.account, envelope.folder, envelope.uid, { full: true })
+      .then((full) => {
+        setCompose(editDraft(full, envelope, runtime.account(envelope.account)));
+        if (selected && envelopeKey(selected) === envelopeKey(envelope)) open(null);
+      })
+      .catch((error) => ctx.notifyError(mailErrorText(error, t, ctx.boot)));
+  };
+  const openRow = (e: ListedEnvelope) => (draftish(e) ? editDraftOf(e) : open(e));
+
   const onLink = (action: MailLinkAction, mail: ParsedMail) => {
     if (!selected) return;
     setLink({ action, envelope: selected, mail });
@@ -441,8 +459,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
-  const stateRef = useRef({ rows, selected, compose, link, settingsOpen, reply });
-  stateRef.current = { rows, selected, compose, link, settingsOpen, reply };
+  const stateRef = useRef({ rows, selected, compose, link, settingsOpen, reply, draftish, editDraftOf });
+  stateRef.current = { rows, selected, compose, link, settingsOpen, reply, draftish, editDraftOf };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -498,6 +516,11 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           break;
         case "Escape":
           if (e) open(null);
+          break;
+        case "Enter":
+          // An open draft: continue writing it (a focused row or button does its own thing).
+          if (!e || !s.draftish(e) || target?.closest("a,button,summary")) return;
+          s.editDraftOf(e);
           break;
         default:
           return;
@@ -645,7 +668,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                   unified={unified}
                   accounts={accounts}
                   selected={!!selectedRow && row.key === selectedRow.key}
-                  onOpen={open}
+                  onOpen={openRow}
                   onMenu={(r, x, y, from) => setRowMenu({ row: r, x, y, from })}
                 />
               ))}
@@ -695,6 +718,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               onLink={onLink}
               onClosed={() => selectedRow && closeRow(selectedRow)}
               onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
+              onEdit={draftish(selected) ? () => editDraftOf(selected) : undefined}
             />
           ) : place.uid ? (
             <p className="muted mail-reader-loading" role="status">
@@ -715,7 +739,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             setRowMenu(null);
             if (from.isConnected) from.focus({ preventScroll: true });
           }}
-          onOpen={open}
+          onOpen={openRow}
           onReply={replyTo}
           onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
           onLeaves={() => closeRow(rowMenu.row)}
