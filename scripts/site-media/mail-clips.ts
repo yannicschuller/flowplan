@@ -161,6 +161,10 @@ for (const c of NAMES) {
   await ctx.addInitScript(CURSOR);
   const page = await ctx.newPage();
   page.setDefaultTimeout(120_000);
+  // What went wrong shows in the log (the workflow's artifact has the PNG).
+  const problems: string[] = [];
+  page.on("console", (m) => m.type() === "error" && problems.push(`console: ${m.text().slice(0, 300)}`));
+  page.on("pageerror", (e) => problems.push(`page: ${String(e.message).slice(0, 300)}`));
   try {
     const act = await mailScene(page, c.lang, server);
     pointerAt(page, 1100, 700);
@@ -169,6 +173,9 @@ for (const c of NAMES) {
   } catch (e) {
     failed++;
     console.error(c.name, String((e as Error).message).split("\n")[0]);
+    console.error(`${c.name} screen:`, (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 1200));
+    for (const p of problems.slice(-15)) console.error(`${c.name} ${p}`);
+    console.error(`${c.name} mail server:`, server.log.slice(-25).join(" · "));
     await page.screenshot({ path: join(DIR, "raw", `${c.name}-failed.png`) }).catch(() => {});
   }
   await ctx.close();
