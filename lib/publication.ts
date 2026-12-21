@@ -3,7 +3,7 @@ import { moduleOff } from "./instance-modules";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { embedPageId } from "./page-embed";
 import { whiteboardSnapshotItems } from "./whiteboard";
-import { mapLinkPictures, mapPreviewPictures, previewPictures, type WhiteboardItem } from "./whiteboard-model";
+import { previewPictures } from "./whiteboard-model";
 import { createHash } from "node:crypto";
 import { imageFileId } from "./page-appearance";
 import { all, one, run, id, nowText } from "./db";
@@ -503,25 +503,6 @@ async function pageShowsFile(page: Page, fileId: string) {
     return { tagName, attribs };
   });
   return referenced.has(fileId);
-}
-// An element of a shared or published whiteboard as the link shows it:
-// its image and the pictures of its link card or table previews (#898)
-// only through the share, and only if publicFile serves them; others are
-// dropped (an image from a public HTTPS address stays).
-export async function publicBoardItem<T extends Pick<WhiteboardItem, "src" | "preview" | "links">>(token: string, item: T): Promise<T> {
-  const shown = new Map<string, string | undefined>();
-  for (const value of [item.src, ...previewPictures(item)]) {
-    const file = /^\/api\/files\/([\w-]+)$/.exec(value || "");
-    if (!file || shown.has(value!)) continue;
-    shown.set(value!, await publicFile(token, file[1]).then(() => `/api/share/${token}/files/${file[1]}`, () => undefined));
-  }
-  const out = { ...item };
-  if (item.src) out.src = shown.has(item.src) ? shown.get(item.src) : item.src;
-  // Previews show only files of the board, as on share links (lib/share-canvas.ts).
-  const picture = (value: string) => shown.get(value);
-  if (item.preview) out.preview = mapPreviewPictures(item.preview, picture) as T["preview"];
-  if (item.links) out.links = mapLinkPictures(item.links, picture) as T["links"];
-  return out;
 }
 // The published pages with the icons links to them show (#96): uploaded
 // pictures through the share's own file address, or none when the picture
