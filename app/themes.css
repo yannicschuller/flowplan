@@ -183,12 +183,26 @@ label.theme-editor-number {
 
 /* ---------- The live preview ----------
    Each pane carries the theme's variables (lib/ui-theme.ts uiThemeCss with
-   the pane as its scope); its contents are the app's own classes. */
+   the pane as its scope); its contents are the app's own classes. A pane
+   shows a whole window of 1024 × 640 scaled to the column's width
+   (--preview-scale, set by theme-preview.tsx), light above dark, side by
+   side where the column is wide. */
+.theme-editor-preview {
+  container: theme-preview / inline-size;
+}
 .theme-preview {
   display: grid;
   gap: var(--space-3);
 }
+@container theme-preview (min-width: 760px) {
+  .theme-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .theme-preview-pane {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1024 / 640;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -200,14 +214,21 @@ label.theme-editor-number {
   user-select: none;
 }
 .theme-preview-app {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  min-height: 360px;
+  grid-template-columns: 240px minmax(0, 1fr);
+  width: 1024px;
+  height: 640px;
+  transform: scale(var(--preview-scale, 0.36));
+  transform-origin: 0 0;
 }
 .theme-preview-sidebar {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
   padding: var(--space-2);
   background: var(--sidebar);
   border-right: 1px solid var(--border);
@@ -282,28 +303,76 @@ label.theme-editor-number {
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.theme-preview-foot {
+.theme-preview-foot,
+.theme-preview-tools {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin-top: auto;
-  padding: var(--space-2) var(--space-1) 0;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--secondary);
+}
+.theme-preview-foot {
+  gap: var(--space-2);
   color: var(--text);
+  font-weight: 500;
+}
+.theme-preview-tools {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
 }
 .theme-preview-main {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.theme-preview-topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  height: 48px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+.theme-preview-topbar[data-quiet] {
+  border-bottom-color: transparent;
+}
+.theme-preview-crumb-divider {
+  color: var(--muted);
+}
+.theme-preview-crumb-current {
+  color: var(--text);
+}
+.theme-preview-share {
+  height: var(--control-sm);
+}
+.theme-preview-topbar[data-quiet] .theme-preview-share {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 .theme-preview-edited {
-  align-self: flex-end;
   color: var(--muted);
   font-size: var(--text-sm);
 }
+.theme-preview-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-6);
+}
 .theme-preview-title {
-  font-size: calc(var(--page-title-base) * 0.7);
+  font-size: var(--page-title-base);
   font-weight: var(--page-title-weight);
   letter-spacing: var(--page-title-tracking);
   line-height: 1.2;
@@ -338,7 +407,7 @@ label.theme-editor-number {
 }
 .theme-preview-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   align-items: start;
 }
@@ -368,14 +437,20 @@ label.theme-editor-number {
   font-size: var(--text-xs);
 }
 .theme-preview-menu {
-  position: static;
-  min-width: 0;
+  position: absolute;
+  top: 44px;
+  right: var(--space-4);
+  min-width: 180px;
   animation: none;
 }
 .theme-preview-hover {
   background: var(--hover);
 }
 .theme-preview-dialog {
+  position: absolute;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  width: 280px;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

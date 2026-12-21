@@ -39,6 +39,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/board-card-drag.ts", ["--drop-gap"], "the gap a dragged board card opens"],
   ["components/document-block-controls.tsx", ["--handle-box-up", "--handle-box-down", "--handle-area-up", "--handle-area-down"], "how far a block handle grows on touch screens before it meets a neighbour (#1315, lib/block-handle-reach.ts)"],
   ["components/block-arrange.tsx", ["--arrange-shift"], "a block's row following the finger in \"Blöcke anordnen\" (#1315)"],
+  ["components/settings/user/theme-preview.tsx", ["--preview-scale"], "the theme editor's preview window scaled to its column"],
   ["components/sidebar-tabs.tsx", ["--tab-drag-x"], "a sidebar tab dragged into another order (#1082)"],
   ["components/sidebar-tab-swipe.ts", ["--sidebar-swipe-x"], "the sidebar's list following a swipe to the next tab (#1082)"],
   ["components/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],

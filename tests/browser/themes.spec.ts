@@ -61,6 +61,10 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   const starters = page.getByRole("group", { name: "Loslegen mit" });
   await expect(starters).toBeVisible();
   await expect(starters.getByRole("button", { name: "Datenbank" })).toBeVisible();
+  // Right under the placeholder's line, not after the editor's minimum height.
+  const line = await editor.locator("p").first().boundingBox();
+  const startersBox = await starters.boundingBox();
+  expect(startersBox!.y - (line!.y + line!.height)).toBeLessThan(48);
   await editor.click();
   await page.keyboard.type("Hallo");
   await expect(starters).toBeHidden();
@@ -76,6 +80,13 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
     await expect(sidebar.locator(".main-nav-tabs").getByRole("button", { name: "Startseite" })).toBeVisible();
     await expect(sidebar.locator(".sidebar-footer-row .workspace-switch")).toBeVisible();
     await expect(sidebar.locator(":scope > .workspace-switch")).toHaveCount(0);
+    // The workspace's name takes the row's free width, the symbols stay at
+    // the right (it was cut to its first letters).
+    const name = sidebar.locator(".sidebar-footer-row .workspace-switch > span").nth(1);
+    expect((await name.boundingBox())!.width).toBeGreaterThan(80);
+    const rowBox = (await sidebar.locator(".sidebar-footer-row").boundingBox())!;
+    const moreBox = (await sidebar.locator(".sidebar-footer-row > .sidebar-more").boundingBox())!;
+    expect(rowBox.x + rowBox.width - (moreBox.x + moreBox.width)).toBeLessThan(4);
     // The quiet active row: bold.
     await expect.poll(() => sidebar.locator(".page-nav.selected .page-nav-title").first().evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
 
@@ -99,4 +110,35 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
     await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
     await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("40px");
   }
+
+  // The start page's greeting in the theme's sans display face, bold.
+  await page.evaluate(() => {
+    location.hash = "home";
+  });
+  const greeting = page.locator(".home-greeting h1");
+  await greeting.waitFor({ timeout: 30_000 });
+  expect(await greeting.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Inter"?,/);
+  expect(await greeting.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
+});
+
+test("the theme editor's preview shows a whole window scaled to its column", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  await page.goto("/#settings/appearance/theme-gallery");
+  await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Klar duplizieren und bearbeiten" }).click({ timeout: 30_000 });
+  const pane = page.locator(".theme-editor .theme-preview-pane").first();
+  await pane.waitFor();
+  // The window keeps its proportions (1024 × 640) and fills the pane's width.
+  await expect
+    .poll(async () => {
+      const p = (await pane.boundingBox())!;
+      const app = (await pane.locator(".theme-preview-app").boundingBox())!;
+      return Math.abs(app.width - p.width) < 3 && Math.abs(app.height - p.height) < 3 && Math.abs(p.height / p.width - 0.625) < 0.01;
+    })
+    .toBe(true);
+  // The title sits on one line, as in the app.
+  const title = pane.locator(".theme-preview-title");
+  expect(await title.evaluate((el) => (el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(1.5);
 });

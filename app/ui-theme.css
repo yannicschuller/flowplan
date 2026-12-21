@@ -87,30 +87,43 @@
   gap: 2px;
   min-height: var(--control-touch);
 }
+/* The name takes all the width the symbols leave (ellipsis only when it
+   really does not fit); no caret, the whole row opens the menu. */
 .sidebar-footer-row > .workspace-switch {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  padding: var(--space-1) var(--space-2);
-  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) 6px;
+  gap: 6px;
   align-items: center;
 }
-.sidebar-footer-row > .workspace-switch small {
+.sidebar-footer-row > .workspace-switch > span:nth-child(2) {
+  min-width: 0;
+  font-size: var(--sidebar-text-size);
+  font-weight: 500;
+}
+.sidebar-footer-row > .workspace-switch small,
+.sidebar-footer-row > .workspace-switch > svg {
   display: none;
 }
 .sidebar-footer-row .workspace-letter {
-  width: 24px;
-  height: 24px;
-  font-size: var(--text-sm);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  font-size: var(--text-xs);
 }
 .sidebar-footer-row > .sidebar-tools {
   flex: none;
+  gap: 0;
   padding: 0;
 }
 .sidebar-footer-row > .sidebar-tools > button {
   flex: none;
   width: var(--control-md);
   height: var(--control-md);
+}
+[data-ui-sidebar-footer] .sidebar-bottom:has(> .sidebar-footer-row) {
+  padding-inline: var(--space-2);
 }
 /* "Mehr" as one icon beside them (every other tool is in its sheet). */
 .sidebar-footer-row > .sidebar-more {
@@ -132,6 +145,14 @@
 }
 [data-ui-sidebar-footer] .sidebar-bottom {
   border-top-color: transparent;
+}
+/* With a mouse the symbols are compact, so the name keeps more room. */
+@media (pointer: fine) {
+  .sidebar-footer-row > .sidebar-tools > button,
+  .sidebar-footer-row > .sidebar-more {
+    width: var(--control-sm);
+    height: var(--control-sm);
+  }
 }
 
 /* ---------- quietActiveRow: grey and bold, quiet titles ---------- */
@@ -225,10 +246,15 @@
 /* Only while the editor is empty (Tiptap's placeholder marks it). */
 .page-starters {
   display: none;
-  margin: var(--space-8) 0 var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
 }
 article:has(.document-editor .is-editor-empty) .page-starters {
   display: block;
+}
+/* Right below the placeholder's line, as in Notion: the empty editor gives
+   up its minimum height while the starters stand in for it. */
+article:has(.page-starters) .document-editor:has(.is-editor-empty) {
+  min-height: 0;
 }
 .page-starters-title {
   margin: 0 0 var(--space-2);

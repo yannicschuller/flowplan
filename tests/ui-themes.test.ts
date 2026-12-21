@@ -122,7 +122,15 @@ test("a theme becomes variables on the root, corners only without the person's o
   assert.match(css, /--sidebar-row:30px/);
   assert.match(css, /html:root:not\(\[data-corners\]\)\{--radius-xs:5px;--radius-sm:7px;--radius-lg:10px;--radius-md:9px\}/);
   assert.match(css, /@media \(pointer: coarse\) and \(max-width: 767.98px\)\{html:root\{--text-xs:14px;--text-sm:14px;--text-md:15px;--text-base:16px\}\}/, "phones keep their minimum sizes");
-  assert.doesNotMatch(css, /[<>{}]\s*script|url\(/i);
+  assert.doesNotMatch(css, /[<>{}]\s*script/i);
+  // Only the bundled faces' files, nothing from elsewhere.
+  assert.deepEqual([...css.matchAll(/url\(([^)]*)\)/g)].map((m) => m[1]).filter((u) => !u.startsWith('"/fonts/theme/')), []);
+  // Clear's greeting and entrances in its sans display face, set bold; the
+  // Flowplan look keeps its serif at the regular weight (app/globals.css).
+  assert.match(css, /--font-display:"Inter", ui-sans-serif/);
+  assert.match(css, /--font-display-weight:700/);
+  assert.doesNotMatch(T.uiThemeCss(T.LAGOON_THEME), /--font-display/);
+  assert.match(readFileSync("app/globals.css", "utf8"), /\n  --font-display-weight: 400;/);
   // The bundled faces a theme uses come along.
   assert.match(T.uiThemeCss(T.ATELIER_THEME), /@font-face\{font-family:"Inter"/);
   // Every variable a theme writes is a token of app/globals.css.

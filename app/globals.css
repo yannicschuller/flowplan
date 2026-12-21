@@ -87,6 +87,9 @@
     monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
+  /* The display face's weight: Flowplan's serif speaks at 400; a theme
+     with a sans display face sets it bold (lib/ui-theme-css.ts). */
+  --font-display-weight: 400;
   /* Every other table row with "Zeilen abwechselnd hinterlegen": between
      the page and --surface (the hover), so a hovered row still shows. */
   --row-stripe: #f9f8f3;
@@ -20659,7 +20662,7 @@ pre,
 .login-card h1,
 .home-greeting h1 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   letter-spacing: -0.01em;
   line-height: 1.05;
 }
@@ -21169,7 +21172,7 @@ th[data-field-drop] {
 }
 .journal-today-text strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   font-size: 30px;
   line-height: 1.1;
 }
@@ -28800,7 +28803,7 @@ h3 .block-reactions {
 .metric-value {
   margin-top: 4px;
   color: var(--text);
-  font: 400 40px/1.05 var(--font-display);
+  font: var(--font-display-weight) 40px/1.05 var(--font-display);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -28883,7 +28886,7 @@ h3 .block-reactions {
 }
 .ticket-page h1 {
   margin: 4px 0 6px;
-  font: 400 34px/1.15 var(--font-display);
+  font: var(--font-display-weight) 34px/1.15 var(--font-display);
 }
 .ticket-kicker {
   color: var(--blue);
@@ -29511,7 +29514,7 @@ h3 .block-reactions {
   margin-bottom: 8px;
 }
 .record-time-head strong {
-  font: 400 26px/1 var(--font-display);
+  font: var(--font-display-weight) 26px/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 .record-time-head .button {
@@ -30531,7 +30534,7 @@ h3 .block-reactions {
 .survey-welcome h2,
 .survey-done h2 {
   margin: 0;
-  font: 400 30px/1.15 var(--font-display);
+  font: var(--font-display-weight) 30px/1.15 var(--font-display);
 }
 /* The title once the welcome screen is done (#716): it takes the focus
    from script only, so no ring. */
@@ -31136,7 +31139,7 @@ h3 .block-reactions {
   margin: 0;
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
 }
 .survey-type-picker h4 {
   margin: 0 0 6px;
@@ -31278,7 +31281,7 @@ h3 .block-reactions {
   display: grid;
 }
 .result-hero strong {
-  font: 400 40px/1 var(--font-display);
+  font: var(--font-display-weight) 40px/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 .result-hero span {
@@ -33647,7 +33650,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0 0 10px;
   font-family: var(--font-display);
   font-size: 32px;
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   line-height: 1.1;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -34706,7 +34709,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-ask-greeting {
   margin: 0;
   color: var(--text);
-  font: 400 34px/1.1 var(--font-display);
+  font: var(--font-display-weight) 34px/1.1 var(--font-display);
   letter-spacing: -0.01em;
 }
 .ai-ask-lead {
@@ -39727,7 +39730,7 @@ html.hide-keyboard-fab-shown .modal {
   margin: 0 0 0.45em;
   font-family: var(--font-display);
   font-size: 2.3em;
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   line-height: 1.1;
 }
 .presentation-document h2 {
@@ -47537,7 +47540,7 @@ html.native-app body {
   margin: 0;
   font-family: var(--font-display);
   font-size: 46px;
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   line-height: 1.04;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -47805,7 +47808,7 @@ html.native-app body {
     margin: 0;
     font-family: var(--font-display);
     font-size: clamp(40px, 4vw, 56px);
-    font-weight: 400;
+    font-weight: var(--font-display-weight);
     line-height: 1.05;
     letter-spacing: -0.01em;
     text-wrap: balance;

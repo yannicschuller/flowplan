@@ -1,7 +1,7 @@
 // A theme's tokens as CSS (docs/specs/themes.md). A module of its own
 // without zod and the built-in themes, so the app's bundle carries only
 // this; validation and the format stay in lib/ui-theme.ts.
-import { DEFAULT_FONTS, FONT_SLOTS, bundledFontFaces, customFontId, fontStack, type FontSlot } from "./theme-fonts";
+import { DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, bundledFont, bundledFontFaces, customFontId, fontStack, type FontSlot } from "./theme-fonts";
 import { TOUCH_PHONE_MEDIA } from "./phone-media";
 import { derivePalette, hexToOklch, logoColors, oklchToHex, parseHex, readableOn, toHex, type Mode, type Surfaces } from "./workspace-theme";
 import type { ModeColors, ThemeFile, ThemeTokens } from "./ui-theme";
@@ -73,6 +73,9 @@ export function shapeVariables(tokens: ThemeTokens, fonts: { id: string; categor
     if (custom && !font) continue;
     const stack = fontStack(slot as FontSlot, ref, font);
     if (stack) vars[slot === "ui" ? "--font-ui" : slot === "display" ? "--font-display" : "--font-mono"] = stack;
+    // A sans display face (Clear, Atelier) is set bold where Flowplan's
+    // serif speaks at its regular weight (the home greeting, entrances).
+    if (stack && slot === "display" && ref !== SYSTEM_FONT && (custom ? font?.category : bundledFont(ref)?.category) === "sans") vars["--font-display-weight"] = "700";
   }
   if (vars["--font-display"]) vars["--font-page-serif"] = "var(--font-display)";
   if (vars["--font-ui"]) vars["font-feature-settings"] = "normal";

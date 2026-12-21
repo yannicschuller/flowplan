@@ -139,7 +139,7 @@ What each token sets:
 | Token | CSS variables |
 | --- | --- |
 | `colors.*` | `--bg`, `--surface`, `--sidebar`, `--hover`, `--border`, `--text`, `--secondary`, `--muted`, `--row-stripe`; from the accent `--blue`, `--blue-light`, `--accent-strong`, `--on-accent`, `--focus-*`, `--cell-selection`, `--primary-hover`, `--accent*`, `--avatar-*`, `--logo-*` |
-| `fonts` | `--font-ui`, `--font-display`, `--font-mono` (and `--font-page-serif`) |
+| `fonts` | `--font-ui`, `--font-display`, `--font-mono` (and `--font-page-serif`); a sans `display` face also sets `--font-display-weight: 700` (Flowplan's serif: 400), so the greeting and the other display headings are bold |
 | `type.base` | the six steps `--text-xs` … `--text-xl` (base −3, −2, −1, 0, +2, +6) |
 | `type.sidebar` | `--sidebar-text-size` |
 | `type.section` | `--section-title-size` |
@@ -189,7 +189,8 @@ Only values and ideas were taken – no assets, icons or code:
   [knote](https://github.com/anhdd-kuro/knote) (`DESIGN.md`: neutral palette,
   one blue `#0069c4` / `#62aef0`, UI base 16 px, sidebar 14 px, section
   titles 18 px, page title 40 px / 700 / −0.025em, radius 10, controls 7,
-  sidebar rows 30 px, active row grey and bold).
+  sidebar rows 30 px, active row grey and bold); the system typeface for the
+  interface and Inter as the display face, so the greeting is a bold sans.
 - **Lagune**: AppFlowy (AGPL-3.0),
   `frontend/appflowy_flutter/packages/flowy_infra/lib/colorscheme/default_colorscheme.dart`
   (light `#ffffff` / `#f7f8fc` / border `#ededee` / text `#333333` /
@@ -218,7 +219,9 @@ to the marketplace and deleting. The editor has the controls on one side and
 the live preview on the other – sidebar, a document with heading, callout,
 quote and code, buttons, a field, chips, a table, a board card, a calendar
 cell, a menu and a dialog, in light and dark – built from the app's own
-classes with the theme's variables on the preview only. Nothing changes in
+classes with the theme's variables on the preview only. Each mode is a whole
+window of 1024 × 640 (sidebar, top bar, page) scaled down to the column's
+width, light above dark, side by side where the column is wide enough. Nothing changes in
 the app before "Speichern und anwenden"; contrast problems are listed and
 block saving.
 
