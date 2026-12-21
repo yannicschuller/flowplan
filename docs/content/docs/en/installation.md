@@ -44,14 +44,25 @@ Flowplan is open source (AGPL-3.0). The ready-made image is in the GitHub Contai
 
 Which tag suits production is explained under [Choosing the image tag](/updates#choosing-the-image-tag).
 
+**Faster with the setup script:** in an empty folder, one command does the three steps below:
+
+```bash
+mkdir flowplan && cd flowplan
+curl -fsSL https://flowplan.org/install | sh
+```
+
+The script downloads `compose.yaml` and `.env` of the newest release, asks for the address (`APP_URL`), generates a `FLOWPLAN_SETUP_TOKEN`, checks Docker and port `3000`, starts with `docker compose up -d` after asking and finally shows the address and the link for the first account. It changes existing files and values only after asking, needs no root, and a second run keeps what is there. You can read it first at [flowplan.org/install](https://flowplan.org/install). `… | FLOWPLAN_VERSION=beta sh` (or a version like `0.15.1`) chooses another version; without a terminal or with `FLOWPLAN_NONINTERACTIVE=1` it asks nothing and takes `FLOWPLAN_APP_URL` and `FLOWPLAN_START=1`. {since=0.15.1}
+
+Or by hand:
+
 ::: steps
 
-1. Download the Compose file and the example configuration:
+1. Download the Compose file and the example configuration of the newest release:
 
    ```bash
    mkdir flowplan && cd flowplan
-   curl -O https://raw.githubusercontent.com/yannicschuller/flowplan/main/compose.yaml
-   curl -o .env https://raw.githubusercontent.com/yannicschuller/flowplan/main/.env.example
+   curl -fsSLo compose.yaml https://flowplan.org/compose.yaml
+   curl -fsSLo .env https://flowplan.org/env.example
    ```
 
 2. In `.env`, set at least the public address:
