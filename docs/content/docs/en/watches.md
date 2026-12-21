@@ -26,7 +26,7 @@ With the iPhone nearby, the iPhone fetches the data for the watch and passes its
 - The token belongs to the iPhone app's sign-in: signing out in the app signs the watch out too, as do 90 days without use.
 - **Settings → Account → Watches** lists your watches; **Remove** signs one out at once.
 - **Approve** on the watch needs a confirmation only the unlocked watch on your wrist has; **Reject** does not.
-- **End-to-end encrypted spaces** open on the watch only through the iPhone: on its own it shows no titles there but "Open on iPhone", and chats of such spaces are left out.
+- **End-to-end encrypted spaces** don't show on the watch, just as they don't in "My tasks" and the widgets: their tasks, chats and records stay on the iPhone and in the browser.
 
 ### Quick actions from databases {since=0.16.0}
 

@@ -112,8 +112,17 @@ export function parseTaskId(value: string): TaskRef {
 }
 
 // The document task as it is now: at its position, else found again by its
-// key (it may have moved); 409 when it is gone.
-async function currentDocTask(ref: Extract<TaskRef, { source: "doc" }>) {
+// key (it may have moved); 409 when it is gone. The page (and a record's
+// row) is checked first: a page the person may not read answers like a
+// missing one, never with whether such a task exists.
+async function currentDocTask(user: Identity, ref: Extract<TaskRef, { source: "doc" }>) {
+  const { requireAccess } = await import("./mobile-widgets");
+  const access = await requireAccess(user, ref.pageId);
+  if (ref.rowId) {
+    const { hiddenRowIds } = await import("./row-access");
+    if (access.page.kind !== "database" || (await hiddenRowIds(user, access.page)).has(ref.rowId) || !(await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", ref.rowId, ref.pageId)))
+      throw new HttpError(404, ct("Seite nicht gefunden.", "Page not found."));
+  }
   const tasks = await all<{ idx: number; text: string; due: string | null; checked: number }>(
     "SELECT idx,text,due,checked FROM doc_tasks WHERE page_id=? AND row_id=? ORDER BY idx",
     ref.pageId,
@@ -130,7 +139,7 @@ async function taskDone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["task.d
     await widgetAction(ctx.caller.user, { action: "task.complete", source: "row", pageId: ref.pageId, rowId: ref.rowId, done: b.done });
     return { done: b.done };
   }
-  const task = await currentDocTask(ref);
+  const task = await currentDocTask(ctx.caller.user, ref);
   if (!!Number(task.checked) !== b.done)
     await command(writerOf(ctx.caller.user), { action: "task.update", pageId: ref.pageId, rowId: ref.rowId, index: task.idx, key: ref.key, checked: b.done, ...(b.done ? { today: ctx.today } : {}) });
   return { done: b.done };
@@ -149,7 +158,7 @@ async function taskPostpone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["ta
   const due = postponeDay(b.until, ctx.today);
   const writer = writerOf(ctx.caller.user);
   if (ref.source === "doc") {
-    const task = await currentDocTask(ref);
+    const task = await currentDocTask(ctx.caller.user, ref);
     await command(writer, { action: "task.update", pageId: ref.pageId, rowId: ref.rowId, index: task.idx, key: ref.key, due });
     return { due };
   }
@@ -161,7 +170,11 @@ async function taskPostpone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["ta
 
 // ---- Capture ----
 
-export const watchAudioPath = (audioId: string) => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "watch-audio", audioId);
+export const watchAudioDir = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "watch-audio");
+export const watchAudioPath = (audioId: string) => resolve(watchAudioDir(), audioId);
+// Voice notes waiting for their capture, per person.
+export const MAX_WAITING_AUDIO = 3;
+export const MAX_WAITING_AUDIO_BYTES = 50 * 1024 * 1024;
 
 // A voice note before its capture (POST /api/watch/audio): kept a day.
 export async function storeWatchAudio(user: Identity, file: { name: string; type: string; bytes: Buffer }) {
@@ -171,11 +184,29 @@ export async function storeWatchAudio(user: Identity, file: { name: string; type
   if (file.bytes.length > MAX_WATCH_AUDIO) throw new HttpError(413, ct("Die Sprachnotiz ist zu groß.", "The voice note is too large."));
   const mime = verifiedMime(file.type, file.bytes);
   if (!/^audio\//.test(mime)) throw new HttpError(400, ct("Bitte eine Sprachnotiz senden.", "Please send a voice memo."));
+  // Voice notes not captured yet: a few per person, and they count
+  // towards the person's storage like any upload.
+  const waiting = await one<{ n: number; bytes: number | null }>("SELECT COUNT(*) n,SUM(size) bytes FROM watch_audio WHERE user_id=?", user.id);
+  if (Number(waiting?.n || 0) >= MAX_WAITING_AUDIO || Number(waiting?.bytes || 0) + file.bytes.length > MAX_WAITING_AUDIO_BYTES)
+    throw new HttpError(409, ct("Zu viele Sprachnotizen warten noch auf das Erfassen.", "Too many voice notes are still waiting to be captured."));
+  const { enforceUserStorage } = await import("./user-limits");
+  await enforceUserStorage(user, file.bytes.length);
   const audioId = id();
-  mkdirSync(resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "watch-audio"), { recursive: true });
+  mkdirSync(watchAudioDir(), { recursive: true });
   writeFileSync(watchAudioPath(audioId), file.bytes);
-  await run("INSERT INTO watch_audio(id,user_id,name,mime,size,created_at) VALUES(?,?,?,?,?,?)", audioId, user.id, sanitizeFileName(file.name || "sprachnotiz.m4a"), mime, file.bytes.length, Date.now());
+  try {
+    await run("INSERT INTO watch_audio(id,user_id,name,mime,size,created_at) VALUES(?,?,?,?,?,?)", audioId, user.id, sanitizeFileName(file.name || "sprachnotiz.m4a"), mime, file.bytes.length, Date.now());
+  } catch (e) {
+    rmSync(watchAudioPath(audioId), { force: true });
+    throw e;
+  }
   return { audioId };
+}
+
+// The files of a person's waiting voice notes (account deletion and merge
+// remove the rows; the files go with them).
+export async function removeWatchAudioOf(userId: string) {
+  for (const a of await all<{ id: string }>("SELECT id FROM watch_audio WHERE user_id=?", userId)) rmSync(watchAudioPath(a.id), { force: true });
 }
 
 async function firstWorkspace(user: Identity) {

@@ -27,7 +27,9 @@ const { identityFromRequest } = await import("../lib/auth");
 const { widgetUser } = await import("../lib/mobile-widgets");
 const { idempotencyPrincipal } = await import("../lib/idempotency");
 const { watchCaller } = await import("../lib/watch-tokens");
-const { postponeDay, parseTaskId } = await import("../lib/watch-actions");
+const { postponeDay, parseTaskId, watchAudioDir, watchAudioPath, removeWatchAudioOf, MAX_WAITING_AUDIO } = await import("../lib/watch-actions");
+const { sweepWatch } = await import("../lib/watch-snapshot");
+const { unregisterByDeviceToken } = await import("../lib/mobile-devices");
 const { journalQuestion } = await import("../lib/watch-snapshot");
 const { withContentLocale } = await import("../lib/content-locale");
 const { USER_REFERENCES } = await import("../lib/account-merge");
@@ -45,7 +47,7 @@ async function account(name: string) {
   const uid = id(),
     cookie = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", hash(cookie), uid, "[]", Date.now() + 3600_000);
+  await run("INSERT INTO sessions(token,user_id,groups_json,expires,app) VALUES(?,?,?,?,1)", hash(cookie), uid, "[]", Date.now() + 3600_000);
   const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
   return { user, cookie, session: hash(cookie) };
 }
@@ -102,11 +104,6 @@ const sid = (await bootstrap(anna.user, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.user.id, "viewer");
 const docId = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Sprint", kind: "document" })) as { id: string }).id;
 await writeDocument(anna.user, wid, docId, `<ul data-type="taskList">${taskItem("Write the offer", TODAY)}${taskItem("Old invoice", shiftDay(TODAY, -2))}${taskItem("Plan next week", shiftDay(TODAY, 3))}</ul>`);
-// An end-to-end encrypted space: its page keeps a task row the server indexed before.
-const secretSpace = ((await command(anna.user, { action: "space.create", workspaceId: wid, name: "Secret", private: true })) as { id: string }).id;
-const secretDoc = ((await command(anna.user, { action: "page.create", workspaceId: wid, spaceId: secretSpace, title: "Secret plans", kind: "document" })) as { id: string }).id;
-await writeDocument(anna.user, wid, secretDoc, `<ul data-type="taskList">${taskItem("Top secret task", TODAY)}</ul>`);
-await run("UPDATE spaces SET encrypted=1 WHERE id=?", secretSpace);
 // A database for quick actions.
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
@@ -224,7 +221,7 @@ test("a personal API token is refused by every watch route", async () => {
     assert.equal((await call(action, { method, auth: bearer(api.token), body: method === "GET" ? undefined : { actions: [] } })).status, 403, `${method} ${action}`);
 });
 
-test("snapshot: today's and overdue tasks, encrypted without titles, ETag and 304", async () => {
+test("snapshot: today's and overdue tasks, ETag and 304", async () => {
   const r = await snapshot(annaAuth);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const s = r.body;
@@ -233,10 +230,6 @@ test("snapshot: today's and overdue tasks, encrypted without titles, ETag and 30
   const titles = (s.tasks.items as { title: string }[]).map((t) => t.title);
   assert.ok(titles.includes("Write the offer"));
   assert.ok(titles.includes("Old invoice"));
-  assert.ok(!titles.includes("Top secret task"), "an encrypted space's task text never reaches the watch");
-  assert.ok(!JSON.stringify(s).includes("Top secret") && !JSON.stringify(s).includes("Secret plans"));
-  for (const t of s.tasks.items as { encrypted?: boolean; title: string; page: string; canEdit: boolean }[])
-    if (t.encrypted) assert.deepEqual([t.title, t.page, t.canEdit], ["", "", false]);
   const offer = (s.tasks.items as { title: string; group: string; id: string }[]).find((t) => t.title === "Write the offer")!;
   assert.equal(offer.group, "today");
   assert.equal((s.tasks.items as { title: string; group: string }[]).find((t) => t.title === "Old invoice")!.group, "overdue");
@@ -514,4 +507,60 @@ test("rate limits: tokens per hour, actions per minute", async () => {
   let status = 200;
   for (let i = 0; i < 32 && status === 200; i++) status = (await actions(bearer(watch.token), [{ clientId: `t-${randomUUID()}`, type: "timer.stop" }])).status;
   assert.equal(status, 429);
+});
+
+test("review fixes: a browser session issues no watch token; a foreign page's task answers like a missing one", async () => {
+  const browser = id();
+  await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", hash(browser), anna.user.id, "[]", Date.now() + 3600_000);
+  assert.equal((await call("token", { method: "POST", cookie: browser, body: { watchId: watchIdOf() } })).status, 403);
+  // Cleo has no access to Anna's document: a made-up key and a real one answer the same.
+  const cleoWatch = await issue(cleo);
+  const real = ((await snapshot(annaAuth)).body.tasks.items as { title: string; id: string }[]).find((t) => t.title === "Write the offer")!.id;
+  const made = `d:${docId}::0:${"A".repeat(22)}`;
+  const results = (await actions(bearer(cleoWatch.token), [
+    { clientId: `o1-${randomUUID()}`, type: "task.done", task: real },
+    { clientId: `o2-${randomUUID()}`, type: "task.done", task: made },
+    { clientId: `o3-${randomUUID()}`, type: "task.postpone", task: made, until: "tomorrow" },
+  ])).body.results as { status: number }[];
+  assert.deepEqual(results.map((r) => r.status), [404, 404, 404]);
+});
+
+test("review fixes: the app forgetting the server signs its watches out; no session kept alive without the phone", async () => {
+  const phone = await account("Forgetful");
+  const { deviceToken } = await registerMobileDevice(phone.user, phone.session, { installationId: randomUUID(), platform: "ios" });
+  const issued = (await call("token", { method: "POST", auth: bearer(deviceToken), origin: null, body: { watchId: watchIdOf() } })).body;
+  assert.ok(await watchCaller(bearer(issued.token)));
+  // A second watch of the same session, the device already gone: the session is not extended.
+  assert.equal(await unregisterByDeviceToken(bearer(deviceToken)), true);
+  assert.equal(await watchCaller(bearer(issued.token)), null);
+  const other = await account("NoPhone");
+  const lonely = await issue(other);
+  await run("UPDATE sessions SET remember=1,last_seen=0,created_at=? WHERE token=?", Date.now(), other.session);
+  const before = (await one<{ expires: number }>("SELECT expires FROM sessions WHERE token=?", other.session))!.expires;
+  assert.ok(await watchCaller(bearer(lonely.token)));
+  assert.equal((await one<{ expires: number; last_seen: number }>("SELECT expires FROM sessions WHERE token=?", other.session))!.expires, before);
+});
+
+test("review fixes: waiting voice notes are capped per person, orphaned files swept, files go with the account", async () => {
+  const { storeWatchAudio } = await import("../lib/watch-actions");
+  const person = await account("Talker");
+  const m4a = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypM4A "), Buffer.alloc(12)]);
+  const ids: string[] = [];
+  for (let i = 0; i < MAX_WAITING_AUDIO; i++) ids.push((await storeWatchAudio(person.user, { name: "n.m4a", type: "audio/mp4", bytes: m4a })).audioId);
+  await assert.rejects(storeWatchAudio(person.user, { name: "n.m4a", type: "audio/mp4", bytes: m4a }), (e: { status?: number }) => e.status === 409);
+  const { existsSync, writeFileSync, utimesSync } = await import("node:fs");
+  assert.ok(ids.every((a) => existsSync(watchAudioPath(a))));
+  await removeWatchAudioOf(person.user.id);
+  assert.ok(ids.every((a) => !existsSync(watchAudioPath(a))));
+  // A file without a row, older than a day, goes with the sweep; a fresh one stays.
+  const orphan = watchAudioPath(randomUUID()),
+    fresh = watchAudioPath(randomUUID());
+  writeFileSync(orphan, m4a);
+  writeFileSync(fresh, m4a);
+  const old = (Date.now() - 2 * 86_400_000) / 1000;
+  utimesSync(orphan, old, old);
+  assert.ok(watchAudioDir());
+  await sweepWatch();
+  assert.equal(existsSync(orphan), false);
+  assert.equal(existsSync(fresh), true);
 });

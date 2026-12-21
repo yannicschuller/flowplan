@@ -26,7 +26,7 @@ Ist das iPhone in der Nähe, holt es die Daten für die Uhr und gibt ihre Aktion
 - Das Token gehört zur Anmeldung der iPhone-App: Abmelden in der App meldet die Uhr mit ab, ebenso 90 Tage ohne Nutzung.
 - **Einstellungen → Konto → Uhren** listet deine Uhren; **Entfernen** meldet eine sofort ab.
 - **Freigeben** auf der Uhr braucht eine Bestätigung, die nur die entsperrte Uhr am Handgelenk hat; **Ablehnen** nicht.
-- **Ende-zu-Ende-verschlüsselte Bereiche** öffnet die Uhr nur über das iPhone: allein zeigt sie dort keine Titel, sondern „Auf dem iPhone öffnen“, und Chats solcher Bereiche fehlen.
+- **Ende-zu-Ende-verschlüsselte Bereiche** erscheinen nicht auf der Uhr, wie auch nicht in „Meine Aufgaben“ und den Widgets: Ihre Aufgaben, Chats und Einträge bleiben auf iPhone und im Browser.
 
 ### Schnellaktionen aus Datenbanken {since=0.16.0}
 

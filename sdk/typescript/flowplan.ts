@@ -9047,7 +9047,7 @@ export class FlowplanClient {
   }>("DELETE", `/api/watch/pins`, { query }, options);
   }
 
-  /** Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; encrypted spaces without titles, their chat left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot) */
+  /** Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; end-to-end encrypted spaces left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot) */
   async watchSnapshot(query?: { today?: string; zone?: string; lang?: string }, options?: RequestOptions): Promise<{
     version: number;
     at: number;

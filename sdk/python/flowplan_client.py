@@ -5865,7 +5865,7 @@ class FlowplanClient:
         return self._json("DELETE", "/api/watch/pins", query=dict(query) if query else None, headers=headers)
 
     def watch_snapshot(self, query: Optional["WatchSnapshotQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; encrypted spaces without titles, their chat left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot)"""
+        """Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; end-to-end encrypted spaces left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot)"""
         return self._json("GET", "/api/watch/snapshot", query=dict(query) if query else None, headers=headers)
 
     def watch_actions(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

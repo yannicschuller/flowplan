@@ -82,11 +82,17 @@ export async function watchIssuer(req: Request): Promise<WatchIssuer | null> {
   for (const part of (req.headers.get("cookie") || "").split(";")) {
     const [name, ...value] = part.trim().split("=");
     if (name !== cookieName) continue;
+    let sessionToken: string;
     try {
-      return { user, sessionToken: hash(decodeURIComponent(value.join("="))) };
+      sessionToken = hash(decodeURIComponent(value.join("=")));
     } catch {
       return null;
     }
+    // Only the app's own sign-in (its web view, lib/app-devices.ts) issues
+    // watch tokens; a browser session does not.
+    if (!(await one("SELECT 1 FROM sessions WHERE token=? AND user_id=? AND app=1", sessionToken, user.id)))
+      throw new HttpError(403, ct("Uhren lassen sich nur in der iPhone-App anmelden.", "Watches can only be signed in from the iPhone app."));
+    return { user, sessionToken };
   }
   return null;
 }
@@ -187,8 +193,11 @@ export async function watchCaller(authorization: string | null, now = Date.now()
     return null;
   }
   if (now - lastUsed > 60_000) await run("UPDATE watch_tokens SET last_used_at=? WHERE id=?", now, row.watch_entry);
-  // The watch is the app away from the phone: it keeps its session alive.
-  await touchSession(
+  // The watch is the app away from the phone: it keeps its session alive –
+  // only while the phone's installation still stands at that session (an
+  // app that forgot the server does not live on through its watch).
+  if (await one("SELECT 1 FROM mobile_devices WHERE user_id=? AND session_token=?", row.id, row.session_token))
+    await touchSession(
     { token: row.session_token, expires: row.expires, created_at: row.session_created, remember: row.remember, sso: row.sso, app: row.app, last_seen: row.last_seen, demo_until: null },
     now,
   );

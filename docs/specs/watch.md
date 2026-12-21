@@ -148,11 +148,10 @@ Answers with `ETag: "w1-<hash>"` and `Cache-Control: private, no-cache`;
     "items": [                                          // ≤ 30, overdue first, then today, upcoming, undated
       {
         "id": "d:<pageId>:<rowId or empty>:<index>:<key>" | "r:<pageId>:<rowId>",   // opaque, pass back unchanged
-        "title": "Write the offer",                     // "" when encrypted
+        "title": "Write the offer",
         "due": "2026-12-21" | null,
         "group": "overdue" | "today" | "upcoming" | "none",
-        "page": "Sprint",                               // "" when encrypted
-        "encrypted": true,                              // only when the page is in an end-to-end encrypted space
+        "page": "Sprint",
         "canEdit": true,
         "url": "/#page=…"                               // for "open on iPhone" (Handoff)
       }
@@ -207,10 +206,11 @@ Answers with `ETag: "w1-<hash>"` and `Cache-Control: private, no-cache`;
 }
 ```
 
-Encryption: the server holds no plaintext of end-to-end encrypted spaces;
-their items carry `"encrypted": true` with empty titles where they appear
-at all, and the watch shows "Open on iPhone". Chat of such spaces is left
-out. Journals behind a PIN show `null`.
+Encryption: end-to-end encrypted spaces do not show on the watch, as in My
+tasks and the widgets: the server holds no plaintext of them (no document
+tasks, no records). Chat of such spaces is left out, replies there are
+refused, their pages cannot be pinned; a journal in such a space carries
+`"encrypted": true` and takes no answers. Journals behind a PIN show `null`.
 
 ## 5. POST /api/watch/actions
 
@@ -290,9 +290,8 @@ kept 24 hours until a `capture` action takes it. 20 per person and hour.
 
 When the watch is near the phone it sends the same request bodies through
 WatchConnectivity; the phone calls the same endpoints with its `fpd_` token
-(per profile) and hands back the same answers. Encrypted spaces: the phone
-may fill in titles it can decrypt locally before forwarding the snapshot;
-the server never does.
+(per profile) and hands back the same answers. Encrypted spaces stay off
+the watch on this path too.
 
 ## 8. Not in v1
 

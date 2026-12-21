@@ -5,9 +5,10 @@
 // approvals, the journal's question of the day and mood, pinned habits and
 // quick actions. Built from what the widgets already read
 // (lib/mobile-widgets.ts and its kinds), with the same permission checks:
-// only what the person may see on the web. End-to-end encrypted spaces: no
-// titles (`encrypted: true`), and their chat is left out – the server holds
-// no plaintext of them anyway.
+// only what the person may see on the web. End-to-end encrypted spaces do
+// not show on the watch, as in My tasks and the widgets: the server holds no
+// plaintext of them (no document tasks, no records), and their chat is left
+// out.
 import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import { all, one } from "./db";
@@ -74,25 +75,20 @@ async function encryptedPages(pageIds: string[]) {
 async function tasksPart(ctx: Context) {
   const data = await tasksData(ctx, { source: "mine", filter: "open", max: 500, details: false });
   const items = data.items as (import("./mobile-widgets").WidgetTask)[];
-  const secret = await encryptedPages(items.slice(0, MAX_TASKS).map((t) => t.pageId));
   const group = (due: string | null) => (!due ? "none" : due.slice(0, 10) < ctx.today ? "overdue" : due.slice(0, 10) === ctx.today ? "today" : "upcoming");
   return {
     overdue: data.overdue,
     dueToday: items.filter((t) => t.due?.slice(0, 10) === ctx.today).length,
     open: data.total,
-    items: items.slice(0, MAX_TASKS).map((t) => {
-      const encrypted = secret.has(t.pageId);
-      return {
-        id: taskId(t),
-        title: encrypted ? "" : t.text,
-        due: t.due,
-        group: group(t.due),
-        page: encrypted ? "" : t.page,
-        ...(encrypted ? { encrypted: true } : {}),
-        canEdit: t.canEdit && !encrypted,
-        url: t.url,
-      };
-    }),
+    items: items.slice(0, MAX_TASKS).map((t) => ({
+      id: taskId(t),
+      title: t.text,
+      due: t.due,
+      group: group(t.due),
+      page: t.page,
+      canEdit: t.canEdit,
+      url: t.url,
+    })),
   };
 }
 
@@ -245,11 +241,27 @@ export async function sweepWatch(now = Date.now()) {
   const { run } = await import("./db");
   await run("DELETE FROM watch_action_log WHERE created_at<=?", now - 7 * 86_400_000);
   const old = await all<{ id: string }>("SELECT id FROM watch_audio WHERE created_at<=?", now - 86_400_000);
-  const { watchAudioPath } = await import("./watch-actions");
+  const { watchAudioDir, watchAudioPath } = await import("./watch-actions");
   const { rmSync } = await import("node:fs");
   for (const a of old) {
     rmSync(watchAudioPath(a.id), { force: true });
     await run("DELETE FROM watch_audio WHERE id=?", a.id);
   }
-  return old.length;
+  // Files without a row (a failed insert, an account removed meanwhile),
+  // once they are older than a day.
+  const { existsSync, readdirSync, statSync } = await import("node:fs");
+  const dir = watchAudioDir();
+  let orphans = 0;
+  if (existsSync(dir))
+    for (const name of readdirSync(dir)) {
+      const path = watchAudioPath(name);
+      try {
+        if (statSync(path).mtimeMs > now - 86_400_000 || (await one("SELECT 1 FROM watch_audio WHERE id=?", name))) continue;
+      } catch {
+        continue;
+      }
+      rmSync(path, { force: true });
+      orphans++;
+    }
+  return old.length + orphans;
 }

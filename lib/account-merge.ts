@@ -642,6 +642,8 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
   await mergeMemberships(from, to);
   await mergeSingles(from, to);
   const publish = await mergeContent(from, to);
+  // The source's waiting watch voice notes are files (#1471): they go with their rows.
+  await (await import("./watch-actions")).removeWatchAudioOf(from);
   for (const [key, strategy] of Object.entries(USER_REFERENCES)) {
     const [table, column] = split(key);
     if (!(await columnsOf(table)).has(column)) continue;
