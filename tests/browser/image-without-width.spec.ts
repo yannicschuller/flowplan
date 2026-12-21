@@ -26,6 +26,27 @@ test("a document with a stored picture without a width opens", async ({ page }, 
   // Where the tab is busy when it hangs (temporary diagnosis).
   const cdp = info.project.name === "desktop" ? await page.context().newCDPSession(page) : null;
   await cdp?.send("Debugger.enable");
+  if (cdp)
+    await page.addInitScript(() => {
+      const w = window as unknown as { __mut: string[]; __trans: number };
+      w.__mut = [];
+      const Real = window.MutationObserver;
+      const describe = (n: Node | null) => {
+        const el = n as Element | null;
+        if (!el || !el.tagName) return n?.nodeName || "-";
+        return `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.split(" ").join(".") : ""}${el.getAttribute?.("data-resize-container") !== null && el.getAttribute?.("data-resize-container") !== undefined ? "[container]" : ""}`;
+      };
+      window.MutationObserver = class extends Real {
+        constructor(callback: MutationCallback) {
+          super((records, observer) => {
+            if (w.__mut.length < 400)
+              for (const r of records) if ((r.target as Element).closest?.(".ProseMirror") || r.target.parentElement?.closest?.(".ProseMirror"))
+                w.__mut.push(`${r.type}:${r.attributeName || ""}:${describe(r.target)}:+${[...r.addedNodes].map(describe).join(",")}:-${[...r.removedNodes].map(describe).join(",")}:${(r.target as Element).getAttribute?.(r.attributeName || "") ?? ""}`);
+            callback(records, observer);
+          });
+        }
+      } as typeof MutationObserver;
+    });
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   try {
@@ -43,6 +64,9 @@ test("a document with a stored picture without a width opens", async ({ page }, 
         lines.push(`${frame.functionName || "?"} ${frame.url.split("/").pop()}:${frame.location.lineNumber}:${at} …${line.slice(Math.max(0, at - 160), at + 160)}…`);
       }
       console.log(`HANG STACK\n${lines.join("\n")}`);
+      const top = callFrames[0];
+      const mutations = (await cdp.send("Debugger.evaluateOnCallFrame", { callFrameId: (top as unknown as { callFrameId: string }).callFrameId, expression: "JSON.stringify([...new Set(window.__mut)].slice(0, 60)) + ' total ' + window.__mut.length + ' html ' + (document.querySelector('.ProseMirror')?.innerHTML || '').slice(0, 1500)" })) as { result: { value?: string } };
+      console.log(`HANG MUTATIONS ${mutations.result.value}`);
     }
     throw error;
   }
