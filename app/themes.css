@@ -303,7 +303,7 @@ label.theme-editor-number {
   font-size: var(--text-sm);
 }
 .theme-preview-title {
-  font-size: calc(var(--page-title-base) * 0.7);
+  font-size: round(var(--page-title-base) * 0.7, 1px);
   font-weight: var(--page-title-weight);
   letter-spacing: var(--page-title-tracking);
   line-height: 1.2;

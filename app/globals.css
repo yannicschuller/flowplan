@@ -2024,7 +2024,7 @@ a.icon-button {
 @media (max-width: 1200px) {
   .sk-title-box,
   .page-title {
-    --page-title-size: calc(var(--page-title-base) * 0.82);
+    --page-title-size: round(var(--page-title-base) * 0.82, 1px);
   }
 }
 .page-title:focus {
