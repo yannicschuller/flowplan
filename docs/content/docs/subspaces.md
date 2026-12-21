@@ -34,7 +34,7 @@ Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an
 - **Neue Seite** und **Unterbereich hinzufügen** in diesem Unterbereich
 - **Nach oben** / **Nach unten**
 - **Alle aufklappen** / **Alle zuklappen**: seine Seiten und Unterbereiche darunter
-- **Link kopieren**, [Offline behalten](/what-works-offline#offline-behalten), **Als Markdown exportieren …** und **Im Web veröffentlichen …** ([einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)) {since=0.15.1}
+- **Link kopieren**, [Offline behalten](/what-works-offline#offline-behalten), **Als Markdown exportieren …** und **Im Web veröffentlichen …** ([einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)) {since=0.16.0}
 - **Löschen** (für alle, die ihn verwalten), mit derselben Rückfrage wie unten
 
 ## Wer was sieht {since=0.13.0}

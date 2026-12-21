@@ -37,7 +37,7 @@ An infinite canvas for brainstorming, processes and workshops: sticky notes, sha
 - **Options:** a small corner triangle marks tools with options. A tap opens them; a second tap on the tool, or on touch screens the first touch on the board, closes them. {since=0.9.8}
 - **+** (**Insert and more**) opens a panel with a search – typing filters, <kbd>Enter</kbd> takes the first match:
   - **Insert:** image, images and icons, emoji, stamp, link page (a card linking to a Flowplan page), embed (video, web page or PDF, see [below](#embed-videos-web-pages-and-pdfs)), timeline and import (Excalidraw, draw.io, Mermaid, PlantUML)
-  - **Mind map:** a new [mind map](/whiteboard-diagrams#mind-maps-with-levels) in the middle of the view {since=0.15.1}
+  - **Mind map:** a new [mind map](/whiteboard-diagrams#mind-maps-with-levels) in the middle of the view {since=0.16.0}
   - **Templates & library:** [templates](/whiteboard-collaboration#templates), shape library and racks (see [Racks and cabling](/whiteboard-racks))
   - **AI**, when it is on for you
 - **Facilitation** at the top right: voting, timer, private mode, estimation, bring everyone here and follow me (see [Work together](/whiteboard-collaboration#work-together)). A dot on the button shows that something is running.
@@ -138,7 +138,7 @@ Exports show a card with the provider and link instead of the player; YouTube an
 - Zoom with <kbd>⌘</kbd> + scroll wheel, trackpad gestures or the buttons in the bar at the bottom left.
 - **Show everything** (++⇧ 1++) fits the view to all elements, ++⇧ 2++ to the selection – a smooth camera move that any input stops.
 - Undo ++⌘ Z++, redo ++⇧ ⌘ Z++.
-- **Dark canvas** (in the **…** menu of the bottom bar, **View and actions**, only in dark mode): in dark mode the board sits on a dark canvas. Black strokes, text and outlines appear light, light notes and shapes toned down with readable text; images, embeds and PDFs stay as they are. Only the display changes: stored colours stay, others see their own setting, exports are always light. Also under **Settings → Appearance & language → Whiteboard canvas**. {since=0.11.0} It offers the same three choices as the theme: **Follow device** (dark in dark mode), **Light** and **Dark** – dark in light mode too; the **…** menu then shows **Dark canvas** as well. {since=0.15.1}
+- **Dark canvas** (in the **…** menu of the bottom bar, **View and actions**, only in dark mode): in dark mode the board sits on a dark canvas. Black strokes, text and outlines appear light, light notes and shapes toned down with readable text; images, embeds and PDFs stay as they are. Only the display changes: stored colours stay, others see their own setting, exports are always light. Also under **Settings → Appearance & language → Whiteboard canvas**. {since=0.11.0} It offers the same three choices as the theme: **Follow device** (dark in dark mode), **Light** and **Dark** – dark in light mode too; the **…** menu then shows **Dark canvas** as well. {since=0.16.0}
 - **Minimap** (in the **…** menu of the bottom bar, **View and actions**): a small overview of all elements with the visible part. Click or drag to go there; focused, it moves the view with the arrow keys.
 - **Search the board** (++⌘ F++ on the board, or in the **…** menu at the bottom): searches every text, comment and card. <kbd>Enter</kbd> and ++⇧ Enter++ (or the arrows) jump to the next or previous highlighted match; <kbd>Esc</kbd> closes it.
 

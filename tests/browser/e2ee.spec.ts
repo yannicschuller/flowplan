@@ -110,6 +110,21 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await editorA.click();
   await alice.page.keyboard.type(`Liebes Tagebuch ${MARKER}`);
   await expect(alice.page.locator(".save-status")).toHaveText(/Gespeichert/, { timeout: 15000 });
+  // ⌘K offers neither print nor export for the encrypted page (as the page
+  // menu), while page commands are there.
+  const palette = alice.page.getByLabel("Suchen oder Befehl");
+  await expect(async () => {
+    if (!(await palette.isVisible())) await alice.page.keyboard.press("ControlOrMeta+k");
+    await expect(palette).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await palette.fill(">fokus");
+  await expect(alice.page.locator(".command-actions")).toContainText("Fokusmodus");
+  for (const query of [">drucken", ">pdf", ">exportieren"]) {
+    await palette.fill(query);
+    await expect(alice.page.locator(".palette-option").filter({ hasText: /Drucken oder als PDF sichern|Seite exportieren/ })).toHaveCount(0);
+  }
+  await alice.page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
 
   // Bob unlocks and reads it, decrypted in his browser.
   // A reload forgets the keys of the tab (they were unlocked at setup).

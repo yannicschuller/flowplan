@@ -18,7 +18,7 @@ A page made of tiles: metrics, charts and views of your databases, tasks due, yo
 
 A dashboard holds up to 48 tiles. Without a title of its own a tile is named after its source – “Projects · Board” for a view, the database's or journal's name for charts and the streak, otherwise the tile's type.
 
-## Create with AI {since=0.15.1}
+## Create with AI {since=0.16.0}
 
 **Create with AI** (on an empty dashboard next to **Add the first tile**, otherwise at the top next to **Edit**) proposes a whole dashboard from a description – for example: *“Service desk: open tickets by priority, hours per agent, new tickets this week.”*
 
