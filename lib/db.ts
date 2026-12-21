@@ -2079,6 +2079,11 @@ function migrate(d: DatabaseSync) {
   // person). An older version ignores the columns and tables (and shows
   // no shared mailboxes), so no new number.
   migrateMailShares(d);
+  // The team inbox of shared mailboxes (#1442, lib/mail-share-inbox.ts):
+  // mail_share_inbox, one encrypted document per shared mailbox
+  // (assignments, statuses and internal notes, encrypted with the mailbox
+  // key). An older version ignores the table, so no new number.
+  migrateMailShareInbox(d);
   // Device calendars (lib/device-calendars.ts): device_calendar_links (a
   // calendar of a person's phone or Mac → its database) and
   // device_calendar_items (an event → its record). An older version ignores
@@ -2128,6 +2133,13 @@ function migrate(d: DatabaseSync) {
   // older version ignores both (the PIN, the password and the passphrase
   // still open everything), so no new number.
   migrateAppUnlock(d);
+  // Serial mail (#1441, docs/specs/mail.md "Serial mail", lib/serial-mail.ts):
+  // serial_mail_sends, one row per mail of a run – the record, who sent it,
+  // the subject once sent, the hash of its unsubscribe link and the
+  // checkbox an unsubscribe ticks. The record's timeline reads it. An older
+  // version ignores the table (its unsubscribe links then lead nowhere), so
+  // no new number.
+  migrateSerialMail(d);
   // The properties a CardDAV address book carries (#1444, lib/carddav.ts):
   // carddav_accesses.fields and carddav_profile_links.fields – a JSON list,
   // NULL for all. An older version ignores the columns (and serves every
@@ -2480,6 +2492,13 @@ export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
 }
+export function migrateSerialMail(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS serial_mail_sends(id TEXT PRIMARY KEY,run_id TEXT NOT NULL,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,address TEXT NOT NULL,subject TEXT,token_hash TEXT NOT NULL,unsubscribe_field TEXT NOT NULL,created_at INTEGER NOT NULL,sent_at INTEGER,unsubscribed_at INTEGER);
+    CREATE UNIQUE INDEX IF NOT EXISTS serial_mail_sends_token ON serial_mail_sends(token_hash);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_row ON serial_mail_sends(row_id);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_page ON serial_mail_sends(page_id,unsubscribed_at);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_user ON serial_mail_sends(user_id,created_at);`);
+}
 export function migratePublicationSite(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
@@ -2513,6 +2532,9 @@ export function migrateMailShares(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS mail_share_people_user ON mail_share_people(user_id);
     CREATE TABLE IF NOT EXISTS mail_share_keys(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,sealed TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
     CREATE INDEX IF NOT EXISTS mail_share_keys_user ON mail_share_keys(user_id);`);
+}
+export function migrateMailShareInbox(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_share_inbox(share_id TEXT PRIMARY KEY REFERENCES mail_shares(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
