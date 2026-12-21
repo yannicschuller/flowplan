@@ -31,7 +31,7 @@ export function MailClientSettings() {
             "Jede Person verbindet ihre eigenen Mailkonten. Der Browser spricht verschlüsselt (TLS) direkt mit dem Mailserver; dieser Server leitet nur verschlüsselte Daten weiter und speichert Zugangsdaten nur verschlüsselt mit einer Passphrase, die er nie erfährt.",
             "Everyone connects their own mail accounts. The browser talks to the mail server encrypted (TLS) itself; this server only passes encrypted data on and stores credentials only encrypted with a passphrase it never learns.",
           )}{" "}
-          <a href={docs("mail-client")} target="_blank" rel="noreferrer">
+          <a href={docs("mail-privacy")} target="_blank" rel="noreferrer">
             {t("Mehr dazu", "Learn more")}
           </a>
         </>
