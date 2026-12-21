@@ -10,6 +10,15 @@ name: Site media
 
 on:
   workflow_dispatch:
+    inputs:
+      # The website's mail clip (scripts/site-media/mail-clips.ts) instead of
+      # the screenshots: the browser specs' build, whose relay reaches the
+      # fake mail server on this runner, then encode.sh; the clips are the
+      # artifact site-media-mail.
+      mail_clip:
+        description: "Record the website's mail clip instead of the screenshots"
+        type: boolean
+        default: false
   schedule:
     # Mondays, off the full hour and after the nightly UI gallery (03:47).
     - cron: "37 4 * * 1"
@@ -73,12 +82,21 @@ jobs:
       # standalone server gets its static files and public/ next to itself,
       # as in the Docker image.
       - run: npm run build
+        if: ${{ !inputs.mail_clip }}
         env:
           FLOWPLAN_BUILD_CACHE: "off"
           FLOWPLAN_SKIP_TYPECHECK: "1"
-      - run: |
+      - if: ${{ !inputs.mail_clip }}
+        run: |
           cp -r .next/static .next/standalone/.next/static
           cp -r public .next/standalone/public
+      # The mail clip: the browser specs' build (its static files and public/
+      # are copied by the script), started below from .next-e2e.
+      - run: npm run build:e2e
+        if: ${{ inputs.mail_clip }}
+        env:
+          FLOWPLAN_BUILD_CACHE: "off"
+          FLOWPLAN_SKIP_TYPECHECK: "1"
       - name: Start the instance and the AI mock
         run: |
           data="$RUNNER_TEMP/media-data"
@@ -86,7 +104,14 @@ jobs:
           echo "MEDIA_DATA=$data" >> "$GITHUB_ENV"
           echo "MEDIA_DIR=$RUNNER_TEMP/site-media" >> "$GITHUB_ENV"
           nohup node scripts/site-media/ai-mock.mjs > "$RUNNER_TEMP/ai-mock.log" 2>&1 &
-          (cd .next/standalone && NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3641 APP_URL="$MEDIA_URL" FLOWPLAN_DATA_DIR="$data" \
+          dist=.next
+          extra=()
+          if [ "${{ inputs.mail_clip }}" = "true" ]; then
+            dist=.next-e2e
+            # The relay's route to the fake mail server of mail-clips.ts.
+            extra=(FLOWPLAN_E2E_DEMO=1 'FLOWPLAN_E2E_MAIL_RELAY={"mail.northwind-studio.test":{"993":24981,"465":24982}}')
+          fi
+          (cd $dist/standalone && env "${extra[@]}" NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3641 APP_URL="$MEDIA_URL" FLOWPLAN_DATA_DIR="$data" \
             nohup node server.js > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 1 120); do
             if curl -fsS "$MEDIA_URL/api/health" > /dev/null 2>&1; then echo "Instance up after ${i} s"; exit 0; fi
@@ -96,10 +121,25 @@ jobs:
           exit 1
       - name: Seed
         run: node scripts/site-media/seed.mjs
+      - name: Mail clip
+        if: ${{ inputs.mail_clip }}
+        run: |
+          node --import tsx scripts/site-media/mail-clips.ts
+          bash scripts/site-media/encode.sh mail-de mail-de-dark mail-en mail-en-dark
+      - uses: actions/upload-artifact@v7
+        if: ${{ inputs.mail_clip && !cancelled() }}
+        with:
+          name: site-media-mail
+          path: |
+            ${{ env.MEDIA_DIR }}/demos
+            ${{ env.MEDIA_DIR }}/raw/*.png
+          retention-days: 7
+          if-no-files-found: warn
       - name: Screenshots
+        if: ${{ !inputs.mail_clip }}
         run: node scripts/site-media/shots.mjs $SHOTS
       - name: Check the screenshots
-        if: ${{ !cancelled() }}
+        if: ${{ !inputs.mail_clip && !cancelled() }}
         run: |
           missing=0
           {
@@ -129,7 +169,7 @@ jobs:
           tail -n 100 "$RUNNER_TEMP/ai-mock.log" || true
           echo "::endgroup::"
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !inputs.mail_clip && !cancelled() }}
         with:
           name: site-media-shots
           path: ${{ env.MEDIA_DIR }}/shots
