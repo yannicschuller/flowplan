@@ -67,7 +67,7 @@ Der Pfeil neben **Senden** bietet **Später senden …** (die Mail wartet in **E
 
 ## Newsletter und Einladungen {since=0.15.1}
 
-**Abmelden** über einem Newsletter schickt genau die verlangte Abmelde-Mail oder öffnet seine Abmeldeseite in einem neuen Tab. Abmelden mit einem Klick (RFC 8058) geht nicht: Flowplan-Seiten sprechen nur mit dem eigenen Server, und der bekommt den Link nie. Eine Kalendereinladung (`.ics`) erscheint als Karte; **In Kalender übernehmen** macht daraus einen Eintrag einer Datenbank mit Kalenderansicht.
+**Abmelden** über einem Newsletter schickt genau die verlangte Abmelde-Mail oder öffnet seine Abmeldeseite in einem neuen Tab. Abmelden mit einem Klick (RFC 8058) geht nicht: Flowplan-Seiten sprechen nur mit dem eigenen Server, und der bekommt den Link nie. Eine Kalendereinladung (`.ics`) erscheint als Karte; **In Kalender übernehmen** macht daraus einen Eintrag einer Datenbank mit Kalenderansicht und verknüpft die Teilnehmer auf Wunsch mit deinen Kontakten (siehe [CRM mit Flowplan](/crm#einladungen-mit-kontakten-verknuepfen)).
 
 ## Suchen {since=0.15.1}
 

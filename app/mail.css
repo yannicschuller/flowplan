@@ -936,3 +936,37 @@ label.mail-search-scope {
 .mail-invite[data-cancelled] strong {
   text-decoration: line-through;
 }
+/* The invitation's people as contacts (components/mail/invite-contacts.tsx). */
+.mail-invite-people-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.mail-invite-people-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mail-invite-people-list .mail-check {
+  margin-bottom: 0;
+}
+.mail-invite-unknown,
+.mail-invite-people-list .mail-check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mail-invite-relation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mail-invite-relation p {
+  margin: 0;
+}

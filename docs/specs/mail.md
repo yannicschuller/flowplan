@@ -338,6 +338,17 @@ interface and the docs.
   first), `row.create` with the title and the view's start/end
   (`scheduleFields`): all-day as dates with an inclusive end, timed as UTC
   to the minute, a date property without time gets the day. No iTIP answer.
+  Attendees as contacts (#1445, `lib/mail-app/invite-contacts.ts`,
+  `components/mail/invite-contacts.tsx`): the organizer and the ATTENDEE
+  lines with a mailto: address (not CUTYPE ROOM/RESOURCE, not the person's
+  own account addresses) are matched by e-mail with the records of the
+  contacts database (`settings.contactsDatabase` in the vault, the same key
+  as the editor's contact suggestions); matched ones are ticked and go into
+  the calendar database's relation to the contacts database in the same
+  `row.create`. "Als Kontakt anlegen": `row.create` in the contacts database
+  (title and the first e-mail property). Without a relation, "Eigenschaft
+  „Kontakte“ anlegen" adds a one-way relation (`database.update`); the
+  contact sees the event through its backlinks.
 
 ## Shared mailboxes
 

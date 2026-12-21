@@ -46,6 +46,9 @@ export type MailSettings = {
   undoSeconds: number;
   // Browser notifications for new mail while Flowplan is open.
   notify: boolean;
+  // A Flowplan database of contacts (its title and e-mail properties), or
+  // null: an invitation's attendees are matched with its records.
+  contactsDatabase: string | null;
 };
 
 // Addresses one wrote to, for the autocomplete (lib/mail-app/addresses.ts).
@@ -61,7 +64,7 @@ export type MailVaultContents = {
   organise: OrganiseState;
 };
 
-export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false };
+export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
 export const UNDO_CHOICES = [0, 5, 10, 20, 30] as const;
 export const MAX_ACCOUNTS = 20;
 export const MAX_RECENTS = 300;
@@ -141,6 +144,7 @@ export function normalizeContents(raw: unknown): MailVaultContents {
     markReadOnOpen: s.markReadOnOpen !== false,
     undoSeconds: typeof s.undoSeconds === "number" && (UNDO_CHOICES as readonly number[]).includes(s.undoSeconds) ? s.undoSeconds : DEFAULT_SETTINGS.undoSeconds,
     notify: s.notify === true,
+    contactsDatabase: typeof s.contactsDatabase === "string" && /^[\w-]{1,64}$/.test(s.contactsDatabase) ? s.contactsDatabase : null,
   };
   if (Array.isArray(r.recents))
     out.recents = r.recents
