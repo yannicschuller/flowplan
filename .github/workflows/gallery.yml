@@ -65,6 +65,7 @@ jobs:
       # The ordinary production build (CI checks the types). The gallery
       # signs up the first account of an empty data directory itself, so
       # it needs no demo sign-in and no e2e switch.
+      - uses: ./.github/actions/build-memory
       - run: npm run build
         env:
           FLOWPLAN_BUILD_CACHE: "off"

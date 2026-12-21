@@ -1,0 +1,20 @@
+name: Room for the Next.js build
+description: >
+  Adds swap before `next build`. On ubuntu-latest (16 GB, no swap of our own)
+  the Turbopack compile of the whole app gets close to the memory limit; runs
+  then died near the end of "Creating an optimized production build" with
+  "The runner has received a shutdown signal" (21 Dec 2026: several runs a
+  day, always 3.5-4.5 min into the compile that takes 5.5 min on main).
+  The swap lets a peak spill instead of taking the runner down.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if ! swapon --show=NAME --noheadings | grep -q /mnt/build.swap; then
+          sudo fallocate -l 8G /mnt/build.swap
+          sudo chmod 600 /mnt/build.swap
+          sudo mkswap /mnt/build.swap >/dev/null
+          sudo swapon /mnt/build.swap
+        fi
+        free -h

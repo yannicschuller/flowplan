@@ -29,7 +29,6 @@ export type RowWindowInfo = {
   offset?: number;
   size?: number;
   total: number;
-  summaries?: Record<string, unknown>;
   cursor: string;
   // What the window was loaded for (components/row-window.ts windowSpec())
   // and the database's version then.

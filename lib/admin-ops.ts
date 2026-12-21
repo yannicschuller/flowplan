@@ -547,6 +547,8 @@ export function startOpsWorker() {
       try {
         // Idempotency keys live 24 hours (lib/idempotency.ts).
         await sweepIdempotencyKeys(now);
+        // The watch's action log (7 days) and voice notes never captured (a day, #1471).
+        await (await import("./watch-audio")).sweepWatch(now);
         // Custom domains left unverified for a week (lib/custom-domains.ts).
         await sweepPendingDomains(now);
         // Shared short-lived state: outcomes of background jobs past their

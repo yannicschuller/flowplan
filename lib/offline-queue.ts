@@ -20,6 +20,10 @@ export type QueuedChange = { key?: string } & (
       cells: Record<string, unknown>;
       // Values before the change, to tell own from foreign changes.
       base: Record<string, unknown>;
+      // All of the record's values when the change was made (#1412): a
+      // record deleted elsewhere comes back whole ("Als neuen Eintrag
+      // anlegen"). Changes queued before have none.
+      snapshot?: Record<string, unknown>;
       at: number;
     }
   | {
@@ -99,6 +103,32 @@ export type Conflict = {
   current: Record<string, unknown> | null;
   fields: string[];
 };
+// Properties Flowplan fills in itself: a recreated record never sends them.
+const FILLED_IN = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
+// Values that stand on their own; links to records, files, people and
+// sprints may be gone by now.
+const PLAIN = new Set(["text", "number", "select", "multiselect", "checkbox", "date", "url", "email", "phone", "checklist", "aliases"]);
+// The values of a record deleted elsewhere that "Als neuen Eintrag anlegen"
+// recreates (#1412): the record as it was on this device – the change's
+// snapshot or, for a change queued without one, the offline copy's record
+// (`copy`) – with the offline change on top. Only properties that exist and
+// this person may change; `plain` keeps only values that stand on their own
+// (the second attempt when the server refused the first).
+export function recreatedCells(
+  change: Extract<QueuedChange, { kind: "update" }>,
+  copy: Record<string, unknown> | null | undefined,
+  fields?: Pick<Field, "id" | "type">[],
+  readOnly: readonly string[] = [],
+  plain = false,
+): Record<string, unknown> {
+  const all = { ...change.base, ...(change.snapshot ?? copy ?? {}), ...change.cells };
+  if (!fields) return all;
+  const locked = new Set(readOnly);
+  const kept = new Set(
+    fields.filter((f) => !FILLED_IN.has(f.type) && !locked.has(f.id) && (!plain || PLAIN.has(f.type))).map((f) => f.id),
+  );
+  return Object.fromEntries(Object.entries(all).filter(([key]) => kept.has(key)));
+}
 export const queueableActions = new Set([
   "row.update",
   "row.create",

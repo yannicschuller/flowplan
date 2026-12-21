@@ -36,6 +36,8 @@ The Shortcuts app also has the action **Copy Flowplan details** (app 1.1.12 or n
 
 Siri, Shortcuts and the controls use the **active** profile. Pages of end-to-end encrypted spaces do not appear (not even their titles). Adding tasks, what's due, opening pages, searching, the new controls and focus filters need a Flowplan server 0.7.0 or newer.
 
+Capturing on the Apple Watch (dictation, Scribble, voice notes): [Watches](/watches).
+
 ## Capture right on opening {since=0.9.7}
 
 Under **Settings → Appearance & language → Sidebar & opening → On opening** {since=0.14.1} you choose for **When opening on a phone** between **Home** (the default) and **Quick capture** (from the Normal [level](/settings#settings-levels) on). With **Quick capture**, Flowplan on a phone (app, web app or browser) opens with capturing over the full screen: the title has the cursor, the target is your default capture database, and **Improve text** works as in the [capture window](/offline-and-apps#capture-into-a-database). After saving: **One more** or **To the app**. Links, notifications and shares still open their target; tablets and computers always open the app. Offline the record waits on the device. The choice applies on all your devices.

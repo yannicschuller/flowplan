@@ -38,6 +38,17 @@ const exact: Record<string, string> = {
   "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.": "Sharing mailboxes is switched off on this instance.",
   "Entsperre zuerst deinen Mail-Tresor.": "Unlock your mail vault first.",
   "Das Postfach ist zu groß.": "The mailbox is too large.",
+  // The team inbox of shared mailboxes (lib/mail-share-inbox.ts).
+  "Die Zuweisungen und Notizen dieses Postfachs sind zu groß.": "The assignments and notes of this mailbox are too large.",
+  "Die Zuweisungen und Notizen wurden inzwischen geändert.": "The assignments and notes were changed in the meantime.",
+  // Serial mail (#1441, lib/serial-mail.ts).
+  "Serienmails sind auf dieser Instanz ausgeschaltet.": "Serial mail is switched off on this instance.",
+  "Verschlüsselte Datenbanken können keine Serienmails senden.": "Encrypted databases can't send serial mail.",
+  "Diese Datenbank hat keine E-Mail-Eigenschaft.": "This database has no e-mail property.",
+  "Die Eigenschaft für Abmeldungen muss ein Kontrollkästchen der Datenbank sein.": "The property for unsubscribes must be a checkbox of the database.",
+  "Die Ansicht hat sich geändert. Bitte die Empfänger neu laden.": "The view has changed. Please load the recipients again.",
+  "Zu viele Serienmails in kurzer Zeit. Bitte später erneut versuchen.": "Too many serial mails in a short time. Please try again later.",
+  "Dieser Abmeldelink gilt nicht.": "This unsubscribe link is not valid.",
   "Höchstens 20 geteilte Postfächer je Person.": "At most 20 shared mailboxes per person.",
   "Höchstens 500 Personen je Postfach.": "At most 500 people per mailbox.",
   "Diese Person hat noch keinen Mail-Tresor.": "This person has no mail vault yet.",
@@ -2421,6 +2432,9 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // Serial mail (#1441, lib/serial-mail.ts).
+  [/^Die Ansicht zeigt (\d+) Einträge\. Filtere sie auf höchstens (\d+) Empfänger\.$/s, "The view shows $1 records. Filter it to at most $2 recipients."],
+  [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],
   // Flowlets (#1318).
   [/^Unzulässiger Dateiname im Paket: (.+)$/s, "A file name in the bundle is not allowed: $1"],
   [/^Dieser Dateityp ist in Flowlets nicht erlaubt: (.+)$/s, "This file type is not allowed in Flowlets: $1"],
