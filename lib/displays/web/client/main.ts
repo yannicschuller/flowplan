@@ -230,7 +230,12 @@ function paint() {
   const info = state.message;
   const visible = !!info && info.level !== "urgent" && (!info.until || info.until > at) && scene.kind !== "off";
   if (visible) banner.textContent = info!.text;
-  banner.hidden = !visible;
+  if (banner.hidden === visible) {
+    // It takes its room from the stage: what stands there is laid out anew.
+    banner.hidden = !visible;
+    mount.classList.toggle("with-banner", visible);
+    if (standing && scene.kind === "playlist") standing = null;
+  }
   mark.hidden = clock - contact <= LOST_MARK_MS || scene.kind === "off";
   if (!mark.hidden) mark.textContent = contact < 0 ? say("noConnection") : say("noConnectionSince", time(at - (clock - contact)));
   const shown = standing && standing.el.querySelector(".head-clock");
@@ -476,7 +481,7 @@ function leave() {
   contents.clear();
   forgetPictures();
   events.stop();
-  mount.classList.remove("off");
+  mount.classList.remove("off", "with-banner");
   banner.hidden = mark.hidden = true;
 }
 const pairedOnce = () => paired || !!state;

@@ -232,12 +232,21 @@ p {
   right: 0;
   bottom: 0;
   left: 0;
-  padding: var(--space-2) calc(var(--u) * 3);
+  padding: 0 calc(var(--u) * 3);
   background: var(--accent);
   color: var(--on-accent);
-  font-size: var(--text-l);
+  font-size: var(--text-m);
   font-weight: 600;
+  line-height: calc(var(--u) * 2.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
+  height: calc(var(--u) * 6);
+  overflow: hidden;
+}
+.with-banner .stage {
+  bottom: calc(var(--u) * 6);
 }
 .toast {
   top: var(--space-4);
