@@ -589,12 +589,18 @@
   border-color: var(--border);
   color: var(--muted);
 }
+/* A dialog keeps 56px more free at its end while the button that hides the
+   keyboard shows (app/globals.css, app/mobile-ux.css): the bar covers them,
+   or the fields showed again below it. */
+html.hide-keyboard-fab-shown .mp-plan-actions {
+  --mp-fab: 56px;
+}
 .mp-plan-actions {
   position: sticky;
-  bottom: calc(var(--modal-edge, 0px) - var(--meeting-pad));
+  bottom: calc(var(--modal-edge, 0px) - var(--meeting-pad) - var(--mp-fab, 0px));
   z-index: 2;
-  margin: 8px calc(-1 * var(--meeting-pad)) calc(var(--modal-edge, 0px) - var(--meeting-pad));
-  padding: 12px var(--meeting-pad) calc(var(--meeting-pad) - var(--modal-edge, 0px));
+  margin: 8px calc(-1 * var(--meeting-pad)) calc(var(--modal-edge, 0px) - var(--meeting-pad) - var(--mp-fab, 0px));
+  padding: 12px var(--meeting-pad) calc(var(--meeting-pad) - var(--modal-edge, 0px) + var(--mp-fab, 0px));
   background: var(--modal-bg, var(--bg));
   border-top: 1px solid var(--border);
 }
@@ -619,11 +625,16 @@
     flex-basis: 100%;
   }
   .mp-plan-actions {
+    /* No home indicator under a sheet on the docked keyboard. */
+    --mp-safe: var(--safe-bottom, 0px);
     margin-top: auto;
-    bottom: calc(-20px - var(--safe-bottom, 0px));
+    bottom: calc(-20px - var(--mp-safe) - var(--mp-fab, 0px));
     margin-inline: calc(-20px - var(--safe-left, 0px)) calc(-20px - var(--safe-right, 0px));
-    margin-bottom: calc(-20px - var(--safe-bottom, 0px));
-    padding: 12px calc(20px + var(--safe-right, 0px)) calc(14px + var(--safe-bottom, 0px)) calc(20px + var(--safe-left, 0px));
+    margin-bottom: calc(-20px - var(--mp-safe) - var(--mp-fab, 0px));
+    padding: 12px calc(20px + var(--safe-right, 0px)) calc(14px + var(--mp-safe) + var(--mp-fab, 0px)) calc(20px + var(--safe-left, 0px));
+  }
+  html.keyboard-docked .mp-plan-actions {
+    --mp-safe: 0px;
   }
   /* 16 px: iOS zooms into smaller fields on focus. */
   .mp-plan input,

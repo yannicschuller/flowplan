@@ -1692,7 +1692,7 @@ const pages: Scene[] = [
     id: "meetings-edit-room-taken",
     group: "Dialogs",
     title: "Meetings – edit a meeting, its room is taken then",
-    covers: ["components/rooms/room-picker.tsx", "components/scheduling/meeting-dialog.tsx", "components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx"],
+    covers: ["components/rooms/room-picker.tsx", "components/scheduling/meeting-dialog.tsx", "components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx", "app/scheduling.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -6732,7 +6732,7 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Instance: adding content to a display",
     instanceSettings: { displays: true },
-    covers: ["components/settings/admin/displays/item-form.tsx", "components/settings/admin/qr-codes.tsx"],
+    covers: ["components/settings/admin/displays/item-form.tsx", "components/settings/admin/qr-codes.tsx", "app/settings-dialog.css"],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
       await button(page, "Edit Reception").click();
