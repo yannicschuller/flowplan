@@ -178,7 +178,9 @@ test("the install hint in the sidebar", async ({ page }, info) => {
     await page.reload();
     await expect(sidebar(page).locator(".sidebar-bottom")).toBeVisible();
     await expect(card).toHaveCount(0);
-    // The settings' switch brings it back.
+    // The settings' switch brings it back. A load of its own: an address
+    // that only changes behind the # while the page still starts up is lost.
+    await page.goto("about:blank");
     await page.goto("/#settings/devices/install-hint");
     const toggle = page.getByRole("switch", { name: "Hinweis „App installieren“ in der Seitenleiste" });
     await expect(toggle).toHaveAttribute("aria-checked", "false");
