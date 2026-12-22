@@ -38,6 +38,8 @@ Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung**
 
 Verschlüsselte Seiten zeigen zuerst **Entsperren**. Mit der Passphrase (oder dem Wiederherstellungsschlüssel und einer neuen Passphrase) entschlüsselst du deine Schlüssel – nur in diesem Browser-Tab und nur im Arbeitsspeicher. Neu laden, **Jetzt sperren** oder eine Zeit ohne Aktivität (Standard 15 Minuten, einstellbar auf 5, 15, 30 oder 60) sperren wieder. Auf dem Gerät bleibt keine lesbare Kopie zurück; offline bearbeiten lassen sich verschlüsselte Seiten deshalb nicht.
 
+Während eines Anrufs in einem verschlüsselten Bereich sperrt sich nichts von selbst, damit die Untertitel weiterlaufen; danach zählt die Zeit neu. {since=0.16.0}
+
 ## Bereich anlegen
 
 **Bereich hinzufügen** → Name → **Verschlüsselter Bereich** anhaken, auf Wunsch **Titel verschlüsseln** → **Bereich erstellen**. Ein verschlüsselter Bereich ist immer privat. In der Seitenleiste trägt er ein grünes Schloss.

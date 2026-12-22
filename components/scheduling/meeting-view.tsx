@@ -8,8 +8,9 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { loadView } from "../view-fallback";
 import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { ListSkeleton } from "../skeleton";
@@ -24,11 +25,15 @@ import { ContextMenu } from "../context-menu";
 import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import { formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
+import { useRooms } from "../rooms/room-data";
+import { RoomState } from "../rooms/room-state";
 import "@/app/scheduling.css";
 
 const MeetingDialog = dynamic(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
 // "Meeting planen" (components/scheduling/meeting-wizard.tsx).
 const MeetingWizard = dynamic(() => import("./meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
+// "Räume": when the meeting rooms are taken (#1472).
+const RoomsDay = dynamic(() => loadView(() => import("../rooms/rooms-day").then((m) => ({ default: m.RoomsDay }))), { ssr: false });
 // Who was in the meeting's calls, for its moderators (lib/calls/history.ts).
 const MeetingAttendance = dynamic(() => import("../calls/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { ssr: false });
 
@@ -60,6 +65,8 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   const hidden = useHiddenModules();
   const [items, setItems] = useState<MeetingListItem[] | null>(null);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
+  const rooms = useRooms(ctx.workspaceId);
+  const [roomsOpen, setRoomsOpen] = useState(false);
   const load = useCallback(async () => {
     try {
       const from = Date.now() - DAY_MS;
@@ -152,11 +159,18 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           <h1>{t("Meetings", "Meetings")}</h1>
           {(any || items === null) && <p>{subtitle}</p>}
         </div>
-        {(any || selected) && (
-          <button type="button" className="button primary" onClick={() => setCreating("time")}>
-            <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
-          </button>
-        )}
+        <div className="meetings-header-actions">
+          {rooms.length > 0 && (
+            <button type="button" className="button" onClick={() => setRoomsOpen(true)}>
+              <MapPin size={16} aria-hidden /> {t("Räume", "Rooms")}
+            </button>
+          )}
+          {(any || selected) && (
+            <button type="button" className="button primary" onClick={() => setCreating("time")}>
+              <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
+            </button>
+          )}
+        </div>
       </header>
       {items !== null && !any && !selected ? (
         <div className="empty-state meetings-empty">
@@ -219,6 +233,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
         </div>
       )}
       {items === null && <p className="loading-content">{t("Lädt …", "Loading …")}</p>}
+      {roomsOpen && <RoomsDay workspaceId={ctx.workspaceId} onClose={() => setRoomsOpen(false)} />}
       {creating && (
         <MeetingWizard
           ctx={ctx}
@@ -345,6 +360,7 @@ function MeetingDetailView({
               <small>{m.timeZone}</small>
             </p>
           )}
+          {m.room && <RoomState room={m.room} minutes={m.duration} zone={m.timeZone} onChanged={() => void load()} />}
         </div>
         {((callsShown && m.status === "scheduled") || m.pageId) && (
           <div className="mv-top-actions">

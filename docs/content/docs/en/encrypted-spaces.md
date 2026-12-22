@@ -38,6 +38,8 @@ Under **Settings → Account & security → End-to-end encryption** you can chan
 
 Encrypted pages first show **Unlock**. With the passphrase (or the recovery key plus a new passphrase) you decrypt your keys – only in this browser tab and only in memory. Reloading, **Lock now** or a period without activity (15 minutes by default, adjustable to 5, 15, 30 or 60) locks again. No readable copy stays on the device; that is why encrypted pages cannot be edited offline.
 
+During a call in an encrypted space nothing locks by itself, so the captions keep running; afterwards the time starts again. {since=0.16.0}
+
 ## Create a space
 
 **Add space** → name → tick **Encrypted space**, optionally **Encrypt titles** → **Create space**. An encrypted space is always private. In the sidebar it carries a green lock.

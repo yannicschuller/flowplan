@@ -48,6 +48,8 @@ export async function afterCallChange(row: CallRow, ended: boolean) {
   await noteCallChange(row, ended);
   // The instance's statistics of calls (lib/comms-stats.ts) – counts only.
   await (await import("../comms-stats")).noteCallChanged(row, ended).catch((error) => console.error("Call statistics", error));
+  // The displays of the meeting's rooms (#1475).
+  await (await import("./extras")).extrasChanged(row, ended);
   if (ended) {
     await finishPolls(row);
     await endPageShare(row.id);

@@ -5,6 +5,10 @@ import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, room as displayRoom, routeDisplay, routeLive, share as displayShare, state as displayState } from "./display-seed";
+import { diagramPng } from "../../tests/helpers/png";
+import { fakeDisplay } from "./present-display";
+import type { State as DisplayState } from "../../lib/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 import { ATELIER_THEME, CLEAR_THEME, LAGOON_THEME, switchesOf, themeBackground, type ThemeFile } from "../../lib/ui-theme";
 
@@ -735,11 +739,12 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   });
   await ctx.open(`#page=${id}`);
   await documentReady(page);
-  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-  await page.evaluate(() => {
-    location.hash = "home";
-  });
-  await reloaded;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
   await page.evaluate((hash) => {
     location.hash = hash;
   }, `page=${id}`);
@@ -968,6 +973,49 @@ async function routeHomeMonth(page: Page) {
       json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 3, total: shown.length, items: shown, counts } }, ...rest] },
     });
   });
+}
+
+// Meeting rooms (#1472): the instance's rooms belong to every scene, so
+// they are answered here – one free, one taken now and then, one taken.
+const GALLERY_ROOMS = [
+  { id: "00000000-0000-4000-8000-0000000000c1", name: "Alster", capacity: 8, equipment: ["screen", "camera", "whiteboard"], building: "Harbour house", floor: "3rd floor", checkinMin: 10, external: { staleSince: null } },
+  { id: "00000000-0000-4000-8000-0000000000c2", name: "Elbe", capacity: 4, equipment: ["screen"], building: "Harbour house", floor: "Ground floor", checkinMin: null, external: { staleSince: Date.UTC(2026, 9, 15, 5) } },
+  { id: "00000000-0000-4000-8000-0000000000c3", name: "Town hall", capacity: 60, equipment: ["screen", "microphone", "accessible"], building: "", floor: "", checkinMin: null, external: null },
+];
+// Their external calendars: one with an overlap, one that stopped answering.
+const GALLERY_CALENDARS = [
+  { kind: "caldav", label: "Alster", host: "cloud.example.org", showDetails: true, writes: true, syncedAt: Date.UTC(2026, 9, 15, 7, 58), staleSince: null, error: null, skipped: 0, unwritten: 0, conflicts: [{ start: Date.UTC(2026, 9, 20, 8), end: Date.UTC(2026, 9, 20, 9), organizer: "Emma Fischer", running: false }, { start: Date.UTC(2026, 9, 15, 7), end: Date.UTC(2026, 9, 15, 8, 30), organizer: null, running: true }] },
+  { kind: "ics", label: "calendar.example.com", host: "calendar.example.com", showDetails: false, writes: false, syncedAt: Date.UTC(2026, 9, 15, 5), staleSince: Date.UTC(2026, 9, 15, 5), error: "unreachable", skipped: 1, unwritten: 0, conflicts: [] },
+];
+async function routeRooms(page: Page) {
+  const at = (hour: number, minute = 0) => Date.UTC(2026, 9, 15, hour - 2, minute);
+  const busy = [
+    [[at(9), at(10)], [at(13), at(14, 30)]],
+    [],
+    [[at(8), at(18)]],
+  ];
+  await page.route("**/api/rooms?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS } }));
+  await page.route("**/api/rooms/day?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, timeZone: "Europe/Berlin", busy: busy[i].map(([start, end]) => ({ start, end })) })) } }));
+  await page.route("**/api/rooms/available", (route) =>
+    route.fulfill({
+      json: {
+        times: 1,
+        rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, times: i === 1 ? 10 : 1, taken: [0, 2, 1][i], conflicts: i ? [{ start: at(9), end: at(10) }] : [] })),
+      },
+    }),
+  );
+  await page.route("**/api/rooms/admin", (route) =>
+    route.fulfill({
+      json: {
+        rooms: GALLERY_ROOMS.map(({ checkinMin, external: _external, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, guestQr: i ? [] : [{ title: "Guest Wi-Fi", text: "Network: Harbour guests", qr: "WIFI:T:WPA;S:Harbour guests;P:example;;" }], source: i < 2 ? "external" : "flowplan", calendar: GALLERY_CALENDARS[i] ?? null, upcoming: 3 })),
+        workspaces: [
+          { id: "00000000-0000-4000-8000-0000000000e1", name: "Sales" },
+          { id: "00000000-0000-4000-8000-0000000000e2", name: "Studio" },
+        ],
+        equipment: ["screen", "camera", "whiteboard", "phone", "microphone", "accessible"],
+      },
+    }),
+  );
 }
 
 // The meetings page through the sidebar (or, on a phone, its address).
@@ -1616,6 +1664,170 @@ const pages: Scene[] = [
       await dialog.getByRole("button", { name: "Find a time" }).click();
       await dialog.getByRole("grid").waitFor();
       await dialog.getByRole("slider", { name: "Meeting time" }).scrollIntoViewIfNeeded();
+    },
+  },
+  // Meeting rooms (#1472): the choice in the planning steps with a taken
+  // and a partly taken room, the rooms' day, the room of a record.
+  {
+    id: "meetings-plan-room",
+    group: "Dialogs",
+    title: "Meetings – plan a meeting: choosing a room",
+    covers: ["components/rooms/room-picker.tsx", "components/rooms/room-data.ts", "components/scheduling/meeting-wizard.tsx", "app/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeRooms(page);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      const choice = dialog.getByRole("combobox", { name: "Room", exact: true });
+      await choice.locator("option").nth(2).waitFor({ state: "attached" });
+      await choice.selectOption(GALLERY_ROOMS[1].id);
+      await dialog.locator(".room-show").last().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meetings-edit-room-taken",
+    group: "Dialogs",
+    title: "Meetings – edit a meeting, its room is taken then",
+    covers: ["components/rooms/room-picker.tsx", "components/scheduling/meeting-dialog.tsx", "components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await routeRooms(page);
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        m.room = { id: GALLERY_ROOMS[2].id, name: GALLERY_ROOMS[2].name, show: true, mayShow: true, without: [], checkin: null };
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".room-state-name").waitFor();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("dialog").locator(".room-taken").waitFor();
+      await page.getByRole("dialog").locator(".room-show").last().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meetings-detail-room",
+    group: "Pages",
+    title: "Meetings – a meeting with its room, waiting for the check-in",
+    covers: ["components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx", "app/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await routeRooms(page);
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        m.room = { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: { id: "00000000-0000-4000-8000-0000000000d1", by: Date.UTC(2026, 9, 15, 8, 10) } };
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".room-state-name").waitFor();
+    },
+  },
+  {
+    id: "meetings-rooms-day",
+    group: "Dialogs",
+    title: "Meetings – when the rooms are taken",
+    covers: ["components/rooms/rooms-day.tsx", "components/scheduling/meeting-view.tsx", "app/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeRooms(page);
+      await openMeetings(page, ctx);
+      await page.getByRole("button", { name: "Rooms", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Rooms" });
+      await dialog.getByLabel("Day", { exact: true }).fill("2026-10-15");
+      await dialog.locator(".rooms-day-track span").first().waitFor({ state: "attached" });
+    },
+  },
+  {
+    id: "record-room",
+    group: "Databases",
+    title: "Record – booking a room for a calendar's event",
+    covers: ["components/rooms/record-room.tsx", "components/rooms/room-picker.tsx", "components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await page.route("**/api/rooms/booking?*", (route) =>
+        route.fulfill({ json: { room: { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: null }, meetingId: null, canBook: true } }),
+      );
+      const db = await ctx.fixture({ kind: "database", title: "Workshops" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: database.fields,
+        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "date", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], sorts: [] }],
+      });
+      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
+      await ctx.open(`#page=${db}&row=${row.id}`);
+      await waitDialog(page, "Record");
+      // On a phone a record's properties start folded.
+      if (page.viewportSize()!.width < 600) await button(page, /^Expand properties/).click();
+      await page.locator(".record-room").getByRole("button").first().click();
+      await page.locator(".room-show").last().waitFor();
+    },
+  },
+  {
+    id: "admin-rooms-list",
+    group: "Admin",
+    title: "Rooms – a few rooms",
+    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/room-calendar.tsx", "lib/settings-sections.ts", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await page.getByText(GALLERY_ROOMS[0].name).first().waitFor();
+    },
+  },
+  {
+    id: "admin-room-edit",
+    group: "Admin",
+    title: "Rooms – edit a room",
+    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `Edit ${GALLERY_ROOMS[1].name}`).first().click();
+      await waitDialog(page, "Edit room");
+    },
+  },
+  {
+    id: "admin-room-calendar",
+    group: "Admin",
+    title: "Rooms – external calendar of a room",
+    covers: ["components/settings/admin/room-calendar.tsx", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `External calendar of ${GALLERY_ROOMS[0].name}`).first().click();
+      await waitDialog(page, `External calendar: ${GALLERY_ROOMS[0].name}`);
+    },
+  },
+  {
+    id: "admin-room-calendar-connect",
+    group: "Admin",
+    title: "Rooms – connect a CalDAV calendar",
+    covers: ["components/settings/admin/room-calendar.tsx", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await page.route("**/api/rooms/calendar", (route) =>
+        route.fulfill({ json: { calendars: [{ url: "https://cloud.example.org/cal/hall/", name: "Town hall", writable: true }, { url: "https://cloud.example.org/cal/all/", name: "Holidays", writable: false }] } }),
+      );
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `External calendar of ${GALLERY_ROOMS[2].name}`).first().click();
+      const form = dialog(page, `External calendar: ${GALLERY_ROOMS[2].name}`).first();
+      await form.getByLabel("Server address").fill("cloud.example.org");
+      await form.getByLabel("Username").fill("rooms");
+      await form.getByLabel("App password").fill("example");
+      await form.getByRole("button", { name: "Find calendars" }).click();
+      await form.getByRole("combobox", { name: "The room's calendar" }).waitFor();
     },
   },
   // Similar notifications collapsed into one row, opened.
@@ -5461,9 +5673,8 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await waitDialog(page, "New page");
       await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
-      const chooser = page.waitForEvent("filechooser");
-      await button(dialog(page, "New page"), "Upload file…").click();
-      await (await chooser).setFiles({
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(dialog(page, "New page"), "Upload file …").click()]);
+      await chooser.setFiles({
         name: "Budget 2026.xlsx",
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await excelWorkbook({
@@ -6335,6 +6546,41 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-connections": ["components/settings/user/connections.tsx"],
 };
 
+// Paired displays (#1473): one online with a playlist and a schedule, one
+// offline, one signed out – stand-ins with times that never change.
+async function pairedDisplays(page: Page, ctx: SceneContext) {
+  const workspace = { id: "00000000-0000-4000-8000-0000000000aa", name: "Example GmbH", member: true };
+  const by = (name: string, mine: boolean) => ({ sharedBy: { id: name, name }, mine, unavailable: false });
+  const always = { power: [], slots: [] };
+  const base = {
+    workspace, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
+    showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, message: null, items: [], schedule: always,
+  };
+  const days = [1, 2, 3, 4, 5];
+  const view = {
+    enabled: true,
+    mediaServer: true,
+    workspaces: [{ id: workspace.id, name: workspace.name }],
+    rooms: [{ id: "r1", name: "Alster", workspaces: null }],
+    displays: [
+      {
+        ...base, id: "d1", name: "Reception", kind: "wall", status: "online", showing: "i1",
+        schedule: { power: [{ days, from: "07:00", to: "19:00" }], slots: [{ id: "am", name: "Morning", days, from: "07:00", to: "10:00" }] },
+        items: [
+          { id: "i1", type: "dashboard", config: { pageId: "p1" }, title: "Sales", seconds: 45, slot: "", ...by("Anna Berg", true) },
+          { id: "i2", type: "welcome", config: { headline: "Welcome", guests: ["Ms. Novak, ACME"], text: "" }, title: "Welcome", seconds: null, slot: "", ...by("Anna Berg", true) },
+          { id: "i3", type: "announcements", config: { pageId: "p2", viewId: "v1" }, title: "News", seconds: null, slot: "am", ...by("Ben Okafor", false) },
+        ],
+      },
+      { ...base, id: "d2", name: "Meeting room Alster", kind: "room", room: { id: "r1", name: "Alster" }, status: "offline" },
+      { ...base, id: "d3", name: "Kitchen", kind: "wall", status: "signedOut", model: "", platform: "web" },
+    ],
+  };
+  await page.route("**/api/admin/displays", (route) => route.fulfill({ json: view }));
+  await ctx.open(settingsHash({ area: "admin", section: "displays" }));
+  await page.locator(".display-list li").first().waitFor();
+}
+
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   id: `${s.area}-${s.id}`,
   group: s.area === "admin" ? "Admin" : "Settings",
@@ -6388,6 +6634,223 @@ const appUnlockScenes: Scene[] = [
       );
       await ctx.open(settingsHash({ area: "settings", section: "account" }));
       await page.locator("#watches").scrollIntoViewIfNeeded();
+    },
+  },
+  // Displays (#1473, components/settings/admin/displays.tsx), with stand-ins for paired screens.
+  {
+    id: "admin-displays-paired",
+    group: "Settings",
+    title: "Instance: displays",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays.tsx", "components/settings/admin/displays/names.ts", "app/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+    },
+  },
+  {
+    id: "admin-display-content",
+    group: "Settings",
+    title: "Instance: a display's content",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx", "app/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("group", { name: "Otherwise" }).waitFor();
+    },
+  },
+  {
+    id: "admin-display-general",
+    group: "Settings",
+    title: "Instance: a display's room and presenting on it",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByLabel("Open for presenting").waitFor();
+    },
+  },
+  // A display in a room: laptops may share to it only when switched on.
+  {
+    id: "admin-display-room",
+    group: "Settings",
+    title: "Instance: a room's display, sharing a screen and presenting",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Meeting room Alster").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByLabel("Laptops may share to this display").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-display-welcome-picture",
+    group: "Settings",
+    title: "Instance: the picture of a display's welcome screen",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      const png = diagramPng(640, 400);
+      const items = ["Foyer.png", "Fair stand.png", "Team.png"].map((name, i) => ({
+        id: `00000000-0000-4000-8000-0000000000f${i}`, name, mime: "image/png", size: 48_000, kind: "image", url: `/api/files/00000000-0000-4000-8000-0000000000f${i}`,
+        created_at: "2026-10-12T09:00:00Z", pageId: "00000000-0000-4000-8000-0000000000f9", pageTitle: "Pictures", unused: false, canDelete: false,
+      }));
+      await page.route("**/api/media?*", (route) => route.fulfill({ json: { items, total: items.length } }));
+      await page.route("**/api/files/00000000-0000-4000-8000-0000000000f*", (route) => route.fulfill({ contentType: "image/png", body: png }));
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("welcome");
+      await page.getByRole("button", { name: "Choose picture" }).click();
+      await page.getByText("Foyer.png").first().waitFor();
+    },
+  },
+  {
+    id: "admin-display-qr",
+    group: "Settings",
+    title: "Instance: QR codes on a display, one too long",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/qr-codes.tsx", "components/settings/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("qr");
+      const content = page.getByLabel("Content of the QR code").first();
+      await content.fill(`https://flowplan.example/${"welcome/".repeat(30)}`);
+      await page.getByText(/^Too long for a QR code/).first().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-display-add",
+    group: "Settings",
+    title: "Instance: adding content to a display",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/item-form.tsx", "components/settings/admin/qr-codes.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("welcome");
+      await page.getByLabel("Heading").waitFor();
+    },
+  },
+  // The page a laptop shares its screen from (#1477): no account; the code,
+  // then the name. Its API is a stand-in, the gallery has no media server.
+  {
+    id: "share-screen-code",
+    group: "Settings",
+    title: "Share a screen to a display: the code",
+    path: "/share-screen/7K4M2QXP",
+    signedOut: true,
+    covers: ["components/displays/share-screen.tsx", "app/share-screen/[[...code]]/page.tsx"],
+    steps: async (page) => {
+      await page.getByRole("heading", { name: "Share to a display" }).waitFor();
+    },
+  },
+  {
+    id: "share-screen-name",
+    group: "Settings",
+    title: "Share a screen to a display: who shares",
+    path: "/share-screen/7K4M2QXP",
+    signedOut: true,
+    covers: ["components/displays/share-screen.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/share-screen/open", (route) => route.fulfill({ json: { ticket: "t", display: "Meeting room Alster", expiresAt: 0 } }));
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByLabel("Your name").fill("Ben Okafor");
+    },
+  },
+  {
+    id: "admin-display-times",
+    group: "Settings",
+    title: "Instance: a display's times",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Times" }).click();
+      await page.getByRole("group", { name: "Time window 1" }).waitFor();
+    },
+  },
+];
+
+// Presenting a page on a display (#1479, components/displays/), with a
+// display that only exists for the scene.
+const PRESENTED =
+  '<h1>Quarterly review</h1><p>Where we stand, and what comes next.</p><aside data-callout="note"><p>Welcome everyone, thank Ben for the numbers.</p></aside>' +
+  '<h1>Numbers</h1><ul><li><p>12 new customers</p></li><li><p>€62,000 in open offers</p></li></ul><aside data-callout="note"><p>Pause here for questions.</p></aside>' +
+  "<h1>Outlook</h1><p>Two hires in spring.</p>";
+async function onDisplay(page: Page, ctx: SceneContext) {
+  const display = await fakeDisplay(ctx.api, ctx.origin, ctx.ids.workspaceId, "Meeting room Alster");
+  // Not those of the scenes beside this one.
+  await page.route("**/api/displays/present?page=*", async (route) => {
+    const answer = await route.fetch();
+    const { displays } = (await answer.json()) as { displays: { id: string }[] };
+    await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
+  });
+  const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
+  await ctx.open(`#page=${pageId}`);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
+  await page.getByRole("dialog").getByText(display.name).first().waitFor();
+  return display;
+}
+const presentScenes: Scene[] = [
+  {
+    id: "present-choose-display",
+    group: "Dialogs",
+    title: "Show on a display: choosing it",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-dialog.tsx", "components/displays/present-host.tsx", "components/displays/show-on-display.ts", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      await (await onDisplay(page, ctx)).remove().catch(() => {});
+    },
+  },
+  {
+    id: "present-remote",
+    group: "Pages",
+    title: "The remote of a presentation on a display",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-remote.tsx", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.locator(".present-remote-current").getByText("Where we stand").waitFor();
+      await page.locator(".present-remote-forward").click();
+      await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
+      await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
+    },
+  },
+  {
+    id: "present-remote-phone",
+    group: "Dialogs",
+    title: "The remote of a presentation: control it with a phone",
+    devices: ["desktop"],
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-remote.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      // The code holds the presentation's id: the same picture every night.
+      const fixed = "00000000-0000-4000-8000-0000000000e1";
+      let real = "";
+      await page.route(/\/api\/displays\/present(\/|$)/, async (route) => {
+        if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
+        const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
+        const text = await answer.text();
+        if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
+        await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
+      });
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.getByRole("button", { name: "Control with a phone" }).click();
+      await page.getByRole("img", { name: "QR code of the remote" }).waitFor();
     },
   },
 ];
@@ -7916,6 +8379,76 @@ const mailScenes: Scene[] = [
   ),
 ];
 
+// The display in a browser (#1474, /display): the server's answers come from
+// scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
+const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store", "call"].map((name) => `lib/displays/web/client/${name}.ts`);
+const DISPLAY_FILES = [...DISPLAY_CLIENT, "lib/displays/web/client/display.css", "lib/displays/web/page.ts", "lib/displays/web/texts.ts", "app/display/route.ts"];
+function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null, more: (page: Page, server: DisplayServer) => Promise<void> = async () => {}): Scene[] {
+  const scene: Scene = {
+    id,
+    group: "Public",
+    title,
+    devices: ["desktop"],
+    viewport: upright ? { width: 800, height: 1280 } : { width: 1280, height: 720 },
+    signedOut: true,
+    covers: [...DISPLAY_FILES, ...covers.map((name) => `lib/displays/web/client/${name}.ts`)],
+    steps: async (page, ctx) => {
+      const state = make();
+      const server = await routeDisplay(page, state && { ...state, appearance: "auto" });
+      server.notes = notes;
+      await more(page, server);
+      await ctx.open("/display");
+      await page.locator(".scene:last-child").getByText(seen).first().waitFor();
+    },
+  };
+  return [scene];
+}
+const displayScenes: Scene[] = [
+  ...displayScene("display-pair", "Display in a browser: the pairing code", "K7QM 2WPD", () => null, ["pair"]),
+  ...displayScene("display-room", "Display in a browser: a room in use", "Sprint planning", () => displayState({ room: displayRoom(displayBooking()) }), ["room"]),
+  ...displayScene("display-door", "Display in a browser: a tablet beside the door", "Free until 11:30", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(null) }), ["room"], true),
+  ...displayScene("display-door-checkin", "Display in a browser: check-in beside the door", "Please check in by", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(displayBooking({ checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 } })) }), ["room"], true),
+  ...displayScene("display-dashboard", "Display in a browser: a dashboard", "Requests per day", () => displayState({}, ["dashboard"]), ["content", "charts"]),
+  ...displayScene("display-board", "Display in a browser: a team board", "Release 2.4", () => displayState({}, ["board"]), ["content"]),
+  ...displayScene("display-calendar", "Display in a browser: the next days", "Trade fair", () => displayState({}, ["calendar"]), ["content"]),
+  ...displayScene("display-news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
+  ...displayScene("display-welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
+  ...displayScene("display-page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
+  ...displayScene("display-present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
+  ...displayScene("display-notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
+  // Calls and laptops (#1475, #1477), with a stand-in for the media server.
+  ...displayScene("display-room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "7K4M 2QXP", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
+  ...withVideo(displayScene("display-laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
+  ...inCall("display-call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
+  ...inCall("display-call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
+];
+// Taken when the picture is there.
+function withVideo([scene]: Scene[]): Scene[] {
+  const shown: Scene = {
+    ...scene,
+    steps: async (page, ctx) => {
+      await scene.steps!(page, ctx);
+      await page.locator("video:visible").first().waitFor();
+    },
+  };
+  return [shown];
+}
+function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene[] {
+  const [scene] = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
+    await routeLive(page, { me: "Alster", people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"], cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"], speaking: "Cem Yilmaz", screens: screen ? [{ name: "Ben Short" }] : [] });
+    server.answer = (path) => (path === "call/join" ? { status: 200, json: joined(more) } : null);
+  });
+  const inIt: Scene = {
+    ...scene,
+    steps: async (page, ctx) => {
+      await scene.steps!(page, ctx);
+      await page.getByRole("button", { name: "Join the meeting" }).click();
+      await page.getByRole("button", { name: "Leave", exact: true }).waitFor();
+      await page.locator("video:visible").first().waitFor();
+    },
+  };
+  return [inIt];
+}
 // ------------------------------------------------------------------ themes
 // Themes (docs/specs/themes.md): the customizer, and the app in each shipped
 // theme. The theme goes into this browser's bootstrap only (the seeded
@@ -7939,11 +8472,12 @@ async function withTheme(page: Page, ctx: SceneContext, id: string, theme: Theme
     await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
   });
   await ctx.open("#tasks");
-  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-  await page.evaluate(() => {
-    location.hash = "home";
-  });
-  await reloaded;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
   await page.locator("style[data-ui-theme]").waitFor({ state: "attached" });
   if (hash !== "home")
     await page.evaluate((h) => {
@@ -8037,5 +8571,7 @@ export const SCENES: Scene[] = [
   ...loadingScenes,
   ...designSystemScenes,
   ...mailScenes,
+  ...displayScenes,
+  ...presentScenes,
   ...themeScenes,
 ];

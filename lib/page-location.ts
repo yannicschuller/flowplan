@@ -161,6 +161,8 @@ export function loginReturnPath(value: unknown): string {
   // Content shared from another app waits for the sign-in.
   if (typeof value === "string" && /^\/share-target\?[^#\\]{0,4000}$/.test(value) && !value.includes("//"))
     return value;
+  // The remote of a presentation on a display (app/remote, #1479).
+  if (typeof value === "string" && /^\/remote\/[0-9a-f-]{36}$/.test(value)) return value;
   // A form that asks for a sign-in (app/forms/[token], #416).
   if (typeof value === "string" && FORM_RETURN.test(value)) return value;
   // Copying a publication into a workspace (components/publication-copy.tsx, #819).

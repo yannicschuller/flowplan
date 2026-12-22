@@ -64,9 +64,9 @@ export async function guestJoin(auth: Auth, clientId: string, now = Date.now(), 
   const running = await hostCall(host);
   if (!running) fail(409, GUEST_CALL_TEXTS.notStarted);
   const call = (await callOf(running!.id))!;
-  const { extraParticipants } = await import("../calls/extras");
+  const { extraDevices, extraParticipants } = await import("../calls/extras");
   const guests = (await extraParticipants(call.id)).filter((g) => g.id !== guest.id);
-  if (!callHasRoom(call.members + call.added + guests.length, (await import("../calls/route")).routeMaxPeople((await callRow(call.id)) ?? {}))) fail(409, "Der Anruf ist voll.");
+  if (!callHasRoom(call.members + call.added + extraDevices(guests), (await import("../calls/route")).routeMaxPeople((await callRow(call.id)) ?? {}))) fail(409, "Der Anruf ist voll.");
   // A recording asked for or running (#954): only a guest who agrees joins.
   const recording = await one<{ id: string; status: RecordingStatus }>(
     "SELECT id,status FROM call_recordings WHERE call_id=? AND status IN ('consent','recording') ORDER BY requested_at DESC LIMIT 1",
@@ -154,7 +154,7 @@ export async function guestSignal(auth: Auth, callId: string, clientId: string, 
 export async function guestMedia(auth: Auth, callId: string, clientId: string, body: unknown) {
   const media = mediaSchema.parse(body);
   const { guest, call } = await inCall(auth, callId, clientId);
-  const { extraParticipants } = await import("../calls/extras");
+  const { extraParticipants, extraScreens } = await import("../calls/extras");
   const guests = await extraParticipants(callId);
   // Over the media server the call stays "full" at any size (lib/calls/route.ts).
   const { routeOfRow, usesMediaServer } = await import("../calls/route");
@@ -163,7 +163,7 @@ export async function guestMedia(auth: Auth, callId: string, clientId: string, b
   if (media.screen) {
     const sharing = await all<{ media: string | null }>("SELECT media FROM call_members WHERE call_id=? UNION ALL SELECT media FROM call_devices WHERE call_id=?", callId, callId);
     // A few shared screens at a time (lib/calls/limits.ts CALL_MAX_SCREENS).
-    if (screensFull(sharing.filter((s) => call.mediaOf(s.media).screen).length + guests.filter((g) => g.id !== guest.id && g.media.screen).length)) fail(409, SCREENS_FULL);
+    if (screensFull(sharing.filter((s) => call.mediaOf(s.media).screen).length + extraScreens(guests.filter((g) => g.id !== guest.id)))) fail(409, SCREENS_FULL);
   }
   await run("UPDATE sched_guests SET media=? WHERE id=?", JSON.stringify(media), guest.id);
   await announceCall(callId);

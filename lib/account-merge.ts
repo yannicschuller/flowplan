@@ -98,6 +98,11 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // session of the source (gone with it), its pins name the source's
   // choices, the action log and audio are short-lived.
   "watch_tokens.user_id": "drop",
+  // Displays (#1473): who paired one, and whose rights its content has.
+  "displays.created_by": "move",
+  "display_items.shared_by": "move",
+  // A running presentation is bound to a session of the source (#1479).
+  "display_presentations.user_id": "drop",
   "watch_pins.user_id": "drop",
   "watch_action_log.user_id": "drop",
   "watch_audio.user_id": "drop",
@@ -270,6 +275,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sched_meetings.organizer_id": "move",
   "sched_attendees.user_id": "move",
   "sched_actions.created_by": "move",
+  // Meeting rooms (#1472, lib/rooms/): who booked one.
+  "room_bookings.organizer_id": "move",
   "notifications.user_id": "move",
   // Who caused a notification: the merged account from now on.
   "notifications.actor_id": "move",

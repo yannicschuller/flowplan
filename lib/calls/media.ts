@@ -65,6 +65,14 @@ export async function muteAll(user: Identity, callId: string, clientId: string) 
   await announce(row);
   return { ok: true };
 }
+// The microphone of a meeting room (#1475) off: nobody there may be near the
+// remote. People mute themselves (or everyone is muted).
+export async function muteRoom(user: Identity, callId: string, clientId: string, targetId: unknown) {
+  await moderator(user, callId, clientId);
+  const { muteExtra } = await import("./extras");
+  if (!(await muteExtra(callId, z.uuid().parse(targetId)))) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+  return { ok: true };
+}
 export async function lowerHands(user: Identity, callId: string, clientId: string) {
   const { row } = await moderator(user, callId, clientId);
   await run("UPDATE call_members SET hand_at=NULL WHERE call_id=? AND hand_at IS NOT NULL", callId);
@@ -78,7 +86,12 @@ export async function removeParticipant(user: Identity, callId: string, clientId
   const target = z.uuid().parse(targetId);
   if (target === user.id) throw new HttpError(400, MEDIA_TEXTS.self);
   const member = await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, target);
-  if (!member) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+  if (!member) {
+    // A meeting room (#1475): out, and kept out like a person.
+    const { removeExtra } = await import("./extras");
+    if (!(await removeExtra(callId, target))) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+    return { ok: true };
+  }
   const removed = removedFrom(row);
   if (!removed.includes(target)) removed.push(target);
   await run("UPDATE calls SET removed=? WHERE id=?", JSON.stringify(removed.slice(-500)), callId);

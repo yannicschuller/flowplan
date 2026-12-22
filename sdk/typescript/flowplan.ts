@@ -6154,7 +6154,7 @@ export type CommandChatReceiptsResult = {
   receipts: boolean;
 };
 
-/** Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). Returns the meeting as `GET /api/scheduling/meeting` shows it. */
+/** Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). `room`: a meeting room for its times (since 0.16.0, `GET /api/rooms`; 409 when it is taken, as `POST /api/rooms/booking`). Returns the meeting as `GET /api/scheduling/meeting` shows it. */
 export type CommandSchedulingCreate = {
   action: "scheduling.create";
   workspaceId: string;
@@ -6183,6 +6183,11 @@ export type CommandSchedulingCreate = {
     viewId: string;
   };
   guestLink?: boolean;
+  room?: {
+    id: string;
+    show?: boolean;
+    skipTaken?: boolean;
+  } | null;
 };
 
 export type CommandSchedulingCreateResult = {
@@ -6190,10 +6195,15 @@ export type CommandSchedulingCreateResult = {
   [key: string]: unknown;
 };
 
-/** Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. */
+/** Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. `room` (since 0.16.0): another meeting room, null gives it back; left out, the booking follows a new time – 409 when the room is taken then. */
 export type CommandSchedulingUpdate = {
   action: "scheduling.update";
   meetingId: string;
+  room?: {
+    id: string;
+    show?: boolean;
+    skipTaken?: boolean;
+  } | null;
   title?: string;
   agenda?: string;
   start?: string;
@@ -6656,6 +6666,62 @@ export class FlowplanClient {
   /** Your chat messages sent later — Your messages waiting in a conversation (`chat.schedule`), the next first. Answered with `Cache-Control: no-store`. (GET /api/chat/scheduled) */
   async chatScheduled(query: { channel: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/chat/scheduled`, { query }, options);
+  }
+
+  /** Meeting rooms a workspace may book — Since 0.16.0. Name, capacity, equipment, building and floor. Full members only. Answered with `Cache-Control: no-store`. (GET /api/rooms) */
+  async rooms(query: { workspace: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/rooms`, { query }, options);
+  }
+
+  /** When the rooms are taken — Since 0.16.0. Taken times (epoch ms) per room, never who has it or what for; at most two days. Answered with `Cache-Control: no-store`. (GET /api/rooms/day) */
+  async roomDay(query: { workspace: string; from: number; to: number }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/rooms/day`, { query }, options);
+  }
+
+  /** Which rooms are free for an event — Since 0.16.0. Changes nothing. For times (`start` local, `timeZone`, `duration` minutes, optional `rule`; `meetingId`: that meeting's own times do not count) or a calendar's record (`pageId`, `rowId`, `viewId`, `timeZone`). Per room `times`, how many are `taken` within a year, and the first taken blocks. (POST /api/rooms/available) */
+  async roomsAvailable(body: {
+    workspaceId: string;
+    timeZone: string;
+    start?: string;
+    duration?: number;
+    rule?: Record<string, unknown> | null;
+    meetingId?: string;
+    pageId?: string;
+    rowId?: string;
+    viewId?: string;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/rooms/available`, { json: body }, options);
+  }
+
+  /** The meeting room of a calendar's record — Since 0.16.0. `room` or null; `meetingId` when the record belongs to a scheduled meeting, whose room it shows. Answered with `Cache-Control: no-store`. (GET /api/rooms/booking) */
+  async recordRoom(query: { page: string; row: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/rooms/booking`, { query }, options);
+  }
+
+  /** Book a meeting room for a calendar's record — Since 0.16.0. `room: null` gives it back. The booking follows the record's date, repeating entries included. 409 `conflict` when somebody else has the room then; `skipTaken` books a series' free times only. `show`: title and organizer on the room's display, only the organizer may switch it on. (POST /api/rooms/booking) */
+  async bookRecordRoom(body: {
+    pageId: string;
+    rowId: string;
+    viewId?: string | null;
+    timeZone: string;
+    room: {
+      id?: string;
+      show?: boolean;
+      skipTaken?: boolean;
+    } | null;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/rooms/booking`, { json: body }, options);
+  }
+
+  /** Check in to a booked room — Since 0.16.0. `id`: `room.checkin.id` of the meeting or record, from 10 minutes before the start. 409 `not_now` otherwise. (POST /api/rooms/checkin) */
+  async roomCheckIn(body: {
+    id: string;
+  }, options?: RequestOptions): Promise<{
+    ok?: boolean;
+  }> {
+    return this.json<{
+    ok?: boolean;
+  }>("POST", `/api/rooms/checkin`, { json: body }, options);
   }
 
   /** Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings) */
@@ -9551,6 +9617,76 @@ export class FlowplanClient {
     return this.json<{
     ok: boolean;
   }>("POST", `/api/workflow-approvals/${encodeURIComponent(approvalId)}`, { json: body }, options);
+  }
+
+  /** Ask for a pairing code — Since 0.16.0. 403 `displays_off` while displays are switched off; 10 per address and hour. (POST /api/display/pair) */
+  async displayPair(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/pair`, { json: body }, options);
+  }
+
+  /** Wait for the token (POST /api/display/pair/poll) */
+  async displayPairPoll(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/pair/poll`, { json: body }, options);
+  }
+
+  /** The display signs itself out (DELETE /api/display/token) */
+  async displaySignOut(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("DELETE", `/api/display/token`, {}, options);
+  }
+
+  /** What the display shows now — Since 0.16.0. `ETag`/304. (GET /api/display/state) */
+  async displayState(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/display/state`, {}, options);
+  }
+
+  /** Server-sent events: read again (GET /api/display/events) */
+  async displayEvents(options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/display/events`, {}, options);
+  }
+
+  /** A sign of life, once a minute (POST /api/display/heartbeat) */
+  async displayHeartbeat(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/heartbeat`, { json: body }, options);
+  }
+
+  /** The render model of a playlist item (GET /api/display/content/{id}) */
+  async displayContent(id: string, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/display/content/${encodeURIComponent(id)}`, {}, options);
+  }
+
+  /** A picture a model names (GET /api/display/media/{id}) */
+  async displayMedia(id: string, query?: { w?: 480 | 960 | 1920 | 3840 }, options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/display/media/${encodeURIComponent(id)}`, { query }, options);
+  }
+
+  /** Book, check in, extend or end — Needs an `Idempotency-Key`. 409 carries the fresh `state`. (POST /api/display/room/{action}) */
+  async displayRoomAction(action: string, body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/room/${encodeURIComponent(action)}`, { json: body, idempotent: true }, options);
+  }
+
+  /** The room in its booking's call — `join` answers with a media token (428 `consent` while the call is recorded), `token` with a new one; `alive` every 15 s (410 `ended`: leave). (POST /api/display/call/{action}) */
+  async displayCall(action: string, body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/call/${encodeURIComponent(action)}`, { json: body }, options);
+  }
+
+  /** End the laptop screen on the display (POST /api/display/share/stop) */
+  async displayShareStop(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/share/stop`, { json: body }, options);
+  }
+
+  /** A slide of the running presentation — Since 0.16.0. `ETag`/304; 410 `ended`. (GET /api/display/present/{id}/slides/{index}) */
+  async displaySlide(id: string, index: string, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/display/present/${encodeURIComponent(id)}/slides/${encodeURIComponent(index)}`, {}, options);
+  }
+
+  /** Go to a slide from the display's remote (POST /api/display/present/{id}) */
+  async displayPresentMove(id: string, body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/present/${encodeURIComponent(id)}`, { json: body }, options);
+  }
+
+  /** Live notes of the running booking — Since 0.16.0. `ETag`/304; 404 `no_notes`. Never the transcript. (GET /api/display/notes) */
+  async displayNotes(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/display/notes`, {}, options);
   }
 
   /** Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */

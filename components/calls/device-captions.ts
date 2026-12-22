@@ -13,7 +13,7 @@ import { CHUNKER } from "@/lib/calls/caption-chunker";
 import type { CallView } from "@/lib/calls/store";
 import { checkSpeech, chosenSpeechLanguage, listen, serverSpeechState, speechLanguage, speechState, subscribeSpeech, type Listening, type SpeechLanguage } from "@/lib/native-speech";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
-import { decryptCaption, encryptCaption, loadIdentity, openSpace, useE2ee } from "../e2ee-store";
+import { decryptCaption, encryptCaption, loadIdentity, openSpace, stayUnlocked, useE2ee } from "../e2ee-store";
 import { ApiError } from "../ui";
 import type { CallSession, SessionView } from "./call-session";
 
@@ -64,6 +64,9 @@ function useCaptionKey(view: SessionView, session: CallSession): CaptionKey {
       live = false;
     };
   }, [mine, spaceId, e2ee.unlocked, e2ee.revision]);
+  // The call keeps its space open, whoever only listens as well.
+  const holds = mine && view.status === "joined" && e2ee.unlocked;
+  useEffect(() => (holds ? stayUnlocked() : undefined), [holds]);
   if (!encrypted) return null;
   if (!mine || e2ee.identity === null) return "missing";
   if (!e2ee.unlocked || opened?.space !== spaceId) return "locked";
