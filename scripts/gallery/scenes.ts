@@ -3690,6 +3690,25 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // A grouped gallery (#1438): each group a header with its option's chip,
+  // the count and the packed total above its cards; one group is folded.
+  {
+    id: "database-gallery-grouped",
+    group: "Databases",
+    title: "Grouped gallery",
+    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, {
+        type: "gallery",
+        gallery: { cover: "none", fit: "cover", size: "small" },
+        groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Documents"'] },
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".database-gallery-group .record-card").first().waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await ctx.settle();
+    },
+  },
   // "Table style: Minimal" (#1347): no frame, no column lines, no shaded
   // header or group rows, a light line between the rows. On desktop the
   // pointer rests on the view's tabs, so "Collapse all groups" and "Expand all
@@ -4127,6 +4146,35 @@ const databaseScenes: Scene[] = [
       await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
       await page.getByRole("textbox", { name: "Kilometres" }).fill("12 km?");
       await page.locator(".number-input-error").waitFor();
+    },
+  },
+  // A relation's picker offers to create the record that is missing (#1517),
+  // below a partial match.
+  {
+    id: "record-relation-create",
+    group: "Databases",
+    title: "Relation picker – create a missing record",
+    covers: ["components/cell-input.tsx", "lib/relation-search.ts"],
+    steps: async (page, ctx) => {
+      const customers = await ctx.fixture({ kind: "database", title: "Customers" });
+      for (const title of ["Example Foundation", "Northwind", "Acme"]) await ctx.command({ action: "row.create", pageId: customers, cells: { title } });
+      const orders = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { database } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: orders,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Order", type: "text" },
+          { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      const { id } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign" } });
+      await ctx.open(`#page=${orders}&row=${id}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
+      await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
     },
   },
   {

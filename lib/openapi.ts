@@ -3527,6 +3527,7 @@ const schemas: Record<string, Json> = {
       },
       rowsPaged: { type: "object", properties: { total: { type: "integer" } }, required: ["total"], description: "Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see." },
       related: { type: "object", additionalProperties: { type: "array", items: ref("Row") }, description: "Rows of related databases by page ID" },
+      relatedCreate: { type: "array", items: { type: "string", format: "uuid" }, description: "Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`)" },
       files: { type: "array", items: ref("FileInfo") },
       whiteboard: { type: "object", additionalProperties: true },
       locked: { type: "object", properties: { journalId: { type: "string", format: "uuid" }, title: { type: "string" }, icon: { type: "string" }, digits: { type: ["integer", "null"], description: "Digits of the PIN (null: set before the length was kept)" } }, description: "Present when a journal PIN hides the content" },

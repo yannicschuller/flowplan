@@ -32,7 +32,7 @@ import { allow } from "./action-limits";
 import { lockedOut } from "./dormant-accounts";
 import { addressKey } from "./client-address";
 import { recordOpsEvent } from "./ops-events";
-import { blockedAddress, securityEvent } from "./security-events";
+import { blockedAddress, securityEvent, subjectHash } from "./security-events";
 import { translate, type Locale } from "./i18n";
 import { ldapConfigured } from "./ldap";
 import { proxyAuthConfig } from "./proxy-auth-config";
@@ -328,6 +328,19 @@ const WINDOW = 15 * 60_000;
 // before. Codes and confirmations ("totp:<user id>") follow a password the
 // person already knew, so they stay strict per account.
 export const LIMITS = { address: 30, nameAddress: 8, name: 100, other: 8, slowFrom: 10, slowStepMs: 250, slowMaxMs: 5000 } as const;
+// The limit key of what was typed as the account. Only the address or name of
+// an existing account is kept as it is: anything else may be a password typed
+// into the wrong field, so it is only a keyed hash ("email:#…"), in the
+// counters as in the security log (maskSubject shows "***").
+export async function loginKey(kind: "email" | "ldap", typed: string) {
+  const name = typed.trim().toLowerCase();
+  const known =
+    !!name &&
+    ((await one("SELECT 1 FROM users WHERE lower(email)=? LIMIT 1", name)) ||
+      (await one("SELECT 1 FROM local_accounts WHERE lower(email)=? LIMIT 1", name)) ||
+      (await one("SELECT 1 FROM ldap_accounts WHERE lower(username)=? LIMIT 1", name)));
+  return `${kind}:${known || !name ? name : `#${await subjectHash(name)}`}`;
+}
 const nameKey = (key: string) => key.startsWith("email:") || key.startsWith("ldap:");
 const pairKey = (key: string, address: string) => `${key}|ip:${address}`;
 // The rows an attempt counts under, each with its limit.
@@ -502,7 +515,8 @@ export async function passwordLogin(input: unknown, address: string, locale: Loc
   const { email, password } = z
     .object({ email: z.string().trim().max(200), password: z.string().max(200) })
     .parse(input);
-  const keys = [...addressKey("ip", address), `email:${email.toLowerCase()}`];
+  const key = await loginKey("email", email);
+  const keys = [...addressKey("ip", address), key];
   const attempt = await beginAttempt(keys);
   if (!attempt) throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
   let account: Awaited<ReturnType<typeof accountByEmail>>;
@@ -532,7 +546,7 @@ export async function passwordLogin(input: unknown, address: string, locale: Loc
       ),
     );
   }
-  await clearFailures(`email:${email.toLowerCase()}`);
+  await clearFailures(key);
   return { userId: account.user_id, groups: account.is_admin ? [adminGroup()] : [] };
 }
 

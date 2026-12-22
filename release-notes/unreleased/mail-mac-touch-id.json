@@ -1,5 +1,5 @@
 {
   "section": "features",
-  "de": "Mail: In der Desktop-App ab 1.5.2 auf dem Mac entsperrt Touch ID den Mail-Tresor. Passkeys, die ihn dort nicht öffnen können, werden nicht mehr angeboten.",
-  "en": "Mail: in the desktop app from 1.5.2 on a Mac, Touch ID unlocks the mail vault. Passkeys, which can't open it there, are no longer offered."
+  "de": "Mail: In der Desktop-App ab 1.6.0 auf dem Mac entsperrt Touch ID den Mail-Tresor. Passkeys, die ihn dort nicht öffnen können, werden nicht mehr angeboten.",
+  "en": "Mail: in the desktop app from 1.6.0 on a Mac, Touch ID unlocks the mail vault. Passkeys, which can't open it there, are no longer offered."
 }

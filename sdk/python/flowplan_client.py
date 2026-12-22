@@ -590,6 +590,7 @@ PageData = TypedDict("PageData", {
     "rowsDelta": dict[str, Any],  # Only with `rowsSince`, instead of `rows`: the records changed or added since the cursor (slim), and the IDs of those removed – deleted, moved away or no longer visible to you.
     "rowsPaged": dict[str, Any],  # Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see.
     "related": dict[str, list["Row"]],  # Rows of related databases by page ID
+    "relatedCreate": list[str],  # Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`)
     "files": list["FileInfo"],
     "whiteboard": dict[str, Any],
     "locked": dict[str, Any],  # Present when a journal PIN hides the content

@@ -1017,6 +1017,8 @@ export type PageData = {
   };
   /** Rows of related databases by page ID */
   related?: Record<string, Row[]>;
+  /** Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`) */
+  relatedCreate?: string[];
   files?: FileInfo[];
   whiteboard?: Record<string, unknown>;
   /** Present when a journal PIN hides the content */

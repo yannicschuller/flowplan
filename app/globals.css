@@ -11767,6 +11767,43 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* "+ Create …" below the records (#1517). */
+.relation-create {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-md);
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+.relation-create > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.relation-create > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relation-create:hover {
+  background: var(--hover);
+}
+.relation-create[aria-busy="true"] {
+  color: var(--secondary);
+  cursor: progress;
+}
+@media (pointer: coarse) {
+  .relation-create {
+    min-height: var(--control-touch);
+  }
+}
 .rollup-error {
   color: var(--secondary);
   font-size: 12px;
@@ -12765,27 +12802,67 @@ tr.order-drop-after > td {
 .database-list-group .database-group-header {
   background: var(--surface);
 }
+/* A gallery's groups: the header a bar of its own above the cards. */
+.gallery-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.database-gallery-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.database-gallery-group .database-group-header {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.database-gallery-group .database-subgroup-header {
+  background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+}
+.database-gallery-group .gallery {
+  padding-top: 0;
+}
 @media (max-width: 600px) {
-  .database-list-group .database-group-header {
+  .database-list-group .database-group-header,
+  .database-gallery-group .database-group-header {
     flex-wrap: wrap;
     gap: 7px;
   }
-  .database-list-group .group-summary {
+  .database-list-group .group-summary,
+  .database-gallery-group .group-summary:not(:empty) {
     flex-basis: 100%;
     margin-left: 25px;
+  }
+  /* The totals below the name and the buttons, not between them. */
+  .database-gallery-group .group-toggle {
+    margin-right: auto;
+  }
+  .database-gallery-group .group-summary:not(:empty) {
+    order: 1;
   }
   .group-view-toolbar .button {
     font-size: 11px;
   }
 }
 @container main (max-width: 600px) {
-  .database-list-group .database-group-header {
+  .database-list-group .database-group-header,
+  .database-gallery-group .database-group-header {
     flex-wrap: wrap;
     gap: 7px;
   }
-  .database-list-group .group-summary {
+  .database-list-group .group-summary,
+  .database-gallery-group .group-summary:not(:empty) {
     flex-basis: 100%;
     margin-left: 25px;
+  }
+  /* The totals below the name and the buttons, not between them. */
+  .database-gallery-group .group-toggle {
+    margin-right: auto;
+  }
+  .database-gallery-group .group-summary:not(:empty) {
+    order: 1;
   }
   .group-view-toolbar .button {
     font-size: 11px;
