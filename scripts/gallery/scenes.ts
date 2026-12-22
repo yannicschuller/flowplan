@@ -1479,27 +1479,27 @@ const pages: Scene[] = [
     ],
     realTime: true,
     steps: async (page, ctx) => {
-      await page.addInitScript(() => {
-        const none = async () => {};
-        (window as unknown as Record<string, unknown>).FlowplanApp = {
-          platform: "ios",
-          version: "gallery",
-          speech: {
-            version: 1,
-            availability: async () => ({
-              available: true,
-              permission: "granted",
-              audio: "app",
-              languages: ["de-DE", "en-US", "en-GB", "fr-FR"].map((tag) => ({ tag, ready: true })),
-            }),
-            start: none,
-            stop: none,
-            cancel: () => {},
-          },
-        };
-      });
+      // As text, not a function (see fakeBiometricApp).
+      await page.addInitScript(`window.FlowplanApp = {
+        platform: "ios",
+        version: "gallery",
+        speech: {
+          version: 1,
+          availability: async () => ({
+            available: true,
+            permission: "granted",
+            audio: "app",
+            languages: ["de-DE", "en-US", "en-GB", "fr-FR"].map((tag) => ({ tag, ready: true })),
+          }),
+          start: async () => undefined,
+          stop: async () => undefined,
+          cancel: () => undefined,
+        },
+      };`);
+      // A page and so a call of its own: the other variants' calls still run.
+      const pageId = await ctx.fixture({ title: "Weekly meeting" });
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
-      await ctx.open(`#page=${ctx.ids.documentId}`);
+      await ctx.open(`#page=${pageId}`);
       await page.getByRole("button", { name: /^(Start a call|Anruf starten|Call running – join|Anruf läuft – beitreten)$/ }).first().click();
       const panel = page.locator(".side-panel-call");
       await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
