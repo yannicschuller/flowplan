@@ -139,7 +139,8 @@ export async function flowletLive(user: Identity, body: unknown) {
     throw new HttpError(429, "Zu viele Nachrichten in kurzer Zeit.");
   const workspaceId = await requireLive(user, b.pluginId, b.pageId, b.rowId);
   const meta: Meta = { room, workspaceId, pageId: b.pageId, rowId: b.rowId };
-  const from = createHash("sha256").update(`${user.id}|${room}|${b.client}`).digest("hex").slice(0, 16);
+  // Names nobody: the frame's own random id, which only it knows.
+  const from = createHash("sha256").update(`${room}|${b.client}`).digest("hex").slice(0, 16);
   if (b.op === "join") {
     if (!join(meta, b.client, user.id)) throw new HttpError(429, "Zu viele Personen haben dieses Flowlet offen.");
     publish("flowlet-live", { k: "join", ...meta, client: b.client, user: user.id } satisfies BusMessage);
