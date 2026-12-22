@@ -1500,7 +1500,7 @@ const pages: Scene[] = [
       await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
       await panel.locator(".call-caption-device").waitFor();
-      await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).check();
+      await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).click();
       await panel.locator(".call-captions-bar").waitFor();
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },

@@ -113,7 +113,11 @@ async function join_(who: Person, pageId: string, button: string) {
 }
 async function captionsOn(who: Person) {
   await panelOf(who).getByRole("tab", { name: "Werkzeuge" }).click();
-  await panelOf(who).getByRole("checkbox", { name: "Live-Untertitel für alle" }).check();
+  // Not check(): the box follows the call's state from the server.
+  const box = panelOf(who).getByRole("checkbox", { name: "Live-Untertitel für alle" });
+  await expect(box).toBeEnabled({ timeout: 15_000 });
+  await box.click();
+  await expect(box).toBeChecked();
 }
 const micOn = (who: Person) => panelOf(who).getByRole("button", { name: "Mikrofon an", exact: true }).click();
 
