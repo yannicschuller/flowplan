@@ -10,6 +10,8 @@ adds new ones – always with the rights of the person reading the page.
    `cd examples/flowlet-tasks && zip -r ../flowlet-tasks.zip .`
 2. Settings → Block extensions → Flowlets → "Upload ZIP".
 3. In a page, type `/Flowlet` and pick "Task list". Approve its permissions.
+   It can also be a widget of the start page, a tile of a dashboard, a view of
+   a database and an element of a whiteboard (`surfaces` in the manifest).
 4. "Data sources" in the block: choose a database and map "Title", "Done"
    (a checkbox) and optionally "Due" (a date).
 

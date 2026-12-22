@@ -2060,6 +2060,12 @@ function migrate(d: DatabaseSync) {
   // "flowlets.create"). An older version would show a bundle as a broken
   // block extension, hence the number.
   migrateFlowlets(d);
+  // Still pictures of Flowlets (#1318, lib/flowlet-snapshots.ts):
+  // flowlet_snapshots, one checked tree per block of a page (or of a
+  // record's document), its id "<page>/<row>/<block>". An older version
+  // ignores the table (published pages show the block's name), so no new
+  // number.
+  migrateFlowletSnapshots(d);
   // Personal filters (#1347, lib/personal-filters-server.ts):
   // view_personal_filters, a person's own filters on top of a view's, per
   // page and view. An older version ignores the table (and shows the view
@@ -2180,6 +2186,7 @@ function migrate(d: DatabaseSync) {
   // organizer shows the notes in the room) and display_presentations (who
   // presents what on which display now). An older version ignores them.
   migrateDisplayPresent(d);
+  migrateDisplaySends(d);
   // A record's own history (CRM, #1439/#1440, lib/record-entries.ts):
   // record_entries – calls, meetings and notes typed on the record and
   // mails attached to it on purpose (what a mail card shows). An older
@@ -2617,6 +2624,16 @@ export function migrateDisplayPresent(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS display_presentations_session ON display_presentations(session_token);
     CREATE INDEX IF NOT EXISTS display_presentations_seen ON display_presentations(seen_at);`);
 }
+// Meetings sent to displays (#1518, lib/displays/send-store.ts):
+// displays.receive_calls – 0: this room display takes none; display_sends –
+// one per display, with the room's time held for it. call_id has no foreign
+// key: the row outlives its call until the room is free again.
+export function migrateDisplaySends(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "receive_calls")) d.exec("ALTER TABLE displays ADD COLUMN receive_calls INTEGER NOT NULL DEFAULT 1");
+  d.exec(`CREATE TABLE IF NOT EXISTS display_sends(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,room_id TEXT,slot_id TEXT,sent_by TEXT REFERENCES users(id) ON DELETE SET NULL,voice INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_sends_call ON display_sends(call_id);
+    CREATE INDEX IF NOT EXISTS display_sends_sender ON display_sends(sent_by);`);
+}
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])
     if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
@@ -2710,6 +2727,24 @@ export function migrateFlowlets(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS plugin_versions(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,manifest TEXT NOT NULL,files TEXT NOT NULL DEFAULT '[]',size INTEGER NOT NULL DEFAULT 0,created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
     CREATE TABLE IF NOT EXISTS plugin_consents(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,grants TEXT NOT NULL DEFAULT '[]',approved_by TEXT,approved_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
     CREATE INDEX IF NOT EXISTS plugin_versions_hash ON plugin_versions(hash);`);
+  // The later phases (#1318, docs/specs/flowlets.md): draft_by – the person
+  // whose working copy the version is (NULL: published to the workspace);
+  // note – what changed; source – 'upload', 'editor', 'ai', 'cli' or
+  // 'marketplace'; signature – the marketplace's, over the hash;
+  // plugins.marketplace – the package it came from (JSON: slug, version).
+  // An older version ignores the columns, so no new number.
+  const versions = (d.prepare("PRAGMA table_info(plugin_versions)").all() as { name: string }[]).map((c) => c.name);
+  if (!versions.includes("draft_by")) d.exec("ALTER TABLE plugin_versions ADD COLUMN draft_by TEXT");
+  if (!versions.includes("note")) d.exec("ALTER TABLE plugin_versions ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+  if (!versions.includes("source")) d.exec("ALTER TABLE plugin_versions ADD COLUMN source TEXT NOT NULL DEFAULT 'upload'");
+  if (!versions.includes("signature")) d.exec("ALTER TABLE plugin_versions ADD COLUMN signature TEXT");
+  if (!plugins.includes("marketplace")) d.exec("ALTER TABLE plugins ADD COLUMN marketplace TEXT");
+}
+export function migrateFlowletSnapshots(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS flowlet_snapshots(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT REFERENCES rows(id) ON DELETE CASCADE,block_id TEXT NOT NULL,plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,block_type TEXT NOT NULL,snapshot TEXT NOT NULL,taken_by TEXT,taken_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS flowlet_snapshots_page ON flowlet_snapshots(page_id);
+    CREATE INDEX IF NOT EXISTS flowlet_snapshots_row ON flowlet_snapshots(row_id) WHERE row_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS flowlet_snapshots_plugin ON flowlet_snapshots(plugin_id);`);
 }
 export function migrateCommentNotes(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);

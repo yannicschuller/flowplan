@@ -388,7 +388,8 @@ export async function settleCallConsent(callId: string, now = Date.now()) {
 async function presentIn(callId: string) {
   const { extraParticipants } = await import("./extras");
   const members = (await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=?", callId)).map((m) => m.user_id);
-  return [...members, ...(await extraParticipants(callId)).map((g) => g.id)];
+  // Somebody's own display sends nothing: its owner answers (#1518).
+  return [...members, ...(await extraParticipants(callId)).filter((g) => g.kind !== "display").map((g) => g.id)];
 }
 // Everyone's answers to a request, members' and guests'.
 export async function consentAnswers(rid: string) {
@@ -466,7 +467,7 @@ async function stopRunning(callId: string, now: number) {
 
 // Consent that a leaver completed, a request that lapsed; a call that
 // ended stops its recording (LiveKit ends it with the room anyway).
-registerCallTick(async (row: CallRow, now: number, ended: boolean) => {
+registerCallTick("recording", async (row: CallRow, now: number, ended: boolean) => {
   const r = await activeRecording(row.id);
   if (!r) return;
   if (ended) return await stopRunning(row.id, now);

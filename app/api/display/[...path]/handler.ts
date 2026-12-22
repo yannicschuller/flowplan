@@ -15,7 +15,7 @@ import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { roomAction, type RoomAction } from "@/lib/rooms";
 import { signOutDisplay } from "@/lib/displays/admin";
-import { callFollower, joinRoomCall, roomCallAlive, roomCallLeave, roomCallMedia, roomCallToken } from "@/lib/displays/call-rooms";
+import { callFollower, joinRoomCall, roomCallAlive, roomCallLeave, roomCallMedia, roomCallSpeak, roomCallToken } from "@/lib/displays/call-rooms";
 import { endShares } from "@/lib/displays/share";
 import { eventText, openDisplayStream } from "@/lib/displays/events";
 import { pollPairing, startPairing } from "@/lib/displays/pairing";
@@ -208,6 +208,7 @@ const CALL_ACTIONS: Record<string, (display: DisplayRow, input: unknown) => Prom
   "call/join": (display, input) => joinRoomCall(display, input, displayLocale(display)),
   "call/token": (display, input) => roomCallToken(display, input),
   "call/media": (display, input) => roomCallMedia(display, input),
+  "call/speak": (display, input) => roomCallSpeak(display, input),
   "call/alive": (display, input) => roomCallAlive(display, input),
   "call/leave": (display, input) => roomCallLeave(display, input),
 };

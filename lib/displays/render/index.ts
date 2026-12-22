@@ -79,7 +79,7 @@ export async function checkContent(type: DisplayItemType, raw: unknown, ctx: Ren
       const view = (await databaseViews(page))?.find((v) => v.id === viewId);
       const source = view && (await openDatabase(reader, page, view));
       if (!source) throw new HttpError(404, "Ansicht nicht gefunden.");
-      if (view.type === "form" || (type === "board" && !boardGroup(source)) || (type === "calendar" && !calendarPlace(source))) throw unsuitable();
+      if (view.type === "form" || view.type === "flowlet" || (type === "board" && !boardGroup(source)) || (type === "calendar" && !calendarPlace(source))) throw unsuitable();
       return { title: view.name ? `${page.title} · ${view.name}` : page.title };
     }
     if (type === "roomPlan") {
@@ -150,7 +150,7 @@ async function render(type: DisplayItemType, raw: unknown, ctx: RenderContext): 
   if (kind === "database") {
     // Only through its view: without it nothing tells which records.
     const source = viewId ? await openDatabase(reader, page, viewId) : null;
-    if (!source || source.view.type === "form") return null;
+    if (!source || source.view.type === "form" || source.view.type === "flowlet") return null;
     const body = type === "board" ? await board(source) : type === "calendar" ? await calendar(source) : await announcements(source);
     return body && { title, updatedAt: await databaseChanged(page), body };
   }

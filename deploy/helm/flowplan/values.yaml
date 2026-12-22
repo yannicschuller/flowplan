@@ -191,6 +191,9 @@ calls:
     # Where Flowplan reaches LiveKit's API (e.g. http://livekit-server.livekit:80);
     # empty: url with https://.
     apiUrl: ""
+    # Only when several instances share a LiveKit: a name of its own for each
+    # further one (e.g. beta), put before its rooms' names.
+    roomPrefix: ""
   # Recordings: LiveKit Egress writes into a volume Flowplan mounts too
   # (ReadWriteMany, the same claim as the egress pods' output folder).
   egress:

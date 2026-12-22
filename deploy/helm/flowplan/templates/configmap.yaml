@@ -53,6 +53,9 @@ data:
   {{- if .livekit.apiUrl }}
   LIVEKIT_API_URL: {{ .livekit.apiUrl | quote }}
   {{- end }}
+  {{- if .livekit.roomPrefix }}
+  LIVEKIT_ROOM_PREFIX: {{ .livekit.roomPrefix | quote }}
+  {{- end }}
   CALLS_MAX_PARTICIPANTS: {{ .maxParticipants | toString | quote }}
   {{- if .egress.enabled }}
   LIVEKIT_EGRESS: "on"

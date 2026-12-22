@@ -1,21 +1,33 @@
 ---
-keywords: Display, Fernseher, TV, Apple TV, Raumdisplay, Türschild, Signage, Koppeln, Code, QR-Code, Playlist, Zeitplan
+keywords: Display, Fernseher, TV, Apple TV, eigener Fernseher, zu Hause, Raumdisplay, Türschild, Signage, Koppeln, Code, QR-Code, Playlist, Zeitplan
 ---
 
-# Displays: Fernseher und Tablets im Büro
+# Displays: Fernseher und Tablets
 
-Zeig Dashboards, Ankündigungen und Willkommensseiten auf den Bildschirmen im Büro, zentral verwaltet und ohne dass sich dort jemand anmeldet.
+Zeig Dashboards, Ankündigungen und Willkommensseiten auf den Bildschirmen im Büro oder auf dem [Fernseher zu Hause](#eigene-displays), ohne dass sich dort jemand anmeldet.
 
 ## Was ein Display ist {since=0.16.0}
 
-Ein Display ist ein **Gerät, keine Person**. Es hat einen eigenen Zugang, der nur die Displays-Schnittstelle erreicht: keine Suche, keine Einstellungen, kein Postfach, keine Verwaltung. Es zeigt genau das, was ihm unter **Einstellungen → Instanz → Displays** zugewiesen ist.
+Ein Display ist ein **Gerät, keine Person**. Es hat einen eigenen Zugang, der nur die Displays-Schnittstelle erreicht: keine Suche, keine Einstellungen, kein Postfach, keine Verwaltung. Es zeigt genau das, was ihm zugewiesen ist.
 
-Displays sind ausgeschaltet, bis eine Administratorin oder ein Administrator dort **Displays erlauben** einschaltet. Ausgeschaltet lässt sich nichts koppeln, und gekoppelte Displays bekommen keine Inhalte mehr; ihre Einträge bleiben erhalten.
+Displays sind ausgeschaltet, bis eine Administratorin oder ein Administrator unter **Einstellungen → Instanz → Displays** die Option **Displays erlauben** einschaltet. Ausgeschaltet lässt sich nichts koppeln, und gekoppelte Displays bekommen keine Inhalte mehr; ihre Einträge bleiben erhalten.
+
+## Eigene Displays {since=0.16.0}
+
+Jedes Mitglied koppelt eigene Displays unter **Einstellungen → Offline & Geräte → Displays**, etwa den Fernseher oder das Apple TV zu Hause. Du gibst dort den Code ein, den der Bildschirm zeigt, oder scannst seinen QR-Code, und wählst Arbeitsbereich und Name. Danach legst du [Inhalte](#inhalte-und-leserechte) und [Zeiten](#zeiten) fest und schickst [Nachrichten](#nachricht-identifizieren-entfernen) wie auf jedem anderen Display.
+
+- Du siehst und änderst nur Displays, die du selbst gekoppelt hast, höchstens zehn. Gäste können keine koppeln.
+- Verlässt du den Arbeitsbereich oder wird dein Konto deaktiviert, zeigt das Display deine Inhalte und Nachrichten nicht mehr. Entfernen kannst du es trotzdem.
+- Displays für Räume und Türen, die Raumübersicht und die Freigabe zum Präsentieren bleiben der Administration vorbehalten.
+
+**Für Admins:** Die Liste unter **Einstellungen → Instanz → Displays** enthält auch die Displays der Mitglieder und nennt, wer sie gekoppelt hat; du kannst jedes entfernen. Mit **Mitglieder dürfen eigene Displays koppeln** (Standard: an) schaltest du das Koppeln für Mitglieder aus. Was sie schon gekoppelt haben, läuft weiter, lässt sich aber nur noch entfernen. Koppelst du den Eintrag eines Mitglieds neu, gehört er danach dir.
 
 ## Ein Display koppeln {since=0.16.0}
 
+So koppelst du als Admin die Bildschirme im Büro:
+
 1. Öffne Flowplan auf dem Bildschirm, zum Beispiel [im Browser](#im-browser). Er zeigt einen Code aus acht Zeichen und einen QR-Code, zehn Minuten lang gültig.
-2. Gib den Code unter **Einstellungen → Instanz → Displays** ein oder scanne den QR-Code mit dem Handy.
+2. Gib den Code unter **Einstellungen → Instanz → Displays** ein oder scanne den QR-Code mit dem Handy. Er führt Admins hierher und alle anderen zu ihren [eigenen Displays](#eigene-displays).
 3. Prüfe das angezeigte Gerät. **Koppel es nur, wenn du genau diesen Code auf dem Bildschirm vor dir siehst**; sonst **Ablehnen**.
 4. Wähle Arbeitsbereich, Name und Art (**Anzeige im Büro**, **Im Besprechungsraum**, **An der Tür**), bei Bedarf den [Raum](/rooms), dessen Buchungen es zeigt. War das Gerät schon einmal gekoppelt, ist sein bisheriger Eintrag vorausgewählt. Danach öffnet sich das Display, und du legst die Inhalte fest.
 
@@ -27,7 +39,7 @@ Jedes Gerät mit einem aktuellen Browser kann ein Display sein: ein Fernseher, e
 
 1. Öffne auf dem Gerät `https://<deine-instanz>/display`. Eine Anmeldung ist nicht nötig.
 2. Kopple es mit dem angezeigten Code, wie oben beschrieben.
-3. Leg unter **Einstellungen → Instanz → Displays** seine Inhalte oder seinen Raum fest. Änderungen erscheinen sofort.
+3. Leg fest, was es zeigt. Änderungen erscheinen sofort.
 
 Das Gerät bleibt gekoppelt, auch nach einem Neustart. Für den Dauerbetrieb richtest du den Browser so ein, dass er die Adresse beim Einschalten im Vollbild öffnet (Kioskmodus). Sonst hilft die Schaltfläche **Vollbild** neben dem Code.
 
@@ -76,6 +88,22 @@ Beides braucht einen [Medienserver](/media-server) und ein Display der Art **Im 
 2. Gib deinen Namen an und wähle **Bildschirm auswählen**. Lass die Seite offen, solange du teilst.
 
 Das Display nennt, wer teilt, und beendet es mit der Fernbedienung. Ist der Raum in einem Anruf, sehen auch alle dort den Bildschirm. Übertragen wird nur das Bild, kein Ton. Der Code gilt einmal und höchstens 15 Minuten, und nur, solange das Display an ist.
+
+## Einen Anruf an ein Display senden {since=0.16.0}
+
+Läuft ein Meeting schon und du brauchst einen Raum dazu, hol ihn direkt aus dem Anruf: **Mehr → An Display senden**. Zur Wahl stehen
+
+- **freie Räume** mit einem Display, das gerade an ist und das du buchen darfst. Ein Klick bucht den Raum bis zum Ende des Meetings, höchstens bis zur nächsten Buchung, und der Raum tritt von selbst bei. Hat das Meeting kein geplantes Ende, hältst du den Raum eine Stunde; solange der Anruf läuft und niemand anderes ihn gebucht hat, verlängert sich das.
+- **deine eigenen Displays**, etwa der Fernseher zu Hause. Sie schauen und hören nur zu, ohne Mikrofon und Kamera.
+
+Niemand hört aus der Ferne in einen Raum hinein: Mikrofon und Kamera bleiben aus, bis sie jemand am Display einschaltet; vorher nimmt der Server nichts aus dem Raum an. Das Display zeigt, wer den Anruf gesendet hat, und beendet ihn mit **Hier beenden**. Du und alle, die moderieren, nehmen es über **An Display senden** oder die Personenliste wieder heraus. Der Raum ist danach sofort frei.
+
+- Nimmt im selben Moment jemand anderes den Raum, bekommt ihn einer von beiden; der andere sieht, dass er vergeben ist.
+- Kommt das Display nicht innerhalb von drei Minuten dazu, wird der Raum wieder frei.
+- Gäste können nicht senden. Anrufe in Ende-zu-Ende-verschlüsselten Bereichen und Anrufe ohne [Medienserver](/media-server) lassen sich nicht senden.
+- Eine laufende Aufzeichnung braucht zuerst die Zustimmung im Raum.
+
+**Für Admins:** Unter **Bearbeiten → Allgemein** schaltest du für ein Raum-Display **Anrufe dürfen an dieses Display gesendet werden** aus (Standard: an).
 
 ## Nachricht, Identifizieren, Entfernen {since=0.16.0}
 

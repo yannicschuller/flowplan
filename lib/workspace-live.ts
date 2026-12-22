@@ -43,7 +43,10 @@
 //   conversation (or one of its threads), or stopped – the conversation's,
 //   the thread's and the writer's ids, only to people who may read the
 //   conversation (readableChats), never to the writer. No text, also not in
-//   end-to-end encrypted spaces; the tab shows the name it knows.
+//   end-to-end encrypted spaces; the tab shows the name it knows;
+// - "flowlet" (#1318, lib/flowlet-live.ts): a message a Flowlet's frame sent
+//   to the others who have the same block open. The only one with content:
+//   what the Flowlet wrote, checked, limited and never stored there.
 // No titles, no content: the answers come from the usual requests with
 // their usual permission checks.
 //
@@ -431,6 +434,24 @@ export function watchWorkspace(user: Identity, workspaceId: string, send: (event
     state.listeners.delete(listener);
     gone();
   };
+}
+
+// A message of a feature of its own to these people's tabs in a workspace,
+// at once (a Flowlet's live messages, lib/flowlet-live.ts, which checks who
+// may get it: `may` is asked once per person). Nothing is kept.
+export async function sendInWorkspace(workspaceId: string, people: ReadonlySet<string>, message: Record<string, unknown>, may: (user: Identity) => Promise<boolean>) {
+  const allowed = new Map<string, Promise<boolean>>();
+  const text = `data: ${JSON.stringify(message)}\n\n`;
+  for (const listener of [...state.listeners]) {
+    if (listener.workspaceId !== workspaceId || !people.has(listener.user.id) || listener.user.apiScope) continue;
+    if (!allowed.has(listener.user.id)) allowed.set(listener.user.id, may(listener.user).catch(() => false));
+    if (!(await allowed.get(listener.user.id)) || !state.listeners.has(listener)) continue;
+    try {
+      listener.send(text);
+    } catch {
+      state.listeners.delete(listener);
+    }
+  }
 }
 
 // What this hub holds (server metrics): open workspace channels.

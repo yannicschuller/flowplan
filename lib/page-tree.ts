@@ -7,6 +7,8 @@ import { mapFileCell } from "./file-cells";
 import { quotaCheckpoint } from "./instance-ops";
 import { remapViewReferences } from "./view-references";
 import { remapLinkedAttributes } from "./linked-view-references";
+import { remapFlowletBindings } from "./flowlet-copy";
+import { movedViews } from "./flowlet-surfaces";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -196,6 +198,7 @@ export async function duplicatePages(
           return fields ? { fields, rows: sourceRows.get(source) || [] } : undefined;
         },
       );
+      remapFlowletBindings(attribs, pageIds);
       for (const key of ["href", "src"])
         if (attribs[key]) attribs[key] = rewrite(attribs[key]);
       return { tagName, attribs };
@@ -309,7 +312,7 @@ export async function duplicatePages(
           ),
           JSON.stringify(
             remapViewReferences(
-              JSON.parse(source.views),
+              movedViews(JSON.parse(source.views), pageIds),
               JSON.parse(source.fields),
               rowIds,
               sourceRows.get(p.id) || [],

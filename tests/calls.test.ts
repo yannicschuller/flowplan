@@ -321,7 +321,7 @@ test("a full call, audio only from 7, and ringing only people with access", asyn
   // Ringing: the outsider and those already in the call are left out; the
   // hook (a push, a notification – the chat and app add theirs) hears it.
   const heard: { to: string[]; by: string; context: string }[] = [];
-  const forget = store.registerCallRingHook((ring) => void heard.push({ to: ring.to, by: ring.by.name, context: `${ring.context.kind}:${ring.context.id}` }));
+  const forget = store.registerCallRingHook("test", (ring) => void heard.push({ to: ring.to, by: ring.by.name, context: `${ring.context.kind}:${ring.context.id}` }));
   const rung = await store.ringCall(first, state.call!.id, clients.get(first.id)!, [mara.id, out.id, people[1].id]);
   assert.equal(rung.rung, 1);
   assert.deepEqual(heard, [{ to: [mara.id], by: "P0", context: `page:${page}` }]);

@@ -1674,10 +1674,17 @@ td {
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  padding-top: var(--space-2);
+  /* A row that wraps starts at the edge as well. */
+  margin-left: calc(var(--space-3) * -1);
+  padding-top: var(--space-1);
 }
-.call-bar > * + * {
+.call-bar > * {
+  margin-top: var(--space-1);
   margin-left: var(--space-3);
+}
+/* Its buttons have a margin of their own. */
+.call-bar > .buttons {
+  margin-left: calc(var(--space-3) - var(--space-1));
 }
 .call-bar button.on {
   border-color: var(--accent-mark);
@@ -1686,6 +1693,10 @@ td {
 .call-code {
   color: var(--muted);
   font-size: var(--text-s);
+}
+.call-sender {
+  font-size: var(--text-s);
+  font-weight: 600;
 }
 .recording {
   display: flex;

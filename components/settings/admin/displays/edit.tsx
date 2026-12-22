@@ -2,7 +2,8 @@
 // One display (#1473): its name, kind, room and look, its content, its
 // times, and what an administrator does to the screen right now (message,
 // identify, reload, remove). General, content and times are saved together
-// with the dialog's button; the actions work at once.
+// with the dialog's button; the actions work at once. A member's own display
+// (`view.own`, #1516) has no kind, no room and no presenting.
 import { useId, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, CalendarBlank, PencilSimple, PlayCircle, Plus, SlidersHorizontal, Trash, WarningCircle, Wrench } from "@phosphor-icons/react";
 import type { AdminDisplay, AdminDisplayItem, AdminDisplays } from "@/lib/displays/admin";
@@ -20,16 +21,16 @@ import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
 
 type Post = (body: Record<string, unknown>) => Promise<unknown>;
 type Tab = "general" | "content" | "times" | "actions";
-type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; screenShare: boolean; present: boolean };
+type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; screenShare: boolean; present: boolean; receiveCalls: boolean };
 // `assign`: "show as me"; `fresh`: not stored yet.
 type Item = AdminDisplayItem & { assign?: boolean; fresh?: boolean };
 type Content = { rotateSeconds: number; items: Item[]; schedule: AdminDisplay["schedule"] };
 
-const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone, screenShare: d.screenShare, present: d.present });
+const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone, screenShare: d.screenShare, present: d.present, receiveCalls: d.receiveCalls });
 const contentOf = (d: AdminDisplay): Content => ({ rotateSeconds: d.rotateSeconds, items: d.items, schedule: d.schedule });
 const WORKDAYS = [1, 2, 3, 4, 5];
 
-export function DisplayEditor({ display, view, post, onClose }: { display: AdminDisplay; view: AdminDisplays; post: Post; onClose: () => void }) {
+export function DisplayEditor({ display, view, endpoint, post, onClose }: { display: AdminDisplay; view: AdminDisplays; endpoint: string; post: Post; onClose: () => void }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>(display.items.length ? "general" : "content");
   const [general, setGeneral] = useState<General | null>(null);
@@ -58,7 +59,7 @@ export function DisplayEditor({ display, view, post, onClose }: { display: Admin
   return (
     <SettingsDialog
       title={display.name}
-      subtitle={[kindNames(t)[display.kind], display.workspace?.name].filter(Boolean).join(" · ")}
+      subtitle={[view.own ? "" : kindNames(t)[display.kind], display.workspace?.name].filter(Boolean).join(" · ")}
       onClose={onClose}
       section={tab}
       onSection={setTab}
@@ -93,7 +94,7 @@ export function DisplayEditor({ display, view, post, onClose }: { display: Admin
       }
     >
       {tab === "general" && <GeneralTab value={shownGeneral} onChange={(patch) => setGeneral({ ...shownGeneral, ...patch })} display={display} view={view} />}
-      {tab === "content" && <ContentTab value={shownContent} onChange={(patch) => setContent({ ...shownContent, ...patch })} display={display} view={view} />}
+      {tab === "content" && <ContentTab value={shownContent} onChange={(patch) => setContent({ ...shownContent, ...patch })} display={display} view={view} endpoint={endpoint} />}
       {tab === "times" && <TimesTab value={shownContent} zone={shownGeneral.zone} onChange={(patch) => setContent({ ...shownContent, ...patch })} />}
       {tab === "actions" && <ActionsTab display={display} post={post} onClose={onClose} />}
     </SettingsDialog>
@@ -112,15 +113,17 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
         <SettingsRow label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("Steht auf dem Display, solange es nichts anderes zeigt.", "Shown on the display while it shows nothing else.")}>
           <input id={`${id}-name`} maxLength={80} value={value.name} onChange={(e) => onChange({ name: e.target.value })} />
         </SettingsRow>
-        <SettingsRow label={t("Art", "Kind")} htmlFor={`${id}-kind`}>
-          <Select id={`${id}-kind`} value={value.kind} onChange={(e) => onChange({ kind: e.target.value as General["kind"] })}>
-            {(["wall", "room", "door"] as const).map((k) => (
-              <option key={k} value={k}>
-                {kinds[k]}
-              </option>
-            ))}
-          </Select>
-        </SettingsRow>
+        {!view.own && (
+          <SettingsRow label={t("Art", "Kind")} htmlFor={`${id}-kind`}>
+            <Select id={`${id}-kind`} value={value.kind} onChange={(e) => onChange({ kind: e.target.value as General["kind"] })}>
+              {(["wall", "room", "door"] as const).map((k) => (
+                <option key={k} value={k}>
+                  {kinds[k]}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+        )}
         {(rooms.length > 0 || value.roomId) && (
           <SettingsRow label={t("Raum", "Room")} htmlFor={`${id}-room`} hint={t("Buchungen, Check-in und Raumansicht.", "Bookings, check-in and the room view.")}>
             <Select id={`${id}-room`} value={value.roomId} onChange={(e) => onChange({ roomId: e.target.value })}>
@@ -149,14 +152,31 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
           />
         </SettingsGroup>
       )}
-      <SettingsGroup title={t("Präsentieren", "Presenting")}>
-        <SettingsToggle
-          label={t("Zum Präsentieren freigeben", "Open for presenting")}
-          hint={t("Mitglieder des Arbeitsbereichs dürfen ihre Dokumente und Whiteboards hier zeigen, mit ihren eigenen Rechten. Gäste nicht.", "Members of the workspace may show their documents and whiteboards here, with their own rights. Guests may not.")}
-          checked={value.present}
-          onChange={(present) => onChange({ present })}
-        />
-      </SettingsGroup>
+      {value.kind === "room" && !view.own && (
+        <SettingsGroup title={t("Anrufe", "Calls")}>
+          <SettingsToggle
+            label={t("Anrufe dürfen an dieses Display gesendet werden", "Calls may be sent to this display")}
+            hint={
+              view.mediaServer
+                ? t("Wer in einem Anruf ist und den Raum buchen darf, holt ihn mit einem Klick dazu, wenn er frei ist. Mikrofon und Kamera schaltet nur jemand im Raum ein.", "Whoever is in a call and may book the room brings it in with one click when it is free. Only somebody in the room switches the microphone and the camera on.")
+                : t("Dafür braucht die Instanz einen Medienserver (LiveKit).", "The instance needs a media server (LiveKit) for this.")
+            }
+            checked={value.receiveCalls}
+            disabled={!view.mediaServer}
+            onChange={(receiveCalls) => onChange({ receiveCalls })}
+          />
+        </SettingsGroup>
+      )}
+      {!view.own && (
+        <SettingsGroup title={t("Präsentieren", "Presenting")}>
+          <SettingsToggle
+            label={t("Zum Präsentieren freigeben", "Open for presenting")}
+            hint={t("Mitglieder des Arbeitsbereichs dürfen ihre Dokumente und Whiteboards hier zeigen, mit ihren eigenen Rechten. Gäste nicht.", "Members of the workspace may show their documents and whiteboards here, with their own rights. Guests may not.")}
+            checked={value.present}
+            onChange={(present) => onChange({ present })}
+          />
+        </SettingsGroup>
+      )}
       <SettingsGroup title={t("Darstellung", "Appearance")}>
         <SettingsRow label={t("Farbschema", "Colour scheme")}>
           <Segmented
@@ -195,7 +215,7 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
   );
 }
 
-function ContentTab({ value, onChange, display, view }: { value: Content; onChange: (patch: Partial<Content>) => void; display: AdminDisplay; view: AdminDisplays }) {
+function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: string; value: Content; onChange: (patch: Partial<Content>) => void; display: AdminDisplay; view: AdminDisplays }) {
   const t = useT();
   const id = useId();
   const names = typeNames(t);
@@ -216,6 +236,7 @@ function ContentTab({ value, onChange, display, view }: { value: Content; onChan
     return (
       <SettingsSection title={editing.item ? t("Inhalt ändern", "Change content") : t("Inhalt hinzufügen", "Add content")}>
         <ItemForm
+          endpoint={endpoint}
           workspaceId={display.workspace?.id ?? ""}
           rooms={view.rooms.filter((r) => roomOpenTo(r, display.workspace?.id))}
           initial={editing.item}

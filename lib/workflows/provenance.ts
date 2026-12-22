@@ -24,6 +24,7 @@ export const UNTRUSTED_TRIGGER_DATA: Record<string, string[][]> = {
   "trigger.webhook": [["body"], ["query"], ["headers"]],
   "trigger.mail.received": [["mail"]],
   "trigger.comment.created": [["comment", "text"]],
+  "trigger.flowlet.event": [["values"]],
 };
 // Nodes whose record or page output is the one named by these settings.
 const IDENTITY: Record<string, string[]> = {
@@ -31,6 +32,7 @@ const IDENTITY: Record<string, string[]> = {
   "action.record.update": ["record"],
   "action.record.template": ["record"],
   "action.record.reply": ["record"],
+  "action.flowlet.run": ["record"],
   "action.page.create": ["parent"],
   "action.page.append": ["page"],
   "action.page.tag": ["page"],
@@ -53,6 +55,7 @@ export const CHOOSING_SETTINGS: Record<string, { keys: string[]; what: "recipien
   "action.record.update": [{ keys: ["record"], what: "target" }],
   "action.record.template": [{ keys: ["record"], what: "target" }],
   "action.record.reply": [{ keys: ["record"], what: "target" }],
+  "action.flowlet.run": [{ keys: ["record"], what: "target" }],
   "ai.title": [{ keys: ["record", "page"], what: "target" }],
   "action.pdf.create": [{ keys: ["record", "page", "records", "targetPage"], what: "target" }],
 };

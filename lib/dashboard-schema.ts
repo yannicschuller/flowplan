@@ -2,6 +2,7 @@
 // as JSON in dashboards.tiles; this schema checks them on every save and
 // again when they are read (older or hand-edited JSON never breaks a page).
 import { z } from "zod";
+import { flowletPlacement } from "./flowlet-surfaces";
 
 export const tileSizes = ["small", "medium", "large", "full"] as const;
 export type TileSize = (typeof tileSizes)[number];
@@ -49,10 +50,12 @@ export const tileSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("recent"), limit: z.number().int().min(1).max(20).default(6) }),
   // Free text in Markdown.
   z.object({ ...base, type: z.literal("text"), text: z.string().max(20_000).default("") }),
+  // A block of a Flowlet (#1318, lib/flowlet-surfaces.ts) in its frame.
+  z.object({ ...base, type: z.literal("flowlet"), ...flowletPlacement }),
 ]);
 export type Tile = z.infer<typeof tileSchema>;
 export type TileType = Tile["type"];
-export const tileTypes = ["view", "number", "chart", "journal", "tasks", "recent", "text"] as const satisfies readonly TileType[];
+export const tileTypes = ["view", "number", "chart", "journal", "tasks", "recent", "text", "flowlet"] as const satisfies readonly TileType[];
 
 export const tilesSchema = z
   .array(tileSchema)

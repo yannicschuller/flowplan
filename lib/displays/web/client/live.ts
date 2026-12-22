@@ -14,6 +14,8 @@ export type Live = {
   mine(): { mic: boolean; cam: boolean; may: boolean };
   microphone(on: boolean): Promise<void>;
   camera(on: boolean): Promise<void>;
+  // Whether the browser plays sound yet.
+  sounds(): boolean;
   // After a press: browsers hold sound back until then.
   play(): void;
   close(): void;
@@ -82,6 +84,7 @@ const connect: Connect = async (media, on) => {
     .on(RoomEvent.LocalTrackPublished, change)
     .on(RoomEvent.LocalTrackUnpublished, change)
     .on(RoomEvent.ParticipantPermissionsChanged, change)
+    .on(RoomEvent.AudioPlaybackStatusChanged, change)
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       for (const p of speakers) spoke.set(p.identity, Date.now());
       if (speakers.some((p) => p !== room.localParticipant && !shown.has(p.identity))) redo();
@@ -147,6 +150,7 @@ const connect: Connect = async (media, on) => {
     async camera(enabled) {
       await room.localParticipant.setCameraEnabled(enabled);
     },
+    sounds: () => room.canPlaybackAudio,
     play: () => void room.startAudio().catch(() => {}),
     close() {
       closed = true;

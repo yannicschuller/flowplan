@@ -138,3 +138,5 @@ Gut zu wissen:
 ## Mit Medienserver {since=0.14.0}
 
 Mit einem [Medienserver](/media-server#im-anruf) werden Anrufe größer und bekommen Moderation, Aufzeichnung, Breakout-Räume und einen Webinar-Modus; die Einzelheiten stehen dort.
+
+Über **Mehr → An Display senden** holst du einen freien Besprechungsraum dazu oder schaust auf deinem eigenen Fernseher mit: [Einen Anruf an ein Display senden](/displays#einen-anruf-an-ein-display-senden). {since=0.16.0}

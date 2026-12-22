@@ -15,6 +15,9 @@
 //   LIVEKIT_API_URL      where the server reaches LiveKit's API (optional;
 //                        default: LIVEKIT_URL with http(s)://), e.g.
 //                        http://livekit:7880 inside the Compose network
+//   LIVEKIT_ROOM_PREFIX  (optional) for instances that share a LiveKit, e.g.
+//                        "beta": its webhook reaches only one of them, which
+//                        would put the other's people out as strangers
 //   LIVEKIT_EGRESS=on    recordings with LiveKit Egress (it writes into a
 //                        folder both containers share):
 //   LIVEKIT_EGRESS_DIR     that folder as Flowplan sees it (required)
@@ -36,12 +39,15 @@ export type MediaServerConfig = {
   apiKey: string;
   apiSecret: string;
   egress: { dir: string; path: string } | null;
+  // Before every room's name on LiveKit ("" for none).
+  roomPrefix?: string;
 };
 
 export const DEFAULT_MAX_PARTICIPANTS = 100;
 export const MAX_PARTICIPANTS_CEILING = 5000;
 
-let warned = false;
+let warned = false,
+  warnedPrefix = false;
 const trimmed = (v: string | undefined) => (v || "").trim().replace(/\/+$/, "");
 const on = (v: string | undefined) => /^(1|on|true|yes)$/i.test((v || "").trim());
 
@@ -62,6 +68,19 @@ export function mediaServerUrl(value: string | undefined): string | null {
   return raw;
 }
 
+// Instances that share a LiveKit keep apart by it. Never like a call's id or
+// the rooms of shared screens ("share.<id>").
+export function mediaRoomPrefix(env: Env = process.env): string {
+  const raw = (env.LIVEKIT_ROOM_PREFIX || "").trim();
+  if (!raw) return "";
+  if (/^[a-z][a-z0-9-]{0,29}$/.test(raw) && raw !== "share") return `${raw}.`;
+  if (!warnedPrefix && env === process.env) {
+    warnedPrefix = true;
+    console.warn("LIVEKIT_ROOM_PREFIX is ignored: lower-case letters, digits and hyphens, starting with a letter, at most 30 characters, not \"share\".");
+  }
+  return "";
+}
+
 export function mediaServerConfig(env: Env = process.env): MediaServerConfig | null {
   const url = mediaServerUrl(env.LIVEKIT_URL);
   const apiKey = (env.LIVEKIT_API_KEY || "").trim();
@@ -78,7 +97,7 @@ export function mediaServerConfig(env: Env = process.env): MediaServerConfig | n
   if (!/^https?:\/\/[^\s/]+/.test(apiUrl)) apiUrl = url.replace(/^ws/, "http");
   const dir = trimmed(env.LIVEKIT_EGRESS_DIR);
   const egress = on(env.LIVEKIT_EGRESS) && dir.startsWith("/") ? { dir, path: trimmed(env.LIVEKIT_EGRESS_PATH) || "/out" } : null;
-  return { url, apiUrl, apiKey, apiSecret, egress };
+  return { url, apiUrl, apiKey, apiSecret, egress, roomPrefix: mediaRoomPrefix(env) };
 }
 export const mediaServerConfigured = (env: Env = process.env) => mediaServerConfig(env) !== null;
 

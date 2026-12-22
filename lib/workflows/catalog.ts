@@ -217,6 +217,10 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
     name: ["Neuer Journaltag", "New journal day"],
     description: ["Die Seite eines Tages wird im Journal erstellt.", "A day’s page is created in a journal."],
   },
+  "trigger.flowlet.event": {
+    name: ["Flowlet-Ereignis", "Flowlet event"],
+    description: ["Ein Flowlet in einer Seite oder auf der Startseite meldet eines seiner Ereignisse.", "A Flowlet in a page or on the home page reports one of its events."],
+  },
   "logic.if": {
     name: ["Wenn", "If"],
     description: ["Verzweigt nach Bedingungen.", "Branches on conditions."],
@@ -301,6 +305,13 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
     description: [
       "Schickt der anfragenden Person eines Eintrags eine Antwort per E-Mail – wie „Antwort an Anfragende“ im Kommentarfeld, als die Person, die den Workflow aktiviert hat. Braucht eine E-Mail-Eingangsadresse mit „Antworten an Anfragende“.",
       "Sends the requester of a record a reply by e-mail – like “Reply to requester” in the comment box, as the person who activated the workflow. Needs an inbound e-mail address with “Replies to requesters”.",
+    ],
+  },
+  "action.flowlet.run": {
+    name: ["Flowlet-Aktion", "Flowlet action"],
+    description: [
+      "Führt eine Aktion aus, die ein Flowlet mitbringt: Sie erstellt oder ändert einen Eintrag der Datenbank, die du hier wählst – mit den Rechten der Person, als die der Workflow läuft.",
+      "Runs an action a Flowlet brings along: it creates or changes one record of the database you choose here – with the rights of the person the workflow runs as.",
     ],
   },
   "action.page.create": {
@@ -426,6 +437,8 @@ const OUT: Record<string, [string, string]> = {
   size: ["Größe (Bytes)", "Size (bytes)"],
   link: ["Link", "Link"],
   pages: ["Seiten im PDF", "Pages in the PDF"],
+  event: ["Ereignis", "Event"],
+  values: ["Werte", "Values"],
 };
 // A journal day's "An diesem Tag erledigt" (#273): "Title (page or database)"
 // each, as the run's person sees the list (lib/workflows/nodes/journal.ts).
@@ -713,6 +726,29 @@ export const NODE_TYPES: NodeSpec[] = [
     ports: out,
     outputs: [pageOut("day", OUT.day), { key: "date", label: OUT.date, type: "date" }, pageOut("journal", OUT.journal), completedOut],
   }),
+  // Flowlets (#1318, lib/flowlet-actions.ts emitFlowletEvent): an event the
+  // Flowlet's manifest declares, sent by its frame. The values are written
+  // by the Flowlet's code – data from outside (./provenance.ts).
+  spec({
+    type: "trigger.flowlet.event",
+    category: "trigger",
+    icon: "PuzzlePiece",
+    inline: false,
+    event: "flowlet.event",
+    // The Flowlet (plugins.id), one of its events, and where.
+    config: z.object({ flowlet: z.string().max(60).default(""), event: z.string().max(40).default(""), scope,
+      // The event's values (for the picker only; kept by the editor).
+      fields: z.array(z.object({ name: z.string().trim().min(1).max(40), label: z.string().max(60).default(""), type: z.enum(["text", "number", "boolean", "date", "list"]).default("text") })).max(20).default([]),
+    }),
+    ports: out,
+    outputs: [
+      { key: "event", label: OUT.event, type: "text" },
+      // The children are the event's values (filled in by the editor).
+      { key: "values", label: OUT.values, type: "object" },
+      pageOut(),
+      actorOut,
+    ],
+  }),
   /* ---------- Logic ---------- */
   spec({
     type: "logic.if",
@@ -878,6 +914,27 @@ export const NODE_TYPES: NodeSpec[] = [
     icon: "Stamp",
     inline: true,
     config: z.object({ record: shortTmpl.default(""), database: id.optional(), template: z.string().min(1).max(60), mode: z.enum(["empty", "append"]).default("empty") }),
+    ports: out,
+    outputs: [recordOut()],
+  }),
+  // "Flowlet-Aktion" (#1318, lib/workflows/nodes/flowlet.ts): an action of
+  // a Flowlet's manifest on the database and properties chosen here.
+  spec({
+    type: "action.flowlet.run",
+    category: "records",
+    icon: "PuzzlePiece",
+    inline: false,
+    config: z.object({
+      flowlet: z.string().max(60).default(""),
+      action: z.string().max(40).default(""),
+      database: id.optional(),
+      // The action's data source: its property → the database's property.
+      properties: z.record(z.string().max(40), z.string().max(100)).default({}),
+      // "Change" actions: empty: the triggering record; else a placeholder or a record id.
+      record: shortTmpl.default(""),
+      // The action's inputs, as text with placeholders.
+      inputs: z.record(z.string().max(40), shortTmpl).default({}),
+    }),
     ports: out,
     outputs: [recordOut()],
   }),
@@ -1255,11 +1312,12 @@ export const TRIGGER_EVENTS = NODE_TYPES.filter((n) => n.event).map((n) => n.eve
 export const RECORD_TRIGGERS = new Set(["trigger.record.created", "trigger.record.changed", "trigger.record.done", "trigger.form.submitted", "trigger.record.date", "trigger.record.sla"]);
 // The scope a trigger is looked up by (workflow_triggers.scope_id): the
 // database of record triggers, the address of the e-mail trigger, the
-// journal of the journal trigger ('' = all), else '' (the whole workspace).
+// journal of the journal trigger ('' = all), the Flowlet of its trigger, else '' (the whole workspace).
 export function triggerScope(type: string, config: Record<string, unknown>): string {
   if (RECORD_TRIGGERS.has(type)) return String(config.database || "");
   if (type === "trigger.mail.received") return String(config.address || "");
   if (type === "trigger.journal.day") return String(config.journal || "");
+  if (type === "trigger.flowlet.event") return String(config.flowlet || "");
   return "";
 }
 // Nodes that act outside Flowplan's database or wait (no immediate part).

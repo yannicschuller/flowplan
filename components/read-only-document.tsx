@@ -1,5 +1,5 @@
 "use client";
-import { useLocale, useT } from "./i18n";
+import { LocaleProvider, useLocale, useT } from "./i18n";
 import { mountConsentEmbeds } from "./consent-embed";
 import { mountNextcloudEmbeds } from "./nextcloud-embed-lazy";
 import { useEffect, useRef } from "react";
@@ -214,10 +214,9 @@ export function ReadOnlyDocument({
       if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
       const board = createRoot(el);
       board.render(
-        <WhiteboardEmbedView
-          pageId={id}
-          height={Number(el.getAttribute("data-whiteboard-height")) || 360}
-        />,
+        <LocaleProvider locale={locale}>
+          <WhiteboardEmbedView pageId={id} height={Number(el.getAttribute("data-whiteboard-height")) || 360} />
+        </LocaleProvider>,
       );
       return [board];
     });
@@ -276,7 +275,10 @@ export function ReadOnlyDocument({
         editable: false,
         shareToken,
         pageId,
+        rowId,
+        blockId: () => element.dataset.blockId || "",
         title: () => title,
+        block: () => element.dataset.blockId,
       }),
     );
     // Workflow buttons (#168): pressable in reading mode too, never on share links.

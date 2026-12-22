@@ -19,6 +19,7 @@ Browsing and taking over need no marketplace account. To publish, you sign in th
 | Appearance | Settings → **Appearance** | owners | replaces the workspace's appearance (with its typefaces) |
 | Automatic links | Settings → **Automatic links** | owners | the rules are added to the existing ones |
 | Themes {since=0.16.0} | Settings → Appearance & language → **Themes** | whoever may edit the theme (your own: you, the workspace's: owners, the instance's: admins) | a theme for you (**Only for me**) or the workspace (owners) – applied only once someone chooses it |
+| Flowlets {since=0.16.0} | Settings → **Block extensions** | whoever manages the Flowlet | a [Flowlet](/flowlets) of the workspace – only with a valid signature, see [Flowlets](#flowlets) |
 
 Guests never publish anything.
 
@@ -92,6 +93,28 @@ curl -X POST https://flowplan.example.com/api/marketplace/check \
 - API tokens need the permission **Marketplace check** (see [API and webhooks](/api-and-webhooks#api-tokens)).
 
 **For flowplan-admin:** create a test workspace in an account of its own, a **Read only** token with **Marketplace check** there, and set the address, the token and the workspace ID as `MARKETPLACE_IMPORT_CHECK_URL`, `MARKETPLACE_IMPORT_CHECK_TOKEN` and `MARKETPLACE_IMPORT_CHECK_WORKSPACE` in flowplan-admin.
+
+## Flowlets {since=0.16.0}
+
+A [Flowlet](/flowlets) is code that runs in your pages, so the rules are stricter than for templates.
+
+**Publishing:** under **Settings → Block extensions**, choose **Publish to the marketplace …** on the Flowlet's card. The active version goes along with all its files; they become public, source included. The marketplace team sees files, permissions and network origins before it approves. Only then does the marketplace sign the version.
+
+**Installing:** choose **Open in Flowplan** on the Flowlet's page. Flowplan checks the file itself and shows who published it, what the Flowlet asks for and what happens in the chosen workspace. Owners and groups with the permission **Create Flowlets** may **Install** it. The Flowlet loads only once someone [approves its permissions when inserting it](/flowlets#insert-approve-and-bind); network origins also need the administrators' permission.
+
+**Updating:** new versions never come by themselves. **Look for updates** on the Flowlet's card opens its page in the marketplace, and **Open in Flowplan** there gets the new version. It is then in the list, marked **Update**, and loads once you activate it. If it asks for more than before, it needs a new approval.
+
+Flowplan refuses:
+
+- Flowlets without the marketplace's signature – also your own file from **Download as a file**. Upload your own Flowlets as a ZIP.
+- Files changed after signing, and signatures for another Flowlet, another version or somebody else.
+- Versions older than the newest one ever installed in the workspace.
+- Updates by somebody other than before.
+
+> [!ADMIN]
+> `FLOWPLAN_MARKETPLACE_KEYS` sets which keys the instance trusts (see [configuration](/configuration)). When the marketplace changes its key, list both for the transition. A marketplace of your own needs its own key.
+>
+> When the marketplace withdraws a Flowlet, it no longer hands it out; installed copies stay, because Flowplan never asks there. **Block** under **Settings → Instance → Extensions & domains → Flowlets** switches it off in every workspace and keeps it from being installed again.
 
 ## Privacy
 

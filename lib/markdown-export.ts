@@ -1,4 +1,5 @@
 import { expandQueryBlocks } from "./query-block-export";
+import { expandFlowletSnapshots } from "./flowlet-snapshots";
 import { expandPageBlocks } from "./page-blocks-server";
 import { pageFileIds, serverImageLoader } from "./notebook-library";
 import { withLookups, type Awaitable } from "./resolve-ahead";
@@ -9,7 +10,7 @@ import { visibleRows } from "./row-access";
 import { hiddenFileIds } from "./row-files";
 import { fileUrls } from "./file-cells";
 import { readFileSync, statSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sanitizeDrawioSvg } from "./drawio-svg";
 import { drawioSvgFile } from "./drawio";
 import { resolve, posix } from "node:path";
@@ -336,6 +337,14 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     if (!hiddenFiles.has(owner.id)) hiddenFiles.set(owner.id, await hiddenFileIds(user, owner));
     return hiddenFiles.get(owner.id)!.has(file.id) ? null : file;
   };
+  // Pictures of Flowlets' still pictures, by an address only this export knows.
+  const snapshotPictures = new Map<string, { name: string; bytes: Buffer }>();
+  const snapshotPicture = (bytes: Buffer, mime: string) => {
+    if (!zip) return null;
+    const id = randomUUID();
+    snapshotPictures.set(id, { name: `flowlet-${id.slice(0, 8)}.${mime === "image/jpeg" ? "jpg" : mime.slice("image/".length)}`, bytes });
+    return `/api/files/${id}`;
+  };
   // Drawing blocks of a page: their picture as SVG next to the attachments
   // (ZIP), and their text.
   const inkImage = async (page: Page, from: string, attrs: Record<string, unknown>) => {
@@ -387,6 +396,12 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         if (url.origin === new URL(appUrl()).origin) {
           const fileMatch = /^\/api\/files\/([^/]+)$/.exec(url.pathname);
           if (fileMatch) {
+            const still = snapshotPictures.get(fileMatch[1]);
+            if (still) {
+              const path = `${prefixOfPath(from)}assets/${still.name}`;
+              add(path, still.bytes);
+              return relative(from, path);
+            }
             const file = await fileInfo(fileMatch[1]);
             if (!file) return null;
             // A cropped or turned picture (#804): as shown, drawn for the
@@ -536,7 +551,10 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   // `host`: the page the HTML belongs to (a record's: its database), whose
   // query blocks become their results when the options ask for it.
   const queryMemo = new Map();
-  async function render(html: string, ctx: AsyncMarkdownContext, host?: Page) {
+  async function render(html: string, ctx: AsyncMarkdownContext, host?: Page, rowId?: string) {
+    // Flowlets as their still pictures (#1318), in the download as the
+    // query blocks; a picture in one only next to a ZIP's texts.
+    if (host && options.queryResults) html = await expandFlowletSnapshots(html, { page: host, rowId }, snapshotPicture);
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
     if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
     // Blocks that name a renamed file show its current name (#1143), for
@@ -973,7 +991,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
                 "\n# " +
                 markdownText(title) +
                 "\n\n" +
-                (content.trimStart().startsWith("<") ? (await render(content, recordContext, page)) : markdownText(content) + "\n"),
+                (content.trimStart().startsWith("<") ? (await render(content, recordContext, page, row.id)) : markdownText(content) + "\n"),
             ),
             true,
           );
@@ -1000,7 +1018,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           row.content ??
           "";
         document += content.trimStart().startsWith("<")
-          ? (await render(content, recordContext, page))
+          ? (await render(content, recordContext, page, row.id))
           : markdownText(content) + "\n";
         // The record's own sub-pages (#231).
         const subPages = visible.filter((child) => child.parent_id === page.id && child.parent_row_id === row.id && !(options.directives && child.synced));

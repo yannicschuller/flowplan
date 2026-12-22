@@ -6,6 +6,7 @@ import { templateCategoryIds } from "./template-categories";
 import { quotaCheckpoint } from "./instance-ops";
 import { applyAppearance } from "./page-covers";
 import { remapViewReferences } from "./view-references";
+import { templateFlowlets } from "./flowlet-copy";
 import { instantiateTemplateFiles } from "./template-files";
 import {
   applyPortableMeta,
@@ -212,7 +213,7 @@ export async function applyPageTemplate(
   await quota();
   const scope = { workspaceId: page.workspace_id, spaceId: page.space_id };
   const resolved = await resolveTemplatePayload(instantiated, await templateDependencies(template, scope), plan, scope);
-  const payload = resolved.payload;
+  const payload = templateFlowlets(resolved.payload, page.id);
   let snapshotId: string | undefined;
   if (page.kind === "document") {
     const source = z

@@ -41,6 +41,7 @@ Ein Dashboard fasst bis zu 48 Kacheln. Ohne eigenen Titel heißt eine Kachel nac
 | **Meine fälligen Aufgaben** | Deine Aufgaben aus **Meine Aufgaben**, die heute fällig oder überfällig sind. |
 | **Zuletzt geändert** | Die zuletzt geänderten Seiten und die Zahl ungelesener Benachrichtigungen im [Posteingang](/notifications#posteingang). |
 | **Text** | Freier Text in Markdown – für Überschriften, Hinweise oder Links. |
+| **Flowlet** {since=0.16.0} | Ein Block eines installierten [Flowlets](/flowlets#auf-dashboards-in-datenbanken-und-auf-whiteboards), angeboten, wo eines für Dashboards gemacht ist. |
 
 ## Quellen und Einstellungen
 

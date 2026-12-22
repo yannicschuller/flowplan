@@ -27,6 +27,7 @@ import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { HiddenFeatureHint } from "./hidden-feature-hint";
 import { confirmDanger } from "./confirm-dialog";
+import { offerSnapshots } from "./flowlet-snapshots";
 
 type Tab = "people" | "links" | "web";
 export type SharePublication = {
@@ -173,7 +174,12 @@ export function ShareDialog({
   // (kept by the server, lib/publication.ts parkPublication), so nothing
   // but the switch goes along.
   const togglePublished = async () => {
-    if (!published) return act({ action: "page.publish", pageId, enabled: true });
+    if (!published) {
+      const done = await act({ action: "page.publish", pageId, enabled: true });
+      // Its Flowlets show visitors a still picture, once someone took it (#1318).
+      if (done !== null && pageId) void offerSnapshots(pageId);
+      return;
+    }
     const ok = await confirmDanger(
       t(
         "Nicht mehr im Web veröffentlichen? Jeder bereits verschickte Link funktioniert dann nicht mehr. Schaltest du es wieder ein, gilt dieselbe Adresse mit denselben Einstellungen.",

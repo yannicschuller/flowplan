@@ -224,6 +224,8 @@ export type CallSession = {
   // is a guest's call screen, a request to the call's API (/api/calls/… or
   // the guest's), the call's other events, and the microphone sent now.
   guest: boolean;
+  // This tab in the call, for requests beside the call's own API.
+  client: string;
   request: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
   onEvent: (listener: (data: Record<string, unknown>) => void) => () => void;
   micTrack: () => MediaStreamTrack | null;
@@ -1170,6 +1172,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       await publishMedia();
     }),
     guest: base !== MEMBERS.base,
+    client,
     request: <T>(path: string, body: Record<string, unknown>) => {
       if (ended || !callId) return Promise.reject(new Error("ended"));
       // Beside the signalling's queue: a caption's transcription takes seconds.

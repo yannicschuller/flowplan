@@ -12,7 +12,8 @@ flowplan-app (`tools/display-mock.mjs`) until the server is ready.
 - **A display is a device, not a person.** It has a token of its own that
   reaches only `/api/display/*`. It has no user id, no mailbox, no settings,
   no search, and never administration rights.
-- **What it shows is given to it.** An administrator assigns content. Every
+- **What it shows is given to it.** An administrator assigns content, or a
+  member on a display of their own (§2). Every
   piece of content is rendered with the read rights of the person who
   assigned it ("shown by"), limited to exactly that page, and checked again
   on every read. When that person loses access or is deactivated, the item
@@ -50,6 +51,28 @@ answer has no `token`, and all requests need the page's own origin.
 The display shows a code; an administrator enters it under Settings →
 Instance → Displays (or scans the QR code) and picks a name, a workspace and
 optionally a room.
+
+**Displays of one's own (#1516).** Every member pairs displays for themselves
+under Settings → Offline & devices (`/api/displays`, `lib/displays/member.ts`;
+browser sessions only). For the display nothing differs: the same code, token
+and state, always `kind: "wall"` and `room: null`. The rules:
+
+- One core with the administration (`manageDisplays`), narrowed to displays
+  with `created_by` = the person, `kind='wall'` and no room. Every other id
+  answers 404. An entry the administration moves into a room, or pairs again,
+  is no longer the member's.
+- Pairing and changing need a membership (not as a guest) in the display's
+  workspace. Refused with 403: rooms, doors, the room overview, opening for
+  presenting, laptop screens. Removing always works.
+- 10 displays per person; members together leave the last 100 of the
+  instance's 500 to the administration.
+- A message sent by a member ends with their membership, as their content does.
+- The instance setting `memberDisplays` (on by default, only while `displays`
+  is on) switches pairing and changing off; paired displays keep running.
+
+`url` in the QR code is the same for everybody: the web app leads
+administrators to the instance's section and everybody else to their own
+(`settingsRouteFor`), also after signing in.
 
 ### POST /api/display/pair (no credential)
 
@@ -136,6 +159,7 @@ first read and the open stream would otherwise be missed.
   },
   "present": null,
   "call": null,
+  "sent": null,
   "share": null,
   "features": { "book": true, "checkin": true, "calls": true, "screenShare": true, "notes": true }
 }
@@ -160,12 +184,15 @@ first read and the open stream would otherwise be missed.
   shown, but not over a black screen.
 - `features`: what is allowed and available; false hides the buttons.
 
+- `sent`: somebody sent their running call here (§8 "A call sent to the
+  display"); null otherwise, absent on an older server.
+
 **What is on screen, highest first:** `message` (urgent) → `call` the display
 is in → `present` → screen share → `power.on === false` (black) → a room
 display within 10 minutes before and during a booking: room view → playlist →
 room view (kind `room`/`door`) or the welcome screen.
 
-"The `call` the display is in" is the one it joined itself: `state.call` alone
+"The `call` the display is in" is the one it joined itself, also one that was sent to it: `state.call` alone
 (another display of the room joined) changes nothing on this one. What is
 covered goes on: a call that starts during a presentation covers it, and the
 presentation is back at its present slide when the display leaves.
@@ -393,7 +420,8 @@ be joined.
 
 ### POST /api/display/call/join `{ "booking": "id", "consent"?: true }`
 
-or `{ "callId": "…" }`, the call of the booking that runs now. Answer:
+or `{ "callId": "…" }`, the call of the booking that runs now or the one that
+was sent here. Answer:
 
 ```json
 { "callId": "uuid", "title": "Sprint planning",
@@ -447,7 +475,8 @@ recording any more. A `recording` event always has the field `recording`.
 | `POST /api/display/call/token` | `{ "callId" }` | a new `media`; needed for a reconnect after `expiresAt` (5 minutes), a running connection lives on |
 | `POST /api/display/call/media` | `{ "callId", "mic", "cam" }` | what the room sends, for the others' lists |
 | `POST /api/display/call/alive` | `{ "callId" }` | every 15 s; 410 `ended`: leave |
-| `POST /api/display/call/leave` | `{ "callId" }` | |
+| `POST /api/display/call/leave` | `{ "callId" }` | also ends a call that was sent here |
+| `POST /api/display/call/speak` | `{ "callId" }` | after a press in the room: may send from now on (a call that was sent here) |
 
 Participants and tracks come from LiveKit itself: `participant.name`, and
 `participant.metadata` = `{ "person", "device", "room"?: true }`; several
@@ -458,6 +487,85 @@ Captions: `call` event `{ "type": "captions", "name": "Anna", "text": "…" }`,
 shown for 6 s, never stored. `{ "callId", "type": "ended" }`: the display is
 out of the call, whatever the reason; disconnect. `call` events go only to the
 display that joined.
+
+### A call sent to the display (#1518)
+
+Somebody in a running call sends it here. The state then has
+
+```json
+"sent": { "id": "uuid", "callId": "uuid", "title": "Meeting", "by": "Anna Berg", "listens": false }
+```
+
+and the display joins **by itself**, nobody presses anything. `by` is a name
+or empty; `title` is "Meeting" (in `lang`) on a room's display and the call's
+own title on a display of one's own. `listens: true`: a display of one's own
+(kind `wall`), which only watches and listens.
+
+- **Join** with `POST /api/display/call/join { "callId": sent.callId }` as soon
+  as `sent` appears. The answer is that of any join, with
+  `"sent": { "by": "Anna Berg", "speak": true | false }` and `publish`
+  false for everything. Token, `media`, `alive`, events and reconnecting are
+  the same as in any call. A display that has not joined after 3 minutes is
+  taken out and the room is free again.
+- **428 `consent`**: the call is recorded. Ask in the room (naming `by`), then
+  join with `consent: true`, or `POST call/leave`. The 3 minutes go on. A
+  display of one's own sends nothing and is never asked.
+- **Microphone and camera: nobody listens into a room from afar.** The token
+  allows nothing to be sent and `call/media` answers 403 until somebody at the
+  display pressed "microphone" or "camera". Only then:
+  `POST /api/display/call/speak { "callId" }` → `{ "publish": { "microphone":
+  true, "camera": true, "screen": false }, "media": { … } }`. The media server
+  gives the running connection the right (`canPublish`) within a moment; if it
+  does not, connect again with this `media`. Then switch on what was pressed.
+  Never call it without a press. 403: a webinar, or a display that only
+  listens (`speak: false`: offer no buttons). Every fresh `call/join` closes
+  it again.
+- **Show who sent it** all the time, and a button that ends it:
+  `POST /api/display/call/leave { "callId" }`, also before it has joined. This
+  ends the sending and frees the room.
+- **The end**: `sent` is null, or has another `id`; the event `ended` and 410
+  come as well. Do not join the same `id` again after ending it here. After a
+  temporary failure try again every 10 seconds while the state still has it.
+- The room is booked meanwhile: `room.current` is a private booking with
+  `join: null`, held until the meeting's end, at most until the next booking.
+  While the call runs and nobody else has the room it is extended by itself.
+  Ending the booking at the display ends the call here too.
+
+What the server decides (`lib/displays/send.ts`, `lib/displays/send-store.ts`):
+
+- The sender is a signed-in member (no guest, demo or API token) who is in the
+  call. Rooms need the right to speak there; the room is open to the call's
+  workspace. The switch `receive_calls` per room display is on by default.
+- Not offered and refused: doors, displays that are off or opted out, rooms
+  that are taken or in use, end-to-end encrypted spaces, no media server.
+- The sending ends when the sender loses access or is removed from the call,
+  not when they only leave it. Sender and moderators take it out.
+- API for the web app: `GET /api/displays/send?call=&client=`,
+  `POST /api/displays/send { call, client, display }` (409: taken),
+  `POST /api/displays/send/{id}/end { call, client }`.
+
+#### Changes for the app
+
+An app that does not know `sent` goes on as before: it shows the room as busy,
+does not join, and the server gives the room free after 3 minutes. To take
+part, the app must do exactly this:
+
+1. Read `state.sent` (optional, may be absent) with every state.
+2. When it appears with a new `id` and the display is in no other call:
+   `call/join { "callId": sent.callId }`, without a press, above playlist,
+   room view, presentation and a black screen, like any call. In another call:
+   leave that one first; the server has already ended it for this display.
+3. Handle 428 with the question for the recording it has already, plus `by`.
+4. Show "Sent by {by}" and "End it here" (`call/leave`) during the call.
+5. Start with the microphone and the camera off. When `sent.speak` is true and
+   `publish.microphone` is false, still show both buttons; a press calls
+   `call/speak`, waits for the right (or reconnects with the new `media`) and
+   then switches on. When `speak` is false, show no buttons but "This display
+   only watches and listens".
+6. When `sent` becomes null or its `id` changes: disconnect, say that the call
+   has ended, show what is due. Remember the `id` that was ended here.
+7. A display of one's own (`kind: "wall"`, no room) can be in a call now: the
+   call view must not need `state.room`.
 
 ### Sharing a laptop screen
 

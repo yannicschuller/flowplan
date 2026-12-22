@@ -27,7 +27,8 @@ export function installMailRelay(server: { prototype: unknown }) {
         // Nothing is read until the relay listens (its first message may
         // come right after the handshake).
         socket.pause();
-        void import("./mail-relay")
+        // Through the core (lib/server-core.ts), as from everywhere at the start.
+        void import("./server-core")
           .then(({ handleMailRelayUpgrade }) => handleMailRelayUpgrade(req, socket, head))
           .catch(() => socket.destroy());
         return true;

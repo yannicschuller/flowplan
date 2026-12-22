@@ -8,7 +8,7 @@
 // both. Everything it shows comes from the session (components/calls/
 // call-session.ts); no inline styles: positions go through CSS custom
 // properties set from script (app/calls.css).
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import {
   Aperture,
   Check,
@@ -20,6 +20,7 @@ import {
   Microphone,
   MicrophoneSlash,
   MonitorArrowUp,
+  MonitorPlay,
   PaperPlaneRight,
   PhoneCall,
   PhoneDisconnect,
@@ -61,6 +62,9 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 // A conversation's call writes its chat into the conversation (#951),
 // loaded only for such a call.
 const ConversationCallChat = dynamic(() => import("./call-conversation-chat").then((m) => ({ default: m.ConversationCallChat })), { ssr: false });
+
+// The displays a call can go to (#1518), loaded when somebody asks for them.
+const SendDisplay = dynamic(() => import("./send-display"), { ssr: false });
 
 type Self = { id: string; name: string; admin?: boolean };
 const noop = () => () => {};
@@ -501,9 +505,11 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
 // call's tools (the "Werkzeuge" tab).
 function MoreMenu({ view, session, settings, onSettings, onTools }: { view: SessionView; session: CallSession; settings: boolean; onSettings: () => void; onTools: () => void }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),
+    [sending, setSending] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button });
+  const stopSending = useCallback(() => setSending(false), []);
   const video = videoAllowed(view.mode);
   const background = (view.blur ? view.effect : view.lastEffect).kind === "image" ? t("Virtueller Hintergrund", "Virtual background") : t("Hintergrund weichzeichnen", "Blur background");
   const pick = (run: () => void) => () => {
@@ -532,11 +538,17 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
             <GearSix size={18} aria-hidden /> <span className="call-menu-text">{t("Geräte und Einstellungen", "Devices and settings")}</span>
             <Check size={16} className="call-menu-check" aria-hidden />
           </button>
+          {view.call?.displays && !session.guest && (
+            <button type="button" role="menuitem" className="call-menu-item" onClick={pick(() => setSending(true))}>
+              <MonitorPlay size={18} aria-hidden /> <span className="call-menu-text">{t("An Display senden", "Send to a display")}</span>
+            </button>
+          )}
           <button type="button" role="menuitem" className="call-menu-item" onClick={pick(onTools)}>
             <Wrench size={18} aria-hidden /> <span className="call-menu-text">{t("Werkzeuge", "Tools")}</span>
           </button>
         </div>
       )}
+      {sending && <SendDisplay view={view} session={session} onClose={stopSending} />}
     </>
   );
 }

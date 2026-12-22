@@ -4,7 +4,7 @@
 // server's side has its own tests; here scripts/gallery/display-seed.ts
 // answers. No spec depends on today: the page's time is the state's `at`.
 import { expect, test, type Page } from "@playwright/test";
-import { AT, booking, CALL_FEATURES, callBooking, joined, NOTES, PRESENT, room, routeDisplay, routeLive, share, state } from "../../scripts/gallery/display-seed";
+import { AT, booking, CALL_FEATURES, callBooking, joined, joinedSent, NOTES, PRESENT, room, routeDisplay, routeLive, sent, share, state } from "../../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 test.use({ viewport: { width: 1280, height: 720 }, locale: "en-GB" });
@@ -327,7 +327,7 @@ test("the page is its own: a strict policy, none of the app's files", async ({ r
   expect(response.status()).toBe(200);
   expect(response.headers()["content-security-policy"]).toBe("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   const html = await response.text();
-  expect(html).not.toMatch(/_next|style=|<script>/);
+  expect(html).not.toMatch(/_next|style=|<script>/i);
   expect((await request.get("/display/display.js")).status()).toBe(200);
   // Its service worker looks after /display, above its own folder.
   expect((await request.get("/display/sw.js")).headers()["service-worker-allowed"]).toBe("/display");
@@ -409,6 +409,71 @@ test("in a call: a broken connection is taken up again, the end is said, a missi
   await live(page, (it) => it.on.lost());
   await expect(page.getByRole("status")).toHaveText("The room is no longer in the call.");
   await expect(button(page, "Join the meeting")).toBeVisible();
+});
+test("a call sent to the room: it joins by itself, silent until a press here, and ends here or there", async ({ page }) => {
+  await routeLive(page, { me: "Alster", quiet: true, people: ["Ben Short"], cameras: ["Ben Short"] });
+  const inRoom = { room: room(booking({ private: true, title: undefined, organizer: undefined, checkin: null })), features: CALL_FEATURES };
+  const server = await routeDisplay(page, state({ ...inRoom, sent: sent() }));
+  const bodies = (path: string) => server.requests.filter((r) => r.path === path).map((r) => r.body);
+  let speaks = true;
+  server.answer = (path) => {
+    if (path === "call/join") return { status: 200, json: joinedSent() };
+    if (path !== "call/speak") return null;
+    return speaks ? { status: 200, json: { publish: { microphone: true, camera: true, screen: false }, media: { url: "wss://livekit.example", token: "may", expiresAt: 0 } } } : { status: 403, json: { error: "Not now." } };
+  };
+  await open(page);
+  await appears(page, "Sent by Ben Short");
+  await expect(page.getByText("The microphone and the camera stay off until somebody here switches them on.")).toBeVisible();
+  expect(bodies("call/join")).toEqual([{ callId: "call" }]);
+  expect(bodies("call/speak")).toEqual([]);
+  expect(await live(page, (it) => [it.mic, it.cam])).toEqual([false, false]);
+  // Refused: said, and nothing is on.
+  speaks = false;
+  await button(page, "Switch the microphone on").click();
+  await expect(page.getByRole("status")).toContainText("Not now.");
+  expect(await live(page, (it) => it.mic)).toBe(false);
+  // The media server says that it may now: on without a new connection.
+  speaks = true;
+  await button(page, "Switch the microphone on").click();
+  await expect.poll(() => bodies("call/speak").length).toBe(2);
+  await live(page, (it) => ((it.may = true), it.on.change()));
+  await expect
+    .poll(async () => (await page.clock.runFor(200), await live(page, (it) => it.mic)), { intervals: [100] })
+    .toBe(true);
+  expect(await live(page, (it) => it.connects)).toEqual(["t"]);
+  // Ended here: told to the server, and not joined again while the old state stands.
+  await button(page, "End it here").click();
+  await expect.poll(() => bodies("call/leave")).toEqual([{ callId: "call" }]);
+  await pass(page, 5000);
+  expect(bodies("call/join")).toHaveLength(1);
+  // The next one, taken back by its sender.
+  server.state = state({ ...inRoom, sent: sent({ id: "second", by: "Cem Yilmaz" }) });
+  server.events.push({ event: "state" });
+  await appears(page, "Sent by Cem Yilmaz");
+  server.state = state(inRoom);
+  server.events.push({ event: "state" });
+  await appears(page, "The call on this display has ended.");
+  await expect(button(page, "End it here")).toHaveCount(0);
+  expect(bodies("call/leave")).toHaveLength(1);
+});
+test("a call sent to one's own display: watch and listen, no microphone; a recording asks a room first", async ({ page }) => {
+  await routeLive(page, { me: "Living room", quiet: true, people: ["Ben Short"], screens: [{ name: "Ben Short" }] });
+  const server = await routeDisplay(page, state({ display: { id: "d", name: "Living room", kind: "wall" }, sent: sent({ listens: true, title: "Sprint planning" }), features: CALL_FEATURES }));
+  let consent = false;
+  server.answer = (path, body) => (path !== "call/join" ? null : consent && !body.consent ? { status: 428, json: { error: "Recorded.", code: "consent" } } : { status: 200, json: joinedSent(!consent ? false : true, { me: "me", title: "Sprint planning" }) });
+  await open(page);
+  await appears(page, "This display only watches and listens.");
+  await expect(scene(page).locator(".shared-screen video")).toBeVisible();
+  await expect(page.getByRole("button", { name: /microphone|camera/ })).toHaveCount(0);
+  // Not a participant of its own.
+  await expect(scene(page).getByText("Living room")).toHaveCount(0);
+  consent = true;
+  server.state = state({ room: room(null), sent: sent({ id: "second" }), features: CALL_FEATURES });
+  server.events.push({ event: "state" });
+  await appears(page, "Agree and join");
+  await expect(page.getByText("Sent by Ben Short. This call is being recorded. Does everybody in the room agree?")).toBeVisible();
+  await button(page, "Agree and join").click();
+  await appears(page, "The microphone and the camera stay off until somebody here switches them on.");
 });
 test("why the room can't join: not begun, elsewhere, or from the door", async ({ page }) => {
   const server = await routeDisplay(page, state({ room: room(callBooking({ join: { kind: "flowplan", available: false, reason: "not_started" } })), features: CALL_FEATURES }));

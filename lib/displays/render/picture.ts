@@ -23,6 +23,7 @@ import { sanitizeDrawioSvg } from "../../drawio-svg";
 import { inkPicture } from "../../ink-export";
 import { withLookups } from "../../resolve-ahead";
 import { whiteboardSnapshotItems } from "../../whiteboard";
+import { isBoardFlowlet } from "../../flowlet-surfaces";
 import { frameMembers } from "../../whiteboard-frames";
 import { connectorPoint } from "../../whiteboard-model";
 import { whiteboardSvg, type WhiteboardSvgContext } from "../../whiteboard-svg";
@@ -136,7 +137,8 @@ const wanted = (node: PMNode) => node.type.name === "flowDiagram" || node.type.n
 // names and pictures the display may show; "" for an empty board. Without
 // `drawn` its pictures are only named: enough to tell whether it changed.
 async function boardSvg(reader: Reader, page: Page, drawn: boolean, frame = ""): Promise<string> {
-  let items = await whiteboardSnapshotItems(page);
+  // A Flowlet's frame (#1318) has no place on a display: left out.
+  let items = (await whiteboardSnapshotItems(page)).filter((item) => !isBoardFlowlet(item));
   if (frame) {
     const own = items.find((item) => item.id === frame && item.type === "frame");
     // A frame that is gone, or left out of the presentation meanwhile.

@@ -20,7 +20,7 @@ import { FLOWPLAN_THEME } from "../mobile-widget-theme";
 import { roomState } from "../rooms";
 import { mediaServerConfigured } from "../calls/media-config";
 import { sharpModule } from "../sharp-module";
-import { callTitle, roomCall } from "./call-rooms";
+import { displayCalls, type SentCall } from "./call-rooms";
 import { displayLocale, renderContext } from "./context";
 import { notesAvailable, notesHosts } from "./notes";
 import { presentHost, presentState, type Present } from "./present";
@@ -91,6 +91,8 @@ export type DisplayState = {
   present: Present | null;
   // The call the room is in, on every display of the room.
   call: { callId: string; title: string; since: number } | null;
+  // Somebody sent their meeting here (#1518): the display joins by itself.
+  sent: SentCall | null;
   share: ShareState | null;
   features: { book: boolean; checkin: boolean; calls: boolean; screenShare: boolean; notes: boolean };
 };
@@ -122,8 +124,11 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
     }
     const room = await roomOf(display, now, lang);
     const brand = await brandFor(null);
-    const inCall = room && display.room_id ? await roomCall(display.room_id, now) : undefined;
+    const { call, sent } = await displayCalls(display, now, lang);
     const { share, tag } = await shareState(display, now);
+    // A member's own words go with their membership (#1516).
+    const message = messageOf(display, now);
+    const said = message && (!message.by || (await renderContext(display, message.by, now)));
     const state: DisplayState = {
       version: 1,
       at: now,
@@ -134,11 +139,12 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
       brand: { name: brand.name || brand.appName, accent: brand.accent || FLOWPLAN_THEME.accent, logoUrl: brand.logo ? `/api/display/media/logo?v=${createHash("sha256").update(brand.logo).digest("hex").slice(0, 12)}` : null },
       appearance: display.appearance,
       power: powerAt(schedule, display.zone, now),
-      message: messageOf(display, now),
+      message: said ? { id: message.id, text: message.text, level: message.level, until: message.until } : null,
       room,
       playlist: { rotateSeconds: Number(display.rotate_seconds), items: playlist, until: due.until },
       present: await presentState(display, now),
-      call: inCall && display.room_id ? { callId: inCall.call_id, title: await callTitle(inCall.slot_id, display.room_id, lang), since: Number(inCall.joined_at) } : null,
+      call,
+      sent,
       share,
       features: { book: !!room, checkin: !!room, calls: !!room && mediaServerConfigured(), screenShare: shareAllowed(display), notes: await notesAvailable(display, now) },
     };

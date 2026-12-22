@@ -102,6 +102,10 @@ export async function triggerMatches(type: string, config: Payload, event: Workf
       if (config.senders === "any") return true;
       return verdict !== "fail";
     }
+    // A Flowlet's event (#1318): the Flowlet is the lookup's scope; one
+    // from the start page has no page, so only "the whole workspace" fits.
+    case "trigger.flowlet.event":
+      return config.flowlet === event.scope_id && config.event === payload.event && (await inScope(config.scope as WorkflowScope, event.page_id));
     case "trigger.page.created": {
       const kinds = (config.kinds as string[]) || [];
       if (kinds.length && !kinds.includes(String(payload.kind || ""))) return false;
@@ -240,6 +244,8 @@ export async function triggerOutput(
       return { body: payload.body ?? null, query: payload.query || {}, headers: payload.headers || {}, receivedAt: payload.receivedAt || new Date().toISOString() };
     case "trigger.mail.received":
       return { mail: payload.mail || {}, authenticated: payload.authenticated || "unknown" };
+    case "trigger.flowlet.event":
+      return { event: payload.event ?? "", values: payload.values || {}, page: event.page_id ? await pageValue(event.page_id) : null, actor };
     case "trigger.journal.day":
       return {
         day: event.page_id ? await pageValue(event.page_id) : null,

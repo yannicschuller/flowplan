@@ -359,7 +359,7 @@ class Converter {
         if (page?.kind !== "database") return this.unsupported(out, label);
         const view = linkedView(a.views);
         const db = await openDatabase(this.reader, page, view ?? undefined);
-        const table = db && view?.type !== "form" ? await recordTable(db) : null;
+        const table = db && view?.type !== "form" && view?.type !== "flowlet" ? await recordTable(db) : null;
         if (!table) return this.unsupported(out, label, page.title);
         this.push(out, { type: "heading", level: 3, spans: [{ text: this.take(line(page.title) || label) }] });
         const rows = [table.columns.map((c): Span[] => [{ text: c.name }]), ...table.rows.map((r) => r.cells.map((c): Span[] => (c.text ? [{ text: c.text, ...(c.color ? { color: c.color } : {}) }] : [])))];

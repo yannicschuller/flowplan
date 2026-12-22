@@ -7,6 +7,7 @@ import { aiClassify, aiExtract, aiPrompt, aiSummarize, aiTitle } from "./ai";
 import { httpRequest } from "./http";
 import { pdfCreate } from "./pdf";
 import { journalAppend, journalRead } from "./journal";
+import { flowletAction } from "./flowlet";
 import type { NodeImpl } from "./types";
 
 export const NODE_IMPLS: Record<string, NodeImpl> = {
@@ -22,6 +23,7 @@ export const NODE_IMPLS: Record<string, NodeImpl> = {
   "action.record.find": recordFind,
   "action.record.template": recordTemplate,
   "action.record.reply": recordReply,
+  "action.flowlet.run": flowletAction,
   "action.page.create": pageCreate,
   "action.page.append": pageAppend,
   "action.page.tag": pageTag,

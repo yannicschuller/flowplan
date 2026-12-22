@@ -114,7 +114,7 @@ test("starting a call in a direct conversation: the announcement rings the other
   assert.equal(await status(() => act(ed, { action: "chat.send", channelId: dm.id, text: "", call: true })), 409);
   assert.notEqual(localizedMessage(chatCalls.CHAT_CALL_TEXTS.notInCall, "en"), chatCalls.CHAT_CALL_TEXTS.notInCall);
   const heard: { to: string[]; quiet: string[] }[] = [];
-  const forget = store.registerCallRingHook((ring) => void heard.push({ to: [...ring.to].sort(), quiet: ring.quiet }));
+  const forget = store.registerCallRingHook("test", (ring) => void heard.push({ to: [...ring.to].sort(), quiet: ring.quiet }));
   // Olga does not want to be disturbed: rung quietly, no push.
   await act(olga, { action: "chat.dnd", until: Date.now() + 3_600_000 });
   const { call } = await store.joinCall(ed, context, client());
@@ -141,7 +141,7 @@ test("starting a call in a direct conversation: the announcement rings the other
 test("a channel's call shows a notice; only the mentioned people ring – never through POST /api/calls/ring", async () => {
   const context = { kind: "channel" as const, id: general.id };
   const heard: string[][] = [];
-  const forget = store.registerCallRingHook((ring) => void heard.push(ring.to));
+  const forget = store.registerCallRingHook("test", (ring) => void heard.push(ring.to));
   const edClient = client();
   const { call } = await store.joinCall(ed, context, edClient);
   // @channel rings nobody, a plain announcement neither.

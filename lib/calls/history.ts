@@ -37,7 +37,8 @@ async function present(callId: string): Promise<Present[]> {
     callId,
   );
   const { extraParticipants } = await import("./extras");
-  const guests = await extraParticipants(callId).catch(() => []);
+  // Somebody's own display is no attendee of its own (#1518).
+  const guests = (await extraParticipants(callId).catch(() => [])).filter((g) => g.kind !== "display");
   return [
     ...members.map((m) => ({ id: m.user_id, name: m.name, guest: false, joinedAt: Number(m.joined_at) })),
     ...guests.map((g) => ({ id: g.id, name: g.name, guest: true, room: g.kind === "room", joinedAt: Number(g.joinedAt) })),
@@ -95,7 +96,7 @@ export async function noteCallChange(row: CallRow, ended: boolean, now = Date.no
 
 // ---- Rings ----
 
-registerCallRingHook(async (ring) => {
+registerCallRingHook("history", async (ring) => {
   if (ring.context.kind !== "channel" && ring.context.kind !== "direct") return;
   const row = await callRow(ring.callId);
   if (!row) return;

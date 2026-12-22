@@ -102,7 +102,7 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
       exceptions: await count("SELECT COUNT(*) n FROM workspaces WHERE quota_mb IS NOT NULL"),
     },
     extensions: {
-      plugins: await count("SELECT COUNT(*) n FROM plugins"),
+      plugins: await count("SELECT COUNT(*) n FROM plugins WHERE kind<>'bundle' OR active_version IS NOT NULL"),
       domains: await count("SELECT COUNT(*) n FROM custom_domains"),
       domainsVerified: await count("SELECT COUNT(*) n FROM custom_domains WHERE verified_at IS NOT NULL"),
       domainsFailing: await count("SELECT COUNT(*) n FROM custom_domains WHERE last_error IS NOT NULL"),

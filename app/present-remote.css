@@ -55,6 +55,29 @@
   margin: var(--space-3) 0 0;
   font-size: var(--text-sm);
 }
+/* "Send to a display" from a call (#1518): the same rows, in sections. */
+.send-display .call-hint + section,
+.send-display section + section,
+.send-display section + p {
+  margin-top: var(--space-4);
+}
+.send-display h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.present-dialog-list .send-display-sent {
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.send-display-sent > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.send-display-sent > span {
+  flex: 1;
+}
 .present-remote-overlay {
   position: fixed;
   inset: 0;

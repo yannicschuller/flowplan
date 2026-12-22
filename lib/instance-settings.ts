@@ -243,6 +243,9 @@ export const instanceSettingsSchema = z.object({
   // devices. Off (the default), nothing can be paired and paired displays
   // get no answer; their entries stay.
   displays: z.boolean().default(false),
+  // Members pair displays of their own (#1516, lib/displays/member.ts), only
+  // while displays are on. Off, what they paired keeps running.
+  memberDisplays: z.boolean().default(true),
   feedback: z.enum(["github", "form", "off"]).default("github"),
   feedbackForm: z
     .object({ pageId: z.string().uuid(), viewId: z.string().regex(/^[\w-]{1,64}$/) })
@@ -312,6 +315,7 @@ const defaults: InstanceSettings = {
   mailRelayDenyHosts: [],
   mailRelayAllowHosts: [],
   displays: false,
+  memberDisplays: true,
   feedback: "github",
   feedbackForm: null,
   callRecordingDays: 30,

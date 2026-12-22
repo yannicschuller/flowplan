@@ -11,7 +11,7 @@ export function displayTexts(locale: Locale) {
     tag: localeTag(locale),
     // Pairing
     pairTitle: t("Dieses Display verbinden", "Connect this display"),
-    pairHow: t("In Flowplan: Einstellungen → Instanz → Displays. Dort diesen Code eingeben oder den QR-Code scannen.", "In Flowplan: Settings → Instance → Displays. Enter this code there or scan the QR code."),
+    pairHow: t("Scanne den QR-Code oder gib diesen Code in Flowplan ein: Einstellungen → Offline & Geräte. Displays für Räume koppelt die Verwaltung unter Instanz → Displays.", "Scan the QR code or enter this code in Flowplan: Settings → Offline & devices. Administrators pair displays for rooms under Instance → Displays."),
     pairWaiting: t("Wartet auf die Verbindung …", "Waiting for the connection …"),
     pairOff: t("Displays sind auf dieser Instanz ausgeschaltet. Ein Administrator kann sie unter Einstellungen → Instanz → Displays einschalten.", "Displays are switched off on this instance. An administrator can switch them on under Settings → Instance → Displays."),
     pairDeclined: t("Die Verbindung wurde abgelehnt.", "The connection was declined."),
@@ -55,6 +55,14 @@ export function displayTexts(locale: Locale) {
     noCamera: t("Die Kamera lässt sich nicht einschalten. Ist eine angeschlossen und im Browser erlaubt?", "The camera can't be switched on. Is one connected and allowed in the browser?"),
     leave: t("Verlassen", "Leave"),
     callEnded: t("Der Raum ist nicht mehr im Anruf.", "The room is no longer in the call."),
+    // Sent here by somebody in the call (#1518)
+    sentBy: t("Gesendet von {0}", "Sent by {0}"),
+    sentComing: t("{0} sendet einen Anruf an dieses Display …", "{0} is sending a call to this display …"),
+    sentQuiet: t("Mikrofon und Kamera bleiben aus, bis sie hier jemand einschaltet.", "The microphone and the camera stay off until somebody here switches them on."),
+    sentWatches: t("Dieses Display schaut und hört nur zu.", "This display only watches and listens."),
+    sentEnd: t("Hier beenden", "End it here"),
+    sentEnded: t("Der Anruf auf diesem Display ist beendet.", "The call on this display has ended."),
+    soundOn: t("Ton einschalten", "Switch the sound on"),
     recording: t("Wird aufgezeichnet", "Being recorded"),
     recordedJoin: t("Dieser Anruf wird aufgezeichnet. Sind alle im Raum einverstanden?", "This call is being recorded. Does everybody in the room agree?"),
     recordingAsk: t("{0} möchte den Anruf aufzeichnen. Sind alle im Raum einverstanden?", "{0} would like to record the call. Does everybody in the room agree?"),

@@ -80,7 +80,7 @@ export function RecordingNotice({ view, session }: { view: SessionView; session:
   const what = r.kind === "audio" ? t("nur Ton", "audio only") : t("Bild und Ton", "video and audio");
   if (r.status === "consent") {
     const agreed = r.agreed.includes(view.self.id);
-    const people = view.call?.people.length ?? 0;
+    const people = view.call?.people.filter((p) => p.kind !== "display").length ?? 0;
     return (
       <section className="call-recording asking" role="status" aria-label={t("Aufzeichnung", "Recording")}>
         <p>

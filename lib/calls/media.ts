@@ -263,7 +263,7 @@ export async function closeBreakouts(user: Identity | null, callId: string, clie
 
 // The timer: when the rooms' time is up, everyone comes back by itself
 // (checked with the keepalives, every 15 seconds).
-registerCallTick(async (row, now, ended) => {
+registerCallTick("media", async (row, now, ended) => {
   if (ended) return;
   const b = breakoutOf(row);
   if (!b?.endsAt || b.endsAt > now) return;

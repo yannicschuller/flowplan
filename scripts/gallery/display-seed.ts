@@ -204,7 +204,7 @@ export async function routeDisplay(page: Page, first: State | null): Promise<Dis
 
 // Instead of public/display/live.js: the people and screens a test names,
 // with drawn pictures. window.__live says what the page asked of it.
-export type Cast = { me: string; people?: string[]; cameras?: string[]; speaking?: string; screens?: { name: string; own?: boolean }[]; more?: number; noMicrophone?: boolean };
+export type Cast = { me: string; people?: string[]; cameras?: string[]; speaking?: string; screens?: { name: string; own?: boolean }[]; more?: number; noMicrophone?: boolean; quiet?: boolean };
 function fakeLive(cast: Cast) {
   const drawn = (name: string, wide: boolean, at: number) => {
     const canvas = document.createElement("canvas");
@@ -230,7 +230,7 @@ function fakeLive(cast: Cast) {
     setInterval(draw, 200);
     return canvas.captureStream(5).getVideoTracks()[0];
   };
-  const it = { mic: false, cam: false, closed: 0, connects: [] as string[], on: null as { change(): void; lost(): void } | null, cast };
+  const it = { mic: false, cam: false, may: !cast.quiet, silent: false, closed: 0, connects: [] as string[], on: null as { change(): void; lost(): void } | null, cast };
   const tracks = new Map<string, MediaStreamTrack>();
   const track = (name: string, wide: boolean, at = 0) => {
     const key = `${name} ${wide}`;
@@ -250,7 +250,8 @@ function fakeLive(cast: Cast) {
         screens: (it.cast.screens || []).map((s) => ({ id: s.name, name: s.name, own: !!s.own, track: track(s.name, true) })),
         more: it.cast.more || 0,
       }),
-      mine: () => ({ mic: it.mic, cam: it.cam, may: true }),
+      mine: () => ({ mic: it.mic, cam: it.cam, may: it.may }),
+      sounds: () => !it.silent,
       microphone: async (wanted: boolean) => {
         if (it.cast.noMicrophone) throw new Error("NotFoundError");
         it.mic = wanted;
@@ -260,21 +261,69 @@ function fakeLive(cast: Cast) {
         it.cam = wanted;
         on.change();
       },
-      play: () => {},
+      play: () => {
+        it.silent = false;
+        on.change();
+      },
       close: () => void it.closed++,
     };
   };
 }
 // The function goes over as text; tsx names its inner ones with a helper.
 export async function routeLive(page: Page, cast: Cast) {
-  await page.route("**/display/live.js*", (route) => route.fulfill({ contentType: "text/javascript", body: `var __name = (f) => f;(${fakeLive.toString()})(${JSON.stringify(cast)});` }));
+  await page.route("**/display/live.js*", (route) => route.fulfill({ contentType: "text/javascript", body: `var __name = (f) => f;(${fakeLive.toString()})(${JSON.stringify(cast).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)});` }));
 }
 export const CALL_FEATURES = { book: true, checkin: true, calls: true, screenShare: true };
 export const callBooking = (more: Partial<Booking> = {}) => booking({ join: { kind: "flowplan", available: true }, ...more });
 export const joined = (more: Record<string, unknown> = {}) => ({ callId: "call", title: "Sprint planning", media: { url: "wss://livekit.example", token: "t", expiresAt: 0 }, me: "room", publish: { microphone: true, camera: true, screen: false }, captions: false, recording: null, ...more });
+// Somebody sent their call here (#1518): the state says it, the display
+// joins, and may send nothing until somebody in the room presses.
+export const sent = (more: Partial<NonNullable<State["sent"]>> = {}): NonNullable<State["sent"]> => ({ id: "sent", callId: "call", title: "Meeting", by: "Ben Short", listens: false, ...more });
+export const joinedSent = (speak = true, more: Record<string, unknown> = {}) => joined({ title: "Meeting", publish: { microphone: false, camera: false, screen: false }, sent: { by: "Ben Short", speak }, ...more });
 export const share = (active: string | null = null, room = "share.1"): NonNullable<State["share"]> => ({
   code: "7K4M2QXP",
   url: "https://flowplan.example/share-screen/7K4M2QXP",
   expiresAt: AT + 15 * MINUTE,
   active: active ? { id: room, name: active, media: { url: "wss://livekit.example", token: `x.${Buffer.from(JSON.stringify({ video: { room } })).toString("base64url")}.${Math.random()}`, expiresAt: AT + 240 * MINUTE } } : null,
 });
+
+/* ---------- "Send to a display" in the app (#1518) ---------- */
+
+export type SendList = { rooms: unknown[]; own: unknown[]; sent: { id: string; displayId: string; name: string; own: boolean; by: string | null; joined: boolean; mayEnd: boolean }[] };
+export const sendList = (): SendList => ({
+  rooms: [
+    { id: "alster", name: "Alster", display: null, capacity: 8, until: null },
+    { id: "elbe", name: "Elbe", display: null, capacity: 14, until: AT + 100 * MINUTE },
+  ],
+  own: [{ id: "living", name: "Living room" }],
+  sent: [],
+});
+// A server under test has no media server, so no call can go to a display:
+// the app hears here that this one can, and who else is in it.
+export async function routeSend(page: Page, list: SendList, more: unknown[] = []) {
+  // As text, not a function (see fakeBiometricApp in scenes.ts): with tsx it
+  // threw in the page, and the gallery's calls had no displays.
+  await page.addInitScript(`(() => {
+    const people = ${JSON.stringify(more)};
+    const change = (value) => {
+      for (const call of [value, value?.call]) if (call && typeof call === "object" && Array.isArray(call.people) && "displays" in call) [call.displays, call.people] = [true, call.people.concat(people)];
+      return value;
+    };
+    const parse = JSON.parse,
+      json = Response.prototype.json;
+    JSON.parse = (text, reviver) => change(parse(text, reviver));
+    Response.prototype.json = async function () {
+      return change(await json.call(this));
+    };
+  })();`);
+  const requests: { path: string; body: any }[] = [];
+  const server = { list, requests, refuse: "" };
+  await page.route(/\/api\/displays\/send(\/|\?|$)/, async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") return await route.fulfill({ json: server.list });
+    requests.push({ path: new URL(request.url()).pathname.replace("/api/displays/", ""), body: request.postDataJSON() });
+    if (server.refuse) return await route.fulfill({ status: 409, json: { error: server.refuse } });
+    await route.fulfill({ json: { id: "sent" } });
+  });
+  return server;
+}

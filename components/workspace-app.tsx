@@ -192,6 +192,7 @@ import { Collapse, useLeaving } from "./motion";
 import dynamic from "next/dynamic";
 import { PageCommentField } from "./page-comment-field";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { FlowletEditorHost } from "@/components/flowlet-editor-host";
 import { showOnDisplay } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -10812,6 +10813,7 @@ export default function WorkspaceApp({
     </StepDescribeProvider>
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
+    <FlowletEditorHost />
     </AiProvider>
   );
 }

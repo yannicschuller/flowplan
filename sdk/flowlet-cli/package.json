@@ -1,0 +1,11 @@
+{
+  "name": "flowplan-flowlet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Command line tool for Flowlets, Flowplan's block extensions: init, dev, check, pack, publish",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": { "flowlet": "bin/flowlet.mjs" },
+  "files": ["bin", "src", "dist", "template", "SKILL.md", "README.md"],
+  "engines": { "node": ">=20.15.0" }
+}

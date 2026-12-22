@@ -62,7 +62,7 @@ import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
 import { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board";
-import { extraDevices, extraParticipants, extraScreens, loadExtras } from "./extras";
+import { extraDevices, extraParticipants, extraScreens, loadExtras, type SentBy } from "./extras";
 import { silencedPeople } from "../chat-presence";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
 import { revokeCallTokens } from "./app-tokens";
@@ -94,8 +94,11 @@ export type Participant = {
   moderator: boolean;
   // A guest without an account (#953, lib/calls/extras.ts).
   guest?: boolean;
-  // A meeting room (#1475): `guest` as well – no account, never moderates.
-  kind?: "room";
+  // A meeting room (#1475) or a person's own display (#1518): `guest` as
+  // well – no account, never moderates.
+  kind?: "room" | "display";
+  // Sent there by somebody in the call (#1518): they and the moderators end it.
+  sent?: SentBy;
   // The devices they added beside the main one (absent: just the one).
   devices?: DeviceView[];
 };
@@ -291,7 +294,7 @@ export async function view(row: CallRow): Promise<CallView> {
   }));
   // Guests of a meeting's guest link (#953): they speak, never moderate.
   for (const g of await extraParticipants(row.id))
-    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: g.speaker !== false, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true, ...(g.kind ? { kind: g.kind } : {}), ...(g.devices?.length ? { devices: g.devices } : {}) });
+    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: g.speaker !== false, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true, ...(g.kind ? { kind: g.kind } : {}), ...(g.sent ? { sent: g.sent } : {}), ...(g.devices?.length ? { devices: g.devices } : {}) });
   const starter = row.started_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.started_by) : undefined;
   const features = await callFeaturesOf(row);
   return {
@@ -731,15 +734,16 @@ export async function participant(user: Identity, callId: string, clientId: stri
 // Hooks of the media features (lib/calls/media.ts): what follows when
 // someone leaves or a keepalive passes – a consent completed by a leaver,
 // a lapsed request, a breakout timer run out, a recording of a call that
-// ended. Registered there, so this module stays free of them.
+// ended. Registered there, so this module stays free of them; by name, as
+// a module the build loads twice registers twice (./extras.ts).
 type CallTick = (row: CallRow, now: number, ended: boolean) => Promise<void>;
-const tickHooks = ((globalThis as { flowplanCallTicks?: Set<CallTick> }).flowplanCallTicks ??= new Set());
-export function registerCallTick(hook: CallTick) {
-  tickHooks.add(hook);
+const tickHooks: Map<string, CallTick> = ((globalThis as { flowplanCallTicks?: Map<string, CallTick> }).flowplanCallTicks ??= new Map());
+export function registerCallTick(name: string, hook: CallTick) {
+  tickHooks.set(name, hook);
 }
 async function ticks(row: CallRow, now: number, ended: boolean) {
   await loadExtras();
-  for (const hook of tickHooks)
+  for (const hook of tickHooks.values())
     try {
       await hook(row, now, ended);
     } catch (error) {
@@ -950,12 +954,12 @@ export type RingHook = (ring: {
   to: string[];
   quiet: string[];
 }) => void | Promise<void>;
-const runtime = globalThis as { flowplanCallRingHooks?: Set<RingHook>; flowplanCallRings?: Map<string, number> };
-const ringHooks = (runtime.flowplanCallRingHooks ??= new Set());
+const runtime = globalThis as { flowplanCallRingHooks?: Map<string, RingHook>; flowplanCallRings?: Map<string, number> };
+const ringHooks: Map<string, RingHook> = (runtime.flowplanCallRingHooks ??= new Map());
 const rung = (runtime.flowplanCallRings ??= new Map());
-export function registerCallRingHook(hook: RingHook) {
-  ringHooks.add(hook);
-  return () => void ringHooks.delete(hook);
+export function registerCallRingHook(name: string, hook: RingHook) {
+  ringHooks.set(name, hook);
+  return () => void ringHooks.delete(name);
 }
 // POST /api/calls/ring: someone in the call rings people. In a channel
 // nobody is rung this way – only the announcement's mentions ring there.
@@ -995,7 +999,7 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
     await noteRings(callId, user.id, to, quiet, now);
     const by = { id: user.id, name: user.name.slice(0, 200) };
     ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) ? { quiet: true } : {}) })));
-    for (const hook of ringHooks)
+    for (const hook of ringHooks.values())
       try {
         await hook({ callId, context, workspaceId: row.workspace_id, by, to, quiet: [...quiet] });
       } catch (error) {
