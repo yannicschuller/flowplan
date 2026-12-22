@@ -327,7 +327,7 @@ test("the page is its own: a strict policy, none of the app's files", async ({ r
   expect(response.status()).toBe(200);
   expect(response.headers()["content-security-policy"]).toBe("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   const html = await response.text();
-  expect(html).not.toMatch(/_next|style=|<script>/);
+  expect(html).not.toMatch(/_next|style=|<script>/i);
   expect((await request.get("/display/display.js")).status()).toBe(200);
   // Its service worker looks after /display, above its own folder.
   expect((await request.get("/display/sw.js")).headers()["service-worker-allowed"]).toBe("/display");
