@@ -343,7 +343,7 @@ import { publicAppearanceSchema } from "./public-appearance";
 import { publishSpace, spacePublication } from "./space-publication";
 import { protectionChanges } from "./share-access";
 import { adminResetTwoFactor } from "./two-factor";
-import { manageShareLink, listShareLinks } from "./share-links";
+import { manageShareLink, shareLinksFor } from "./share-links";
 import { assertMayPublish } from "./public-sharing";
 import { recordShareCommand, recordShares } from "./record-share";
 import { relatedForView, validateDatabaseRelations } from "./related-data";
@@ -982,7 +982,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       images: await pageImages(pid),
       files: await pageFiles(pid, await hiddenFileIds(user, p)),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -1017,7 +1017,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       page: p,
       images: await pageImages(pid),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -1047,7 +1047,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       page: p,
       images: await pageImages(pid),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -1061,7 +1061,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       page: p,
       images: await pageImages(pid),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -1096,7 +1096,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     page: p,
     images: await pageImages(pid),
     publication: await publicationSettings(pid),
-    shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+    shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
     role,
     comments,
     snapshots,
