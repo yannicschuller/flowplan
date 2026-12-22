@@ -168,7 +168,7 @@ import { PageBreadcrumb } from "./page-breadcrumb";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/lib/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/lib/sidebar-branch";
 import type { UndoPlan } from "@/lib/undo";
-import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/lib/swr-cache";
+import { appCache, bootKey, clearAppCache, DOCUMENT_PERSIST_BYTES, pageCachePolicy, pageKey } from "@/lib/swr-cache";
 import { announceLock } from "@/lib/unlock-signal";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { clearAccountData } from "./sign-out";
@@ -177,7 +177,7 @@ import { deviceZone, zoneCookie, zoneFromCookies } from "@/lib/person-day";
 import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
-import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
+import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
 import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
 import { RoutePendingPlaceholder } from "./route-pending";
@@ -454,6 +454,7 @@ import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-clien
 import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
+import { preloadLinked } from "./linked-preload";
 import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
@@ -478,6 +479,10 @@ function Loading({ what }: { what: "document" | "whiteboard" }) {
 // its own (with a wrapper chunk), so the code loaded ahead below
 // (preloadOfflineViews) would not be the code the view then asks for.
 const loadEditor = () => import("./editor");
+// The editor's code while the start page is idle (below): how long after the
+// start page is shown, and the performance mark set when it begins.
+const EDITOR_IDLE_DELAY_MS = 2000;
+const EDITOR_IDLE_MARK = "flowplan:editor-idle-preload";
 const loadDatabaseView = () => import("./database-view");
 const loadWhiteboard = () => import("./whiteboard/whiteboard");
 const loadNotebookView = () => import("./notebook/notebook-view");
@@ -1251,6 +1256,43 @@ export default function WorkspaceApp({
     () => (dataState ? layers.reduce((d, layer) => (layer.page ? safeLayer(layer.page, d) : d), dataState) : null),
     [dataState, layers],
   );
+  // A document with linked databases: their view's code and first answers
+  // load with the document's data (components/linked-preload.ts), once per
+  // page opened.
+  const linkedPreloaded = useRef<string | null>(null);
+  const openDocumentId = dataState?.page.kind === "document" ? dataState.page.id : null;
+  const openDocumentHtml = openDocumentId ? dataState?.html || "" : "";
+  useEffect(() => {
+    if (!openDocumentId || linkedPreloaded.current === openDocumentId) return;
+    linkedPreloaded.current = openDocumentId;
+    preloadLinked(openDocumentId, openDocumentHtml, loadDatabaseView);
+  }, [openDocumentId, openDocumentHtml]);
+  // The editor's code loads while the start page is idle, so the first
+  // document opened from it does not wait for it – not with the data saver,
+  // on 2G or offline (prefetchAllowed). The mark lets the quality check
+  // leave this out of the start page's budget (scripts/quality-check.mjs).
+  const editorWarmed = useRef(false);
+  useEffect(() => {
+    if (screen !== "home" || editorWarmed.current) return;
+    let idle: number | undefined;
+    const timer = window.setTimeout(() => {
+      const start = () => {
+        if (editorWarmed.current || !prefetchAllowed()) return;
+        editorWarmed.current = true;
+        try {
+          performance.mark(EDITOR_IDLE_MARK);
+        } catch {}
+        void loadEditor().catch(() => {});
+      };
+      const whenIdle = (window as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      if (whenIdle) idle = whenIdle(start, { timeout: 10_000 });
+      else start();
+    }, EDITOR_IDLE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) (window as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idle);
+    };
+  }, [screen]);
   // "Mit KI zusammenfassen" in the page menu: on the server, or in the apps
   // on Apple devices on the device – there also in encrypted spaces.
   const summaryRoute = useAiRoute("summarize", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
@@ -1843,7 +1885,11 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (!dataState || dataState.page.id !== currentId.current) return;
     const cache = appCache();
-    cache.set(pageKey(dataState.page.id), dataState, { version: dataState.page.updated_at, policy: cachePolicy(dataState) });
+    cache.set(pageKey(dataState.page.id), dataState, {
+      version: dataState.page.updated_at,
+      policy: cachePolicy(dataState),
+      ...(dataState.page.kind === "document" ? { maxBytes: DOCUMENT_PERSIST_BYTES } : {}),
+    });
     // Records that are gone leave the cache too.
     if (dataState.page.kind === "database") {
       const rows = new Set(dataState.rows?.map((r) => r.id));

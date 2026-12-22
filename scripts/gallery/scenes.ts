@@ -2742,7 +2742,7 @@ const editorScenes: Scene[] = [
     id: "image-crop",
     group: "Documents & editor",
     title: "Crop image",
-    covers: ["components/image-crop.tsx"],
+    covers: ["components/image-crop.tsx", "components/image-view-node.ts", "components/image-placeholder.ts"],
     steps: async (page, ctx) => {
       const { diagramPng } = await import("../../tests/helpers/png");
       const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "diagram.png", mimeType: "image/png", buffer: diagramPng() } } });

@@ -63,14 +63,19 @@ export async function visitPage(user: Identity, page: Page, html: string | null)
     }
   }
   const baseline = html !== null && html.length <= BASELINE_LIMIT ? html : null;
-  await run(
-    `INSERT INTO page_visits(user_id,page_id,seen_at,html) VALUES(?,?,?,?)
-     ON CONFLICT(user_id,page_id) DO UPDATE SET seen_at=excluded.seen_at,html=excluded.html`,
-    user.id,
-    page.id,
-    now(),
-    baseline,
-  );
+  // The text as last seen is written again only when it changed: opening an
+  // unchanged document (up to 300 KB of HTML) only moves the time.
+  if (visit && (visit.html ?? null) === baseline)
+    await run("UPDATE page_visits SET seen_at=? WHERE user_id=? AND page_id=?", now(), user.id, page.id);
+  else
+    await run(
+      `INSERT INTO page_visits(user_id,page_id,seen_at,html) VALUES(?,?,?,?)
+       ON CONFLICT(user_id,page_id) DO UPDATE SET seen_at=excluded.seen_at,html=excluded.html`,
+      user.id,
+      page.id,
+      now(),
+      baseline,
+    );
   // The quick search's own history of this person (#243).
   await recordSearchVisit(user, page.id);
   // Looking at the page answers its change notification.

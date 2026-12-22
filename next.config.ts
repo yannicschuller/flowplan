@@ -286,6 +286,13 @@ const config: NextConfig = {
         source,
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       })),
+      // Files (lib/file-response.ts): kept by the browser and asked for
+      // again each time – "no-cache" with an ETag; the read permission is
+      // checked on every request and an unchanged file answers 304.
+      ...["/api/files/:id([0-9a-f-]{36})", "/api/share/:token/files/:fileId([0-9a-f-]{36})"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "private, no-cache" }],
+      })),
       // Live streams (text/event-stream) stay uncompressed: "no-transform"
       // keeps Next's gzip off them. The rule for /api above replaces the
       // routes' own "no-cache, no-transform"; compressed, every event cost a
