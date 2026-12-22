@@ -2,7 +2,8 @@ import { pageLocationHash } from "@/modules/ui/page-location";
 import { shortcutHint } from "@/modules/ui/keymap";
 import { CollectionView } from "@/modules/search/ui/collection-view";
 import { X } from "@phosphor-icons/react";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
@@ -10,6 +11,8 @@ import { PageGraph } from "@/modules/documents/ui/page-graph";
 import { Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
+import { useDescribeStep } from "@/modules/settings-kit/ui/history-buttons";
+import type { ThemeChoice } from "@/modules/appearance/theme";
 import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
@@ -71,6 +74,15 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
   const { chatPlace, collectionId, libraryPlace, mailPlace, meetingId, setCollectionDraft, setNewSubspace, subspaceId } = places;
   const { chooseTheme, theme } = prefs;
   const { describeStep } = shortcutActions;
+  // The settings' callbacks, stable: the settings are memoised and render
+  // again only when their data changes, not with every render of the app.
+  const settingsLive = useLiveRef({ switchWorkspace, chooseTheme });
+  const settingsExit = useCallback((id: string | null) => {
+    if (id) return settingsLive.current?.switchWorkspace(id);
+    window.location.assign("/");
+  }, [settingsLive]);
+  const settingsTheme = useCallback((choice: ThemeChoice) => settingsLive.current?.chooseTheme(choice), [settingsLive]);
+  const describePlace = useDescribeStep() ?? describeStep;
   const { openAddedWorkspace, openNotification, unreadNotifications } = sidebarModel;
   const { chatCtx, mailCtx, meetingCtx, meetingDatabases } = sidebarPlaces;
   const { chatShown, meetingsShown } = sidebarTabState;
@@ -274,17 +286,14 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
         <SettingsFrame wide={settingsDialog}>
           <Settings
             key={boot.workspace.id}
-            onWorkspaceExit={(id) => {
-              if (id) return switchWorkspace(id);
-              window.location.assign("/");
-            }}
+            onWorkspaceExit={settingsExit}
             onRefresh={refresh}
             boot={boot}
             mutate={mutate}
             onError={notifyError}
             theme={theme}
-            setTheme={chooseTheme}
-            describePlace={describeStep}
+            setTheme={settingsTheme}
+            describePlace={describePlace}
           />
         </SettingsFrame>
       )}

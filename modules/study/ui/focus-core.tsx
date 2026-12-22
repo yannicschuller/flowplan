@@ -112,7 +112,7 @@ const SUMMARY_BUTTON = "justify-center min-h-11";
 const SUMMARY_TILE = "study-summary-tile flex flex-col items-start gap-0.5 py-3 px-3.5 border border-border rounded-[0.75rem] [background:var(--surface)] text-left";
 const SUMMARY_NUMBER = "inline-flex items-center gap-1.5 text-[1.5rem] font-[650] tabular-nums";
 const SUMMARY_WORD = "text-md text-secondary-text";
-const SUMMARY_TITLE = "font-display font-normal text-[2.125rem] m-0";
+const SUMMARY_TITLE = "font-display font-display-face text-[2.125rem] m-0";
 const MAIN = "study-focus-main flex-1 min-h-0 flex flex-col items-center gap-4.5 pt-4.5 px-4 pb-5 overflow-auto";
 
 export type StudyCard = ShownCard;

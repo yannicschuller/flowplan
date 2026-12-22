@@ -14,6 +14,12 @@ import type { HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 // people without an account into a call, so they stay off until the owners
 // decide.
 export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks"];
+// Features that are off on an instance until its administrators switch them
+// on with their own setting: the mail client (instance setting mailClient,
+// modules/mail/mail-client-config.ts) – the relay connects to mail servers from the
+// instance's network, so the operator decides. The catalogue marks them
+// (`adminOptIn`, modules/feature-modules/feature-assistant/catalog.ts).
+export const INSTANCE_OPT_IN_MODULES: readonly FeatureModule[] = ["mail"];
 
 export const isFeatureModule = <V>(value: V): value is V & FeatureModule => isOneOf(FEATURE_MODULES, value);
 
@@ -92,6 +98,8 @@ export const VIEW_MODULE: FeatureEntryPoints["views"] = {
 export const HOME_WIDGET_MODULE: FeatureEntryPoints["widgets"] = {
   study: "flashcards",
   journal: "journal",
+  // Flowlets (#1496) belong to "Marketplace & Erweiterungen".
+  flowlet: "marketplace",
 };
 // The quick starts of the "Was hast du heute vor?" widget.
 export const QUICK_ACTION_MODULE: FeatureEntryPoints["actions"] = {
@@ -133,6 +141,8 @@ export const OTHER_ENTRY_POINTS: FeatureEntryPoints["files"] = {
   scheduling: ["modules/scheduling/ui/schedule-button.tsx"],
   // "Gastlink erstellen" of a meeting (#953).
   guestlinks: ["modules/scheduling/ui/meeting-view.tsx"],
+  // The Mail tab of the sidebar and mail cards' "Mail öffnen".
+  mail: ["modules/app-shell/ui/sidebar/use-sidebar-tabs.ts"],
 };
 
 // Whether an entry point belonging to `module` (none: always) shows.

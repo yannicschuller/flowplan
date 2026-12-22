@@ -168,6 +168,8 @@ const userReferences = {
   // modules/feature-modules/workspace-modules.ts): members see the target's name then.
   "workspaces.modules_off_by": "move",
   "pdf_templates.created_by": "move", // PDF templates (#1206)
+  "ui_themes.user_id": "move", // a person's own themes (docs/specs/themes.md)
+  "ui_themes.created_by": "move",
   "pdf_templates.updated_by": "move",
   "mail_queue.acked_by": "move", // who marked a given-up e-mail as resolved (#1208)
   // Who started a running call (#952).
@@ -215,6 +217,8 @@ const userReferences = {
   "row_status_log.user_id": "move",
   // Who changed a record (#1091, modules/databases/row-activity.ts).
   "row_activity.user_id": "move",
+  // Who noted a call, meeting or note, or attached a mail (CRM, modules/databases/record-entries.ts).
+  "record_entries.user_id": "move",
   // Who sent a reply to a requester (#1093, modules/capture/requester-mail.ts).
   "requester_mails.user_id": "move",
   "row_favorites.user_id": "move",

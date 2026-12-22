@@ -42,6 +42,7 @@ import { lockedNotification } from "./locked-notification";
 import { openSecret } from "@/modules/platform/secret-box";
 import { notePushResult, type PushResult } from "@/modules/platform/metrics";
 import { NOTIFICATION_CATEGORIES, notificationCategory, openApprovalOf, type NotificationCategory } from "./notification-targets";
+import { pushGroup } from "./push-group";
 import { encryptForDevice, plaintextJson, pushContent, relayConfig, relayTokenAad, sendBatched, sendToRelay, type RelayCategory, type RelayMessage, type RelayResult, type RelaySender } from "./push-relay";
 import { forEachAsync } from "@/modules/shared/each-async";
 import { workersPaused } from "@/modules/instance/instance-read-only";
@@ -352,6 +353,8 @@ export async function flushPushQueue(
       link: n.link,
       subtype: n.subtype,
       params: n.params,
+      actor_id: n.actor_id,
+      excerpt: n.excerpt,
       device_id: md.id,
       relay_token: relayRows.relay_token,
       public_key: relayRows.public_key,
@@ -446,7 +449,7 @@ export async function flushPushQueue(
       // The app registered with the relay: end-to-end encrypted through it.
       if (relay.enabled && job.device_id && job.relay_token && job.public_key) {
         try {
-          viaRelay.push({ job, message: await relayAlert(job, relay.instance) });
+          viaRelay.push({ job, message: await relayAlert(job, relay.instance, page?.workspace_id) });
         } catch {
           // The sealed token or the key does not open any more: the relay part goes.
           await dropRelay(job);
@@ -547,6 +550,8 @@ type RelayJob = {
   link: string | null;
   subtype?: string | null;
   params?: string | null;
+  actor_id?: string | null;
+  excerpt?: string | null;
   device_id: string | null;
   relay_token: string | null;
   public_key: string | null;
@@ -554,17 +559,22 @@ type RelayJob = {
 
 // One notification as an encrypted alert (PROTOCOL.md §3, §4). The text
 // comes along unless MOBILE_PUSH_CONTENT=off: only the app can read it.
-async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage> {
+async function relayAlert(job: RelayJob, instance: string, workspaceId?: string | null): Promise<RelayMessage> {
   const content = pushContent("relay"),
     locale = await userLocale(job.user_id),
     category = await notificationCategory({ ...job, id: job.notification_id }, content),
     approvalId = await approvalData(category, job.notification_id),
-    ring = await ringData(job);
+    ring = await ringData(job),
+    // Stacked in the app by conversation or workspace (modules/notifications/push-group.ts).
+    group = pushGroup(job, workspaceId);
   const token = openSecret(job.relay_token!, relayTokenAad(job.device_id!));
+  // Behind a journal PIN not entered: only the general notice.
+  const withText = !!(content && job.body && !(await (await lockedNotification())(job)));
+  // A chat message or mention as a conversation (#1468, modules/notifications/push-conversation.ts).
+  const chat = withText && !ring ? await (await import("./push-conversation")).pushConversation(job, locale) : null;
   const plaintext = plaintextJson({
     title: "K-Note",
-    // Behind a journal PIN not entered: only the general notice.
-    body: content && job.body && !(await (await lockedNotification())(job)) ? (await pushText(job, locale)).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
+    body: withText ? (await pushText(job, locale)).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
     url: new URL(notificationUrl(job), `${instance}/`).toString(),
     id: job.notification_id,
     category,
@@ -576,8 +586,8 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     data:
       ring
         ? { ...(!!job.kind && { kind: job.kind }), ...ring, ticket: await notificationHooks().calls.createAnswerTicket(job.user_id, job.device_id!, ring.call) }
-        : job.kind || approvalId
-          ? { ...(!!job.kind && { kind: job.kind }), ...(!!approvalId && { approvalId }) }
+        : job.kind || approvalId || group
+          ? { ...(!!job.kind && { kind: job.kind }), ...(!!approvalId && { approvalId }), ...(!!group && { group }), ...(!!chat && { chat }) }
           : null,
     sentAt: Math.floor(Date.now() / 1000),
   });

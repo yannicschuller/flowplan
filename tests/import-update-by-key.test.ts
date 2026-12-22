@@ -262,6 +262,8 @@ test("10,000 rows from a CSV in batches: 9,000 updated, 1,000 added, within the 
   assert.equal(plan.unique.length, 10_000);
   const records = plan.unique.map((i) => updateCells(mapped[i], parsed.rows[i], fields, "title", false));
 
+  const { triggerLookups } = await import("../modules/workflows/events");
+  const lookups = triggerLookups();
   const began = Date.now();
   const preview = matchOf.parse(await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: plan.unique.map((i) => plan.keys[i]) }));
   assert.deepEqual([preview.matched, preview.missing], [9_000, 1_000]);
@@ -281,5 +283,8 @@ test("10,000 rows from a CSV in batches: 9,000 updated, 1,000 added, within the 
   // An empty cell kept the note.
   assert.deepEqual(rows.get("B-4"), { title: "B-4", status: "offen", amount: 8, note: "Notiz 4" });
   assert.equal(rows.get("B-9999")!.amount, 19_998);
+  // What is the same for every record is asked once per call, not per
+  // record (modules/platform/batch-facts.ts).
+  assert.ok(triggerLookups() - lookups < 10, `${triggerLookups() - lookups} lookups`);
   assert.ok(took < 60_000, `took ${took} ms`);
 });

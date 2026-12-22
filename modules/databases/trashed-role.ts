@@ -5,6 +5,7 @@ import type { commentsTable } from "@/modules/platform/db-schema/comments";
 import type { sharedCommentsTable } from "@/modules/platform/db-schema/shared-comments";
 import type { commentReactionsTable } from "@/modules/platform/db-schema/comment-reactions";
 import type { TrashedSubPages } from "./record-pages";
+import type { TrashedEntries } from "./record-entries-trash";
 import type { TrashedActivity } from "./row-activity";
 
 export type Payload = {
@@ -22,6 +23,8 @@ export type Payload = {
   subPages?: TrashedSubPages;
   // Its activity (#1091, modules/databases/row-activity.ts); none before schema 201.
   activity?: TrashedActivity;
+  // Its calls, meetings, notes and attached mails (#1440).
+  entries?: TrashedEntries;
 };
 export const trashedRole = async (user: Identity, page: Page, payload: Payload) =>
   await roleWithGrants(

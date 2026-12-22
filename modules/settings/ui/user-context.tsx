@@ -2,8 +2,9 @@
 // What every section of the (user) settings needs: the bootstrap, saving,
 // errors and – for workspace owners – the workspace's invitations, groups,
 // grants and SSO mappings (/api/settings), loaded once for all sections.
-import { useCallback, createContext, useContext, useState, type ReactNode } from "react";
-import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
+import { useCallback, createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import type { z } from "zod";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import type { ThemeChoice } from "@/modules/appearance/theme";
@@ -79,7 +80,8 @@ export type WorkspaceSettingsData = {
 
 export type UserSettingsProps = {
   boot: Bootstrap;
-  mutate: Parameters<typeof setOwnSettingsLevel>[0];
+  // `refresh: false`: no reload of the bootstrap afterwards.
+  mutate: (body: z.core.$loose["in"], options?: { refresh?: boolean }) => Promise<CommandAnswer>;
   // Failures only; confirmations go to showToast().
   onError: (s: string) => void;
   onRefresh: () => Promise<void>;
@@ -112,7 +114,7 @@ export function UserSettingsProvider(props: ProviderProps) {
 }
 
 function UserSettingsSession({ children, ...props }: ProviderProps) {
-  const { boot, mutate, onError } = props;
+  const { boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace } = props;
   const owner = boot.workspace.role === "owner";
   const [workspace, setWorkspace] = useState<WorkspaceSettingsData | null>(null);
   const read = useCallback(async (signal?: AbortSignal) => {
@@ -121,12 +123,12 @@ function UserSettingsSession({ children, ...props }: ProviderProps) {
   }, [owner, boot.workspace.id]);
   useAbortableTask(read, { onSuccess: setWorkspace, onError: (cause) => onError(settingsError(cause)) });
   const currentReadRef = useLiveRef(read);
-  const reload = async () => {
+  const reload = useCallback(async () => {
     if (!owner || currentReadRef.current !== read) return;
     const data = await read();
     if (currentReadRef.current === read) setWorkspace(data);
-  };
-  const act = async (b: SettingsCommand) => {
+  }, [owner, read, currentReadRef]);
+  const act = useCallback(async (b: SettingsCommand) => {
     try {
       await mutate({ workspaceId: boot.workspace.id, ...b });
       await reload();
@@ -135,8 +137,14 @@ function UserSettingsSession({ children, ...props }: ProviderProps) {
       onError(settingsError(e));
       return false;
     }
-  };
-  return <UserSettingsContext.Provider value={{ ...props, owner, workspace: owner ? workspace : null, reload, act }}>{children}</UserSettingsContext.Provider>;
+  }, [mutate, boot.workspace.id, reload, onError]);
+  // One value per change, not per render: a render of the app above
+  // re-renders no section that reads this.
+  const value = useMemo(
+    () => ({ boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace: owner ? workspace : null, reload, act }),
+    [boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, reload, act],
+  );
+  return <UserSettingsContext.Provider value={value}>{children}</UserSettingsContext.Provider>;
 }
 
 export function useUserSettings() {

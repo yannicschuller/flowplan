@@ -7,7 +7,7 @@ import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
 
 // A big number of the results (answers, NPS, average).
-const HERO = "font-display [font-feature-settings:normal] text-[2.5rem] font-normal leading-none tabular-nums";
+const HERO = "font-display [font-feature-settings:normal] text-[2.5rem] font-display-face leading-none tabular-nums";
 // A band of the NPS split: its colour as a square in front.
 const BAND = "before:mr-1.5 before:inline-block before:h-2.25 before:w-2.25 before:rounded-[0.125rem] before:bg-muted-foreground";
 // A cell of the matrix's table.

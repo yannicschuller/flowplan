@@ -29,7 +29,7 @@ import { keepProtection } from "@/modules/page-locks/protected-pages";
 import { hiddenFileIds } from "@/modules/databases/row-files";
 import { createPage } from "@/modules/workspaces/page-create";
 import { hiddenRecordPageIds } from "@/modules/databases/record-pages";
-import { htmlState, cleanHtml } from "../document-model/document-server";
+import { cleanHtml, storedDocument } from "../document-model/document-server";
 import { relationPairs, insertRelationPair } from "@/modules/database-model/relation-sync";
 import { copyDashboard, dashboardTiles } from "@/modules/document-model/dashboard-tiles";
 import { copyNotebook } from "@/modules/notebooks/notebook";
@@ -300,8 +300,8 @@ export async function duplicatePages(
         await copyNotebook(p.id, target, fileIds, owner.id);
       } else if (p.kind === "document" || p.kind === "journal") {
         const [source] = await documentHtml().execute({ pageId: p.id });
-        const html = rewriteHtml(source?.html || "");
-        await setDocument().execute({ html, state: htmlState(html), pageId: target });
+        const stored = storedDocument(rewriteHtml(source?.html || ""));
+        await setDocument().execute({ html: stored.html, state: stored.state, pageId: target });
         // Drawing blocks keep their ids: the copy gets their ink.
         await copyPageInk(p.id, target, undefined, owner.id, fileIds);
       } else {

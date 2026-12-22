@@ -16,6 +16,7 @@ import {
   NotePencil,
   Pulse,
   PushPin,
+  PuzzlePiece,
   Repeat,
   Star,
   Table,
@@ -30,7 +31,8 @@ import type { HomeWidget } from "@/modules/shared/home-layout-schema";
 import type { HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 
 type Text = { de: string; en: string };
-export type WidgetGroup = "overview" | "plan" | "write" | "tools";
+// "flowlets": one tile per Flowlet block of the workspace (#1496), not the kind itself.
+export type WidgetGroup = "overview" | "plan" | "write" | "tools" | "flowlets";
 type WidgetMeta = { icon: Icon; name: Text; description: Text; group: WidgetGroup; adminOnly?: true; single?: true };
 export const widgetMeta = {
   greeting: {
@@ -167,12 +169,19 @@ export const widgetMeta = {
     description: { de: "Seiten, die du erstellt und bearbeitet hast – pro Woche, Monat oder Jahr. Nur für dich sichtbar.", en: "Pages you created and edited – per week, month or year. Visible only to you." },
     group: "overview",
   },
+  flowlet: {
+    icon: PuzzlePiece,
+    name: { de: "Flowlet", en: "Flowlet" },
+    description: { de: "Ein eigener Block mit eigenem Code, abgeschottet wie in Dokumenten.", en: "An own block with its own code, isolated as in documents." },
+    group: "flowlets",
+  },
 } satisfies Record<HomeWidgetKind, WidgetMeta>;
 export const groupNames = {
   overview: { de: "Überblick", en: "Overview" },
   plan: { de: "Planen", en: "Plan" },
   write: { de: "Schreiben & erfassen", en: "Write & capture" },
   tools: { de: "Werkzeuge", en: "Tools" },
+  flowlets: { de: "Flowlets", en: "Flowlets" },
 } satisfies Record<WidgetGroup, Text>;
 export const viewedName: Text = { de: "Zuletzt angesehen", en: "Recently viewed" };
 
@@ -182,6 +191,8 @@ export function widgetName(widget: HomeWidget, t: T) {
   const own = widget.config.title?.trim();
   if (own) return own;
   if (widget.kind === "recent" && widget.config.mode === "viewed") return t(viewedName.de, viewedName.en);
+  // A Flowlet widget: its block's name as it was added.
+  if (widget.kind === "flowlet" && widget.config.label) return widget.config.label;
   const name = widgetMeta[widget.kind].name;
   return t(name.de, name.en);
 }

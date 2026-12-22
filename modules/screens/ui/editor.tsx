@@ -68,6 +68,7 @@ import { useAi, useAiAvailability, useAiBlockedHint } from "@/modules/ui/ui/ai-c
 import { AiResultsPanel, type AiResultsRequest } from "@/modules/ai/ui/ai-results";
 import { transcribeRecording } from "@/modules/transcription/transcribe-client";
 import { transcriptHtml, transcriptText } from "@/modules/transcription/transcript";
+import { insertBelow } from "@/modules/editor-kit/insert-below";
 import { canRecordInApp, recordInApp } from "@/modules/mobile/native-voice";
 import type { Transcript } from "@/modules/shared/transcription";
 import { aiTargetPlugin } from "@/modules/editor-kit/target";
@@ -119,6 +120,7 @@ import { DEFAULT_DIAGRAM } from "@/modules/document-model/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "@/modules/drawio/ui/drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/modules/drawio/editor-session";
 import { DocumentBlockControls } from "@/modules/documents/ui/document-block-controls";
+import { DocumentPreviewText, previewable, rememberTextOffset } from "@/modules/documents/ui/document-preview";
 import { renameFileAt } from "@/modules/files/ui/file-rename";
 import {
   BlockShortcuts,
@@ -155,6 +157,7 @@ import type { CursorPeer } from "@/modules/document-model/cursor-protocol";
 import { AUDIENCE_EVENT, audienceOthers, CURSOR_EVENT, PRESENCE_EVENT, setAudience, setLiveState, THREADS_EVENT, threadsKey, type LiveCursor, type LiveState } from "@/modules/editor-kit/live-state";
 import { documentKey } from "@/modules/shared/live-key";
 import { sameAsServer } from "@/modules/documents/yjs-compare";
+import { MAX_VECTOR_CHARS } from "@/modules/document-model/live-vector";
 import { RemoteSelection } from "@/modules/editor-kit/remote-selection";
 import {
   commentMarkedNodeView,
@@ -323,7 +326,7 @@ import { PageBreak } from "@/modules/document-model/page-break-node";
 import { compressImage } from "@/modules/files/image-compress";
 import { primePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { imagePlaceholderView } from "@/modules/documents/ui/image-placeholder-view";
-import { viewedImageNodeView, viewedImageNodeViews } from "@/modules/documents/ui/image-view-node";
+import { LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "@/modules/documents/ui/image-view-node";
 import { boardFileName } from "@/modules/shared/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/modules/documents/authorship-plugin";
 import { authorColor } from "@/modules/document-model/authorship";
@@ -711,6 +714,8 @@ function TiptapSession({
     outdated = useRef(false),
     live = useRef(false),
     lastPoll = useRef(0),
+    // The live channel's "ready" brought what the server had (modules/document-model/document-catch-up.ts).
+    caughtUp = useRef(false),
     saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     lastHtml = useRef(html),
     initial = useRef({ state, html }),
@@ -1072,6 +1077,9 @@ function TiptapSession({
         // Cropped or turned images (#804) in a box of their own.
         editorImage().configure({
           allowBase64: false,
+          // Loaded when they come near the screen, decoded off the main
+          // thread (modules/documents/ui/image-view-node.ts LAZY_IMAGE).
+          HTMLAttributes: LAZY_IMAGE,
           resize: editable
             ? {
                 enabled: true,
@@ -1738,6 +1746,18 @@ function TiptapSession({
   useLayoutSync(() => {
     if (editor && !editor.isDestroyed && !detached.current && bindings.numberCaptions() === numberCaptions) refreshCaptions(editor.view);
   }, [editor, bindings, numberCaptions]);
+  // Where the text starts below the editor's frame, for the stored text
+  // shown while the editor loads next time (modules/documents/ui/document-preview.tsx).
+  useSubscription(() => {
+    if (!editor || embedded || rowId) return () => {};
+    const frame = requestAnimationFrame(() => {
+      if (editor.isDestroyed) return;
+      const writing = editor.view.dom.closest(".document-writing-surface"),
+        surface = editor.view.dom.closest(".block-editor-surface");
+      if (writing && surface) rememberTextOffset(editable, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, embedded, rowId, editable]);
   // The caret follows the keyboard as it comes up and moves (#181).
   useSubscription(() => {
     if (!editor || editor.isDestroyed || !editable || !keyboardOpen) return () => {};
@@ -2139,15 +2159,28 @@ function TiptapSession({
       }),
     [pageId, ensureCreated, runAction, bindings],
   );
+  // The live channel's "ready" (its effect does not restart for onStatus).
+  const showStatus = useEffectEvent(onStatus);
   // Push channel: changes and cursor moves of the others arrive at once.
   useSubscription(() => {
     if (typeof EventSource === "undefined" || !liveOn) return () => {};
     const params = new URLSearchParams({ page: pageId, generation, client: liveId });
     if (rowId) params.set("row", rowId);
+    // What this editor has: "ready" brings what it lacks of the stored
+    // document (modules/document-model/document-catch-up.ts) instead of a full check of the
+    // page right after it opened. Too long an address: the check as before.
+    // Only for a document that opened from the server's state: one written
+    // before it existed there (a draft, a page or record made offline) has
+    // its own first paragraph, and the server's blank one must not merge
+    // into it ahead of the first save – that save replaces the blank page
+    // (modules/document-model/document-server.ts), the catch-up would have kept both.
+    caughtUp.current = false;
+    const vector = initial.current.state && created.current && !bindings.draft() ? bytesTo64(Y.encodeStateVector(doc)) : "";
+    if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
     const source = new EventSource(`/api/documents/live?${params}`);
     const key = documentKey(pageId, rowId, generation);
     source.onmessage = (event) => {
-      let message: { type: string; update?: string; others?: boolean; peer?: LiveCursor["peer"] };
+      let message: { type: string; update?: string; generation?: string; others?: boolean; peer?: LiveCursor["peer"] };
       try {
         message = JSON.parse(event.data);
       } catch {
@@ -2165,8 +2198,28 @@ function TiptapSession({
       } else if (message.type === "ready") {
         live.current = true;
         setLiveState(key, true);
-        // Anything missed while the channel was down comes with a full check.
-        lastPoll.current = 0;
+        if (message.update && message.generation === generation) {
+          // Caught up by the channel itself: what the editor lacked (also
+          // what it missed while the channel was down) is in the message.
+          applyRemote(message.update);
+          lastPoll.current = Date.now();
+          caughtUp.current = true;
+          // Before the device's store was read: it is part of what the
+          // server has (the editor's start compares against that).
+          if (!ready.current && initial.current.state)
+            try {
+              initial.current = { ...initial.current, state: bytesTo64(Y.mergeUpdates([from64(initial.current.state), from64(message.update)])) };
+            } catch (cause) {
+              console.warn("The caught-up state could not join the opened one", cause);
+            }
+          if (checkPending.current && !dirty.current) {
+            checkPending.current = false;
+            showStatus("saved");
+          }
+        }
+        // Without it, anything missed while the channel was down comes
+        // with a full check. Changes kept on this device go out either way.
+        else lastPoll.current = 0;
         runAction(sync());
       } else if (message.type === "update" && message.update)
         applyRemote(message.update);
@@ -2193,7 +2246,7 @@ function TiptapSession({
       setLiveState(key, false);
       source.close();
     };
-  }, [pageId, rowId, generation, liveId, sync, runAction, applyRemote, liveOn]);
+  }, [pageId, rowId, generation, liveId, sync, runAction, applyRemote, liveOn, doc, bindings]);
   useSubscription(
     () =>
       registerDocumentFlush(pageId, async (movingRecord) => {
@@ -2286,7 +2339,8 @@ function TiptapSession({
         marked.current = true;
         markUnsent(persistence, true);
       }
-      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!bindings.draft()) ? "not-kept" : navigator.onLine ? (editable ? "syncing" : "saved") : "saved-offline";
+      // Caught up by the live channel already (its "ready"): nothing to check.
+      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!bindings.draft()) ? "not-kept" : navigator.onLine ? (editable && !(caughtUp.current && !dirty.current) ? "syncing" : "saved") : "saved-offline";
       checkPending.current = status === "syncing";
       onStatus(status);
       // Changes this device kept under an older generation (#943).
@@ -2625,7 +2679,7 @@ function TiptapSession({
       // service separated them) instead of plain paragraphs.
       const block = transcriptHtml(data, { title: t("Transkript", "Transcript"), speaker });
       if (block && editor && !editor.isDestroyed) {
-        editor.chain().focus().insertContent(block).run();
+        insertBelow(editor, block);
         const at = editor.state.selection.from;
         if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
         if (actions && aiWorkspace)
@@ -2637,11 +2691,7 @@ function TiptapSession({
         .map((p) => p.trim())
         .filter(Boolean);
       if (paragraphs.length) {
-        editor
-          ?.chain()
-          .focus()
-          .insertContent(paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })))
-          .run();
+        if (editor && !editor.isDestroyed) insertBelow(editor, paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })));
         // The summary goes below the transcript, through the preview.
         if (summarize && editor && !editor.isDestroyed) {
           const at = editor.state.selection.from;
@@ -4677,8 +4727,11 @@ function TiptapSession({
                   : undefined
               }
               comments={commentsShown}
+              editableHint={editable}
             >
-              <EditorContent editor={editor} />
+              {/* Until the editor's view exists (a moment after its code
+                  ran): the stored text in its place (modules/documents/ui/document-preview.tsx). */}
+              {!editor && !rowId && previewable(html) ? <DocumentPreviewText html={html} /> : <EditorContent editor={editor} />}
             </DocumentBlockControls>
           )}
           {emptyStart && documentEmpty && editable && !source && !embedded && emptyStart}
@@ -4846,9 +4899,9 @@ function TiptapSession({
         summarizeHint={aiBlockedHint}
         actions={embedded || rowId ? "hidden" : aiActions}
         onClose={() => setVoice(false)}
-        onInsert={(file, toText, summarize, actions, seconds) => {
+        onInsert={(file, toText, summarize, actions, seconds, transcript) => {
           setVoice(false);
-          runAction(insertVoice(file, toText, summarize, actions, null, seconds));
+          runAction(insertVoice(file, toText, summarize, actions, transcript, seconds));
         }}
       />
       {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}

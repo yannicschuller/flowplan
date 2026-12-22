@@ -22,6 +22,9 @@
 //   FLOWPLAN_AI_TOKENS=off              API tokens never reach AI and
 //                                       transcription, even with the
 //                                       "KI und Transkription" permission
+//   FLOWPLAN_AI_INSTRUCTIONS / _FILE    custom instructions added to every
+//                                       request with the instance's provider
+//                                       (#1457, modules/ai/instructions.ts)
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
@@ -39,11 +42,11 @@ import { keyHint, openSecret, sealSecret, secretsKeySource } from "@/modules/pla
 import { userAiKeyAad } from "@/modules/platform/sealed-values";
 import { checkAiUrl } from "./transport";
 import { aiFeatureFlags, aiProviderSchema, userAiSettings, userRow, userSchema, type AiProviderSettings, type AiUserSettings, type Row } from "@/modules/instance/ai-user-settings";
-import { AI_CURRENCIES, aiInstanceSchema, aiPriceSchema, envProvider, instanceAiSettings, instanceRow, type AiInstanceSettings, type AiPrice } from "@/modules/instance/ai-instance-settings";
+import { AI_CURRENCIES, aiInstanceSchema, aiInstructionsSchema, aiPriceSchema, envInstructions, envProvider, instanceAiSettings, instanceRow, type AiInstanceSettings, type AiPrice } from "@/modules/instance/ai-instance-settings";
 
 export { aiFeatureFlags, aiProviderSchema, userAiSettings, type AiProviderSettings, type AiUserSettings };
 // The instance settings read: modules/instance/ai-instance-settings.ts.
-export { AI_CURRENCIES, aiInstanceSchema, aiPriceSchema, instanceAiSettings, type AiInstanceSettings, type AiPrice };
+export { AI_CURRENCIES, aiInstanceSchema, aiInstructionsSchema, aiPriceSchema, instanceAiSettings, type AiInstanceSettings, type AiPrice };
 
 // The cost of tokens of a model with its price per million tokens; null
 // without a price. Model names compare ignoring case and the "models/" prefix.
@@ -162,7 +165,7 @@ export async function saveInstanceAi(user: Identity, raw: z.input<typeof adminIn
   if (next.provider?.baseUrl) checkAiUrl(next.provider.baseUrl, true);
   const key = nextKey(row, b.apiKey, current.provider, next.provider, INSTANCE_KEY_AAD);
   await saveInstanceRow(next, key.cipher, key.hint);
-  await audit(user.id, "admin.ai", "instance", JSON.stringify({ enabled: next.enabled, device: next.device, provider: next.provider?.kind || null, key: key.change }));
+  await audit(user.id, "admin.ai", "instance", JSON.stringify({ enabled: next.enabled, device: next.device, provider: next.provider?.kind || null, instructions: next.instructions === current.instructions ? "kept" : next.instructions ? "changed" : "removed", key: key.change }));
   return await adminAiView();
 }
 
@@ -199,7 +202,7 @@ export async function adminAiView() {
   return {
     settings,
     key: { stored: !!row?.key_cipher, hint: row?.key_cipher ? row.key_hint : "", fromEnv: key.source === "env", unreadable: key.unreadable },
-    env: { provider: env ? { kind: env.kind, baseUrl: env.baseUrl } : null, key: !!envKey() },
+    env: { provider: env ? { kind: env.kind, baseUrl: env.baseUrl } : null, key: !!envKey(), instructions: !!envInstructions() },
     secretsKey: secrets,
     allowedUsers: await aiAllowedUsers(),
   };
@@ -243,6 +246,8 @@ export const userAiPrefsInput = z.object({
   // The personal model choice (#538): one of the allowed models; '' or
   // null: the default again.
   instanceModel: z.string().trim().max(200).nullable().optional(),
+  // The person's own instructions (#1457); '' removes them.
+  instructions: aiInstructionsSchema.optional(),
 });
 // The person's preferences over what is stored; fields left out keep their value.
 export async function storeUserAiPrefs(userId: string, prefs: z.infer<typeof userAiPrefsInput>) {

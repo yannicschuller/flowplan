@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { GENERATORS } from "./regen.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const TRAILERS = ["Co-Authored-By: Yannic Schuller <76843349+yannicschuller@users.noreply.github.com>", "Co-Authored-By: Claude <noreply@anthropic.com>"];
+export const TRAILERS = ["Co-Authored-By: Yannic Schuller <76843349+yannicschuller@users.noreply.github.com>", "Co-Authored-By: Claude <noreply@anthropic.com>"];
 
 // What `npm run regen` writes on a branch (not the README's table, which
 // only the bot on main regenerates); locales/ is handled on its own.

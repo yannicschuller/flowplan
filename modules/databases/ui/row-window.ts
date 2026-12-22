@@ -228,8 +228,11 @@ export function useRowWindow({
     onError: (cause) => console.warn("Loading the footer calculations failed", cause),
   });
   // The next window, appended (records already there are not repeated).
+  // `until`: as many windows as it takes to have that many records (a long
+  // table scrolled or jumped far ahead, #1417), up to WINDOW_MAX at a time,
+  // each shown as it arrives.
   const more = useRef(false);
-  const loadMore = useCallback(async () => {
+  const loadMore = useCallback(async (until = 0) => {
     const shown = infoRef.current;
     const offset = loadedRef.current;
     // Never more of a window loaded for other filters or sorts: the next one
@@ -237,12 +240,25 @@ export function useRowWindow({
     if (!active || !shown || shown.all || shown.offset !== undefined || more.current || offset === null || offset >= shown.total || (shown.spec ?? "") !== specRef.current) return;
     more.current = true;
     try {
-      const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, searchIn: shown.searchIn, offset, limit: WINDOW_STEP }));
-      onRowsRef.current?.((rows, info) => {
-        if (!info || info.viewId !== shown.viewId || info.query !== shown.query || (info.searchIn || "") !== (shown.searchIn || "") || info.all || info.spec !== shown.spec) return { rows, info: info ?? shown };
-        const known = new Set(rows.map((r) => r.id));
-        return { rows: [...rows, ...expandRows(answer.rows.filter((r) => !known.has(String(r.id))), pageId, role)], info: { ...info, total: answer.total } };
-      });
+      const want = Math.min(shown.total, Math.max(offset + WINDOW_STEP, until));
+      let before = -1;
+      for (;;) {
+        const from = loadedRef.current;
+        if (from === null || from >= want || from === before || (infoRef.current?.spec ?? "") !== (shown.spec ?? "") || specRef.current !== (shown.spec ?? "")) break;
+        const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, searchIn: shown.searchIn, offset: from, limit: Math.min(WINDOW_MAX, Math.max(WINDOW_STEP, want - from)) }));
+        // Loaded anew meanwhile (a change elsewhere): appended now, these
+        // records would leave a hole; asked again from where it ends.
+        if (loadedRef.current !== from) continue;
+        before = from;
+        onRowsRef.current?.((rows, info) => {
+          if (!info || info.viewId !== shown.viewId || info.query !== shown.query || (info.searchIn || "") !== (shown.searchIn || "") || info.all || info.spec !== shown.spec) return { rows, info: info ?? shown };
+          const known = new Set(rows.map((r) => r.id));
+          return { rows: [...rows, ...expandRows(answer.rows.filter((r) => !known.has(String(r.id))), pageId, role)], info: { ...info, total: answer.total } };
+        });
+        if (!answer.rows.length || from + answer.rows.length >= want) break;
+        // The records drawn (and counted) before the next window.
+        await new Promise((done) => setTimeout(done));
+      }
     } catch {
       setFailed(true);
     }

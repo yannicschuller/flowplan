@@ -73,4 +73,5 @@ export const usersTable = pgTable("users", {
   device_clock_at: bigint({ mode: "number" }),
   subpage_list: text(),
   page_comments: text(),
+  ui_theme: text(),
 });

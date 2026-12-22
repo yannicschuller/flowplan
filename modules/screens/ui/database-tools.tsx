@@ -36,6 +36,7 @@ export function DatabaseTools<Result>({
   databases,
   onAddProperty,
   onCheckLinks,
+  checkLinksDialog = false,
   panel: shownPanel,
   onPanel,
   exportImport,
@@ -48,8 +49,10 @@ export function DatabaseTools<Result>({
   // icons of Notion's bar; modules/import-export/ui/record-export.tsx,
   // modules/databases/ui/database-import-menu.tsx).
   exportImport?: ReactNode;
-  // "Links prüfen" of a bookmarks database (#1176, modules/capture/ui/link-check.tsx).
+  // "Links prüfen" (#1176) of a bookmarks database (modules/capture/ui/link-check.tsx)
+  // or, with checkLinksDialog, of any with a URL property (modules/databases/ui/link-check.tsx).
   onCheckLinks?: () => void;
+  checkLinksDialog?: boolean;
   // "Eigenschaft hinzufügen …" (#853): every view, not only a table's
   // column headers – a list, board or gallery has none.
   onAddProperty?: () => void;
@@ -126,7 +129,7 @@ export function DatabaseTools<Result>({
             {exportImport && <Dropdown.Separator className="dropdown-separator" />}
             {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
             {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
-            {onCheckLinks && item(<LinkBreak />, t("Links prüfen", "Check links"), onCheckLinks)}
+            {onCheckLinks && item(<LinkBreak />, checkLinksDialog ? t("Links prüfen …", "Check links …") : t("Links prüfen", "Check links"), onCheckLinks)}
             {colorChoices.length > 0 && (
               <Dropdown.Sub>
                 <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">

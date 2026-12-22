@@ -574,7 +574,8 @@ test("archives with unusable linked database blocks restore them as placeholders
     (m) => m[0],
   );
   assert.equal(blocks.length, 2);
-  assert.doesNotMatch(blocks[0], /data-linked-source|data-linked-views/);
+  // A placeholder as the editor writes it: no source, no views.
+  assert.match(blocks[0], /data-linked-source(="")? data-linked-views="\[\]"/);
   assert.match(blocks[1], new RegExp(`data-linked-source="${newSource}"`));
   const restoredRow = (await rows(newSource))[0];
   const rowHtml = (await rowDocumentData(owner, newSource, restoredRow.id)).html;

@@ -34,7 +34,7 @@ import { contactColumnField, contactNoteColumn, hasContactFields } from "./conta
 import type { Field, FieldType } from "@/modules/shared/types";
 
 // What Flowplan fills in itself: never a column's target.
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
 // The types a new property of an import may have (rows.import checks them).
 export const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url"] as const satisfies readonly FieldType[];
 export type NewFieldType = (typeof NEW_FIELD_TYPES)[number];

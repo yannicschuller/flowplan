@@ -230,6 +230,9 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 1446.7, instance 1379.6, monitoring 1413.6, push status 1398.4 KB; in
 // Japanese document 2311.2, database 2097.8, workflow 2021.1, home 1761.5,
 // settings 1952.6, settings section 2020.2 KB.
+// The mark the app sets when it loads code ahead while idle (modules/app-shell/ui/
+// workspace-app.tsx EDITOR_IDLE_MARK).
+const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
   { path: "/login", measuredKb: 293.0 },
   // The sign-in page in Japanese, the default language: the shell, the
@@ -374,7 +377,11 @@ async function checkPage(browser, base, path, vp, options = {}) {
   page.on("requestfinished", (request) => {
     // Scripts, and the catalogue parts screens fetch (/i18n/<code>/<part>.json).
     if (request.resourceType() === "script" || new URL(request.url()).pathname.startsWith("/i18n/"))
-      sizes.push(gzipSize(request).catch(() => request.sizes().then((s) => s.responseBodySize)));
+      sizes.push(
+        gzipSize(request)
+          .catch(() => request.sizes().then((s) => s.responseBodySize))
+          .then((size) => ({ url: request.url(), size })),
+      );
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
   await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: 15000 })]);
@@ -382,7 +389,19 @@ async function checkPage(browser, base, path, vp, options = {}) {
   // Paint once more before reading LCP.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const lcp = await page.evaluate(() => window.__qualityLcp);
-  const jsBytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+  // Code loaded ahead while the page is idle (the editor on the start page,
+  // modules/app-shell/ui/workspace-app.tsx EDITOR_IDLE_MARK) is not the page's own.
+  const ahead = new Set(
+    await page.evaluate((mark) => {
+      const at = performance.getEntriesByName(mark)[0]?.startTime;
+      if (at === undefined) return [];
+      return performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.startTime >= at)
+        .map((entry) => entry.name);
+    }, IDLE_PRELOAD_MARK),
+  );
+  const jsBytes = (await Promise.all(sizes)).filter((s) => !ahead.has(s.url)).reduce((a, b) => a + b.size, 0);
 
   const overflow = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;

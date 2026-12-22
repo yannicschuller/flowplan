@@ -142,10 +142,10 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     // The step: its heading first, then the questions.
     const heading = intro.getByRole("heading", { name: "Was brauchst du?", level: 2 });
     await expect(heading).toBeFocused();
-    // Nine questions until "Allein" skips the three about chat, calls and
+    // Ten questions until "Allein" skips the three about chat, calls and
     // guests.
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
-    await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(10);
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 10" })).toBeVisible();
+    await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(11);
     // The goal answered the first question already.
     await expect(intro.getByRole("checkbox", { name: "Lernen" })).toBeChecked();
     await expect(intro.getByRole("checkbox", { name: "Arbeit & Projekte" })).not.toBeChecked();
@@ -173,17 +173,19 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     await page.keyboard.press("Space");
     await expect(intro.getByRole("radio", { name: "Allein" })).toBeChecked();
     await expect(intro.getByText("Eine Antwort – oder keine.")).toBeVisible();
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 2 von 6" })).toBeVisible();
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 2 von 7" })).toBeVisible();
     await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await answer(intro, ["Mit Stift"]);
     await answer(intro, ["Aufgaben"]);
+    // The mail client: no.
     await answer(intro, ["Nein"]);
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 6 von 6" })).toBeVisible();
+    await answer(intro, ["Nein"]);
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 7 von 7" })).toBeVisible();
     await shot(page, info, "838-onboarding-q6");
     await answer(intro, ["Nein"], "Vorschlag ansehen");
 
     // The proposal: as the rules compute it.
-    const proposal = proposeFeatures({ purpose: ["study"], team: "alone", writing: ["pen"], planning: ["tasks"], automation: "none", ai: "no" });
+    const proposal = proposeFeatures({ purpose: ["study"], team: "alone", writing: ["pen"], planning: ["tasks"], mail: "no", automation: "none", ai: "no" });
     const off = proposalOff(proposal);
     const summary = intro.getByRole("status").filter({ hasText: "Funktionen für dich" });
     // The new account's workspace has not switched chat and calls on.
@@ -305,8 +307,8 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
     await expect(assistant).toBeVisible();
     await shot(page, info, "838-settings-q1");
     await answer(assistant, ["Persönliches"]);
-    // purpose answered; team, talk, video, guests, writing, planning, automation follow (#956).
-    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
+    // purpose answered; team, talk, video, guests, writing, planning, mail, automation follow (#956).
+    for (let i = 0; i < 8; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await assistant.getByRole("button", { name: "Vorschlag ansehen" }).click();
     // Locked by the workspace: greyed, its switch disabled, no reason of the
     // assistant.
@@ -367,7 +369,7 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await expect(intro.getByRole("heading", { name: "Instanz einrichten" })).toBeVisible();
     await intro.getByRole("button", { name: "Weiter", exact: true }).click();
     await expect(intro.getByRole("heading", { name: "Was braucht deine Instanz?" })).toBeFocused();
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 11" })).toBeVisible();
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 12" })).toBeVisible();
     await answer(intro, ["Verein & Gemeinschaft"]);
     await answer(intro, ["Mit einem Team"]);
     // How the team keeps in touch: Slack, so no chat; calls and guests
@@ -378,6 +380,7 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await answer(intro, []);
     await answer(intro, []);
     await answer(intro, ["Termine"]);
+    await answer(intro, []);
     await answer(intro, ["Nein"]);
     await answer(intro, []);
     await expect(intro.getByRole("heading", { name: "Wer kann sich auf deiner Instanz registrieren?" })).toBeVisible();
@@ -442,7 +445,7 @@ test("Administration → Instanz → Assistent öffnen: Für alle abschalten ask
     await group.getByRole("button", { name: "Assistent öffnen" }).click();
     const assistant = page.getByRole("dialog", { name: "Was braucht deine Instanz?" });
     await answer(assistant, ["Arbeit & Projekte"]);
-    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
+    for (let i = 0; i < 8; i++) await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await answer(assistant, ["Nein"]);
     await answer(assistant, []);
     await answer(assistant, [], "Vorschlag ansehen");
@@ -551,14 +554,14 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
     await expect(assistant.getByRole("alert")).toContainText("Die KI hat keine verwertbare Antwort geliefert");
     await assistant.locator(".assistant-tile", { hasText: "Lernen" }).click();
     await assistant.getByRole("button", { name: "Nächste Frage", exact: true }).click();
-    await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 9" })).toBeVisible();
+    await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 10" })).toBeVisible();
     await assistant.getByRole("button", { name: "Abbrechen" }).click();
 
     // AI off for the instance: no field.
     await command(admin, { action: "admin.ai", settings: { enabled: false } });
     await page.reload();
     await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
-    await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
+    await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 10" })).toBeVisible();
     await expect(assistant.getByRole("textbox")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
@@ -596,8 +599,8 @@ test("Ohne KI on the first screen: AI off for the person, no AI field in the que
     // No AI field, and the AI question is answered already.
     await expect(intro.locator(".assistant-ai")).toHaveCount(0);
     await expect(intro.getByRole("textbox")).toHaveCount(0);
-    // purpose, team, talk, video, guests, writing, planning, automation, ai.
-    for (let i = 0; i < 8; i++) await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
+    // purpose, team, talk, video, guests, writing, planning, mail, automation, ai.
+    for (let i = 0; i < 9; i++) await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
     await expect(intro.getByRole("heading", { name: "Möchtest du KI nutzen?" })).toBeVisible();
     await expect(intro.getByRole("radio", { name: "Nein", exact: true })).toBeChecked();
     await intro.getByRole("button", { name: "Schritt überspringen" }).click();
@@ -629,7 +632,7 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await intro.getByRole("button", { name: "Next question", exact: true }).click();
     await expect(intro.getByRole("radio", { name: "As a team" })).toBeChecked();
     await shot(page, info, "838-en-q2");
-    for (let i = 0; i < 7; i++) await intro.getByRole("button", { name: "Next question", exact: true }).click();
+    for (let i = 0; i < 8; i++) await intro.getByRole("button", { name: "Next question", exact: true }).click();
     await intro.locator(".assistant-tile", { hasText: "Yes" }).click();
     await intro.getByRole("button", { name: "Show proposal" }).click();
     const off = proposalOff(proposeFeatures({ purpose: ["work"], team: "team", ai: "yes" }));

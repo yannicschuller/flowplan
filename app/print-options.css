@@ -23,7 +23,7 @@
   letter-spacing: 0.04em;
   line-height: 1.6;
 }
-.ProseMirror .page-break {
+:is(.ProseMirror, .document-preview-text) .page-break {
   cursor: pointer;
   padding: 6px 0;
   margin: 16px 0;

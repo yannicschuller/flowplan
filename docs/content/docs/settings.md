@@ -115,13 +115,14 @@ Ist **KI** aus – von dir, für den Arbeitsbereich oder für die Instanz –, v
 
 ### Bausteine als Karten {since=0.13.0}
 
-Die Funktionen stehen als 24 Karten in fünf Gruppen ([Die Bausteine](/feature-assistant#die-bausteine)). Jede Karte zeigt ein Bild, einen Satz dazu und ihren Schalter. **Dokumente**, **Datenbanken** und **Aufgaben & Erinnerungen** sind **immer an** und haben keinen Schalter. Neu schaltbar sind:
+Die Funktionen stehen als 25 Karten in fünf Gruppen ([Die Bausteine](/feature-assistant#die-bausteine)). Jede Karte zeigt ein Bild, einen Satz dazu und ihren Schalter. **Dokumente**, **Datenbanken** und **Aufgaben & Erinnerungen** sind **immer an** und haben keinen Schalter. Neu schaltbar sind:
 
 - **PDF-Anmerkungen** – **Anmerken** im PDF-Betrachter und in der PDF-Seitenleiste; PDFs, die schon Anmerkungen haben, bearbeitest du weiter.
 - **Kalender-Abgleich** – **Abonnieren** und **Kalender-Sync** bei Kalenderansichten. Braucht **Weitere Ansichten**.
 - **Zeiterfassung** – der Eigenschaftstyp **Zeit** und **Zeiten auswerten**.
 - **Veröffentlichen & öffentliche Links** – **Im Web veröffentlichen** und **Neuer Link** beim Teilen.
 - **Marketplace & Erweiterungen** – Vorlagen aus dem Marketplace und **Block-Erweiterungen**.
+- **E-Mail** – der Tab **Mail** ([Mail-Client](/mail-client)). {since=0.16.0}
 - **Chat** – der Bereich **Chat** in der Seitenleiste mit Kanälen und Direktnachrichten ([Chat](/chat)). {since=0.14.0}
 - **Anrufe** – **Anruf starten** auf Seiten, Whiteboards und in Unterhaltungen ([Anrufe](/calls)). {since=0.14.0}
 - **Meetings planen** – **Meetings** in der Seitenleiste und **Meeting planen** in Kalenderansichten ([Meetings planen](/scheduled-meetings)). {since=0.14.0}

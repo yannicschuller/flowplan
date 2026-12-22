@@ -92,7 +92,7 @@ export default function BrowseScreen({ workspaceId, spaces, members, clock }: Pr
   };
   return (
     <div className="browse-screen mx-auto flex w-full max-w-240 flex-col gap-4 px-4 pt-6 pb-15">
-      <h1 className="m-0 flex items-center gap-2.5 font-display text-[2rem] font-normal">
+      <h1 className="m-0 flex items-center gap-2.5 font-display text-[2rem] font-display-face">
         <Books aria-hidden /> {t("Alle Seiten", "All pages")}
       </h1>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-border">

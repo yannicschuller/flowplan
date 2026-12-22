@@ -5,6 +5,7 @@
 // data sources a block declares and the bindings a block instance stores.
 // No server imports. Design note: docs/specs/flowlets.md.
 import { z } from "zod";
+import { bindingSchema, bindingsSchema, manifestKey as key, type Binding, type Bindings } from "@/modules/shared/flowlet-bindings";
 import { DEFAULT_FRAME_HEIGHT, MAX_FRAME_HEIGHT, MIN_FRAME_HEIGHT } from "@/modules/document-model/plugin-protocol";
 
 export const FLOWLET_PROTOCOL = "flowplan-plugin/2";
@@ -45,7 +46,6 @@ export const COMPATIBLE_FIELDS = {
 // Properties a Flowlet may write (the others are computed or system values).
 export const WRITABLE_FIELDS = new Set(["text", "number", "checkbox", "select", "multiselect", "date", "url", "email", "phone", "person"]);
 
-const key = z.string().regex(/^[a-zA-Z][\w-]{0,39}$/, "Schlüssel bestehen aus Buchstaben, Ziffern, _ und -.");
 const name = z.string().trim().min(1).max(60);
 export const dataSourceSchema = z.object({
   name,
@@ -138,16 +138,8 @@ export function intersectNetwork(grants: readonly string[], allowed: readonly st
 
 // ---- Bindings (stored in the block, modules/document-model/plugin-node.ts) ----
 
-// Per data source: the database (optionally one of its views) and, per
-// declared property, the database's property it reads and writes.
-export const bindingSchema = z.object({
-  database: z.uuid(),
-  view: z.string().max(100).optional(),
-  properties: z.record(key, z.string().min(1).max(100)),
-});
-export type Binding = z.infer<typeof bindingSchema>;
-export const bindingsSchema = z.record(key, bindingSchema).refine((value) => Object.keys(value).length <= 5);
-export type Bindings = z.infer<typeof bindingsSchema>;
+// The schemas are in modules/shared/flowlet-bindings.ts: the start page stores them too.
+export { bindingSchema, bindingsSchema, type Binding, type Bindings };
 export const MAX_BINDINGS_TEXT = 8 * 1024;
 const bindingText = z.string().min(1).max(MAX_BINDINGS_TEXT);
 export function decodeBindings(raw: Parameters<typeof bindingText.safeParse>[0]): Bindings {

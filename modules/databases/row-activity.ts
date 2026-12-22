@@ -50,7 +50,7 @@ const LIST_MAX = 50;
 // Entries a deleted record takes to the trash.
 const TRASH_MAX = 1000;
 // Values Flowplan works out itself: no change of the person's.
-const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
+const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
 
 // "reply_sent" / "reply_received": a reply to the requester went out by
 // e-mail, or their answer came in (#1093, modules/capture/requester-mail.ts).
@@ -347,16 +347,21 @@ async function display(r: Reader, f: Field, stored: string | null): Promise<Acti
   }
 }
 
-const cursorOf = (e: { at: number; id: number }) => `${e.at}.${e.id}`;
+// The order of modules/databases/record-feed.ts turned round: the newest first, within one
+// time the creation last, otherwise the latest written first. The cursor
+// says with ".c" that the page ended at a creation.
+const CREATED = "(CASE WHEN kind='created' THEN 1 ELSE 0 END)";
+type Cursor = { at: number; id: number; created: number };
+const cursorOf = (e: Cursor) => `${e.at}.${e.id}${e.created ? ".c" : ""}`;
 // The newest first, `limit` per page; `before` the cursor of the last page.
 export async function rowActivity(user: Identity, pageId: string, rowId: string, options: { before?: string | null; limit?: number } = {}): Promise<ActivityPage> {
   const { page } = await requireRow(user, pageId, rowId);
   const limit = Math.min(Math.max(Math.floor(options.limit ?? 50), 1), 200);
-  let cursor: { at: number; id: number } | null = null;
+  let cursor: Cursor | null = null;
   if (options.before) {
-    const m = /^(\d{1,16})\.(\d{1,16})$/.exec(options.before);
+    const m = /^(\d{1,16})\.(\d{1,16})(\.c)?$/.exec(options.before);
     if (!m) throw new HttpError(400, "Ungültiger Cursor.");
-    cursor = { at: Number(m[1]), id: Number(m[2]) };
+    cursor = { at: Number(m[1]), id: Number(m[2]), created: m[3] ? 1 : 0 };
   }
   await drainRowActivity();
   const fields = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"));
@@ -371,13 +376,13 @@ export async function rowActivity(user: Identity, pageId: string, rowId: string,
   for (let round = 0; round < 20; round++) {
     const batch = await all<Stored>(
       cursor
-        ? "SELECT * FROM row_activity WHERE row_id=? AND (at<? OR (at=? AND id<?)) ORDER BY at DESC,id DESC LIMIT ?"
-        : "SELECT * FROM row_activity WHERE row_id=? ORDER BY at DESC,id DESC LIMIT ?",
-      ...(cursor ? [rowId, cursor.at, cursor.at, cursor.id, limit + 1] : [rowId, limit + 1]),
+        ? `SELECT * FROM row_activity WHERE row_id=? AND (at<? OR (at=? AND (${CREATED}>? OR (${CREATED}=? AND id<?)))) ORDER BY at DESC,${CREATED},id DESC LIMIT ?`
+        : `SELECT * FROM row_activity WHERE row_id=? ORDER BY at DESC,${CREATED},id DESC LIMIT ?`,
+      ...(cursor ? [rowId, cursor.at, cursor.at, cursor.created, cursor.created, cursor.id, limit + 1] : [rowId, limit + 1]),
     );
     let i = 0;
     for (; i < batch.length && out.length < limit; i++) {
-      cursor = { at: Number(batch[i].at), id: Number(batch[i].id) };
+      cursor = { at: Number(batch[i].at), id: Number(batch[i].id), created: batch[i].kind === "created" ? 1 : 0 };
       const entry = await present(reader, page, byId, hidden, batch[i]);
       if (entry) out.push(entry);
     }

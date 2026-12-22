@@ -44,7 +44,7 @@ import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { createPage } from "@/modules/workspaces/seed";
-import { escaped, cleanHtml, htmlState } from "@/modules/document-model/document-server";
+import { escaped, storedDocument } from "@/modules/document-model/document-server";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
 import { rowCreated } from "@/modules/workflows/automations";
 import { emitWebhook } from "@/modules/notifications/webhooks";
@@ -697,8 +697,7 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
     const payload = { pageId: target.id, rowId, cells, source: "email" };
     await emitWebhook(target.workspace_id, "row.created", payload);
   } else {
-    const safe = cleanHtml(html);
-    await orm.update(documentsTable).set({ html: safe, state: htmlState(safe), updated_at: nowText() }).where(eq(documentsTable.page_id, owner));
+    await orm.update(documentsTable).set({ ...storedDocument(html), updated_at: nowText() }).where(eq(documentsTable.page_id, owner));
     await emitWebhook(target.workspace_id, "page.created", { pageId: owner, title, parentId: target.id, source: "email" });
     await pageCreatedEvent(owner, user.id);
   }

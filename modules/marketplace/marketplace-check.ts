@@ -49,6 +49,7 @@ import { createPage } from "@/modules/workspaces/seed";
 import { importBoardTemplate } from "@/modules/whiteboards/whiteboard-user-templates";
 import { importLook } from "@/modules/appearance/workspace-fonts";
 import { importLinkRules } from "@/modules/editor-kit/auto-link-rules";
+import { saveTheme } from "@/modules/appearance/ui-themes-server";
 import { applyReferences, resolveReferences } from "@/modules/workflows/portable";
 import { checkGraph, issueMessage, parseGraph, type GraphIssue } from "@/modules/workflows/graph";
 import { validateGraph } from "@/modules/workflows/validate";
@@ -212,6 +213,12 @@ async function dryRun(user: Identity, pkg: ParsedPackage, wid: string, result: C
       creates.items = made.items;
       return true;
     }
+    case "theme": {
+      // As one's own theme (any member may install one for themselves).
+      await rolledBack(() => saveTheme(user, { scope: "user", workspaceId: wid, theme: p.theme }));
+      creates.theme = true;
+      return true;
+    }
     case "appearance": {
       if (role !== "owner") {
         warnings.push(issue("dry_run_role", "Probelauf übersprungen: Das Erscheinungsbild übernehmen nur Besitzer."));
@@ -321,6 +328,9 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: Check
     case "whiteboard":
       result.creates = { templates: 1, items: p.items.length };
       if (p.dropped) result.warnings.push(issue("items_dropped", `${p.dropped} Element(e) würden nicht übernommen.`));
+      break;
+    case "theme":
+      result.creates = { theme: true };
       break;
     case "appearance":
       result.creates = { theme: true, fonts: p.fonts.length };

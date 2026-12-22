@@ -16,6 +16,7 @@ import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 import { returnRowActivity, takeRowActivity } from "./row-activity";
 import { withRowActivity } from "@/modules/platform/row-activity-context";
+import { returnRecordEntries, takeRecordEntries } from "./record-entries-trash";
 import { purgeRecordSubPages, restoreRecordSubPages, trashRecordSubPages } from "./record-pages";
 
 export { trashedRole };
@@ -75,6 +76,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
       rowId,
     ),
     activity: await takeRowActivity(rowId),
+    entries: await takeRecordEntries(rowId),
   };
   await run(
     "INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET page_id=excluded.page_id,workspace_id=excluded.workspace_id,title=excluded.title,payload=excluded.payload,deleted_by=excluded.deleted_by,deleted_at=excluded.deleted_at",
@@ -199,6 +201,7 @@ export async function restoreTrashedRow(user: Identity, raw: Parameters<typeof i
     number,
     String(r.repeat || ""),
   ), user.id);
+  await returnRecordEntries(page.id, trashId, payload.entries);
   for (const g of payload.grants || [])
     await run(
       "INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",

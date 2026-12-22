@@ -140,6 +140,7 @@ function WorkspaceHome(props: HomeProps) {
             if (w.id !== widgetId) return w;
             if (w.kind === "tasks" && "mine" in config) return { ...w, config: { ...w.config, mine: config.mine } };
             if (w.kind === "myActivity" && "period" in config) return { ...w, config: { ...w.config, period: config.period } };
+            if (w.kind === "flowlet" && ("data" in config || "bindings" in config)) return { ...w, config: { ...w.config, ...config } };
             return w;
           }),
         },

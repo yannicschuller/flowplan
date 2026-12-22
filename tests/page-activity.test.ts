@@ -118,3 +118,23 @@ test("changed records since the last visit count only records the person may see
   await command(anna, { action: "row.create", pageId: db, cells: { title: "offen" } });
   assert.equal((await since(ben))!.rows, 1);
 });
+
+test("an unchanged document's visit only moves the time; a changed one keeps the new text", async () => {
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
+  const row = async () => (await one<{ seen_at: number; html: string | null }>("SELECT seen_at,html FROM page_visits WHERE user_id=? AND page_id=?", ben.id, pageId))!;
+  await visitPage(ben, page, "<p>Stand A</p>");
+  const first = await row();
+  assert.equal(first.html, "<p>Stand A</p>");
+  await new Promise((done) => setTimeout(done, 5));
+  await visitPage(ben, page, "<p>Stand A</p>");
+  const again = await row();
+  assert.equal(again.html, "<p>Stand A</p>");
+  assert.ok(again.seen_at > first.seen_at);
+  await visitPage(ben, page, "<p>Stand B</p>");
+  assert.equal((await row()).html, "<p>Stand B</p>");
+  // Too large for a baseline: none kept, also when one was kept before.
+  await visitPage(ben, page, `<p>${"x".repeat(300_001)}</p>`);
+  assert.equal((await row()).html, null);
+  await visitPage(ben, page, `<p>${"x".repeat(300_001)}</p>`);
+  assert.equal((await row()).html, null);
+});

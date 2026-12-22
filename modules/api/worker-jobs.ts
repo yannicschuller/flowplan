@@ -15,7 +15,7 @@ import { searchWorkspace } from "@/modules/search/search-index";
 import { queryDatabase } from "@/modules/mcp/mcp";
 import { openedDatabaseJson } from "@/modules/databases/page-open";
 import { importedDocument } from "@/modules/import-export/document-import";
-import { cleanHtmlState } from "@/modules/document-model/document-server";
+import { storedCleanDocument } from "@/modules/document-model/document-server";
 import { checkBackupDatabase } from "@/modules/admin/instance-backup";
 
 export const workerJobs = {
@@ -40,7 +40,7 @@ export const workerJobs = {
   // Converting an imported text or an imported document into the editor's
   // state (modules/import-export/document-import.ts).
   "document.import": importedDocument,
-  "document.state": cleanHtmlState,
+  "document.prepared": storedCleanDocument,
   // The check of a backup's database (PRAGMA integrity_check reads every
   // page) before a restore or on "Prüfen" (modules/admin/backup-catalog.ts, #1390).
   "backup.check": checkBackupDatabase,

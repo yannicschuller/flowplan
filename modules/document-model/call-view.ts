@@ -17,14 +17,24 @@ export type RecordingStatus = "consent" | "recording" | "stopping" | "processing
 export type CallExtrasView = {
   // People a moderator made co-moderators of this call.
   coModerators: string[];
-  // Live captions switched on (null: off) and whether they could be.
-  captions: CaptionsState | null;
-  captionsAvailable: boolean;
   polls: PollView[];
   pageShare: PageShareView | null;
-};
+  // Live captions switched on (null: off), whether they could be, and how.
+} & CaptionView;
 
 export type CaptionsState = { by: string; at: number };
+
+// What the call's view says about captions (modules/calls/captions-state.ts).
+// An encrypted call says it in `captionInfo.encrypted` only: a tab from
+// before device captions knows `captions` alone and would answer with its
+// microphone's sound, which must never leave an encrypted space.
+export type CaptionInfo = {
+  // The server's own recognition can take a speaker's sound here.
+  server: boolean;
+  encrypted: { spaceId: string | null; captions: CaptionsState | null; available: boolean } | null;
+};
+
+export type CaptionView = { captions: CaptionsState | null; captionsAvailable: boolean; captionInfo: CaptionInfo };
 
 export type PollOptionView = { text: string; votes: number; voters?: string[] };
 
@@ -62,7 +72,7 @@ export type PageShareRole = (typeof PAGE_SHARE_ROLES)[number];
 // `screenAudio`: the shared screen sends its sound too.
 // `pointers`: the sharer lets the others point and draw on the shared
 // screen ("Andere dürfen zeigen", off unless switched on).
-export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; camStream?: string; screenStream?: string };
+export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; speech?: boolean; camStream?: string; screenStream?: string };
 
 // A device a person added beside their main one: `peer` is the id the
 // others' browsers address it by (signalling, LiveKit "<account>:<peer>").

@@ -25,6 +25,7 @@
 // (`litestream.rebuild`, `litestream.cancel`, then `litestream.restart`;
 // modules/admin/litestream-health.ts).
 // Administrators in the browser only; API tokens never.
+import { inBackground } from "@/modules/platform/in-background";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -36,8 +37,9 @@ import { forgetMonitoringGlance, monitoringLive, monitoringOverview, monitoringS
 import { aiStatistics } from "@/modules/ai/ai-statistics";
 import { applyRecommendationAction, recommendationAction, recommendations } from "@/modules/admin-console/recommendations-data";
 import { clearMetrics, metricsSetting, resetAiPing, saveMetricsSetting, REQUEST_RANGES, type RequestRange } from "@/modules/platform/metrics";
-import { updateStatus } from "@/modules/admin/update-check";
+import { knownUpdate, updateStatus } from "@/modules/admin/update-check";
 import { warmPushChecks } from "@/modules/notifications/push-status";
+import { contentTag, jsonTextWithTag } from "@/modules/platform/etag";
 import { clearErrorDetails, upstreamFailures } from "@/modules/platform/error-details";
 import { applyErrorMark, errorDetailsView, errorMarkActions } from "@/modules/admin/error-digest";
 import { litestreamActions, litestreamAdminAction } from "@/modules/admin/litestream-health";
@@ -45,6 +47,14 @@ import { restartsForAdmin } from "@/modules/admin/restarts/history";
 import { commsStatsFor, COMMS_RANGES } from "@/modules/admin/comms-stats";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
+// The answers the dashboard and the settings' start page poll (every 15 s,
+// modules/settings/ui/admin/use-live.ts): with a weak ETag of their content
+// without the moment of the answer (`at`), so an unchanged answer is a 304
+// without a body (the live strip's is about 84 KB).
+type PolledView = Awaited<ReturnType<typeof monitoringStart>> | Awaited<ReturnType<typeof monitoringViewFor>>;
+function polled(req: Request, value: PolledView) {
+  return jsonTextWithTag(req, JSON.stringify(value), noStore, contentTag(JSON.stringify({ ...value, at: 0 })));
+}
 function failure(cause: unknown) {
   if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) }, { status: 400 });
   if (!(cause instanceof HttpError)) console.error(cause);
@@ -76,7 +86,7 @@ export const GET = withRequestLocale(async (req: Request) => {
       return Response.json(await commsStatsFor(user, COMMS_RANGES.find((range) => range === raw) ?? "day"), noStore);
     }
     const range = rangeOf(url.searchParams.get("range"));
-    if (url.searchParams.get("view") === "live") return Response.json(await monitoringStart(Date.now(), range), noStore);
+    if (url.searchParams.get("view") === "live") return polled(req, await monitoringStart(Date.now(), range));
     if (url.searchParams.get("view") === "errors") return Response.json(await errorDetailsView(Date.now(), range), noStore);
     if (url.searchParams.get("view") === "upstream") return Response.json(await upstreamFailures(Date.now(), range), noStore);
     // Administration → KI → Statistik: per model, workspace and person.
@@ -88,11 +98,14 @@ export const GET = withRequestLocale(async (req: Request) => {
     // the push relay's check only for the health tiles of the overview.
     const tab = MONITORING_VIEWS.find((name) => name === view);
     if (tab) {
-      const [update] = await Promise.all([
-        tab === "overview" || tab === "security" ? optionalUpdateStatus() : null,
-        tab === "overview" ? warmPushChecks(1000) : null,
-      ]);
-      return Response.json(await monitoringViewFor(user, tab, Date.now(), range, update), noStore);
+      // The push relay's check and the daily question to GitHub run in the
+      // background: a poll answers with what is known and never waits for
+      // them (up to 1 s and 5 s before); the next poll shows what they found.
+      const asksUpdate = tab === "overview" || tab === "security";
+      if (tab === "overview") inBackground(warmPushChecks());
+      if (asksUpdate) inBackground(updateStatus());
+      const [update] = asksUpdate ? await Promise.allSettled([knownUpdate()]) : [null];
+      return polled(req, await monitoringViewFor(user, tab, Date.now(), range, update?.status === "fulfilled" ? update.value : null));
     }
     const [update] = await Promise.all([optionalUpdateStatus(), warmPushChecks(1000)]);
     return Response.json(await monitoringOverview(Date.now(), range, update), noStore);

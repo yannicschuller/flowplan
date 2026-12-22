@@ -31,6 +31,11 @@
 // the transcript is there. A track's finished transcript is kept with the
 // pieces, so a retry only redoes the track that failed. Kept audio can be
 // transcribed again ("retranscribe"); passages people corrected stay.
+// The own microphone may come recognised (#1481, modules/meetings/meeting-recorder.ts):
+// `device` at the start (its pieces are then not transcribed meanwhile),
+// its words with "finish" – kept like a finished transcript of the track
+// and not counted against anyone's minutes. Without them the track is
+// transcribed here.
 // Errors: `error` is the message people see, `error_detail` what went
 // wrong for administrators (timeout, refused connection, the service's
 // answer).
@@ -252,6 +257,8 @@ type MeetingSession = {
   // Transcribed in windows while recording (the recorder asks for it and
   // the person may, #817).
   live?: boolean;
+  // Tracks the recorder's device recognises itself (#1481).
+  device?: MeetingTrack[];
   // The longest this recording may be for the person who records (#817).
   limitMs?: number;
   // Transcribed again from the kept audio (retranscribe); corrected
@@ -490,6 +497,8 @@ const startInput = z.object({
   consent: z.boolean().optional(),
   // The recorder's 30-second pieces: transcribe them while recording.
   live: z.boolean().optional(),
+  // Recognised on the recorder's device (#1481): the own microphone only.
+  device: z.array(z.literal("me")).max(1).optional(),
 });
 // A new recording session ("continue later" starts another one; its times
 // continue after the earlier ones).
@@ -533,6 +542,7 @@ export async function startMeetingSession(user: Identity, input: Parameters<type
       kind,
       state: "recording",
       ...(live && { live: true }),
+      ...(!!b.device?.length && b.tracks.includes("me") && { device: b.device }),
       ...(limitMs !== undefined && { limitMs }),
     };
     sessions.push(session);
@@ -620,7 +630,7 @@ export async function storeMeetingChunk(user: Identity, meetingId: string, input
     noRoom: "Der Speicherplatz reicht für diese Aufnahme nicht aus.",
   });
   await staged().put(`${trackDir(row.id, session.n, track)}/${input.index}`, bytes);
-  if (session.live && session.mime === "audio/webm" && liveEnabled()) scheduleLive(user, row.id, session.n, track, whisperHints(await meetingSettings(row.workspace_id)));
+  if (session.live && session.mime === "audio/webm" && liveEnabled() && !session.device?.includes(track)) scheduleLive(user, row.id, session.n, track, whisperHints(await meetingSettings(row.workspace_id)));
   return { ok: true, received: (await stagedParts(row.id, session.n, track)).length };
 }
 // Which pieces arrived (to resume after a lost connection).
@@ -632,12 +642,19 @@ export async function meetingChunks(user: Identity, meetingId: string, n: number
   return { session: session.n, state: session.state, received };
 }
 
+// The words of the own microphone as the recorder's device heard them
+// (seconds in this recording), a sentence or two each.
+const deviceSegments = z
+  .array(z.object({ start: z.number().min(0), end: z.number().min(0), text: z.string().trim().min(1).max(5000) }))
+  .max(5000)
+  .refine((list) => list.reduce((sum, s) => sum + s.text.length, 0) <= 400_000);
 const finishInput = z.object({
   session: z.number().int().min(1),
   parts: z.partialRecord(trackSchema, z.number().int().min(1).max(MAX_PARTS)),
   durationMs: z.number().min(0).max(MEETING_MAX_SECONDS * 1000 + 60_000),
   // The block's language for speaker names and the summary.
   language: meetingLanguageSchema.optional(),
+  transcripts: z.object({ me: deviceSegments }).optional(),
 });
 // The session is complete: transcription and summary run in the background.
 export async function finishMeetingSession(user: Identity, meetingId: string, input: Parameters<typeof finishInput.parse>[0]) {
@@ -652,6 +669,11 @@ export async function finishMeetingSession(user: Identity, meetingId: string, in
     const want = b.parts[track];
     const have = await stagedParts(row.id, session.n, track);
     if (!want || have.length !== want || have.some((n, i) => n !== i)) throw new HttpError(400, INCOMPLETE);
+  }
+  if (b.transcripts && session.device?.includes("me")) {
+    const limit = b.durationMs / 1000;
+    const segments = b.transcripts.me.map((s) => ({ start: Math.min(s.start, limit), end: Math.min(Math.max(s.start, s.end), limit), text: s.text }));
+    await staged().put(transcriptFile(row.id, session.n, "me"), Buffer.from(JSON.stringify({ segments } satisfies TrackResult)));
   }
   await transaction(async () => {
     await lockFor(`meeting:${row.id}`);

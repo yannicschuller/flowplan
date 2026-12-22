@@ -362,7 +362,7 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(html, /<details[^>]*><summary>Abschnitt<\/summary><div><p[^>]*>Im Abschnitt<\/p><\/div><\/details>/);
   assert.match(html, /<h1[^>]*>Schluss<\/h1><p[^>]*>Letzte Worte<\/p>$/);
   assert.match(html, /<ul><li[^>]*><p[^>]*>Eins<\/p><\/li><li[^>]*><p[^>]*>Zwei<\/p><ul><li[^>]*><p[^>]*>Zwei a<\/p><\/li><\/ul><\/li><\/ul>/);
-  assert.match(html, /data-type="taskItem" data-checked="true"/);
+  assert.match(html, /data-checked="true" data-type="taskItem"/);
   assert.match(html, /<details[^>]*><summary>Mehr<\/summary>/);
   assert.match(html, /<blockquote[^>]*><p[^>]*>Zitat<\/p><\/blockquote>/);
   assert.match(html, /data-callout-icon="💡" data-callout-color="blue"/);

@@ -399,8 +399,14 @@ async function main() {
         result.givenUp = true;
         result.error ??= shortError(e);
       }
-      // Closing also stops what a timed-out scene still had running.
-      if (result.context) await Promise.allSettled([withDeadline(result.context.close(), 10_000, "close")]);
+      // Closing also stops what a timed-out scene still had running. Route
+      // handlers still waiting on route.fetch() would otherwise throw
+      // "Request context disposed" outside any await and end the whole run
+      // (the scenes after it never rendered); unrouting first lets them go.
+      if (result.context) {
+        await Promise.allSettled([...result.context.pages(), result.context].map((routed) => routed.unrouteAll({ behavior: "ignoreErrors" })));
+        await Promise.allSettled([withDeadline(result.context.close(), 10_000, "close")]);
+      }
       const shot: Shot = {
         scene: scene.id,
         group: scene.group,

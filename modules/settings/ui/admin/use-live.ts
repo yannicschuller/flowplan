@@ -6,7 +6,7 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { adminRequestError } from "../admin-directory";
 import { useCallback, useRef, useState } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { conditionalGet } from "@/modules/ui/ui/ui";
 
 export type LiveState = "loading" | "live" | "paused" | "error";
 
@@ -15,6 +15,7 @@ export function useLive<T>(url: string, every = 15_000) {
   const [reading, setReading] = useState<{ url: string; data: T; at: number } | null>(null);
   const [failure, setFailure] = useState<{ url: string; message: string } | null>(null);
   const [paused, setPaused] = useState(false);
+  const [get] = useState(() => conditionalGet<T>());
   const pending = useRef<AbortController | null>(null);
   const setData = useCallback((data: T) => {
     pending.current?.abort();
@@ -28,7 +29,12 @@ export function useLive<T>(url: string, every = 15_000) {
     const request = new AbortController();
     pending.current = request;
     try {
-      const answer = await api<T>(url, undefined, {}, request.signal);
+      // Conditional: an unchanged answer is a 304 without a body (the
+      // monitoring's polled views carry an ETag) and the same object, so
+      // nothing renders again.
+      const answer = await get(url);
+      // A newer address (another range) was asked meanwhile, or the page
+      // closed: drop this one.
       if (request.signal.aborted) return;
       pending.current = null;
       setData(answer);
@@ -37,7 +43,7 @@ export function useLive<T>(url: string, every = 15_000) {
       pending.current = null;
       throw error;
     }
-  }, [url, setData]);
+  }, [url, get, setData]);
 
   useSubscription(() => {
     const refresh = () => {

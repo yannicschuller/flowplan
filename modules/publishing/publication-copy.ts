@@ -19,7 +19,7 @@ import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { publicFile, publicTree } from "./publication";
 import { publicField } from "@/modules/record-access/public-fields";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
-import { cleanHtmlAsync, htmlState } from "@/modules/document-model/document-server";
+import { cleanHtmlAsync, storedDocument } from "@/modules/document-model/document-server";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
 import { createPage } from "@/modules/workspaces/seed";
 import { imageFileId } from "@/modules/ui/page-appearance";
@@ -290,10 +290,10 @@ export async function copyPublication(user: Identity, input: { token?: string; w
       continue;
     }
     if (p.kind === "document") {
-      const html = await rewriteHtml(
+      const written = await rewriteHtml(
         (await orm.select({ html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, p.id)).limit(1))[0]?.html || "",
       );
-      await orm.update(documentsTable).set({ html, state: htmlState(html), generation: id() }).where(eq(documentsTable.page_id, copy));
+      await orm.update(documentsTable).set({ ...storedDocument(written), generation: id() }).where(eq(documentsTable.page_id, copy));
       continue;
     }
     const [stored] = await orm.select({ fields: databasesTable.fields, views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, p.id)).limit(1);
@@ -329,9 +329,7 @@ export async function copyPublication(user: Identity, input: { token?: string; w
     )) {
       const storedCells: Row["cells"] = JSON.parse(row.cells);
       const cells = Object.fromEntries(Object.entries(storedCells).filter(([key]) => kept.has(key)));
-      const content = await rewriteHtml(
-        (await ensureRowDocument({ ...row, cells: storedCells })).html,
-      );
+      const document = storedDocument(await rewriteHtml((await ensureRowDocument({ ...row, cells: storedCells })).html));
       const rid = id();
       await orm.insert(rowsTable).values({
         id: rid,
@@ -340,11 +338,11 @@ export async function copyPublication(user: Identity, input: { token?: string; w
         position: row.position,
         created_by: user.id,
         updated_by: user.id,
-        content,
+        content: document.html,
         icon: imageFileId(row.icon || "") ? await copyFile(row.icon!) : row.icon || "",
         cover: imageFileId(row.cover || "") ? await copyCover(row.cover!) : row.cover || "",
       });
-      await orm.insert(rowDocumentsTable).values({ row_id: rid, state: htmlState(content), html: content, generation: id() });
+      await orm.insert(rowDocumentsTable).values({ row_id: rid, ...document, generation: id() });
     }
   }
   await quota();

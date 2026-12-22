@@ -107,9 +107,14 @@ export function createSwrCache({
       .map((key) => {
         const raw = safe(() => storage.getItem(key), null);
         let at = 0;
-        try {
-          at = raw ? (storedEntry.parse(JSON.parse(raw))).at : 0;
-        } catch {}
+        // Written with `at` first (set below): read without parsing the
+        // whole entry – a large document is hundreds of KB on every save.
+        const head = raw ? /^\{"at":(\d+),/.exec(raw.slice(0, 32)) : null;
+        if (head) at = Number(head[1]);
+        else
+          try {
+            at = raw ? (storedEntry.parse(JSON.parse(raw))).at : 0;
+          } catch {}
         return { key, size: raw?.length || 0, at };
       })
       .sort((a, b) => a.at - b.at);
@@ -167,7 +172,9 @@ export function createSwrCache({
       const entry = cache.get(key);
       return !!entry && (version === undefined || entry.version === version) && now() - entry.at < maxAge;
     },
-    set<T>(key: string, value: T, { version = "", policy }: { version?: string; policy: CachePolicy }) {
+    // `maxBytes`: a larger entry this kind may keep in the tab's storage
+    // (documents, DOCUMENT_PERSIST_BYTES), at most half of all it holds.
+    set<T>(key: string, value: T, { version = "", policy, maxBytes }: { version?: string; policy: CachePolicy; maxBytes?: number }) {
       if (!owner) return;
       if (key.startsWith("page:") && (policy === "none" || (policy === "memory" && cache.get(key)?.persist))) {
         const rowPrefix = `row:${key.slice(5)}:`;
@@ -180,10 +187,11 @@ export function createSwrCache({
       // A memory-only replacement also revokes the previous stored copy.
       if (policy === "memory" && storage) safe(() => storage.removeItem(storageKey(key)), undefined);
       let persist = policy === "persist" && !!storage;
-      const entry: CacheEntry<T> = { value, version, at: now(), persist };
+      const entry: CacheEntry<T> = { at: now(), persist, version, value };
       if (persist) {
         const raw = safe(() => JSON.stringify(entry), "");
-        persist = !!raw && raw.length <= maxPersistBytes;
+        const limit = Math.min(Math.max(maxBytes ?? 0, maxPersistBytes), Math.floor(maxStoredBytes / 2));
+        persist = !!raw && raw.length <= limit;
         if (persist) {
           const stored = safe(() => (storage!.setItem(storageKey(key), raw), true), false);
           if (!stored) {
@@ -230,6 +238,10 @@ export const rowKey = (pageId: string, rowId: string) => `row:${pageId}:${rowId}
 export const bootKey = (workspaceId: string) => `boot:${workspaceId}`;
 
 export const LARGE_DATABASE_ROWS = 300;
+// A document's data may take this much of the tab's storage (its text as
+// HTML and as Yjs state, about 430 KB for 50 screens of text): a reload opens
+// it at once. Other entries keep the general limit (maxPersistBytes).
+export const DOCUMENT_PERSIST_BYTES = 1_000_000;
 type PolicyPage = { id: string; parent_id: string | null; kind: string; journal_date?: string | null; space_id: string };
 // How a page's data may be kept: never for journals (and their days or pages
 // below them – a PIN may guard them) or a page shown behind a PIN, nor for

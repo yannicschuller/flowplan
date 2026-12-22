@@ -11,7 +11,7 @@ import { orm } from "@/modules/platform/orm";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { createPage } from "@/modules/workspaces/seed";
-import { cleanHtml, htmlState } from "@/modules/document-model/document-server";
+import { cleanHtml, storedCleanDocument } from "@/modules/document-model/document-server";
 import { ct } from "@/modules/platform/content-locale";
 import { esc } from "./html";
 import { importLookup, type ImportReport, type ImportSource, type ReportEntry, type ReportKind } from "./types";
@@ -87,7 +87,7 @@ export async function writeImportReport(
   const title = `${ct("Importbericht", "Import report")}: ${source}`.slice(0, 200);
   const pageId = await createPage(workspaceId, spaceId, user.id, title, "document", parentId);
   const html = reportHtml(source, report, target);
-  await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, pageId));
+  await orm.update(documentsTable).set(storedCleanDocument(html)).where(eq(documentsTable.page_id, pageId));
   await orm.update(pagesTable).set({ icon: "📋" }).where(eq(pagesTable.id, pageId));
   return { pageId, total, counts: { ...report.counts } };
 }

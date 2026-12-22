@@ -11,6 +11,7 @@ import { z } from "zod";
 import { Extension, getChangedRanges } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap";
 import { linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -192,6 +193,45 @@ function linkButton(view: EditorView, getPos: () => number | undefined, copy: (p
 // every keystroke in a new heading scrolled the page towards it (#789).
 const linkHidden = () => z.util.getParsedType(globalThis.matchMedia) === "function" && globalThis.matchMedia("(pointer: coarse)").matches;
 
+// The heading's link symbol at the end of its text (with text only).
+function headingLink(node: PMNode, pos: number, copy: (pos: number) => void) {
+  return Decoration.widget(pos + node.nodeSize - 1, (view, getPos) => linkButton(view, getPos, copy), {
+    side: 1,
+    ignoreSelection: true,
+    stopEvent: () => true,
+    key: "heading-link",
+  });
+}
+export function headingLinkSet(doc: PMNode, copy: (pos: number) => void) {
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "heading") return node.isBlock && !node.isAtom;
+    if (node.textContent.trim()) decorations.push(headingLink(node, pos, copy));
+    return false;
+  });
+  return DecorationSet.create(doc, decorations);
+}
+// The symbols after a change: mapped, and drawn anew only for the text
+// blocks the change touched – not a walk through the whole document on
+// every keystroke and every move of the cursor (as the decorations prop did).
+export function nextHeadingLinks(set: DecorationSet, tr: Transaction, copy: (pos: number) => void) {
+  if (!tr.docChanged) return set;
+  let next = set.map(tr.mapping, tr.doc);
+  const doc = tr.doc;
+  for (const { newRange } of getChangedRanges(tr)) {
+    const from = Math.max(0, newRange.from),
+      to = Math.min(doc.content.size, newRange.to);
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isTextblock) return node.isBlock && !node.isAtom;
+      const end = pos + node.nodeSize;
+      const stale = next.find(pos, end, (spec) => spec.key === "heading-link");
+      if (stale.length) next = next.remove(stale);
+      if (node.type.name === "heading" && node.textContent.trim()) next = next.add(doc, [headingLink(node, pos, copy)]);
+      return false;
+    });
+  }
+  return next;
+}
 export const HeadingLinks = Extension.create<HeadingLinkOptions>({
   name: "headingLinks",
   addOptions() {
@@ -199,30 +239,22 @@ export const HeadingLinks = Extension.create<HeadingLinkOptions>({
   },
   addProseMirrorPlugins() {
     const options = this.options;
+    const key = new PluginKey<DecorationSet>("headingLinks");
     return [
-      new Plugin({
-        key: new PluginKey("headingLinks"),
+      new Plugin<DecorationSet>({
+        key,
+        state: {
+          init: (_config, state) => headingLinkSet(state.doc, options.copy),
+          apply: (tr, set) => nextHeadingLinks(set, tr, options.copy),
+        },
         props: {
           decorations(state) {
             if (!options.enabled() || linkHidden()) return null;
-            const decorations: Decoration[] = [];
-            state.doc.descendants((node, pos) => {
-              if (node.type.name !== "heading") return node.isBlock && !node.isAtom;
-              if (node.textContent.trim())
-                decorations.push(
-                  Decoration.widget(pos + node.nodeSize - 1, (view, getPos) => linkButton(view, getPos, options.copy), {
-                    side: 1,
-                    ignoreSelection: true,
-                    stopEvent: () => true,
-                    key: "heading-link",
-                  }),
-                );
-              return false;
-            });
-            return DecorationSet.create(state.doc, decorations);
+            return key.getState(state) ?? null;
           },
         },
       }),
     ];
   },
 });
+

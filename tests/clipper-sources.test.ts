@@ -179,7 +179,7 @@ test("highlights of a saved web page go into that page, whatever the tracking pa
     html: "<p>Der ganze Beitrag.</p>",
   });
   // Saved under the clean address.
-  assert.match(await html(saved.pageId), /^<p><a href="https:\/\/blog\.example\/post\?id=5"/);
+  assert.match(await html(saved.pageId), /^<p><a [^>]*href="https:\/\/blog\.example\/post\?id=5"/);
   // The first highlight – from another browser, without anything
   // remembered, with other tracking parameters – lands in that page.
   const first = await saveClip(aurelie, { mode: "highlight", target, url: "http://www.blog.example/post/?id=5&fbclid=x#section-2", title: "Ein Beitrag", text: "Erstes Zitat." });

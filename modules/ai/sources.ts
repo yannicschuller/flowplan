@@ -39,7 +39,7 @@ export type SourceText = {
 
 // Property types whose value is no text of the record itself: links to
 // other records, computed values and files (their text is indexed apart).
-export const SKIPPED: Field["type"][] = ["relation", "rollup", "formula", "files", "progress", "time", "sprint", "sla"];
+export const SKIPPED: Field["type"][] = ["relation", "rollup", "formula", "files", "progress", "time", "sprint", "sla", "last_contact", "next_step"];
 
 const plainValue = (value: Row["cells"][string]) =>
   value === null || Array.isArray(value) || z.util.isObject(value) ? "" : String(value);

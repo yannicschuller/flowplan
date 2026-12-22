@@ -197,6 +197,68 @@ const ADMIN_COMPONENTS = {
 
 const hasIcon = (name: string): name is keyof typeof ICONS => Object.hasOwn(ICONS, name);
 
+// The code of each section, to load ahead (preloadSection): the same
+// imports as above, so the same chunks. A section's chunk then arrives
+// while the pointer rests on its link or the address names it, not only
+// once the page mounts it.
+const PRELOAD = {
+  "settings/usage": () => import("./user/usage"),
+  "settings/account": () => import("./user/account"),
+  "settings/sharing": () => import("./user/sharing"),
+  "settings/security": () => import("./user/security"),
+  "settings/appearance": () => import("./user/appearance"),
+  "settings/notifications": () => import("./user/notifications"),
+  "settings/ai": () => import("./user/ai"),
+  "settings/devices": () => import("./user/devices"),
+  "settings/api": () => import("./user/api"),
+  "settings/webhooks": () => import("./user/webhooks"),
+  "settings/connections": () => import("./user/connections"),
+  "settings/clipper": () => import("./user/clipper"),
+  "settings/workspace": () => import("./user/workspace"),
+  "settings/look": () => import("./user/workspace-look"),
+  "settings/autolinks": () => import("./user/link-rules"),
+  "settings/print": () => import("./user/print"),
+  "settings/printpresets": () => import("./user/print"),
+  "settings/members": () => import("./user/members"),
+  "settings/groups": () => import("./user/groups"),
+  "settings/spaces": () => import("./user/spaces"),
+  "settings/tags": () => import("./user/tags"),
+  "settings/extensions": () => import("./user/extensions"),
+  "settings/data": () => import("./user/data"),
+  "settings/time": () => import("./user/time"),
+  "settings/meetings": () => import("./user/meetings"),
+  "settings/features": () => import("./user/feature-modules"),
+  "settings/workspacefeatures": () => import("./user/workspace-features"),
+  "settings/about": () => import("./user/about"),
+  "admin/users": () => import("./admin/users"),
+  "admin/signin": () => import("./admin/signin"),
+  "admin/workspaces": () => import("./admin/workspaces"),
+  "admin/storage": () => import("./admin/storage"),
+  "admin/export": () => import("./admin/export"),
+  "admin/mail": () => import("./admin/mail"),
+  "admin/push": () => import("./admin/push"),
+  "admin/messengers": () => import("./admin/messengers"),
+  "admin/ai": () => import("./admin/ai"),
+  "admin/security": () => import("./admin/security"),
+  "admin/threats": () => import("./admin/security-center"),
+  "admin/reports": () => import("./admin/reports"),
+  "admin/audit": () => import("./admin/audit"),
+  "admin/monitoring": () => import("./admin/monitoring"),
+  "admin/general": () => import("./admin/general"),
+  "admin/limits": () => import("./admin/limits"),
+  "admin/extensions": () => import("./admin/extensions"),
+  "admin/maintenance": () => import("./admin/maintenance"),
+} satisfies Record<string, () => Promise<object>>;
+const hasPreload = (key: string): key is keyof typeof PRELOAD => Object.hasOwn(PRELOAD, key);
+const preloaded = new Set<string>();
+export function preloadSection(area: SettingsArea, id: string) {
+  const key = `${area}/${id}`;
+  if (!hasPreload(key) || preloaded.has(key)) return;
+  preloaded.add(key);
+  // A failed preload is tried again when the section opens (loadView).
+  PRELOAD[key]().catch(() => preloaded.delete(key));
+}
+
 export function sectionDefs(area: SettingsArea): SectionDef[] {
   const components: Record<string, ComponentType> = area === "admin" ? ADMIN_COMPONENTS : USER_COMPONENTS;
   return SETTINGS_SECTIONS.filter((s) => s.area === area && components[s.id]).map((s) => ({ ...s, Icon: hasIcon(s.icon) ? ICONS[s.icon] : SlidersHorizontal, Component: components[s.id] }));

@@ -17,6 +17,8 @@ declare global {
 
 type FlowplanApp = {
   ai?: unknown;
+  // Speech recognition on the device (modules/ui/native-speech.ts).
+  speech?: unknown;
   offline?: import("./offline-store").AppOfflineBridge;
   platform: "ios" | "android";
   version: string;
@@ -146,6 +148,7 @@ export function holdAppEdge(held: boolean) {
 export type DesktopNotificationTestResult = { supported: boolean; shown: boolean; enabled: boolean; throttled?: boolean };
 type FlowplanDesktop = {
   ai?: unknown;
+  speech?: unknown;
   platform: "desktop";
   version: string;
   notifications?: {

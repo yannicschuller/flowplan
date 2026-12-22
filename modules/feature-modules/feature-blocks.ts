@@ -161,6 +161,13 @@ const BLOCK_DETAILS: BlockDetails = {
     icon: "UserCirclePlus",
     description: { de: "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.", en: "People without an account join a meeting's call or a running call through a link and a waiting room." },
   },
+  mail: {
+    icon: "EnvelopeSimple",
+    description: {
+      de: "Eigene Postfächer per IMAP lesen und beantworten, im Browser verschlüsselt, und Mails zu Aufgaben machen.",
+      en: "Read and answer your own mailboxes over IMAP, encrypted in the browser, and turn mails into tasks.",
+    },
+  },
   // ---- Learning
   flashcards: {
     icon: "Cards",

@@ -111,8 +111,12 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   const [current, setCurrent] = useState(0);
   const search = useEffectEvent((keepPosition: boolean, text = query) => {
     const found = findRanges(findRoot(), text.trim());
+    // The match one is at stays the current one, also when matches before
+    // it came or went (a long table draws other rows as it scrolls, #1417).
+    const was = keepPosition ? ranges[current] : undefined;
+    const same = was ? found.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset) : -1;
     setRanges(found);
-    setCurrent((c) => (keepPosition && c < found.length ? c : 0));
+    setCurrent((c) => (same >= 0 ? same : keepPosition && c < found.length ? c : 0));
     return found;
   });
   const focusInput = useEffectEvent((request: number) => {

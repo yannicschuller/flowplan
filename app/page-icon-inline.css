@@ -7,7 +7,7 @@
    print (app/globals.css). ===== */
 .sk-head.icon-inline,
 .document-header.icon-inline {
-  --page-title-size: var(--text-page-title);
+  --page-title-size: var(--page-title-base);
   align-items: start;
 }
 .document-header.icon-inline:not(:where(.wb-title-card *)) .large-page-icon {

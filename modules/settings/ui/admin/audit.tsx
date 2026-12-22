@@ -31,7 +31,7 @@ export default function AuditSection() {
     "member.changeName": t("Name geändert (Eigentümer des Arbeitsbereichs)", "Name changed (workspace owner)"),
   };
   const hasLabel = (action: string): action is keyof typeof unconfirmedLabels => action in unconfirmedLabels;
-  const { data } = useAdminData();
+  const { data } = useAdminData("base", "audit");
   const [query, setQuery] = useState(""),
     [person, setPerson] = useState(""),
     [kind, setKind] = useState(""),

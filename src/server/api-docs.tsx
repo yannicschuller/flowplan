@@ -138,6 +138,9 @@ async function ApiDocs(t: Translator) {
   const doc = openApiDocument({ exactVersion: !!user && !user.twoFactorSetup })
   const info = doc.info
   const schemas = doc.components.schemas
+  // Shared error answers and parameters are references into the components.
+  const sharedParameters = new Map(Object.entries(doc.components.parameters))
+  const sharedResponses = new Map(Object.entries(doc.components.responses))
   const tags = doc.tags
   const paths = doc.paths
   const operations = Object.entries(paths).flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ path, method, op })))
@@ -178,9 +181,12 @@ async function ApiDocs(t: Translator) {
             <h2>{tag.name}</h2>
             {tag.description && <Text text={tag.description} />}
             {ops.map(({ path, method, op }) => {
-              const params = op.parameters || []
+              const params = (op.parameters || []).flatMap((prm) => ("$ref" in prm ? sharedParameters.get(refName(prm)) ?? [] : prm))
               const body = op.requestBody
-              const responses = op.responses
+              const responses = Object.entries(op.responses).flatMap(([status, answer]) => {
+                const response = "$ref" in answer ? sharedResponses.get(refName(answer)) : answer
+                return response ? [{ status, response }] : []
+              })
               const security = op.security
               return (
                 <article key={String(op.operationId)} id={String(op.operationId)} className="api-op">
@@ -226,7 +232,7 @@ async function ApiDocs(t: Translator) {
                     ))}
                   <h4>{labels.responses}</h4>
                   <ul className="api-responses">
-                    {Object.entries(responses).map(([status, response]) => {
+                    {responses.map(({ status, response }) => {
                       const content = response.content ? Object.entries(response.content)[0] : null
                       return (
                         <li key={status}>

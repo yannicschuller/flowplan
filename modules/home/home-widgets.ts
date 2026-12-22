@@ -49,6 +49,7 @@ import { widgetTaskFilters } from "@/modules/tasks/home-task-filters";
 import {
   calendarSourceList,
   habitDatabases,
+  sourceEvents,
   pageAccess,
   spaceInfo,
   url as recordUrl,
@@ -62,7 +63,8 @@ import { widgetAction } from "@/modules/mobile/mobile-widget-actions";
 import { searchTimeTargets, timeSuggestions } from "./time-targets";
 import { MAX_HOME_WIDGETS, serverWidgetKinds, widgetConfigs, type ServerWidgetKind, type WidgetConfig } from "@/modules/shared/home-layout-schema";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
-import { filterAsync, findAsync, mapAsync } from "@/modules/shared/each-async";
+import { filterAsync, findAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
+import { fitMonth, monthDays, monthOfDay } from "./home-month";
 
 // Bytes per widget answer (the phone's widgets get 2 KB).
 export const HOME_WIDGET_BYTES = 12_000;
@@ -211,6 +213,7 @@ const calendar = async (ctx: Context, scope: Scope, config: WidgetConfig<"calend
   const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(ctx.user, 60), (s) => scope.inside(s.pageId)))
     .slice(0, 10)
     .map((s) => ({ pageId: s.pageId, ...(!!s.viewId && { viewId: s.viewId }) }));
+  if (config.display === "month") return await calendarMonth(ctx, scope, config, sources);
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
   // No calendar here: an empty source list would mean "all workspaces".
@@ -238,6 +241,51 @@ const calendar = async (ctx: Context, scope: Scope, config: WidgetConfig<"calend
   items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event") || String(a.start).localeCompare(String(b.start)));
   return { from: ctx.today, to: last, calendars: sources.length, sourcePages: sources.map((s) => s.pageId), total: items.length, items: items.slice(0, config.max) };
 };
+
+// The "Month" display (#1495): the entries of one month – the month of
+// today, or the one the widget pages to –, from the same sources, with the
+// same permissions and the same tasks as the list. Every day's number of
+// entries (the grid's marks), and the entries themselves while they fit;
+// a day left out is asked for on its own (display "list", range "today").
+export const MONTH_BYTES = 40_000;
+export const MONTH_ITEMS = 400;
+async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"calendar">, sources: { pageId: string; viewId?: string }[]) {
+  const month = config.month ?? monthOfDay(ctx.today);
+  const days = monthDays(month);
+  const first = days[0],
+    last = days[days.length - 1];
+  const events = await flatMapAsync(sources, async (s) => await sourceEvents(ctx.user, s, days, ctx.zone));
+  const seen = new Set<string>();
+  type MonthItem = { type: "event" | "task"; title: string; day: string; start: string; end: string; timed: boolean; calendar: string; url?: string; pageId?: string; rowId?: string | null };
+  const items: MonthItem[] = events
+    .filter((e) => {
+      const key = `${e.rowId}:${e.day}:${e.start}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((e) => ({ type: "event" as const, title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+  if (config.tasks) {
+    const lists = await scope.taskLists("dated", ctx.today);
+    const inside = (due: string | null): due is string => !!due && due >= first && due <= last;
+    for (const t of lists.tasks)
+      if (inside(t.due))
+        items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId });
+    const shown = new Set(items.map((i) => `${i.url}:${i.day}`));
+    for (const r of await shownRecords(lists.records))
+      if (inside(r.due) && !shown.has(`${recordUrl(r.pageId, r.rowId)}:${r.due}`))
+        items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId });
+  }
+  items.sort(
+    (a, b) =>
+      String(a.day).localeCompare(String(b.day)) ||
+      Number(b.type === "event") - Number(a.type === "event") ||
+      Number(a.timed) - Number(b.timed) ||
+      String(a.start).localeCompare(String(b.start)) ||
+      String(a.title).localeCompare(String(b.title)),
+  );
+  return { display: "month", month, from: first, to: last, calendars: sources.length, ...fitMonth(items, MONTH_BYTES, MONTH_ITEMS) };
+}
 
 // The person's journal in this workspace: their own first.
 async function defaultJournal(user: Identity, workspaceId: string) {

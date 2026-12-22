@@ -29,7 +29,13 @@ export type FieldType =
   | "aliases"
   // The state of a record's SLA (#1264, modules/sla/sla.ts): filled by the server,
   // never typed – "ok", "risk", "missed", "paused" or "met".
-  | "sla";
+  | "sla"
+  // CRM (#1440, modules/shared/record-contact.ts): filled by the server, never typed –
+  // the newest contact with the record (a call, meeting, attached
+  // mail or past appointment) and the earliest open task or coming
+  // appointment linked to it, each a date value.
+  | "last_contact"
+  | "next_step";
 
 export const LINK_DISPLAYS = ["icon"] as const;
 export type LinkDisplay = (typeof LINK_DISPLAYS)[number];

@@ -623,7 +623,7 @@ function Conversation({
         >
           {!messages.length && (
             <div className="flex flex-col my-auto mx-0 pt-2 px-1 pb-4 max-w-120">
-              <h3 className="m-0 text-foreground font-display font-normal text-[2.125rem] leading-[1.1] [font-feature-settings:normal] tracking-[-0.01em] max-phone:text-[1.875rem]">{name ? t(`Hallo ${name}`, `Hi ${name}`) : t("Hallo", "Hi")}</h3>
+              <h3 className="m-0 text-foreground font-display font-display-face text-[2.125rem] leading-[1.1] [font-feature-settings:normal] tracking-[-0.01em] max-phone:text-[1.875rem]">{name ? t(`Hallo ${name}`, `Hi ${name}`) : t("Hallo", "Hi")}</h3>
               <p className="mt-1.5 mx-0 mb-0 text-secondary-text text-lg leading-body">{t("Was möchtest du wissen?", "What would you like to know?")}</p>
               <p className="mt-3 mx-0 mb-0 text-muted-foreground text-md leading-prose max-phone:hidden">
                 {t(

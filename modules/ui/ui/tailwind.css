@@ -1937,6 +1937,8 @@
   --radius-fixed-10: 10px;
   --radius-fixed-999: 999px;
   --font-weight-demibold: 650;
+  /* The display face's weight (app/globals.css; a theme may change it). */
+  --font-weight-display-face: var(--font-display-weight);
   --tracking-label: 0.04em;
   --leading-body: 1.45;
   --leading-prose: 1.55;

@@ -175,7 +175,7 @@ test("null (or an empty text) removes the template's value; the placeholder beco
   const values = await valuesOf(page);
   assert.equal(values[customer], undefined);
   assert.equal(values[budget], undefined);
-  assert.ok((await htmlOf(page)).includes("<p> pays  at stage Lead"), await htmlOf(page));
+  assert.ok((await htmlOf(page)).includes("<p>pays at stage Lead"), await htmlOf(page));
 });
 
 test("a refused value creates nothing", async () => {

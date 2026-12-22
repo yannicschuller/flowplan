@@ -182,7 +182,7 @@ test("an import of a note with many embeds within the limits keeps the event loo
   // Each embed splits its paragraph: closed before the PDF block, opened after.
   const html = rows[0].html;
   assert.equal(html.match(/<div data-pdf="/g)?.length, 3000);
-  assert.equal(html.match(/<\/p><div data-pdf="[^"]+" data-title="a\.pdf"[^>]*>.*?<\/div><p>/g)?.length, 2999, "the last embed ends its paragraph");
+  assert.equal(html.match(/<\/p><div data-pdf="[^"]+" data-title="a\.pdf"[^>]*>.*?<\/div><p>w/g)?.length, 2999, "the last embed ends its paragraph");
   assert.equal(html.match(/<p>para<\/p>/g)?.length, 3000);
 });
 

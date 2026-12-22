@@ -362,11 +362,13 @@ test("OpenAPI: every operation that takes the key documents the header, 409/422 
   const operation = z.object({
     operationId: z.string(),
     "x-idempotent": z.unknown().optional(),
-    parameters: z.array(z.object({ name: z.string(), in: z.string() })).optional(),
+    parameters: z.array(z.object({ $ref: z.string().optional(), name: z.string().optional(), in: z.string().optional() })).optional(),
     responses: z.record(z.string(), z.object({ headers: z.object({ "Idempotent-Replayed": z.unknown().optional() }).optional() })),
   });
   const paths = z.record(z.string(), z.record(z.string(), operation));
-  const operations = paths.parse(openApiDocument().paths);
+  const document = openApiDocument();
+  const operations = paths.parse(document.paths);
+  const shared = z.object({ parameters: z.record(z.string(), z.object({ name: z.string(), in: z.string() })) }).parse(document.components).parameters;
   const found = new Set<string>();
   for (const item of Object.values(operations))
     for (const op of Object.values(item)) {
@@ -376,7 +378,9 @@ test("OpenAPI: every operation that takes the key documents the header, 409/422 
       }
       found.add(op.operationId);
       assert.equal(op["x-idempotent"], true);
-      assert.ok(op.parameters?.some((p) => p.name === "Idempotency-Key" && p.in === "header"), op.operationId);
+      // The parameter is a shared component now ($ref, OpenAPI document 16 % smaller).
+      const named = op.parameters?.map((p) => (p.$ref ? shared[p.$ref.split("/").pop()!] : p));
+      assert.ok(named?.some((p) => p?.name === "Idempotency-Key" && p.in === "header"), op.operationId);
       assert.ok(op.responses["409"] && op.responses["422"], op.operationId);
       const ok = Object.entries(op.responses).find(([status]) => status.startsWith("2"))![1];
       assert.ok(ok.headers?.["Idempotent-Replayed"], op.operationId);

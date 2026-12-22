@@ -68,6 +68,8 @@ export function cellLabel(field: Field, value: Row["cells"][string], ctx: CellLa
         text = value === true ? `✓ ${field.name}` : "";
         break;
       case "date":
+      case "last_contact":
+      case "next_step":
         text = isCellText(value) ? formatFieldDate(value, field, ctx.zone, ctx.hours) : "";
         break;
       case "number":

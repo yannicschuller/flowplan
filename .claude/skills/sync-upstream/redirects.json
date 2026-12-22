@@ -2626,10 +2626,13 @@
       "names": [
         "captionsAvailable",
         "captionsOf",
-        "localCaptioner"
+        "localCaptioner",
+        "encryptedContext",
+        "serverCaptions"
       ],
       "importers": [
-        "modules/calls/call-features.ts"
+        "modules/calls/call-features.ts",
+        "modules/calls/device-captions.ts"
       ]
     },
     {
@@ -3869,7 +3872,10 @@
         "AiPrice",
         "aiInstanceSchema",
         "aiPriceSchema",
-        "instanceAiSettings"
+        "instanceAiSettings",
+        "envInstructions",
+        "INSTRUCTIONS_TOO_LONG",
+        "aiInstructionsSchema"
       ],
       "importers": [
         "modules/admin/admin-ops.ts",
@@ -5782,6 +5788,35 @@
       ],
       "importers": [
         "modules/auth/ui/sign-out.ts"
+      ]
+    },
+    {
+      "from": "modules/flowlets/flowlet-manifest.ts",
+      "to": "modules/shared/flowlet-bindings.ts",
+      "names": [
+        "bindingSchema",
+        "Binding",
+        "bindingsSchema",
+        "Bindings"
+      ]
+    },
+    {
+      "from": "modules/screens/ui/record-activity.tsx",
+      "to": "modules/screens/ui/feed-days.tsx",
+      "names": [
+        "FeedDays",
+        "FeedItem"
+      ]
+    },
+    {
+      "from": "modules/calls/captions.ts",
+      "to": "modules/calls/caption-delivery.ts",
+      "names": [
+        "deliverCaption",
+        "CAPTION_TEXTS"
+      ],
+      "importers": [
+        "modules/calls/device-captions.ts"
       ]
     }
   ],

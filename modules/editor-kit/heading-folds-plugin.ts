@@ -80,6 +80,11 @@ function arrow(view: EditorView, getPos: () => number | undefined, folded: boole
 
 const blocksLabel = (n: number) => (n === 1 ? tr("… 1 Block", "… 1 block") : tr(`… ${n} Blöcke`, `… ${n} blocks`));
 
+// The same sections, in the same order and with as many blocks each: what
+// the decorations show is unchanged (their places map with the change).
+export function sameSections(a: readonly FoldSection[], b: readonly FoldSection[]) {
+  return a.length === b.length && a.every((s, i) => s.id === b[i].id && s.index === b[i].index && s.level === b[i].level && s.hidden === b[i].hidden && s.headingEnd - s.pos === b[i].headingEnd - b[i].pos);
+}
 function buildDecorations(doc: PMNode, sections: FoldSection[], folded: ReadonlySet<string>): DecorationSet {
   const decorations: Decoration[] = [];
   const ranges = hiddenRanges(sections, folded);
@@ -232,10 +237,21 @@ export function headingFoldsPlugin(key: string) {
         }
         if (!trn.docChanged && folded === value.folded) return value;
         if (folded !== value.folded && sameSet(folded, value.folded)) folded = value.folded;
+        // Typing inside a section leaves its headings and blocks as they
+        // were: the decorations only move (no new arrows on every keystroke).
+        // A change that replaced what they stood on (Yjs replaces whole
+        // ranges when it syncs) drops them in the mapping: then they are
+        // drawn anew.
+        const mapped = trn.docChanged && folded === value.folded && sameSections(value.sections, sections) ? value.decorations.map(trn.mapping, trn.doc) : null;
+        const moved = !!mapped && mapped.find().length === value.decorations.find().length;
         return {
           sections,
           folded,
-          decorations: trn.docChanged || folded !== value.folded ? buildDecorations(trn.doc, sections, folded) : value.decorations,
+          decorations: moved
+            ? mapped!
+            : trn.docChanged || folded !== value.folded
+              ? buildDecorations(trn.doc, sections, folded)
+              : value.decorations,
         };
       },
     },

@@ -1,6 +1,6 @@
 import { filterOperators, multiValueOperators, filterSchema } from "@/modules/shared/filter-schema";
 export { filterOperators, multiValueOperators, filterSchema } from "@/modules/shared/filter-schema";
-import { isDateFieldType } from "./date-field-types";
+import { isDateValueType } from "./date-field-types";
 import { calendarDay, filterCellDay, isRelativeOperator, relativeDateWindow, relativeCellDay } from "./relative-dates";
 import { z } from "zod";
 import { cellText } from "@/modules/shared/cell-text";
@@ -124,7 +124,7 @@ export function isZonedDateCondition(
   f: Pick<Filter, "op">,
   field?: Pick<Field, "type">,
 ) {
-  return isDateFieldType(field?.type) && absoluteDateOperators.has(f.op);
+  return isDateValueType(field?.type) && absoluteDateOperators.has(f.op);
 }
 // The time zone a condition keeps once it is set or edited: its own, or
 // `fallback` (the browser's) for relative conditions and date conditions on
@@ -181,7 +181,7 @@ export function matches(
     return f.op === "complete" ? complete : !complete;
   }
   if (f.op === "between") {
-    const dateField = isDateFieldType(field?.type);
+    const dateField = isDateValueType(field?.type);
     // Formulas and rollups compute numbers or dates: dates when the bounds
     // are dates (#888).
     const computed = !field || ["formula", "rollup"].includes(field.type);
@@ -203,7 +203,7 @@ export function matches(
   switch (f.op) {
     case "in_relative":
     case "not_in_relative": {
-      if (field && !isDateFieldType(field.type) && !["formula", "rollup"].includes(field.type)) return false;
+      if (field && !isDateValueType(field.type) && !["formula", "rollup"].includes(field.type)) return false;
       if (!f.timeZone) return false;
       const window = relativeDateWindow(f.value, f.timeZone, f.days, now);
       const date = relativeCellDay(raw, f.timeZone);
@@ -214,7 +214,7 @@ export function matches(
     case "eq":
     case "neq": {
       if (
-        isDateFieldType(field?.type) &&
+        isDateValueType(field?.type) &&
         v &&
         !Number.isFinite(calendarDay(v))
       )
@@ -226,7 +226,7 @@ export function matches(
             Number.isFinite(Number(s)) &&
             Number.isFinite(Number(v)) &&
             Number(s) === Number(v)
-          : isDateFieldType(field?.type) && v
+          : isDateValueType(field?.type) && v
             ? filterCellDay(raw, f.timeZone) === calendarDay(v)
             : s === v;
       return f.op === "eq" ? equal : !equal;
@@ -324,7 +324,7 @@ export const operatorNames = {
 } satisfies Record<Filter["op"], string>;
 export function operatorsFor(field?: Field): Filter["op"][] {
   const common: Filter["op"][] = ["eq", "neq", "empty", "notempty"];
-  if (isDateFieldType(field?.type))
+  if (isDateValueType(field?.type))
     return [
       "eq",
       "neq",

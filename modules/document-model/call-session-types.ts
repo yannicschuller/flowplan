@@ -196,6 +196,9 @@ export type CallSession = {
   // the guest's), the call's other events, and the microphone sent now.
   guest: boolean;
   request: <T>(path: string, body: Record<string, JsonValue | undefined>) => Promise<T>;
-  onEvent: (listener: (data: { type: string; from?: unknown; name?: unknown; text?: unknown; what?: unknown; by?: unknown }) => void) => () => void;
+  onEvent: (listener: (data: { type: string; id?: unknown; from?: unknown; name?: unknown; text?: unknown; cipher?: unknown; what?: unknown; by?: unknown }) => void) => () => void;
   micTrack: () => MediaStreamTrack | null;
+  // This device recognises its person's speech for captions (#1481): the
+  // others see who gives captions.
+  setSpeech: (on: boolean) => Promise<void>;
 };

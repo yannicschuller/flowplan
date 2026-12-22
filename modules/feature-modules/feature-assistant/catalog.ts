@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { FEATURE_BLOCKS, GROUP_TEXTS, FEATURE_GROUPS, isFixedBlock, type Text } from "../feature-blocks";
 import { catalogValues } from "../feature-block-texts";
 import { FEATURE_LEVELS } from "../feature-levels";
-import { OPT_IN_MODULES } from "@/modules/instance/feature-modules";
+import { INSTANCE_OPT_IN_MODULES, OPT_IN_MODULES } from "@/modules/instance/feature-modules";
 import { MEDIA_LOCALES, featureMedia, featureStill, featureVideo } from "../feature-media";
 import { QUESTIONS } from "./questions";
 import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
@@ -23,9 +23,12 @@ import { setupLinkFormat } from "./setup-link";
 //   levels     instance, workspace, person (modules/feature-modules/feature-levels.ts)
 //   groups     [{ id, title, description }]
 //   blocks     [{ id, group, fixed, icon, requires, label, description,
-//               content?, optIn?, media }]; optIn: true – off in a
+//               content?, optIn?, adminOptIn?, media }]; optIn: true – off in a
 //               workspace until its owners switch it on (chat, #951,
-//               modules/instance/feature-modules.ts OPT_IN_MODULES)
+//               modules/instance/feature-modules.ts OPT_IN_MODULES); adminOptIn:
+//               true – off on an instance until its administrators
+//               switch it on with its own setting (mail: Administration →
+//               Mail, setting mailClient; INSTANCE_OPT_IN_MODULES)
 //   media      { still, video, made, fallback, files } (#837): the
 //              pictures, relative to the server (modules/feature-modules/feature-media.ts).
 //              still/video: English, light. files: per picture language
@@ -84,6 +87,7 @@ export function featureCatalog() {
       description: text(b.description),
       ...(!!b.content && { content: { one: text(b.content.one), other: text(b.content.other) } }),
       ...(OPT_IN_MODULES.some((id) => id === b.id) && { optIn: true }),
+      ...(INSTANCE_OPT_IN_MODULES.some((id) => id === b.id) && { adminOptIn: true }),
       media: {
         still: featureStill(b.id),
         video: featureVideo(b.id),

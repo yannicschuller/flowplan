@@ -23,7 +23,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { ACCESS_ROW, pageRole, requirePage, type AccessRow } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { readZip } from "./archive";
-import { htmlState } from "@/modules/document-model/document-server";
+import { storedDocument } from "@/modules/document-model/document-server";
 import { markdownToHtmlAsync } from "./markdown-import";
 import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
@@ -378,10 +378,11 @@ export async function importMarkdownRecords(
         return;
       }
       // An import: only properties the file does not carry get their default (#411).
+      const document = html ? storedDocument(html) : null;
       const serialized = JSON.stringify(withDefaults(next, cells, { creator: user.id, mode: "missing" }));
       if (serialized.length > 200000) throw new HttpError(413, `${file.path}: Datensatz zu groß.`);
-      await orm.insert(rowsTable).values({ id: rid, page_id: page.id, cells: serialized, position: start + i, created_by: user.id, updated_by: user.id, content: html });
-      if (html) await orm.insert(rowDocumentsTable).values({ row_id: rid, state: htmlState(html), html, generation: id() });
+      await orm.insert(rowsTable).values({ id: rid, page_id: page.id, cells: serialized, position: start + i, created_by: user.id, updated_by: user.id, content: document?.html ?? "" });
+      if (document) await orm.insert(rowDocumentsTable).values({ row_id: rid, ...document, generation: id() });
       created.push(rid);
     });
     await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, page.id));

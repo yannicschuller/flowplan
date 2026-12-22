@@ -22,7 +22,7 @@ test.afterEach(async ({ page }) => {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarLayout", sidebarLayout: null, base: state.sidebarLayout } });
   await page.request.post("/api/command", {
     headers: { origin },
-    data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
+    data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "mail", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
   });
 });
 

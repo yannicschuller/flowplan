@@ -407,7 +407,7 @@ test("Notion's current export: code keeps a link's text as it is", async () => {
   assert.doesNotMatch(code, /a%23b\.txt/);
   assert.match(code, /\[example\]\(a#b\.txt\)/);
   assert.match(code, /\[fenced\]\(a#b\.txt\)/);
-  assert.match(code, /<a href="\/api\/files\//);
+  assert.match(code, /<a\b[^>]* href="\/api\/files\//);
 });
 
 test("Notion's export: a page no row of the database takes stays a page, wherever its folder", async () => {
@@ -791,7 +791,7 @@ test("Notion's export: indented code and a fence's closing line keep a link's te
   assert.match(code, /\[indented\]\(a#b\.txt\)/);
   assert.match(code, /\[tilde\]\(a#b\.txt\)/);
   // A paragraph of a nested list item is no code: its link reaches the file.
-  assert.match(code, /<a href="\/api\/files\/[^"]*"[^>]*>listed<\/a>/);
+  assert.match(code, /<a\b[^>]* href="\/api\/files\/[^"]*"[^>]*>listed<\/a>/);
   assert.equal(code.match(/a%23b\.txt/g), null);
 });
 

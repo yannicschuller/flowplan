@@ -11,7 +11,8 @@
 // value of a chosen record is taken; without a choice the kept record's
 // value stays, an empty one is filled from the others. Lists – relations,
 // multi-selects, files – are joined. The merged records' comments, their
-// activity (history) and time entries move to the kept record, their notes
+// activity, their history (calls, meetings, notes, attached mails,
+// modules/databases/record-entries.ts), serial mails and time entries move to the kept record, their notes
 // are appended to its text, their symbol fills an empty one, and every
 // relation that pointed at them – in this database and in others – points
 // at the kept record. A record from the LDAP directory can only be the one
@@ -34,6 +35,8 @@ import { afterContactWrite, deriveContactCells, newContactTitles, requireContact
 import { CONTACT_FIELDS } from "@/modules/shared/database-setup";
 import { assertContactWritable } from "@/modules/record-access/contact-writable";
 import { readableContactRows } from "./contacts-io";
+import { mergeRecordEntries } from "@/modules/databases/record-entries";
+import { refreshRecordContacts } from "@/modules/databases/record-contact-server";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 // Records looked at, groups answered, records merged at once.
@@ -41,7 +44,7 @@ export const SCAN_MAX = 5000;
 const GROUPS_MAX = 200;
 export const MERGE_MAX = 20;
 // What Flowplan works out itself: never merged.
-const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"]);
+const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
 // Lists whose values are joined.
 const LISTS = new Set(["relation", "multiselect", "files"]);
 
@@ -326,6 +329,11 @@ export async function mergeContacts(user: Identity, pageId: string, input: Merge
       await run("UPDATE shared_comments SET row_id=? WHERE page_id=? AND row_id=?", keep.id, page.id, r.id);
       await run("UPDATE row_activity SET row_id=? WHERE row_id=?", keep.id, r.id);
       await run("UPDATE time_entries SET row_id=? WHERE page_id=? AND row_id=?", keep.id, page.id, r.id);
+      // Their calls, meetings, notes and attached mails (#1440), and the
+      // serial mails they got – with those their unsubscribe links go on
+      // working and an address that unsubscribed stays skipped (#1441).
+      await mergeRecordEntries(r.id, keep.id);
+      await run("UPDATE serial_mail_sends SET row_id=? WHERE row_id=?", keep.id, r.id);
       await run(
         "INSERT INTO row_favorites(user_id,row_id,page_id) SELECT user_id,?,page_id FROM row_favorites WHERE row_id=? ON CONFLICT(user_id,row_id) DO NOTHING",
         keep.id,
@@ -336,6 +344,8 @@ export async function mergeContacts(user: Identity, pageId: string, input: Merge
     await rowChanged(user, page, keep.id, before, next, fields);
     await afterContactWrite(page.id, keep.id);
     for (const r of merged) await trashRow(user, page, r.id);
+    // "Letzter Kontakt" and "Nächster Schritt" with what came along.
+    await refreshRecordContacts(page.id, [keep.id]);
     await maintainRowOrders(page.id);
     await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);
     await audit(user.id, "contacts.merge", page.id, JSON.stringify({ keep: keep.id, merged: others.length }));

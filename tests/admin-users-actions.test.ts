@@ -69,6 +69,7 @@ async function mount(t: TestContext, command: AdminProps["mutate"]) {
     host.remove();
   });
   const admin = h(AdminProvider, {
+    userId: crypto.randomUUID(),
     mutate: async (body) => body.action === "admin.directoryGroups" ? { names: [], groups: [], existing: [] } : command(body),
     onError: (message) => errors.push(message),
     children: h(UsersSection),

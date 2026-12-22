@@ -317,7 +317,7 @@ test("Anytype space: pages with their blocks, properties and links; sets, collec
   // Blocks and marks.
   const planHtml = await html(plan.id);
   assert.match(planHtml, /<h1>Ziele<\/h1>/);
-  assert.match(planHtml, /<span style="color: ?#e03131"><strong>Fett<\/strong><\/span>|<strong>Fett<\/strong>/);
+  assert.match(planHtml, /<strong><span style="color:#e03131">Fett<\/span><\/strong>/);
   assert.match(planHtml, /<em>kursiv<\/em>/);
   assert.ok(planHtml.includes(`href="/#page=${notes.id}"`), "a mention links to the page");
   assert.match(planHtml, /href="https:\/\/example\.com\/a"/);
@@ -325,11 +325,11 @@ test("Anytype space: pages with their blocks, properties and links; sets, collec
   assert.match(planHtml, /href="\/#page=[^"&]+&amp;row=[^"]+"[^>]*>Aufgabe<\/a>|href="\/#page=[^"&]+&row=[^"]+"[^>]*>Aufgabe<\/a>/, "a link to a task leads to its record");
   assert.match(planHtml, /data-type="taskList"/);
   assert.match(planHtml, /data-checked="true"/);
-  assert.match(planHtml, /<li[^>]*><p>Erledigt<\/p><ul><li><p>darunter<\/p><\/li><\/ul><\/li>/, "children of a list item are nested in it");
+  assert.match(planHtml, /<li[^>]*><label>.*?<\/label><div><p>Erledigt<\/p><ul><li><p>darunter<\/p><\/li><\/ul><\/div><\/li>/, "children of a list item are nested in it");
   assert.match(planHtml, /<ol><li><p>Erstens<\/p><\/li><\/ol>/);
   assert.match(planHtml, /<blockquote><p>Zitat<\/p><\/blockquote>/);
   assert.match(planHtml, /<code class="language-typescript">/);
-  assert.match(planHtml, /data-callout="caution" data-callout-icon="💡"/);
+  assert.match(planHtml, /<aside(?=[^>]* data-callout="caution")[^>]* data-callout-icon="💡"/);
   assert.match(planHtml, /<hr/);
   assert.match(planHtml, /<details[^>]*><summary>Mehr<\/summary>/);
   assert.match(planHtml, /<th[^>]*><p>Name<\/p><\/th>/);

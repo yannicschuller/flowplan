@@ -37,8 +37,10 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   const sidebarTabsOn = useSidebarTabsPref();
   const calendarShown = (featureShown("calendar") || meetingsShown) && !boot.workspace.guest;
   // The Mail tab while the instance offers the mail client to this person
-  // (docs/specs/mail.md: boot.instance.mailClient, absent while off).
-  const mailShown = !!boot.instance?.mailClient && !boot.workspace.guest;
+  // (docs/specs/mail.md: boot.instance.mailClient, absent while off). The
+  // block "mail" hidden by the person or switched off for the workspace
+  // (modules/instance/feature-modules.ts) hides the tab and "Mail öffnen" as well.
+  const mailShown = !!boot.instance?.mailClient && !boot.workspace.guest && featureShown("mail");
   const layout = useSidebarLayout();
   const tabName = useSidebarTabName();
   // The tabs this sidebar shows, whether as a row or stacked: worked out

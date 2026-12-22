@@ -116,7 +116,7 @@ function targetProblemText(t: T, problem: TargetProblem) {
 
 export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { data, ensure } = useAdminData();
+  const { data, load, onError } = useAdminData();
   const [initial] = useState<Draft>(() => ({
     kind: "storagebox",
     box: "",
@@ -253,7 +253,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
       }
     } finally {
       setBusy("");
-      ensure();
+      load().catch((e) => onError(errorMessage(e) ?? ""));
     }
   };
 

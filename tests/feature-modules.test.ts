@@ -48,7 +48,7 @@ test("every entry point names a known feature; table, list, documents and databa
     used.add(module);
     for (const file of files!) {
       const source = readFileSync(file, "utf8");
-      assert.ok(/moduleShown/.test(source) && source.includes(`"${module}"`), `${file} checks ${module}`);
+      assert.ok(/(?:module|feature)Shown/.test(source) && source.includes(`"${module}"`), `${file} checks ${module}`);
     }
   }
   // Comments (#794) are hidden where they show (tests/comments-module.test.ts).

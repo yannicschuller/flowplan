@@ -5,6 +5,7 @@
 //   modules/calls/roles.ts       co-moderators of this call; asking someone to
 //                            switch on their microphone or camera
 //   modules/calls/captions.ts    live captions through the own Whisper only
+//   modules/calls/device-captions.ts  … and recognised on the speakers' devices
 //   modules/calls/polls.ts       polls, their results into the minutes or the
 //                            conversation at the end
 //   modules/calls/history.ts     attendance of meetings, the call log of
@@ -17,13 +18,12 @@ import type { CallRow } from "@/modules/calls/call-row-types";
 
 export async function callExtrasView(row: CallRow): Promise<CallExtrasView> {
   const { coModeratorsOf } = await import("./call-row");
-  const { captionsOf, captionsAvailable } = await import("./captions-state");
+  const { captionView } = await import("./captions-state");
   const { pollsView } = await import("./poll-results");
   const { pageShareView } = await import("./page-share-state");
   return {
     coModerators: coModeratorsOf(row),
-    captions: captionsOf(row),
-    captionsAvailable: await captionsAvailable(row),
+    ...(await captionView(row)),
     polls: await pollsView(row.id),
     pageShare: await pageShareView(row.id),
   };

@@ -1,5 +1,5 @@
 // The feature assistant's rules (#836, modules/feature-modules/feature-assistant/), pure:
-//   - the questions: nine for everyone (three of them – chat, calls,
+//   - the questions: ten for everyone (three of them – chat, calls,
 //     guests – skipped for "Allein"), two for admins, stable ids, both
 //     languages; answers read leniently (unknown ones dropped, one answer
 //     for a single-choice question, answers to skipped questions dropped);
@@ -34,12 +34,12 @@ function wellFormed(p: Proposal) {
   for (const id of p.on) for (const need of FEATURE_BLOCKS.find((b) => b.id === id)!.requires) assert.ok(p.on.includes(need), `${id} needs ${need}`);
 }
 
-test("the questions: nine for everyone, two for admins, stable ids, both languages", () => {
+test("the questions: ten for everyone, two for admins, stable ids, both languages", () => {
   assert.deepEqual(
     QUESTIONS.map((q) => q.id),
-    ["purpose", "team", "talk", "video", "guests", "writing", "planning", "automation", "ai", "signup", "users"],
+    ["purpose", "team", "talk", "video", "guests", "writing", "planning", "mail", "automation", "ai", "signup", "users"],
   );
-  assert.equal(QUESTIONS.filter((q) => q.audience === "everyone").length, 9);
+  assert.equal(QUESTIONS.filter((q) => q.audience === "everyone").length, 10);
   assert.equal(QUESTIONS.filter((q) => q.audience === "admin").length, 2);
   for (const q of QUESTIONS) {
     assert.ok(q.label.de && q.label.en, q.id);
@@ -74,7 +74,7 @@ test("the questions asked: chat, calls and guests skipped for Allein", () => {
   const ids = (answers: Record<string, string[]>) => askedQuestions(QUESTIONS, answers).map((q) => q.id);
   assert.deepEqual(ids({}), QUESTIONS.map((q) => q.id));
   assert.deepEqual(ids({ team: ["team"] }), QUESTIONS.map((q) => q.id));
-  assert.deepEqual(ids({ team: ["alone"] }), ["purpose", "team", "writing", "planning", "automation", "ai", "signup", "users"]);
+  assert.deepEqual(ids({ team: ["alone"] }), ["purpose", "team", "writing", "planning", "mail", "automation", "ai", "signup", "users"]);
 });
 
 test("how a team keeps in touch: chat, calls, scheduling, guest links", () => {
@@ -160,11 +160,19 @@ test("everything chosen: every block on but the ones nobody asked for", () => {
     guests: "yes",
     writing: ["typing", "pen", "diagrams", "pdfs"],
     planning: ["tasks", "projects", "dates", "hours"],
+    mail: "yes",
     automation: "lots",
     ai: "yes",
   });
   wellFormed(p);
   assert.deepEqual(p.off, []);
+});
+
+test("mail: yes turns the mail client's block on, no keeps it off", () => {
+  assert.ok(isOn(proposeFeatures({ purpose: "work", mail: "yes" }), "mail"));
+  const no = proposeFeatures({ purpose: "work", mail: "no" });
+  assert.ok(!isOn(no, "mail"));
+  assert.deepEqual(reasons(no, "mail"), ["Because you chose “No”: Email off"]);
 });
 
 test("admin answers: instance settings with the stricter limit last", () => {

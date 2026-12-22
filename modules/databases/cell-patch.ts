@@ -30,6 +30,8 @@ const computed = [
   "progress",
   "time",
   "sla",
+  "last_contact",
+  "next_step",
 ];
 // The first property is the records' title (#463): typed in the record's
 // heading, the table's first column, the links to the record. It cannot

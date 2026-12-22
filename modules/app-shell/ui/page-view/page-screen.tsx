@@ -33,6 +33,7 @@ import { SinceVisitBanner } from "@/modules/documents/ui/page-activity";
 import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
+import { DocumentPreviewContext, type DocumentPreviewInfo } from "@/modules/documents/ui/document-preview";
 import { DocumentEditor, DatabaseView, DashboardView, NotebookView, WorkflowView, Whiteboard, AiSummaryPanel, JournalDayBar, JournalLockScreen, JournalView, ProtectedLockScreen } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { isOpenDatabase } from "../page-data";
@@ -96,6 +97,9 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { dropOnDatabase } = treeDrag;
   const { revealJournalDays, setRevealJournalDays } = treeUi;
   const { activePages, blockRoom, boardFull, canCreate, compactHead, editable, pageLibrary, recordFull, recordView, setRecordView, sourceOpen, titledPages, treeIndex } = view;
+  // The stored text while the editor's code loads (modules/documents/ui/document-preview.tsx).
+  const storedText = data && data.page.kind === "document" && !data.encrypted && !data.locked ? data.html || "" : null;
+  const documentPreview = useMemo((): DocumentPreviewInfo => (storedText === null ? null : { html: storedText, editable }), [storedText, editable]);
   const convert = useLiveRef(emptyPageToDatabase);
   const canConvert = !!emptyPageToDatabase;
   const emptyPage = canCreate && data && !data.draft && !data.journalDay && !data.templateDraft &&
@@ -502,6 +506,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                     onError={(message) => notifyError(new Error(message))}
                   />
                 ) : (
+                <DocumentPreviewContext value={documentPreview}>
                 <DocumentEditor
                   key={`${data.page.id}-${data.generation}-${epoch}`}
                   draft={editorDraft}
@@ -536,6 +541,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         : undefined
                   }
                 />
+                </DocumentPreviewContext>
                 )}
                 {data.journalDay && data.journalDay.options?.completed !== false && (
                   <JournalCompleted key={`completed-${data.page.id}`} pageId={data.page.id} journalId={data.journalDay.journalId} />

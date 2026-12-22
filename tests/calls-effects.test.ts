@@ -333,7 +333,7 @@ test("several screens at once: each share with its person and sound, this tab's 
       id: "call", context: "page:board", startedAt: 0, startedBy: "me", mode: "full", media: "mesh",
       features: { mediaServer: false, maxPeople: 12, recording: false, breakouts: true, webinar: false },
       boards: { context: true, create: false }, webinar: false, breakout: null, recording: null, questions: [],
-      coModerators: [], captions: null, captionsAvailable: false, polls: [], pageShare: null,
+      coModerators: [], captions: null, captionsAvailable: false, captionInfo: { server: false, encrypted: null }, polls: [], pageShare: null,
       people: [
         person("me", "Ich", { screen: true }),
         person("b", "Ben", { screen: true, screenAudio: true }),

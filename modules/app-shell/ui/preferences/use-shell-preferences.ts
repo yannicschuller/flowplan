@@ -1,8 +1,9 @@
+import { setThemeBackground } from "@/modules/appearance/ui-theme-client";
 import { setThemeChoice, type ThemeChoice } from "@/modules/appearance/theme";
 import { setDisplayTimeZone } from "@/modules/shared/display-date";
 import { setPageModeLocal, setSpacePageModes } from "@/modules/document-model/page-mode-client";
 import { useProfileSwitcherWay } from "@/modules/ui/native-app";
-import { setSidebarTabLayoutLocal, setSidebarTabsLocal } from "@/modules/chat/sidebar-tabs-pref-client";
+import { receiveSidebarTabLayout, setSidebarTabsLocal } from "@/modules/chat/sidebar-tabs-pref-client";
 import { setSidebarLayoutFromServer } from "../sidebar/sidebar-layout-client";
 import { useAiRoute } from "@/modules/ui/ui/ai-context";
 import { useState, useRef } from "react";
@@ -119,6 +120,12 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     return () => { delete document.documentElement.dataset.corners; };
   }, [boot.corners]);
   const corners = useCorners(cornersOf(boot.corners));
+  // The theme's page background on <html> (docs/specs/themes.md), for the
+  // apps' start screen. Gone when the app is left.
+  useSubscription(() => {
+    setThemeBackground(boot.uiTheme?.background);
+    return () => setThemeBackground(null);
+  }, [boot.uiTheme]);
   // "Textgröße" (#857, modules/shared/text-size-pref.ts): the factor of this person's
   // text size as a style element (modules/appearance/ui/text-size-style.tsx); from the
   // bootstrap until the browser's copy is set, so the first paint has it.
@@ -200,7 +207,7 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
       setNextcloudConsent({ servers: boot.instance?.nextcloudServers ?? [], always: !!boot.nextcloudEmbedsAuto, account: true });
     // Sidebar tabs (modules/chat/sidebar-tabs-pref-client.ts): on or stacked, and their layout.
     if (!previous || previous.boot.sidebarTabs !== boot.sidebarTabs) setSidebarTabsLocal(boot.sidebarTabs);
-    if (!previous || previous.boot.sidebarTabLayout !== boot.sidebarTabLayout) setSidebarTabLayoutLocal(boot.sidebarTabLayout);
+    if (!previous || previous.boot.sidebarTabLayout !== boot.sidebarTabLayout) receiveSidebarTabLayout(boot.sidebarTabLayout);
     // The person's sidebar (modules/app-shell/ui/sidebar/sidebar-layout-client.ts).
     if (!previous || previous.boot.sidebarLayout !== boot.sidebarLayout) setSidebarLayoutFromServer(boot.sidebarLayout);
     if (!previous || previous.myTasksFolded !== myTasksFolded) setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []);

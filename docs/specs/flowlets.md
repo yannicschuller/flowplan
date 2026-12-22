@@ -80,6 +80,32 @@ changes get `/ext/sdk/2/`.
   viewers, guests, read tokens or the demo). Managing versions: owners, or
   the creator while they keep the right.
 
+## Start page widgets (#1496)
+
+A Flowlet's block is also a widget kind `flowlet` of the start page
+(`modules/shared/home-layout-schema.ts`, `modules/home/ui/widgets.tsx`). Its config
+holds `pluginId`, `blockType`, `label`, `bindings` (JSON text like a
+block's `data-plugin-bindings`, checked with `bindingsSchema`) and `data` (the state, JSON text of at
+most 4,000 bytes because it lives in the 24 KB layout). The layout keeps a
+widget whose Flowlet is gone; the widget shows a placeholder then.
+
+- Same frame, same bridge: `mountFlowlet` with `workspaceId` instead of
+  `pageId`. No new message type, no CSP change.
+- Which Flowlets: `GET /api/plugins?home=<workspace>` (`pluginsForHome`),
+  the same rule as for a page (enabled, not blocked, Flowlets and the
+  marketplace module on), members only, bundles only.
+- The host is the workspace (`requireHost` in `modules/flowlets/flowlets.ts`): records,
+  bindings and context take `workspaceId` instead of `pageId` (exactly one).
+  Reading needs membership; approving needs the editor role (never
+  viewers, guests, read tokens, the demo). A page in a document only needs
+  read rights on that page, so the scope of the records is the same: the
+  reader's own rights on the bound database. `context` on the start page
+  never has a page, even with `page.read`; `user.self` as on a page.
+- The client treats viewers, guests and the editing mode as read-only
+  (no state, record writes or bindings).
+- State and bindings are saved with `home.config` (inline keys `data`,
+  `bindings`). A workspace default layout (`home.default`) clears `data`.
+
 ## MVP limits and trade-offs
 
 - Bindings are stored in the block (`data-plugin-bindings`) and sent by the

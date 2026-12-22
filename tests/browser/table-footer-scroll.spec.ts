@@ -165,6 +165,17 @@ test("a large table's footer stays at the bottom while scrolling, in the same fr
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const id = await largeTable(page, 3000);
+  // Windows of rows still on their way (GET /api/pages/{id}/rows?…).
+  let loading = 0;
+  const rowWindow = (r: { url(): string }) => r.url().includes(`/api/pages/${id}/rows?`);
+  page.on("request", (r) => {
+    if (rowWindow(r)) loading++;
+  });
+  const settled = (r: { url(): string }) => {
+    if (rowWindow(r)) loading--;
+  };
+  page.on("requestfinished", settled);
+  page.on("requestfailed", settled);
   await page.goto(`/#page=${id}`);
   const table = page.locator("table.configurable-table");
   await expect(table.locator(".record-count")).toHaveText(/3[.,]?000 Einträge/, { timeout: 30_000 });
@@ -185,8 +196,29 @@ test("a large table's footer stays at the bottom while scrolling, in the same fr
   expect(steps).toBeGreaterThan(20);
   // Back up in bigger steps.
   for (let step = 0; step < 12; step++) check(await scrollAndMeasure(page, -900), `up ${step}`);
-  // At the end of the loaded rows the footer comes after the last row.
-  await page.locator(".main-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  // At the end of the table the footer comes after the last row.
+  // (The jump asks the server for all records on the way there, #1417.)
+  await expect(async () => {
+    await page.locator(".main-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await expect(table.locator("tbody tr[data-row-id]").last()).toContainText("Zeile 3000", { timeout: 300 });
+  }).toPass({ timeout: 30_000 });
+  // The jump there can ask for the next window of rows: measured while it
+  // came in, the footer's range was still the one before the table grew (it
+  // is written in the frame after, ResizeObserver), with the footer where
+  // the table used to end (CI, also on main). So wait until no window is
+  // loading and the pane's height stays the same, then measure.
+  const height = () => page.locator(".main-scroll").evaluate((el) => el.scrollHeight);
+  await expect
+    .poll(
+      async () => {
+        const before = await height();
+        await page.waitForTimeout(400);
+        return loading === 0 && (await height()) === before;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   check(await scrollAndMeasure(page, 0), "end");
   expect(errors).toEqual([]);

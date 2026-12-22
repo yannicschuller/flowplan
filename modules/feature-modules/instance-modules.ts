@@ -50,6 +50,7 @@ export const MODULE_OFF_TEXT = {
   scheduling: "Meetings sind auf dieser Instanz ausgeschaltet.",
   guestlinks: "Gastlinks sind auf dieser Instanz ausgeschaltet.",
   calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
+  mail: "Der Mail-Client ist auf dieser Instanz ausgeschaltet.",
 } satisfies Record<FeatureModule, string>;
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 

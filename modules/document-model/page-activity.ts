@@ -37,6 +37,7 @@ export const editActions = new Set([
   "timeline.restore",
   "row.move",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "row.create",
   "row.document.sync",
@@ -126,10 +127,15 @@ export async function visitPage(user: Identity, page: Page, html: string | null)
     }
   }
   const baseline = html !== null && html.length <= BASELINE_LIMIT ? html : null;
-  await orm
-    .insert(pv)
-    .values({ user_id: user.id, page_id: page.id, seen_at: now(), html: baseline })
-    .onConflictDoUpdate({ target: [pv.user_id, pv.page_id], set: { seen_at: sql`excluded.seen_at`, html: sql`excluded.html` } });
+  // The text as last seen is written again only when it changed: opening an
+  // unchanged document (up to 300 KB of HTML) only moves the time.
+  if (visit && (visit.html ?? null) === baseline)
+    await orm.update(pv).set({ seen_at: now() }).where(and(eq(pv.user_id, user.id), eq(pv.page_id, page.id)));
+  else
+    await orm
+      .insert(pv)
+      .values({ user_id: user.id, page_id: page.id, seen_at: now(), html: baseline })
+      .onConflictDoUpdate({ target: [pv.user_id, pv.page_id], set: { seen_at: sql`excluded.seen_at`, html: sql`excluded.html` } });
   // The quick search's own history of this person (#243).
   await recordSearchVisit(user, page.id);
   // Looking at the page answers its change notification.

@@ -12,7 +12,6 @@
     "modules/app-shell/ui/sidebar/sidebar-add-dialog.tsx",
     "modules/app-shell/ui/sidebar/sidebar-tab-add.tsx",
     "modules/auth/ui/dead-man-switch.tsx",
-    "modules/auth/ui/emergency-access.tsx",
     "modules/auth/ui/sign-in-methods.tsx",
     "modules/calendar/ui/calendar-subscribe.tsx",
     "modules/calls/ui/call-panel.tsx",

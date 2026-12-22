@@ -153,6 +153,12 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     requires: ["scheduling", "calls"],
     label: { de: "Gastlinks", en: "Guest links" },
   },
+  {
+    id: "mail",
+    group: "planning",
+    requires: [],
+    label: { de: "E-Mail", en: "Email" },
+  },
   // ---- Learning
   {
     id: "flashcards",

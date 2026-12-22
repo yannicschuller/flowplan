@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { contactLdapLinksTable } from "@/modules/platform/db-schema/contact-ldap-links";
 import { contactLdapSourcesTable } from "@/modules/platform/db-schema/contact-ldap-sources";
+import { batchFact, inBatch } from "@/modules/platform/batch-facts";
 import { HttpError } from "@/modules/platform/http-error";
 
 // A record's cells (property id → value).
@@ -31,6 +32,12 @@ export async function keptFields(pageId: string): Promise<string[]> {
 // Refuses changes to properties the directory keeps (records linked to an
 // LDAP entry). The sync itself writes without this check.
 export async function assertContactWritable(pageId: string, rowId: string, before: ContactCells, after: ContactCells) {
+  // A batch asks once whether the database has any (modules/platform/batch-facts.ts).
+  if (
+    inBatch() &&
+    !(await batchFact(`ldap-links:${pageId}`, async () => (await orm.select({ row_id: contactLdapLinksTable.row_id }).from(contactLdapLinksTable).where(eq(contactLdapLinksTable.page_id, pageId)).limit(1)).length > 0))
+  )
+    return;
   const [link] = await orm
     .select({ row_id: contactLdapLinksTable.row_id })
     .from(contactLdapLinksTable)

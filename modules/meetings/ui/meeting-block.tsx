@@ -365,6 +365,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       system: system.supported,
       capture: browserAll && everyone ? "browser" : "desktop",
       mix,
+      language: { tag: spoken, chosen: !!language },
       onError: context.onError,
     });
     try {

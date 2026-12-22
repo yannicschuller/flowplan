@@ -5,6 +5,7 @@
 // active versions), remembered for the request (modules/platform/read-memo.ts).
 import { z } from "zod";
 import { and, eq, inArray, isNull, sql as q } from "drizzle-orm";
+import { batchFact } from "@/modules/platform/batch-facts";
 import { id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { workflowTriggersTable } from "@/modules/platform/db-schema/workflow-triggers";
@@ -22,7 +23,8 @@ export const triggerLookups = () => holder.flowplanWorkflowLookups ?? 0;
 // Which of `kinds` have triggers for this scope (or the whole workspace):
 // kind → inline ("immediate part") / queued.
 export async function workflowListeners(workspaceId: string, kinds: string[], scopeId = ""): Promise<{ inline: Set<string>; queued: Set<string> }> {
-  return await memoized(`wf-listen:${workspaceId}:${kinds.join(",")}:${scopeId}`, async () => {
+  const key = `wf-listen:${workspaceId}:${kinds.join(",")}:${scopeId}`;
+  const lookup = async () => {
     holder.flowplanWorkflowLookups = (holder.flowplanWorkflowLookups ?? 0) + 1;
     const t = workflowTriggersTable;
     const rows = await orm
@@ -32,7 +34,8 @@ export async function workflowListeners(workspaceId: string, kinds: string[], sc
     const out = { inline: new Set<string>(), queued: new Set<string>() };
     for (const r of rows) (Number(r.inline) ? out.inline : out.queued).add(r.kind);
     return out;
-  });
+  };
+  return await batchFact(key, () => memoized(key, lookup));
 }
 export async function listening(workspaceId: string, kinds: string[], scopeId = "", inline = false) {
   const l = await workflowListeners(workspaceId, kinds, scopeId);

@@ -10,7 +10,7 @@ import { rowSnapshotsTable } from "@/modules/platform/db-schema/row-snapshots";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireRow } from "@/modules/record-access/require-row";
-import { applyDocumentUpdate, cleanHtml, escaped, htmlState, stateHtml } from "./document-server";
+import { applyDocumentUpdate, cleanHtml, escaped, stateHtml, storedCleanDocument } from "./document-server";
 import type { Identity, Row } from "@/modules/shared/types";
 import { documentChanged } from "./document-live";
 import { recordDocumentAuthors } from "@/modules/document-model/document-authors";
@@ -34,7 +34,7 @@ export async function ensureRowDocument(row: Row, forUpdate = false): Promise<St
     const html = source.startsWith("<")
       ? cleanHtml(source)
       : `<p>${escaped(source).replaceAll("\n", "</p><p>")}</p>`;
-    d = { state: htmlState(html), html, generation: id() };
+    d = { ...storedCleanDocument(html), generation: id() };
     await orm.insert(rowDocumentsTable).values({ row_id: row.id, state: d.state, html: d.html, generation: d.generation }).onConflictDoNothing();
     d = (await one<StoredDocument>(
       `SELECT * FROM row_documents WHERE row_id=?${lock}`,
@@ -179,7 +179,7 @@ export async function replaceRowDocument(
   // Read under a row lock (FOR UPDATE on PostgreSQL) until the write below.
   const rd = rowDocumentsTable;
   const [current] = await orm.select({ state: rd.state }).from(rd).where(eq(rd.row_id, rowId)).limit(1).for("update");
-  const replaced = current ? replacedState(current.state, safe) : { state: htmlState(safe), html: safe };
+  const replaced = current ? replacedState(current.state, safe) : storedCleanDocument(safe);
   await orm
     .insert(rd)
     .values({ row_id: rowId, state: replaced.state, html: replaced.html, generation: id() })

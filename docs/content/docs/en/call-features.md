@@ -14,7 +14,18 @@ Under **Captions** → **Live captions for everyone** anyone in the call switche
 
 - **On your own server only:** speech recognition runs through your instance's Whisper service (`CALLS_WHISPER_URL`, or its own `WHISPER_URL` without a key). If an external service is chosen for calls, or none is set up, there are no captions – they never go to an outside service.
 - **Nothing is stored:** your browser sends short pieces of your microphone to the server, only while you are saying something and your microphone is on. Neither the sound nor the text is stored; the captions are gone with the call.
-- **Not everywhere:** there are no captions in encrypted spaces, where the AI is switched off for the workspace, or when the administrators switched off live transcription. They count towards your transcription minutes (a guest's towards those of whoever switched them on).
+- **Not everywhere:** there are no captions in encrypted spaces, where the AI is switched off for the workspace, or when the administrators switched off live transcription. They count towards your transcription minutes (a guest's towards those of whoever switched them on). [Devices that recognise speech themselves](#captions-from-your-own-device) are not bound by this.
+
+## Captions from your own device {since=0.16.0}
+
+If your device can recognise speech itself, it does so for your captions: only text instead of sound goes to the others in the call. This needs a version of the Flowplan app that supports it; in the browser and in older apps the server keeps recognising.
+
+- **Mixed:** each person takes the way their device can. The captions look the same. If recognition on the device fails during the call, the server takes over.
+- **Without Whisper:** captions can also be switched on when the server has no speech recognition of its own, as soon as a device in the call brings it along. Whoever has none is named below **Captions on**.
+- **No minutes:** what your device recognises does not count towards your transcription minutes. AI has to be on in the workspace. Nothing is stored here either.
+- **Language:** under **Tools → Captions** you choose the language you speak and download it to the device if needed.
+- **Recordings too:** the same goes for [voice notes](/media-and-files#voice-notes-and-meetings) you record in the page and for your own microphone in [meeting transcripts](/meetings).
+- **In encrypted spaces** captions come only from such devices, end-to-end encrypted with the space's key. For them the server gets neither sound nor text. To send and read them the space has to be unlocked; guests without an account cannot read them. There are none from people whose device does not recognise speech itself, and the call says so.
 - **How fast:** your browser cuts at pauses, after about 1.5 seconds of speech, after about 3 seconds at most. The text usually appears one to three seconds after it was said. When the server cannot keep up, it skips old pieces instead of showing them late. {since=0.16.0}
 
 ## Keeping captions fast {since=0.16.0}

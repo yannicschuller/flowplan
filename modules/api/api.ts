@@ -23,6 +23,7 @@ import { setUserQuoteShortcut, userQuoteShortcut } from "@/modules/documents/use
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "@/modules/document-model/user-google-embeds";
 import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "@/modules/nextcloud/user-nextcloud-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "@/modules/documents/user-formatting-toolbar";
+import { bootTheme, chooseTheme, deleteTheme, saveTheme, setWorkspaceTheme, themeToolbarDefault, themesView } from "@/modules/appearance/ui-themes-server";
 import { setUserToolbarLayout, userToolbarLayoutState } from "@/modules/documents/user-toolbar-layout";
 import { setUserMotion, userMotion } from "@/modules/appearance/user-motion";
 import { setUserCorners, userCorners } from "@/modules/appearance/user-corners";
@@ -80,6 +81,7 @@ import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, us
 import { deletePdfTemplate, listPdfTemplates, savePdfTemplate, starterSource, usablePdfTemplate } from "@/modules/import-export/pdf-templates";
 import { requireDocumentSize } from "@/modules/document-model/document-size";
 import { patchStillApplies } from "@/modules/databases/row-patch";
+import { writeLinkResults } from "./link-check-write";
 import { bannersFor } from "@/modules/admin/banners-for";
 import type { TransactionHook } from "@/modules/platform/idempotency";
 import { teamReply } from "@/modules/forms/service-desk";
@@ -399,7 +401,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { chosenInviteGroups } from "@/modules/workspaces/invite-groups";
 import { createInviteLink, inviteLinksEnabled, revokeInviteLink } from "@/modules/workspaces/invite-links";
 import { documentRevision } from "@/modules/document-model/document-revision";
-import { applyDocumentUpdate, cleanHtml, htmlState, stateHtml } from "@/modules/document-model/document-server";
+import { applyDocumentUpdate, cleanHtml, htmlState, storedDocument, stateHtml } from "@/modules/document-model/document-server";
 import { importDocument, importedDocument, type ImportFormat } from "@/modules/import-export/document-import";
 import { assertDocumentFits } from "@/modules/import-export/document-limits";
 import {
@@ -543,6 +545,7 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
   // The workspace as a library and its hidden places (#564).
   const navigation = await workspaceNavigation(workspace.id);
   const settings = await instanceSettings();
+  const shownTheme = await bootTheme(user.id, workspace.id);
   return withKeptParts({
     // The session's unlock key stays on the server (#950).
     user: { ...user, unlockKey: undefined },
@@ -559,6 +562,9 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     // person chose Flowplan's own look or their own colours instead (#796:
     // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
+    // The theme that applies here (docs/specs/themes.md, modules/appearance/ui-theme.ts):
+    // this person's choice over the workspace's default over Flowplan's.
+    uiTheme: shownTheme,
     // The workspace's own logo and icon (#1127, modules/publishing/branding.ts): the
     // sidebar's mark and the browser tab while it is open.
     branding: await workspaceBrand(workspace.id),
@@ -596,7 +602,8 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     // "Nextcloud-Einbettungen immer laden" (#1274, modules/nextcloud/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts).
-    formattingToolbar: await userFormattingToolbar(user.id),
+    // Never chosen: the theme's default (switch formattingToolbar).
+    formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
     // built-in one) and whether it is the person's own.
@@ -1446,6 +1453,24 @@ async function runCommand(
       case "workspace.theme":
         result = await saveWorkspaceTheme(user, wid(), b.theme === null ? null : workspaceThemeSchema.parse(b.theme));
         break;
+      // Themes (docs/specs/themes.md, modules/appearance/ui-themes-server.ts): the list,
+      // saving and deleting (the instance's: administrators, a workspace's:
+      // owners, one's own), a person's choice and the workspace's default.
+      case "theme.list":
+        result = await themesView(user, wid());
+        break;
+      case "theme.save":
+        result = await saveTheme(user, { id: b.id, scope: b.scope, workspaceId: wid(), theme: b.theme });
+        break;
+      case "theme.delete":
+        result = await deleteTheme(user, b.id);
+        break;
+      case "theme.choose":
+        result = await chooseTheme(user, b.themeId, wid());
+        break;
+      case "workspace.uiTheme":
+        result = await setWorkspaceTheme(user, wid(), b.themeId);
+        break;
       // The workspace's own logo and icon (#1127, modules/publishing/branding.ts): members
       // read them, owners remove them (uploads: POST /api/branding/upload).
       case "workspace.branding":
@@ -1788,8 +1813,7 @@ async function runCommand(
               .object({ html: z.string().max(2_000_000) })
               .parse(p.data);
             assertDocumentFits(doc.html);
-            const html = rewriteHtml(doc.html);
-            await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, np));
+            await orm.update(documentsTable).set(storedDocument(rewriteHtml(doc.html))).where(eq(documentsTable.page_id, np));
           } else {
             const d = z
               .object({
@@ -2494,7 +2518,7 @@ async function runCommand(
           host.journal_date ? host.parent_id : host.id,
         );
         await orm.update(pagesTable).set({ synced: 1 }).where(eq(pagesTable.id, sid));
-        if (html) await orm.update(documentsTable).set({ html: cleanHtml(html), state: htmlState(html) }).where(eq(documentsTable.page_id, sid));
+        if (html) await orm.update(documentsTable).set(storedDocument(html)).where(eq(documentsTable.page_id, sid));
         result = { id: sid };
         break;
       }
@@ -3476,6 +3500,9 @@ async function runCommand(
         if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields);
         await forgetAiFields(pid(), aiChanges.removed);
         await configureRelation(user, pid(), d.version, b.relation);
+        // A new "Letzter Kontakt" / "Nächster Schritt" (#1440): filled at once.
+        if (fields.some((f) => (f.type === "last_contact" || f.type === "next_step") && !d.fields.some((o) => o.id === f.id && o.type === f.type)))
+          await (await import("@/modules/databases/record-contact-server")).refreshRecordContacts(pid());
         break;
       }
       case "row.schedule":
@@ -3513,6 +3540,15 @@ async function runCommand(
       case "rows.bulk":
         result = await bulkRows(user, pid(), b);
         break;
+      case "rows.linkCheck": {
+        // "Links prüfen" (#1176): results written into the records.
+        const p = await write();
+        // Several records at once: a version to go back to, as rows.bulk.
+        if (Array.isArray(b.rows) && b.rows.length > 1) await databaseSnapshot(user, p);
+        else await autoDatabaseSnapshot(user, p);
+        result = await writeLinkResults(user, p, (await database(p.id)).fields, b);
+        break;
+      }
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
         const selectedTemplate = await selectedRowTemplate(pid(), b.templateId);
@@ -3907,7 +3943,8 @@ async function runCommand(
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
           const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i) ?? id();
-          const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]) : "";
+          const html = documents?.[i] || (contents?.[i] ? importContentHtml(contents[i]) : "");
+          const document = html ? storedDocument(html) : null;
           const created = createdTimes[i];
           await orm.insert(rowsTable).values({
             id: rid,
@@ -3926,12 +3963,12 @@ async function runCommand(
             position: start + at,
             created_by: user.id,
             updated_by: user.id,
-            content: html,
+            content: document?.html ?? "",
             // A number of the file, or the next one (the insert trigger).
             number: ticketNumbers?.[i] ?? kept?.numbers.get(i) ?? null,
             ...(created != null && { created_at: nowText(created) }),
           });
-          if (html) await orm.insert(rowDocumentsTable).values({ row_id: rid, state: htmlState(html), html, generation: id() });
+          if (document?.html) await orm.insert(rowDocumentsTable).values({ row_id: rid, ...document, generation: id() });
           if (contactsImport) await afterContactWrite(pid(), rid);
         }));
         // The notes (#1285): on each added or updated (or unchanged) record;
@@ -5288,7 +5325,7 @@ async function runCommand(
           break;
         }
         const created = await createPage(wid(), sid, user.id, title.slice(0, 200), "document");
-        await orm.update(documentsTable).set({ html: body, state: htmlState(body) }).where(eq(documentsTable.page_id, created));
+        await orm.update(documentsTable).set(storedDocument(body)).where(eq(documentsTable.page_id, created));
         result = { id: created };
         break;
       }
@@ -5763,6 +5800,7 @@ const recordEditActions = new Set([
   "row.move",
   "row.schedule",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "rows.import",
 ]);

@@ -25,7 +25,7 @@ import { blockedRequest } from "@/modules/auth/security-events";
 import { requireMember, requirePage, spaceRole } from "@/modules/workspaces/permissions";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { createPage } from "@/modules/workspaces/seed";
-import { escaped, cleanHtml, htmlState } from "@/modules/document-model/document-server";
+import { escaped, cleanHtml, storedDocument } from "@/modules/document-model/document-server";
 import { captureRecord, writableCapturePage } from "./capture";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { addBookmarks, bookmarksDatabase } from "./web-clip";
@@ -114,7 +114,7 @@ const setFields = async (pageId: string, fields: Field[]) =>
   await orm.update(databasesTable).set({ fields: JSON.stringify(fields) }).where(eq(databasesTable.page_id, pageId));
 const setCells = async (rowId: string, cells: Row["cells"]) => await orm.update(rowsTable).set({ cells: JSON.stringify(cells) }).where(eq(rowsTable.id, rowId));
 const setDocument = async (pageId: string, html: string) =>
-  await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, pageId));
+  await orm.update(documentsTable).set(storedDocument(html)).where(eq(documentsTable.page_id, pageId));
 
 // ---- Sanitising ----
 

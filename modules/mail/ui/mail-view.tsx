@@ -25,7 +25,7 @@ import { folderName } from "./folder-icon";
 import { blankDraft, editDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
 import { isEditableDraft } from "@/modules/mail/mail-app/draft";
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
-import { subscribeMailKnown, takeMailCardOpen } from "@/modules/mail/mail-known";
+import { subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/modules/mail/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
 import { haptic } from "@/modules/ui/haptics";
@@ -337,6 +337,19 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     openCard();
     return subscribeMailKnown(openCard);
   }, [runtime, ctx, t]);
+
+  // "Schreiben" on a record (#1439, modules/mail/mail-known.ts): a new mail to its addresses.
+  // It waits until a mailbox is there.
+  useSubscription(() => {
+    const write = () => {
+      const request = accounts.length ? takeMailCompose() : null;
+      if (!request) return;
+      const account = runtime.account(unified ? accounts[0]?.id ?? "" : place.account) ?? accounts[0] ?? null;
+      setCompose({ ...blankDraft(account), to: request.to.join(", ") });
+    };
+    write();
+    return subscribeMailKnown(write);
+  }, [runtime, unified, place.account, accounts]);
 
   // Asked for from the sidebar or a shortcut elsewhere.
   const takeIntent = useEffectEvent(() => {

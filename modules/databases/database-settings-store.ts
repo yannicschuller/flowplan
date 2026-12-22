@@ -5,12 +5,13 @@ import { parseDatabaseSettings } from "@/modules/shared/database-settings-schema
 // re-exports these for its other callers; the readers import them from here so
 // that asking for a database's settings does not load the validation machinery
 // (./database-operations.ts, via validateCellPatch).
+import { batchFact } from "@/modules/platform/batch-facts";
 import { one, run } from "@/modules/platform/db";
 import type { Automation, DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import type { Identity } from "@/modules/shared/types";
 
 export async function databaseSettings(pageId: string): Promise<DatabaseSettings> {
-  const raw = await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId);
+  const raw = await batchFact(`settings:${pageId}`, () => one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId));
   return parseDatabaseSettings(raw?.settings);
 }
 // Who a rule acts for and since when: kept while the rule stays the same

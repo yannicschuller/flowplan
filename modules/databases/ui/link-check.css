@@ -1,0 +1,111 @@
+/* "Links prüfen" of a database (#1176, modules/databases/ui/link-check.tsx). */
+.link-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.link-check label {
+  margin-bottom: 0;
+}
+.link-check-text,
+.link-check-progress p,
+.link-check-message {
+  margin: 0;
+}
+.link-check-message:empty {
+  display: none;
+}
+.link-check-progress {
+  display: grid;
+  gap: var(--space-2);
+}
+.link-check-progress progress {
+  width: 100%;
+}
+.link-check-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.link-check-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+.link-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.link-check-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+.link-check-list li + li {
+  border-top: 1px solid var(--border);
+}
+.link-check-icon {
+  flex: none;
+  color: var(--muted);
+}
+.link-check-list li[data-state="broken"] .link-check-icon {
+  color: var(--danger);
+}
+.link-check-list li[data-state="ok"] .link-check-icon {
+  color: var(--ok);
+}
+.link-check-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-md);
+}
+.link-check-body strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.link-check-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.link-check-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.link-check-new svg {
+  flex: none;
+}
+.link-check-store {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.link-check-store legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.link-check-store .button,
+.link-check-store > button {
+  justify-self: start;
+}

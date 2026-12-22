@@ -16,7 +16,7 @@ import { showToast } from "@/modules/ui/ui/toast";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { meetingListed, meetingLive } from "@/modules/scheduling/sidebar-month";
+import { meetingListed, meetingLive } from "@/modules/shared/sidebar-month";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { joinCall } from "@/modules/calls/ui/call-store";

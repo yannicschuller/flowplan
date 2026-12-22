@@ -6,6 +6,12 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // A record's history entries (CRM, modules/databases/record-entries.ts).
+  "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
+  // "Links prüfen" (#1176, modules/api/link-check.ts).
+  "In verschlüsselten Bereichen kann der Server keine Links prüfen.": "The server cannot check links in encrypted spaces.",
+  "Links lassen sich nur in einer URL-Eigenschaft prüfen.": "Links can only be checked in a URL property.",
+  "Zu viele Links in kurzer Zeit geprüft. Bitte später erneut versuchen.": "Too many links checked in a short time. Please try again later.",
   // Device calendars (modules/calendar/device-calendars.ts).
   "Ungültiger Zeitraum.": "Invalid range.",
   "Keine Berechtigung für diese Datenbank.": "No permission for this database.",
@@ -244,7 +250,11 @@ const exact = {
   "In diesem Anruf gibt es schon viele Umfragen.": "This call already has many polls.",
   "Beende zuerst eine der laufenden Umfragen.": "End one of the running polls first.",
   "Wähle eine der Antworten.": "Choose one of the answers.",
-  "Untertitel gibt es hier nicht: Sie brauchen die eigene Spracherkennung des Servers, eingeschaltete KI und keinen verschlüsselten Bereich.": "Captions aren't available here: they need the server's own speech recognition, AI switched on and no encrypted space.",
+  "Untertitel gibt es hier gerade nicht: Sie brauchen eingeschaltete KI und die eigene Spracherkennung des Servers oder ein Gerät im Anruf, das Sprache selbst erkennt.":
+    "Captions aren't available here right now: they need AI switched on and the server's own speech recognition, or a device in the call that recognises speech itself.",
+  "In verschlüsselten Bereichen sind Untertitel verschlüsselt.": "In encrypted spaces captions are encrypted.",
+  "Hier sind Untertitel nicht verschlüsselt.": "Captions are not encrypted here.",
+  "Der Schlüssel des Bereichs hat sich geändert.": "The key of the space has changed.",
   "Die Untertitel sind aus.": "Captions are off.",
   "Live-Transkription ist für dich nicht freigeschaltet.": "Live transcription isn't enabled for you.",
   "Zu viele Untertitel in kurzer Zeit.": "Too many captions in a short time.",
@@ -263,6 +273,8 @@ const exact = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  "Der Mail-Client ist auf dieser Instanz ausgeschaltet.": "The mail client is switched off on this instance.",
+  "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.": "The mail client is switched off in this workspace.",
   "Meeting nicht gefunden.": "Meeting not found.",
   "Eingeladen werden können nur Mitglieder dieses Arbeitsbereichs.": "Only members of this workspace can be invited.",
   "Das können nur die Organisatorin, der Organisator und wer den Bereich bearbeiten darf.": "Only the organiser and those who may edit the space can do that.",
@@ -637,6 +649,13 @@ const exact = {
   "Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).": "The content is not a K-Note template (flowplan-template-1).",
   "Der Workflow ist größer als 2 MB.": "The workflow is larger than 2 MB.",
   "Die Art der Vorlage passt nicht zum Paket.": "The kind of template does not match the package.",
+  // Themes in the marketplace (docs/specs/themes.md, modules/marketplace/marketplace-package.ts).
+  "Nur wer das Theme bearbeiten darf, kann es veröffentlichen.": "Only who may edit the theme can publish it.",
+  "Das Theme ist ungültig.": "The theme is invalid.",
+  "Keine Theme-Datei (flowplan.theme).": "Not a theme file (flowplan.theme).",
+  "Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).": "The text would be hard to read (contrast below 4.5:1).",
+  "Der Text des Themes wäre nicht gut lesbar.": "The theme's text would be hard to read.",
+  "Das Theme ist größer als 16 KB.": "The theme is larger than 16 KB.",
   "Die Beschreibung ist zu lang.": "The description is too long.",
   "Die Beschreibung der Vorlage (template.json) ist ungültig.": "The template's description (template.json) is invalid.",
   "Die Schriftenliste ist ungültig.": "The list of typefaces is invalid.",
@@ -1795,6 +1814,7 @@ const exact = {
   "Ungültiger API-Schlüssel.": "Invalid API key.",
   "Ungültiger Modellname.": "Invalid model name.",
   "Ungültiger Wert für reasoning_effort.": "Invalid value for reasoning_effort.",
+  "Die Anweisungen sind zu lang (höchstens 4000 Zeichen).": "The instructions are too long (at most 4000 characters).",
   "Herunterladen fehlgeschlagen.": "Download failed.",
   "Unbekannte KI-Funktion.": "Unknown AI feature.",
   "KI ist in der Demo nicht verfügbar.": "AI is not available in the demo.",

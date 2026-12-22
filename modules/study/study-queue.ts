@@ -58,6 +58,10 @@ const byKey = (seed: string) => (a: QueueCard, b: QueueCard) => seededRank(seed,
 
 export function buildQueue(input: QueueInput): Queue {
   const { now, dayEnd, day } = input;
+  const ahead = input.learnAhead ?? LEARN_AHEAD_MS;
+  // A learning step begun just before the day's end still belongs to this
+  // session: "Again" at 03:55 comes back at 04:05.
+  const learningEnd = Math.max(dayEnd, now + Math.min(ahead, LEARN_AHEAD_MS) + 1);
   const learning: QueueCard[] = [],
     reviews: QueueCard[] = [],
     fresh: QueueCard[] = [];
@@ -66,7 +70,7 @@ export function buildQueue(input: QueueInput): Queue {
     if (!m) fresh.push(card);
     else if (m.state === 2) {
       if (m.due < dayEnd) reviews.push(card);
-    } else if (m.due < dayEnd) learning.push(card);
+    } else if (m.due < learningEnd) learning.push(card);
   }
   learning.sort((a, b) => a.memory!.due - b.memory!.due);
   const order = input.view?.order ?? "due";
@@ -88,7 +92,6 @@ export function buildQueue(input: QueueInput): Queue {
   for (const card of learning) taken.add(card.rowId);
   const review = pick(reviews, input.bury.review, Math.max(0, input.limits.review - input.done.review));
   const added = pick(fresh, input.bury.new, Math.max(0, input.limits.new - input.done.new));
-  const ahead = input.learnAhead ?? LEARN_AHEAD_MS;
   const dueNow = learning.filter((c) => c.memory!.due <= now + ahead);
   const later = learning.find((c) => c.memory!.due > now + ahead);
   return {

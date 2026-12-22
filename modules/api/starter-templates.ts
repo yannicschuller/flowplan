@@ -10,7 +10,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { createPage } from "@/modules/workspaces/seed";
 import { insertRelationPair } from "@/modules/database-model/relation-sync";
-import { htmlState } from "@/modules/document-model/document-server";
+import { storedDocument } from "@/modules/document-model/document-server";
 import { templateCatalog, type CatalogTemplate, type TemplateKey } from "@/modules/templates/template-catalog";
 import { resolveCatalogDates } from "@/modules/shared/catalog-dates";
 import { catalogFor } from "@/modules/templates/template-catalogs";
@@ -46,7 +46,7 @@ export async function applyStarterTemplate(pageId: string, userId: string, key: 
         pages.has(key) || ![...(template.workflows || []), ...(template.dashboards || [])].some((w) => w.key === key) ? link : text,
       )
       .replace(/\/#page=@([\w-]+)/g, (link, key: string) => (pages.has(key) ? `/#page=${pages.get(key)}` : link));
-    await orm.update(documentsTable).set({ html, state: htmlState(html) }).where(eq(documentsTable.page_id, pageId));
+    await orm.update(documentsTable).set(storedDocument(html)).where(eq(documentsTable.page_id, pageId));
     return;
   }
   await orm

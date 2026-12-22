@@ -159,10 +159,13 @@ export async function studyAnkiExport(user: Identity, raw: z.input<typeof export
           const cardsOfImage = list.filter((c) => c.occlusion!.src === src);
           const { mode, masks, texts, alt } = cardsOfImage[0].occlusion!;
           const occlusion = { v: 1 as const, mode, masks, ...(!!texts && { texts }) };
+          // The header and Back Extra as Anki writes them: text without a
+          // paragraph around it.
+          const onlyParagraph = (text: string) => /^<p>((?:(?!<\/?p\b)[\s\S])*)<\/p>$/.exec(text)?.[1] ?? text;
           const keys = occlusionTargets(occlusion).map((t) => t.key);
           notes.push({
             kind: "occlusion",
-            fields: [toAnkiOcclusion(occlusion), ankiFieldHtml(`<img src="${escaped(src)}" alt="${escaped(alt)}">`, fileName), html(first.front), html(first.back), extra],
+            fields: [toAnkiOcclusion(occlusion), ankiFieldHtml(`<img src="${escaped(src)}" alt="${escaped(alt)}">`, fileName), onlyParagraph(html(first.front)), onlyParagraph(html(first.back)), extra],
             ords: cardsOfImage.map((c) => keys.indexOf(c.sub)).filter((i) => i >= 0),
             tags,
             subdeck,

@@ -102,7 +102,7 @@ Push-Nachrichten öffnen die betroffene Seite. Auf dem Sperrbildschirm erscheine
 
 Abmelden, Sitzungsende oder eine Kontosperre beenden das Push-Abonnement; nach dem nächsten Anmelden bei Bedarf wieder aktivieren.
 
-In den [Apps für iPhone, iPad und Android](/mobile-apps) kommen Mitteilungen über die App: Sie fragt nach dem ersten Anmelden nach der Erlaubnis, die Zahl der ungelesenen steht am App-Symbol. **Benachrichtigungsarten** gelten dort genauso. Diese Mitteilungen sind Ende-zu-Ende-verschlüsselt und zeigen deshalb ihren Text – Relay, Apple und Google lesen ihn nicht mit, siehe [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung).
+In den [Apps für iPhone, iPad und Android](/mobile-apps) kommen Mitteilungen über die App: Sie fragt nach dem ersten Anmelden nach der Erlaubnis, die Zahl der ungelesenen steht am App-Symbol. **Benachrichtigungsarten** gelten dort genauso. Diese Mitteilungen sind Ende-zu-Ende-verschlüsselt und zeigen deshalb ihren Text – Relay, Apple und Google lesen ihn nicht mit, siehe [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung). Sie stapeln sich je Chat oder Arbeitsbereich {since=0.16.0}.
 
 ### Testbenachrichtigung
 

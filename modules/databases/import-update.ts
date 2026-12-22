@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { rowChanged } from "./record-hooks";
+import { withBatchFacts } from "@/modules/platform/batch-facts";
 import { all, nowText, run, sql } from "@/modules/platform/db";
 import { assertRequiredKept } from "./database-operations";
 import { importKey, isKeyField, type ImportSummary, type MatchAnswer } from "./import-keys";
@@ -101,6 +102,9 @@ export async function planImportMatch(user: Identity, page: Page, fields: Field[
 // per-row report of rows.import, #1263).
 // The key itself is not written: it matched, the record keeps its spelling.
 export async function applyImportUpdates(user: Identity, page: Page, fields: Field[], keyId: string, updates: readonly { id: string; cells: Row["cells"] }[]) {
+  return await withBatchFacts(() => updateRecords(user, page, fields, keyId, updates));
+}
+async function updateRecords(user: Identity, page: Page, fields: Field[], keyId: string, updates: readonly { id: string; cells: Row["cells"] }[]) {
   let updated = 0,
     unchanged = 0;
   const changed = new Set<string>();

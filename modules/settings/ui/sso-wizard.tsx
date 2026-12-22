@@ -125,7 +125,7 @@ function ldapHint(t: T, problem: LdapProblem) {
 
 export function SsoWizard({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { data, load, ensure } = useAdminData();
+  const { data, load } = useAdminData("base", "people");
   const [initial] = useState<SsoDraft>(() => ({ ...emptySsoDraft(), adminGroup: data?.adminGroup || DEFAULT_ADMIN_GROUP, passwordSignIn: data?.localLogin ?? true }));
   const [draft, setDraft] = useState<SsoDraft>(initial);
   const [mapping, setMapping] = useState<Mapping>({ ssoGroup: "", workspaceId: data?.workspaces?.[0]?.id ?? "", role: "editor" });
@@ -188,7 +188,7 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
         setBusy("");
       });
       if (!added) return;
-      ensure();
+      load().catch((e) => setError(errorMessage(e) ?? ""));
     }
     showToast({ text: t("Die Einrichtung ist abgeschlossen.", "The setup is complete.") });
     onClose();

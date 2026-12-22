@@ -38,7 +38,7 @@
   },
   "app/globals.css": {
     "radius": 127,
-    "fontSize": 114,
+    "fontSize": 113,
     "hex": 490
   },
   "app/group-access.css": {

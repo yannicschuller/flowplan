@@ -22,7 +22,7 @@ import {
   withDayPart,
 } from "../modules/shared/date-grid";
 import { monthGrid as journalMonth } from "../modules/shared/journal-nav";
-import { monthGrid as sidebarMonth } from "../modules/scheduling/sidebar-month";
+import { monthGrid as sidebarMonth } from "../modules/shared/sidebar-month";
 
 test("days: valid calendar days only, arithmetic across months and years", () => {
   assert.equal(isDay("2026-02-28"), true);

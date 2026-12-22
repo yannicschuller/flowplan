@@ -40,6 +40,7 @@ import {
   CenterPage,
   DesktopIdentity,
   Presentation,
+  UiThemeStyle,
 } from "./lazy-views";
 import type { WorkspaceAppProps } from "./workspace-app-props";
 import { useDocListPlace } from "./use-doc-list-place";
@@ -290,7 +291,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
     <StepDescribeProvider value={describePlace}>
-    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
+    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={boot.uiTheme?.theme ? boot.uiTheme.theme.tokens.colors.light.accent : shownLook?.theme?.accent} />}
     <div
       ref={e2eBuild ? countWorkspaceRender : shellRef}
       data-motion={motionAttribute(motion)}
@@ -312,8 +313,10 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     >
       {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
       {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
-      <WorkspaceThemeStyle look={shownLook} />
-      <WorkspaceFavicon theme={shownLook?.theme} icon={boot.branding?.icons} />
+      {/* A theme (docs/specs/themes.md) brings its own colours and typefaces instead. */}
+      <WorkspaceThemeStyle look={boot.uiTheme?.theme ? null : shownLook} />
+      {boot.uiTheme?.theme && <UiThemeStyle theme={boot.uiTheme.theme} fonts={boot.uiTheme.fonts} />}
+      <WorkspaceFavicon theme={boot.uiTheme?.theme ? { accent: boot.uiTheme.theme.tokens.colors.light.accent } : shownLook?.theme} icon={boot.branding?.icons} />
       {/* The tab's title: what is open (#1083). */}
       <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}

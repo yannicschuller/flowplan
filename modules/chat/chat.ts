@@ -635,11 +635,11 @@ export async function messageToPage(user: Identity, input: Parameters<typeof mes
   const command = registeredCommandRunner();
   const created = z.object({ id: z.string() }).parse(await command(user, { action: "page.create", workspaceId: channel.workspace_id, spaceId, ...(!!b.parentId && { parentId: b.parentId }), title, kind: "document" }, true));
   const { markdownToHtml } = await import("@/modules/import-export/markdown-import");
-  const { htmlState } = await import("@/modules/document-model/document-server");
-  const html = `${markdownToHtml(text)}${backLink(channel.id, message.id)}`;
+  const { storedDocument } = await import("@/modules/document-model/document-server");
+  const stored = storedDocument(`${markdownToHtml(text)}${backLink(channel.id, message.id)}`);
   await orm
     .insert(documentsTable)
-    .values({ page_id: created.id, state: htmlState(html), html })
+    .values({ page_id: created.id, state: stored.state, html: stored.html })
     .onConflictDoUpdate({ target: documentsTable.page_id, set: { state: q`excluded.state`, html: q`excluded.html` } });
   await orm.insert(chatLinksTable).values({ message_id: message.id, page_id: created.id, row_id: null, created_by: user.id, created_at: Date.now() }).onConflictDoNothing();
   chatsChanged([channel.id]);

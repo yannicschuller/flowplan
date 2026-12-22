@@ -16,9 +16,11 @@
 //   useGuestCallShare the guest page's view of a shared page: the unlock of
 //                     the call-scoped link, renewed while in the call.
 //
-// While captions are on, the browser sends short chunks of its own
-// microphone (only when something was said) to the own server; nothing is
-// kept here either. No inline styles (Tailwind utilities, ./call-parts.ts).
+// While captions are on, the device recognises its own microphone where the
+// app around the page can (#1481, modules/calls/ui/device-captions.ts);
+// otherwise the browser sends short chunks of it (only when something was
+// said) to the own server – never in an encrypted space. Nothing is kept
+// here either. No inline styles (Tailwind utilities, ./call-parts.ts).
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ClosedCaptioning, Microphone, ShareFat, Stop, VideoCamera, X } from "@phosphor-icons/react";
 import { PAGE_SHARE_ROLES, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRole } from "@/modules/calls/feature-rules";
@@ -26,12 +28,15 @@ import { pageLocationHash } from "@/modules/ui/page-location";
 import { classifyError } from "@/modules/shared/error-kinds";
 import { errorView, showError } from "@/modules/ui/ui/ui";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { chunkStep, newChunk, rms } from "@/modules/calls/caption-chunker";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { activeCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import type { CallSession, SessionView } from "./call-session";
 import { cn } from "@/modules/ui/cn";
 import { ACTIONS, BOX, CHECK, DEVICE, DEVICE_SELECT, FIELD, hint, SUBTLE, TOOL, TOOLS } from "./call-parts";
+import { CaptionNotes, captionHint, CaptionTools } from "./caption-status";
+import { captionsNow, captionsPossible, captionText, useDeviceCaptions } from "./device-captions";
 
 type T = ReturnType<typeof useT>;
 // A bar of captions or of a shared page: its lines wrap, the buttons beside.
@@ -69,11 +74,19 @@ export function roleText(t: T, role: PageShareRole) {
 
 // ---- What everyone sees ----
 
-function subscribeFeatures(session: CallSession, setCaptions: (update: (lines: Caption[]) => Caption[]) => void, setAsk: (ask: Ask) => void) {
+function subscribeFeatures(session: CallSession, currentCall: () => SessionView["call"], setCaptions: (update: (lines: Caption[]) => Caption[]) => void, setAsk: (ask: Ask) => void) {
+  // One after the other: decrypting keeps the lines' order.
+  let reading = Promise.resolve();
+  const seen = new Set<string>();
+  const show = async (data: Parameters<typeof captionText>[1] & { from?: unknown; name?: unknown }) => {
+    const text = await captionText(currentCall(), data, seen);
+    if (!text) return;
+    const line: Caption = { id: Math.random().toString(36).slice(2), from: String(data.from), name: String(data.name || ""), text, at: Date.now() };
+    setCaptions((list) => [...list.filter((c) => c.at > line.at - CAPTION_SHOW_MS), line].slice(-CAPTION_LINES));
+  };
   return session.onEvent((data) => {
     if (data.type === "caption") {
-      const line: Caption = { id: Math.random().toString(36).slice(2), from: String(data.from), name: String(data.name || ""), text: String(data.text || ""), at: Date.now() };
-      setCaptions((list) => [...list.filter((c) => c.at > line.at - CAPTION_SHOW_MS), line].slice(-CAPTION_LINES));
+      reading = reading.then(() => show(data)).catch(() => console.warn("Call caption could not be shown"));
     } else if (data.type === "ask" && (data.what === "mic" || data.what === "cam")) setAsk({ what: data.what, by: String(data.by || ""), at: Date.now() });
   });
 }
@@ -84,14 +97,24 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
   const [ask, setAsk] = useState<Ask | null>(null);
   const [hidden, setHidden] = useState(() => readFlag(HIDDEN_KEY, false));
   const call = view.call;
-  useSubscription(() => subscribeFeatures(session, setCaptions, setAsk), [session]);
+  const latest = useLiveRef(call);
+  useSubscription(() => subscribeFeatures(session, () => latest.current, setCaptions, setAsk), [session, latest]);
   // Old lines fade out.
   useSubscription(() => {
     if (!captions.length) return () => {};
     const timer = window.setTimeout(() => setCaptions((list) => list.filter((c) => c.at > Date.now() - CAPTION_SHOW_MS)), CAPTION_SHOW_MS);
     return () => window.clearTimeout(timer);
   }, [captions]);
-  const on = !!call?.captions;
+  const by = captionsNow(call)?.by;
+  const on = by !== undefined;
+  // Locked: no decrypted line stays on the screen.
+  useSubscription(() => {
+    const clear = () => {
+      if (latest.current?.captionInfo?.encrypted) setCaptions([]);
+    };
+    window.addEventListener("flowplan:e2ee-locked", clear);
+    return () => window.removeEventListener("flowplan:e2ee-locked", clear);
+  }, [latest]);
   // Already on (switched on meanwhile): the request is answered.
   const answered = ask && ((ask.what === "mic" && view.mic) || (ask.what === "cam" && view.cam));
   return (
@@ -100,7 +123,7 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
         <section className={BANNER} role="status" aria-label={t("Untertitel", "Captions")}>
           <p>
             <ClosedCaptioning size={16} aria-hidden /> <strong>{t("Untertitel an", "Captions on")}</strong>
-            <span className={SUBTLE}>{t(` · eingeschaltet von ${call!.captions!.by}`, ` · switched on by ${call!.captions!.by}`)}</span>
+            <span className={SUBTLE}>{t(` · eingeschaltet von ${by}`, ` · switched on by ${by}`)}</span>
           </p>
           <button
             type="button"
@@ -113,6 +136,7 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
           >
             {hidden ? t("Einblenden", "Show") : t("Für mich ausblenden", "Hide for me")}
           </button>
+          <CaptionNotes view={view} session={session} />
         </section>
       )}
       {on && !hidden && captions.length > 0 && (
@@ -157,9 +181,11 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
 
 // Mounted with the call screen whether docked or a small bar: while
 // captions are on, this device's microphone (it speaks for its person)
-// goes to the captions.
+// goes to the captions – recognised here, or by the server.
 export function CaptionSender({ view, session }: { view: SessionView; session: CallSession }) {
-  useCaptionRecorder(session, view.status === "joined" && !!view.call?.captions && view.mic && view.speaker && !view.added);
+  const on = view.status === "joined" && !!captionsNow(view.call) && view.mic && view.speaker && !view.added;
+  const path = useDeviceCaptions(view, session, on);
+  useCaptionRecorder(session, on && path === "server");
   return null;
 }
 
@@ -439,18 +465,15 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
   };
   return (
     <section className={cn(TOOLS, "call-feature-tools")} aria-label={t("Untertitel, Umfragen und Freigaben", "Captions, polls and sharing")}>
-      <fieldset className={TOOL} disabled={!call.captionsAvailable && !call.captions}>
+      <fieldset className={TOOL}>
         <legend>
           <ClosedCaptioning size={14} aria-hidden /> {t("Untertitel", "Captions")}
         </legend>
         <label className={CHECK}>
-          <input type="checkbox" checked={!!call.captions} onChange={(e) => run("captions", { on: e.target.checked })} /> {t("Live-Untertitel für alle", "Live captions for everyone")}
+          <input type="checkbox" checked={!!captionsNow(call)} disabled={!captionsPossible(call) && !captionsNow(call)} onChange={(e) => run("captions", { on: e.target.checked })} /> {t("Live-Untertitel für alle", "Live captions for everyone")}
         </label>
-        <p className={hint("subtle")}>
-          {call.captionsAvailable
-            ? t("Erkannt wird auf dem eigenen Server – nichts wird gespeichert. Alle sehen „Untertitel an“; ausblenden kann jede Person für sich.", "Speech is recognised on the own server – nothing is stored. Everyone sees “Captions on”; each person can hide them for themselves.")
-            : t("Hier nicht möglich: Untertitel brauchen die eigene Spracherkennung des Servers und eingeschaltete KI – und keinen verschlüsselten Bereich.", "Not possible here: captions need the server's own speech recognition and AI switched on – and no encrypted space.")}
-        </p>
+        <p className={hint("subtle")}>{captionHint(t, call)}</p>
+        <CaptionTools view={view} />
       </fieldset>
       {view.moderator && !session.guest && <PollForm run={run} />}
       {!session.guest && view.speaker && <ShareForm session={session} run={run} />}

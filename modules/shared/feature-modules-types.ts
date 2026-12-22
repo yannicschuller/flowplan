@@ -44,6 +44,12 @@ export const FEATURE_MODULES = [
   // block (#199) – and guest links into a meeting's call.
   "scheduling",
   "guestlinks",
+  // The mail client (docs/specs/mail.md): one's own mailboxes over
+  // IMAP/SMTP, end-to-end encrypted in the browser. Its switch for the
+  // instance is the setting mailClient (Administration → Mail, off by
+  // default, INSTANCE_OPT_IN_MODULES); this block hides the Mail tab for a
+  // person or a workspace, and off for the instance it is off like mailClient.
+  "mail",
 ] as const;
 
 export type FeatureModule = (typeof FEATURE_MODULES)[number];

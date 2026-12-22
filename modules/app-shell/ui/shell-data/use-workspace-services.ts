@@ -4,7 +4,7 @@ import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
 import { useCallback, useEffectEvent } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { showToast } from "@/modules/ui/ui/toast";
-import { appCache, bootKey, pageCachePolicy, pageKey, type PolicyData } from "@/modules/shared/swr-cache";
+import { appCache, bootKey, DOCUMENT_PERSIST_BYTES, pageCachePolicy, pageKey, type PolicyData } from "@/modules/shared/swr-cache";
 import { workspaceCookie } from "@/modules/workspaces/last-workspace";
 import { configurePrefetch, installPrefetch } from "../prefetch";
 import { endedSession, heldBySession, setErrorToaster, deviceOffline } from "@/modules/ui/ui/ui";
@@ -70,7 +70,11 @@ export function useWorkspaceServices({ core, env, props }: { core: PageDataState
   useLayoutSync(() => {
     if (!dataState || dataState.page.id !== currentId.current) return;
     const cache = appCache();
-    cache.set(pageKey(dataState.page.id), dataState, { version: dataState.page.updated_at, policy: cachePolicy(dataState) });
+    cache.set(pageKey(dataState.page.id), dataState, {
+      version: dataState.page.updated_at,
+      policy: cachePolicy(dataState),
+      ...(dataState.page.kind === "document" && { maxBytes: DOCUMENT_PERSIST_BYTES }),
+    });
     // Records that are gone leave the cache too.
     if (dataState.page.kind === "database") {
       const rows = new Set(dataState.rows?.map((r) => r.id));

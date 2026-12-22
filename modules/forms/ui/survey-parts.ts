@@ -30,7 +30,7 @@ export const NAV = "flex flex-wrap items-center gap-2";
 export const STEP = "ml-auto text-sm-plus";
 // The welcome and thank-you screens of a survey, their title, the tick.
 export const WELCOME = "display-grid justify-items-start gap-3 py-3";
-export const WELCOME_TITLE = "m-0 font-display [font-feature-settings:normal] text-[1.875rem] font-normal leading-[1.15]";
+export const WELCOME_TITLE = "m-0 font-display [font-feature-settings:normal] text-[1.875rem] font-display-face leading-[1.15]";
 export const DONE_CHECK = "display-grid h-11 w-11 place-items-center rounded-[50%] bg-survey-soft text-[1.375rem] text-survey";
 // The survey's own button colour (#715): hovered a little deeper, not the app's accent.
 export const PRIMARY = "[justify-self:start] border-survey bg-survey text-background hover:border-survey-deep hover:bg-survey-deep";

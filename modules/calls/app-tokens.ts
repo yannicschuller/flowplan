@@ -289,6 +289,8 @@ export const CALL_TOKEN_ACTIONS = new Set([
   "spotlight",
   // In-call features (calls package, modules/calls/call-features.ts).
   "captions",
+  // Text the app recognised on the device (docs/specs/device-captions.md).
+  "caption",
   "poll",
   "poll-vote",
   "poll-close",

@@ -24,5 +24,6 @@ export const homeWidgetKinds = [
   "instance",
   "myActivity",
   "study",
+  "flowlet",
 ] as const;
 export type HomeWidgetKind = (typeof homeWidgetKinds)[number];

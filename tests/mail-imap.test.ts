@@ -226,6 +226,12 @@ for (const chunk of [0, 1]) {
     assert.match(search, / UNSEEN$/);
     assert.deepEqual(await imap.search({ from: "jürgen@example.org".replace("ü", "u"), since: new Date(Date.UTC(2026, 6, 1)) }), [101, 102]);
     assert.match(server.log.at(-1)!, /UID SEARCH FROM "jurgen@example.org" SINCE 1-Jul-2026$/);
+    // The mails with an address (a record's, #1439): from, to or cc it.
+    const a = "anna@example.org";
+    assert.deepEqual(await imap.search({ anyOf: [{ from: a }, { to: a }, { cc: a }] }), [101, 102]);
+    assert.match(server.log.at(-1)!, /UID SEARCH OR OR \(FROM "anna@example.org"\) \(TO "anna@example.org"\) \(CC "anna@example.org"\)$/);
+    await imap.search({ anyOf: [{ from: a }], since: new Date(Date.UTC(2026, 6, 1)) });
+    assert.match(server.log.at(-1)!, /UID SEARCH SINCE 1-Jul-2026 \(FROM "anna@example.org"\)$/);
 
     const stored = await imap.store("101", "+", ["\\Flagged"]);
     assert.deepEqual(stored[0].flags, ["\\Seen", "\\Flagged"]);

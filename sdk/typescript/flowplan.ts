@@ -629,7 +629,7 @@ export type Page = {
 export type Field = {
   id: string;
   name: string;
-  type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla";
+  type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step";
   options?: string[];
   tagOptions?: boolean;
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -1382,7 +1382,7 @@ export type CommandResult = Record<string, unknown>;
 
 /** Every other action the interface sends. The server validates the fields of each; see modules/api/api.ts command() in the source. */
 export type CommandOther = {
-  action: "workspace.delete" | "workspace.leave" | "workspace.import" | "workspace.look" | "workspace.font.rename" | "workspace.font.delete" | "profile.onboarded" | "gettingStarted.start" | "gettingStarted.mark" | "gettingStarted.hide" | "sample.create" | "sample.remove" | "profile.language" | "notification.reset" | "notification.email" | "home.reset" | "home.note" | "home.config" | "home.default" | "account.deletePlan" | "account.delete" | "account.keepLink" | "space.delete" | "space.restore" | "space.purge" | "space.duplicate" | "space.gitExport" | "page.import" | "pages.bulk" | "page.snapshot" | "page.publish" | "page.share" | "page.shareUpdate" | "share.request" | "share.request.withdraw" | "share.request.decide" | "page.fromShare" | "record.toPage" | "tag.delete" | "tag.merge" | "tag.reorder" | "property.delete" | "property.reorder" | "favorite.row" | "synced.create" | "table.toDatabase" | "mention.link" | "journal.settings" | "journal.lock" | "journal.unlock" | "journal.relock" | "journal.entry" | "journal.roll" | "journal.link" | "journal.removeEmpty" | "journal.summary" | "journal.aiSummary" | "linked.command" | "document.sync" | "document.rescue" | "document.markdown" | "document.markdown.apply" | "snapshot.restoreBlock" | "snapshot.restore" | "database.recordLayout" | "row.move" | "row.schedule" | "row.access" | "row.appearance" | "row.recurrence" | "row.detachOccurrence" | "row.document.sync" | "row.document.rescue" | "row.snapshot" | "row.snapshot.restore" | "row.template.save" | "row.template.default" | "row.template.delete" | "row.template.apply" | "row.trash.restore" | "row.trash.purge" | "rows.bulk" | "rows.transfer" | "timeline.cascade" | "timeline.link" | "timeline.unlink" | "timeline.restore" | "citation.import" | "citation.remove" | "whiteboard.sync" | "notebook.paper" | "notebook.sheet.duplicate" | "notebook.sheet.delete" | "notebook.sheet.move" | "notebook.sheet.paper" | "notebook.import" | "notebook.attach" | "notebook.detach" | "notebook.pictures" | "notebook.stickers" | "notebook.sticker.save" | "notebook.sticker.rename" | "notebook.sticker.delete" | "notebook.sticker.insert" | "notebook.templates" | "notebook.template.update" | "notebook.template.delete" | "notebook.sheet.meta" | "notebook.sheet.links" | "notebook.sheet.tapes" | "notebook.outline" | "notebook.outline.add" | "notebook.sheets.duplicate" | "notebook.sheets.delete" | "notebook.trash.restore" | "notebook.sheets.transfer" | "search.save" | "search.delete" | "collection.delete" | "collection.restore" | "collection.duplicate" | "collection.reorder" | "thread.create" | "thread.reply" | "thread.resolve" | "thread.color" | "thread.reanchor" | "thread.edit" | "thread.deleteMessage" | "thread.react" | "comment.react" | "reminder.set" | "notification.prefs" | "notification.read" | "notification.mark" | "notification.delete" | "notification.bulk" | "share.create" | "share.revoke" | "share.protect" | "share.role" | "publication.protect" | "publication.copy" | "publication.theme" | "space.publication" | "space.publish" | "record.shares" | "record.share.create" | "record.share.revoke" | "record.share.protect" | "record.share.fields" | "record.publish" | "record.publication.protect" | "domain.add" | "domain.remove" | "plugin.update" | "plugin.delete" | "flowlet.activate" | "flowlet.version.delete" | "flowlet.approve" | "form.update" | "form.submit" | "survey.save" | "sprint.setup" | "sprint.create" | "sprint.update" | "sprint.start" | "sprint.complete" | "sprint.delete" | "sprint.points" | "recordView.save" | "recordView.delete" | "git.setup" | "git.disable" | "git.token" | "time.start" | "time.stop" | "time.add" | "time.delete" | "ticket.reply" | "chat.channel.delete" | "chat.channel.members" | "chat.channel.leave" | "chat.toPage" | "invite.cancel" | "invite.resend" | "member.role" | "member.guest" | "member.changeName" | "sso.mapping.add" | "sso.mapping.delete" | "grant.set" | "group.create" | "group.member" | "group.rights" | "template.save" | "template.update" | "template.delete" | "template.restore" | "template.apply" | "capture.record" | "capture.target" | "bookmarks.import" | "calendar.caldav" | "calendar.caldav.revoke" | "e2ee.identity.setup" | "e2ee.identity.update" | "e2ee.identity.reset" | "e2ee.member.add" | "e2ee.member.remove" | "e2ee.rotate" | "e2ee.compact" | "e2ee.title" | "workflow.sync" | "workflow.draft" | "workflow.validate" | "workflow.activate" | "workflow.pause" | "workflow.test" | "workflow.run" | "workflow.run.cancel" | "workflow.restore" | "workflow.fromRule" | "workflow.run.retry" | "workflow.approve" | "workflow.hook" | "workflow.credential.set" | "workflow.credential.remove" | "workflow.import";
+  action: "workspace.delete" | "workspace.leave" | "workspace.import" | "workspace.look" | "workspace.font.rename" | "workspace.font.delete" | "workspace.uiTheme" | "theme.list" | "theme.save" | "theme.delete" | "theme.choose" | "profile.onboarded" | "gettingStarted.start" | "gettingStarted.mark" | "gettingStarted.hide" | "sample.create" | "sample.remove" | "profile.language" | "notification.reset" | "notification.email" | "home.reset" | "home.note" | "home.config" | "home.default" | "account.deletePlan" | "account.delete" | "account.keepLink" | "space.delete" | "space.restore" | "space.purge" | "space.duplicate" | "space.gitExport" | "page.import" | "pages.bulk" | "page.snapshot" | "page.publish" | "page.share" | "page.shareUpdate" | "share.request" | "share.request.withdraw" | "share.request.decide" | "page.fromShare" | "record.toPage" | "tag.delete" | "tag.merge" | "tag.reorder" | "property.delete" | "property.reorder" | "favorite.row" | "synced.create" | "table.toDatabase" | "mention.link" | "journal.settings" | "journal.lock" | "journal.unlock" | "journal.relock" | "journal.entry" | "journal.roll" | "journal.link" | "journal.removeEmpty" | "journal.summary" | "journal.aiSummary" | "linked.command" | "document.sync" | "document.rescue" | "document.markdown" | "document.markdown.apply" | "snapshot.restoreBlock" | "snapshot.restore" | "database.recordLayout" | "row.move" | "row.schedule" | "row.access" | "row.appearance" | "row.recurrence" | "row.detachOccurrence" | "row.document.sync" | "row.document.rescue" | "row.snapshot" | "row.snapshot.restore" | "row.template.save" | "row.template.default" | "row.template.delete" | "row.template.apply" | "row.trash.restore" | "row.trash.purge" | "rows.bulk" | "rows.linkCheck" | "rows.transfer" | "timeline.cascade" | "timeline.link" | "timeline.unlink" | "timeline.restore" | "citation.import" | "citation.remove" | "whiteboard.sync" | "notebook.paper" | "notebook.sheet.duplicate" | "notebook.sheet.delete" | "notebook.sheet.move" | "notebook.sheet.paper" | "notebook.import" | "notebook.attach" | "notebook.detach" | "notebook.pictures" | "notebook.stickers" | "notebook.sticker.save" | "notebook.sticker.rename" | "notebook.sticker.delete" | "notebook.sticker.insert" | "notebook.templates" | "notebook.template.update" | "notebook.template.delete" | "notebook.sheet.meta" | "notebook.sheet.links" | "notebook.sheet.tapes" | "notebook.outline" | "notebook.outline.add" | "notebook.sheets.duplicate" | "notebook.sheets.delete" | "notebook.trash.restore" | "notebook.sheets.transfer" | "search.save" | "search.delete" | "collection.delete" | "collection.restore" | "collection.duplicate" | "collection.reorder" | "thread.create" | "thread.reply" | "thread.resolve" | "thread.color" | "thread.reanchor" | "thread.edit" | "thread.deleteMessage" | "thread.react" | "comment.react" | "reminder.set" | "notification.prefs" | "notification.read" | "notification.mark" | "notification.delete" | "notification.bulk" | "share.create" | "share.revoke" | "share.protect" | "share.role" | "publication.protect" | "publication.copy" | "publication.theme" | "space.publication" | "space.publish" | "record.shares" | "record.share.create" | "record.share.revoke" | "record.share.protect" | "record.share.fields" | "record.publish" | "record.publication.protect" | "domain.add" | "domain.remove" | "plugin.update" | "plugin.delete" | "flowlet.activate" | "flowlet.version.delete" | "flowlet.approve" | "form.update" | "form.submit" | "survey.save" | "sprint.setup" | "sprint.create" | "sprint.update" | "sprint.start" | "sprint.complete" | "sprint.delete" | "sprint.points" | "recordView.save" | "recordView.delete" | "git.setup" | "git.disable" | "git.token" | "time.start" | "time.stop" | "time.add" | "time.delete" | "ticket.reply" | "chat.channel.delete" | "chat.channel.members" | "chat.channel.leave" | "chat.toPage" | "invite.cancel" | "invite.resend" | "member.role" | "member.guest" | "member.changeName" | "sso.mapping.add" | "sso.mapping.delete" | "grant.set" | "group.create" | "group.member" | "group.rights" | "template.save" | "template.update" | "template.delete" | "template.restore" | "template.apply" | "capture.record" | "capture.target" | "bookmarks.import" | "calendar.caldav" | "calendar.caldav.revoke" | "e2ee.identity.setup" | "e2ee.identity.update" | "e2ee.identity.reset" | "e2ee.member.add" | "e2ee.member.remove" | "e2ee.rotate" | "e2ee.compact" | "e2ee.title" | "workflow.sync" | "workflow.draft" | "workflow.validate" | "workflow.activate" | "workflow.pause" | "workflow.test" | "workflow.run" | "workflow.run.cancel" | "workflow.restore" | "workflow.fromRule" | "workflow.run.retry" | "workflow.approve" | "workflow.hook" | "workflow.credential.set" | "workflow.credential.remove" | "workflow.import";
   [key: string]: unknown;
 };
 
@@ -2108,7 +2108,7 @@ export type CommandWorkspaceCreate = {
   setup?: {
     purpose?: "team" | "project" | "knowledge" | "personal" | "empty";
     spaces?: string[];
-    modulesOff?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
+    modulesOff?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
     icon?: string;
     accent?: string;
     library?: boolean;
@@ -3014,20 +3014,20 @@ export type CommandProfileSettingsLevelResult = {
   };
 };
 
-/** Features the caller switches off for a calmer interface. For the caller, on all devices: `hidden` lists the features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except `comments`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's `modules` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and `off` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole `hidden` list, `hide` and `show` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept. */
+/** Features the caller switches off for a calmer interface. For the caller, on all devices: `hidden` lists the features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks, mail) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except `comments`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's `modules` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and `off` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole `hidden` list, `hide` and `show` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept. */
 export type CommandProfileModules = {
   action: "profile.modules";
-  hidden?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[] | null;
-  hide?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
-  show?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
+  hidden?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[] | null;
+  hide?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
+  show?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
 };
 
 export type CommandProfileModulesResult = {
   modules: {
-    hidden: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
+    hidden: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
     own: boolean;
-    standard: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
-    off?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
+    standard: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
+    off?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
   };
 };
 
@@ -3042,17 +3042,17 @@ export type CommandFeaturesCountsResult = {
   counts: Record<string, number>;
 };
 
-/** Features switched off for a workspace (owners). The features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's `modules.workspaceOff` (only when there are any) carries the list and `workspaceOffBy` who changed it last. Instead of the whole `off` list, `turnOff` and `turnOn` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only `turnOn: ["chat"]` does (a whole `off` list without it keeps its state). */
+/** Features switched off for a workspace (owners). The features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks, mail) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's `modules.workspaceOff` (only when there are any) carries the list and `workspaceOffBy` who changed it last. Instead of the whole `off` list, `turnOff` and `turnOn` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only `turnOn: ["chat"]` does (a whole `off` list without it keeps its state). */
 export type CommandWorkspaceModules = {
   action: "workspace.modules";
   workspaceId: string;
-  off?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
-  turnOff?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
-  turnOn?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
+  off?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
+  turnOff?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
+  turnOn?: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
 };
 
 export type CommandWorkspaceModulesResult = {
-  workspaceOff: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks")[];
+  workspaceOff: ("flashcards" | "whiteboards" | "notebooks" | "journal" | "dashboards" | "workflows" | "drawio" | "ai" | "views" | "forms" | "meetings" | "comments" | "pdf" | "calendar" | "timetracking" | "publishing" | "marketplace" | "chat" | "calls" | "scheduling" | "guestlinks" | "mail")[];
   workspaceOffBy: string | null;
 };
 
@@ -4746,7 +4746,7 @@ export type CommandDatabaseUpdate = {
   fields: ({
     id: string;
     name: string;
-    type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla";
+    type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "phone" | "checklist" | "person" | "relation" | "rollup" | "formula" | "created_at" | "updated_at" | "created_by" | "updated_by" | "files" | "id" | "progress" | "time" | "sprint" | "aliases" | "sla" | "last_contact" | "next_step";
     options?: string[];
     tagOptions?: boolean;
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
@@ -5857,7 +5857,7 @@ export type CommandHomeSave = {
       config: {
         title?: string;
         mode?: "edited" | "viewed";
-        style?: "cards" | "list";
+        style?: "cards" | "list" | "row";
         max?: number;
       };
     } | {
@@ -5934,6 +5934,8 @@ export type CommandHomeSave = {
         tasks?: boolean;
         max?: number;
         after?: number;
+        display?: "list" | "month";
+        month?: string;
       };
     } | {
       id: string;
@@ -6049,6 +6051,18 @@ export type CommandHomeSave = {
       config: {
         title?: string;
         pageIds?: string[];
+      };
+    } | {
+      id: string;
+      kind: "flowlet";
+      size: "s" | "m" | "l" | "full";
+      config: {
+        title?: string;
+        pluginId?: string;
+        blockType?: string;
+        label?: string;
+        bindings?: string;
+        data?: string;
       };
     })[];
     appearance: {
@@ -9122,8 +9136,8 @@ export class FlowplanClient {
     return this.request("GET", `/api/calendar/${encodeURIComponent(token)}.ics`, {}, options);
   }
 
-  /** Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins) */
-  async listPlugins(query?: { workspace?: string; page?: string }, options?: RequestOptions): Promise<{
+  /** Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. With `home`: the Flowlets of that workspace's start page. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins) */
+  async listPlugins(query?: { workspace?: string; page?: string; home?: string }, options?: RequestOptions): Promise<{
     plugins: Record<string, unknown>[];
     canManage?: boolean;
   }> {
@@ -9161,10 +9175,11 @@ export class FlowplanClient {
   }>("POST", `/api/flowlets`, { form }, options);
   }
 
-  /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. (POST /api/flowlets/records) */
+  /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records) */
   async flowletRecords(body: {
     pluginId: string;
-    pageId: string;
+    pageId?: string;
+    workspaceId?: string;
     source: string;
     binding: Record<string, unknown>;
     op: "query" | "update" | "create";

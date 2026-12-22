@@ -1,9 +1,33 @@
 import { localUpload, uploadPath } from "@/modules/platform/storage";
-import { open, readFile } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import { isPlainView, viewFromParams } from "@/modules/shared/image-view";
 import { drawImageView, MAX_REQUEST_VIEW_PIXELS, viewableMime } from "./image-view-render";
 import { webReadable } from "@/modules/platform/web-readable";
 import { HttpError } from "@/modules/platform/http-error";
+import { createHash } from "node:crypto";
+
+// Files may be kept by the browser, but are asked for again every time
+// ("no-cache"): the read permission is checked on every request (the caller
+// does that before), and unchanged files answer 304 without their bytes. The
+// tag covers what makes the answer: the file (id, name, type, size and time
+// of the stored bytes) and the view it is drawn in (#804).
+export const FILE_CACHE_CONTROL = "private, no-cache";
+export function fileTag(file: { id: string; name: string; mime: string }, stored: { size: number; mtimeMs: number }, view: string) {
+  const digest = createHash("sha256").update([file.id, file.name, file.mime, stored.size, Math.floor(stored.mtimeMs), view].join("\n")).digest("base64url").slice(0, 27);
+  return `"f-${digest}"`;
+}
+function tagNamed(header: string | null, tag: string) {
+  if (!header) return false;
+  return header.split(",").some((t) => {
+    const v = t.trim();
+    return v === "*" || v === tag || v.replace(/^W\//, "") === tag;
+  });
+}
+// The 304 for a file the browser has (same headers as the full answer, no body).
+function notModified(headers: Record<string, string>) {
+  const { "Content-Length": _length, "Content-Range": _range, ...rest } = headers;
+  return new Response(null, { status: 304, headers: rest });
+}
 
 // Views drawn at the same time, and how many more may wait for their turn;
 // beyond that the server is busy (503). One per process (route bundles
@@ -41,11 +65,21 @@ export async function fileResponse(
   // A few at a time (withViewSlot); a picture over MAX_REQUEST_VIEW_PIXELS
   // is sent as it is.
   const view = viewFromParams(new URL(req.url, "http://localhost").searchParams);
+  const ifNoneMatch = req.headers.get("if-none-match");
   if (!isPlainView(view) && viewableMime(file.mime)) {
+    const path = (await localUpload(file.id)) ?? uploadPath(file.id);
+    let tag: string;
+    try {
+      tag = fileTag(file, await stat(path), JSON.stringify(view));
+    } catch {
+      throw new HttpError(404, "Datei fehlt.");
+    }
+    // Unchanged: not drawn again.
+    if (tagNamed(ifNoneMatch, tag)) return notModified({ "Cache-Control": FILE_CACHE_CONTROL, ETag: tag, "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" });
     const picture = await withViewSlot(async () => {
       let bytes: Buffer;
       try {
-        bytes = await readFile((await localUpload(file.id)) ?? uploadPath(file.id));
+        bytes = await readFile(path);
       } catch {
         throw new HttpError(404, "Datei fehlt.");
       }
@@ -53,17 +87,17 @@ export async function fileResponse(
     });
     if (picture) {
       const name = file.name.replace(/\.[a-z0-9]{2,5}$/i, "") + (picture.mime === "image/jpeg" ? ".jpg" : ".png");
-      return new Response(req.method === "HEAD" ? null : new Uint8Array(picture.bytes), {
-        headers: {
-          "Content-Type": picture.mime,
-          "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
-          "Cache-Control": "private, no-store",
-          "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-          "Cross-Origin-Resource-Policy": "same-origin",
-          "Content-Length": String(picture.bytes.length),
-        },
-      });
+      const headers = {
+        "Content-Type": picture.mime,
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
+        "Cache-Control": FILE_CACHE_CONTROL,
+        ETag: tag,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "Content-Length": String(picture.bytes.length),
+      };
+      return new Response(req.method === "HEAD" ? null : new Uint8Array(picture.bytes), { headers });
     }
   }
   let handle;
@@ -76,7 +110,9 @@ export async function fileResponse(
   }
   let streaming = false;
   try {
-    const { size } = await handle.stat();
+    const stored = await handle.stat();
+    const { size } = stored;
+    const tag = fileTag(file, stored, "");
     const inline =
       /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm)|audio\/(mpeg|ogg|wav|mp4|webm))$/.test(
         file.mime,
@@ -84,13 +120,15 @@ export async function fileResponse(
     const headers: HeadersInit = {
       "Content-Type": inline ? file.mime : "application/octet-stream",
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-      "Cache-Control": "private, no-store",
+      "Cache-Control": FILE_CACHE_CONTROL,
+      ETag: tag,
       "X-Content-Type-Options": "nosniff",
       // Opened directly, a file can never run anything (defence in depth).
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
       "Cross-Origin-Resource-Policy": "same-origin",
       "Accept-Ranges": "bytes",
     };
+    if (tagNamed(req.headers.get("if-none-match"), tag)) return notModified(headers);
     let start = 0,
       end = size - 1,
       status = 200;

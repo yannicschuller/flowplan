@@ -153,7 +153,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
   return (
     <div className="study-screen mx-auto flex max-w-215 flex-col gap-6 px-4 pt-6 pb-15">
       <header className="flex flex-wrap items-center gap-x-4.5 gap-y-2.5">
-        <h1 className="m-0 flex items-center gap-2.5 font-display text-[2rem] font-normal study-phone:text-[1.625rem]">
+        <h1 className="m-0 flex items-center gap-2.5 font-display text-[2rem] font-display-face study-phone:text-[1.625rem]">
           <Cards aria-hidden /> {t("Lernen", "Study")}
         </h1>
         {spaces.length > 0 && (

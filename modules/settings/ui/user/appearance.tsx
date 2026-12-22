@@ -84,7 +84,10 @@ import type { Bootstrap } from "@/modules/shared/types";
 import { personalLookSchema, type LookChoice, type PersonalLook } from "@/modules/appearance/workspace-theme";
 import { pendingPatch, type PendingPatch } from "@/modules/shared/pending-patch";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
+import dynamic from "@/modules/ui/ui/lazy-view";
 
+// Themes (docs/specs/themes.md): loaded when its tab opens.
+const ThemesSection = dynamic(() => import("./themes"), { ssr: false });
 const savedLook = z.object({ personalLook: personalLookSchema.nullish() });
 const toolbarState = z.object({ toolbarLayout: parsedJson.optional(), standard: parsedJson.optional(), custom: z.boolean().optional() }).nullish();
 
@@ -398,11 +401,13 @@ export default function AppearanceSection() {
     <SettingsTabs
       def={SECTION_TABS.appearance}
       label={t("Bereiche von Darstellung & Sprache", "Parts of appearance & language")}
-      names={{ display: t("Darstellung", "Appearance"), navigation: t("Seitenleiste & Öffnen", "Sidebar & opening"), editing: t("Editor", "Editor") }}
+      names={{ display: t("Darstellung", "Appearance"), navigation: t("Seitenleiste & Öffnen", "Sidebar & opening"), "theme-gallery": t("Themes", "Themes"), editing: t("Editor", "Editor") }}
       merge
     >
       {(tab) =>
-        tab === "navigation" ? (
+        tab === "theme-gallery" ? (
+          <ThemesSection />
+        ) : tab === "navigation" ? (
           <>
             <SidebarToolsSettings />
             <SettingGroup id="start" title={t("Beim Öffnen", "On opening")}>

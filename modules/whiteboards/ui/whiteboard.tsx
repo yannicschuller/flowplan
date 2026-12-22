@@ -264,6 +264,8 @@ import { setWhiteboardCanvasLocal, useDarkCanvas, useDarkTheme, whiteboardCanvas
 import { NEW_TEXT_FIT, fitProps, fontSizes, hasTextFit, shownFontSize, textFitOf } from "@/modules/whiteboards/whiteboard-text-fit";
 import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/modules/whiteboards/whiteboard-text-style";
+import { isUndoSink } from "@/modules/ui/system-undo";
+import { useSystemUndo } from "./system-undo";
 
 const EmojiPicker = dynamic(() => loadView(() => import("@/modules/ui/ui/emoji-picker")), {
   ssr: false,
@@ -471,6 +473,9 @@ function remoteDoc(state: string) {
   return d;
 }
 
+// Whether an event belongs to a text field on the board. The field of the
+// system's undo gestures is the board itself (#1465).
+const inTextField = (target: EventTarget) => !isUndoSink(target) && !!targetElement(target)?.closest("input, textarea, select, [contenteditable=true]");
 function copyBoardItems(selected: WhiteboardItem[]): BoardCopy | null {
   clipboard = selected.map((i) => ({ ...i }));
   clipboardCopy = null;
@@ -832,6 +837,12 @@ export default function Whiteboard({
     editRef.current = id;
     setEditing(id);
   }
+  // The system's undo and redo gestures on iPhone and iPad (#1465).
+  const systemUndo = useSystemUndo(undo, {
+    container,
+    busy: () => !!editRef.current || !!cellEdit,
+    editable,
+  });
   // Apple Pencil double-tap and squeeze (from the iPad app, modules/notebooks/stylus.ts):
   // what the iPad's settings ask for – eraser, previous tool or the colours.
   const [toolHistory, setToolHistory] = useState({ current: tool, previous: tool });
@@ -3045,9 +3056,7 @@ export default function Whiteboard({
     if (
       e.nativeEvent.isComposing ||
       (editing && editingItem) ||
-      targetElement(e.target)?.closest(
-        "input, textarea, select, [contenteditable=true]",
-      )
+      inTextField(e.target)
     )
       return;
     if (presenting !== null) {
@@ -3338,7 +3347,7 @@ export default function Whiteboard({
     }
   }
   function onCopy(e: React.ClipboardEvent) {
-    if (presenting !== null || editing || targetElement(e.target)?.closest("input, textarea, select, [contenteditable=true]")) return;
+    if (presenting !== null || editing || inTextField(e.target)) return;
     const copied = copyBoardItems(mind.forCopy(selected));
     if (!copied) return;
     e.preventDefault();
@@ -3348,7 +3357,7 @@ export default function Whiteboard({
   function onPaste(e: React.ClipboardEvent) {
     // Pasting into a field of a side panel (rack name, notes …) is the
     // field's own business – as for keys in onKeyDown (#187).
-    if (!editable || editing || targetElement(e.target)?.closest("input, textarea, select, [contenteditable=true]")) return;
+    if (!editable || editing || inTextField(e.target)) return;
     // The board's own copy, unless something else was copied since.
     if (
       clipboard.length &&
@@ -4790,7 +4799,7 @@ export default function Whiteboard({
       onContextMenu={(e) => mind.onContextMenu(e)}
       onKeyDownCapture={(e) => {
         const target = e.target;
-        if (!e.repeat && !(target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))) undo.stopCapturing();
+        if (!e.repeat && (isUndoSink(target) || !(target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))))) undo.stopCapturing();
       }}
       onKeyDown={onKeyDown}
       onKeyUp={(e) => {
@@ -4845,6 +4854,7 @@ export default function Whiteboard({
         addImage(file, toWorld(e.clientX, e.clientY)).catch(reportError);
       }}
     >
+      {systemUndo.element}
       <svg
         ref={bindCanvas}
         className={panning ? "wb-canvas wb-panning" : "wb-canvas"}

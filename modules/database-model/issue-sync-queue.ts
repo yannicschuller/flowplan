@@ -3,6 +3,7 @@
 // comments) can note a change without loading it. Changes the sync makes
 // itself run "quietly" and are not queued again.
 import { eq, sql } from "drizzle-orm";
+import { batchFact } from "@/modules/platform/batch-facts";
 import { orm } from "@/modules/platform/orm";
 import { issueSyncMapsTable } from "@/modules/platform/db-schema/issue-sync-maps";
 import { issueSyncQueueTable } from "./db-schema/issue-sync-queue";
@@ -25,11 +26,14 @@ export async function quietly<T>(fn: () => T): Promise<T> {
 // syncs towards GitHub/GitLab. One indexed lookup for all other databases.
 export async function queueIssuePush(pageId: string, rowId: string) {
   if (state.quiet) return;
-  const [map] = await orm
-    .select({ config: issueSyncMapsTable.config })
-    .from(issueSyncMapsTable)
-    .where(eq(issueSyncMapsTable.page_id, pageId))
-    .limit(1);
+  const map = await batchFact(`issue-sync:${pageId}`, async () => {
+    const [found] = await orm
+      .select({ config: issueSyncMapsTable.config })
+      .from(issueSyncMapsTable)
+      .where(eq(issueSyncMapsTable.page_id, pageId))
+      .limit(1);
+    return found;
+  });
   if (!map) return;
   try {
     const config: Partial<Pick<IssueSyncConfig, "direction">> = JSON.parse(map.config);

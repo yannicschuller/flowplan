@@ -233,7 +233,9 @@ export function attachPlaceholder(img: HTMLImageElement, frame: HTMLElement): ()
     frame.setAttribute("data-missing", tr("Datei fehlt", "File missing"));
   };
   img.addEventListener("error", onError);
-  if (img.complete && !loaded && img.getAttribute("src")) onError();
+  // A lazy image that has not started loading may count as complete (it
+  // waits for the screen): its error, if any, comes as the event.
+  if (img.complete && !loaded && img.getAttribute("src") && img.getAttribute("loading") !== "lazy") onError();
   const unsubscribe = subscribe(key, apply);
   if (!loaded) {
     if (known.has(key)) apply();

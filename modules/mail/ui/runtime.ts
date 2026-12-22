@@ -304,6 +304,9 @@ export class MailRuntime {
   private saving: Promise<unknown> = Promise.resolve();
   private parsed = new Map<string, ParsedMail>();
   private lastSeenInbox = new Map<string, number>();
+  // The mails with a person's addresses (contactMails), for a short while.
+  private contactHits = new Map<string, { at: number; result: { envelopes: ListedEnvelope[]; failed: string[] } }>();
+  private contactRunning = new Map<string, Promise<{ envelopes: ListedEnvelope[]; failed: string[] }>>();
   // The vault's private key (shared mailboxes), only while unlocked.
   private privateKey: CryptoKey | null = null;
   // Shared mailboxes opened with it, by account id.
@@ -938,6 +941,7 @@ export class MailRuntime {
     this.parsed.clear();
     this.dirty.clear();
     this.lastSeenInbox.clear();
+    this.contactHits.clear();
     this.privateKey = null;
     this.shared.clear();
     if (this.key) this.key.raw.fill(0);
@@ -1637,6 +1641,71 @@ export class MailRuntime {
     return [...found.values()].sort((a, b) => b.date - a.date);
   }
 
+  // ---- The mails with a person (a record's addresses, #1439) ----
+
+  // Every unlocked mailbox (own and shared), live from the servers: the
+  // mails from, to or cc one of these addresses in the inbox, Sent and the
+  // archive (or, where there is one, the folder with all mail), newest
+  // first, at most `limit`. Nothing of it leaves the browser; the answer is
+  // kept in memory for a short while, so opening the record again does not
+  // ask the servers again. `failed`: accounts that could not be searched.
+  // `fresh`: ask the servers again ("Neu suchen").
+  async contactMails(addresses: string[], limit = 30, fresh = false): Promise<{ envelopes: ListedEnvelope[]; failed: string[] }> {
+    const wanted = [...new Set(addresses.map((a) => a.trim().toLowerCase()).filter((a) => a.includes("@")))].slice(0, 10).sort();
+    if (!wanted.length || !this.unlocked) return { envelopes: [], failed: [] };
+    const key = `${limit}\u0000${wanted.join("\u0000")}`;
+    const known = this.contactHits.get(key);
+    if (known && !fresh && Date.now() - known.at < 120_000) return known.result;
+    // The Mail section and the History ask at once: one search.
+    const running = this.contactRunning.get(key);
+    if (running) return running;
+    const search = this.searchContact(key, wanted, limit).finally(() => this.contactRunning.delete(key));
+    this.contactRunning.set(key, search);
+    return search;
+  }
+  private async searchContact(key: string, wanted: string[], limit: number): Promise<{ envelopes: ListedEnvelope[]; failed: string[] }> {
+    const generation = this.generation;
+    const anyOf = wanted.flatMap((a) => [{ from: a }, { to: a }, { cc: a }]);
+    const found = new Map<string, ListedEnvelope>();
+    const failed: string[] = [];
+    for (const account of this.snapshot.accounts) {
+      try {
+        const folders = this.snapshot.folders[account.id] ?? (await this.refreshFolders(account.id));
+        const all = folderWithUse(folders, "all");
+        const paths = all ? [all.path] : [INBOX, folderWithUse(folders, "sent")?.path, folderWithUse(folders, "archive")?.path].filter((p): p is string => !!p);
+        const cache = await this.cacheFor(account.id);
+        for (const folder of new Set(paths)) {
+          const envelopes = await this.exclusive(account.id, async (client) => {
+            await this.ensureSelected(client, account.id, folder);
+            const uids = pageOf(await client.search({ anyOf }), limit);
+            if (!uids.length) return [];
+            const cached = new Map((await cache.getEnvelopes(folder)).map((e) => [e.uid, e]));
+            const missing = uids.filter((uid) => !cached.has(uid));
+            const fetched: CachedEnvelope[] = [];
+            if (missing.length)
+              for (const message of await client.fetchEnvelopes(uidSet(missing))) {
+                const envelope = toCachedEnvelope(message);
+                if (envelope) fetched.push(envelope);
+              }
+            return [...uids.flatMap((uid) => (cached.get(uid) ? [cached.get(uid)!] : [])), ...fetched];
+          });
+          for (const e of envelopes) {
+            // The same mail in two folders (or a copy in Sent): once.
+            const id = e.messageId ? `${account.id}\u0000${e.messageId}` : envelopeKey({ account: account.id, folder, uid: e.uid });
+            if (!found.has(id)) found.set(id, { ...e, account: account.id, folder });
+          }
+        }
+      } catch {
+        failed.push(account.id);
+      }
+      if (generation !== this.generation) return { envelopes: [], failed: [] };
+    }
+    const result = { envelopes: [...found.values()].sort((a, b) => b.date - a.date).slice(0, limit), failed };
+    if (this.contactHits.size > 50) this.contactHits.clear();
+    this.contactHits.set(key, { at: Date.now(), result });
+    return result;
+  }
+
   // ---- Sending and drafts ----
 
   // Queues a mail: it goes after the undo time (Settings → Mail).
@@ -1693,6 +1762,7 @@ export class MailRuntime {
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
     this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(warnFailure("Mail: recipients not remembered"));
     if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) this.openList(account.id, sent.path).catch(warnFailure("Mail: list not reopened"));
+    this.contactHits.clear();
     for (const listener of this.sentListeners) listener(job, built.messageId);
     this.onSent?.(job);
   }

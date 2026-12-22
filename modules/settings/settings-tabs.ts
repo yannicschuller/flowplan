@@ -33,7 +33,7 @@ export const SECTION_TABS = {
     area: "admin",
     section: "ai",
     tabs: [
-      { id: "provider", anchors: ["ai-admin", "ai-switch", "ai-device", "ai-provider", "ai-who", "ai-access", "ai-allowed", "ai-semantic"] },
+      { id: "provider", anchors: ["ai-admin", "ai-switch", "ai-device", "ai-provider", "ai-who", "ai-access", "ai-instructions", "ai-allowed", "ai-semantic"] },
       { id: "quotas-prices", anchors: ["quotas", "quota-limits", "ai-prices"] },
       { id: "usage", anchors: ["quota-usage", "ai-statistics"] },
     ],
@@ -99,6 +99,8 @@ export const SECTION_TABS = {
         ],
       },
       { id: "navigation", anchors: ["sidebar", "sidebar-tabs", "sidebar-tools", "start", "start-screen", "page-open", "page-mode"] },
+      // Themes (docs/specs/themes.md, modules/settings/ui/user/themes.tsx).
+      { id: "theme-gallery", anchors: ["themes", "theme-choice", "workspace-theme-default", "theme-editor"] },
       {
         id: "editing",
         anchors: [

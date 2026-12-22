@@ -13,7 +13,7 @@ import { one, id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
-import { htmlState } from "@/modules/document-model/document-server";
+import { storedDocument } from "@/modules/document-model/document-server";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { contextProperties, pageMeta, setPageValue } from "@/modules/document-model/page-meta-read";
 import { MAX_TEXT_VALUE, type PageInfo, type PageMeta, type PagePropertyDef } from "@/modules/document-model/page-properties";
@@ -101,7 +101,7 @@ export async function fillPagePlaceholders(actor: Identity, pageId: string, zone
   );
   if (filled.title !== page.title) await orm.update(pagesTable).set({ title: filled.title.slice(0, 500) }).where(eq(pagesTable.id, pageId));
   if (doc && filled.html !== undefined && filled.html !== doc.html)
-    await orm.update(documentsTable).set({ html: filled.html, state: htmlState(filled.html), generation: id() }).where(eq(documentsTable.page_id, pageId));
+    await orm.update(documentsTable).set({ ...storedDocument(filled.html), generation: id() }).where(eq(documentsTable.page_id, pageId));
   for (const [propertyId, value] of filled.texts)
     if (value !== meta.values[propertyId]) await setPageValue(pageId, propertyId, value.trim() ? value : null);
 }

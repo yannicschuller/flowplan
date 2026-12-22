@@ -84,12 +84,14 @@ import * as watchAction from "../watch/[action]/handler";
 import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
+import * as pagesIdLinkCheck from "../pages/[id]/link-check/handler";
 import * as pagesIdRecordings from "../pages/[id]/recordings/handler";
 import * as pdfTemplatesPreview from "../pdf-templates/preview/handler";
 import * as pdfFiles from "../pdf-files/handler";
 import * as printToken from "../print/[token]/handler";
 import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
+import * as recordHistory from "../record-history/handler";
 import * as related from "../related/handler";
 import * as report from "../report/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
@@ -200,12 +202,14 @@ const routes = apiRoutes([
   ["nextcloud/[[...path]]", nextcloudPath],
   ["openapi.json", openapiJson],
   ["pages/[id]/ink", pagesIdInk],
+  ["pages/[id]/link-check", pagesIdLinkCheck],
   ["pages/[id]/recordings", pagesIdRecordings],
   ["pdf-templates/preview", pdfTemplatesPreview],
   ["pdf-files", pdfFiles],
   ["print/[token]", printToken],
   ["print", print],
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
+  ["record-history", recordHistory],
   ["related", related],
   ["report", report],
   ["scheduling/[...path]", schedulingPath],

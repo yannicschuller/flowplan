@@ -1,0 +1,218 @@
+/* CRM on a record (#1439, #1440): the Mail section (modules/mail/ui/record-mail.tsx)
+   and the History tab's entries (modules/screens/ui/record-history.tsx). Colours from
+   the theme tokens, so light and dark follow. */
+.record-mail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.record-mail-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.record-mail-locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.record-mail-locked > span {
+  flex: 1 1 200px;
+}
+.record-mail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-mail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.record-mail-row + .record-mail-row {
+  margin-top: var(--space-1);
+}
+.record-mail-open {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.record-mail-open:hover,
+.record-mail-open:focus-visible {
+  background: var(--hover);
+}
+/* An attached mail for people without the mail client: only the card. */
+div.record-mail-open {
+  background: transparent;
+  cursor: default;
+}
+.record-mail-dir {
+  display: inline-flex;
+  justify-content: center;
+  align-self: start;
+  padding-top: 3px;
+  color: var(--muted);
+}
+.record-mail-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.record-mail-text > strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-mail-text > span {
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.record-mail-excerpt {
+  margin-top: 2px;
+}
+.record-mail-sub {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.record-mail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+.record-mail-hint {
+  display: inline-flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.record-mail-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.record-mail-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.record-mail-note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.record-mail-form .mail-card {
+  margin: 0;
+}
+/* The History tab (#1440, modules/screens/ui/record-history.tsx). */
+.history-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.history-summary dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-weight: 600;
+}
+.history-summary dd {
+  margin: 0;
+  color: var(--text);
+}
+.record-history .record-mail-locked {
+  margin: 0 0 var(--space-3);
+}
+.history-manual {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.history-manual > .history-entry {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.history-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.history-text {
+  display: block;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.history-done {
+  text-decoration: line-through;
+}
+.record-mail-open.history-mail {
+  width: 100%;
+  padding-left: 0;
+  font-size: var(--text-sm);
+}
+.history-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.history-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+/* The global label is a column with a bottom margin: keep the column, drop the margin. */
+.history-form label {
+  margin-bottom: 0;
+  font-size: var(--text-sm);
+}
+.history-form-when input {
+  max-width: 260px;
+}
+.history-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

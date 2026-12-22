@@ -90,6 +90,7 @@ async function mount(t: TestContext, { extraPanels = false, directoryFailure }: 
     for (const reset of restore) reset()
   })
   const admin = h(AdminProvider, {
+    userId: crypto.randomUUID(),
     mutate: (body) => api("/api/command", body),
     onError,
     children: extraPanels ? [

@@ -89,13 +89,17 @@ const pdfTemplateResult = z.object({
 
 // ---- Zod → JSON Schema ----
 
-// Zod's own converter; the schema URL and the long UUID pattern (the format
-// says enough) are dropped so the document stays readable.
+// Zod's own converter; the schema URL, the long UUID pattern (the format
+// says enough) and the implied safe-integer bounds are dropped so the
+// document stays readable.
 export function jsonSchema(schema: z.ZodType): Json {
   const out: Json = z.toJSONSchema(schema, { unrepresentable: "any", io: "input" });
   delete out.$schema;
   const tidy = (node: Json | unknown[]): void => {
     if (!Array.isArray(node) && node.format === "uuid") delete node.pattern;
+    // z.int() writes the safe-integer range as bounds; JSON integers mean that anyway.
+    if (!Array.isArray(node) && node.maximum === Number.MAX_SAFE_INTEGER) delete node.maximum;
+    if (!Array.isArray(node) && node.minimum === Number.MIN_SAFE_INTEGER) delete node.minimum;
     for (const value of Object.values(node))
       if (Array.isArray(value) || z.util.isObject(value)) tidy(value);
   };
@@ -137,7 +141,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 // therefore not listed.
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
-  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
+  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels", "workspace.uiTheme", "theme.list", "theme.save", "theme.delete", "theme.choose",
   "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.corners", "profile.installHint", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.sidebarLayout", "profile.sidebarLayoutState", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
@@ -153,7 +157,7 @@ export const commandActionNames = [
   "row.create", "row.update", "row.delete", "row.move", "row.schedule", "row.access", "row.appearance",
   "row.recurrence", "row.repeat", "row.detachOccurrence", "row.document.sync", "row.document.rescue", "row.snapshot", "row.snapshot.restore",
   "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge",
-  "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
+  "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.linkCheck", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
   "notebook.pictures", "notebook.stickers", "notebook.sticker.save", "notebook.sticker.rename", "notebook.sticker.delete", "notebook.sticker.insert", "notebook.templates", "notebook.template.update", "notebook.template.delete",
@@ -4115,9 +4119,9 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/calendar-feed", method: "get", op: { id: "calendarFeedStatus", tag: "Tokens and webhooks", summary: "Whether a calendar view has an iCalendar link or CalDAV access", params: [q("page", "Page ID of the database", { type: "string", format: "uuid" }, true), q("view", "View ID", { type: "string" }, true)], ok: { schema: { type: "object", properties: { active: { type: "boolean" }, caldav: { type: "boolean" } }, required: ["active", "caldav"] }, description: "Status" }, errors: [400, 401, 403, 404] } },
   { path: "/api/calendar/{token}.ics", method: "get", op: { id: "calendarFeed", tag: "Calendar", summary: "iCalendar feed of a calendar view", description: "External: the secret link (from `calendar.feed`) is the authorization; no bearer token. Subscribe to it in a calendar program.", security: "none", params: [p("token", "Feed token", { type: "string" })], ok: { content: "text/calendar", description: "The feed" }, errors: [404] } },
   // Block extensions (modules/marketplace/plugins.ts)
-  { path: "/api/plugins", method: "get", op: { id: "listPlugins", tag: "Extensions", summary: "Block extensions of a workspace or of a page's workspace", description: "With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command.", params: [q("workspace", "Workspace ID", { type: "string", format: "uuid" }), q("page", "Page ID", { type: "string", format: "uuid" })], ok: { schema: { type: "object", properties: { plugins: { type: "array", items: { type: "object", additionalProperties: true } }, canManage: { type: "boolean" } }, required: ["plugins"] }, description: "Plugins" }, errors: [400, 401, 403, 404] } },
+  { path: "/api/plugins", method: "get", op: { id: "listPlugins", tag: "Extensions", summary: "Block extensions of a workspace or of a page's workspace", description: "With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. With `home`: the Flowlets of that workspace's start page. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command.", params: [q("workspace", "Workspace ID", { type: "string", format: "uuid" }), q("page", "Page ID", { type: "string", format: "uuid" }), q("home", "Workspace ID", { type: "string", format: "uuid" })], ok: { schema: { type: "object", properties: { plugins: { type: "array", items: { type: "object", additionalProperties: true } }, canManage: { type: "boolean" } }, required: ["plugins"] }, description: "Plugins" }, errors: [400, 401, 403, 404] } },
   { path: "/api/flowlets", method: "post", op: { id: "uploadFlowlet", tag: "Extensions", summary: "Upload a Flowlet bundle (a ZIP)", description: "Workspace owners and members of a group with the permission `flowlets.create`. A ZIP of at most 5 MB with `flowplan-plugin.json` (`manifestVersion: 2`) and the files it serves (at most 200 files, 2 MB each, 10 MB unpacked, known types only). Without `flowletId` a new Flowlet whose version is active at once; with it a new version, activated with `flowlet.activate`. Versions are immutable and named by the SHA-256 of their files.", write: true, body: { content: "multipart/form-data", schema: { type: "object", properties: { workspaceId: { type: "string", format: "uuid" }, flowletId: { type: "string", format: "uuid" }, file: { type: "string", format: "binary" } }, required: ["workspaceId", "file"] }, required: true }, ok: { schema: { type: "object", properties: { id: { type: "string", format: "uuid" }, hash: { type: "string" }, created: { type: "boolean" }, existed: { type: "boolean" } }, required: ["id", "hash"] }, description: "The Flowlet and its version" }, errors: [400, 401, 403, 404, 409, 413] } },
-  { path: "/api/flowlets/records", method: "post", op: { id: "flowletRecords", tag: "Extensions", summary: "A Flowlet's record request", description: "What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version.", write: true, body: { content: "application/json", schema: { type: "object", properties: { pluginId: { type: "string", format: "uuid" }, pageId: { type: "string", format: "uuid" }, source: { type: "string" }, binding: { type: "object", additionalProperties: true }, op: { type: "string", enum: ["query", "update", "create"] }, query: { type: "object", additionalProperties: true }, recordId: { type: "string", format: "uuid" }, values: { type: "object", additionalProperties: true } }, required: ["pluginId", "pageId", "source", "binding", "op"] }, required: true }, ok: { schema: { type: "object", additionalProperties: true }, description: "Records, or the changed record" }, errors: [400, 401, 403, 404] } },
+  { path: "/api/flowlets/records", method: "post", op: { id: "flowletRecords", tag: "Extensions", summary: "A Flowlet's record request", description: "What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page.", write: true, body: { content: "application/json", schema: { type: "object", properties: { pluginId: { type: "string", format: "uuid" }, pageId: { type: "string", format: "uuid" }, workspaceId: { type: "string", format: "uuid" }, source: { type: "string" }, binding: { type: "object", additionalProperties: true }, op: { type: "string", enum: ["query", "update", "create"] }, query: { type: "object", additionalProperties: true }, recordId: { type: "string", format: "uuid" }, values: { type: "object", additionalProperties: true } }, required: ["pluginId", "source", "binding", "op"] }, required: true }, ok: { schema: { type: "object", additionalProperties: true }, description: "Records, or the changed record" }, errors: [400, 401, 403, 404] } },
   { path: "/api/plugins", method: "post", op: { id: "registerPlugin", tag: "Extensions", summary: "Register a block extension by its manifest address", description: "Workspace owners, in the browser (API tokens are refused). The server fetches `flowplan-plugin.json` (HTTPS, an origin on PLUGIN_ALLOWED_ORIGINS unless the administration allows any), validates it and grants the permissions it requests; `databases` picks the databases for a bare `read:database`. Registering the same address again refreshes the manifest.", write: true, body: { content: "application/json", schema: { type: "object", properties: { workspaceId: { type: "string", format: "uuid" }, url: { type: "string", maxLength: 2000 }, databases: { type: "array", items: { type: "string", format: "uuid" }, maxItems: 20 } }, required: ["workspaceId", "url"] }, required: true }, ok: { schema: { type: "object", additionalProperties: true }, description: "The plugin" }, errors: [400, 401, 403, 409] } },
   { path: "/api/plugins/{pluginId}/query", method: "get", op: { id: "queryPluginDatabase", tag: "Extensions", summary: "Records of a database a plugin was granted", description: "What a plugin frame's `query` message returns: at most `limit` (default 50, max 200) records with the caller's own rights – hidden records and properties stay hidden.", params: [p("pluginId", "Plugin ID"), q("page", "Page with the plugin block", { type: "string", format: "uuid" }, true), q("database", "Page ID of the granted database", { type: "string", format: "uuid" }, true), q("limit", "Number of records", { type: "integer", minimum: 1, maximum: 200 })], ok: { schema: { type: "object", additionalProperties: true }, description: "Fields and records" }, errors: [400, 401, 403, 404] } },
   // Custom domains for publications (modules/publishing/custom-domains.ts)
@@ -4186,6 +4190,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
 // other handler has at least one path here.
 export const routesOutsideSpec: Record<string, string> = {};
 Object.assign(routesOutsideSpec, {
+  "app/api/pages/[id]/link-check/handler.ts": "“Check links” of a database (#1176): the server asks foreign addresses, a few at a time for the dialog that shows them; internal to the browser app",
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
   "app/api/issue-sync/hook/[token]/handler.ts": "GitHub/GitLab/Forgejo issue webhooks, verified by their own token and signature",
@@ -4226,6 +4231,7 @@ Object.assign(routesOutsideSpec, {
   "app/api/mail/serial/handler.ts": "Serial mail to a database view (#1441, docs/specs/mail.md): the view's recipients, one unsubscribe link per mail and what was sent per record; the mails go from the browser and never reach the server; signed-in browser sessions only; refused while the mail client or serial mail is off",
   "app/api/mail/unsubscribe/handler.ts": "The unsubscribe link of a serial mail (#1441): the token is the key, no sign-in; ticks the record's unsubscribe checkbox (also the RFC 8058 one-click POST)",
   "app/api/mail/ai/handler.ts": "The mail client's AI on a click (docs/specs/mail.md): the one mail the person sends, nothing stored; signed-in browser sessions only, never API tokens; 404 while the mail client or its AI is off",
+  "app/api/record-history/handler.ts": "A record's history in the browser app (#1439, #1440): its calls, meetings, notes and mails attached on purpose, with the linked appointments and tasks the caller may read; never the mails of a mailbox. Not stable for API tokens yet",
   "app/api/calendar-profile/handler.ts": "Apple configuration profile with CalDAV accounts: created from the browser's account settings, downloaded once by its link",
   "app/api/contacts/handler.ts": "Contacts databases of the browser app: LDAP directory import and sync, vCard import/export, CardDAV accesses and their Apple configuration profile (CardDAV itself is /api/carddav/…, basic auth with such an access)",
   "app/api/print/[token]/handler.ts": "Print views of the browser app",
@@ -4301,26 +4307,34 @@ const idempotencyKeyParam: Param = {
   schema: { type: "string", pattern: "^[A-Za-z0-9_-]{8,128}$" },
 };
 
+// Every change may meet an instance that is read-only for a move (423).
+const errorStatuses = (o: Op) => [...new Set([...(o.errors ?? [400, 401, 403, 404]), ...(idempotentOperations.has(o.id) ? [409, 422] : []), ...(o.write ? [423] : [])])];
+
 function operation(o: Op) {
-  const responses: Record<string, { description: string; content?: Record<string, { schema?: Json }>; headers?: Record<string, { description: string; schema: Json }> }> = {};
+  const responses: Record<string, { $ref: string } | { description: string; content?: Record<string, { schema?: Json }>; headers?: Record<string, { $ref: string }> }> = {};
   const ok = o.ok || { description: "OK" };
   const idempotent = idempotentOperations.has(o.id);
   responses[String(ok.status || 200)] = {
     description: ok.description,
     ...(!!(ok.schema || ok.content) && { content: { [ok.content || "application/json"]: ok.schema ? { schema: ok.schema } : {} } }),
-    ...(idempotent &&
-        { headers: { "Idempotent-Replayed": { description: "`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.", schema: { type: "string", enum: ["true"] } } } }),
+    ...(idempotent && { headers: { "Idempotent-Replayed": { $ref: "#/components/headers/IdempotentReplayed" } } }),
   };
-  // Every change may meet an instance that is read-only for a move (423).
-  const errors = [...new Set([...(o.errors ?? [400, 401, 403, 404]), ...(idempotent ? [409, 422] : []), ...(o.write ? [423] : [])])];
-  const params = [...(o.params || []), ...(idempotent ? [idempotencyKeyParam] : [])];
-  for (const status of [...errors].sort()) responses[String(status)] = { description: errorText.get(status) || "Error", content: { "application/json": { schema: ref("ErrorResponse") } } };
+  const errors = errorStatuses(o);
+  // Error answers and the Idempotency-Key header are shared components
+  // (`#/components/responses/Error<status>`, `#/components/parameters/IdempotencyKey`):
+  // one copy each instead of one per operation keeps the document small.
+  for (const status of [...errors].sort()) responses[String(status)] = { $ref: `#/components/responses/Error${status}` };
   return {
     operationId: o.id,
     tags: [o.tag],
     summary: o.summary,
     ...(!!o.description && { description: o.description }),
-    ...(!!params.length && { parameters: params.map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(!!prm.description && { description: prm.description }), schema: prm.schema })) }),
+    ...(!!(o.params?.length || idempotent) && {
+      parameters: [
+        ...(o.params || []).map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(!!prm.description && { description: prm.description }), schema: prm.schema })),
+        ...(idempotent ? [{ $ref: "#/components/parameters/IdempotencyKey" }] : []),
+      ],
+    }),
     ...(!!o.body && { requestBody: { required: o.body.required !== false, ...(!!o.body.description && { description: o.body.description }), content: { [o.body.content]: { schema: o.body.schema, ...(!!o.body.example && { example: o.body.example }) } } } }),
     responses,
     security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : o.security === "tokenOrDevice" ? [{ bearerAuth: [] }, { deviceToken: [] }] : o.security === "watch" ? [{ watchToken: [] }, { deviceToken: [] }] : [{ bearerAuth: [] }],
@@ -4383,6 +4397,15 @@ export function openApiDocument(options: { exactVersion?: boolean } = {}) {
         deviceToken: { type: "http", scheme: "bearer", bearerFormat: "fpd_…", description: "The device token of a mobile app installation (POST /api/mobile/register from the signed-in app). Lives as long as the session it was registered with; using it keeps a remembered session alive, and signing in again in the app moves it to the new session." },
       },
       schemas,
+      responses: Object.fromEntries(
+        [...new Set(operations.flatMap(({ op }) => errorStatuses(op)))]
+          .sort()
+          .map((status) => [`Error${status}`, { description: errorText.get(status) || "Error", content: { "application/json": { schema: ref("ErrorResponse") } } }]),
+      ),
+      parameters: { IdempotencyKey: { name: idempotencyKeyParam.name, in: idempotencyKeyParam.in, required: false, description: idempotencyKeyParam.description, schema: idempotencyKeyParam.schema } },
+      headers: {
+        IdempotentReplayed: { description: "`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.", schema: { type: "string", enum: ["true"] } },
+      },
     },
     webhooks: {
       delivery: {

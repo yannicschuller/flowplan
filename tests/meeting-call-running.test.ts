@@ -19,7 +19,7 @@ const { setWorkspaceModules } = await import("../modules/feature-modules/workspa
 const store = await import("../modules/calls/store");
 const { listMeetings, callOccurrence } = await import("../modules/calls/meetings");
 const { otherDeviceCall } = await import("../modules/calls/other-device");
-const { meetingListed, meetingLive } = await import("../modules/scheduling/sidebar-month");
+const { meetingListed, meetingLive } = await import("../modules/shared/sidebar-month");
 const { meetingStatus } = await import("../modules/chat/sidebar-tabs");
 
 const MIN = 60_000,

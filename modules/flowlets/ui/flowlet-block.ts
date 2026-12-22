@@ -7,10 +7,15 @@
 // for its source (this frame's window, opaque origin "null"), its shape,
 // the nonce and the grants; records go to the server with the block's
 // bindings, which checks the grants and the reader's rights again.
+//
+// The same frame runs on the start page (#1496, modules/home/ui/widgets.tsx):
+// its host is then the workspace (`workspaceId`) instead of a page – no
+// page title for page.read, approval by an editor of the workspace – and
+// its state is capped at `maxData` bytes, as it lives in the layout.
 import { z } from "zod";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { blockText, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/modules/document-model/plugin-protocol";
+import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/modules/document-model/plugin-protocol";
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/modules/flowlets/flowlet-protocol";
 import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type RecordQuery } from "@/modules/flowlets/flowlet-manifest";
 import { FLOWLET_TOKENS } from "@/modules/flowlets/flowlet-sdk";
@@ -26,6 +31,10 @@ export type FlowletMount = {
   bindings: string;
   editable: boolean;
   pageId?: string;
+  // On the start page: the workspace instead of a page (#1496).
+  workspaceId?: string;
+  // The largest state the host keeps, in bytes (default: a block's 64 KB).
+  maxData?: number;
   onData?: (data: string, text: string) => void;
   onBindings?: (bindings: string) => void;
   // The page asks for a fresh list of plugins (after an approval).
@@ -92,6 +101,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   const sources = block.dataSources || [];
   const dataSources = plugin.dataSources || {};
   element.classList.add("plugin-block", "flowlet-block");
+  // Where the frame runs: a page, or the start page of a workspace.
+  const host = options.pageId || !options.workspaceId ? { pageId: options.pageId } : { workspaceId: options.workspaceId };
+  const hostQuery = host.workspaceId ? `workspace=${encodeURIComponent(host.workspaceId)}` : `page=${encodeURIComponent(options.pageId || "")}`;
 
   const caption = () => {
     const row = el("div", "plugin-block-caption flowlet-caption");
@@ -112,7 +124,15 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     box.setAttribute("aria-label", tr("Berechtigungen freigeben", "Approve permissions"));
     box.append(el("strong", "flowlet-consent-title", `${block.icon ? block.icon + " " : ""}${plugin.name} ${plugin.version}`));
     if (!options.editable) {
-      box.append(el("p", "flowlet-consent-text", tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der die Seite bearbeiten darf.", "This Flowlet waits for someone who may edit the page to approve its permissions.")));
+      box.append(
+        el(
+          "p",
+          "flowlet-consent-text",
+          host.workspaceId
+            ? tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der im Arbeitsbereich bearbeiten darf.", "This Flowlet waits for someone who may edit in the workspace to approve its permissions.")
+            : tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der die Seite bearbeiten darf.", "This Flowlet waits for someone who may edit the page to approve its permissions."),
+        ),
+      );
       element.replaceChildren(box);
       return;
     }
@@ -152,7 +172,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       fetch("/api/command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "flowlet.approve", pluginId: plugin.id, hash: plugin.hash, pageId: options.pageId, optional: optional.filter((c) => c.checked).map((c) => c.value) }),
+        body: JSON.stringify({ action: "flowlet.approve", pluginId: plugin.id, hash: plugin.hash, ...host, optional: optional.filter((c) => c.checked).map((c) => c.value) }),
       })
         .then(async (response) => {
           if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || tr("Freigeben fehlgeschlagen.", "Approving failed."));
@@ -179,11 +199,11 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       if (!fieldCache.has(database))
         fieldCache.set(
           database,
-          fetch(`/api/flowlets/bindings?page=${encodeURIComponent(options.pageId || "")}&database=${encodeURIComponent(database)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : { fields: [], views: [] })),
+          fetch(`/api/flowlets/bindings?${hostQuery}&database=${encodeURIComponent(database)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : { fields: [], views: [] })),
         );
       return fieldCache.get(database)!;
     };
-    fetch(`/api/flowlets/bindings?page=${encodeURIComponent(options.pageId || "")}`, { cache: "no-store" })
+    fetch(`/api/flowlets/bindings?${hostQuery}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { databases: [] }))
       .then(({ databases }: { databases: { id: string; title: string }[] }) => {
         for (const key of sources) {
@@ -269,7 +289,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const response = await fetch("/api/flowlets/records", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pluginId: plugin.id, pageId: options.pageId, source, binding: bindings[source], op, ...extra }),
+      body: JSON.stringify({ pluginId: plugin.id, ...host, source, binding: bindings[source], op, ...extra }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(body.error) || `http-${response.status}`);
@@ -366,6 +386,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             const next = message.type === "state.set" ? message.data : applyStatePatch(decodeBlockData(data), message.ops);
             if (next === null && message.type === "state.patch") throw new Error("patch");
             text = encodeBlockData(next);
+            if (options.maxData && byteLength(text) > options.maxData) throw new Error("too-large");
           } catch {
             return reply(message.id, { ok: false, error: message.type === "state.patch" ? "bad-patch" : "too-large" });
           }
@@ -376,7 +397,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         case "context.get":
           return answer(
             message.id,
-            fetch(`/api/flowlets/context?plugin=${encodeURIComponent(plugin.id)}&page=${encodeURIComponent(options.pageId || "")}`, { cache: "no-store" })
+            fetch(`/api/flowlets/context?plugin=${encodeURIComponent(plugin.id)}&${hostQuery}`, { cache: "no-store" })
               .then((r) => (r.ok ? r.json() : {}))
               .then((server) => ({ ...context(), readOnly, blockType: block.type, ...server })),
           );

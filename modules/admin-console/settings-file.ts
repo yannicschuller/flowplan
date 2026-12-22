@@ -103,7 +103,7 @@ export type SecretPath = (typeof SECRET_PATHS)[number];
 const NOT_IN_FILE = { starterSpace: true, starterBy: true, feedbackForm: true } as const;
 const AI_SETTINGS = {
   enabled: true, provider: true, access: true, guests: true, userProviders: true, features: true,
-  semanticSearch: true, device: true, tokens: true, prices: true, currency: true,
+  semanticSearch: true, device: true, tokens: true, prices: true, currency: true, instructions: true,
 } as const;
 // The scopes of rules the file carries (not single accounts).
 const RULE_SCOPES = ["instance", "default", "role", "group"] as const;

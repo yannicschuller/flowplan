@@ -23,9 +23,16 @@
 // diarization. A level meter (onLevel, every 100 ms per source) and a
 // warning when one source stays silent for 30 s while the other has sound
 // (onSilentSource) are there for the block to show.
+//
+// The own microphone ("me", not the mixed track) is recognised on this
+// device where the app can (#1481, modules/ui/native-speech.ts): its words go along
+// with "finish" and the server transcribes only the rest. The pieces are
+// sent all the same – they are the recording, and what the server
+// transcribes when the device failed.
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { speechTranscript, type SpeechTranscript } from "@/modules/ui/native-speech";
 import { call, getJson, postJson } from "./meeting-fetch";
 import { MEETING_TRACKS, MEETING_CHUNK_SECONDS, SilenceWatch, audioMime, browserCaptureSupport, rmsLevel, type BrowserCapture, type MeetingTrack } from "./meeting-core";
 
@@ -135,6 +142,7 @@ export class MeetingRecorder {
   private pausedAt = 0;
   private pausedMs = 0;
   private stopped = false;
+  private speech: SpeechTranscript | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   tracks: MeetingTrack[] = [];
   systemReason: string | undefined;
@@ -154,6 +162,9 @@ export class MeetingRecorder {
       capture?: "desktop" | "browser";
       // Microphone and call as one track ("mixed") instead of two.
       mix?: boolean;
+      // The spoken language, for the recognition on this device; `chosen`:
+      // the block's own setting, not the interface's.
+      language?: { tag: string; chosen: boolean };
       onState?: (state: RecorderState) => void;
       onError: (message: string) => void;
       // Loudness per source (0–1, RMS), every 100 ms.
@@ -210,6 +221,14 @@ export class MeetingRecorder {
       mixed = destination.stream;
     }
     this.tracks = mixed ? ["mixed"] : system ? ["me", "others"] : ["me"];
+    const { language } = this.options;
+    // Without it the server transcribes the microphone as before.
+    if (!mixed && language)
+      try {
+        this.speech = await speechTranscript(mic.getAudioTracks()[0], () => this.elapsed(), language.tag, language.chosen ? null : undefined);
+      } catch {
+        console.warn("Speech recognition on this device unavailable");
+      }
     try {
       const started = await postJson<{ session: number; offsetMs: number; maxMs?: number }>(`/api/meetings/${this.options.meetingId}/start`, {
         pageId: this.options.pageId,
@@ -219,6 +238,7 @@ export class MeetingRecorder {
         consent: this.options.consent,
         // The server transcribes the pieces as they come.
         live: true,
+        ...(!!this.speech && { device: ["me"] }),
       });
       this.session = started.session;
       this.limitMs = started.maxMs || 0;
@@ -243,6 +263,7 @@ export class MeetingRecorder {
     this.startedAt = Date.now();
     for (const recorder of this.recorders.values()) recorder.start(MEETING_CHUNK_SECONDS * 1000);
     this.phase = "recording";
+    this.speech?.start();
     active.set(this.options.meetingId, this);
     window.addEventListener("online", this.online);
     this.timer = setInterval(() => this.emit(), 500);
@@ -308,6 +329,7 @@ export class MeetingRecorder {
     if (this.phase !== "recording") return;
     for (const r of this.recorders.values()) if (r.state === "recording") r.pause();
     this.pausedAt = Date.now();
+    this.speech?.pause();
     this.phase = "paused";
     this.emit();
   }
@@ -316,10 +338,12 @@ export class MeetingRecorder {
     for (const r of this.recorders.values()) if (r.state === "paused") r.resume();
     this.pausedMs += Date.now() - this.pausedAt;
     this.pausedAt = 0;
+    this.speech?.start();
     this.phase = "recording";
     this.emit();
   }
   private release() {
+    this.speech?.cancel();
     for (const stream of this.streams) for (const track of stream.getTracks()) track.stop();
     this.streams = [];
     clearInterval(this.meterTimer);
@@ -365,6 +389,11 @@ export class MeetingRecorder {
     this.phase = "stopping";
     this.stopped = true;
     this.emit();
+    // Before the microphone ends: the last words. Incomplete, or not a word
+    // heard (a silent recording, or a recogniser that failed silently): the
+    // server.
+    const heard = await this.speech?.finish();
+    const transcripts = heard?.complete && heard.segments.length ? { me: heard.segments } : null;
     await Promise.all(
       [...this.recorders.values()].map(
         (r) =>
@@ -392,7 +421,7 @@ export class MeetingRecorder {
     window.removeEventListener("online", this.online);
     const parts = Object.fromEntries(this.tracks.map((t) => [t, this.counts.get(t) || 0]));
     if (Object.values(parts).some((n) => !n)) throw new Error(serverMessage("In der Aufnahme ist nichts angekommen."));
-    const status = await postJson(`/api/meetings/${this.options.meetingId}/finish`, { session: this.session, parts, durationMs, language });
+    const status = await postJson(`/api/meetings/${this.options.meetingId}/finish`, { session: this.session, parts, durationMs, language, ...(!!transcripts && { transcripts }) });
     this.phase = "done";
     active.delete(this.options.meetingId);
     this.emit();

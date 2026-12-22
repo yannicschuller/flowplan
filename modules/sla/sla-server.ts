@@ -13,6 +13,7 @@
 // the database's owners, the rules with the trigger "SLA at risk/missed"
 // and the event "record.sla" for workflows.
 import { z } from "zod";
+import { batchFact } from "@/modules/platform/batch-facts";
 import { all, id, one, run, transaction } from "@/modules/platform/db";
 import { cellText } from "@/modules/shared/cell-text";
 import { HttpError } from "@/modules/platform/http-error";
@@ -64,7 +65,7 @@ function workflowHooks(): SlaWorkflowHooks {
 // The stored settings of a database (as modules/databases/database-settings-store.ts
 // reads them; databases imports this module).
 async function databaseSettings(pageId: string): Promise<DatabaseSettings> {
-  const raw = await one<{ settings: string | null }>("SELECT settings FROM databases WHERE page_id=?", pageId);
+  const raw = await batchFact(`settings:${pageId}`, () => one<{ settings: string | null }>("SELECT settings FROM databases WHERE page_id=?", pageId));
   return parseDatabaseSettings(raw?.settings);
 }
 // A record's cells as stored (JSON text) or already read.
@@ -103,7 +104,7 @@ const storedTime = (value: string | null | undefined) => {
 };
 
 async function context(pageId: string): Promise<Ctx | null> {
-  const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId);
+  const page = await batchFact(`page:${pageId}`, () => one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId));
   if (!page || page.kind !== "database") return null;
   const settings = await databaseSettings(pageId);
   const sla = slaOn(settings);

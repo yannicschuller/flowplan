@@ -207,13 +207,15 @@ export function DirectoryMembersButton({ name, label }: { name: string; label: s
 
 export function DirectoryMembersDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const t = useT();
-  const { data, load, mutate, onError } = useAdmin();
+  const { data, have, ensure, mutate, onError } = useAdmin();
   const [info, setInfo] = useState<z.infer<typeof groupInfo> | null>(null);
   const [query, setQuery] = useState("");
-  // The people to choose from come with the administration's data.
+  // The people to choose from come with the administration's data (its
+  // part "people", which the sections of AI and limits do not load).
+  const people = have.has("people");
   const loadPeople = useCallback(async () => {
-    if (!data) await load();
-  }, [data, load]);
+    if (!people) ensure("people");
+  }, [people, ensure]);
   useAbortableTask(loadPeople, { onError: (e) => onError(e.message) });
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const result = await mutate({ action: "admin.directoryGroupMembers", name });

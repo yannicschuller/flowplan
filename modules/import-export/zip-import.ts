@@ -26,7 +26,7 @@ import { decodeName, nameKey } from "@/modules/platform/zip-names";
 import { exportName, exportTitle, NOTION_ID } from "./zip-import-fields";
 export { exportTitle };
 import { createPage } from "@/modules/workspaces/seed";
-import { htmlState, cleanHtmlAsync } from "@/modules/document-model/document-server";
+import { cleanHtmlAsync, storedDocument } from "@/modules/document-model/document-server";
 import { markdownToHtmlAsync } from "./markdown-import";
 import { splitFrontmatter } from "./frontmatter";
 import { frontmatterAliases, storedAliases } from "@/modules/shared/aliases";
@@ -1204,19 +1204,13 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const total = documents.length + recordDocs.length;
     await batches.prepared(
       documents,
-      (doc) => {
-        const html = resolvePendingAnchors(doc.html, lookup);
-        return { html, state: htmlState(html) };
-      },
+      (doc) => storedDocument(resolvePendingAnchors(doc.html, lookup)),
       async (prepared, doc) => await orm.update(documentsTable).set({ html: prepared.html, state: prepared.state }).where(eq(documentsTable.page_id, doc.pid)),
       (count) => jobProgress(0.8 + (0.2 * count) / Math.max(1, total), { phase: "write", done: count, total: Math.max(1, total) }),
     );
     await batches.prepared(
       recordDocs,
-      (record) => {
-        const html = resolvePendingAnchors(record.html, lookup);
-        return { html, state: htmlState(html) };
-      },
+      (record) => storedDocument(resolvePendingAnchors(record.html, lookup)),
       async (prepared, record) => {
         if (prepared.html !== record.html) await updateRow(record.rid, { content: prepared.html });
         await orm.insert(rowDocumentsTable).values({ row_id: record.rid, state: prepared.state, html: prepared.html, generation: id() });

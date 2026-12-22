@@ -18,6 +18,7 @@ import { createCipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hk
 import { z } from "zod";
 import { signRelayRequest } from "./push-identity";
 import { notePushResult } from "@/modules/platform/metrics";
+import type { JsonMembers } from "@/modules/shared/json-value";
 
 export const DEFAULT_PUSH_RELAY = "https://push.flowplan.org";
 export const PUSH_CONTEXT = "flowplan-push-v1";
@@ -156,7 +157,7 @@ export type PushPlaintext = {
   url: string | null;
   id: string;
   category: string | null;
-  data: Record<string, string> | null;
+  data: JsonMembers | null;
   sentAt: number;
 };
 // Serialised so that it fits the relay's limit: the body is shortened

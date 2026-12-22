@@ -3,7 +3,7 @@
 // modules/import-export/document-limits.ts, and – for more than a short text – in a worker
 // thread (modules/platform/worker-pool.ts), so the thread that answers everyone keeps
 // turning while the document is converted.
-import { cleanHtml, cleanHtmlState, escaped, htmlState, markdownHtml } from "@/modules/document-model/document-server";
+import { cleanHtml, escaped, markdownHtml, storedCleanDocument, storedDocument, type StoredHtml } from "@/modules/document-model/document-server";
 import { assertDocumentFits } from "./document-limits";
 import { offThread, type PoolJobOptions } from "@/modules/platform/worker-pool";
 
@@ -20,7 +20,7 @@ export function importedDocument(format: ImportFormat, text: string) {
   const html =
     format === "html" ? cleanHtml(text) : format === "markdown" ? markdownHtml(text) : `<p>${escaped(text).replaceAll("\n", "</p><p>")}</p>`;
   assertDocumentFits(html);
-  return { html, state: htmlState(html) };
+  return storedDocument(html);
 }
 // The same, in a worker thread for longer texts: queued like an export, at
 // most a few per person (`job.owner`, 429 beyond).
@@ -28,9 +28,10 @@ export async function importDocument(format: ImportFormat, text: string, job: Po
   if (text.length <= CONVERT_HERE) return importedDocument(format, text);
   return await offThread("document.import", [format, text], async () => importedDocument(format, text), job);
 }
-// The editor state of a document the importers prepared (cleaned HTML,
-// within the limits): in a worker thread when one is free, else here.
-export async function preparedDocumentState(clean: string): Promise<Uint8Array> {
-  if (clean.length <= CONVERT_HERE) return cleanHtmlState(clean);
-  return await offThread("document.state", [clean], async () => cleanHtmlState(clean), { ifFree: true });
+// The stored HTML and editor state of a document the importers prepared
+// (cleaned HTML, within the limits): in a worker thread when one is free,
+// else here.
+export async function preparedDocument(clean: string): Promise<StoredHtml> {
+  if (clean.length <= CONVERT_HERE) return storedCleanDocument(clean);
+  return await offThread("document.prepared", [clean], async () => storedCleanDocument(clean), { ifFree: true });
 }

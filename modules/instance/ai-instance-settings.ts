@@ -5,14 +5,20 @@
 // file. Writing them, the sealed key and the person's settings stay in
 // modules/ai/settings.ts. The key columns are sealed (modules/platform/secrets.ts)
 // and not read here.
+import { readFileSync } from "node:fs";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { aiInstanceTable } from "@/modules/platform/db-schema/ai-instance";
-import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, FEATURE_DEFAULTS, reasoningEffortValue, withFeatureDefaults, type AiProviderKind } from "@/modules/shared/features";
+import { AI_DEFAULTS, AI_FEATURE_IDS, AI_INSTRUCTIONS_MAX, AI_PROVIDER_KINDS, FEATURE_DEFAULTS, reasoningEffortValue, withFeatureDefaults, type AiProviderKind } from "@/modules/shared/features";
 import { aiFeatureFlags, aiProviderSchema, type AiProviderSettings, type Row, type StoredAiConfig } from "./ai-user-settings";
 
+// Custom instructions (#1457): plain text, added after K-Note's own
+// system prompt (modules/ai/instructions.ts).
+// (The message names AI_INSTRUCTIONS_MAX.)
+const INSTRUCTIONS_TOO_LONG = "Die Anweisungen sind zu lang (höchstens 4000 Zeichen).";
+export const aiInstructionsSchema = z.string().trim().max(AI_INSTRUCTIONS_MAX, INSTRUCTIONS_TOO_LONG);
 export const AI_CURRENCIES = ["EUR", "USD", "CHF", "GBP"] as const;
 export const aiPriceSchema = z.object({
   model: z.string().trim().min(1).max(120),
@@ -44,6 +50,8 @@ export const aiInstanceSchema = z.object({
   // the AI statistics (modules/ai/ai-statistics.ts). Without a price: tokens only.
   prices: z.array(aiPriceSchema).max(50).default([]),
   currency: z.enum(AI_CURRENCIES).default("EUR"),
+  // Added to every request with the instance's provider (#1457).
+  instructions: aiInstructionsSchema.default(""),
 });
 export type AiInstanceSettings = z.infer<typeof aiInstanceSchema>;
 
@@ -76,6 +84,27 @@ function envReasoningEffort(kind: AiProviderKind): Pick<AiProviderSettings, "rea
   }
   return value ? { reasoningEffort: value } : {};
 }
+// FLOWPLAN_AI_INSTRUCTIONS, else the file FLOWPLAN_AI_INSTRUCTIONS_FILE
+// names (#1457); longer than the limit: cut (and reported once).
+let reportedInstructions = false;
+export function envInstructions(): string {
+  let text = process.env.FLOWPLAN_AI_INSTRUCTIONS?.trim() || "";
+  const file = process.env.FLOWPLAN_AI_INSTRUCTIONS_FILE?.trim();
+  if (!text && file)
+    try {
+      text = readFileSync(file, "utf8").trim();
+    } catch {
+      if (!reportedInstructions) console.error("FLOWPLAN_AI_INSTRUCTIONS_FILE kann nicht gelesen werden.");
+      reportedInstructions = true;
+    }
+  text = text.replace(/\r\n?/g, "\n");
+  if (text.length > AI_INSTRUCTIONS_MAX) {
+    if (!reportedInstructions) console.error(`FLOWPLAN_AI_INSTRUCTIONS ist länger als ${AI_INSTRUCTIONS_MAX} Zeichen und wird gekürzt.`);
+    reportedInstructions = true;
+    text = text.slice(0, AI_INSTRUCTIONS_MAX).trim();
+  }
+  return text;
+}
 function envDefaults(): AiInstanceSettings {
   const listed = process.env.FLOWPLAN_AI_FEATURES?.trim();
   const features = listed ? listed.split(",").map((s) => s.trim()) : AI_FEATURE_IDS;
@@ -92,6 +121,7 @@ function envDefaults(): AiInstanceSettings {
     features: Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, features.includes(id) || (!!FEATURE_DEFAULTS[id] && features.includes(FEATURE_DEFAULTS[id]!))] as const)),
     prices: [],
     currency: "EUR",
+    instructions: envInstructions(),
   };
 }
 

@@ -73,7 +73,7 @@ async function mount(t: TestContext, children: ReactNode, mutate: AdminProps["mu
     confirmAction = () => false;
     replies.length = 0;
   });
-  const admin = h(AdminProvider, { onError, mutate, children });
+  const admin = h(AdminProvider, { userId: crypto.randomUUID(), onError, mutate, children });
   await act(async () => root.render(h(LocaleProvider, { locale: "en", children: admin })));
 }
 function button(label: string) {
@@ -293,7 +293,7 @@ test("manual membership changes respect directory ownership, keep refused input 
   await click("Add");
   assert.equal(name.value, "");
   assert.deepEqual(errors, ["Group is managed externally.", fallback]);
-  assert.deepEqual(calls, ["admin.directoryGroups", "admin.directoryGroupAdd", "admin.directoryGroupAdd", "admin.directoryGroups", "/api/admin"]);
+  assert.deepEqual(calls, ["admin.directoryGroups", "admin.directoryGroupAdd", "admin.directoryGroupAdd", "admin.directoryGroups", "/api/admin?view=base"]);
 });
 
 test("the members dialog keeps the search on refusal and clears it after one successful add", async (t) => {
@@ -313,7 +313,7 @@ test("the members dialog keeps the search on refusal and clears it after one suc
   await act(async () => document.querySelector<HTMLButtonElement>(".merge-candidate")!.click());
   assert.equal(search.value, "");
   assert.equal(writes, 2);
-  assert.deepEqual(calls.slice(-3), ["admin.directoryGroupAdd", "admin.directoryGroupMembers", "/api/admin"]);
+  assert.deepEqual(calls.slice(-3), ["admin.directoryGroupAdd", "admin.directoryGroupMembers", "/api/admin?view=base"]);
 });
 
 
@@ -359,7 +359,7 @@ test("closing the backup wizard starts both refreshes once and handles a throwin
   });
   answer(sftp);
   await click("Cancel");
-  assert.deepEqual(calls, ["/api/admin/sftp-backup", "/api/admin", "/api/admin/sftp-backup", "notify"]);
+  assert.deepEqual(calls, ["/api/admin/sftp-backup", "/api/admin?view=base", "/api/admin/sftp-backup", "notify"]);
   assert.deepEqual(errors, [fallback]);
   assert.ok(button("Back up now"));
 });

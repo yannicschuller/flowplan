@@ -13,7 +13,7 @@
   --sidebar-list-active: color-mix(in srgb, var(--text) 8%, var(--sidebar));
   --sidebar-list-radius: 6px;
   --sidebar-list-inset: 4px;
-  --sidebar-list-height: 30px;
+  --sidebar-list-height: var(--sidebar-row);
   --sidebar-list-icon-size: 20px;
   --sidebar-list-gap: 12px;
   --action-gap: 2px;
@@ -115,13 +115,13 @@
   --text-fixed-lg: 18px;
   --text-menu-row: 16px;
   --text-field: 16px;
-  --text-sidebar: 14px;
+  --text-sidebar: var(--sidebar-text-size);
   --text-section-title: 18px;
   --text-login-title: 24px;
   --text-settings-title: 26px;
   --text-settings-title-compact: 22px;
-  --text-page-title: 40px;
-  --text-page-title-compact: 32px;
+  --text-page-title: var(--page-title-base);
+  --text-page-title-compact: var(--page-title-narrow);
   --text-heading-1: 38px;
   --text-heading-2: 20px;
   --text-display-22: 22px;
@@ -146,6 +146,9 @@
     monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
+  /* The display face's weight: K-Note's serif speaks at 400; a theme
+     with a sans display face sets it bold (modules/appearance/ui-theme-css.ts). */
+  --font-display-weight: 400;
   /* Every other table row with "Zeilen abwechselnd hinterlegen": between
      the page and --surface (the hover), so a hovered row still shows. */
   --row-stripe: #fafaf9;
@@ -196,6 +199,21 @@
   --space-6: 24px;
   --space-7: 28px;
   --space-8: 32px;
+  /* Sizes a theme may change (modules/appearance/ui-theme.ts, docs/specs/themes.md):
+     K-Note's own here. The sidebar's labels and rows, the titles of
+     settings groups, the text of documents and its line height, the page
+     title's size (also in windows up to 1200 px), weight and tracking, and
+     the size text inherits from the body (16 px on phones too). */
+  --sidebar-text-size: 14px;
+  --sidebar-row: 30px;
+  --section-title-size: var(--text-base);
+  --doc-text-size: 16px;
+  --doc-leading: 1.5;
+  --page-title-base: 40px;
+  --page-title-narrow: 32px;
+  --body-text-size: var(--text-fixed-base);
+  --page-title-weight: 700;
+  --page-title-tracking: -0.025em;
   /* The width of the list pages (My tasks, Inbox, Meetings, Trash, Tags …):
      one value, so switching between them keeps the column (#1354). */
   --list-page-width: 1100px;
@@ -234,7 +252,7 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--bg);
-  font-size: var(--text-fixed-base);
+  font-size: var(--body-text-size);
   line-height: 1.5;
 }
 button,
@@ -2473,9 +2491,9 @@ a.icon-button {
      `textarea{font-size:max(16px,1em)!important}` against iOS zooming into
      fields, which shrank the title to 16 px wherever no rule of the page's
      had !important – on the iPad with the sidebar hidden (#643). */
-  font-size: var(--page-title-size, var(--text-page-title)) !important;
-  letter-spacing: -0.025em;
-  font-weight: 700;
+  font-size: var(--page-title-size, var(--page-title-base)) !important;
+  letter-spacing: var(--page-title-tracking);
+  font-weight: var(--page-title-weight);
   line-height: 1.2;
   padding: 0;
   border: 0;
@@ -2500,7 +2518,7 @@ a.icon-button {
 @media (max-width: 1200px) {
   .sk-title-box,
   .page-title {
-    --page-title-size: var(--text-page-title-compact);
+    --page-title-size: var(--page-title-narrow);
   }
 }
 .page-title:focus {
@@ -2658,8 +2676,8 @@ a.icon-button {
    Menus, the sidebar and toolbars keep their sizes. */
 .sk-paragraphs,
 .document-editor {
-  font-size: calc(16px * var(--text-scale, 1));
-  line-height: 1.5;
+  font-size: calc(var(--doc-text-size) * var(--text-scale, 1));
+  line-height: var(--doc-leading);
   outline: none;
   min-height: 230px;
   overflow-wrap: anywhere;
@@ -7567,7 +7585,7 @@ mark[data-color],
 .setting-group > header h2,
 .admin-users-head h2 {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--section-title-size);
 }
 /* Explanations in the inactivity message settings (#558). */
 .deadman-note {
@@ -15398,6 +15416,27 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard:focus-visible {
   box-shadow: 0 0 0 3px var(--blue-light);
 }
+/* The field for the system's undo gestures on iPhone and iPad (#1465,
+   modules/whiteboards/ui/system-undo.tsx): focused, never seen or touched.
+   16 px text (--text-lg) keeps iOS from zooming in when it takes the focus. */
+.wb-undo-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  resize: none;
+  font-size: var(--text-lg);
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  pointer-events: none;
+}
 .wb-canvas {
   position: absolute;
   inset: 0;
@@ -17696,7 +17735,7 @@ pre,
 }
 .login-card h1 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   letter-spacing: -0.01em;
   line-height: 1.05;
   font-size: var(--text-display-40);
@@ -18175,7 +18214,7 @@ th[data-field-drop] {
 }
 .journal-today-text strong {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   font-size: var(--text-display-30);
   line-height: 1.1;
 }
@@ -19658,6 +19697,19 @@ button.task-assignee {
 .pinned-table-scroll .more-rows-row .more-rows {
   position: sticky;
   left: 0;
+}
+/* The rows of a long table that are not drawn (#1417,
+   modules/ui/ui/virtual-rows.tsx): one empty row of their height (set on the
+   cell, without padding or border). */
+.data-table tbody tr.virtual-spacer > td,
+.data-table tbody tr.virtual-spacer:hover > td {
+  background: none;
+}
+/* Records of a large database still on their way: faint lines instead of
+   an empty stretch. */
+.data-table tbody tr.virtual-spacer-loading > td,
+.data-table tbody tr.virtual-spacer-loading:hover > td {
+  background: repeating-linear-gradient(to bottom, transparent 0 18px, var(--row-stripe) 18px 28px, transparent 28px 45px);
 }
 /* A large database's records on their way (modules/databases/ui/row-window.ts). */
 .database-loading {
@@ -23634,7 +23686,7 @@ h3 .block-reactions {
   color: var(--signal);
 }
 .record-time-head strong {
-  font: 400 var(--text-display-26)/1 var(--font-display);
+  font: var(--font-display-weight) var(--text-display-26)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 .record-time-head .button {
@@ -25575,7 +25627,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 0 0 10px;
   font-family: var(--font-display);
   font-size: var(--text-display-32);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   line-height: 1.1;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -29119,7 +29171,7 @@ html.hide-keyboard-fab-shown .modal {
   margin: 0 0 0.45em;
   font-family: var(--font-display);
   font-size: 2.3em;
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   line-height: 1.1;
 }
 .presentation-document h2 {
@@ -34952,7 +35004,7 @@ html.native-app body {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-display-46);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   line-height: 1.04;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -35150,7 +35202,7 @@ html.native-app body {
     margin: 0;
     font-family: var(--font-display);
     font-size: clamp(40px, 4vw, 56px);
-    font-weight: 400;
+    font-weight: var(--font-display-weight);
     line-height: 1.05;
     letter-spacing: -0.01em;
     text-wrap: balance;

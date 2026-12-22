@@ -125,6 +125,8 @@ export interface SearchQuery {
   header?: { name: string; value: string };
   /** CONDSTORE: only messages changed after this mod-sequence. */
   modseq?: bigint;
+  /** Matches any of these (nested OR), e.g. the mails from, to or cc an address. */
+  anyOf?: { from?: string; to?: string; cc?: string }[];
 }
 
 export interface ImapOptions {
@@ -680,8 +682,8 @@ export class ImapClient {
   async search(query: SearchQuery): Promise<number[]> {
     const pieces: Piece[] = [];
     let needsCharset = false;
-    const add = (key: string, value?: string) => {
-      pieces.push(` ${key}`);
+    const add = (key: string, value?: string, lead = " ") => {
+      pieces.push(`${lead}${key}`);
       if (value !== undefined) {
         if (!/^[\x20-\x7e]*$/.test(value)) needsCharset = true;
         pieces.push(" ", this.string(value));
@@ -706,6 +708,21 @@ export class ImapClient {
     if (query.answered !== undefined) add(query.answered ? "ANSWERED" : "UNANSWERED");
     if (query.deleted !== undefined) add(query.deleted ? "DELETED" : "UNDELETED");
     if (query.modseq !== undefined && this.has("CONDSTORE")) add(`MODSEQ ${query.modseq}`);
+    // OR takes two keys: n alternatives are n-1 ORs in front of them, each
+    // one in parentheses ("OR OR (FROM a) (TO a) (CC a)").
+    const alternatives = (query.anyOf ?? []).filter((a) => a.from !== undefined || a.to !== undefined || a.cc !== undefined);
+    if (alternatives.length) {
+      for (let i = 1; i < alternatives.length; i++) pieces.push(" OR");
+      for (const a of alternatives) {
+        let lead = " (";
+        for (const [name, value] of [["FROM", a.from], ["TO", a.to], ["CC", a.cc]] as const) {
+          if (value === undefined) continue;
+          add(name, value, lead);
+          lead = " ";
+        }
+        pieces.push(")");
+      }
+    }
     if (!pieces.length || query.all) add("ALL");
     const charset = needsCharset && !this.utf8Accept ? " CHARSET UTF-8" : "";
     const { untagged } = await this.run("SEARCH", [`UID SEARCH${charset}`, ...pieces]);

@@ -129,6 +129,9 @@ async function startNode({ drainServer }: BootstrapOptions) {
   // SLA tracking (#1264): records crossing "at risk" or "missed", every minute.
   const { startSlaWorker } = await import("./modules/sla/sla-server");
   startSlaWorker(sendPush);
+  // CRM (#1440): "Letzter Kontakt" / "Nächster Schritt", every few minutes.
+  const { startRecordContactWorker } = await import("./modules/databases/record-contact-server");
+  startRecordContactWorker();
   // Workflows (#168): the queue of steps, the event dispatcher, schedules.
   const { startWorkflowWorker } = await import("./modules/workflows/queue");
   startWorkflowWorker();

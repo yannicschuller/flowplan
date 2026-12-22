@@ -15,7 +15,11 @@ import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-sty
 import { shownLook } from "@/modules/appearance/workspace-theme";
 import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style";
 import { api, friendlyError, isTransient } from "@/modules/ui/ui/ui";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import type { Bootstrap } from "@/modules/shared/types";
+// The theme's style element (modules/appearance/ui-theme-css.ts and the font list) in a chunk of
+// its own: loaded only when a theme other than K-Note's is active.
+const UiThemeStyle = dynamic(() => import("@/modules/appearance/ui/ui-theme-style").then((m) => m.UiThemeStyle));
 
 function subscribeOnline(sync: () => void) {
   window.addEventListener("online", sync);
@@ -60,7 +64,9 @@ function AccountCapture({ initial, onApp }: StartCaptureProps) {
       {/* The workspace's look and this person's typeface, as in the
           workspace (modules/app-shell/ui/workspace-app.tsx), which is not mounted
           while the capture start screen shows (#626). */}
-      <WorkspaceThemeStyle look={shownLook(initial)} />
+      <WorkspaceThemeStyle look={initial.uiTheme?.theme ? null : shownLook(initial)} />
+      {/* The person's theme (docs/specs/themes.md) instead of the look. */}
+      {initial.uiTheme?.theme && <UiThemeStyle theme={initial.uiTheme.theme} fonts={initial.uiTheme.fonts} />}
       <PersonalFontStyle font={initial.uiFont} />
       <main className="start-capture mx-auto min-h-dvh max-w-140 bg-background p-start-capture text-foreground" aria-labelledby="start-capture-title">
         <header className="mb-4 flex items-baseline justify-between gap-3">

@@ -1,7 +1,7 @@
 import { z } from "zod/mini";
 import type { Text } from "../feature-blocks";
 
-// The questions of the feature assistant (#836, epic #835): nine for
+// The questions of the feature assistant (#836, epic #835): ten for
 // everyone – three of them (chat, calls, guests) only for a team –, two
 // more for whoever sets up an instance. The answers' ids are
 // stable – the rules (./rules.ts), the exported catalogue (./catalog.ts,
@@ -14,7 +14,7 @@ import type { Text } from "../feature-blocks";
 //             about how a team keeps in touch, for "Allein"), and its
 //             answer does not count then (normaliseAnswers drops it).
 
-export type QuestionId = "purpose" | "team" | "talk" | "video" | "guests" | "writing" | "planning" | "automation" | "ai" | "signup" | "users";
+export type QuestionId = "purpose" | "team" | "talk" | "video" | "guests" | "writing" | "planning" | "mail" | "automation" | "ai" | "signup" | "users";
 export type Answer = { id: string; label: Text };
 export type Question = {
   id: QuestionId;
@@ -110,6 +110,16 @@ export const QUESTIONS: readonly Question[] = [
       { id: "projects", label: { de: "Projekte", en: "Projects" } },
       { id: "dates", label: { de: "Termine", en: "Dates and events" } },
       { id: "hours", label: { de: "Arbeitszeit", en: "Working hours" } },
+    ],
+  },
+  {
+    id: "mail",
+    audience: "everyone",
+    multiple: false,
+    label: { de: "Möchtest du deine E-Mails in K-Note lesen?", en: "Do you want to read your email in K-Note?" },
+    answers: [
+      { id: "yes", label: { de: "Ja, meine Postfächer hier", en: "Yes, my mailboxes here" } },
+      { id: "no", label: { de: "Nein", en: "No" } },
     ],
   },
   {

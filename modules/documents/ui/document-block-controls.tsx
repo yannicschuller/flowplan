@@ -352,6 +352,7 @@ export function DocumentBlockControls({
   onTableToDatabase,
   onRenameFile,
   comments = false,
+  editableHint = false,
 }: {
   editor: Editor | null;
   children: ReactNode;
@@ -375,6 +376,10 @@ export function DocumentBlockControls({
   // "Umbenennen" (#1138) for the uploaded file of the block at this
   // position (a file card, a player or an image).
   onRenameFile?: (pos: number) => void;
+  // Whether the editor will be editable, while it does not exist yet (the
+  // stored text shows meanwhile, modules/documents/ui/document-preview.tsx): the
+  // gutter is the same before and after, nothing moves.
+  editableHint?: boolean;
 }) {
   const t = useT();
   const phone = usePhone();
@@ -692,6 +697,9 @@ export function DocumentBlockControls({
       childList: true,
       attributes: true,
     });
+    // A picture that loads later (lazy, e.g. once its toggle opens) moves
+    // what follows it: the handles are measured anew (load does not bubble).
+    editor.view.dom.addEventListener("load", refresh, true);
     editor.on("transaction", transaction);
     // Another width or font: every block is read again.
     const resized = () => {
@@ -721,6 +729,7 @@ export function DocumentBlockControls({
       editor.off("transaction", transaction);
       window.removeEventListener("resize", resized);
       window.removeEventListener("scroll", refresh, true);
+      editor.view.dom.removeEventListener("load", refresh, true);
       dragging.current = null;
     };
   }, [editor, t]);
@@ -2984,7 +2993,7 @@ export function DocumentBlockControls({
     <>
       <div
         ref={surfaceRef}
-        className={`block-editor-surface relative min-w-[0] ${editor?.isEditable ? "with-block-handles" : ""}${picking ? " picking-blocks" : ""}${blocks.some((block) => block.rtl) ? " with-rtl-blocks" : ""}`}
+        className={`block-editor-surface relative min-w-[0] ${(editor ? editor.isEditable : editableHint) ? "with-block-handles" : ""}${picking ? " picking-blocks" : ""}${blocks.some((block) => block.rtl) ? " with-rtl-blocks" : ""}`}
       >
         {children}
         {editor?.isEditable && (

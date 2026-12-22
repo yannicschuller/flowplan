@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Importierte Seiten und Seiten aus Vorlagen sind von Anfang an so gespeichert, wie der Editor sie speichert. Bisher änderte schon das erste Speichern den Aufbau, z. B. wurde eine Markierung über mehrere Zeilen in mehrere geteilt.",
+  "en": "Imported pages and pages made from templates are stored the way the editor saves them from the start. Until now the first save already changed their structure, e.g. a highlight across several lines was split into several.",
+  "issues": [1106]
+}

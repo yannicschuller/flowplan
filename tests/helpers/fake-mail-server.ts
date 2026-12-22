@@ -469,27 +469,49 @@ export class FakeMailServer {
     const bySet = (set: string) => box.messages.filter((m) => (uidMode ? inSet(m.uid, set, max) : inSet(seqOf(m), set, box.messages.length)));
     switch (name) {
       case "SEARCH": {
-        let hits = [...box.messages];
-        for (let i = 0; i < args.length; i++) {
-          const key = String(args[i]).toUpperCase();
-          if (key === "CHARSET") i++;
-          else if (key === "UNSEEN") hits = hits.filter((m) => !m.flags.includes("\\Seen"));
-          else if (key === "SEEN") hits = hits.filter((m) => m.flags.includes("\\Seen"));
-          else if (key === "FLAGGED") hits = hits.filter((m) => m.flags.includes("\\Flagged"));
-          else if (key === "UNDELETED") hits = hits.filter((m) => !m.flags.includes("\\Deleted"));
-          else if (key === "UID") {
-            const set = String(args[++i]);
-            hits = hits.filter((m) => inSet(m.uid, set, max));
-          } else if (key === "HEADER") {
-            // HEADER <field> <value>: the field (unfolded) contains the value.
-            const field = String(args[++i]).toLowerCase();
-            const needle = String(args[++i]).toLowerCase();
-            hits = hits.filter((m) => (parseMime(m.raw).headers.get(field) ?? "").toLowerCase().includes(needle));
-          } else if (key === "TEXT" || key === "BODY" || key === "SUBJECT" || key === "FROM" || key === "TO") {
-            const needle = String(args[++i]).toLowerCase();
-            hits = hits.filter((m) => m.raw.toString("utf8").toLowerCase().includes(needle));
+        // One search key at `list[i]`: its test and the index after it.
+        // OR takes the next two keys; a parenthesised list is all of its keys.
+        type Test = (m: FakeMessage) => boolean;
+        const keyAt = (list: unknown[], i: number): [Test, number] => {
+          const item = list[i];
+          if (Array.isArray(item)) return [allOf(item), i + 1];
+          const key = String(item).toUpperCase();
+          if (key === "OR") {
+            const [a, j] = keyAt(list, i + 1);
+            const [b, k] = keyAt(list, j);
+            return [(m) => a(m) || b(m), k];
           }
-        }
+          if (key === "CHARSET") return [() => true, i + 2];
+          if (key === "UNSEEN") return [(m) => !m.flags.includes("\\Seen"), i + 1];
+          if (key === "SEEN") return [(m) => m.flags.includes("\\Seen"), i + 1];
+          if (key === "FLAGGED") return [(m) => m.flags.includes("\\Flagged"), i + 1];
+          if (key === "UNDELETED") return [(m) => !m.flags.includes("\\Deleted"), i + 1];
+          if (key === "UID") {
+            const set = String(list[i + 1]);
+            return [(m) => inSet(m.uid, set, max), i + 2];
+          }
+          if (["TEXT", "BODY", "SUBJECT", "FROM", "TO", "CC"].includes(key)) {
+            const needle = String(list[i + 1]).toLowerCase();
+            return [(m) => m.raw.toString("utf8").toLowerCase().includes(needle), i + 2];
+          }
+          if (key === "HEADER") {
+            // HEADER <field> <value>: the field (unfolded) contains the value.
+            const field = String(list[i + 1]).toLowerCase();
+            const needle = String(list[i + 2]).toLowerCase();
+            return [(m) => (parseMime(m.raw).headers.get(field) ?? "").toLowerCase().includes(needle), i + 3];
+          }
+          return [() => true, i + 1];
+        };
+        const allOf = (list: unknown[]): Test => {
+          const tests: Test[] = [];
+          for (let i = 0; i < list.length; ) {
+            const [t, next] = keyAt(list, i);
+            tests.push(t);
+            i = next;
+          }
+          return (m) => tests.every((t) => t(m));
+        };
+        const hits = box.messages.filter(allOf(args));
         s.write(`* SEARCH${hits.map((m) => ` ${uidMode ? m.uid : seqOf(m)}`).join("")}${CRLF}`);
         return ok();
       }

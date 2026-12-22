@@ -48,6 +48,28 @@ export function pagePlugins(pageId: string): Promise<PluginInfo[]> {
   pageCache.set(pageId, { at: Date.now(), list });
   return list;
 }
+// The Flowlets a start page may show (#1496, modules/marketplace/plugins.ts pluginsForHome),
+// fetched once per workspace for a minute.
+const homeCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
+export function forgetHomePlugins(workspaceId: string) {
+  homeCache.delete(workspaceId);
+}
+export function homePlugins(workspaceId: string): Promise<PluginInfo[]> {
+  const cached = homeCache.get(workspaceId);
+  if (cached && Date.now() - cached.at < 60_000) return cached.list;
+  const list: Promise<PluginInfo[]> = fetch(`/api/plugins?home=${encodeURIComponent(workspaceId)}`, { cache: "no-store" })
+    .then(async (response) => {
+      await checkEditorResponse(response);
+      const data: { plugins?: PluginInfo[] } = await response.json();
+      return z.array(pluginInfo).parse(data.plugins);
+    })
+    .catch(() => {
+      if (homeCache.get(workspaceId)?.list === list) homeCache.delete(workspaceId);
+      return [];
+    });
+  homeCache.set(workspaceId, { at: Date.now(), list });
+  return list;
+}
 async function sharedPlugin(token: string, pluginId: string): Promise<PluginInfo | null> {
   let data: unknown;
   try {

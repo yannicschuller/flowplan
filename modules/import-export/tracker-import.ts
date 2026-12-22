@@ -18,7 +18,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { createPage } from "@/modules/workspaces/seed";
-import { htmlState, escaped } from "@/modules/document-model/document-server";
+import { storedDocument, escaped } from "@/modules/document-model/document-server";
 import { markdownToHtml } from "./markdown-import";
 import { ct } from "@/modules/platform/content-locale";
 import type { Field, Identity, Row, Space, View } from "@/modules/shared/types";
@@ -281,9 +281,10 @@ export async function importTracker(user: Identity, workspaceId: string, spaceId
       if (r.key) ids.set(r.key, rid);
       // Jira and Trello values are plain text; formatted text properties
       // (#126) keep "*" and "_" as written.
+      const document = r.html ? storedDocument(r.html) : null;
       const cells = escapeFormattedCells(Object.fromEntries(Object.entries(r.cells).filter(([k]) => draft.fields.some((f) => f.id === k))), draft.fields).cells;
-      await orm.insert(rowsTable).values({ id: rid, page_id: pageId, cells: JSON.stringify(cells), position: i, created_by: user.id, updated_by: user.id, content: r.html });
-      if (r.html) await orm.insert(rowDocumentsTable).values({ row_id: rid, state: htmlState(r.html), html: r.html, generation: id() });
+      await orm.insert(rowsTable).values({ id: rid, page_id: pageId, cells: JSON.stringify(cells), position: i, created_by: user.id, updated_by: user.id, content: document?.html ?? "" });
+      if (document) await orm.insert(rowDocumentsTable).values({ row_id: rid, ...document, generation: id() });
       for (const c of r.comments.slice(0, 200)) {
         const prefix = [c.author, c.at].filter(Boolean).join(", ");
         await orm.insert(commentsTable).values({

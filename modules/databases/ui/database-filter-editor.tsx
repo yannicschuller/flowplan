@@ -16,6 +16,7 @@ import {
   relativeWindowLabel,
 } from "@/modules/database-model/relative-dates";
 import { useFilterClock } from "./use-filter-clock";
+import { isDateValueType } from "@/modules/database-model/date-field-types";
 import { browserZone } from "@/modules/shared/date-values";
 import { hasClockFormulas } from "@/modules/shared/formula";
 import { Plus, Trash } from "@phosphor-icons/react";
@@ -286,7 +287,7 @@ export function FilterConditionFields({
               </option>
             ))}
           </Select>
-        ) : (field && ["date", "created_at", "updated_at"].includes(field.type)) ||
+        ) : (field && isDateValueType(field.type)) ||
           ["before", "after", "on_or_before", "on_or_after"].includes(node.op) ? (
           // The shared date picker (#1137); for "between" on a date it
           // picks both ends at once.
@@ -296,7 +297,7 @@ export function FilterConditionFields({
             disabled={isEmpty}
             onChange={(value) => patch({ value })}
             range={
-              node.op === "between" && field && ["date", "created_at", "updated_at"].includes(field.type)
+              node.op === "between" && field && isDateValueType(field.type)
                 ? { from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }
                 : null
             }
@@ -324,7 +325,7 @@ export function FilterConditionFields({
       {node.op === "between" &&
         caption(
           t("Bis", "To||range"),
-          field && ["date", "created_at", "updated_at"].includes(field.type) ? (
+          field && isDateValueType(field.type) ? (
             <DateField
               label={t("Filterwert bis", "Filter value to")}
               value={node.to || ""}

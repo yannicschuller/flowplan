@@ -86,7 +86,7 @@ async function mount(t: TestContext, children: ReactNode, mutate: AdminProps["mu
     confirmAction = () => false;
     replies.length = 0;
   });
-  const admin = h(AdminProvider, { onError, mutate, children });
+  const admin = h(AdminProvider, { userId: crypto.randomUUID(), onError, mutate, children });
   await act(async () => root.render(h(QueryBoundary, { accountId: "admin", children: h(LocaleProvider, { locale: "en", children: admin }) })));
 }
 function button(label: string) {
@@ -206,7 +206,7 @@ test("the update check handles non-Error failures and reloads only for a success
   assert.deepEqual(calls, []);
   answer({});
   await click("Check now");
-  assert.deepEqual(calls, ["/api/admin"]);
+  assert.deepEqual(calls, ["/api/admin?view=base"]);
   assert.match(document.body.textContent, /latest version/);
 });
 
@@ -360,7 +360,7 @@ test("mail refusal hides gateway data and a successful retry starts just one ref
   const enabled = !button("Send test email").disabled;
   await act(async () => refresh.resolve(win.Response.json(data)));
   assert.ok(sent && enabled);
-  assert.deepEqual(calls, ["/api/admin", "/api/admin/mail-test", "/api/admin/mail-test", "/api/admin"]);
+  assert.deepEqual(calls, ["/api/admin?view=base", "/api/admin/mail-test", "/api/admin/mail-test", "/api/admin?view=base"]);
 });
 
 test("a rejected bot token is never repeated in the save status and is cleared on success", async (t) => {
@@ -522,7 +522,7 @@ test("a cancelled restore keeps the pending backup on refusal, sanitizes gateway
   answer({ ...data, restorePending: null });
   await click("Cancel restore");
   assert.ok(document.querySelector('input[type="file"]'));
-  assert.equal(calls.at(-1), "/api/admin");
+  assert.equal(calls.at(-1), "/api/admin?view=base,people");
 });
 
 test("two form submissions before the next render send a single key update", async (t) => {
@@ -542,7 +542,7 @@ test("two form submissions before the next render send a single key update", asy
   answer({});
   await act(async () => sent.resolve());
   assert.equal(writes, 1);
-  assert.deepEqual(calls, ["/api/admin"]);
+  assert.deepEqual(calls, ["/api/admin?view=base"]);
 });
 
 for (const Panel of [SettingsFile, LimitsFile]) {
@@ -566,6 +566,6 @@ for (const Panel of [SettingsFile, LimitsFile]) {
     });
     assert.equal(confirmations, 1);
     assert.equal(writes, 1);
-    assert.deepEqual(calls, ["/api/admin", "/api/admin"]);
+    assert.deepEqual(calls, ["/api/admin?view=base", "/api/admin?view=base"]);
   });
 }

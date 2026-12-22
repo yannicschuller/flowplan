@@ -26,7 +26,7 @@ export default function TicketClient({ token, initial }: { token: string; initia
         K-Note
       </a>
       <p className="text-md font-semibold text-primary">{ticket.title}</p>
-      <h1 className="mx-0 mt-1 mb-1.5 font-display text-[2.125rem] leading-[1.15] font-normal [font-feature-settings:normal]">{ticket.subject || t("Deine Anfrage", "Your request")}</h1>
+      <h1 className="mx-0 mt-1 mb-1.5 font-display text-[2.125rem] leading-[1.15] font-display-face [font-feature-settings:normal]">{ticket.subject || t("Deine Anfrage", "Your request")}</h1>
       <p className="muted">
         {t("Eingegangen am", "Received on")} {date(ticket.created_at)}
       </p>

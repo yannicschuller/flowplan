@@ -1,5 +1,5 @@
 // Tabs in the sidebar (#1082, modules/chat/sidebar-tabs.ts, modules/shared/sidebar-tabs-pref.ts,
-// modules/scheduling/sidebar-month.ts): which tabs show, the tab remembered on the device,
+// modules/shared/sidebar-month.ts): which tabs show, the tab remembered on the device,
 // switching to Chat when a conversation opens, the keys, the badge, the
 // "unread first" order, the small month and the setting saved per person;
 // which tabs show in which order (the layout: parsing, showing and hiding,
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sidebar-tabs-"));
 const tabs = await import("../modules/chat/sidebar-tabs");
-const month = await import("../modules/scheduling/sidebar-month");
+const month = await import("../modules/shared/sidebar-month");
 const pref = { ...(await import("../modules/shared/sidebar-tabs-pref")), ...(await import("../modules/chat/sidebar-tabs-pref-client")) };
 
 const key = (code: string, mods: Partial<Record<"altKey" | "ctrlKey" | "metaKey" | "shiftKey", boolean>> = {}) => ({
@@ -364,6 +364,27 @@ test("the setting: on by default, saved per person, with the bootstrap, validate
   assert.deepEqual(pref.sidebarTabLayoutPref(), mine);
   pref.setSidebarTabLayoutLocal(undefined);
   assert.deepEqual(pref.sidebarTabLayoutPref(), tabs.DEFAULT_SIDEBAR_TAB_LAYOUT);
+});
+
+test("an older answer does not undo a tab choice that is still being saved", async () => {
+  const layoutOf = (hidden: string[]) => tabs.sidebarTabLayoutOf({ order: [...tabs.SIDEBAR_TABS], hidden });
+  const first = layoutOf(["favorites"]);
+  const second = layoutOf([]);
+  let answer = () => {};
+  const saved = pref.saveSidebarTabLayoutWith(first, async () => {});
+  const saving = pref.saveSidebarTabLayoutWith(second, () => new Promise<void>((resolve) => (answer = resolve)));
+  await saved;
+  pref.receiveSidebarTabLayout(first);
+  assert.deepEqual(pref.sidebarTabLayoutPref(), second);
+  answer();
+  await saving;
+  // Afterwards the server's word counts again (another device).
+  pref.receiveSidebarTabLayout(first);
+  assert.deepEqual(pref.sidebarTabLayoutPref(), first);
+  // A save that fails is undone.
+  await assert.rejects(pref.saveSidebarTabLayoutWith(second, () => Promise.reject(new Error("offline"))));
+  assert.deepEqual(pref.sidebarTabLayoutPref(), first);
+  pref.setSidebarTabLayoutLocal(undefined);
 });
 
 test("“unread first” is an icon toggle inside the Chat tab's filter field", () => {

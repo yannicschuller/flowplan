@@ -36,6 +36,21 @@ export function takeMailCardOpen(): MailCardOpen | null {
 }
 export const pendingMailCardOpen = () => pending;
 
+// A new mail to someone, asked for outside the mail client ("Schreiben" on
+// a record, #1439): taken by the mail screen once it shows and is unlocked.
+export type MailComposeRequest = { to: string[] };
+let compose: MailComposeRequest | null = null;
+export function requestMailCompose(request: MailComposeRequest) {
+  compose = request;
+  for (const listener of listeners) listener();
+}
+export function takeMailCompose(): MailComposeRequest | null {
+  const request = compose;
+  compose = null;
+  return request;
+}
+export const pendingMailCompose = () => compose;
+
 // Whether this person can use the mail client at all (the workspace sets
 // it from the bootstrap): without it a card only says where the mail is.
 let available = false;

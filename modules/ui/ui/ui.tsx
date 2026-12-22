@@ -840,6 +840,7 @@ export async function api<T = Record<string, JsonValue | undefined>>(
         method: "POST",
         headers: { "Content-Type": "application/json", ...(!!key && { [IDEMPOTENCY_HEADER]: key }), ...headers },
         body: JSON.stringify(body),
+        signal,
       }
     : { cache: "no-store", headers };
   if (signal) init.signal = signal;

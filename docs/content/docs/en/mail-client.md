@@ -12,7 +12,9 @@ With the mail client everyone reads and writes their own email in Flowplan – b
 
 The mail client is **off** on every instance at first. Admins switch it on under **Settings → Instance → Name & version → Mail → Switch on the mail client**. Then everyone gets a **Mail** tab next to **Pages**, **Chat** and **Calendar** and connects their own mail accounts there. Who does not need the tab hides it for themselves in the tab row's menu (right click or long press).
 
-Switched off, there is no tab, and the server answers every request to the mail client with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client.
+Switched off, there is no tab, and the server answers every request to the mail client with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.
+
+Mail is also the building block **Email**: admins switch it off under **Settings → Instance → Features of this instance** ([Features of the instance](/instance-features)), owners hide it for their workspace, everyone for themselves under **Settings → Features**. Hiding deletes nothing.
 
 ## Setting up mail {since=0.16.0}
 
@@ -24,7 +26,7 @@ Open the **Mail** tab in the sidebar (or **Open mail** in the search). The first
 
 After a reload and after a while without activity, mail is **locked**: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. How many minutes until mail locks itself is set in the **Mail settings** (the gear), 30 minutes by default. There you also change the passphrase, create a new recovery key, add a **passkey to unlock** or delete the vault.
 
-**Unlock faster with Touch ID, Face ID or Windows Hello:** if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: **Unlock with … next time?**. **Set up** creates a passkey on this device that opens the vault; from then on the lock screen shows **Unlock with a passkey**. **Later** asks again at the next unlock, **Don't ask again** is remembered on this device for you. While no passkey is set up, a line on the lock screen leads to the setting. The passkey needs WebAuthn's PRF extension (most current browsers have it); if it lacks it, Flowplan says so and the passphrase stays the way in. The iPhone and Android app does not ask: its web view cannot use such passkeys.
+**Unlock faster with Touch ID, Face ID or Windows Hello:** if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: **Unlock with … next time?**. **Set up** creates a passkey on this device that opens the vault; from then on the lock screen shows **Unlock with a passkey**. **Later** asks again at the next unlock, **Don't ask again** is remembered on this device for you. While no passkey is set up, a line on the lock screen leads to the setting. Without WebAuthn's PRF extension (most current browsers have it) Flowplan says so, and the passphrase stays the way in.
 
 In the app for iPhone, iPad and Android, whose window offers no passkeys, **Face ID**, **Touch ID** or the **fingerprint** open the vault: when unlocking with the passphrase, tick **Unlock with Face ID in this app from now on**, or choose **Unlock with Face ID in this app** in the mail settings. The app keeps a random key behind the device's biometrics that opens the vault key – the server never sees it. The mail settings list the apps; **Remove** takes an app's access away.
 
@@ -32,9 +34,7 @@ In the app for iPhone, iPad and Android, whose window offers no passkeys, **Face
 
 Enter your e-mail address: Flowplan looks up the server settings in your browser – in a built-in list of well-known providers and in Thunderbird's public provider database. If it finds nothing, it guesses (`imap.` and `smtp.` before the domain); with **Set up manually** you enter the servers yourself.
 
-- **Password:** many providers (Gmail, iCloud, Yahoo, Fastmail) need an **app password** for mail programs, which you create in your mail account's security settings. With GMX and WEB.DE you first have to switch on IMAP.
-- **Gmail:** only with an **app password**. Switch on 2-Step Verification in your Google account, create an app password at `myaccount.google.com/apppasswords` and enter it as the password; IMAP must be on in the Gmail settings. Flowplan shows this while setting up.
-- **Sign in with Microsoft:** only when the admins have entered an application ID (see below). A Microsoft window opens; Flowplan only gets the sign-in token, not your password.
+Many providers need an **app password** for mail programs, which you create in your mail account's security settings ([Common providers](/mail-privacy#common-providers)). **Sign in with Microsoft** opens a Microsoft window; Flowplan only gets the sign-in token, not your password.
 
 **Test connection and save** signs in to IMAP and SMTP as a test and only then puts the account into your vault. You can connect several accounts; **All inboxes** then shows their inboxes together. With **…** next to an account you edit it (own label, signature, password) or remove it – the mail at the provider stays.
 
@@ -103,6 +103,8 @@ In a mail's **…** menu:
 
 What you save in Flowplan this way is an **ordinary page or task**: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.
 
+A contact's record shows the mails with them; attach single ones on purpose ([CRM with Flowplan](/crm#mails-with-a-record)).
+
 ## Mail cards in pages {since=0.16.0}
 
 **Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard, so you paste it anywhere in any page with blocks.
@@ -113,9 +115,9 @@ What the card shows is stored like ordinary page content and visible to everyone
 
 Share an account you connected with single people or a whole workspace: **…** next to the account → **Share …**. Everyone with access reads the mail, sends as this address, moves and flags mail. Only the person who shared it changes, shares on and deletes it.
 
-Shared mailboxes appear in the **Mail** tab under **Shared mailboxes**, with “Shared by …” or “Shared with …”; **All inboxes** includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it. The relay's limits still count per person.
+Shared mailboxes appear in the **Mail** tab under **Shared mailboxes**, with “Shared by …” or “Shared with …”; **All inboxes** includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it.
 
-Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault yet get access once they have set up mail and someone with access opens mail – new members of a shared workspace as well. Guests never.
+Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault get access once they have set up mail and someone with access opens mail. Guests never.
 
 **Manage sharing …** removes people. The mailbox then gets a new key right away. But who had it may already know the password: change it at the provider and enter it again under **Edit account** (with **Sign in with Microsoft**: sign in again and end old sessions). **Stop sharing** puts the account back into your vault; members can **leave** a mailbox.
 
@@ -135,12 +137,16 @@ It stays quiet during **Do not disturb** in the chat, the app or the system's Fo
 
 When the admins have switched on **AI for mail**, an open mail offers **Summarize**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
 
+## Offline {since=0.16.0}
+
+Mail needs a connection to the Flowplan server. Lists and opened mails stay cached on the device, encrypted; offline there is no new mail and nothing is sent. **Delete the vault** also clears the cache.
+
 ## Limits {since=0.16.0}
 
 - The mail server must support **TLS 1.3**; older servers that only speak TLS 1.2 can't be connected.
 - IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS). There are no unencrypted connections.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open – there is no fetching in the background and no push notifications through the server. Only the desktop app can announce new mail with its window closed (see [Notifications](#notifications)).
+- Mail only works while Flowplan is open, without push notifications through the server. Only the desktop app announces new mail with its window closed ([Notifications](#notifications)).
 
 ## Privacy and the relay {since=0.16.0}
 

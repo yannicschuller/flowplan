@@ -153,7 +153,7 @@ function useUserAction() {
 
 export default function UsersSection() {
   const t = useT();
-  const { data, mutate, load, onError } = useAdminData();
+  const { data, mutate, load, onError } = useAdminData("base", "people");
   const session = useQuerySession();
   const act = useUserAction();
   const [query, setQuery] = useState(""),
@@ -605,7 +605,7 @@ const accountLinkResponse = z.object({ mailed: z.boolean().optional(), url: z.st
 // went out, or the link to hand over.
 function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => void }) {
   const t = useT();
-  const { mutate, load } = useAdmin();
+  const { mutate, load } = useAdminData("base", "people");
   const session = useQuerySession();
   const [name, setName] = useState(""),
     [email, setEmail] = useState(""),
@@ -763,7 +763,7 @@ const activityResponse = z.object({
   users: z.array(z.object({ id: z.string(), openAt: z.number().nullable(), activeAt: z.number().nullable() })),
 });
 
-// Who is here, refreshed every 30 seconds while the list is open.
+// Who is here, refreshed every 30 seconds while the list is open and shown.
 function useLiveActivity() {
   const [live, setLive] = useState<{ now: number; users: Map<string, UserActivity> }>({ now: 0, users: new Map() });
   useSubscription(() => {
@@ -796,13 +796,28 @@ function useLiveActivity() {
         if (!signal.aborted) ageActivity();
       }
     };
-    // The first time shortly after opening, so this tab's own ping is in.
+    // The first time shortly after opening, so this tab's own ping is in;
+    // then every 30 seconds while the tab shows (hidden: paused, shown
+    // again: at once).
     const first = window.setTimeout(load, 1500);
-    const timer = window.setInterval(load, 30_000);
+    let timer: number | undefined;
+    const start = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(load, 30_000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        load().catch(console.error);
+        start();
+      } else window.clearInterval(timer);
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       request?.abort();
       window.clearTimeout(first);
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
   return live;
@@ -886,7 +901,7 @@ const markedAccounts = z.object({ marked: z.array(z.string()) });
 // the day, how many wrote in shared workspaces, then marking.
 function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => void; onDone: () => void }) {
   const t = useT();
-  const { mutate, load } = useAdmin();
+  const { mutate, load } = useAdminData("base", "people");
   const session = useQuerySession();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -1231,7 +1246,7 @@ function UserDrawer({
   onCancelMark: () => void;
 }) {
   const t = useT();
-  const { mutate, load } = useAdmin();
+  const { mutate, load } = useAdminData("base", "people");
   const session = useQuerySession();
   const act = useUserAction();
   const local = data.localAccounts?.[u.id];
@@ -2057,7 +2072,7 @@ const mergePreview = z.object({ summary: z.record(z.string(), z.number()), notes
 
 function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users: User[]; onClose: () => void; onMerged: () => void }) {
   const t = useT();
-  const { mutate } = useAdmin();
+  const { mutate } = useAdminData("base", "people");
   const act = useUserAction();
   const [query, setQuery] = useState(""),
     [other, setOther] = useState<User | null>(null),

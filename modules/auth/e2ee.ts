@@ -267,7 +267,7 @@ export async function spaceKeyFromRaw(version: number, raw: Uint8Array): Promise
 
 // ---- Content: [format][iv][ciphertext+tag] ----
 
-export type Purpose = "update" | "snapshot" | "title" | "chat";
+export type Purpose = "update" | "snapshot" | "title" | "chat" | "caption";
 export function contentContext(purpose: Purpose, pageId: string, version: number) {
   return `flowplan:e2ee:${purpose}:v1:${pageId}:${version}`;
 }
@@ -311,6 +311,26 @@ export async function decryptChat(keys: (version: number) => SpaceKey | undefine
   const key = keys(parsed.v);
   if (!key) throw new DecryptError();
   return decoder.decode(await decryptContent(key, fromBase64(parsed.d), contentContext("chat", `${channelId}/${messageId}`, parsed.v)));
+}
+
+// Live captions of a call in an encrypted space (#1481, modules/calls/
+// device-captions.ts): shaped like a chat message, bound to the call, the
+// speaker and the caption (its id is chosen in the speaker's browser), so
+// the server cannot show a line under another name or in another call.
+const captionContext = (callId: string, speakerId: string, captionId: string, version: number) => contentContext("caption", `${callId}/${speakerId}/${captionId}`, version);
+export async function encryptCaption(key: SpaceKey, callId: string, speakerId: string, captionId: string, text: string) {
+  return JSON.stringify({ v: key.version, d: toBase64(await encryptContent(key, utf8(text), captionContext(callId, speakerId, captionId, key.version))) } satisfies TextCipher);
+}
+// The key version a caption was encrypted with.
+export function captionKeyVersion(cipher: string) {
+  const parsed: TextCipher = JSON.parse(cipher);
+  return Number(parsed.v);
+}
+export async function decryptCaption(keys: (version: number) => SpaceKey | undefined, callId: string, speakerId: string, captionId: string, cipher: string) {
+  const parsed: TextCipher = JSON.parse(cipher);
+  const key = keys(parsed.v);
+  if (!key) throw new DecryptError();
+  return decoder.decode(await decryptContent(key, fromBase64(parsed.d), captionContext(callId, speakerId, captionId, parsed.v)));
 }
 
 // ---- Files: "FPX1" | header length (4 bytes) | header JSON | content ----

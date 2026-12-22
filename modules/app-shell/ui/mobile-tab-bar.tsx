@@ -13,6 +13,7 @@ import { useNavDrawerShown } from "@/modules/app-shell/nav-drawer";
 import { coveredBelow } from "@/modules/documents/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/modules/app-shell/soft-keyboard";
 import { isMobileApp } from "@/modules/mobile/app-zoom";
+import { isUndoSink } from "@/modules/ui/system-undo";
 import { nextShellHeight, shellViewportApplies } from "@/modules/app-shell/shell-viewport";
 import { keyboardMoved, scrollPane, setKeyboardMeasure } from "@/modules/ui/ui/keyboard-area";
 
@@ -20,7 +21,7 @@ const TEXT_INPUT = /^(text|search|email|url|tel|password|number|date|datetime-lo
 // Whether a text field has the focus (the on-screen keyboard is up for it).
 export function typing() {
   const el = htmlElementOf(document.activeElement);
-  if (!el) return false;
+  if (!el || isUndoSink(el)) return false;
   if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
   const input = inputElementOf(el);
   return !!input && TEXT_INPUT.test(input.type || "text");

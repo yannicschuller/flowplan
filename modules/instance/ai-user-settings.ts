@@ -10,7 +10,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { aiUserSettingsTable } from "@/modules/platform/db-schema/ai-user-settings";
-import { AI_PROVIDER_KINDS, DEVICE_AI_MODES, REASONING_EFFORT_MAX, withFeatureDefaults, type AiFeature } from "@/modules/shared/features";
+import { AI_INSTRUCTIONS_MAX, AI_PROVIDER_KINDS, DEVICE_AI_MODES, REASONING_EFFORT_MAX, withFeatureDefaults, type AiFeature } from "@/modules/shared/features";
 
 export type StoredAiConfig = { features?: object | null };
 export type Row = { config: string; key_cipher: string | null; key_hint: string };
@@ -61,6 +61,8 @@ export const userSchema = z.object({
   // their groups and roles allow (#538, modules/ai/model-policy.ts); '' = the
   // default (the most capable). Applied only while it is allowed.
   instanceModel: z.string().max(200).catch("").default(""),
+  // The person's own instructions (#1457): with whichever provider they use.
+  instructions: z.string().max(AI_INSTRUCTIONS_MAX).catch("").default(""),
 });
 export type AiUserSettings = z.infer<typeof userSchema>;
 
@@ -72,6 +74,7 @@ const defaultUser = (): AiUserSettings => ({
   provider: null,
   device: "prefer",
   instanceModel: "",
+  instructions: "",
 });
 type UserRow = Row & { user_id: string };
 const us = aiUserSettingsTable;

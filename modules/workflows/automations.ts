@@ -6,6 +6,7 @@
 import { assertContactWritable } from "@/modules/record-access/contact-writable";
 import { assertDeviceCalendarWritable } from "@/modules/record-access/device-calendar-records";
 import { and, eq, isNull, like } from "drizzle-orm";
+import { batchFact } from "@/modules/platform/batch-facts";
 import { inSavepoint, one, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -34,6 +35,7 @@ import { reportTaskFailure, runTaskActions } from "./automation-task";
 import { isWorkflowText } from "./nodes/data";
 import { registerSlaWorkflowHooks, slaRowChanged, slaRowCreated } from "@/modules/sla/sla-server";
 import { emitWorkflowEvent } from "./events";
+import { contactLinksChanged, contactRowCreated } from "@/modules/databases/record-contact-server";
 
 type Cells = Row["cells"];
 
@@ -110,7 +112,7 @@ const groupValues = (value: Cells[string]): Cells[string][] => Array.isArray(val
 // A board column with a locked limit takes no further records, however the
 // record gets there (board, table, record view, automations of others).
 async function checkWipLimits(page: Page, fields: Field[], before: Cells, after: Cells) {
-  const [raw] = await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
+  const raw = await batchFact(`views:${page.id}`, async () => (await orm.select({ views: databasesTable.views }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]);
   const views: View[] = JSON.parse(raw?.views || "[]");
   for (const view of views) {
     if (view.type !== "board" || !view.wip) continue;
@@ -163,6 +165,8 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   // SLA tracking (#1264, modules/sla/sla-server.ts): after the rules, so a status
   // they set counts too.
   await slaRowChanged(page, rowId, before);
+  // "Letzter Kontakt" / "Nächster Schritt" of the records it links (#1440).
+  await contactLinksChanged(page.id, props, before, after);
   // The issue sync (modules/issues/issue-sync.ts) pushes the change.
   await queueIssuePush(page.id, rowId);
 }
@@ -173,6 +177,8 @@ export async function rowCreated(user: Identity | null, page: Page, rowId: strin
   await runInlineWorkflows({ page, rowId, actor: user, event: viaForm ? "form" : "created" });
   // SLA tracking (#1264): the record's clock starts.
   await slaRowCreated(page, rowId);
+  // "Letzter Kontakt" / "Nächster Schritt" of the records it links (#1440).
+  await contactRowCreated(page.id, rowId);
   await queueIssuePush(page.id, rowId);
 }
 

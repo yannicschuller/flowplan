@@ -262,7 +262,7 @@ test("import: daily notes into the journal, templates saved, embeds live – and
   const projectId = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Projekt' AND deleted_at IS NULL", wid))!.id;
   const heading = /<h2 data-block-id="([\w-]+)">Stand<\/h2>/.exec((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", projectId))!.html)?.[1];
   assert.ok(heading, "the heading has a block id");
-  assert.ok(dayHtml.includes(`<div data-page-embed="/#page=${projectId}" data-embed-block="${heading}" data-embed-heading="Stand" data-embed-v="1"></div>`), dayHtml);
+  assert.ok(dayHtml.includes(` data-page-embed="/#page=${projectId}" data-embed-block="${heading}" data-embed-heading="Stand" data-embed-v="1"></div>`), dayHtml);
   const project = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Projekt' AND deleted_at IS NULL", wid))!;
   const projectHtml = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", project.id))!.html;
   assert.ok(projectHtml.includes(day.id), "links to the daily note lead to the journal day");

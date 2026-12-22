@@ -149,6 +149,8 @@ const ANSWER_ICONS = new Map(Object.entries({
   "planning.projects": Kanban,
   "planning.dates": CalendarBlank,
   "planning.hours": Timer,
+  "mail.yes": EnvelopeSimple,
+  "mail.no": Prohibit,
   "automation.none": Hand,
   "automation.some": FlowArrow,
   "automation.lots": Lightning,

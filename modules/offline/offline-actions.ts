@@ -26,6 +26,7 @@ export const onlineOnlyActions: ReadonlySet<string> = new Set([
   "rows.import",
   "rows.import.match",
   "rows.import.relations",
+  "rows.linkCheck",
   "workflow.import",
   "citation.import",
   "bookmarks.import",
@@ -44,8 +45,8 @@ export const needsServer = (body: { action?: unknown }) => {
 };
 // Requests other than commands that need the server: flashcards made by
 // the AI (modules/ai/flashcards.ts), the Anki import (an upload and a job of
-// the server) and the export of a deck (CSV, .apkg). Rating flashcards is
+// the server), the export of a deck (CSV, .apkg) and the link check (#1176). Rating flashcards is
 // not among them – study.review and study.reviews wait on the device
 // (modules/study/study-offline.ts, docs/specs/flashcards.md §10.4).
-export const onlineOnlyRequests: readonly RegExp[] = [/^\/api\/ai\/flashcards\//, /^\/api\/import\/source(\/|\?|$)/, /^\/api\/pages\/[^/?]+\/study\/export(\?|$)/];
+export const onlineOnlyRequests: readonly RegExp[] = [/^\/api\/ai\/flashcards\//, /^\/api\/pages\/[^/?]+\/link-check$/, /^\/api\/import\/source(\/|\?|$)/, /^\/api\/pages\/[^/?]+\/study\/export(\?|$)/];
 export const needsServerRequest = (url: string) => onlineOnlyRequests.some((pattern) => pattern.test(url));

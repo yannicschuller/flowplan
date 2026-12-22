@@ -48,7 +48,7 @@ const aggregates: [NonNullable<MetricConfig["aggregate"]>, string, string][] = [
 const CARD = cn("relative px-4 pt-3.5 pb-3");
 // metric-label, metric-value: hooks of tests/browser/dashboard-metric.spec.ts.
 const LABEL = cn("metric-label pr-7 text-secondary-text font-ui text-sm-plus font-semibold leading-[normal] tracking-[0.01em] [font-variant-ligatures:normal] [font-feature-settings:normal]");
-const VALUE = cn("metric-value mt-1 text-foreground font-display text-[2.5rem] font-normal leading-[1.05] [font-variant-ligatures:normal] [font-feature-settings:normal] tabular-nums wrap-anywhere");
+const VALUE = cn("metric-value mt-1 text-foreground font-display text-[2.5rem] font-display-face leading-[1.05] [font-variant-ligatures:normal] [font-feature-settings:normal] tabular-nums wrap-anywhere");
 const CAPTION = cn("mt-1.5 min-h-compact-line text-muted-foreground text-sm");
 const GEAR =
   cn("absolute top-2 right-2 w-6.5 h-6.5 p-0 rounded-control text-muted-foreground text-base opacity-0 [transition:opacity_var(--motion-base)] group-hover:opacity-100 focus-visible:opacity-100 [.ProseMirror-selectednode_&]:opacity-100 hover:bg-hover hover:text-foreground hover-none:opacity-100");

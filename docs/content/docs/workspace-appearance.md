@@ -1,6 +1,6 @@
 ---
-keywords: Erscheinungsbild, Logo, Farben, Schrift, Branding, automatische Links, Druckvorlage
-new: druckvorlagen 2026-11-12
+keywords: Erscheinungsbild, Themes, Logo, Farben, Schrift, Branding, automatische Links, Druckvorlage
+new: druckvorlagen 2026-11-12, themes 2026-12-20
 ---
 
 # Arbeitsbereich gestalten
@@ -33,6 +33,29 @@ Eigenes CSS ist bewusst nicht möglich: Mit CSS ließen sich Inhalte unbemerkt n
 Das Aussehen und die hochgeladenen Schriften stecken im [Inhaltsarchiv](/import-export-versions#inhaltsarchiv) des Arbeitsbereichs. Beim Import übernimmt es ein Eigentümer in einen Arbeitsbereich, der noch Flowplans eigenes Aussehen hat; ein schon gewähltes Aussehen bleibt.
 
 Fertige Erscheinungsbilder, auch mit Schriften, findest du im [Flowplan Marketplace](https://marketplace.flowplan.org).
+
+## Themes {since=0.16.0}
+
+Ein **Theme** legt das Aussehen der ganzen Oberfläche fest: Farben für Hell und Dunkel, die drei Schriften, Schriftgrößen, Dichte, Ecken und Abstände. Eigenes CSS oder Code enthält ein Theme nie. Du findest die Themes unter **Einstellungen → Darstellung & Sprache → Themes**.
+
+Mit Flowplan kommen vier Themes:
+
+| Theme | Aussehen |
+| --- | --- |
+| **K-Note** | das eigene Aussehen der App (Standard); hier gilt das Erscheinungsbild des Arbeitsbereichs von oben |
+| **Klar** | weißes Blatt, ein Blau, große ruhige Schrift in der Systemschrift |
+| **Lagune** | kühle, helle Flächen, ein frisches Cyan, die Systemschrift, schwebende Formatierung |
+| **Atelier** | fast schwarzweiß mit klarem Blau, Inter in 15 px und runde Panels |
+
+Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übernommen sind nur Farben, Größen und Ideen.
+
+**Wer welches Theme sieht:** Eigentümer wählen unter **Standard des Arbeitsbereichs** das Theme für alle, die kein eigenes gewählt haben. Unter **Dein Theme** wählst du eines für dich, in allen Arbeitsbereichen und auf allen Geräten; **Wie der Arbeitsbereich** folgt wieder dem Standard. Hell oder dunkel, deine Schriftart, deine Textgröße und deine Ecken bleiben deine Wahl. Admins können Themes für die ganze Instanz installieren.
+
+**Eigene Themes:** **Duplizieren und bearbeiten** macht aus jedem Theme eine Kopie, die du anpasst. Links stehen die Regler – Farben je für Hell und Dunkel, Schriften, Größen, Dichte, Ecken, Abstände und Formatierungsleiste –, rechts zeigt eine Vorschau Seitenleiste, Dokument, Tabelle, Karte, Kalender, Menü, Dialog, Knöpfe und Felder in Hell und Dunkel. Die App ändert sich erst mit **Speichern und anwenden**. Ist ein Text zu blass (unter 4,5 : 1) oder sind Hell und Dunkel vertauscht, nennt der Editor die Stelle und speichert nicht; den Akzent macht Flowplan selbst lesbar. Ein eigenes Theme gehört dir, dem Arbeitsbereich (Eigentümer) oder der Instanz (Admins).
+
+**Formatierungsleiste:** Ein Theme legt fest, ob sie über dem Text steht oder nur bei Bedarf erscheint; deine eigene Einstellung geht vor. Themes von anderswo können weitere Aufbau-Schalter mitbringen (Seitenleiste, obere Leiste, Datenbank-Werkzeuge): Sie bleiben in der Datei, die App behält ihren eigenen Aufbau.
+
+**Teilen:** **Als Datei exportieren** speichert ein Theme als JSON-Datei, **Theme aus Datei importieren …** öffnet eine solche Datei im Editor. **Veröffentlichen …** reicht es beim [Marketplace](/marketplace) ein, mit vier Vorschaubildern, die Flowplan aus dem Theme zeichnet.
 
 ## Branding der Instanz {since=0.15.0}
 

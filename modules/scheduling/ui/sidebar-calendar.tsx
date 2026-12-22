@@ -22,7 +22,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
 import { addDays, endOfWeek, moveFocus, startOfWeek } from "@/modules/shared/date-grid";
-import { agendaDays, dayOf, meetingLive, monthGrid, shiftMonth, weekdayOrder, type AgendaDay, type AgendaEntry } from "@/modules/scheduling/sidebar-month";
+import { agendaDays, dayOf, meetingLive, monthGrid, shiftMonth, weekdayOrder, type AgendaDay, type AgendaEntry } from "@/modules/shared/sidebar-month";
 import { localDay, localZone } from "@/modules/ui/ui/format";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import type { MeetingListItem } from "@/modules/calls/meetings";

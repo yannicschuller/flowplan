@@ -11,7 +11,7 @@
 // than 1.5 MB is kept. Prefetch requests say so (X-Flowplan-Prefetch): the
 // server does not count them as a visit or as presence on the page.
 import { elementOf } from "@/modules/ui/dom-target";
-import { appCache, onAppCacheClear, pageKey, recordCachePolicy, rowKey, type CachePolicy, type PolicyData } from "@/modules/shared/swr-cache";
+import { appCache, DOCUMENT_PERSIST_BYTES, onAppCacheClear, pageKey, recordCachePolicy, rowKey, type CachePolicy, type PolicyData } from "@/modules/shared/swr-cache";
 import { parsePageLocation } from "@/modules/ui/page-location";
 import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
 
@@ -81,7 +81,7 @@ async function load(job: Job) {
   if (signal.aborted || owner !== cache.owner() || !page || page.version !== job.version || cache.get(job.key) !== previous) return;
   // A database's records as the app loads them (modules/database-model/ui/page-rows.ts).
   const value = withPageRows(JSON.parse(text), null);
-  appCache().set(job.key, value, { version: job.version, policy: job.policy(value) });
+  cache.set(job.key, value, { version: job.version, policy: job.policy(value), ...(value?.page?.kind === "document" && { maxBytes: DOCUMENT_PERSIST_BYTES }) });
   return value;
 }
 

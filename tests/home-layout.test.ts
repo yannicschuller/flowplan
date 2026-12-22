@@ -37,7 +37,8 @@ const otherWid = await createWorkspace(stranger.id, "Elsewhere");
 const otherSid = (await bootstrap(stranger, otherWid)).spaces[0].id;
 const page = async (user: Identity, w: string, s: string, title: string, kind = "document") =>
   createdResult(await command(user, { action: "page.create", workspaceId: w, spaceId: s, title, kind })).id;
-const data = async (user: Identity, widgets: { id: string; kind: ServerWidgetKind; config?: { pageId?: string; filter?: string; journalId?: string; max?: number } }[], workspaceId = wid) =>
+type WidgetConfigInput = { pageId?: string; filter?: string; journalId?: string; max?: number; display?: string; month?: string; tasks?: boolean; sources?: { pageId: string; viewId: string }[] };
+const data = async (user: Identity, widgets: { id: string; kind: ServerWidgetKind; config?: WidgetConfigInput }[], workspaceId = wid) =>
   (await withContentLocale("en", async () => await homeData(user, { workspaceId, today: TODAY, zone: "UTC", widgets: widgets.map((w) => ({ config: {}, ...w })) }))).widgets;
 const layoutResult = z.object({ source: z.string(), fallbackSource: z.string(), layout: z.object({ widgets: z.array(z.object({ id: z.string(), kind: z.string(), config: z.looseObject({}) })) }) });
 const activity = z.object({ items: z.array(z.looseObject({ pageId: z.string(), icon: z.string() })) });
@@ -203,6 +204,80 @@ test("ticking off a task and writing into the journal from the start page", asyn
   assert.equal(lockedJournal.locked, true);
   assert.ok(!lockedJournal.excerpt);
   await assert.rejects(() => homeAction(owner, { action: "journal.note", journalId: journal, today: TODAY, text: "sneaky" }));
+});
+
+// The Agenda widget's "Month" display (#1495): the entries of the month
+// asked for, their counts per day, from the same sources and permissions
+// as the list – a calendar in a private space stays the owner's.
+test("the agenda's month: one month's entries and marks, within the permissions", async () => {
+  const { database } = await import("../modules/api/api");
+  const calendarIn = async (spaceId: string, title: string) => {
+    const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })).id;
+    const current = await database(pageId);
+    await command(owner, {
+      action: "database.update",
+      pageId,
+      version: current.version,
+      fields: [
+        { id: "title", name: "Title", type: "text" },
+        { id: "when", name: "When", type: "date" },
+      ],
+      views: [{ id: "cal", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "when" }],
+    });
+    return pageId;
+  };
+  const team = await calendarIn(sid, "Team calendar");
+  for (const [title, when] of [
+    ["Kick-off", "2031-03-03"],
+    ["Review", "2031-03-03"],
+    ["Offsite", "2031-03-20"],
+    ["April fool", "2031-04-01"],
+    ["February", "2031-02-28"],
+  ])
+    await command(owner, { action: "row.create", pageId: team, cells: { title, when } });
+  const privateSpace = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Private calendar", private: true })).id;
+  const mine = await calendarIn(privateSpace, "Private calendar");
+  await command(owner, { action: "row.create", pageId: mine, cells: { title: "Doctor", when: "2031-03-10" } });
+
+  const monthResult = z.object({
+    display: z.literal("month"),
+    month: z.string(),
+    from: z.string(),
+    to: z.string(),
+    items: z.array(z.looseObject({ title: z.string(), day: z.string(), url: z.string().optional() })),
+    counts: z.record(z.string(), z.number()),
+    total: z.number(),
+  });
+  const month = async (user: Identity, config: WidgetConfigInput) => {
+    const [result] = await data(user, [{ id: "m", kind: "calendar", config: { display: "month", tasks: false, ...config } }]);
+    assert.equal(result.ok, true, result.error);
+    return monthResult.parse(result.data);
+  };
+  const sources = [
+    { pageId: team, viewId: "cal" },
+    { pageId: mine, viewId: "cal" },
+  ];
+  const march = await month(owner, { month: "2031-03", sources });
+  assert.equal(march.display, "month");
+  assert.equal(march.from, "2031-03-01");
+  assert.equal(march.to, "2031-03-31");
+  assert.deepEqual(march.counts, { "2031-03-03": 2, "2031-03-10": 1, "2031-03-20": 1 });
+  assert.deepEqual(march.items.map((i) => i.title).sort(), ["Doctor", "Kick-off", "Offsite", "Review"]);
+  assert.ok(march.items.every((i) => i.url?.includes(i.title === "Doctor" ? mine : team)));
+  // Another month: only its own entries.
+  assert.deepEqual((await month(owner, { month: "2031-04", sources })).items.map((i) => i.title), ["April fool"]);
+  // The member sees the team's calendar, not the owner's private one.
+  const theirs = await month(member, { month: "2031-03", sources });
+  assert.deepEqual(theirs.counts, { "2031-03-03": 2, "2031-03-20": 1 });
+  assert.ok(!theirs.items.some((i) => i.title === "Doctor"));
+  // No month given: the month of today; a broken one is refused.
+  assert.equal((await month(owner, { sources })).month, TODAY.slice(0, 7));
+  const [broken] = await data(owner, [{ id: "m", kind: "calendar", config: { display: "month", month: "2031-13" } }]);
+  assert.equal(broken.ok, false);
+  assert.equal(broken.status, 400);
+  // The list display is unchanged by it.
+  const [list] = await data(owner, [{ id: "l", kind: "calendar", config: { sources } }]);
+  assert.equal(z.looseObject({}).parse(list.data).display, undefined);
 });
 
 test("activity: records newest first with their title, who changed them and when", async () => {

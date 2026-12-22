@@ -172,7 +172,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       }
       case "guest/call/caption": {
         const c = call();
-        return Response.json(await guestCaptionChunk(auth, c.callId, c.clientId, { audio: body.audio, mime: body.mime }), noStore);
+        return Response.json(await guestCaptionChunk(auth, c.callId, c.clientId, "text" in body || "cipher" in body ? { text: body.text } : { audio: body.audio, mime: body.mime }), noStore);
       }
       case "guest/call/share-open": {
         const c = call();

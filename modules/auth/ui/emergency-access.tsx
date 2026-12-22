@@ -13,8 +13,6 @@ import { useCallback, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import * as Y from "yjs";
-import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { DownloadSimple, LockKey } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, download, downloadBlob, Modal } from "@/modules/ui/ui/ui";
@@ -344,6 +342,9 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
       }
       const spaceKeys = keys?.get(page.spaceId);
       if (!spaceKeys) throw new AuthNotice(t("Für diesen Bereich fehlt der Schlüssel.", "The key of this space is missing."));
+      // Yjs and y-prosemirror only when an encrypted page is read: the
+      // account page no longer carries them.
+      const [Y, { yDocToProsemirrorJSON }] = await Promise.all([import("yjs"), import("y-prosemirror")]);
       const doc = new Y.Doc();
       let after = 0;
       for (;;) {

@@ -2100,7 +2100,7 @@
   "lib/side-panel.ts": "ui",
   "lib/sidebar-branch.ts": "app-shell",
   "lib/sidebar-folds.ts": "ui",
-  "lib/sidebar-month.ts": "scheduling",
+  "lib/sidebar-month.ts": "shared",
   "lib/sidebar-state.ts": "app-shell",
   "lib/sidebar-tabs-pref-client.ts": "chat",
   "lib/sidebar-tabs-pref.ts": "shared",

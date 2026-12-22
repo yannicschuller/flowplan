@@ -100,8 +100,10 @@ test("the stylesheet: document and comment text use the factor, falling back to 
     assert.ok(at >= 0, selector);
     return css.slice(at, css.indexOf("}", at));
   };
-  assert.match(rule(".document-editor"), /font-size: calc\(16px \* var\(--text-scale, 1\)\);/);
-  assert.match(rule(".document-editor"), /line-height: 1\.5;/);
+  // The document's size is a theme's token (--doc-text-size, 16 px in K-Note's own, docs/specs/themes.md).
+  assert.match(rule(".document-editor"), /font-size: calc\(var\(--doc-text-size\) \* var\(--text-scale, 1\)\);/);
+  assert.match(css, /--doc-text-size: 16px;/);
+  assert.match(css, /--doc-leading: 1\.5;/);
   for (const [heading, px] of [["h1", 30], ["h2", 24], ["h3", 19], ["h4", 16]] as const)
     assert.match(rule(`.document-editor ${heading}`), new RegExp(`font-size: calc\\(${px}px \\* var\\(--text-scale, 1\\)\\);`), heading);
   assert.match(rule(".document-editor pre"), /font-size: calc\(13px \* var\(--text-scale, 1\)\);/);

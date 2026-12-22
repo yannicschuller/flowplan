@@ -6,7 +6,7 @@
 // old generation and could not send yet still fit onto it and merge
 // (mergeUnsent, modules/documents/document-rescue.ts) instead of being lost.
 import * as Y from "yjs";
-import { applyDocumentUpdate, htmlState, stateHtml } from "./document-server";
+import { applyDocumentUpdate, stateHtml, storedDocument } from "./document-server";
 import { applyHtml } from "@/modules/document-model/shared-live";
 import { maxDocumentMb } from "./document-size";
 
@@ -27,7 +27,7 @@ export function replacedState(current: Uint8Array | null | undefined, html: stri
       doc.destroy();
     }
   }
-  return { state: htmlState(html), html };
+  return storedDocument(html);
 }
 
 export type Unsent =

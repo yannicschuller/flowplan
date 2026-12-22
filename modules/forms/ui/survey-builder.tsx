@@ -397,7 +397,7 @@ export function SurveyBuilder({
             {picker && editable ? (
               <div className="display-grid gap-4.5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="m-0 font-display text-[1.5rem] font-normal">{t("Welche Art von Frage?", "What kind of question?")}</h3>
+                  <h3 className="m-0 font-display text-[1.5rem] font-display-face">{t("Welche Art von Frage?", "What kind of question?")}</h3>
                   {items.length > 0 && (
                     <button type="button" className="text-button" onClick={() => setPicker(false)}>
                       {t("Abbrechen", "Cancel")}

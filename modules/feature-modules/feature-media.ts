@@ -41,9 +41,11 @@ export const LOOP_SECONDS = { min: 4, max: 6.5 };
 
 // Blocks whose pictures come with their interface, which is still being
 // built: the cards show the icon meanwhile (made: false in the catalogue).
-// Empty now – a new block whose screen is not ready goes here until its
-// demo (scripts/feature-media/demos.ts) has been recorded.
-export const MEDIA_PENDING: readonly BlockId[] = [];
+// A new block whose screen is not ready goes here until its demo
+// (scripts/feature-media/demos.ts) has been recorded. Mail: its demo needs
+// the fake mail server of the e2e build (scripts/gallery/mail-seed.ts),
+// which the feature-media run does not start yet.
+export const MEDIA_PENDING: readonly BlockId[] = ["mail"];
 
 type FeatureMediaByBlock = { [Id in BlockId]?: FeatureMedia };
 

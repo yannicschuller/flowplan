@@ -31,7 +31,7 @@ import { SettingsTabs } from "../settings-tabs";
 export default function StorageSection() {
   const t = useT();
   const docs = useDocs();
-  const { data, load, onError } = useAdminData();
+  const { data, load, onError } = useAdminData("base", "people");
   const storage = useStorageOverview(onError);
   if (!data) return <AdminLoading />;
   const s3 = storage.data?.objectStorage;

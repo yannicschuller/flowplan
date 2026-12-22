@@ -14,6 +14,8 @@ export const mediaSchema = z.object({
   screenAudio: z.boolean().optional(),
   blur: z.boolean().optional(),
   pointers: z.boolean().optional(),
+  // This device recognises its person's speech for captions (#1481).
+  speech: z.boolean().optional(),
   camStream: streamId.optional(),
   screenStream: streamId.optional(),
 });

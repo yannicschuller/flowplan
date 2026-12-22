@@ -126,7 +126,8 @@ export async function saveHomeNote(user: Identity, body: Parameters<typeof noteS
 
 const configSchema = z.object({ workspaceId: z.uuid(), widgetId: z.string().regex(/^[a-z0-9-]{1,40}$/i), config: z.record(z.string(), z.unknown()) });
 
-// A setting changed on the widget itself (the period of "My activity"):
+// A setting changed on the widget itself (the period of "My activity", a
+// Flowlet's state and bindings):
 // like a note, only that widget changes, and only the keys of inlineConfigs.
 export async function saveHomeConfig(user: Identity, body: Parameters<typeof configSchema.parse>[0]): Promise<{ ok: true; updatedAt: number }> {
   const input = configSchema.parse(body);
@@ -149,9 +150,12 @@ export async function setTeamDefault(user: Identity, body: Parameters<typeof tea
   if (input.layout === null) await orm.delete(homeDefaultsTable).where(eq(homeDefaultsTable.workspace_id, input.workspaceId));
   else {
     const layout = layoutSchema.parse(input.layout);
-    // Personal notes stay personal.
-    const notes = layout.widgets.filter((w): w is Extract<HomeWidget, { kind: "notes" }> => w.kind === "notes");
-    for (const note of notes) note.config.text = "";
+    // Personal notes stay personal, and so does a Flowlet widget's state
+    // (#1496); its Flowlet and bindings are the default's to give.
+    for (const w of layout.widgets) {
+      if (w.kind === "notes") w.config.text = "";
+      if (w.kind === "flowlet") w.config.data = "null";
+    }
     await orm
       .insert(homeDefaultsTable)
       .values({ workspace_id: input.workspaceId, layout: checkedJson(layout), updated_by: user.id, updated_at: Date.now() })

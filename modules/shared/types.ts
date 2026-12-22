@@ -368,6 +368,10 @@ export type Bootstrap = {
   // person sees (shownLook in modules/appearance/workspace-theme.ts); personalLook: their
   // own accent and tint (kept while another choice is active).
   look?: import("@/modules/shared/workspace-look").WorkspaceLook;
+  // The theme that applies (docs/specs/themes.md, modules/appearance/ui-themes-server.ts
+  // bootTheme): its file (null: Flowplan's own look), where the choice
+  // comes from, both choices, the page background for the apps.
+  uiTheme?: import("@/modules/shared/boot-theme").BootTheme;
   // The workspace's own logo and icon (#1127, modules/publishing/branding.ts); null: none.
   branding?: import("@/modules/shared/brand-types").WorkspaceBrand | null;
   plainLook?: boolean;

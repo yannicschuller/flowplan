@@ -31,9 +31,9 @@ import { appendHtmlToPage } from "@/modules/documents/append-html";
 import { boardState, storeBoardImages } from "@/modules/whiteboards/whiteboard-import-server";
 import { writeWhiteboard } from "@/modules/whiteboards/whiteboard";
 import { importNotebook } from "@/modules/notebooks/notebook";
-import { cleanHtml, cleanHtmlState, htmlState } from "@/modules/document-model/document-server";
+import { cleanHtml, storedCleanDocument, type StoredHtml } from "@/modules/document-model/document-server";
 import { DOCUMENT_TOO_LARGE, MAX_DOCUMENT_HTML, assertDocumentFits, documentFits, importedDocumentTooLarge } from "../document-limits";
-import { preparedDocumentState } from "../document-import";
+import { preparedDocument } from "../document-import";
 import { withToggleIds } from "@/modules/document-model/block-ids";
 import { enforceQuota, quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
@@ -197,12 +197,12 @@ export async function importTemplateVisibility(user: Identity, workspaceId: stri
 // Limits of a saved template (modules/templates/template-files.ts captureTemplateFiles).
 const TEMPLATE_FILES = 200;
 const updatePage = (pageId: string, values: Partial<typeof pagesTable.$inferInsert>) => orm.update(pagesTable).set(values).where(eq(pagesTable.id, pageId));
-const updateDocument = (pageId: string, html: string, state: Uint8Array) =>
+const updateDocument = (pageId: string, { html, state }: StoredHtml) =>
   orm.update(documentsTable).set({ html, state }).where(eq(documentsTable.page_id, pageId));
 const updateDatabase = (pageId: string, values: Partial<typeof databasesTable.$inferInsert>) =>
   orm.update(databasesTable).set(values).where(eq(databasesTable.page_id, pageId));
 // A record's content document (row_documents).
-const insertRowDocument = (rowId: string, html: string) => orm.insert(rowDocumentsTable).values({ row_id: rowId, state: htmlState(html), html, generation: id() });
+const insertRowDocument = (rowId: string, { html, state }: StoredHtml) => orm.insert(rowDocumentsTable).values({ row_id: rowId, state, html, generation: id() });
 const TEMPLATE_FILE_BYTES = 10 * 1024 * 1024;
 // The journal days of an import go to: the writable journal in the target
 // space, else one elsewhere in the workspace, else a new one.
@@ -517,7 +517,7 @@ export async function writeImport(
     return fitting(cleanHtml(fitting(source + resolveLinks(prepared(page.key).html), tooLarge)), tooLarge);
   };
   // The documents prepared before the writing (early), by page key.
-  const ready = new Map<string, { body: string; state: Uint8Array }>();
+  const ready = new Map<string, StoredHtml>();
   if (early) {
     for (const { page } of ordered) pageIds.set(page.key, id());
     recordIds();
@@ -532,7 +532,7 @@ export async function writeImport(
     for (const { page } of documents) {
       const body = documentBody(page);
       // The editor state in a worker thread when one is free (#383).
-      ready.set(page.key, { body, state: await preparedDocumentState(body) });
+      ready.set(page.key, await preparedDocument(body));
       // Every few pages (or after a large one) a turn of the event loop:
       // other requests and the poll of the page that waits are answered
       // meanwhile.
@@ -725,7 +725,7 @@ export async function writeImport(
       );
       await batches.each(notes, async ({ page }, i) => {
         const rid = rowIds.get(page.key)!;
-        const html = page.html ? resolveHtml(prepared(page.key).html) : "";
+        const document = page.html ? storedCleanDocument(resolveHtml(prepared(page.key).html)) : null;
         const folder = folderOf(page);
         const cells = {
           ...columns.cells(page),
@@ -743,11 +743,11 @@ export async function writeImport(
           position: i,
           created_by: user.id,
           updated_by: user.id,
-          content: html,
+          content: document?.html ?? "",
           created_at: sqlTime(page.created) ?? nowText(),
           updated_at: sqlTime(page.updated || page.created) ?? nowText(),
         });
-        if (html) await insertRowDocument(rid, html);
+        if (document?.html) await insertRowDocument(rid, document);
         rows++;
       }, (count) => progress("write", count, notes.length));
     } else {
@@ -800,7 +800,7 @@ export async function writeImport(
           rowsOf.slice(0, tree.maxRows ?? MAX_IMPORT_ROWS).forEach((record, i) => recordWrites.push(async () => {
             const own = record.key ? records.get(record.key) : undefined;
             const rid = record.id || (own?.pageId === pid ? own.rowId : id());
-            const html = record.html ? resolveHtml(record.html) : "";
+            const document = record.html ? storedCleanDocument(resolveHtml(record.html)) : null;
             // Relation cells name records of the import by their placeholder.
             const cells = relations.length ? { ...record.cells } : record.cells;
             for (const f of relations) {
@@ -821,19 +821,19 @@ export async function writeImport(
               position: i,
               created_by: user.id,
               updated_by: user.id,
-              content: html,
+              content: document?.html ?? "",
               created_at: sqlTime(record.created) ?? nowText(),
               updated_at: sqlTime(record.updated) ?? nowText(),
               icon: importIcon(record.icon) || "",
             });
-            if (html) await insertRowDocument(rid, html);
+            if (document?.html) await insertRowDocument(rid, document);
             rows++;
           }));
           return;
         }
         const doc = ready.get(page.key);
         ready.delete(page.key);
-        const body = doc?.body ?? documentBody(page);
+        const body = doc?.html ?? documentBody(page);
         // Tags and frontmatter properties become the page's (#70,
         // modules/documents/page-properties-server.ts).
         await importPageMeta(user, workspaceId, pid, page, tree.tagColors, meta);
@@ -841,7 +841,7 @@ export async function writeImport(
           dayBodies.set(pid, [...(dayBodies.get(pid) || []), { title: page.title, body }]);
           return;
         }
-        await updateDocument(pid, body, doc?.state ?? cleanHtmlState(body));
+        await updateDocument(pid, doc ?? storedCleanDocument(body));
         // Aliases and the source's time of the last change: one statement,
         // after the content.
         const set = [
@@ -858,7 +858,7 @@ export async function writeImport(
         const titled = bodies.length > 1 || existingDays.has(pid);
         const body = cleanHtml(bodies.map((b) => (titled ? `<h2>${esc(b.title)}</h2>` : "") + b.body).join(""));
         if (existingDays.has(pid)) appends.push({ pageId: pid, html: body });
-        else await updateDocument(pid, body, htmlState(body));
+        else await updateDocument(pid, storedCleanDocument(body));
       });
     }
     // Templates (#116): saved templates of the workspace, category "other";

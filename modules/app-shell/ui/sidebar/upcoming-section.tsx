@@ -13,7 +13,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
-import { dayOf } from "@/modules/scheduling/sidebar-month";
+import { dayOf } from "@/modules/shared/sidebar-month";
 import { localDay, localZone } from "@/modules/ui/ui/format";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 import { shownLimit, sectionDefaultLimit, type SidebarSection } from "@/modules/shared/sidebar-layout";
