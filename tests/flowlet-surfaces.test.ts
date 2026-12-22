@@ -326,6 +326,27 @@ test("live: refused without rights, grant, account or in the wrong shape", async
   await run("UPDATE plugins SET enabled=1 WHERE id=?", pluginId);
 });
 
+test("live: a block in a private record is only for who may read the record", async () => {
+  live.resetFlowletLive();
+  const database = await create("Records", "database");
+  const rowId = id();
+  await command(owner, { action: "row.create", pageId: database, rowId, cells: { title: "Private" } });
+  const at = { pageId: database, rowId };
+  assert.equal(await status(() => say(editor, "join", at)), 200);
+  const ear = listen(editor);
+  await say(owner, "send", { ...at, data: 1 });
+  assert.equal(ear.got.length, 1);
+  await run("UPDATE rows SET access='private',created_by=? WHERE id=?", owner.id, rowId);
+  live.resetFlowletLive();
+  assert.equal(await status(() => say(editor, "join", at)), 404);
+  // Leaving the record out leads to another room.
+  assert.equal(await status(() => say(editor, "join", { pageId: database })), 200);
+  await say(owner, "send", { ...at, data: 2 });
+  assert.equal(ear.got.length, 1);
+  assert.equal(await status(() => say(editor, "join", { ...at, pageId: doc })), 404);
+  ear.stop();
+});
+
 test("live: who lost the page meanwhile hears nothing more", async () => {
   live.resetFlowletLive();
   const guest = await person("s-guest");

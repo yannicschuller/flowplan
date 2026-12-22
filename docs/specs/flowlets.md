@@ -220,9 +220,10 @@ version, not load it: only `plugins.active_version` loads.**
 - `live.send { data }` (at most 2 KB, 10 per second) / `live.message
   { from: { id }, data }` with the grant `live`: to the other people who have
   the same block open, never stored, `id` random per frame. The block's state
-  stays the stored, shared one. A room is Flowlet, page and block id
+  stays the stored, shared one. A room is Flowlet, page (and
+  record, for a block in a record's content) and block id
   (`POST /api/flowlets/live`, `lib/flowlet-live.ts`); the server checks the
-  grant and the right to read the page for sender and receivers, at most
+  grant and the right to read the page and the record for sender and receivers, at most
   100 frames per room. Viewers may send. Not with API tokens, in the demo, in
   encrypted spaces or on the start page (there `live.send` does nothing).
 

@@ -9078,6 +9078,8 @@ export class FlowplanClient {
     op: "join" | "send" | "leave";
     pluginId: string;
     pageId: string;
+    /** The record whose content holds the block; only people who may read the record are let in */
+    rowId?: string;
     block: string;
     /** A random id of the frame, 22 to 64 characters */
     client: string;

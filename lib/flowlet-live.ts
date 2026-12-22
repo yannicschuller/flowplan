@@ -2,7 +2,9 @@
 // docs/specs/flowlets.md "Surfaces"): `live.send` in the frame, the grant
 // "live". The messages pass through and are never stored or logged.
 //
-// - A room is one block: the Flowlet, the page that hosts it and the
+// - A room is one block: the Flowlet, the page that hosts it (with the
+//   record, for a block in a record's content: only who may read the record
+//   is let in, and without naming it one is in another room) and the
 //   block's own id (a document's block id, a dashboard's tile, a database
 //   view, a whiteboard element). The block joins it, says so again every
 //   REJOIN_MS and leaves; a membership ends by itself after MEMBER_MS.
@@ -25,6 +27,7 @@ import { one } from "./db";
 import { requirePlaintext } from "./e2ee-server";
 import { requireUnlocked } from "./journal-extras";
 import { pageRole } from "./permissions";
+import { rowRole } from "./row-access";
 import { sendInWorkspace } from "./workspace-live";
 import { approvedGrantsOf, requireHost } from "./flowlets";
 import { MAX_LIVE_BYTES, LIVE_PER_SECOND } from "./flowlet-manifest";
@@ -43,7 +46,7 @@ type Room = { workspaceId: string; pageId: string; members: Map<string, { user: 
 const holder = globalThis as unknown as { flowplanFlowletLive?: { rooms: Map<string, Room>; checked: Map<string, { until: number; workspaceId: string }>; bus: boolean } };
 const state = (holder.flowplanFlowletLive ??= { rooms: new Map(), checked: new Map(), bus: false });
 
-type Meta = { room: string; workspaceId: string; pageId: string };
+type Meta = { room: string; workspaceId: string; pageId: string; rowId?: string };
 type BusMessage = ({ k: "join"; client: string; user: string } & Meta) | ({ k: "leave"; client: string } & Meta) | ({ k: "message"; client: string; from: string; data: unknown } & Meta);
 function listen() {
   if (state.bus) return;
@@ -83,15 +86,21 @@ async function deliver(meta: Meta, client: string, from: string, data: unknown) 
   const now = Date.now();
   const people = new Set([...room.members].filter(([id, m]) => id !== client && m.until > now).map(([, m]) => m.user));
   if (!people.size) return;
-  await sendInWorkspace(meta.workspaceId, people, { type: "flowlet", room: meta.room, from, data }, async (user) => await mayRead(user, meta.pageId));
+  await sendInWorkspace(meta.workspaceId, people, { type: "flowlet", room: meta.room, from, data }, async (user) => await mayRead(user, meta.pageId, meta.rowId));
 }
-async function mayRead(user: Identity, pageId: string) {
-  const key = `read|${user.id}|${pageId}`;
+async function mayRead(user: Identity, pageId: string, rowId?: string) {
+  const key = `read|${user.id}|${hostKey(pageId, rowId)}`;
   if ((state.checked.get(key)?.until ?? 0) > Date.now()) return true;
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId);
   if (!page || !(await pageRole(user, page))) return false;
+  if (rowId && !(await mayReadRow(user, page, rowId))) return false;
   state.checked.set(key, { until: Date.now() + CHECK_MS, workspaceId: page.workspace_id });
   return true;
+}
+
+async function mayReadRow(user: Identity, page: Page, rowId: string) {
+  const row = await one<{ id: string; access: string; created_by: string | null }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
+  return !!row && !!(await rowRole(user, page, row));
 }
 
 const uuid = z.uuid();
@@ -99,20 +108,23 @@ const input = z.object({
   op: z.enum(["join", "send", "leave"]),
   pluginId: uuid,
   pageId: uuid,
+  // The record whose content holds the block.
+  rowId: uuid.optional(),
   block: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
   // The frame's own random id (components/flowlet-block.ts).
   client: z.string().regex(/^[A-Za-z0-9_-]{22,64}$/),
   data: z.unknown().optional(),
 });
-const roomKey = (pluginId: string, pageId: string, block: string) => `${pluginId}|${pageId}|${block}`;
+const hostKey = (pageId: string, rowId?: string) => (rowId ? `${pageId}/${rowId}` : pageId);
+const roomKey = (pluginId: string, pageId: string, block: string, rowId?: string) => `${pluginId}|${hostKey(pageId, rowId)}|${block}`;
 
-// POST /api/flowlets/live {op, pluginId, pageId, block, client, data?}
+// POST /api/flowlets/live {op, pluginId, pageId, rowId?, block, client, data?}
 export async function flowletLive(user: Identity, body: unknown) {
   const b = input.parse(body);
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht verfügbar.");
   listen();
-  const room = roomKey(b.pluginId, b.pageId, b.block);
+  const room = roomKey(b.pluginId, b.pageId, b.block, b.rowId);
   if (b.op === "leave") {
     const known = state.rooms.get(room);
     if (known?.members.get(b.client)?.user === user.id) {
@@ -125,8 +137,8 @@ export async function flowletLive(user: Identity, body: unknown) {
   // Counted before anything is read.
   if (!allow(`flowlet-live:${user.id}`, PERSON_PER_SECOND, 1000) || (b.op === "send" && !allow(`flowlet-live:${user.id}:${room}`, LIVE_PER_SECOND, 1000)))
     throw new HttpError(429, "Zu viele Nachrichten in kurzer Zeit.");
-  const workspaceId = await requireLive(user, b.pluginId, b.pageId);
-  const meta: Meta = { room, workspaceId, pageId: b.pageId };
+  const workspaceId = await requireLive(user, b.pluginId, b.pageId, b.rowId);
+  const meta: Meta = { room, workspaceId, pageId: b.pageId, rowId: b.rowId };
   const from = createHash("sha256").update(`${user.id}|${room}|${b.client}`).digest("hex").slice(0, 16);
   if (b.op === "join") {
     if (!join(meta, b.client, user.id)) throw new HttpError(429, "Zu viele Personen haben dieses Flowlet offen.");
@@ -142,14 +154,15 @@ export async function flowletLive(user: Identity, body: unknown) {
   await deliver(meta, b.client, from, data);
   return { ok: true };
 }
-async function requireLive(user: Identity, pluginId: string, pageId: string) {
-  const key = `live|${user.id}|${pluginId}|${pageId}`;
+async function requireLive(user: Identity, pluginId: string, pageId: string, rowId?: string) {
+  const key = `live|${user.id}|${pluginId}|${hostKey(pageId, rowId)}`;
   const known = state.checked.get(key);
   if (known && known.until > Date.now()) return known.workspaceId;
   const { workspaceId, grants } = await approvedGrantsOf(pluginId);
   const page = (await requireHost(user, { pageId }, workspaceId))!;
   await requireUnlocked(user, page);
   await requirePlaintext(page);
+  if (rowId && !(await mayReadRow(user, page, rowId))) throw new HttpError(404, "Datensatz nicht gefunden.");
   if (!grants.includes("live")) throw new HttpError(403, "Dieses Flowlet hat die Berechtigung live nicht.");
   if (state.checked.size > 10_000) sweep();
   state.checked.set(key, { until: Date.now() + CHECK_MS, workspaceId });

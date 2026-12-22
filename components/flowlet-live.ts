@@ -12,7 +12,7 @@ export type FlowletLiveMessage = { room: string; from: string; data: unknown };
 const REJOIN_MS = 20_000;
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
-export function joinFlowletLive(options: { pluginId: string; pageId: string; block: () => string | null | undefined; onMessage: (message: { from: { id: string }; data: unknown }) => void }) {
+export function joinFlowletLive(options: { pluginId: string; pageId: string; rowId?: string; block: () => string | null | undefined; onMessage: (message: { from: { id: string }; data: unknown }) => void }) {
   const client = `${createNonce()}${createNonce()}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   let own = "";
   let stopped = false;
@@ -24,7 +24,7 @@ export function joinFlowletLive(options: { pluginId: string; pageId: string; blo
     const response = await fetch("/api/flowlets/live", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ op, pluginId: options.pluginId, pageId: options.pageId, block: block(), client, ...(op === "send" ? { data } : {}) }),
+      body: JSON.stringify({ op, pluginId: options.pluginId, pageId: options.pageId, rowId: options.rowId, block: block(), client, ...(op === "send" ? { data } : {}) }),
       ...(op === "leave" ? { keepalive: true } : {}),
     });
     if (!response.ok) throw new Error(response.status === 429 ? "rate-limited" : response.status === 413 ? "too-large" : `http-${response.status}`);
@@ -41,7 +41,7 @@ export function joinFlowletLive(options: { pluginId: string; pageId: string; blo
   const hear = (event: Event) => {
     const message = (event as CustomEvent<FlowletLiveMessage>).detail;
     const id = block();
-    if (!id || message?.room !== `${options.pluginId}|${options.pageId}|${id}` || message.from === own) return;
+    if (!id || message?.room !== `${options.pluginId}|${options.pageId}${options.rowId ? `/${options.rowId}` : ""}|${id}` || message.from === own) return;
     options.onMessage({ from: { id: message.from }, data: message.data });
   };
   const visible = () => {

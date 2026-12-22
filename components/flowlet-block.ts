@@ -452,7 +452,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     };
     const live =
       grants.includes("live") && options.pageId && options.block
-        ? joinFlowletLive({ pluginId: plugin.id, pageId: options.pageId, block: options.block, onMessage: (message) => post({ type: "live.message", ...message }) })
+        ? joinFlowletLive({ pluginId: plugin.id, pageId: options.pageId, rowId: options.rowId, block: options.block, onMessage: (message) => post({ type: "live.message", ...message }) })
         : null;
     if (live) cleanups.push(() => live.stop());
     window.addEventListener("flowplan:workspace-changed", refresh);
