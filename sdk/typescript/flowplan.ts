@@ -9037,6 +9037,21 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/flowlets/records`, { json: body }, options);
   }
 
+  /** Report a Flowlet's event to workflows — What a Flowlet's frame sends with `flowlet.emit`: an event its manifest declares, with values of the declared types (at most 10 KB). Starts the active workflows with the trigger `trigger.flowlet.event` on it. Needs the approved grant `workflow.trigger` of the active version and edit rights on the host page (`pageId`) or, on the start page, in the workspace (`workspaceId`); never guests or encrypted spaces. At most 10 per minute, person, Flowlet and page. (POST /api/flowlets/events) */
+  async flowletEvent(body: {
+    pluginId: string;
+    pageId?: string;
+    workspaceId?: string;
+    event: string;
+    values?: Record<string, unknown>;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+  }>("POST", `/api/flowlets/events`, { json: body }, options);
+  }
+
   /** Live messages of a Flowlet's block — Since 0.16.0. Only signed in in the browser (API tokens are refused with 403). `join` and `leave` say that a frame shows the block `block` of the page, `send` passes `data` (at most 2 KB of JSON, 10 per second) to the others who have the same block open and may read the page. Nothing is stored. Needs the approved grant `live`; not in end-to-end encrypted spaces. (POST /api/flowlets/live) */
   async flowletLive(body: {
     op: "join" | "send" | "leave";

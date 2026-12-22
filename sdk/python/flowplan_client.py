@@ -5885,6 +5885,10 @@ class FlowplanClient:
         """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. A binding with a `view` applies its filter and sort; `view` in a query is what the reader searches and filters by in that view (`search`, `searchIn`, `filters`). (POST /api/flowlets/records)"""
         return self._json("POST", "/api/flowlets/records", json_body=body, headers=headers)
 
+    def flowlet_event(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Report a Flowlet's event to workflows — What a Flowlet's frame sends with `flowlet.emit`: an event its manifest declares, with values of the declared types (at most 10 KB). Starts the active workflows with the trigger `trigger.flowlet.event` on it. Needs the approved grant `workflow.trigger` of the active version and edit rights on the host page (`pageId`) or, on the start page, in the workspace (`workspaceId`); never guests or encrypted spaces. At most 10 per minute, person, Flowlet and page. (POST /api/flowlets/events)"""
+        return self._json("POST", "/api/flowlets/events", json_body=body, headers=headers)
+
     def flowlet_live(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Live messages of a Flowlet's block — Since 0.16.0. Only signed in in the browser (API tokens are refused with 403). `join` and `leave` say that a frame shows the block `block` of the page, `send` passes `data` (at most 2 KB of JSON, 10 per second) to the others who have the same block open and may read the page. Nothing is stored. Needs the approved grant `live`; not in end-to-end encrypted spaces. (POST /api/flowlets/live)"""
         return self._json("POST", "/api/flowlets/live", json_body=body, headers=headers)

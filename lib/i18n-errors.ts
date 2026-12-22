@@ -92,6 +92,15 @@ const exact: Record<string, string> = {
   "Flowlets lesen, ändern und erstellen Datensätze – löschen können sie nicht.": "Flowlets read, change and create records – they can't delete them.",
   "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.": "This Flowlet waits for its permissions to be approved.",
   "Für Flowlets nicht verfügbar.": "Not available for Flowlets.",
+  "Höchstens 200 Dateien je Flowlet-Paket.": "At most 200 files per Flowlet bundle.",
+  // Its actions and events (lib/flowlet-actions.ts, lib/workflows/nodes/flowlet.ts).
+  "Diese Aktion gibt es in der aktiven Version des Flowlets nicht.": "The Flowlet's active version does not have this action.",
+  "Dieses Ereignis steht nicht im Manifest des Flowlets.": "This event is not in the Flowlet's manifest.",
+  "Die Werte des Ereignisses sind zu groß.": "The event's values are too large.",
+  "Zu viele Ereignisse in kurzer Zeit. Bitte kurz warten.": "Too many events in a short time. Please wait a moment.",
+  "Gäste können keine Workflows starten.": "Guests cannot start workflows.",
+  "Die Angaben der Flowlet-Aktion sind ungültig.": "The Flowlet action's settings are not valid.",
+  "Der Eintrag gehört nicht zur gewählten Datenbank.": "The record does not belong to the chosen database.",
   "Flowlets sind auf dieser Instanz ausgeschaltet.": "Flowlets are switched off on this instance.",
   "Bitte Ursprünge wie https://api.example.org angeben.": "Please give origins like https://api.example.org.",
   // Relations matched by another property in the import (#1268, lib/import-relations.ts).
@@ -2497,6 +2506,11 @@ const patterns: [RegExp, string][] = [
   [/^Die Ansicht zeigt (\d+) Einträge\. Filtere sie auf höchstens (\d+) Empfänger\.$/s, "The view shows $1 records. Filter it to at most $2 recipients."],
   [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],
   // Flowlets (#1318).
+  [/^Unbekannter Wert: (.+)$/s, "Unknown value: $1"],
+  [/^Es fehlt ein Wert: (.+)$/s, "A value is missing: $1"],
+  [/^(.+): Wert passt nicht zum Typ (.+)\.$/s, "$1: the value does not fit the type $2."],
+  [/^(.+): Diese Person ist kein Mitglied\.$/s, "$1: this person is not a member."],
+  [/^Die Eingabe (.+) gibt es in der Aktion nicht mehr\.$/s, "The action no longer has the input $1."],
   [/^Unzulässiger Dateiname im Paket: (.+)$/s, "A file name in the bundle is not allowed: $1"],
   [/^Dieser Dateityp ist in Flowlets nicht erlaubt: (.+)$/s, "This file type is not allowed in Flowlets: $1"],
   [/^Die Datei ist größer als 2 MB: (.+)$/s, "The file is larger than 2 MB: $1"],

@@ -59,6 +59,8 @@ export type FlowletMount = {
 };
 
 const RATE = 60;
+// Events for workflows a block may send per minute (the server counts too).
+const EVENTS_PER_MINUTE = 10;
 // Labels of the grants, for the approval and the settings.
 export function grantLabel(grant: string, t: (de: string, en: string) => string = tr) {
   if (isNetworkGrant(grant)) return t(`Anfragen an ${networkOrigin(grant)}`, `Requests to ${networkOrigin(grant)}`);
@@ -121,6 +123,8 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   let observer: MutationObserver | null = null;
   const cleanups: (() => void)[] = [];
   let nonce = createNonce();
+  // When the block sent events (kept when the frame starts again).
+  let events: number[] = [];
   const readOnly = !options.editable;
   const consent = plugin.consent!;
   const sources = block.dataSources || [];
@@ -463,6 +467,22 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
           return answer(message.id, records("update", message.source, { recordId: message.recordId, values: message.values }));
         case "records.create":
           return answer(message.id, records("create", message.source, { values: message.values }));
+        case "event.emit": {
+          events = events.filter((at) => at > now - 60_000);
+          if (events.length >= EVENTS_PER_MINUTE) return reply(message.id, { ok: false, error: "rate-limited" });
+          events.push(now);
+          return answer(
+            message.id,
+            fetch("/api/flowlets/events", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pluginId: plugin.id, ...host, event: message.event, values: message.values }),
+            }).then(async (response) => {
+              if (!response.ok) throw new Error(serverMessage((await response.json().catch(() => ({}))).error) || `http-${response.status}`);
+              return true;
+            }),
+          );
+        }
         case "page.open": {
           const target = message.pageId ? `page=${message.pageId}` : `page=${bindings[message.source!].database}&row=${message.recordId}`;
           window.location.hash = target;

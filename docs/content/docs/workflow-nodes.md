@@ -28,6 +28,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | Erwähnung | `trigger.mention` | Jemand wird in einer Seite, einem Eintrag oder Kommentar erwähnt. | out | `page`, `record`, `mentioned`, `actor` |
 | Manuell starten | `trigger.manual` | Startet über „Ausführen“, die API oder einen Knopf. | out | `inputs`, `startedBy`, `source` |
 | Eingehender Webhook | `trigger.webhook` | Ein anderer Dienst ruft die Adresse des Workflows auf. | out | `body`, `query`, `headers`, `receivedAt` |
+| Flowlet-Ereignis | `trigger.flowlet.event` | Ein [Flowlet meldet](/flowlet-development#ereignisse) etwas. {since=0.16.0} | out | `event`, `values`, `page`, `actor` |
 | E-Mail empfangen | `trigger.mail.received` | Eine E-Mail kommt an einer Adresse an, die an diesen Workflow geht. | out | `mail`, `authenticated` |
 | Neuer Journaltag | `trigger.journal.day` | Die Seite eines Tages wird im Journal erstellt. | out | `day`, `date`, `journal` |
 
@@ -51,6 +52,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 | --- | --- | --- | --- | --- |
 | Eintrag erstellen | `action.record.create` | Erstellt einen Eintrag in einer Datenbank. | out | `record` |
 | Eintrag ändern ⚡ | `action.record.update` | Ändert Eigenschaften eines Eintrags. | out | `record`, `before` |
+| Flowlet-Aktion | `action.flowlet.run` | [Aktion eines Flowlets](/flowlet-development#aktionen). {since=0.16.0} | out | `record` |
 | Einträge finden | `action.record.find` | Sucht Einträge nach Bedingungen. | out | `records`, `first`, `count` |
 | Vorlage anwenden ⚡ | `action.record.template` | Wendet eine Eintragsvorlage auf einen Eintrag an. | out | `record` |
 | Antwort an Anfragende | `action.record.reply` | Schickt der anfragenden Person eines Eintrags eine [Antwort per E-Mail](/inbound-email#antworten-an-anfragende), als die Person, die den Workflow aktiviert hat. Ohne Adresse im Eintrag wird der Schritt übersprungen. {since=0.14.3} | out | `record`, `sent` |
@@ -106,11 +108,7 @@ Diese Liste wird aus dem Knotenkatalog von Flowplan erzeugt; die Einstellungen j
 
 ### Beispiel: Einträge aus einem Formular automatisch benennen
 
-1. **Formularantwort** auf deine Datenbank als Auslöser.
-2. **KI: Titel erzeugen** mit **Titel für: Einen Eintrag** (**Eintrag** leer lassen) und dem Muster `[{Kategorie}] …`.
-3. Auf Wunsch **Wenn** `changed` wahr ist → **Person benachrichtigen** mit `{{…title}}`.
-
-Jede Antwort bekommt dann einen Titel wie „[Frage] Rechnungsadresse für die Bestellung im Oktober“ – außer, die Person hat selbst einen eingetragen. {since=0.13.0}
+Auslöser **Formularantwort** auf deine Datenbank, dann **KI: Titel erzeugen** mit **Titel für: Einen Eintrag** (**Eintrag** leer lassen) und dem Muster `[{Kategorie}] …`: Jede Antwort bekommt einen Titel wie „[Frage] Rechnungsadresse“, außer die Person hat selbst einen eingetragen. {since=0.13.0}
 
 ## HTTP
 
@@ -118,7 +116,7 @@ Jede Antwort bekommt dann einen Titel wie „[Frage] Rechnungsadresse für die B
 | --- | --- | --- | --- | --- |
 | HTTP-Anfrage | `http.request` | Ruft eine HTTPS-Adresse auf (fester Host). | out | `status`, `headers`, `body`, `json` |
 
-**Hosts und Weiterleitungen**: Der Host steht als fester Text im Knoten; Platzhalter gehen nur in Pfad, Abfrage, Kopfzeilen und Inhalt. Ein Lauf ruft nur die Hosts auf, die in seiner aktivierten Version fest in den HTTP-Knoten stehen (ein Test die des Entwurfs). Leitet ein Dienst mit 307 oder 308 auf einen anderen Ursprung weiter, geht der Inhalt nicht mit, und die eigenen Kopfzeilen des Knotens – etwa ein eingetragener API-Schlüssel – gehen nur an seinen eigenen Ursprung; 303 sowie 301 und 302 nach einem POST werden wie bisher zu einem GET. Eine KI-Antwort in Pfad oder Abfrage meldet die Prüfung als Hinweis. {since=0.10.0}
+**Hosts und Weiterleitungen**: Der Host steht als fester Text im Knoten; Platzhalter gehen nur in Pfad, Abfrage, Kopfzeilen und Inhalt. Ein Lauf ruft nur die Hosts aus den HTTP-Knoten seiner aktivierten Version auf (ein Test: des Entwurfs). Leitet ein Dienst auf einen anderen Ursprung weiter (307/308), gehen der Inhalt und die eigenen Kopfzeilen des Knotens, etwa ein API-Schlüssel, nicht mit; 303 sowie 301/302 nach einem POST werden zu einem GET. Eine KI-Antwort in Pfad oder Abfrage meldet die Prüfung als Hinweis. {since=0.10.0}
 
 ⚡ – kann im Sofortteil laufen: direkt beim Speichern eines Eintrags, in derselben Änderung. Einen Eintrag, den die ausführende Person nur ansehen darf, schreibt der Sofortteil nicht. {since=0.11.5}
 
