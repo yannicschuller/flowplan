@@ -64,6 +64,14 @@ const upload = async (page: Page, workspaceId: string, version: string, flowletI
   expect(response.ok()).toBe(true);
   return (await response.json()) as { id: string; hash: string };
 };
+const shot = async (page: Page, name: string) => {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: test.info().outputPath(`${name}-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+};
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 test("importing a Flowlet: refused without a trusted signature; a signed update says what is new", async ({ page }) => {
@@ -95,6 +103,7 @@ test("importing a Flowlet: refused without a trusted signature; a signed update 
   await expect(dialog.getByRole("alert")).toContainText(/keinen Schlüssel des Marketplace|nicht vom Marketplace signiert/, { timeout: 30_000 });
   await expect(dialog.getByText("Flowplan Team")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Installieren" })).toBeDisabled();
+  await shot(page, "refused");
   await dialog.getByRole("button", { name: "Verwerfen" }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -123,6 +132,7 @@ test("importing a Flowlet: refused without a trusted signature; a signed update 
   await expect(dialog.getByText(/von mara/)).toBeVisible();
   await expect(dialog.getByRole("listitem").filter({ hasText: "https://api.example.org" })).toContainText(/neu.*von der Administration nicht erlaubt/);
   await noOverflow(page);
+  await shot(page, "update");
   await dialog.getByRole("button", { name: "Neue Version holen" }).click();
   await expect(page.getByText("Neue Version geladen. Aktiviere sie unter Einstellungen → Block-Erweiterungen.")).toBeVisible();
   expect(imported).toBe(1);
@@ -142,6 +152,7 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   const publish = page.getByRole("dialog", { name: "Im Marketplace veröffentlichen" });
   await expect(publish.getByText(/Alle 5 Dateien des Flowlets werden öffentlich/)).toBeVisible({ timeout: 30_000 });
   await expect(publish.getByRole("button", { name: "Als Datei herunterladen" })).toBeEnabled();
+  await shot(page, "publish");
   await page.keyboard.press("Escape");
 
   // As if both versions had come from the Marketplace.
@@ -162,6 +173,11 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   const update = card.locator(".flowlet-version").filter({ hasText: "1.1.0" });
   await expect(update.getByText("Update", { exact: true })).toBeVisible();
   await noOverflow(page);
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, "settings");
+  await page.mouse.wheel(0, 500);
+  await update.scrollIntoViewIfNeeded();
+  await shot(page, "settings-versions");
   await update.getByRole("button", { name: "Aktivieren" }).click();
   await expect(update.getByText("Update", { exact: true })).toHaveCount(0);
   await expect(update.getByText("Aktiv", { exact: true })).toBeVisible();
