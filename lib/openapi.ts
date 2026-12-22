@@ -88,8 +88,9 @@ const pdfTemplateResult = z.object({
 
 // ---- Zod → JSON Schema ----
 
-// Zod's own converter; the schema URL and the long UUID pattern (the format
-// says enough) are dropped so the document stays readable.
+// Zod's own converter; the schema URL, the long UUID pattern (the format
+// says enough) and the implied safe-integer bounds are dropped so the
+// document stays readable.
 export function jsonSchema(schema: z.ZodType): Json {
   const out = z.toJSONSchema(schema, { unrepresentable: "any", io: "input" }) as Json;
   delete out.$schema;
@@ -98,6 +99,9 @@ export function jsonSchema(schema: z.ZodType): Json {
     if (!node || typeof node !== "object") return;
     const o = node as Json;
     if (o.format === "uuid") delete o.pattern;
+    // z.int() writes the safe-integer range as bounds; JSON integers mean that anyway.
+    if (o.maximum === Number.MAX_SAFE_INTEGER) delete o.maximum;
+    if (o.minimum === Number.MIN_SAFE_INTEGER) delete o.minimum;
     for (const value of Object.values(o)) tidy(value);
   };
   tidy(out);
@@ -4253,6 +4257,9 @@ const idempotencyKeyParam: Param = {
   schema: { type: "string", pattern: "^[A-Za-z0-9_-]{8,128}$" },
 };
 
+// Every change may meet an instance that is read-only for a move (423).
+const errorStatuses = (o: Op) => [...new Set([...(o.errors ?? [400, 401, 403, 404]), ...(idempotentOperations.has(o.id) ? [409, 422] : []), ...(o.write ? [423] : [])])];
+
 function operation(o: Op): Json {
   const responses: Json = {};
   const ok = o.ok || { description: "OK" };
@@ -4260,20 +4267,26 @@ function operation(o: Op): Json {
   responses[String(ok.status || 200)] = {
     description: ok.description,
     ...(ok.schema || ok.content ? { content: { [ok.content || "application/json"]: ok.schema ? { schema: ok.schema } : {} } } : {}),
-    ...(idempotent
-      ? { headers: { "Idempotent-Replayed": { description: "`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.", schema: { type: "string", enum: ["true"] } } } }
-      : {}),
+    ...(idempotent ? { headers: { "Idempotent-Replayed": { $ref: "#/components/headers/IdempotentReplayed" } } } : {}),
   };
-  // Every change may meet an instance that is read-only for a move (423).
-  const errors = [...new Set([...(o.errors ?? [400, 401, 403, 404]), ...(idempotent ? [409, 422] : []), ...(o.write ? [423] : [])])];
-  const params = [...(o.params || []), ...(idempotent ? [idempotencyKeyParam] : [])];
-  for (const status of [...errors].sort()) responses[String(status)] = { description: errorText[status] || "Error", content: { "application/json": { schema: ref("ErrorResponse") } } };
+  const errors = errorStatuses(o);
+  // Error answers and the Idempotency-Key header are shared components
+  // (`#/components/responses/Error<status>`, `#/components/parameters/IdempotencyKey`):
+  // one copy each instead of one per operation keeps the document small.
+  for (const status of [...errors].sort()) responses[String(status)] = { $ref: `#/components/responses/Error${status}` };
   return {
     operationId: o.id,
     tags: [o.tag],
     summary: o.summary,
     ...(o.description ? { description: o.description } : {}),
-    ...(params.length ? { parameters: params.map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(prm.description ? { description: prm.description } : {}), schema: prm.schema })) } : {}),
+    ...(o.params?.length || idempotent
+      ? {
+          parameters: [
+            ...(o.params || []).map((prm) => ({ name: prm.name, in: prm.in, required: !!prm.required, ...(prm.description ? { description: prm.description } : {}), schema: prm.schema })),
+            ...(idempotent ? [{ $ref: "#/components/parameters/IdempotencyKey" }] : []),
+          ],
+        }
+      : {}),
     ...(o.body ? { requestBody: { required: o.body.required !== false, ...(o.body.description ? { description: o.body.description } : {}), content: { [o.body.content]: { schema: o.body.schema, ...(o.body.example ? { example: o.body.example } : {}) } } } } : {}),
     responses,
     security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : o.security === "tokenOrDevice" ? [{ bearerAuth: [] }, { deviceToken: [] }] : o.security === "watch" ? [{ watchToken: [] }, { deviceToken: [] }] : [{ bearerAuth: [] }],
@@ -4336,6 +4349,15 @@ export function openApiDocument(options: { exactVersion?: boolean } = {}): Json 
         deviceToken: { type: "http", scheme: "bearer", bearerFormat: "fpd_…", description: "The device token of a mobile app installation (POST /api/mobile/register from the signed-in app). Lives as long as the session it was registered with; using it keeps a remembered session alive, and signing in again in the app moves it to the new session." },
       },
       schemas,
+      responses: Object.fromEntries(
+        [...new Set(operations.flatMap(({ op }) => errorStatuses(op)))]
+          .sort()
+          .map((status) => [`Error${status}`, { description: errorText[status] || "Error", content: { "application/json": { schema: ref("ErrorResponse") } } }]),
+      ),
+      parameters: { IdempotencyKey: { name: idempotencyKeyParam.name, in: idempotencyKeyParam.in, required: false, description: idempotencyKeyParam.description, schema: idempotencyKeyParam.schema } },
+      headers: {
+        IdempotentReplayed: { description: "`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.", schema: { type: "string", enum: ["true"] } },
+      },
     },
     webhooks: {
       delivery: {

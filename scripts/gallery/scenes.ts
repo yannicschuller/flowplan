@@ -6253,6 +6253,22 @@ async function openGuestPage(page: Page, ctx: SceneContext) {
 }
 const publicScenes: Scene[] = [
   {
+    // The HTML reference of the OpenAPI document (/api/docs) at an upload:
+    // its Idempotency-Key parameter and error answers are shared
+    // components the page resolves.
+    id: "api-docs",
+    group: "Public",
+    title: "API documentation: an operation with its parameters and answers",
+    devices: ["desktop"],
+    covers: ["app/api/docs/page.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("/api/docs");
+      const upload = page.locator("article#uploadFile");
+      await upload.getByText("Idempotency-Key", { exact: true }).waitFor();
+      await upload.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
     id: "meet-guest-start",
     group: "Public",
     title: "Meeting guest link: start page",
