@@ -120,19 +120,90 @@ widget whose Flowlet is gone; the widget shows a placeholder then.
 - Not on published pages or share links (bindings are stripped there).
 - Hosted (app.flowplan.org): all plans, `FLOWLETS_NETWORK=off`.
 
-## Later phases (epic #1318)
+## Phases for 0.16.0 (contract)
 
-- AI creation and the in-app editor: produce a ZIP (or a file map) and call
-  `uploadFlowlet`; preview by activating a draft version for the author only
-  (a `draft` flag on `plugin_versions`).
-- CLI + local preview: `POST /api/flowlets` with a token; a dev mode that
-  serves a local folder under the same CSP.
-- Views and workflow triggers: new block kinds (`form factor` in the
-  manifest), workflow node "Flowlet action" calling a declared handler.
-- Public pages and snapshots: a `records.snapshot` grant rendering a static
-  copy on publish; frames on the public host under `/ext/`.
-- Versions and templates: version notes, rollback UI, Flowlets in page
-  templates (bindings re-mapped on apply).
-- MCP: expose a Flowlet's declared actions as tools.
-- Marketplace: signed bundles (Ed25519 over the bundle hash), review in
-  flowplan-marketplace, install = upload of the signed ZIP.
+Built in parallel; this section is the contract between the parts. The
+rules of the MVP stay: a Flowlet acts with the rights of the person in front
+of it, never more; nothing can delete a record; every new power is a grant
+somebody approved; encrypted spaces stay out.
+
+**An older version ignoring `plugin_versions.draft_by` would list a draft as a
+version, not load it: only `plugins.active_version` loads.**
+
+### Versions, editor, AI (part A)
+
+- `plugin_versions.draft_by` = the author's id: a working copy. Only that person
+  may load, preview, change or delete it; it is never `active_version`, never
+  approved for others and never in lists of others. At most one draft per
+  person and Flowlet; saving replaces it. Publishing clears `draft_by`, sets
+  `note` and may activate the version. A draft does not count to the
+  50 versions. A draft's files are served only with a short-lived signed
+  token in the path that the author's session fetched (the frame has no
+  cookies).
+- A block may pin a version (`data-plugin-version`): it loads that one while
+  it exists and has an approval, else the active one with a notice.
+- The editor (settings, and "Edit" at a block for its managers): file list,
+  code, manifest, live preview in the usual sandbox with sample records made
+  from the manifest's data sources, never real ones, until the author binds a
+  database.
+- AI: produces a file map, which becomes a draft with `source = 'ai'`. The
+  model gets the description, the field names and types of a database the
+  person picks, the SDK's reference and the current files; never records.
+  A result never asks for `network:` grants. Nothing is published or approved
+  without the person seeing code and permissions.
+
+### Actions, events, CLI (part B)
+
+- `actions` in the manifest are data, not code: create or update one record
+  of a bound source. Run by the server as a person: the workflow step
+  "Flowlet action" (as the workflow's runner) and MCP tools (as the token's
+  person). The binding is chosen in the step, or named in the tool call.
+  Same path as `flowletRecords`.
+- `events` + grant `workflow.trigger`: message `event.emit { event, values }`,
+  checked against the manifest, 10 per minute and block, not in read-only
+  frames. Starts workflows with the trigger "Flowlet event" of that Flowlet
+  that the person's page belongs to.
+- CLI `flowlet` in `sdk/flowlet-cli`: `init`, `dev`, `check`, `pack`,
+  `publish` (`POST /api/flowlets`, API token from the environment or a
+  prompt, never an argument) and a `SKILL.md`. `dev` serves the folder with
+  the same CSP and a mock host with sample records.
+
+### Surfaces (part C)
+
+- `blocks[].surfaces`: `page`, `home` (both the default when left out),
+  `dashboard`, `database` (a view type "Flowlet"; the view's filter, sort and
+  search are applied by the server, the first data source is bound to the
+  view), `whiteboard` (an element with a frame). `context.surface` names it.
+- Bindings to a view apply its sort as well.
+- `live.send { data }` (at most 2 KB, 10 per second) / `live.message
+  { from: { id }, data }` with the grant `live`: to the other people who have
+  the same block open, never stored, `id` random per frame. The block's state
+  stays the stored, shared one.
+
+### Snapshots, templates (part D)
+
+- `snapshot.set { snapshot }` with the grant `snapshot`: a tree of plain
+  parts (`text`, `heading`, `list`, `table`, `bars`, `image` as a PNG/JPEG/WebP
+  data URI), at most 100 KB, validated by zod, never HTML. The host asks with
+  `snapshot.request`.
+- Published pages, share links, PDF, Markdown, HTML, print and Word show the
+  stored snapshot, never the frame. A snapshot shows what its taker could
+  see: it is taken only when a person with edit rights publishes, or presses
+  "Refresh still picture", after a notice that visitors will see it. Without
+  one: the name and "Only in Flowplan".
+- Templates and copies keep a Flowlet of the same workspace; bindings follow
+  databases copied along, others are cleared, snapshots are dropped.
+
+### Marketplace (part E)
+
+- Kind `flowlet` in flowplan-marketplace: the package holds the ZIP; the scan
+  reports files, grants, network domains, suspicious code; an administrator
+  approves. The approved version is signed with Ed25519 over
+  `flowplan-flowlet/1\n<slug>\n<version>\n<hash>`. The private key is only in
+  the marketplace's environment.
+- The server knows the public keys (`FLOWPLAN_MARKETPLACE_KEYS` replaces the
+  built-in list), checks the signature and the hash before it stores a
+  version with `source = 'marketplace'`, and shows the publisher. An update is
+  offered, never installed by itself; wider grants need an approval.
+- Without a key configured, nothing can be signed or installed from there:
+  closed, not open.

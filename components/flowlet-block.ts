@@ -57,6 +57,12 @@ export function grantLabel(grant: string, t: (de: string, en: string) => string 
       return t("Den Titel der Seite lesen", "Read the page's title");
     case "user.self":
       return t("Deinen Namen sehen (freiwillig)", "See your name (optional)");
+    case "workflow.trigger":
+      return t("Workflows mit ihren Ereignissen starten", "Start workflows with its events");
+    case "snapshot":
+      return t("Ein Standbild für veröffentlichte Seiten und Exporte liefern", "Provide a still picture for published pages and exports");
+    case "live":
+      return t("Kurze Nachrichten an andere senden, die den Block offen haben", "Send short messages to others who have the block open");
     default:
       return grant;
   }

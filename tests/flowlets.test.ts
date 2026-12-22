@@ -449,3 +449,31 @@ test("deleting a Flowlet removes its versions and approvals", async () => {
   assert.equal(await one("SELECT 1 FROM plugin_consents WHERE plugin_id=?", pluginId), undefined);
   assert.equal((await get(`/ext/${pluginId}/${uploaded.hash}/index.html`)).status, 404);
 });
+
+test("actions, events and surfaces of the manifest (#1318)", () => {
+  const base = {
+    manifestVersion: 2,
+    name: "Tasks",
+    version: "1.0.0",
+    blocks: [{ type: "tasks", label: "Tasks", surfaces: ["page", "dashboard"] }, { type: "plain", label: "Plain" }],
+    dataSources: { tasks: { name: "Tasks", properties: { title: { name: "Title", type: "text" }, done: { name: "Done", type: "checkbox" } } } },
+    grants: ["records.read", "records.create", "workflow.trigger"],
+    actions: { add: { name: "Add", source: "tasks", op: "create", inputs: { what: { name: "What", type: "text", required: true } }, values: { title: { input: "what" }, done: { value: false } } } },
+    events: { finished: { name: "Finished", values: { count: { name: "Count", type: "number" } } } },
+  };
+  const parse = (change: Record<string, unknown>) => manifestLib.flowletManifestSchema.safeParse({ ...base, ...change });
+  const ok = parse({});
+  assert.ok(ok.success);
+  assert.deepEqual([...manifestLib.blockSurfaces(ok.data, "tasks")], ["page", "dashboard"]);
+  assert.deepEqual([...manifestLib.blockSurfaces(ok.data, "plain")], ["page", "home"]);
+  const add = base.actions.add;
+  // An action needs its grant, a known source, known properties and inputs.
+  assert.equal(parse({ grants: ["records.read", "workflow.trigger"] }).success, false);
+  assert.equal(parse({ actions: { add: { ...add, source: "other" } } }).success, false);
+  assert.equal(parse({ actions: { add: { ...add, values: { secret: { value: "x" } } } } }).success, false);
+  assert.equal(parse({ actions: { add: { ...add, values: { title: { input: "other" } } } } }).success, false);
+  // Never a deletion, never code.
+  assert.equal(parse({ actions: { add: { ...add, op: "delete" } } }).success, false);
+  assert.equal(parse({ grants: ["records.read", "records.create"] }).success, false, "events need workflow.trigger");
+  assert.equal(parse({ blocks: [{ type: "tasks", label: "Tasks", surfaces: ["sidebar"] }] }).success, false);
+});

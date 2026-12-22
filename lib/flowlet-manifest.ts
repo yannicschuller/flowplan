@@ -15,7 +15,17 @@ export const FLOWLET_SDK_VERSION = "1";
 // leave it out. Network origins only where the administrators allow them
 // (lib/flowlets.ts effectiveNetwork).
 export const RECORD_GRANTS = ["records.read", "records.subscribe", "records.update", "records.create"] as const;
-export const PLAIN_GRANTS = [...RECORD_GRANTS, "page.read", "user.self"] as const;
+export const PLAIN_GRANTS = [
+  ...RECORD_GRANTS,
+  "page.read",
+  "user.self",
+  // Start the workflows that wait for one of the manifest's events.
+  "workflow.trigger",
+  // Hand over a still picture of the block for published pages and exports.
+  "snapshot",
+  // Send short-lived messages to the other people who have the block open.
+  "live",
+] as const;
 export type PlainGrant = (typeof PLAIN_GRANTS)[number];
 export const OPTIONAL_GRANTS: readonly string[] = ["user.self"];
 // "network:https://api.example.org" (an origin: scheme, host, port; HTTPS only).
@@ -59,6 +69,27 @@ export type DataSource = z.infer<typeof dataSourceSchema>;
 // A relative path inside the bundle (no scheme, no "..", no backslash).
 export const BUNDLE_PATH = /^(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}(\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}){0,7}$/;
 const bundlePath = z.string().trim().regex(BUNDLE_PATH, "Der Einstieg muss ein Pfad im Paket sein.");
+// Where a block type can be used (docs/specs/flowlets.md "Surfaces").
+export const FLOWLET_SURFACES = ["page", "home", "dashboard", "database", "whiteboard"] as const;
+export type FlowletSurface = (typeof FLOWLET_SURFACES)[number];
+const field = z.object({ name, type: z.enum(PROPERTY_TYPES), required: z.boolean().default(false) });
+const fields = z.record(key, field).refine((value) => Object.keys(value).length <= 20, "Höchstens 20 Felder.");
+// An action is data, never code: Flowplan itself creates or changes one
+// record with it (workflow step, MCP tool). A value is fixed or one input.
+export const flowletActionSchema = z.object({
+  name,
+  description: z.string().trim().max(300).optional(),
+  source: key,
+  op: z.enum(["create", "update"]),
+  inputs: fields.default({}),
+  values: z
+    .record(key, z.union([z.object({ input: key }).strict(), z.object({ value: z.union([z.string().max(500), z.number(), z.boolean()]) }).strict()]))
+    .refine((value) => Object.keys(value).length >= 1 && Object.keys(value).length <= 30, "1 bis 30 Eigenschaften."),
+});
+export type FlowletAction = z.infer<typeof flowletActionSchema>;
+// An event a block may report to workflows, with its values.
+export const flowletEventSchema = z.object({ name, description: z.string().trim().max(300).optional(), values: fields.default({}) });
+export type FlowletEvent = z.infer<typeof flowletEventSchema>;
 const settingField = z.object({
   type: z.enum(["string", "number", "boolean"]),
   label: z.string().trim().min(1).max(80),
@@ -82,6 +113,7 @@ export const flowletManifestSchema = z
           entry: bundlePath.optional(),
           // The data sources this block type uses (keys of dataSources).
           dataSources: z.array(key).max(5).optional(),
+          surfaces: z.array(z.enum(FLOWLET_SURFACES)).min(1).max(FLOWLET_SURFACES.length).optional(),
         }),
       )
       .min(1)
@@ -92,6 +124,14 @@ export const flowletManifestSchema = z
       .refine((value) => Object.keys(value).length <= 5, "Höchstens 5 Datenquellen.")
       .default({}),
     grants: z.array(flowletGrant).max(20).default([]),
+    actions: z
+      .record(key, flowletActionSchema)
+      .refine((value) => Object.keys(value).length <= 10, "Höchstens 10 Aktionen.")
+      .default({}),
+    events: z
+      .record(key, flowletEventSchema)
+      .refine((value) => Object.keys(value).length <= 10, "Höchstens 10 Ereignisse.")
+      .default({}),
     size: z
       .object({
         height: z.number().int().min(MIN_FRAME_HEIGHT).max(MAX_FRAME_HEIGHT).default(DEFAULT_FRAME_HEIGHT),
@@ -109,12 +149,29 @@ export const flowletManifestSchema = z
         if (!manifest.dataSources[source]) ctx.addIssue({ code: "custom", path: ["blocks"], message: `Unbekannte Datenquelle: ${source}` });
     if (manifest.grants.some((g) => g.startsWith("records.")) && !Object.keys(manifest.dataSources).length)
       ctx.addIssue({ code: "custom", path: ["dataSources"], message: "Datensatz-Berechtigungen brauchen eine Datenquelle." });
+    for (const [id, action] of Object.entries(manifest.actions)) {
+      const issue = (message: string) => ctx.addIssue({ code: "custom", path: ["actions", id], message });
+      const properties = manifest.dataSources[action.source]?.properties;
+      if (!properties) issue(`Unbekannte Datenquelle: ${action.source}`);
+      if (!manifest.grants.includes(`records.${action.op}`)) issue(`Die Aktion braucht die Berechtigung records.${action.op}.`);
+      for (const [property, value] of Object.entries(action.values)) {
+        if (properties && !properties[property]) issue(`Unbekannte Eigenschaft: ${property}`);
+        if ("input" in value && !action.inputs[value.input]) issue(`Unbekannte Eingabe: ${value.input}`);
+      }
+    }
+    if (Object.keys(manifest.events).length && !manifest.grants.includes("workflow.trigger"))
+      ctx.addIssue({ code: "custom", path: ["events"], message: "Ereignisse brauchen die Berechtigung workflow.trigger." });
   })
   .transform((manifest) => ({ ...manifest, grants: [...new Set(manifest.grants)].sort() }));
 export type FlowletManifest = z.infer<typeof flowletManifestSchema>;
 // The data sources a block type uses: its own list, else all of them.
 export const blockSources = (manifest: FlowletManifest, blockType: string) =>
   manifest.blocks.find((b) => b.type === blockType)?.dataSources ?? Object.keys(manifest.dataSources);
+
+// Where a block type can be used: what it says, else pages and the start
+// page (as before surfaces existed).
+export const blockSurfaces = (manifest: FlowletManifest, blockType: string): readonly FlowletSurface[] =>
+  manifest.blocks.find((b) => b.type === blockType)?.surfaces ?? ["page", "home"];
 
 // ---- Grants and approvals ----
 
