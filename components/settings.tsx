@@ -6,10 +6,10 @@
 // (components/settings/start.tsx), #settings/<section> a personal section,
 // #settings/instance/<section> one of the instance; the old #admin/… lead
 // there (lib/settings-sections.ts). docs/settings-architecture.md
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/lib/admin-summary";
-import { settingsHash, type GroupMeta, type Text } from "@/lib/settings-sections";
+import { parseSettingsHash, settingsHash, type GroupMeta, type Text } from "@/lib/settings-sections";
 import { sectionVisible } from "@/lib/settings-level";
 import { settingsWithoutAi } from "@/lib/settings-ai";
 import { useModuleShown } from "@/lib/feature-modules-client";
@@ -20,9 +20,9 @@ import { useT } from "./i18n";
 import { api } from "./ui";
 import { useAiQuota } from "./ai-quota";
 import { SettingsDetail, useSettingsRoute, type TileSummary } from "./settings/shell";
-import { groupsOf, sectionDefs, type SectionDef } from "./settings/registry";
+import { groupsOf, preloadSection, sectionDefs, type SectionDef } from "./settings/registry";
 import { UserSettingsProvider, type UserSettingsProps } from "./settings/user-context";
-import { AdminProvider, useAdmin } from "./settings/admin-context";
+import { AdminProvider, useAdmin, useAdminOrNull, type AdminView } from "./settings/admin-context";
 import { userTiles } from "./settings/user/tiles";
 import { adminTiles } from "./settings/admin/tiles";
 import { SettingsNav } from "./settings/nav";
@@ -36,43 +36,81 @@ const ADMIN_GROUPS = groupsOf("admin");
 // storage check and the push relay check have their own button): no
 // second "Aktualisieren".
 const OWN_REFRESH = new Set(["monitoring", "storage", "push"]);
+// Instance sections that do not read /api/admin (they load their own
+// data): no early request for them.
+const OWN_DATA = new Set(["monitoring", "push", "messengers", "threats", "ai"]);
+// The parts of /api/admin a section shows besides the base (its
+// useAdminData), asked together with the address.
+const SECTION_VIEWS: Record<string, AdminView[]> = { users: ["base", "people"], signin: ["base", "people"], storage: ["base", "people"], audit: ["base", "audit"] };
 
-export default function Settings(props: UserSettingsProps) {
+// Memoised: a render of the app (presence, notifications, toasts) renders
+// the settings again only when one of their props changed.
+export default memo(function Settings(props: UserSettingsProps) {
   const admin = !!props.boot.user.isAdmin;
+  const { mutate: parentMutate } = props;
+  // Every change made in the settings makes the instance's summary stale
+  // (the tiles of the start page load it again when they show next).
+  const mutate = useCallback(
+    (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+      summaryKept = null;
+      return parentMutate(b, options);
+    },
+    [parentMutate],
+  );
+  const own = { ...props, mutate };
   return (
-    <UserSettingsProvider {...props}>
+    <UserSettingsProvider {...own}>
       {admin ? (
-        <AdminProvider mutate={props.mutate} onError={props.onError}>
-          <SettingsScreen {...props} />
+        <AdminProvider mutate={mutate} onError={props.onError} userId={props.boot.user.id}>
+          <SettingsScreen {...own} />
         </AdminProvider>
       ) : (
-        <SettingsScreen {...props} />
+        <SettingsScreen {...own} />
       )}
     </UserSettingsProvider>
   );
-}
+});
 
 // The instance's facts (/api/admin/summary) for the start page and the
-// sidebar's lines; admins only. Loaded again whenever the start page shows
-// (after changes in a section) and with "Aktualisieren".
-function useAdminSummary(enabled: boolean, onHome: boolean, onError: (message: string) => void) {
-  const [summary, setSummary] = useState<AdminSummary | null>(null);
+// sidebar's lines; admins only. Kept while the app runs (one per
+// administrator): the start page shows the last answer at once and loads
+// again only when it is older than SUMMARY_FRESH_MS or a change was made
+// in the settings since; "Aktualisieren" always loads.
+const SUMMARY_FRESH_MS = 30_000;
+let summaryKept: { userId: string; summary: AdminSummary; at: number } | null = null;
+function useAdminSummary(enabled: boolean, userId: string, onHome: boolean, onError: (message: string) => void) {
+  const [summary, setSummary] = useState<AdminSummary | null>(() => (summaryKept?.userId === userId ? summaryKept.summary : null));
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const load = useCallback(async () => {
     try {
-      setSummary(await api<AdminSummary>("/api/admin/summary"));
+      const next = await api<AdminSummary>("/api/admin/summary");
+      summaryKept = { userId, summary: next, at: Date.now() };
+      setSummary(next);
     } catch (e) {
       errorRef.current((e as Error).message);
     }
-  }, []);
-  const loaded = summary !== null;
+  }, [userId]);
   useEffect(() => {
-    if (enabled && (onHome || !loaded)) void load();
-    // Only a change of page loads again, not the answer itself.
+    if (!enabled || !onHome) return;
+    const fresh = summaryKept?.userId === userId && Date.now() - summaryKept.at < SUMMARY_FRESH_MS;
+    if (fresh) setSummary(summaryKept!.summary);
+    else void load();
+  }, [enabled, onHome, userId, load]);
+  // Opened straight into a section: the sidebar's lines need it once.
+  useEffect(() => {
+    if (enabled && !onHome && summaryKept?.userId !== userId) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, onHome, load]);
+  }, [enabled]);
   return { summary, load };
+}
+
+// A link to a section under the pointer, the finger or the focus: its code
+// starts loading now (components/settings/registry.tsx preloadSection).
+function preloadLink(event: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) {
+  const link = (event.target as Element | null)?.closest?.("a[href^='#settings']");
+  const parsed = link ? parseSettingsHash(link.getAttribute("href") || "") : null;
+  if (parsed?.section) preloadSection(parsed.area, parsed.section);
 }
 
 // "Aktualisieren" in the header of an instance section: the section's data
@@ -114,7 +152,15 @@ function SettingsScreen(props: UserSettingsProps) {
   const user = useMemo(() => (aiShown ? USER : settingsWithoutAi(USER)), [aiShown]);
   const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : user).find((s) => s.id === route.section) || null : null;
   const onHome = !found;
-  const { summary, load: loadSummary } = useAdminSummary(admin, onHome, props.onError);
+  const { summary, load: loadSummary } = useAdminSummary(admin, boot.user.id, onHome, props.onError);
+  // An instance section's data starts loading with the address, not only
+  // once the section's code has arrived and mounted (it shares this request).
+  const adminCtx = useAdminOrNull();
+  const ensureAdmin = adminCtx?.ensure;
+  const needsAdmin = !!found && found.area === "admin" && !OWN_DATA.has(found.id);
+  useEffect(() => {
+    if (needsAdmin && found) ensureAdmin?.(...(SECTION_VIEWS[found.id] ?? ["base"]));
+  }, [needsAdmin, ensureAdmin, found?.id]);
   // The instance's addresses are for admins: everyone else gets the start page.
   const refused = route.area === "admin" && !admin;
   // #settings/instance: the instance's overview (the sidebar's "Übersicht"
@@ -141,7 +187,14 @@ function SettingsScreen(props: UserSettingsProps) {
   const group = found ? groups.find((g) => g.id === found.group && g.area === found.area) : undefined;
   const crumb = group ? (found?.area === "admin" ? t(`Instanz › ${tx(group.title)}`, `Instance › ${tx(group.title)}`) : groupName(group)) : "";
   return (
-    <div ref={root} className={`utility-content settings-shell settings-page sv${found?.area === "admin" ? " admin-page" : ""}`} data-area={found?.area ?? "settings"}>
+    <div
+      ref={root}
+      className={`utility-content settings-shell settings-page sv${found?.area === "admin" ? " admin-page" : ""}`}
+      data-area={found?.area ?? "settings"}
+      onPointerOver={preloadLink}
+      onPointerDown={preloadLink}
+      onFocus={preloadLink}
+    >
       <div className="sv-layout" data-home={onHome ? "true" : "false"}>
         <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
         <div className="sv-main">
