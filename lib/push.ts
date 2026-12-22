@@ -318,12 +318,14 @@ export async function flushPushQueue(
     link: string | null;
     subtype: string | null;
     params: string | null;
+    actor_id: string | null;
+    excerpt: string | null;
     device_id: string | null;
     relay_token: string | null;
     public_key: string | null;
     push_enabled: number | null;
   }>(
-    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,n.params,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
+    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,n.params,n.actor_id,n.excerpt,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
     now,
   );
   const relay = relayConfig();
@@ -524,6 +526,8 @@ type RelayJob = {
   link: string | null;
   subtype?: string | null;
   params?: string | null;
+  actor_id?: string | null;
+  excerpt?: string | null;
   device_id: string | null;
   relay_token: string | null;
   public_key: string | null;
@@ -538,10 +542,13 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     approvalId = await approvalData(category, job.notification_id),
     ring = await ringData(job);
   const token = openSecret(job.relay_token!, relayTokenAad(job.device_id!));
+  // Behind a journal PIN not entered: only the general notice.
+  const withText = !!(content && job.body && !(await (await lockedNotification())(job)));
+  // A chat message or mention as a conversation (#1468, lib/push-conversation.ts).
+  const chat = withText && !ring ? await (await import("./push-conversation")).pushConversation(job, locale) : null;
   const plaintext = plaintextJson({
     title: "Flowplan",
-    // Behind a journal PIN not entered: only the general notice.
-    body: content && job.body && !(await (await lockedNotification())(job)) ? (await pushText(job, locale)).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
+    body: withText ? (await pushText(job, locale)).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
     url: new URL(notificationUrl(job), `${instance}/`).toString(),
     id: job.notification_id,
     category,
@@ -554,7 +561,7 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
       ring
         ? { ...(job.kind ? { kind: job.kind } : {}), ...ring, ticket: await (await import("./calls/app-tokens")).createAnswerTicket(job.user_id, job.device_id!, ring.call) }
         : job.kind || approvalId
-          ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}) }
+          ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}), ...(chat ? { chat } : {}) }
           : null,
     sentAt: Math.floor(Date.now() / 1000),
   });
