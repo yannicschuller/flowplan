@@ -49,8 +49,8 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `test-results/pdf-templates-editor-${info.project.name}.png` });
   if (await panes.isVisible()) {
-    // The code at the size of the other code fields, lines not wrapped.
-    expect(await source.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).whiteSpace])).toEqual(["13px", "pre"]);
+    // The code at the size of the other code fields (a phone here), lines not wrapped.
+    expect(await source.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).whiteSpace])).toEqual(["15px", "pre"]);
     await pane("Vorschau");
     await expect(editor.locator(".pdf-template-page").first()).toBeVisible();
     await page.screenshot({ path: `test-results/pdf-templates-preview-${info.project.name}.png` });

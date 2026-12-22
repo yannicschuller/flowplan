@@ -5326,6 +5326,10 @@ tr:hover .row-open,
     --timeline-label: 140px;
     width: calc(140px + var(--timeline-width));
   }
+  /* Closer together, so the larger text keeps the header to three lines. */
+  .timeline-controls {
+    column-gap: 4px;
+  }
   .timeline-controls strong {
     order: -1;
     flex-basis: 100%;
@@ -32147,7 +32151,7 @@ h3 .block-reactions {
    screens) instead of covering it (#688) – unless it stands above the
    keyboard. */
 html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
-  bottom: calc(84px + var(--safe-bottom));
+  bottom: calc(88px + var(--safe-bottom));
 }
 /* A banner above the top bar (demo, announcement, offline, signed out) takes
    the status bar's room instead, and the top bar under it needs none. */
@@ -48356,6 +48360,15 @@ html.native-app body {
   background: none;
   color: var(--secondary);
   cursor: pointer;
+}
+/* On a phone the date, a person and + share one line. */
+@media (max-width: 767px) {
+  .meeting-meta {
+    gap: 4px;
+  }
+  .meeting-block .meeting-chip {
+    font-size: var(--text-sm);
+  }
 }
 .meeting-add-person:hover,
 .meeting-add-person[aria-expanded="true"] {
