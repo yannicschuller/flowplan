@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -36,7 +36,16 @@ async function askForCode(request: APIRequestContext): Promise<Pairing> {
   return (await response.json()) as Pairing;
 }
 
-test.afterEach(() => setDisplays(false));
+// General and content go one after the other: the button stays until both are stored.
+const saved = (dialog: Locator) => expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+
+test.afterEach(() => {
+  setDisplays(false);
+  // What a failed test left behind.
+  const d = db();
+  d.prepare("DELETE FROM displays WHERE name IN ('Empfang','Küche','Wohnzimmer')").run();
+  d.close();
+});
 
 test("a display is paired from its QR code, gets content and a message, and is removed", async ({ page, playwright }) => {
   setDisplays(false);
@@ -80,7 +89,7 @@ test("a display is paired from its QR code, gets content and a message, and is r
   await dialog.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(dialog.getByRole("group", { name: "Playlist" })).toContainText("Willkommen im Haus");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(dialog.getByText("Ungespeicherte Änderungen")).toHaveCount(0);
+  await saved(dialog);
 
   // The screen fetches its token and reads what is on.
   const polled = await (await screen.post("/api/display/pair/poll", { data: { pairId: pairing.pairId, secret: pairing.secret } })).json();
@@ -138,7 +147,7 @@ test("times: windows and playlists by time of day are saved", async ({ page, pla
   await dialog.getByRole("button", { name: "Playlist hinzufügen" }).click();
   await dialog.getByLabel("Name der Playlist").fill("Frühstück");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(dialog.getByText("Ungespeicherte Änderungen")).toHaveCount(0);
+  await saved(dialog);
   await dialog.getByRole("tab", { name: "Inhalte" }).click();
   await expect(dialog.getByRole("group", { name: /^Frühstück/ })).toBeVisible();
   const d = db();
@@ -182,7 +191,7 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
   await expect(dialog.getByLabel("Zum Präsentieren freigeben")).toHaveCount(0);
   await dialog.getByLabel("Name").fill("Küche");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("dialog", { name: "Küche" }).getByText("Ungespeicherte Änderungen")).toHaveCount(0);
+  await saved(page.getByRole("dialog", { name: "Küche" }));
 
   const polled = await (await screen.post("/api/display/pair/poll", { data: { pairId: pairing.pairId, secret: pairing.secret } })).json();
   const headers = { Authorization: `Bearer ${polled.token}` };
