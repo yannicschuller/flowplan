@@ -1787,6 +1787,7 @@ const exact: Record<string, string> = {
   "Ungültiger API-Schlüssel.": "Invalid API key.",
   "Ungültiger Modellname.": "Invalid model name.",
   "Ungültiger Wert für reasoning_effort.": "Invalid value for reasoning_effort.",
+  "Die Anweisungen sind zu lang (höchstens 4000 Zeichen).": "The instructions are too long (at most 4000 characters).",
   "Herunterladen fehlgeschlagen.": "Download failed.",
   "Unbekannte KI-Funktion.": "Unknown AI feature.",
   "KI ist in der Demo nicht verfügbar.": "AI is not available in the demo.",

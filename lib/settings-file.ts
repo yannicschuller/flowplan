@@ -97,7 +97,7 @@ export type SecretPath = (typeof SECRET_PATHS)[number];
 // workspace, #846): "feedback" itself is in the file; "form" on an
 // instance without a chosen form is refused.
 const NOT_IN_FILE = new Set(["starterSpace", "starterBy", "feedbackForm"]);
-const AI_SETTING_KEYS = ["enabled", "provider", "access", "guests", "userProviders", "features", "semanticSearch", "device", "tokens", "prices", "currency"] as const;
+const AI_SETTING_KEYS = ["enabled", "provider", "access", "guests", "userProviders", "features", "semanticSearch", "device", "tokens", "prices", "currency", "instructions"] as const;
 // The scopes of rules the file carries (not single accounts).
 const RULE_SCOPES = ["instance", "default", "role", "group"] as const;
 // Built on first use: the stores' modules import this one in a cycle

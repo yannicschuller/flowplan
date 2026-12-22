@@ -136,6 +136,7 @@ Under **Settings → AI**:
 - **Use AI features:** switch AI off for yourself entirely – or single features.
 - **On this device (Apple):** whether Apple Intelligence is available here and whether Flowplan should use it – **When possible (default)**, **Only without AI on the server** or **Off** ([on-device AI](#on-device-ai-apple)).
 - **Set up own provider** (if administrators allow it): provider, address, model and your key. Your own providers need public `https` addresses. If there is an instance provider too, choose under **Which provider to use** between **The instance's** and **My own**.
+- **My instructions** ([details](/ai-writing#custom-instructions)). {since=0.16.0}
 
 **Model:** below **Provider in use** you see the model that works for you. If the administrators set it for you or your group, it says **Set by the administration** ([model per person and group](/ai-quotas#model-per-person-and-group)). {since=0.11.0}
 

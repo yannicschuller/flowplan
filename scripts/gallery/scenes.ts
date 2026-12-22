@@ -1844,6 +1844,54 @@ const pages: Scene[] = [
       await waitDialog(page, `Members of “${name}”`);
     },
   },
+  // Custom instructions (#1457): the administration's field with a local
+  // provider, and a person's "My instructions" – the server's own answers
+  // with AI on and the texts filled in (nothing is saved).
+  {
+    id: "admin-ai-instructions",
+    group: "Admin",
+    title: "AI: custom instructions",
+    covers: ["components/ai-settings.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/ai/admin",
+        async (route) => {
+          const response = await route.fetch();
+          const d = await response.json();
+          d.settings = {
+            ...d.settings,
+            enabled: true,
+            provider: { kind: "openai", baseUrl: "http://lemonade.lan:8000/api/v1", model: "local-model", embeddingModel: "" },
+            instructions: "Always write European Portuguese (PT-PT): “ficheiro”, not “arquivo”; “palavra-passe”, not “senha”; “estar a + infinitivo” instead of gerunds.",
+          };
+          await route.fulfill({ response, json: d });
+        },
+      );
+      await ctx.open("#settings/instance/ai/ai-instructions");
+      await page.locator("#ai-instructions-text").waitFor();
+    },
+  },
+  {
+    id: "settings-ai-instructions",
+    group: "Settings",
+    title: "AI: my instructions",
+    covers: ["components/ai-settings.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/ai/settings",
+        async (route) => {
+          const response = await route.fetch();
+          const d = await response.json();
+          d.instance = { ...d.instance, enabled: true, provider: true, instructions: true };
+          d.settings = { ...d.settings, enabled: true, instructions: "Use British spelling and keep sentences short." };
+          d.status = { ...d.status, enabled: true, provider: { kind: "ollama", model: "local-model", host: "ollama", source: "instance", local: true } };
+          await route.fulfill({ response, json: d });
+        },
+      );
+      await ctx.open("#settings/ai");
+      await page.locator("#ai-my-instructions-text").scrollIntoViewIfNeeded();
+    },
+  },
   // Push: rotating the relay's signing key, with or without a transition.
   {
     id: "admin-push-rotate",

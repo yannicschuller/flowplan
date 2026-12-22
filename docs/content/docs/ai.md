@@ -136,6 +136,7 @@ Unter **Einstellungen → KI**:
 - **KI-Funktionen verwenden:** KI für dich ganz ausschalten – oder einzelne Funktionen.
 - **Auf diesem Gerät (Apple):** ob Apple Intelligence hier verfügbar ist und ob Flowplan es nutzen soll – **Wenn möglich (Standard)**, **Nur ohne KI auf dem Server** oder **Aus** ([KI auf dem Gerät](#ki-auf-dem-geraet-apple)).
 - **Eigenen Anbieter einrichten** (wenn die Administration es erlaubt): Anbieter, Adresse, Modell und dein Schlüssel. Eigene Anbieter müssen öffentliche `https`-Adressen haben. Gibt es auch einen Anbieter der Instanz, wählst du unter **Welchen Anbieter verwenden** zwischen **Den der Instanz** und **Meinen eigenen**.
+- **Meine Anweisungen** ([Details](/ai-writing#eigene-anweisungen)). {since=0.16.0}
 
 **Modell:** Unter **Verwendeter Anbieter** steht das Modell, das für dich arbeitet. Hat die Administration es für dich oder deine Gruppe festgelegt, steht dort **Von der Administration festgelegt** ([Modell je Person und Gruppe](/ai-quotas#modell-je-person-und-gruppe)). {since=0.11.0}
 

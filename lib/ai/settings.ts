@@ -22,13 +22,16 @@
 //   FLOWPLAN_AI_TOKENS=off              API tokens never reach AI and
 //                                       transcription, even with the
 //                                       "KI und Transkription" permission
+//   FLOWPLAN_AI_INSTRUCTIONS / _FILE    custom instructions added to every
+//                                       request with the instance's provider
+//                                       (#1457, lib/ai/instructions.ts)
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { all, audit, one, run } from "../db";
 import { requireAdmin } from "../permissions";
 import type { Identity } from "../types";
-import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, REASONING_EFFORT_MAX, reasoningEffortValue, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "./features";
+import { AI_DEFAULTS, AI_FEATURE_IDS, AI_INSTRUCTIONS_MAX, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, REASONING_EFFORT_MAX, reasoningEffortValue, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "./features";
 import { keyHint, openSecret, sealSecret, secretsKeySource } from "./secrets";
 import { checkAiUrl } from "./transport";
 
@@ -48,6 +51,11 @@ export const aiProviderSchema = z.object({
     .optional(),
 });
 export type AiProviderSettings = z.infer<typeof aiProviderSchema>;
+// Custom instructions (#1457): plain text, added after Flowplan's own
+// system prompt (lib/ai/instructions.ts).
+// (The message names AI_INSTRUCTIONS_MAX.)
+const INSTRUCTIONS_TOO_LONG = "Die Anweisungen sind zu lang (höchstens 4000 Zeichen).";
+export const aiInstructionsSchema = z.string().trim().max(AI_INSTRUCTIONS_MAX, INSTRUCTIONS_TOO_LONG);
 export const AI_CURRENCIES = ["EUR", "USD", "CHF", "GBP"] as const;
 export const aiPriceSchema = z.object({
   model: z.string().trim().min(1).max(120),
@@ -80,6 +88,8 @@ export const aiInstanceSchema = z.object({
   // the AI statistics (lib/ai-statistics.ts). Without a price: tokens only.
   prices: z.array(aiPriceSchema).max(50).default([]),
   currency: z.enum(AI_CURRENCIES).default("EUR"),
+  // Added to every request with the instance's provider (#1457).
+  instructions: aiInstructionsSchema.default(""),
 });
 export type AiInstanceSettings = z.infer<typeof aiInstanceSchema>;
 const userSchema = z.object({
@@ -94,6 +104,8 @@ const userSchema = z.object({
   // their groups and roles allow (#538, lib/ai/model-policy.ts); '' = the
   // default (the most capable). Applied only while it is allowed.
   instanceModel: z.string().max(200).catch("").default(""),
+  // The person's own instructions (#1457): with whichever provider they use.
+  instructions: z.string().max(AI_INSTRUCTIONS_MAX).catch("").default(""),
 });
 export type AiUserSettings = z.infer<typeof userSchema>;
 
@@ -142,6 +154,27 @@ function envKey(): string {
     }
   return key;
 }
+// FLOWPLAN_AI_INSTRUCTIONS, else the file FLOWPLAN_AI_INSTRUCTIONS_FILE
+// names (#1457); longer than the limit: cut (and reported once).
+let reportedInstructions = false;
+function envInstructions(): string {
+  let text = process.env.FLOWPLAN_AI_INSTRUCTIONS?.trim() || "";
+  const file = process.env.FLOWPLAN_AI_INSTRUCTIONS_FILE?.trim();
+  if (!text && file)
+    try {
+      text = readFileSync(file, "utf8").trim();
+    } catch {
+      if (!reportedInstructions) console.error("FLOWPLAN_AI_INSTRUCTIONS_FILE kann nicht gelesen werden.");
+      reportedInstructions = true;
+    }
+  text = text.replace(/\r\n?/g, "\n");
+  if (text.length > AI_INSTRUCTIONS_MAX) {
+    if (!reportedInstructions) console.error(`FLOWPLAN_AI_INSTRUCTIONS ist länger als ${AI_INSTRUCTIONS_MAX} Zeichen und wird gekürzt.`);
+    reportedInstructions = true;
+    text = text.slice(0, AI_INSTRUCTIONS_MAX).trim();
+  }
+  return text;
+}
 function envDefaults(): AiInstanceSettings {
   const listed = process.env.FLOWPLAN_AI_FEATURES?.trim();
   const features = listed ? listed.split(",").map((s) => s.trim()) : AI_FEATURE_IDS;
@@ -158,6 +191,7 @@ function envDefaults(): AiInstanceSettings {
     features: Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, features.includes(id) || (!!FEATURE_DEFAULTS[id] && features.includes(FEATURE_DEFAULTS[id]!))])) as Record<AiFeature, boolean>,
     prices: [],
     currency: "EUR",
+    instructions: envInstructions(),
   };
 }
 
@@ -249,7 +283,7 @@ export async function saveInstanceAi(user: Identity, raw: unknown) {
     hint = keyHint(b.apiKey);
   }
   await saveInstanceRow(next, cipher, hint);
-  await audit(user.id, "admin.ai", "instance", JSON.stringify({ enabled: next.enabled, device: next.device, provider: next.provider?.kind || null, key: typeof b.apiKey === "string" ? "replaced" : moved || b.apiKey === null ? "removed" : "kept" }));
+  await audit(user.id, "admin.ai", "instance", JSON.stringify({ enabled: next.enabled, device: next.device, provider: next.provider?.kind || null, instructions: next.instructions === current.instructions ? "kept" : next.instructions ? "changed" : "removed", key: typeof b.apiKey === "string" ? "replaced" : moved || b.apiKey === null ? "removed" : "kept" }));
   return await adminAiView();
 }
 
@@ -283,7 +317,7 @@ export async function adminAiView() {
   return {
     settings,
     key: { stored: !!row?.key_cipher, hint: row?.key_cipher ? row.key_hint : "", fromEnv: key.source === "env", unreadable: key.unreadable },
-    env: { provider: env ? { kind: env.kind, baseUrl: env.baseUrl } : null, key: !!envKey() },
+    env: { provider: env ? { kind: env.kind, baseUrl: env.baseUrl } : null, key: !!envKey(), instructions: !!envInstructions() },
     secretsKey: secrets,
     allowedUsers: await aiAllowedUsers(),
   };
@@ -299,6 +333,7 @@ const defaultUser = (): AiUserSettings => ({
   provider: null,
   device: "prefer",
   instanceModel: "",
+  instructions: "",
 });
 type UserRow = Row & { user_id: string };
 const userRow = async (userId: string) => await one<UserRow>("SELECT user_id,config,key_cipher,key_hint FROM ai_user_settings WHERE user_id=?", userId);
@@ -347,6 +382,8 @@ const prefsInput = z.object({
   // The personal model choice (#538): one of the allowed models; '' or
   // null: the default again.
   instanceModel: z.string().trim().max(200).nullable().optional(),
+  // The person's own instructions (#1457); '' removes them.
+  instructions: aiInstructionsSchema.optional(),
 });
 export async function saveUserAiPrefs(user: Identity, raw: unknown) {
   assertSettingsCaller(user);
