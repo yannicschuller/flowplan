@@ -4862,6 +4862,10 @@ MyWorkflowApprovalsQuery = TypedDict("MyWorkflowApprovalsQuery", {
     "workspaceId": str,  # Only this workspace
 }, total=False)
 
+DisplayMediaQuery = TypedDict("DisplayMediaQuery", {
+    "w": Literal[480, 960, 1920, 3840],  # Width
+}, total=False)
+
 # ---- Client ----
 
 
@@ -6000,6 +6004,42 @@ class FlowplanClient:
     def decide_workflow_approval(self, approval_id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Approve or reject (signed in only) — A person's decision: refused for every API token (403) and not offered over MCP. The first decision wins (409 afterwards). (POST /api/workflow-approvals/{approvalId})"""
         return self._json("POST", "/api/workflow-approvals/" + _p(approval_id), json_body=body, headers=headers)
+
+    def display_pair(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Ask for a pairing code — Since 0.16.0. 403 `displays_off` while displays are switched off; 10 per address and hour. (POST /api/display/pair)"""
+        return self._json("POST", "/api/display/pair", json_body=body, headers=headers)
+
+    def display_pair_poll(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Wait for the token (POST /api/display/pair/poll)"""
+        return self._json("POST", "/api/display/pair/poll", json_body=body, headers=headers)
+
+    def display_sign_out(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The display signs itself out (DELETE /api/display/token)"""
+        return self._json("DELETE", "/api/display/token", headers=headers)
+
+    def display_state(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """What the display shows now — Since 0.16.0. `ETag`/304. (GET /api/display/state)"""
+        return self._json("GET", "/api/display/state", headers=headers)
+
+    def display_events(self, headers: Optional[dict[str, str]] = None) -> bytes:
+        """Server-sent events: read again (GET /api/display/events)"""
+        return self._bytes("GET", "/api/display/events", headers=headers)
+
+    def display_heartbeat(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """A sign of life, once a minute (POST /api/display/heartbeat)"""
+        return self._json("POST", "/api/display/heartbeat", json_body=body, headers=headers)
+
+    def display_content(self, id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The render model of a playlist item (GET /api/display/content/{id})"""
+        return self._json("GET", "/api/display/content/" + _p(id), headers=headers)
+
+    def display_media(self, id: str, query: Optional["DisplayMediaQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A picture a model names (GET /api/display/media/{id})"""
+        return self._bytes("GET", "/api/display/media/" + _p(id), query=dict(query) if query else None, headers=headers)
+
+    def display_room_action(self, action: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
+        """Book, check in, extend or end — Needs an `Idempotency-Key`. 409 carries the fresh `state`. (POST /api/display/room/{action})"""
+        return self._json("POST", "/api/display/room/" + _p(action), json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def device_calendar_sync(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync)"""

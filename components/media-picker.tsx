@@ -200,6 +200,7 @@ export default function MediaPickerDialog({
   onClose,
   onUpload,
   choose,
+  intro,
 }: {
   choose?: (item: MediaItem) => Promise<MediaPick>;
   open: boolean;
@@ -209,6 +210,8 @@ export default function MediaPickerDialog({
   onPick: (file: MediaPick) => void;
   onClose: () => void;
   onUpload?: () => void;
+  // Who sees the file where it goes (default: whoever reads the page).
+  intro?: string;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -236,7 +239,7 @@ export default function MediaPickerDialog({
       }
     >
       <p className="muted media-picker-intro">
-        {t(
+        {intro ?? t(
           "Dateien aus allen Seiten, die du lesen kannst. Die Datei wird nicht kopiert: Wer diese Seite lesen kann, sieht sie hier.",
           "Files from all pages you can read. The file isn't copied: whoever can read this page sees it here.",
         )}

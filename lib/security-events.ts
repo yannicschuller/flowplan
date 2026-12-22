@@ -443,6 +443,11 @@ export function auditToSecurity(actor: string, action: string, resource: string,
   // Marking a page protected did the same (#950); a workspace owner reset
   // a space's protection password nobody knew.
   if (action === "protection.revoke") return ["share.revoked", { actorId: actor, detail: `protected ${resource} ${detail}`.trim() }];
+  // Displays (#1473, lib/displays/admin.ts); the ids, no page titles.
+  if (action === "display.pair") return ["display.paired", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
+  if (action === "display.assign") return ["display.assigned", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
+  if (action === "display.decline") return ["display.declined", { actorId: actor }];
+  if (action === "display.remove") return ["display.revoked", { actorId: actor, detail: `removed ${resource}` }];
   if (action === "protection.reset") return ["protection.reset", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   if (action === "share.create") return ["share.created", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   // Emergency access (lib/emergency-access.ts): every step, before the

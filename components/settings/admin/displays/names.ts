@@ -1,0 +1,57 @@
+// The words for displays and their content in the administration (#1473).
+import type { AdminDisplay } from "@/lib/displays/admin";
+import type { ItemConfig } from "@/lib/displays/store";
+import type { DisplayItemType } from "@/lib/displays/types";
+
+type T = (de: string, en: string) => string;
+export const kindNames = (t: T): Record<AdminDisplay["kind"], string> => ({
+  wall: t("Anzeige im Büro", "Office screen"),
+  room: t("Im Besprechungsraum", "In a meeting room"),
+  door: t("An der Tür", "Next to a door"),
+});
+export const platformNames = (t: T): Record<AdminDisplay["platform"], string> => ({
+  tvos: t("Apple TV", "Apple TV"),
+  web: t("Browser", "Browser"),
+  ipados: t("iPad", "iPad"),
+});
+export const typeNames = (t: T): Record<DisplayItemType, string> => ({
+  dashboard: t("Dashboard", "Dashboard"),
+  announcements: t("Ankündigungen", "Announcements"),
+  calendar: t("Kalender", "Calendar"),
+  board: t("Board", "Board"),
+  page: t("Dokument", "Document"),
+  picture: t("Whiteboard als Bild", "Whiteboard as a picture"),
+  roomPlan: t("Raumübersicht", "Room overview"),
+  welcome: t("Willkommen", "Welcome"),
+  qr: t("QR-Codes", "QR codes"),
+});
+export function itemName(item: { type: DisplayItemType; title: string | null; config: ItemConfig }, names: Record<DisplayItemType, string>, t: T) {
+  if ("headline" in item.config) return item.config.headline || names[item.type];
+  if (!("pageId" in item.config)) return names[item.type];
+  return item.title === null ? t(`${names[item.type]} (für dich nicht lesbar)`, `${names[item.type]} (not readable for you)`) : item.title || t("Ohne Titel", "Untitled");
+}
+// Whether a room can be used in a workspace (null: a room of all of them).
+export const roomOpenTo = (room: { workspaces: string[] | null }, workspaceId: string | undefined) => !!workspaceId && (!room.workspaces || room.workspaces.includes(workspaceId));
+// What a display says it shows, besides its items (docs/specs/displays.md §3
+// "heartbeat"); null for what this version does not know.
+export function showingName(showing: string, t: T): string | null {
+  switch (showing) {
+    case "room":
+      return t("Raumansicht", "room view");
+    case "call":
+      return t("Anruf", "call");
+    case "present":
+      return t("Präsentation", "presentation");
+    case "share":
+      return t("geteilter Bildschirm", "shared screen");
+    case "message":
+      return t("Nachricht", "message");
+    case "welcome":
+      return t("Begrüßung", "welcome screen");
+    case "starting":
+      return t("startet gerade", "starting up");
+    case "off":
+      return t("schwarzer Bildschirm (Zeitplan)", "black screen (schedule)");
+  }
+  return null;
+}

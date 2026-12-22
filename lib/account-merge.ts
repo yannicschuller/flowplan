@@ -98,6 +98,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // session of the source (gone with it), its pins name the source's
   // choices, the action log and audio are short-lived.
   "watch_tokens.user_id": "drop",
+  // Displays (#1473): who paired one, and whose rights its content has.
+  "displays.created_by": "move",
+  "display_items.shared_by": "move",
   "watch_pins.user_id": "drop",
   "watch_action_log.user_id": "drop",
   "watch_audio.user_id": "drop",

@@ -3826,7 +3826,7 @@ type Op = {
   errors?: number[];
   // "tokenOrDevice": a personal API token or an app's device token.
   // "watch": the Apple Watch's token or the phone's device token (#1471).
-  security?: "token" | "none" | "metrics" | "device" | "tokenOrDevice" | "watch";
+  security?: "token" | "none" | "metrics" | "device" | "tokenOrDevice" | "watch" | "display";
   write?: boolean;
 };
 const errorText: Record<number, string> = {
@@ -3850,6 +3850,8 @@ const p = (name: string, description: string, schema: Json = { type: "string", f
 const q = (name: string, description: string, schema: Json = { type: "string" }, required = false): Param => ({ name, in: "query", required, description, schema });
 const workspace = q("workspace", "Workspace ID", { type: "string", format: "uuid" }, true);
 const noStore = "Answered with `Cache-Control: no-store`.";
+
+const displaySchema: Json = { type: "object", additionalProperties: true };
 
 const operations: { path: string; method: "get" | "post" | "put" | "delete"; op: Op }[] = [
   // Instance
@@ -4131,6 +4133,16 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/workflow-approvals", method: "get", op: { id: "myWorkflowApprovals", tag: "Workflows", summary: "Approvals waiting for me", params: [q("workspaceId", "Only this workspace", { type: "string", format: "uuid" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Approvals" } } },
   { path: "/api/workflow-approvals/{approvalId}", method: "get", op: { id: "getWorkflowApproval", tag: "Workflows", summary: "One approval with its message and context", params: [p("approvalId", "Approval ID")], ok: { schema: { type: "object", additionalProperties: true }, description: "Approval" } } },
   { path: "/api/workflow-approvals/{approvalId}", method: "post", op: { id: "decideWorkflowApproval", tag: "Workflows", summary: "Approve or reject (signed in only)", description: "A person's decision: refused for every API token (403) and not offered over MCP. The first decision wins (409 afterwards).", write: true, params: [p("approvalId", "Approval ID")], body: { content: "application/json", schema: { type: "object", properties: { decision: { type: "string", enum: ["approved", "rejected"] }, comment: { type: "string", maxLength: 2000 } }, required: ["decision"] }, required: true }, ok: { schema: okSchema(), description: "Decided" }, errors: [400, 401, 403, 404, 409] } },
+  // Displays (#1473, docs/specs/displays.md): the shapes are described there.
+  { path: "/api/display/pair", method: "post", op: { id: "displayPair", tag: "Displays", security: "none", summary: "Ask for a pairing code", description: "Since 0.16.0. 403 `displays_off` while displays are switched off; 10 per address and hour.", write: true, body: { content: "application/json", required: true, schema: displaySchema }, ok: { schema: displaySchema, status: 201, description: "Code, secret and address for the QR code" }, errors: [400, 403, 423, 429] } },
+  { path: "/api/display/pair/poll", method: "post", op: { id: "displayPairPoll", tag: "Displays", security: "none", summary: "Wait for the token", write: true, body: { content: "application/json", required: true, schema: displaySchema }, ok: { schema: displaySchema, description: "`waiting`, or `paired` with the token" }, errors: [400, 403, 410] } },
+  { path: "/api/display/token", method: "delete", op: { id: "displaySignOut", tag: "Displays", security: "display", summary: "The display signs itself out", write: true, ok: { schema: displaySchema, description: "Done" }, errors: [401, 403] } },
+  { path: "/api/display/state", method: "get", op: { id: "displayState", tag: "Displays", security: "display", summary: "What the display shows now", description: "Since 0.16.0. `ETag`/304.", ok: { schema: displaySchema, description: "The state document" }, errors: [401, 403, 429] } },
+  { path: "/api/display/events", method: "get", op: { id: "displayEvents", tag: "Displays", security: "display", summary: "Server-sent events: read again", ok: { schema: { type: "string" }, content: "text/event-stream", description: "The stream" }, errors: [401, 403, 429] } },
+  { path: "/api/display/heartbeat", method: "post", op: { id: "displayHeartbeat", tag: "Displays", security: "display", summary: "A sign of life, once a minute", write: true, body: { content: "application/json", required: true, schema: displaySchema }, ok: { schema: displaySchema, description: "Done" }, errors: [401, 403, 429] } },
+  { path: "/api/display/content/{id}", method: "get", op: { id: "displayContent", tag: "Displays", security: "display", summary: "The render model of a playlist item", params: [p("id", "The item")], ok: { schema: displaySchema, description: "The content, or `type: \"unavailable\"`" }, errors: [401, 403, 429] } },
+  { path: "/api/display/media/{id}", method: "get", op: { id: "displayMedia", tag: "Displays", security: "display", summary: "A picture a model names", params: [p("id", "The picture", { type: "string" }), q("w", "Width", { type: "integer", enum: [480, 960, 1920, 3840] })], ok: { schema: { type: "string", format: "binary" }, content: "image/png", description: "PNG or JPEG" }, errors: [401, 403, 404, 429] } },
+  { path: "/api/display/room/{action}", method: "post", op: { id: "displayRoomAction", tag: "Displays", security: "display", summary: "Book, check in, extend or end", description: "Needs an `Idempotency-Key`. 409 carries the fresh `state`.", write: true, params: [p("action", "What to do", { type: "string", enum: ["book", "checkin", "extend", "end"] })], body: { content: "application/json", required: true, schema: displaySchema }, ok: { schema: displaySchema, description: "Done, with the fresh `state`" }, errors: [400, 401, 403, 409, 429] } },
   // MCP
   // Device calendars (lib/device-calendars.ts)
   { path: "/api/device-calendars/sync", method: "post", op: { id: "deviceCalendarSync", tag: "Calendar", security: "tokenOrDevice", summary: "Bring a calendar of a phone or Mac into a database", description: "Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database \"<title> (<deviceName>)\" in the caller\'s first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB.", write: true, body: { content: "application/json", schema: { type: "object", properties: { workspaceId: { type: "string", format: "uuid" }, source: { type: "object", properties: { deviceId: { type: "string", minLength: 8, maxLength: 100, pattern: "^[A-Za-z0-9._:-]+$", description: "A stable random id the app keeps per installation" }, deviceName: { type: "string", maxLength: 100 }, platform: { type: "string", enum: ["ios", "android", "macos"] }, calendarId: { type: "string", maxLength: 300, description: "The device's calendar identifier" }, title: { type: "string", maxLength: 200 }, color: { type: ["string", "null"], pattern: "^#[0-9a-fA-F]{6}$" }, account: { type: ["string", "null"], maxLength: 100 } }, required: ["deviceId", "platform", "calendarId"] }, range: { type: "object", properties: { start: { type: "string" }, end: { type: "string" } }, required: ["start", "end"] }, events: { type: "array", maxItems: 5000, items: { type: "object", properties: { uid: { type: "string", maxLength: 400, description: "Stable per event and occurrence: the device's event id with the occurrence's start" }, title: { type: "string", maxLength: 500 }, start: { type: "string", description: "ISO 8601; all-day as YYYY-MM-DD" }, end: { type: "string", description: "ISO 8601; all-day as YYYY-MM-DD, exclusive" }, allDay: { type: "boolean" }, location: { type: ["string", "null"], description: "Cut at 500 characters" }, notes: { type: ["string", "null"], description: "Cut at 10,000 characters" }, url: { type: ["string", "null"], description: "Only http(s), at most 2000 characters; anything else is dropped" }, timeZone: { type: ["string", "null"], description: "IANA zone of a start or end without an offset" } }, required: ["uid", "start", "end"] } }, restart: { type: "boolean" } }, required: ["workspaceId", "source", "range", "events"] }, required: true }, ok: { schema: { type: "object", properties: { databaseId: { type: "string", format: "uuid" }, created: { type: "integer" }, updated: { type: "integer" }, removed: { type: "integer" }, unchanged: { type: "integer" }, databaseCreated: { type: "boolean" } }, required: ["databaseId", "created", "updated", "removed"] }, description: "What changed" }, errors: [400, 401, 403, 404, 409, 410, 413, 429] } },
@@ -4160,6 +4172,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/admin/monitoring/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/security/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/push/handler.ts": "Administration only; tokens never administer",
+  "app/api/admin/displays/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/messengers/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/reports/handler.ts": "Administration only; tokens never administer",
   "app/api/clips/[...path]/handler.ts": "Video clips of the browser app (registering a recorded upload, its transcript for the player); signed-in browser sessions only, never API tokens",
@@ -4222,6 +4235,7 @@ const appBase = () => (process.env.APP_URL || "http://localhost:3000").replace(/
 // per key, retries answered from the store. The SDKs send one per call and
 // keep it when they retry.
 export const idempotentOperations = new Set([
+  "displayRoomAction",
   "command",
   "savePdfFile",
   "activateWorkflow",
@@ -4289,7 +4303,7 @@ function operation(o: Op): Json {
       : {}),
     ...(o.body ? { requestBody: { required: o.body.required !== false, ...(o.body.description ? { description: o.body.description } : {}), content: { [o.body.content]: { schema: o.body.schema, ...(o.body.example ? { example: o.body.example } : {}) } } } } : {}),
     responses,
-    security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : o.security === "tokenOrDevice" ? [{ bearerAuth: [] }, { deviceToken: [] }] : o.security === "watch" ? [{ watchToken: [] }, { deviceToken: [] }] : [{ bearerAuth: [] }],
+    security: o.security === "none" ? [] : o.security === "metrics" ? [{ metricsToken: [] }] : o.security === "device" ? [{ deviceToken: [] }] : o.security === "tokenOrDevice" ? [{ bearerAuth: [] }, { deviceToken: [] }] : o.security === "display" ? [{ displayToken: [] }] : o.security === "watch" ? [{ watchToken: [] }, { deviceToken: [] }] : [{ bearerAuth: [] }],
     ...(o.write ? { "x-write-token": true } : {}),
     ...(idempotent ? { "x-idempotent": true } : {}),
   };
@@ -4315,6 +4329,7 @@ export function openApiDocument(options: { exactVersion?: boolean } = {}): Json 
     { name: "Extensions", description: "Block extensions (plugins rendered in sandboxed frames) and custom domains for publications." },
     { name: "Workflows", description: "Workflow pages: their graphs, drafts, versions, runs, approvals, export and import. A draft never runs until a person (or a write token) activates it." },
     { name: "Watch", description: "The Apple Watch (#1471): a narrow token of its own (`fpw_…`) issued by the phone app, one compact snapshot and an idempotent batch of actions. The phone app relays the same requests with its device token when the watch is near it. Never with a personal API token." },
+    { name: "Displays", description: "TVs and tablets paired as devices (#1473), with a token of their own (`fpt_…`). Every shape, event and error `code`: docs/specs/displays.md in the repository." },
     { name: "Mobile widgets", description: "Widgets, Live Activities and Shortcuts of the mobile apps: configurable per widget instance, signed in with the app's device token (`fpd_…`), never with a personal API token." },
   ];
   return {
@@ -4346,6 +4361,7 @@ export function openApiDocument(options: { exactVersion?: boolean } = {}): Json 
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "fp_…", description: "A personal API token with read, write or clipper scope. AI features, transcription and meeting notes additionally need the token permission “AI and transcription” (chosen when the token is created, off by default; the administration can switch it off for the instance). Such requests count against the same AI limits as the interface. The import check of marketplace packages (POST /api/marketplace/check) needs the token permission “Marketplace check” (off by default; also for read tokens – it never imports)." },
         metricsToken: { type: "http", scheme: "bearer", description: "`FLOWPLAN_METRICS_TOKEN` of the instance (Prometheus, and the details of the health check)." },
         watchToken: { type: "http", scheme: "bearer", bearerFormat: "fpw_…", description: "The Apple Watch's own token (POST /api/watch/token from the phone app). Reaches only the watch endpoints (snapshot, actions, voice notes, signing out); every other endpoint answers it as no token. Bound to the phone app's session it was issued from; revocable under Settings → Account." },
+        displayToken: { type: "http", scheme: "bearer", bearerFormat: "fpt_…", description: "A paired display's own token (POST /api/display/pair/poll). Reaches only `/api/display`; ends when the display is removed or after 90 days without contact." },
         deviceToken: { type: "http", scheme: "bearer", bearerFormat: "fpd_…", description: "The device token of a mobile app installation (POST /api/mobile/register from the signed-in app). Lives as long as the session it was registered with; using it keeps a remembered session alive, and signing in again in the app moves it to the new session." },
       },
       schemas,
