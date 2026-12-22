@@ -3649,7 +3649,7 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     covers: ["components/database-filter-editor.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Filter/ }).first().click();
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
       await button(page, "Advanced …").first().click();
       await waitDialog(page, "Edit filters");
     },
@@ -5852,7 +5852,7 @@ const dialogScenes: Scene[] = [
     id: "feature-assistant-admin",
     group: "Admin",
     title: "Feature assistant for the instance",
-    path: "#settings/instance/general",
+    path: "#settings/instance/general/features",
     steps: async (page) => {
       await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
       const assistant = dialog(page, "What does your instance need?");

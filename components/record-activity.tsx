@@ -145,8 +145,10 @@ export function RecordActivity({
         const at = Date.parse(sqlTimestampToIso(c.created_at));
         list.push({ at: Number.isFinite(at) ? at : 0, key: `c${c.id}`, node: renderComment(c, mode === "history" ? clockTime(new Date(at).toISOString()) : undefined) });
       }
-    if (mode !== "comments") for (const e of entries || []) list.push({ at: Date.parse(e.at), key: `a${e.id}`, node: <ActivityLine entry={e} /> });
-    // Oldest first, like the comments; the newest next to the composer.
+    if (mode !== "comments") for (const e of [...(entries || [])].reverse()) list.push({ at: Date.parse(e.at), key: `a${e.id}`, node: <ActivityLine entry={e} /> });
+    // Oldest first, like the comments; the newest next to the composer. The
+    // server sends the newest first: turned round, so that entries of the
+    // same second keep their order.
     return list.sort((a, b) => a.at - b.at);
   }, [mode, comments, entries, renderComment]);
 
