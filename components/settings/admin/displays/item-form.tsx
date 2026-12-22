@@ -3,6 +3,7 @@
 // (found by name on the server, only what this administrator may read), the
 // rooms, or the texts of a welcome screen and QR codes.
 import dynamic from "next/dynamic";
+import { loadView } from "../../../view-fallback";
 import { useEffect, useId, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import type { AdminDisplayItem, DisplayTarget } from "@/lib/displays/admin";
@@ -15,7 +16,7 @@ import { api } from "../../../ui";
 import { EMPTY_QR, QrCodes, qrReady, type QrCode } from "../qr-codes";
 import { typeNames } from "./names";
 
-const MediaPickerDialog = dynamic(() => import("../../../media-picker"), { ssr: false });
+const MediaPickerDialog = dynamic(() => loadView(() => import("../../../media-picker")), { ssr: false });
 
 export type ItemDraft = { type: DisplayItemType; config: ItemConfig; title: string };
 const TYPES: DisplayItemType[] = ["dashboard", "announcements", "calendar", "board", "page", "picture", "roomPlan", "welcome", "qr"];

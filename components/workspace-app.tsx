@@ -602,7 +602,7 @@ const DroppedFilesToRecords = dynamic(() => import("./page-to-record").then((m) 
 // renderer), the Ask panel, the AI summary, the space manager.
 const Presentation = dynamic(() => loadView(() => import("./presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
 // "Show on a display" (#1479): the choice of the display, then its remote.
-const PresentHost = dynamic(() => import("./displays/present-host").then((m) => m.PresentHost), { ssr: false });
+const PresentHost = dynamic(() => loadView(() => import("./displays/present-host").then((m) => ({ default: m.PresentHost })), { quiet: true }), { ssr: false });
 const AskPanel = dynamic(() => loadView(() => import("./ai-ask").then((m) => ({ default: m.AskPanel }))), { ssr: false });
 // The cover dialog with its existing images (#396): loaded when opened.
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
