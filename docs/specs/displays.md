@@ -36,6 +36,13 @@ language of `?lang=` (else `Accept-Language`). Unknown fields, unknown `type`
 values and unknown events are ignored, never an error: the server may be
 newer than the app. `Cache-Control: no-store` except where an ETag is named.
 
+Codes any endpoint may answer with: 401 (no or an ended token), 403
+`displays_off`, 429 with `Retry-After`, 423 `read_only` (the instance is being
+moved: changes wait, reading goes on), 400 `idempotency_key_required`.
+
+**In the browser** the token is only ever an `HttpOnly` cookie: the poll's
+answer has no `token`, and all requests need the page's own origin.
+
 ## 2. Pairing
 
 The display shows a code; an administrator enters it under Settings →
@@ -63,7 +70,10 @@ optionally a room.
 - `secret` is never displayed or logged. It proves that the poller is the
   display that asked.
 - 10 pairings per address and hour (429 with `Retry-After`).
-- 403 `displays_off`: the administrator switched displays off.
+- 403 `displays_off`: the administrator switched displays off. Every other
+  endpoint answers the same to a paired display, which **keeps its token**:
+  it shows nothing of the old content, only that displays are switched off,
+  and asks again every 60 s.
 - 404: the server is older than displays. The app says that it needs a newer
   Flowplan server.
 
@@ -125,8 +135,10 @@ ETag, `If-None-Match` answers 304. Read at start, on `state` events, and every
 - `display.kind`: `room` (a TV in a room), `door` (next to a door), `wall`
   (signage). `appearance`: `dark` | `light` | `auto`.
 - `power`: the schedule, already evaluated. `on: false` means a black screen
-  (the display cannot switch the TV off). `until`: when to read again.
+  (the display cannot switch the TV off). `until`: when to read again; null
+  (here and in `playlist`): nothing changes in the next week.
 - `playlist`: what is due now by time of day, `until` when that changes.
+  Items that may not be shown at the moment are left out.
   `rev` changes with the content; same `rev`, no need to load. `seconds:
   null` uses `rotateSeconds`. One item does not rotate.
 - `message`: `{ "id", "text", "level": "info" | "urgent", "until" }`, a
