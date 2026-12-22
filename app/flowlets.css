@@ -162,3 +162,9 @@
   font-size: var(--text-lg);
   line-height: 1;
 }
+.flowlet-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

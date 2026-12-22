@@ -20,6 +20,8 @@ Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgab
 
 **Aktiv** schaltet ein Flowlet aus: Seine Blöcke zeigen dann nur ihren Text, seine Dateien werden nicht mehr ausgeliefert. Das Papierkorb-Symbol entfernt es mit allen Versionen.
 
+Fertige Flowlets anderer gibt es im [Marketplace](/marketplace#flowlets): geprüft, signiert und mit einem Klick übernommen. Dort veröffentlichst du auch eigene.
+
 ## Einfügen, freigeben und verknüpfen {since=0.16.0}
 
 ::: steps

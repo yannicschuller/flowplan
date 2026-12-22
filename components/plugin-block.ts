@@ -40,6 +40,8 @@ export type PluginInfo = {
   hash?: string;
   dataSources?: Record<string, DataSource>;
   consent?: ConsentState;
+  // Who published it in the Marketplace (null: uploaded here).
+  publisher?: string | null;
 };
 
 // The plugins of a page's workspace, fetched once per page for a minute.

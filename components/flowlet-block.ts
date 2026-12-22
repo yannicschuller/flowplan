@@ -128,6 +128,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", tr("Berechtigungen freigeben", "Approve permissions"));
     box.append(el("strong", "flowlet-consent-title", `${block.icon ? block.icon + " " : ""}${plugin.name} ${plugin.version}`));
+    if (plugin.publisher) box.append(el("small", "flowlet-consent-note", tr(`Aus dem Marketplace, veröffentlicht von ${plugin.publisher}`, `From the Marketplace, published by ${plugin.publisher}`)));
     if (!options.editable) {
       box.append(
         el(
