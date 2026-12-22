@@ -46,6 +46,7 @@ import { appOrigin } from "./public-pages";
 import { appAliasOrigins } from "./branding-hosts";
 import { BUNDLE_LIMITS, bundleType, readBundle } from "./flowlet-bundle";
 import { flowletPolicy } from "./flowlet-rules";
+import { flowletOrigin } from "./flowlet-signature";
 import { FLOWLET_SDK_CSS, FLOWLET_SDK_JS } from "./flowlet-sdk";
 import {
   COMPATIBLE_FIELDS,
@@ -73,8 +74,8 @@ const uuid = z.uuid();
 const sha = z.string().regex(/^[0-9a-f]{64}$/);
 export const FLOWLET_RIGHT = "flowlets.create";
 export const MAX_FLOWLET_VERSIONS = 50;
-type Row = { id: string; workspace_id: string; kind: string; active_version: string | null; enabled: number; blocked: number; created_by: string | null };
-type VersionRow = { plugin_id: string; hash: string; manifest: string; files: string; size: number; created_by: string | null; created_at: number };
+export type Row = { id: string; workspace_id: string; kind: string; active_version: string | null; enabled: number; blocked: number; created_by: string | null };
+type VersionRow = { plugin_id: string; hash: string; manifest: string; files: string; size: number; created_by: string | null; created_at: number; source?: string; signature?: string | null };
 
 // ---- Switches ----
 
@@ -130,7 +131,7 @@ export async function canCreateFlowlets(user: Identity, workspaceId: string) {
   );
   return groups.some((g) => groupRightsSchema.catch([]).parse(JSON.parse(g.rights || "[]")).includes(FLOWLET_RIGHT));
 }
-async function requireCreator(user: Identity, workspaceId: string) {
+export async function requireCreator(user: Identity, workspaceId: string) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   if (!(await canCreateFlowlets(user, workspaceId)))
     throw new HttpError(403, "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.");
@@ -149,7 +150,7 @@ export async function setGroupRights(user: Identity, input: Record<string, unkno
 // ---- Versions ----
 
 const manifestOf = (version: VersionRow) => flowletManifestSchema.parse(JSON.parse(version.manifest));
-async function requireFlowletRow(pluginId: unknown) {
+export async function requireFlowletRow(pluginId: unknown) {
   const row = await one<Row>("SELECT id,workspace_id,kind,active_version,enabled,blocked,created_by FROM plugins WHERE id=?", uuid.parse(pluginId));
   if (!row || row.kind !== "bundle") throw new HttpError(404, "Flowlet nicht gefunden.");
   return row;
@@ -173,11 +174,11 @@ export async function requireHost(user: Identity, input: { pageId?: unknown; wor
   if (home !== workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
   return null;
 }
-async function versionOf(pluginId: string, hash: string | null) {
+export async function versionOf(pluginId: string, hash: string | null) {
   if (!hash) return null;
   return (await one<VersionRow>("SELECT * FROM plugin_versions WHERE plugin_id=? AND hash=?", pluginId, hash)) ?? null;
 }
-const storageKey = (hash: string) => `flowlet-${hash}`;
+export const storageKey = (hash: string) => `flowlet-${hash}`;
 
 // A ZIP from the settings (later also from the CLI, the editor and the
 // AI): a new Flowlet, or a new version of `flowletId`. The first version is
@@ -241,7 +242,7 @@ export async function uploadFlowlet(user: Identity, input: { workspaceId: unknow
 }
 
 // Owners, or the person who created the Flowlet while they may still create.
-async function requireManager(user: Identity, row: Row) {
+export async function requireManager(user: Identity, row: Row) {
   const role = await requireMember(user, row.workspace_id, "editor");
   if (role === "owner") return;
   if (row.created_by === user.id && (await canCreateFlowlets(user, row.workspace_id))) return;
@@ -378,6 +379,8 @@ export async function flowletView(pluginId: string, hash: string | null) {
     })),
     dataSources: manifest.dataSources,
     consent,
+    // Who published this version in the Marketplace (null: uploaded here).
+    publisher: version.source === "marketplace" ? (flowletOrigin(version.signature)?.publisher ?? null) : null,
     sdk: sdkBase(),
   };
 }
@@ -403,6 +406,8 @@ export async function flowletVersions(user: Identity, pluginId: string) {
           size: v.size,
           files: (JSON.parse(v.files) as unknown[]).length,
           createdAt: v.created_at,
+          // From the Marketplace: who published it and its number there.
+          marketplace: v.source === "marketplace" ? flowletOrigin(v.signature) : null,
         };
       }),
     ),
@@ -755,18 +760,20 @@ export async function flowletFileResponse(req: Request, path: string[]): Promise
 
 // Every Flowlet of the instance, for the administrators' kill switch.
 export async function adminFlowlets() {
-  const rows = await all<{ id: string; workspace_id: string; manifest: string; blocked: number; enabled: number; workspace: string }>(
-    "SELECT p.id,p.workspace_id,p.manifest,p.blocked,p.enabled,w.name workspace FROM plugins p JOIN workspaces w ON w.id=p.workspace_id WHERE p.kind='bundle' ORDER BY p.created_at",
+  const rows = await all<{ id: string; workspace_id: string; manifest: string; blocked: number; enabled: number; marketplace: string | null; workspace: string }>(
+    "SELECT p.id,p.workspace_id,p.manifest,p.blocked,p.enabled,p.marketplace,w.name workspace FROM plugins p JOIN workspaces w ON w.id=p.workspace_id WHERE p.kind='bundle' ORDER BY p.created_at",
   );
   return rows.map((r) => {
     const manifest = flowletManifestSchema.safeParse(JSON.parse(r.manifest));
-    return { id: r.id, name: manifest.success ? manifest.data.name : "?", version: manifest.success ? manifest.data.version : "", workspace: r.workspace, enabled: !!r.enabled, blocked: !!r.blocked };
+    return { id: r.id, name: manifest.success ? manifest.data.name : "?", version: manifest.success ? manifest.data.version : "", workspace: r.workspace, enabled: !!r.enabled, blocked: !!r.blocked, publisher: flowletOrigin(r.marketplace)?.publisher ?? null };
   });
 }
 export async function blockFlowlet(user: Identity, input: Record<string, unknown>) {
   const b = z.object({ pluginId: uuid, blocked: z.boolean() }).parse(input);
   const row = await requireFlowletRow(b.pluginId);
   await run("UPDATE plugins SET blocked=? WHERE id=?", b.blocked ? 1 : 0, row.id);
+  // One from the Marketplace: every copy on the instance, and later installs.
+  await (await import("./flowlet-marketplace")).blockPackageOf(row.id, b.blocked);
   await audit(user.id, b.blocked ? "admin.flowlet.block" : "admin.flowlet.unblock", row.id, "");
   return { ok: true };
 }

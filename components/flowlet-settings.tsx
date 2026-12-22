@@ -5,7 +5,7 @@
 // active, switch it off or remove it. The approval of the grants happens
 // where a block is inserted (components/flowlet-block.ts).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PuzzlePiece, Trash, UploadSimple } from "@phosphor-icons/react";
+import { PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { confirmDanger } from "./confirm-dialog";
@@ -13,6 +13,9 @@ import { showToast } from "./toast";
 import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "./settings-ui";
 import { grantLabel } from "./flowlet-block";
+import { MarketplaceLink, PublishButton } from "./marketplace";
+import type { MarketplaceClientConfig } from "@/lib/marketplace-config";
+import type { FlowletOrigin } from "@/lib/flowlet-signature";
 import type { ConsentState } from "@/lib/flowlets";
 
 type Flowlet = {
@@ -27,10 +30,19 @@ type Flowlet = {
   blocked: boolean;
   hash: string;
   consent: ConsentState;
+  // Its package in the Marketplace, and who published the active version.
+  marketplace: FlowletOrigin | null;
+  publisher: string | null;
 };
-type Version = { hash: string; version: string; name: string; grants: string[]; approved: string[] | null; size: number; files: number; createdAt: number };
+type Version = { hash: string; version: string; name: string; grants: string[]; approved: string[] | null; size: number; files: number; createdAt: number; marketplace: FlowletOrigin | null };
 
-export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: string; owner: boolean; onError: (message: string) => void }) {
+// A version from the Marketplace that is newer there than the active one.
+const isUpdate = (v: Version, info?: { active: string | null; versions: Version[] }) => {
+  const active = info?.versions.find((x) => x.hash === info.active)?.marketplace;
+  return !!v.marketplace && !!active && v.marketplace.version > active.version;
+};
+
+export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { workspaceId: string; owner: boolean; marketplace?: MarketplaceClientConfig | null; onError: (message: string) => void }) {
   const t = useT();
   const [flowlets, setFlowlets] = useState<Flowlet[]>([]),
     [state, setState] = useState<{ on: boolean; canCreate: boolean }>({ on: true, canCreate: false }),
@@ -127,6 +139,16 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
             </button>
           </SettingRow>
         )}
+        {state.on && state.canCreate && marketplace && (
+          <SettingRow
+            label={t("Aus dem Marketplace", "From the Marketplace")}
+            description={t("Geprüfte und signierte Flowlets anderer. Auf der Seite eines Flowlets holt „In Flowplan öffnen“ es hierher.", "Reviewed and signed Flowlets by others. On a Flowlet's page, “Open in Flowplan” brings it here.")}
+          >
+            <MarketplaceLink config={marketplace} path="/?kind=flowlet" className="button">
+              <Storefront aria-hidden /> {t("Flowlets ansehen", "Browse Flowlets")}
+            </MarketplaceLink>
+          </SettingRow>
+        )}
         {!flowlets.length && (
           <div className="setting-row wide">
             <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Flowlets", "No Flowlets yet")}>
@@ -168,6 +190,19 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
               </>
             }
           >
+            {flowlet.marketplace && (
+              <SettingRow
+                label={t("Herkunft", "Source")}
+                description={t("Neue Versionen stehen auf der Seite im Marketplace; „In Flowplan öffnen“ holt sie hierher. Flowplan fragt dort nicht selbst nach.", "New versions are on its page in the Marketplace; “Open in Flowplan” brings them here. Flowplan never asks there by itself.")}
+              >
+                <span className="flowlet-source">
+                  <span className="ws-value">{flowlet.publisher ? t(`Marketplace, von ${flowlet.publisher}`, `Marketplace, by ${flowlet.publisher}`) : t("Die aktive Version wurde hier hochgeladen", "The active version was uploaded here")}</span>
+                  <MarketplaceLink config={marketplace} path={`/t/${flowlet.marketplace.slug}`} className="button compact">
+                    <Storefront aria-hidden /> {t("Nach Updates sehen", "Look for updates")}
+                  </MarketplaceLink>
+                </span>
+              </SettingRow>
+            )}
             <SettingRow label={t("Blöcke", "Blocks")}>
               <span className="ws-value">{flowlet.blocks.map((b) => `${b.icon ? b.icon + " " : ""}${b.label}`).join(", ")}</span>
             </SettingRow>
@@ -193,8 +228,10 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
                     <code title={v.hash}>{v.hash.slice(0, 12)}</code>
                     <span className="ws-note">
                       {t(`${v.files} Dateien`, `${v.files} files`)} · {size(v.size)}
+                      {v.marketplace && ` · ${t(`Marketplace, von ${v.marketplace.publisher}`, `Marketplace, by ${v.marketplace.publisher}`)}`}
                     </span>
                     {info?.active === v.hash && <StatusBadge tone="ok">{t("Aktiv", "Active")}</StatusBadge>}
+                    {isUpdate(v, info) && <StatusBadge tone="info">{t("Update", "Update")}</StatusBadge>}
                     {manage && info?.active !== v.hash && (
                       <span className="flowlet-version-actions">
                         <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash })}>
@@ -214,6 +251,7 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
                     <UploadSimple aria-hidden />
                     {busy === flowlet.id ? t("Wird geprüft …", "Checking …") : t("Neue Version hochladen", "Upload a new version")}
                   </button>
+                  {!flowlet.publisher && !flowlet.blocked && <PublishButton config={marketplace} source={{ kind: "flowlet", workspaceId, id: flowlet.id, title: flowlet.name }} className="button" />}
                 </div>
               )}
             </SettingRow>

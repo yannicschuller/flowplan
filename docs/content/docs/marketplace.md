@@ -19,6 +19,7 @@ Zum Stöbern und Übernehmen brauchst du kein Konto beim Marketplace. Zum Veröf
 | Erscheinungsbild | Einstellungen → **Erscheinungsbild** | Eigentümer | ersetzt das Erscheinungsbild des Arbeitsbereichs (mit den Schriften) |
 | Automatische Links | Einstellungen → **Automatische Links** | Eigentümer | die Regeln kommen zu den vorhandenen dazu |
 | Themes {since=0.16.0} | Einstellungen → Darstellung & Sprache → **Themes** | wer das Theme bearbeiten darf (eigene: du, des Arbeitsbereichs: Eigentümer, der Instanz: Admins) | ein Theme für dich (**Nur für mich**) oder den Arbeitsbereich (Eigentümer) – angewendet erst, wenn es jemand wählt |
+| Flowlets {since=0.16.0} | Einstellungen → **Block-Erweiterungen** | wer das Flowlet verwaltet | ein [Flowlet](/flowlets) des Arbeitsbereichs – nur mit gültiger Signatur, siehe [Flowlets](#flowlets) |
 
 Gäste veröffentlichen nie etwas.
 
@@ -92,6 +93,28 @@ curl -X POST https://flowplan.example.com/api/marketplace/check \
 - API-Tokens brauchen die Berechtigung **Marketplace-Prüfung** (siehe [API und Webhooks](/api-and-webhooks#api-tokens)).
 
 **Für flowplan-admin:** Lege in einem eigenen Konto einen Test-Arbeitsbereich an, darin ein Token **Nur lesen** mit **Marketplace-Prüfung**, und trage Adresse, Token und Arbeitsbereichs-ID in flowplan-admin als `MARKETPLACE_IMPORT_CHECK_URL`, `MARKETPLACE_IMPORT_CHECK_TOKEN` und `MARKETPLACE_IMPORT_CHECK_WORKSPACE` ein.
+
+## Flowlets {since=0.16.0}
+
+Ein [Flowlet](/flowlets) ist Code, der in euren Seiten läuft. Deshalb gelten strengere Regeln als für Vorlagen.
+
+**Veröffentlichen:** Unter **Einstellungen → Block-Erweiterungen** auf der Karte des Flowlets **Im Marketplace veröffentlichen …** wählen. Mit geht die aktive Version mit allen Dateien; sie werden samt Quelltext öffentlich. Das Marketplace-Team sieht Dateien, Berechtigungen und Netzwerkziele, bevor es freigibt. Erst dann signiert der Marketplace die Version.
+
+**Installieren:** Auf der Seite des Flowlets **In Flowplan öffnen** wählen. Flowplan prüft die Datei selbst und zeigt, wer sie veröffentlicht hat, wonach das Flowlet fragt und was im gewählten Arbeitsbereich passiert. **Installieren** dürfen Eigentümer und Gruppen mit dem Recht **Flowlets erstellen**. Das Flowlet lädt erst, wenn jemand seine Berechtigungen [beim Einfügen freigibt](/flowlets#einfuegen-freigeben-und-verknuepfen); Netzwerkziele muss zusätzlich die Administration erlauben.
+
+**Aktualisieren:** Neue Versionen kommen nie von selbst. **Nach Updates sehen** auf der Karte des Flowlets öffnet seine Seite im Marketplace, von dort holt **In Flowplan öffnen** die neue Version. Sie steht dann mit **Update** in der Liste und lädt, sobald du sie aktivierst. Fragt sie nach mehr als bisher, braucht sie eine neue Freigabe.
+
+Flowplan lehnt ab:
+
+- Flowlets ohne Signatur des Marketplace – auch die eigene Datei aus **Als Datei herunterladen**. Eigene Flowlets lädst du als ZIP hoch.
+- Dateien, die nach dem Signieren geändert wurden, und Signaturen für ein anderes Flowlet, eine andere Version oder jemand anderen.
+- Versionen, die älter sind als die neueste, die im Arbeitsbereich je installiert war.
+- Updates von jemand anderem als bisher.
+
+> [!ADMIN]
+> `FLOWPLAN_MARKETPLACE_KEYS` legt fest, welchen Schlüsseln die Instanz vertraut (siehe [Konfiguration](/configuration)). Wechselt der Marketplace seinen Schlüssel, trag für den Übergang beide ein. Ein eigener Marketplace braucht seinen eigenen Schlüssel.
+>
+> Nimmt der Marketplace ein Flowlet zurück, gibt er es nicht mehr heraus; installierte Kopien bleiben, denn Flowplan fragt dort nicht nach. **Sperren** unter **Einstellungen → Instanz → Erweiterungen & Domains → Flowlets** schaltet es in allen Arbeitsbereichen ab und verhindert, dass es neu installiert wird.
 
 ## Datenschutz
 

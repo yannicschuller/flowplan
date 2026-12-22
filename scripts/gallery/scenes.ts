@@ -4628,6 +4628,79 @@ const databaseScenes: Scene[] = [
       await page.getByText("Task list 1.0.0").first().waitFor();
     },
   },
+  // Flowlets from the Marketplace: the gallery's server trusts no key, so
+  // what a signed package answers is put in here.
+  {
+    id: "flowlet-marketplace-settings",
+    group: "Settings",
+    title: "Flowlets – one from the Marketplace with an update waiting",
+    covers: ["components/flowlet-settings.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const from = (version: number) => ({ slug: "task-list", version, publisher: "mara" });
+      await page.route("**/api/plugins?workspace=*", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const p of data.plugins) if (p.id === flowlet.id) Object.assign(p, { publisher: "mara", marketplace: from(2) });
+        await route.fulfill({ response, json: data });
+      });
+      await page.route(`**/api/flowlets/versions?plugin=${flowlet.id}`, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const active = { ...data.versions.find((v: { hash: string }) => v.hash === data.active), marketplace: from(1) };
+        await route.fulfill({ response, json: { ...data, versions: [{ ...active, hash: "b".repeat(64), version: "1.1.0", marketplace: from(2) }, active] } });
+      });
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      const updates = page.getByRole("link", { name: "Look for updates" });
+      await updates.waitFor();
+      await updates.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "flowlet-marketplace-import",
+    group: "Dialogs",
+    title: "Install a Flowlet from the Marketplace (an update that asks for more)",
+    covers: ["components/flowlet-import.tsx", "components/marketplace.tsx", "app/marketplace.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/marketplace/import", (route) =>
+        route.fulfill({
+          json: {
+            kind: "flowlet",
+            title: "Task list",
+            summary: { de: "", en: "Tasks of a database, to tick off right in the page." },
+            tags: [],
+            language: "en",
+            minVersion: "0.16.0",
+            license: "MIT",
+            author: "mara",
+            url: "https://marketplace.flowplan.org/t/task-list",
+            previews: [],
+            size: 9000,
+            creates: { name: "Task list", files: 5 },
+            flowlet: {
+              version: "1.1.0",
+              blocks: [{ label: "Task list", icon: "✅" }],
+              files: 5,
+              size: 9000,
+              grants: [
+                { grant: "records.read", blocked: false },
+                { grant: "records.update", blocked: false },
+                { grant: "network:https://api.example.org", blocked: true },
+              ],
+              publisher: "mara",
+              problem: null,
+              url: null,
+              workspaces: { [ctx.ids.workspaceId]: { state: "update", installed: "1.0.0", wider: ["network:https://api.example.org"], may: true } },
+            },
+          },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "data" }));
+      await page.getByLabel("Import template from file …").setInputFiles({ name: "task-list.flowplan-template", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await waitDialog(page, "Install Flowlet");
+      await page.getByRole("button", { name: "Get the new version" }).waitFor();
+    },
+  },
   {
     id: "flowlet-admin",
     group: "Admin",
@@ -4635,6 +4708,12 @@ const databaseScenes: Scene[] = [
     covers: ["components/settings/admin/flowlets.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
+      await page.route("**/api/admin/flowlets", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        if (data.flowlets[0]) data.flowlets[0].publisher = "mara";
+        await route.fulfill({ response, json: data });
+      });
       await ctx.open(settingsHash({ area: "admin", section: "extensions" }));
       await page.getByText("Flowlets of this instance").first().waitFor();
     },

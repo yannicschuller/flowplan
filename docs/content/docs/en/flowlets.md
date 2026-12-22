@@ -20,6 +20,8 @@ Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound
 
 **Active** switches a Flowlet off: its blocks then only show their text and its files are no longer served. The trash icon removes it with all its versions.
 
+Ready-made Flowlets by others are in the [marketplace](/marketplace#flowlets): reviewed, signed and taken over with one click. You can publish your own there too.
+
 ## Insert, approve and bind {since=0.16.0}
 
 ::: steps
