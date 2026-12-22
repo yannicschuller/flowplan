@@ -11,6 +11,8 @@ const exact: Record<string, string> = {
   "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
   "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
     "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
+  // A record's history entries (CRM, lib/record-entries.ts).
+  "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
   // "Links prüfen" (#1176, lib/link-check.ts).
   "In verschlüsselten Bereichen kann der Server keine Links prüfen.": "The server cannot check links in encrypted spaces.",
   "Links lassen sich nur in einer URL-Eigenschaft prüfen.": "Links can only be checked in a URL property.",
@@ -250,7 +252,11 @@ const exact: Record<string, string> = {
   "In diesem Anruf gibt es schon viele Umfragen.": "This call already has many polls.",
   "Beende zuerst eine der laufenden Umfragen.": "End one of the running polls first.",
   "Wähle eine der Antworten.": "Choose one of the answers.",
-  "Untertitel gibt es hier nicht: Sie brauchen die eigene Spracherkennung des Servers, eingeschaltete KI und keinen verschlüsselten Bereich.": "Captions aren't available here: they need the server's own speech recognition, AI switched on and no encrypted space.",
+  "Untertitel gibt es hier gerade nicht: Sie brauchen eingeschaltete KI und die eigene Spracherkennung des Servers oder ein Gerät im Anruf, das Sprache selbst erkennt.":
+    "Captions aren't available here right now: they need AI switched on and the server's own speech recognition, or a device in the call that recognises speech itself.",
+  "In verschlüsselten Bereichen sind Untertitel verschlüsselt.": "In encrypted spaces captions are encrypted.",
+  "Hier sind Untertitel nicht verschlüsselt.": "Captions are not encrypted here.",
+  "Der Schlüssel des Bereichs hat sich geändert.": "The key of the space has changed.",
   "Die Untertitel sind aus.": "Captions are off.",
   "Live-Transkription ist für dich nicht freigeschaltet.": "Live transcription isn't enabled for you.",
   "Zu viele Untertitel in kurzer Zeit.": "Too many captions in a short time.",
@@ -269,6 +275,8 @@ const exact: Record<string, string> = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  "Der Mail-Client ist auf dieser Instanz ausgeschaltet.": "The mail client is switched off on this instance.",
+  "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.": "The mail client is switched off in this workspace.",
   "Meeting nicht gefunden.": "Meeting not found.",
   "Eingeladen werden können nur Mitglieder dieses Arbeitsbereichs.": "Only members of this workspace can be invited.",
   "Das können nur die Organisatorin, der Organisator und wer den Bereich bearbeiten darf.": "Only the organiser and those who may edit the space can do that.",

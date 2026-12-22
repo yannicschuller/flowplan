@@ -36,6 +36,7 @@ Switch the feature on again and everything is as before: nothing was deleted or 
 | Calls | Nobody starts or joins a call – the server refuses every join. Guest links go off with it. {since=0.14.0} |
 | Scheduled meetings | No meetings are planned or changed, also through the API and MCP; the response links in invitations stop working. Guest links go off with it. {since=0.14.0} |
 | Guest links | No guest links; existing ones no longer lead into a call. {since=0.14.0} |
+| Email | The mail client is off as with its own switch under **Mail**: no **Mail** tab, the server answers "not found" ([Mail client](/mail-client)). The mail stays with the mail provider, the vaults stay stored. {since=0.16.0} |
 
 The instance has the same cards as your own settings ([Building blocks as cards](/settings#building-blocks-as-cards)); if something of a block exists on the instance, the question names how much. {since=0.13.0}
 

@@ -60,7 +60,7 @@ Wie beim Tippen folgt der Titel den importierten Namen, ein voller Name im Titel
 
 1. **Behalten** wählt den Eintrag, der bleibt (vorgewählt: einer aus dem LDAP-Verzeichnis, sonst der mit den meisten Angaben).
 2. Wo die Werte verschieden sind, wählst du je Eigenschaft den Wert, der bleiben soll. Leere Werte des bleibenden Eintrags füllt Flowplan aus den anderen. Relationen, Tags und Dateien werden zusammengelegt.
-3. **Zusammenführen**: Kommentare, Aktivität (Verlauf) und Zeiteinträge der anderen kommen zum bleibenden Eintrag, ihr Text wird unter seinen gehängt, ihr Foto übernommen, wenn er keins hat. Relationen anderer Einträge – auch in anderen Datenbanken, etwa ein Deal – zeigen danach auf den bleibenden Eintrag.
+3. **Zusammenführen**: Kommentare, Aktivität, Verlauf (Anrufe, Treffen, Notizen, angehängte Mails) und Zeiteinträge der anderen kommen zum bleibenden Eintrag, ihr Text wird unter seinen gehängt, ihr Foto übernommen, wenn er keins hat. Relationen anderer Einträge – auch in anderen Datenbanken, etwa ein Deal – zeigen danach auf den bleibenden Eintrag.
 
 :::
 

@@ -8,19 +8,21 @@ Flowplan has many features, and hardly anyone needs all of them. They come as bu
 
 ## The building blocks {since=0.13.0}
 
-Under **Settings → Features** the features show as 24 cards in five groups, each with a picture, one sentence and its switch. Hover over a card, or move the focus to it, and a short silent animation shows what the feature does; on phones and tablets, tap the picture ([Building blocks as cards](/settings#building-blocks-as-cards)).
+Under **Settings → Features** the features show as 25 cards in five groups, each with a picture, one sentence and its switch. Hover over a card, or move the focus to it, and a short silent animation shows what the feature does; on phones and tablets, tap the picture ([Building blocks as cards](/settings#building-blocks-as-cards)).
 
 | Group | Building blocks |
 | --- | --- |
 | **Writing** | **Documents** (always on), **Notebooks & handwriting**, **PDF annotation**, **Whiteboards**, **draw.io diagrams** |
 | **Organising** | **Databases** (always on), **More views** (board, calendar, timeline, gallery, chart, feed and sprints), **Forms & surveys**, **Dashboards**, **Journal** |
-| **Planning & team** | **Tasks & reminders** (always on), **Meetings & transcription**, **Comments**, **Calendar sync**, **Time tracking**, **Chat**, **Calls**, **Scheduled meetings** and **Guest links** ([Chat](/chat), [Calls](/calls), [Scheduled meetings](/scheduled-meetings)) {since=0.14.0} |
+| **Planning & team** | **Tasks & reminders** (always on), **Meetings & transcription**, **Comments**, **Calendar sync**, **Time tracking**, **Chat**, **Calls**, **Scheduled meetings** and **Guest links** ([Chat](/chat), [Calls](/calls), [Scheduled meetings](/scheduled-meetings)) {since=0.14.0}, **Email** ([Mail client](/mail-client)) {since=0.16.0} |
 | **Learning** | **Flashcards** |
 | **Sharing & extending** | **Publishing & public links**, **Workflows**, **Marketplace & plugins**, **AI** |
 
 **Documents**, **Databases** and **Tasks & reminders** are what Flowplan is: they have no switch. Some blocks need others: **Calendar sync** needs **More views**, **Guest links** need **Scheduled meetings** and **Calls**. {since=0.14.0} Switching a block off takes along what needs it (**This also takes: “Calendar sync”**); switching one on brings what it needs.
 
 **Chat**, **Calls**, **Scheduled meetings** and **Guest links** start switched off in every workspace until its owners switch them on under **Settings → Workspace → Features** ([Workspace features](/workspace-appearance#workspace-features)). {since=0.14.0}
+
+**Email** is off on an instance until its admins switch on the mail client under **Mail** ([Mail client](/mail-client#switching-it-on)); until then the card can be on, but nobody has a **Mail** tab. {since=0.16.0}
 
 ## Three levels {since=0.13.0}
 
@@ -55,8 +57,9 @@ One question after the other, as large tiles; the dots at the top show where you
 5. **Do you invite people from outside to meetings?** Yes (**Guest links**, with **Calls** and **Scheduled meetings**) or No (**Guest links** off). {since=0.14.0}
 6. **How do you write?** Typing, with a pen, diagrams & sketches, reading and marking up PDFs (several possible).
 7. **What do you plan?** Not much, tasks, projects, dates and events, working hours (several possible).
-8. **Should Flowplan run routines for you?** No, a few or as many as possible.
-9. **Do you want to use AI?** Yes or No.
+8. **Do you want to read your email in Flowplan?** Yes, my mailboxes here (**Email**) or No (**Email** off). {since=0.16.0}
+9. **Should Flowplan run routines for you?** No, a few or as many as possible.
+10. **Do you want to use AI?** Yes or No.
 
 :::
 

@@ -19,6 +19,8 @@ When the maintainer decides something lasting, add it here in the same commit as
 - Tokens, passwords and secrets are never written in chat, code, tests or commits; Yannic enters
   them himself (Coolify, GitHub secrets, environment settings).
 - Never `pkill -f`; stop processes only by exact PID. Never `git stash` (also not in agents).
+- Claude cleans up its own container without asking (old builds, caches, merged worktrees), but never
+  deletes work that is not pushed (Yannic's standing permission of 2026-12-22).
 - No model identifiers in repository files.
 
 ## Branches, PRs, releases

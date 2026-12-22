@@ -197,6 +197,35 @@ test("duplicates are found and merged: values per property, comments, history, n
   assert.ok(await one("SELECT 1 FROM audit WHERE action='contacts.merge' AND resource_id=?", pageId));
 });
 
+test("merging keeps the record's history: calls, notes and attached mails, serial mails, last contact", async () => {
+  const { addRecordEntry, attachRecordMail, storedEntries } = await import("../lib/record-entries");
+  const { mailCardFor } = await import("../lib/mail-card");
+  const pageId = await newContacts("Verlauf");
+  await setFields(pageId, (fields) => [...fields, { id: "last", name: "Letzter Kontakt", type: "last_contact" }]);
+  const kept = await create(pageId, { firstName: "Eva", lastName: "Lang", email: "eva@example.org" });
+  const double = await create(pageId, { firstName: "Eva", lastName: "Lang", email: "eva@example.org" });
+  await addRecordEntry(owner, { pageId, rowId: kept, kind: "note", at: "2026-10-01T08:00:00Z", text: "Mag Tee" });
+  await addRecordEntry(owner, { pageId, rowId: double, kind: "call", at: "2026-11-05T14:00:00Z", text: "Rückruf" });
+  // One mail attached to both, one only to the double.
+  const card = async (uid: number) => await mailCardFor({ account: "acct01", folder: "INBOX", uid, messageId: `<m${uid}@example.org>`, subject: `Mail ${uid}`, from: "eva@example.org", date: new Date("2026-10-20T09:00:00Z"), excerpt: null });
+  await attachRecordMail(owner, { pageId, rowId: kept, card: await card(1) });
+  await attachRecordMail(owner, { pageId, rowId: double, card: await card(1) });
+  await attachRecordMail(owner, { pageId, rowId: double, card: await card(2) });
+  await run("INSERT INTO serial_mail_sends(id,run_id,page_id,row_id,user_id,address,token_hash,unsubscribe_field,created_at,sent_at,subject,unsubscribed_at) VALUES('s1','r1',?,?,?,'eva@example.org','hash-merge','x',1,2,'Newsletter',3)", pageId, double, owner.id);
+  assert.equal((await cellsOf(kept)).last, "2026-10-20T09:00:00Z");
+  await mergeContacts(owner, pageId, { keep: kept, merge: [double] });
+  const entries = await storedEntries(kept);
+  assert.deepEqual(entries.map((e) => e.mail?.subject ?? e.text).sort(), ["Mag Tee", "Mail 1", "Mail 2", "Rückruf"]);
+  assert.ok(entries.every((e) => e.by.name === "owner"), "still who noted them");
+  assert.equal((await storedEntries(double)).length, 0);
+  assert.equal((await cellsOf(kept)).last, "2026-11-05T14:00:00Z", "the call that came along");
+  // Its unsubscribe goes on counting: the send is not lost with the double.
+  assert.equal((await one<{ row_id: string }>("SELECT row_id FROM serial_mail_sends WHERE id='s1'"))?.row_id, kept);
+  // Restoring the double brings no entry back twice.
+  await act({ action: "row.trash.restore", trashId: double });
+  assert.equal((await storedEntries(double)).length, 0);
+});
+
 test("a contact from the LDAP directory can only be the one that stays", async () => {
   const pageId = await newContacts("LDAP");
   const a = await create(pageId, { firstName: "Max", lastName: "Mustermann", email: "max@example.org" });

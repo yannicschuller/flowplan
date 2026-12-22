@@ -75,7 +75,7 @@ export const STALE_MS = 70_000;
 // `screenAudio`: the shared screen sends its sound too.
 // `pointers`: the sharer lets the others point and draw on the shared
 // screen ("Andere dürfen zeigen", off unless switched on).
-export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; camStream?: string; screenStream?: string };
+export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; speech?: boolean; camStream?: string; screenStream?: string };
 // A device a person added beside their main one: `peer` is the id the
 // others' browsers address it by (signalling, LiveKit "<account>:<peer>").
 export type DeviceView = { peer: string; media: CallMedia; hand: number | null; joinedAt: number };
@@ -137,6 +137,8 @@ export const mediaSchema = z.object({
   screenAudio: z.boolean().optional(),
   blur: z.boolean().optional(),
   pointers: z.boolean().optional(),
+  // This device recognises its person's speech for captions (#1481).
+  speech: z.boolean().optional(),
   camStream: streamId.optional(),
   screenStream: streamId.optional(),
 });

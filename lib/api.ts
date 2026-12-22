@@ -3829,6 +3829,9 @@ async function runCommand(
         if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields);
         await forgetAiFields(pid(), aiChanges.removed);
         await configureRelation(user, pid(), d.version, b.relation);
+        // A new "Letzter Kontakt" / "Nächster Schritt" (#1440): filled at once.
+        if (fields.some((f) => (f.type === "last_contact" || f.type === "next_step") && !d.fields.some((o) => o.id === f.id && o.type === f.type)))
+          await (await import("./record-contact-server")).refreshRecordContacts(pid());
         break;
       }
       case "row.schedule":

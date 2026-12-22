@@ -1,6 +1,6 @@
 // Parts of a workspace archive (lib/archive.ts) beyond pages, records and
 // files: database settings (done rule, workflow, automations, sprints),
-// record access modes, time entries and the status log behind burndown
+// record access modes, time entries, the records' own history and the status log behind burndown
 // charts, journal settings and the trackers of each day, the ink on PDF
 // files, the synced-block flag, the exporter's start page and the page
 // references inside blocks (embedded whiteboards, synced blocks, metrics,
@@ -15,6 +15,7 @@ import { journalOptionsSchema, trackerSchema } from "./journal-extras";
 import { parseLayout, layoutBytes, MAX_LAYOUT_BYTES } from "./home-layout-schema";
 import { parseInk, serializeInk, inkText, INK_LIMITS } from "./ink/model";
 import { cleanRecognizedMap, parseRecognizedMap } from "./ink/recognized";
+import { archivedEntries, archivedEntrySchema, importEntries, type ArchivedEntry } from "./record-entries";
 import type { Field } from "./types";
 
 // ---- Manifest parts ----
@@ -39,6 +40,8 @@ export const databaseExtrasShape = {
   // size limit bounds them.
   timeEntries: z.array(timeEntrySchema).max(500_000).optional(),
   statusLog: z.array(statusEntrySchema).max(500_000).optional(),
+  // Calls, meetings, notes and attached mails of the records (#1440).
+  recordEntries: z.array(archivedEntrySchema).max(500_000).optional(),
 };
 const entryValues = z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.union([z.number().min(-1e6).max(1e6), z.boolean()]));
 export const pageExtrasShape = {
@@ -77,8 +80,10 @@ export async function exportDatabaseExtras(pageId: string, visibleRows: Set<stri
   const statusLog = (await all<z.infer<typeof statusEntrySchema>>("SELECT row_id,done,at FROM row_status_log WHERE page_id=? ORDER BY at", pageId)).filter((e) =>
     visibleRows.has(e.row_id),
   );
+  const recordEntries = (await archivedEntries(pageId)).filter((e) => visibleRows.has(e.row_id));
   return {
     ...(settings ? { settings } : {}),
+    ...(recordEntries.length ? { recordEntries } : {}),
     ...(timeEntries.length ? { timeEntries } : {}),
     ...(statusLog.length ? { statusLog } : {}),
   };
@@ -191,7 +196,7 @@ export async function importDatabaseSettings(
 
 export async function importDatabaseHistory(
   pageId: string,
-  data: { timeEntries?: z.infer<typeof timeEntrySchema>[]; statusLog?: z.infer<typeof statusEntrySchema>[] },
+  data: { timeEntries?: z.infer<typeof timeEntrySchema>[]; statusLog?: z.infer<typeof statusEntrySchema>[]; recordEntries?: ArchivedEntry[] },
   ctx: { user: string; rows: Map<string, string>; fields: Field[] },
 ) {
   const timeFields = new Set(ctx.fields.filter((f) => f.type === "time").map((f) => f.id));
@@ -208,6 +213,7 @@ export async function importDatabaseHistory(
         e.end,
         e.note,
       );
+  await importEntries(pageId, data.recordEntries || [], ctx.rows);
   for (const e of data.statusLog || [])
     if (ctx.rows.has(e.row_id))
       await run("INSERT INTO row_status_log(id,page_id,row_id,done,at) VALUES(?,?,?,?,?)", id(), pageId, ctx.rows.get(e.row_id)!, e.done, e.at);

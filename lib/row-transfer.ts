@@ -39,7 +39,7 @@ const input = z.object({
   addMissing: z.boolean().default(true),
 });
 
-const NOT_COPIED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sprint"]);
+const NOT_COPIED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "sprint", "last_contact", "next_step"]);
 const TEXTLIKE = new Set<Field["type"]>(["text", "url", "email", "phone"]);
 const fieldsOf = async (pageId: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields) as Field[];
 const dataDir = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
@@ -244,7 +244,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
       // Its sub-pages (#231) stay below it, in the target database.
       await moveRecordSubPages(user, source, target, row.id);
       // Everything that belongs to the record moves along.
-      for (const table of ["comments", "notifications", "shared_comments", "inline_threads", "row_favorites", "time_entries", "git_links", "tickets", "doc_tasks"])
+      for (const table of ["comments", "notifications", "shared_comments", "inline_threads", "row_favorites", "time_entries", "git_links", "tickets", "doc_tasks", "record_entries"])
         await run(`UPDATE ${table} SET page_id=? WHERE row_id=? AND page_id=?`, target.id, row.id, source.id);
       // Time entries follow their property, if it was carried over.
       for (const [fid, to] of mapping) await run("UPDATE time_entries SET field_id=? WHERE row_id=? AND field_id=?", to.id, row.id, fid);

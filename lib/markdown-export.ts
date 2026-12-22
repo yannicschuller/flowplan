@@ -107,7 +107,7 @@ export type MarkdownExportOptions = {
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record");
 // Values the database computes; exported, but not read back on import.
-export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla"];
+export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"];
 // What bounds a Markdown export is its size, not a count a large database
 // reaches: the scheduled backup export (lib/scheduled-markdown-export.ts)
 // takes whole databases, and it used to fail above 5,000 records. The text

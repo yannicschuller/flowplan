@@ -351,6 +351,25 @@ export async function encryptChat(spaceId: string, channelId: string, messageId:
   return cipher;
 }
 
+// ---- Live captions of a call (#1481) ----
+
+// Kept nowhere, not even in this tab: the call screen shows a line for a
+// few seconds. `fresh`: the server refused the key's version (renewed
+// meanwhile) – the space is asked for its current one first.
+export async function encryptCaption(spaceId: string, callId: string, captionId: string, text: string, fresh = false) {
+  const open = await openSpace(spaceId, fresh);
+  const key = open?.keys.get(open.info.keyVersion);
+  if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+  return await e2ee.encryptCaption(key, callId, userId, captionId, text);
+}
+export async function decryptCaption(spaceId: string, callId: string, speakerId: string, captionId: string, cipher: string) {
+  const version = Number((JSON.parse(cipher) as { v?: unknown }).v);
+  // A key made after this tab opened the space (someone left it).
+  const newer = version > (spaces.get(spaceId)?.info.keyVersion ?? version);
+  const open = await openSpace(spaceId, newer);
+  return await e2ee.decryptCaption((v) => open?.keys.get(v), callId, speakerId, captionId, cipher);
+}
+
 // ---- Emergency access (#281, lib/emergency-access.ts) ----
 
 // As holder: seals the key versions of my encrypted spaces that a trusted

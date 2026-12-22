@@ -1,6 +1,9 @@
 "use client";
 // Records a voice note in the browser (MediaRecorder); the recording is
-// uploaded as audio and, if the server has Whisper, turned into text.
+// uploaded as audio and turned into text: on this device where the app
+// around the page recognises speech (lib/native-speech.ts, #1481) – with
+// nothing of the server's transcription and its minutes –, otherwise by the
+// server, if it has Whisper.
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatTimestamp } from "@/lib/transcript";
@@ -9,6 +12,9 @@ import { useEffect, useRef, useState } from "react";
 import { Microphone, Stop, Trash } from "@phosphor-icons/react";
 import { Modal } from "./ui";
 import type { AiAvailability } from "./ai-context";
+import type { Transcript } from "@/lib/transcribe";
+import { speechTranscript, type SpeechTranscript } from "@/lib/native-speech";
+import { PAGE_LOCALE } from "@/lib/locale-tag";
 import { transcriptionQuota } from "@/lib/transcribe-client";
 import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 
@@ -33,7 +39,7 @@ export function VoiceRecorder({
   open: boolean;
   transcription: boolean;
   onClose: () => void;
-  onInsert: (file: File, transcribe: boolean, summarize: boolean, actions: boolean, seconds: number) => void;
+  onInsert: (file: File, transcribe: boolean, summarize: boolean, actions: boolean, seconds: number, transcript: Transcript | null) => void;
   // A summary of the transcript by the AI ("summarize"), below it.
   summarize?: AiAvailability;
   summarizeHint?: string;
@@ -41,7 +47,7 @@ export function VoiceRecorder({
   actions?: AiAvailability;
 }) {
   const t = useT();
-  const [state, setState] = useState<"idle" | "recording" | "done">("idle");
+  const [state, setState] = useState<"idle" | "recording" | "finishing" | "done">("idle");
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -52,6 +58,10 @@ export function VoiceRecorder({
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The words as this device hears them while recording; `own` once it is
+  // done and heard everything (or the server could not do it anyway).
+  const speech = useRef<SpeechTranscript | null>(null);
+  const [own, setOwn] = useState<{ transcript: Transcript; complete: boolean } | null>(null);
   // The person's transcription minutes and longest recording (#817).
   const [quota, setQuota] = useState<TranscriptionQuotaInfo | null>(null);
   useEffect(() => {
@@ -62,7 +72,8 @@ export function VoiceRecorder({
       live = false;
     };
   }, [open, transcription]);
-  const usedUp = transcription && minutesUsedUp(quota);
+  const usedUp = transcription && !own && minutesUsedUp(quota);
+  const canText = transcription || !!own;
   // The recording stops at the longest recording the person may make.
   const maxSeconds = transcription && quota ? Math.max(1, Math.min(MAX_SECONDS, quota.recordingMaxSeconds || MAX_SECONDS)) : MAX_SECONDS;
   const maxRef = useRef(maxSeconds);
@@ -82,6 +93,9 @@ export function VoiceRecorder({
       const rec = recorder.current;
       recorder.current = null;
       if (rec?.state === "recording") rec.stop();
+      speech.current?.cancel();
+      speech.current = null;
+      setOwn(null);
       stopAll();
       setState("idle");
       setSeconds(0);
@@ -89,7 +103,7 @@ export function VoiceRecorder({
       setError("");
     }
   }, [open]);
-  useEffect(() => () => stopAll(), []);
+  useEffect(() => () => (speech.current?.cancel(), stopAll()), []);
   useEffect(() => {
     if (!file) return setUrl("");
     const next = URL.createObjectURL(file);
@@ -98,6 +112,7 @@ export function VoiceRecorder({
   }, [file]);
   const start = async () => {
     setError("");
+    setOwn(null);
     const type = pickType();
     // Plain http (#62): browsers offer the microphone only over HTTPS.
     if (!window.isSecureContext)
@@ -113,8 +128,30 @@ export function VoiceRecorder({
     // Speech at 32 kbit/s: two hours stay below 30 MB.
     const rec = new MediaRecorder(stream.current, { mimeType: type, audioBitsPerSecond: 32_000 });
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => {
+    const began = Date.now();
+    let ended = 0;
+    const mic = stream.current.getAudioTracks()[0];
+    // Asked beside the recording, which never waits for it.
+    const asking = mic ? speechTranscript(mic, () => (ended || Date.now()) - began, PAGE_LOCALE).catch(() => null) : Promise.resolve(null);
+    void asking.then((s) => {
+      if (!s || ended || recorder.current !== rec) return;
+      speech.current = s;
+      s.start();
+    });
+    rec.onstop = async () => {
       if (recorder.current !== rec) return; // cancelled by closing the dialog
+      ended = Date.now();
+      const heard = speech.current;
+      speech.current = null;
+      if (heard) {
+        setState("finishing");
+        const { segments, complete } = await heard.finish();
+        if (recorder.current !== rec) return;
+        if (segments.length && (complete || !transcription)) {
+          setOwn({ transcript: { text: segments.map((s) => s.text).join(" "), segments, speakers: false, duration: (ended - began) / 1000 }, complete });
+          setToText(true);
+        }
+      }
       stopAll();
       const base = type.split(";")[0];
       const ext = base.includes("mp4") ? "m4a" : base.includes("ogg") ? "ogg" : "webm";
@@ -127,6 +164,7 @@ export function VoiceRecorder({
     setSeconds(0);
     setState("recording");
     timer.current = setInterval(() => {
+      if (rec.state !== "recording") return;
       setSeconds((s) => {
         if (s + 1 >= maxRef.current) rec.stop();
         return s + 1;
@@ -148,18 +186,27 @@ export function VoiceRecorder({
               <Stop size={18} weight="fill" /> {t("Aufnahme beenden", "Stop recording")}
             </button>
           </>
+        ) : state === "finishing" ? (
+          <small role="status">{t("Der Text wird fertig …", "Finishing the text …")}</small>
         ) : state === "done" && file ? (
           <>
             {url && <audio controls src={url} aria-label={t("Aufnahme anhören", "Listen to the recording")} />}
             <small>{formatTimestamp(seconds)} · {(file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB</small>
-            {transcription ? (
+            {canText ? (
               <label className="voice-option">
                 <input type="checkbox" checked={toText && !usedUp} disabled={usedUp} onChange={(e) => setToText(e.target.checked)} />
                 {t("Gesprochenes als Text einfügen", "Insert the spoken words as text")}
               </label>
             ) : null}
+            {own && (
+              <small className="muted">
+                {own.complete
+                  ? t("Der Text wurde auf diesem Gerät erkannt.", "The text was recognised on this device.")
+                  : t("Der Text wurde auf diesem Gerät erkannt; ein Teil fehlt, weil die Erkennung ausgefallen ist.", "The text was recognised on this device; a part is missing because the recognition failed.")}
+              </small>
+            )}
             {usedUp && <small className="voice-quota warn" role="status">{t("Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.", "Your transcription minutes for this month are used up.")}</small>}
-            {transcription && summarize !== "hidden" && (
+            {canText && summarize !== "hidden" && (
               <label className="voice-option" title={summarize === "blocked" ? summarizeHint : undefined}>
                 <input
                   type="checkbox"
@@ -171,7 +218,7 @@ export function VoiceRecorder({
                 {summarize === "blocked" && <small className="muted"> · {summarizeHint}</small>}
               </label>
             )}
-            {transcription && actions !== "hidden" && (
+            {canText && actions !== "hidden" && (
               <label className="voice-option" title={actions === "blocked" ? summarizeHint : undefined}>
                 <input
                   type="checkbox"
@@ -183,7 +230,7 @@ export function VoiceRecorder({
                 <small className="muted"> · {t("als Vorschlag, den du bestätigst", "as a proposal you confirm")}</small>
               </label>
             )}
-            {!transcription && (
+            {!canText && (
               <small className="muted">{t("Transkription ist auf diesem Server nicht eingerichtet; die Aufnahme wird als Audio eingefügt.", "Transcription is not set up on this server; the recording is inserted as audio.")}</small>
             )}
             <div className="modal-actions">
@@ -191,7 +238,7 @@ export function VoiceRecorder({
                 <Trash size={16} /> {t("Verwerfen", "Discard")}
               </button>
               <button type="button" className="button primary" onClick={() =>
-                  onInsert(file, transcription && toText && !usedUp, transcription && toText && !usedUp && summary && summarize === "ok", transcription && toText && !usedUp && tasks && actions === "ok", seconds)
+                  onInsert(file, canText && toText && !usedUp, canText && toText && !usedUp && summary && summarize === "ok", canText && toText && !usedUp && tasks && actions === "ok", seconds, own?.transcript ?? null)
                 }>
                 {t("Einfügen", "Insert")}
               </button>

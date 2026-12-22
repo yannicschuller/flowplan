@@ -12,6 +12,10 @@ import type { State as DisplayState } from "../../lib/displays/web/client/model"
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 import { ATELIER_THEME, CLEAR_THEME, LAGOON_THEME, switchesOf, themeBackground, type ThemeFile } from "../../lib/ui-theme";
 
+// The administration's data (GET /api/admin?view=…): it loads in parts, so a
+// stand-in only touches an answer that has its part.
+const adminData = (url: URL) => url.pathname === "/api/admin";
+
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
 // accessible locators as the browser specs in tests/browser. Each runs in a
@@ -1084,9 +1088,10 @@ async function givenUpMail(page: Page) {
     resolvedAt: resolved ? at + resolved.after * 60_000 : null,
     resolvedBy: resolved ? resolved.by : null,
   });
-  await page.route("**/api/admin", async (route) => {
+  await page.route(adminData, async (route) => {
     const response = await route.fetch();
     const d = await response.json();
+    if (!d.mail) return route.fulfill({ response, json: d });
     d.mail = {
       ...d.mail,
       configured: true,
@@ -1497,6 +1502,55 @@ const pages: Scene[] = [
       await page.locator(".meetings-screen").getByText("Design review").first().click();
       await page.locator(".mv-top").getByRole("button", { name: /^(Join|Beitreten)$/ }).click();
       await page.locator(".pre-join").waitFor();
+    },
+  },
+  // Live captions recognised on this device (#1481): the call's tools with
+  // captions on and the language spoken here – the app's bridge as a stub
+  // (docs/specs/device-captions.md), nobody speaks.
+  {
+    id: "call-captions-device",
+    group: "Pages",
+    title: "Call – captions recognised on this device",
+    covers: [
+      "components/calls/call-features.tsx",
+      "components/calls/caption-status.tsx",
+      "components/calls/device-captions.ts",
+      "components/calls/call-session.ts",
+      "app/call-features.css",
+      "lib/native-speech.ts",
+    ],
+    realTime: true,
+    steps: async (page, ctx) => {
+      // As text, not a function (see fakeBiometricApp).
+      await page.addInitScript(`window.FlowplanApp = {
+        platform: "ios",
+        version: "gallery",
+        speech: {
+          version: 1,
+          availability: async () => ({
+            available: true,
+            permission: "granted",
+            audio: "app",
+            languages: ["de-DE", "en-US", "en-GB", "fr-FR"].map((tag) => ({ tag, ready: true })),
+          }),
+          start: async () => undefined,
+          stop: async () => undefined,
+          cancel: () => undefined,
+        },
+      };`);
+      // A page and so a call of its own: the other variants' calls still run.
+      const pageId = await ctx.fixture({ title: "Weekly meeting" });
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open(`#page=${pageId}`);
+      // Phones do not show the button (they join from a meeting or a chat).
+      await page.locator(".call-start").first().dispatchEvent("click");
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
+      await panel.locator(".call-caption-device").waitFor();
+      await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).click();
+      await panel.locator(".call-captions-bar").waitFor();
+      await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },
   },
   // An incoming call (components/calls/call-host.tsx): the card at the
@@ -2876,15 +2930,35 @@ const editorScenes: Scene[] = [
     title: "Extensions & domains: Nextcloud servers",
     covers: ["components/settings/admin/nextcloud-servers.tsx"],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin", async (route) => {
+      await page.route(adminData, async (route) => {
         const response = await route.fetch();
         const d = await response.json();
+        if (!d.settings) return route.fulfill({ response, json: d });
         d.settings = { ...d.settings, nextcloudServers: ["https://cloud.example.org", "https://example.org/nextcloud"] };
         await route.fulfill({ response, json: d });
       });
       await ctx.open("#settings/instance/extensions");
       await page.locator("#nextcloud-embeds").scrollIntoViewIfNeeded();
       await page.locator("#nextcloud-embeds textarea").waitFor();
+    },
+  },
+  {
+    // The mail client switched on while its building block is off for the
+    // instance (#1437): the hint above the switch says why it stays off.
+    id: "admin-mail-client-block-off",
+    group: "Admin",
+    title: "Name & version: mail client kept off by its building block",
+    covers: ["components/settings/admin/mail-client.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(adminData, async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        if (!d.settings) return route.fulfill({ response, json: d });
+        d.settings = { ...d.settings, mailClient: true, modulesOff: ["mail"] };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/general/mail");
+      await page.getByText("The mail client stays off").waitFor();
     },
   },
   {
@@ -2896,9 +2970,10 @@ const editorScenes: Scene[] = [
     title: "Name & version: mail client",
     covers: ["components/settings/admin/mail-client.tsx"],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin", async (route) => {
+      await page.route(adminData, async (route) => {
         const response = await route.fetch();
         const d = await response.json();
+        if (!d.settings) return route.fulfill({ response, json: d });
         d.settings = {
           ...d.settings,
           mailClient: true,
@@ -3831,7 +3906,7 @@ const databaseScenes: Scene[] = [
     title: "Filter menu",
     path: dbPath,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Filter/ }).first().click();
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
     },
   },
   {
@@ -3841,7 +3916,7 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     covers: ["components/database-filter-editor.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Filter/ }).first().click();
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
       await button(page, "Advanced …").first().click();
       await waitDialog(page, "Edit filters");
     },
@@ -4306,8 +4381,8 @@ const databaseScenes: Scene[] = [
       await record.getByRole("button", { name: "Next record", exact: true }).waitFor();
     },
   },
-  // The record's activity beside its comments (#1091): "Alles" shows the
-  // changes (old → new) and a comment, grouped by day.
+  // The record's activity beside its comments (#1091): "Verlauf" (#1440)
+  // shows the changes (old → new) and a comment, grouped by day.
   {
     id: "record-activity",
     group: "Databases",
@@ -4339,7 +4414,7 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}&row=${row.id}`);
       const record = dialog(page, "Record");
       await record.waitFor();
-      await record.getByRole("button", { name: "All", exact: true }).click();
+      await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
@@ -6044,13 +6119,13 @@ const dialogScenes: Scene[] = [
     id: "feature-assistant-admin",
     group: "Admin",
     title: "Feature assistant for the instance",
-    path: "#settings/instance/general",
+    path: "#settings/instance/general/features",
     steps: async (page) => {
       await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
-      for (let i = 0; i < 9; i++) await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
+      for (let i = 0; i < 10; i++) await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
       await assistant.getByText("Anyone", { exact: true }).click();
       await button(assistant, "Next question").click();
       await assistant.getByText("More than 100", { exact: true }).click();
@@ -6065,6 +6140,8 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Switch off a building block",
     path: "#settings/features",
+    // The cards themselves, with the mail client's block "Email".
+    covers: ["components/feature-cards.tsx"],
     steps: async (page) => {
       await page.locator("#modules").getByRole("switch", { name: "More views", exact: true }).click();
       await page.getByRole("alertdialog").last().waitFor();
@@ -6105,6 +6182,9 @@ const dialogScenes: Scene[] = [
       await answer("With a pen");
       await next();
       await answer("Tasks");
+      await next();
+      // The mail client.
+      await answer("Yes, my mailboxes here");
       await next();
       await answer("No");
       await next();
@@ -7445,7 +7525,120 @@ const designSystemScenes: Scene[] = [
 // The mail client (off by default) only for these scenes.
 const MAIL_ON = { mailClient: true, mailClientAi: true };
 const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
+// A contact for the CRM scenes (#1439, #1440): a record with an e-mail
+// property and a mail attached on purpose (its card, lib/mail-card.ts).
+async function crmContact(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Contacts" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [...database.fields, { id: "company", name: "Company", type: "text" }, { id: "email", name: "Email", type: "email" }],
+    views: database.views,
+  });
+  const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Anna Berger", company: "Berger Design", email: "anna@berger-design.example" } });
+  const card = { account: "gallery01", folder: "0123456789abcdef", message: "fedcba9876543210", uid: 812, subject: "Quote for the new website", from: "Anna Berger <anna@berger-design.example>", date: "2026-11-03T09:15:00.000Z", excerpt: "Thanks for the call. Here is the quote we talked about, valid until the end of the month." };
+  await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "attachMail", pageId: db, rowId: row.id, card } });
+  return { db, row: row.id as string };
+}
+
 const mailScenes: Scene[] = [
+  {
+    // "Letzter Kontakt" and "Nächster Schritt" (#1440) as table columns next
+    // to the name: a call, and a meeting of another database to come (far
+    // ahead, so the scene does not change with today's date).
+    id: "crm-properties",
+    instanceSettings: MAIL_ON,
+    group: "Databases",
+    title: "CRM – last contact and next step",
+    devices: ["desktop"],
+    covers: ["components/field-type-icon.tsx", "components/database-view.tsx", "lib/record-contact-server.ts"],
+    steps: async (page, ctx) => {
+      const { db, row } = await crmContact(ctx);
+      await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind: "call", at: "2026-11-05T14:30:00.000Z", text: "Quote" } });
+      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Ben Okafor", company: "Okafor & Partner", email: "ben@okafor.example" } });
+      const read = async (pageId: string) => (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).database;
+      const table = (views: { type: string }[]) => views.filter((v) => v.type === "table").slice(0, 1);
+      const meetings = await ctx.fixture({ kind: "database", title: "Meetings" });
+      const theirs = await read(meetings);
+      await ctx.command({
+        action: "database.update",
+        pageId: meetings,
+        version: theirs.version,
+        fields: [theirs.fields[0], { id: "when", name: "When", type: "date" }, { id: "contact", name: "Contact", type: "relation", relationPage: db }],
+        views: table(theirs.views),
+      });
+      await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2030-01-15T10:00", contact: [row] } });
+      // Only the contact's own columns, so both new ones are in the picture.
+      const database = await read(db);
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { ...database.fields[0], name: "Name" },
+          { id: "company", name: "Company", type: "text" },
+          { id: "last", name: "Last contact", type: "last_contact" },
+          { id: "next", name: "Next step", type: "next_step" },
+          { id: "email", name: "Email", type: "email" },
+        ],
+        views: table(database.views),
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".date-cell").nth(1).waitFor();
+    },
+  },
+  {
+    // "Verlauf" on a contact (#1440): a call and a note typed on the record,
+    // the attached mail, a meeting of another database that links it, last
+    // contact and next step above; locked mail adds the live mails later.
+    id: "record-history",
+    instanceSettings: MAIL_ON,
+    group: "Databases",
+    title: "Record – history of a contact",
+    covers: ["components/record-history.tsx", "components/record-activity.tsx", "lib/record-contact.ts", "app/record-crm.css"],
+    steps: async (page, ctx) => {
+      const { db, row } = await crmContact(ctx);
+      const entry = (kind: string, at: string, text: string) => ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind, at, text } });
+      await entry("call", "2026-11-05T14:30:00.000Z", "Talked through the quote; she wants a second option without the shop.");
+      await entry("note", "2026-11-06T08:00:00.000Z", "Prefers short mails, decides with her partner.");
+      const meetings = await ctx.fixture({ kind: "database", title: "Meetings" });
+      const { database } = await (await ctx.api.get(`/api/pages/${meetings}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: meetings,
+        version: database.version,
+        fields: [...database.fields, { id: "when", name: "When", type: "date" }, { id: "contact", name: "Contact", type: "relation", relationPage: db }],
+        views: database.views,
+      });
+      await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2026-11-12T10:00", contact: [row] } });
+      await ctx.open(`#page=${db}&row=${row}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.getByRole("button", { name: "History", exact: true }).click();
+      await record.locator(".record-history .history-entry").first().waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // "Mail" on a contact (#1439): locked mail offers to unlock; the mail
+    // attached on purpose shows as a card for everyone with the record.
+    id: "record-mail",
+    instanceSettings: MAIL_ON,
+    group: "Databases",
+    title: "Record – mails with a contact",
+    covers: ["components/record-mail.tsx", "components/record-mail-live.ts", "components/record-entries-store.ts", "app/record-crm.css"],
+    steps: async (page, ctx) => {
+      const { db, row } = await crmContact(ctx);
+      await ctx.open(`#page=${db}&row=${row}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".record-mail .record-mail-locked").waitFor();
+      await record.locator(".record-mail .record-mail-row").first().waitFor();
+      await record.locator(".record-mail").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "mail-setup",
     instanceSettings: MAIL_ON,

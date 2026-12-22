@@ -1,10 +1,10 @@
 ---
-keywords: mail, email, mail client, privacy, encryption, relay, mail vault, passphrase, recovery key, AI for mail, Microsoft 365, OAuth, PKCE, Gmail app password, open proxy, WebSocket, reverse proxy
+keywords: mail, email, mail client, privacy, encryption, relay, mail vault, passphrase, recovery key, AI for mail, Microsoft 365, OAuth, PKCE, Gmail app password, Outlook, iCloud, GMX, WEB.DE, Yahoo, Fastmail, Posteo, mailbox.org, Telekom, open proxy, WebSocket, reverse proxy
 ---
 
 # Mail: privacy and the relay
 
-What the server sees of the [mail client](/mail-client) and what not, how admins set up AI for mail and the sign-in with Microsoft, and the limits that keep the relay from becoming an open proxy.
+What the server sees of the [mail client](/mail-client) and what not, how admins set up AI for mail and the sign-in with Microsoft, how you sign in at common providers, and the limits that keep the relay from becoming an open proxy.
 
 **Related:** [Mail client](/mail-client) · [Encrypted spaces](/encrypted-spaces) · [Features of the instance](/instance-features) · [AI](/ai) · [Running the instance](/administration)
 
@@ -37,6 +37,22 @@ Without further setup, people connect their accounts with IMAP and SMTP and a pa
 The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is never needed and cannot be entered. Only with an application ID does the pages' Content Security Policy allow requests to `https://login.microsoftonline.com`.
 
 There is deliberately no sign-in with Google: Google wants a client secret for web apps, so the exchange for the token would have to go through the server – and the server would see the token. Gmail therefore connects with an app password, which is kept only encrypted in the vault.
+
+## Common providers {since=0.16.0}
+
+Flowplan knows these providers and fills in the servers itself.
+
+| Provider | Sign-in |
+| --- | --- |
+| **Gmail**, Google Workspace | App password (2-Step Verification on, then `myaccount.google.com/apppasswords`); IMAP on in the Gmail settings. Workspace: **Set up manually**. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Sign in with Microsoft** (Microsoft mostly refuses plain passwords), once the admins have entered an application ID. |
+| **iCloud** | App password from `account.apple.com` (Sign-In and Security). |
+| **Yahoo**, **Fastmail** | App password. |
+| **GMX**, **WEB.DE** | Your password; first switch on POP3/IMAP in the web mail settings. |
+| **Posteo**, **mailbox.org**, **Telekom** | Your password (Telekom: the e-mail password). |
+| **Your own server** | **Set up manually** (see [Limits](/mail-client#limits)). |
+
+A server reachable only from a company network or VPN can't be connected.
 
 ## Limits of the relay {since=0.16.0}
 

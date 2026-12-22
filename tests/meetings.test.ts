@@ -459,13 +459,13 @@ test("tasks of the AI summary tell their people only once a person confirms; tok
   assert.equal(((await told()) as unknown[]).length, 1);
   // The same task in a new summary: he was told already, nothing is pending.
   await meetings.regenerateSummary(ada, meetingId, {});
-  assert.deepEqual((await meetings.meetingStatus(ada, meetingId)).pendingAssignees, []);
+  assert.deepEqual((await meetings.meetingStatus(ada, meetingId, { content: true })).pendingAssignees, []);
 });
 
 test("“Don't notify”: the summary's people are not told and the offer goes", async () => {
   const { pageId, meetingId } = await pageWithMeeting("Nicht melden");
   await record(ada, pageId, meetingId, ["me", "others"]);
-  assert.equal((await meetings.meetingStatus(ada, meetingId)).pendingAssignees.length, 1);
+  assert.equal((await meetings.meetingStatus(ada, meetingId, { content: true })).pendingAssignees.length, 1);
   const result = await meetings.confirmMeetingAssignees(ben, meetingId, { notify: false });
   assert.equal(result.told, 0);
   assert.deepEqual(result.pendingAssignees, []);
@@ -523,7 +523,7 @@ test("kept audio is deleted after the workspace's number of days", async () => {
   const fileIds = kept.audio.map((a) => a.url.split("/").pop()!);
   assert.equal(await meetings.sweepMeetingAudio(Date.now()), 0);
   assert.equal(await meetings.sweepMeetingAudio(Date.now() + 3 * 86_400_000), 1);
-  assert.equal((await meetings.meetingStatus(ada, meetingId)).audio.length, 0);
+  assert.equal((await meetings.meetingStatus(ada, meetingId, { content: true })).audio.length, 0);
   assert.equal((await all(`SELECT id FROM files WHERE id IN (?,?)`, ...fileIds)).length, 0);
   await meetings.saveMeetingSettings(ada, wid, { retention: "delete" });
 });
@@ -870,6 +870,29 @@ test("transcribing while recording: windows as the pieces come, the overlap once
   for (const [i, s] of status.transcript.entries()) assert.ok(Math.abs(s.start - liveScript[i].start) < 0.2, `${s.text} at ${s.start}`);
 });
 
+test("the own microphone recognised on the recording device: its words count, the server hears only the call (#1481)", async () => {
+  const { pageId, meetingId } = await pageWithMeeting("Gerät");
+  const rec = async (transcripts?: unknown, device: unknown = ["me"]) => {
+    const started = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["me", "others"], mime: "audio/webm", device });
+    for (const track of ["me", "others"] as const)
+      for (let index = 0; index < 2; index++) await meetings.storeMeetingChunk(ada, meetingId, { session: started.session, track, index }, new Uint8Array([1, 2, 3, index]));
+    whisperCalls.length = 0;
+    await meetings.finishMeetingSession(ada, meetingId, { session: started.session, parts: { me: 2, others: 2 }, durationMs: 70_000, language: "de", ...(transcripts ? { transcripts } : {}) });
+    await meetings.meetingJob(meetingId);
+    return whisperCalls.map((name) => /-(me|others)\./.exec(name)?.[1]);
+  };
+  const said = { me: [{ start: 60, end: 900, text: " Auf dem Gerät erkannt. " }] };
+  assert.deepEqual(await rec(said), ["others"]);
+  const kept = JSON.stringify(await meetings.meetingStatus(ada, meetingId, { content: true }));
+  assert.match(kept, /"Auf dem Gerät erkannt\."/);
+  assert.ok(!/"end":900/.test(kept), "no time beyond the recording");
+  // The device failed, or never said it would: the server hears both.
+  assert.deepEqual((await rec()).sort(), ["me", "others"]);
+  assert.deepEqual((await rec(said, [])).sort(), ["me", "others"]);
+  // Only the own microphone, and in bounds.
+  await assert.rejects(() => meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["me", "others"], mime: "audio/webm", device: ["others"] }));
+});
+
 test("transcribing while recording falls back to the whole track: no WebM, or the live service failing", async () => {
   // Pieces that are no WebM: live gives up, the end transcribes the track.
   const { pageId, meetingId } = await pageWithMeeting("Kein WebM");
@@ -881,7 +904,7 @@ test("transcribing while recording falls back to the whole track: no WebM, or th
   }
   await meetings.finishMeetingSession(ada, meetingId, { session: started.session, parts: { me: 2 }, durationMs: 70_000, language: "de" });
   await meetings.meetingJob(meetingId);
-  assert.equal((await meetings.meetingStatus(ada, meetingId)).status, "done");
+  assert.equal((await meetings.meetingStatus(ada, meetingId, { content: true })).status, "done");
   assert.deepEqual(whisperCalls.slice(before), ["besprechung-1-me.webm"]);
   // Real pieces, but the service fails for every window.
   fakeWhisper.failLive = true;
@@ -909,7 +932,7 @@ test("transcribing kept audio again: corrected passages stay unless forced, the 
   try {
     const { pageId, meetingId } = await pageWithMeeting("Nochmal");
     await record(ada, pageId, meetingId, ["me", "others"]);
-    assert.equal((await meetings.meetingStatus(ada, meetingId)).audio.length, 2);
+    assert.equal((await meetings.meetingStatus(ada, meetingId, { content: true })).audio.length, 2);
     // Ada corrects a passage in the editor (the text no longer matches its fingerprint).
     const html = (await docHtml(pageId)).replace("Ja, das mache ich bis Freitag.", "Ja, das mache ich bis Donnerstag.");
     await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
