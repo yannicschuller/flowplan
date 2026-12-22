@@ -163,7 +163,7 @@ Step by step: [Deploy in one click](https://docs.flowplan.org/en/one-click-deplo
   </tr>
   <tr>
     <td valign="top">📔 <b><a href="https://docs.flowplan.org/en/journal">Journal</a></b><br>One page per day with templates, trackers, monthly reviews and an optional PIN lock.</td>
-    <td valign="top">🎯 <b><a href="https://docs.flowplan.org/en/projects-and-tickets">Projects and sprints</a></b><br>Tickets like <code>WEB-123</code>, epics, sprints with burndown, automations and a Git connection.</td>
+    <td valign="top">🎯 <b><a href="https://docs.flowplan.org/en/projects-and-tickets">Projects and sprints</a></b><br>Tickets like <code>WEB-123</code>, epics, sprints with burndown, SLA deadlines, automations and a Git connection.</td>
     <td valign="top">📋 <b><a href="https://docs.flowplan.org/en/forms">Forms and surveys</a></b><br>Forms on any database and surveys with 19 question types – every answer is a record.</td>
   </tr>
   <tr>
@@ -175,6 +175,16 @@ Step by step: [Deploy in one click](https://docs.flowplan.org/en/one-click-deplo
     <td valign="top">📱 <b><a href="https://docs.flowplan.org/en/offline-and-apps">Apps</a></b><br>An installable web app that works offline, desktop apps, and apps for iPhone, iPad and Android.</td>
     <td valign="top">🔐 <b><a href="https://docs.flowplan.org/en/sign-in">Security</a></b><br>SSO with OIDC, LDAP and SCIM, two-factor sign-in, passkeys and <a href="https://docs.flowplan.org/en/encrypted-spaces">end-to-end encrypted spaces</a>.</td>
     <td valign="top">💾 <b><a href="https://docs.flowplan.org/en/storage-and-backups">Self-hosting and backups</a></b><br>One container with SQLite or PostgreSQL and a cluster, continuous backup to S3 with Litestream, scheduled encrypted backups, a Helm chart.</td>
+  </tr>
+  <tr>
+    <td valign="top">🧱 <b><a href="https://docs.flowplan.org/en/flowlets">Flowlets</a></b><br>Blocks of your own as small apps in a sandbox: write them in the built-in editor with a live preview, approve what they may do, or take signed ones from the marketplace.</td>
+    <td valign="top">🤝 <b><a href="https://docs.flowplan.org/en/crm">CRM</a></b><br>A template with contacts, companies and deals, a pipeline, the history of every contact, serial mail and a team inbox.</td>
+    <td valign="top">📺 <b><a href="https://docs.flowplan.org/en/displays">Displays and rooms</a></b><br>Pair TVs and tablets with a code, present on them, and <a href="https://docs.flowplan.org/en/rooms">book meeting rooms</a> with a display at the door.</td>
+  </tr>
+  <tr>
+    <td valign="top">📬 <b><a href="https://docs.flowplan.org/en/mail-client">Mail client</a></b><br>Your own mailboxes over IMAP and SMTP, encrypted between your browser and the mail server; an admin switches it on.</td>
+    <td valign="top">🎨 <b><a href="https://docs.flowplan.org/en/workspace-appearance">Themes</a></b><br>Colours, fonts, corners and layout for light and dark, with an editor and a live preview.</td>
+    <td valign="top">🌐 <b><a href="https://docs.flowplan.org/en/publishing">Publishing</a></b><br>Put a page or a whole space on the web, with a sidebar and search.</td>
   </tr>
   <tr>
     <td colspan="3" valign="top">🔀 <b><a href="https://docs.flowplan.org/en/workflows">Workflows</a></b><br>Flows of nodes on a canvas, without code: a trigger – a record, page, form, schedule, mention, webhook or e-mail – then conditions, loops, waits and approvals, and actions on records and pages, PDFs, notifications, AI and HTTP. Test runs, run history, versions, templates and an AI builder; a workflow never does more than the person who activated it.</td>

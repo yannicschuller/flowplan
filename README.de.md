@@ -165,7 +165,7 @@ Schritt für Schritt: [Mit einem Klick bereitstellen](https://docs.flowplan.org/
   </tr>
   <tr>
     <td valign="top">📔 <b><a href="https://docs.flowplan.org/de/journal">Journal</a></b><br>Eine Seite pro Tag mit Vorlagen, Trackern, Monatsrückblick und optionaler PIN-Sperre.</td>
-    <td valign="top">🎯 <b><a href="https://docs.flowplan.org/de/projects-and-tickets">Projekte und Sprints</a></b><br>Tickets wie <code>WEB-123</code>, Epics, Sprints mit Burndown, Automationen und Git-Anbindung.</td>
+    <td valign="top">🎯 <b><a href="https://docs.flowplan.org/de/projects-and-tickets">Projekte und Sprints</a></b><br>Tickets wie <code>WEB-123</code>, Epics, Sprints mit Burndown, SLA-Fristen, Automationen und Git-Anbindung.</td>
     <td valign="top">📋 <b><a href="https://docs.flowplan.org/de/forms">Formulare und Umfragen</a></b><br>Formulare auf jeder Datenbank und Umfragen mit 19 Fragetypen – jede Antwort ist ein Eintrag.</td>
   </tr>
   <tr>
@@ -177,6 +177,16 @@ Schritt für Schritt: [Mit einem Klick bereitstellen](https://docs.flowplan.org/
     <td valign="top">📱 <b><a href="https://docs.flowplan.org/de/offline-and-apps">Apps</a></b><br>Eine installierbare Web-App, die offline funktioniert, Desktop-Apps und Apps für iPhone, iPad und Android.</td>
     <td valign="top">🔐 <b><a href="https://docs.flowplan.org/de/sign-in">Sicherheit</a></b><br>SSO mit OIDC, LDAP und SCIM, Zwei-Faktor-Anmeldung, Passkeys und <a href="https://docs.flowplan.org/de/encrypted-spaces">Ende-zu-Ende-verschlüsselte Bereiche</a>.</td>
     <td valign="top">💾 <b><a href="https://docs.flowplan.org/de/storage-and-backups">Selbst hosten und sichern</a></b><br>Ein Container mit SQLite oder PostgreSQL und ein Cluster, laufende Sicherung nach S3 mit Litestream, geplante verschlüsselte Sicherungen, ein Helm-Chart.</td>
+  </tr>
+  <tr>
+    <td valign="top">🧱 <b><a href="https://docs.flowplan.org/de/flowlets">Flowlets</a></b><br>Eigene Blöcke als kleine, abgeschottete Apps: im eingebauten Editor mit Live-Vorschau schreiben, ihre Rechte freigeben oder signierte aus dem Marketplace übernehmen.</td>
+    <td valign="top">🤝 <b><a href="https://docs.flowplan.org/de/crm">CRM</a></b><br>Eine Vorlage mit Kontakten, Firmen und Deals, dazu Pipeline, Verlauf an jedem Kontakt, Serienmail und Team-Postfach.</td>
+    <td valign="top">📺 <b><a href="https://docs.flowplan.org/de/displays">Displays und Räume</a></b><br>Fernseher und Tablets mit einem Code koppeln, darauf präsentieren und <a href="https://docs.flowplan.org/de/rooms">Besprechungsräume buchen</a>, mit Display an der Tür.</td>
+  </tr>
+  <tr>
+    <td valign="top">📬 <b><a href="https://docs.flowplan.org/de/mail-client">Mail-Client</a></b><br>Deine eigenen Postfächer per IMAP und SMTP, verschlüsselt zwischen Browser und Mailserver; Admins schalten ihn ein.</td>
+    <td valign="top">🎨 <b><a href="https://docs.flowplan.org/de/workspace-appearance">Themes</a></b><br>Farben, Schriften, Ecken und Aufbau für Hell und Dunkel, mit Editor und Live-Vorschau.</td>
+    <td valign="top">🌐 <b><a href="https://docs.flowplan.org/de/publishing">Veröffentlichen</a></b><br>Eine Seite oder einen ganzen Bereich ins Web stellen, mit Seitenleiste und Suche.</td>
   </tr>
   <tr>
     <td colspan="3" valign="top">🔀 <b><a href="https://docs.flowplan.org/de/workflows">Workflows</a></b><br>Abläufe aus Knoten auf einer Fläche, ohne Code: ein Auslöser – Eintrag, Seite, Formular, Zeitplan, Erwähnung, Webhook oder E-Mail – dann Bedingungen, Schleifen, Wartezeiten und Freigaben und Aktionen an Einträgen und Seiten, Benachrichtigungen, KI und HTTP. Testläufe, Verlauf der Läufe, Versionen, Vorlagen und ein KI-Builder; ein Workflow kann nie mehr als die Person, die ihn aktiviert hat.</td>
