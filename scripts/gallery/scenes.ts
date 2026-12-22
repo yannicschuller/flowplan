@@ -7,6 +7,10 @@ import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
+// The administration's data (GET /api/admin?view=…): it loads in parts, so a
+// stand-in only touches an answer that has its part.
+const adminData = (url: URL) => url.pathname === "/api/admin";
+
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
 // accessible locators as the browser specs in tests/browser. Each runs in a
@@ -1041,9 +1045,10 @@ async function givenUpMail(page: Page) {
     resolvedAt: resolved ? at + resolved.after * 60_000 : null,
     resolvedBy: resolved ? resolved.by : null,
   });
-  await page.route("**/api/admin", async (route) => {
+  await page.route(adminData, async (route) => {
     const response = await route.fetch();
     const d = await response.json();
+    if (!d.mail) return route.fulfill({ response, json: d });
     d.mail = {
       ...d.mail,
       configured: true,
@@ -2701,9 +2706,10 @@ const editorScenes: Scene[] = [
     title: "Extensions & domains: Nextcloud servers",
     covers: ["components/settings/admin/nextcloud-servers.tsx"],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin", async (route) => {
+      await page.route(adminData, async (route) => {
         const response = await route.fetch();
         const d = await response.json();
+        if (!d.settings) return route.fulfill({ response, json: d });
         d.settings = { ...d.settings, nextcloudServers: ["https://cloud.example.org", "https://example.org/nextcloud"] };
         await route.fulfill({ response, json: d });
       });
@@ -2720,9 +2726,10 @@ const editorScenes: Scene[] = [
     title: "Name & version: mail client kept off by its building block",
     covers: ["components/settings/admin/mail-client.tsx"],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin", async (route) => {
+      await page.route(adminData, async (route) => {
         const response = await route.fetch();
         const d = await response.json();
+        if (!d.settings) return route.fulfill({ response, json: d });
         d.settings = { ...d.settings, mailClient: true, modulesOff: ["mail"] };
         await route.fulfill({ response, json: d });
       });
@@ -2739,9 +2746,10 @@ const editorScenes: Scene[] = [
     title: "Name & version: mail client",
     covers: ["components/settings/admin/mail-client.tsx"],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin", async (route) => {
+      await page.route(adminData, async (route) => {
         const response = await route.fetch();
         const d = await response.json();
+        if (!d.settings) return route.fulfill({ response, json: d });
         d.settings = {
           ...d.settings,
           mailClient: true,

@@ -299,7 +299,7 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       break;
   }
   return (
-    <div className={`activity-entry activity-${e.kind}`}>
+    <div className="activity-entry">
       <span className="activity-icon">{e.automation !== undefined ? <Robot size={14} aria-hidden /> : icon}</span>
       <span className="activity-line">
         <strong>{who}</strong> {what}

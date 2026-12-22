@@ -29,12 +29,16 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
     action: "database.update",
     pageId: db.id,
     version: database.version,
-    fields: [...database.fields, { id: "state", name: "Stand", type: "select", options: ["Geplant", "Läuft"] }],
+    fields: [...database.fields, { id: "state", name: "Stand", type: "select", options: ["Geplant", "Läuft"] }, { id: "notes", name: "Notizen", type: "text" }],
     views: database.views,
   });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Pressemitteilung", state: "Geplant" } });
-  const version = (await read()).rows.find((r) => r.id === row.id)!.version;
-  await command({ action: "row.update", pageId: db.id, rowId: row.id, version, cells: { state: "Läuft" } });
+  const update = async (cells: Record<string, unknown>) => {
+    const version = (await read()).rows.find((r) => r.id === row.id)!.version;
+    await command({ action: "row.update", pageId: db.id, rowId: row.id, version, cells });
+  };
+  await update({ notes: "Zitate der Testenden fehlen noch; bitte beim Support zwei kurze Aussagen anfragen, am besten noch vor Freitag, damit der Text rechtzeitig fertig wird." });
+  await update({ state: "Läuft" });
   await command({ action: "comment.create", pageId: db.id, rowId: row.id, body: "Entwurf liegt bereit." });
 
   await page.goto(`/#page=${db.id}&row=${row.id}`);
@@ -47,6 +51,19 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   await expect(feed.locator(".activity-change").first()).toContainText("Geplant");
   await expect(feed.locator(".activity-change").first()).toContainText("Läuft");
   await expect(feed.getByText("hat den Eintrag erstellt")).toBeVisible();
+  // One row each: the icon, the text wrapping beside it, the time at the right edge.
+  const rows = await feed.locator(".activity-entry").evaluateAll((entries) =>
+    entries.map((entry) => {
+      const box = (selector: string) => entry.querySelector(selector)!.getBoundingClientRect();
+      const [icon, line, time] = [box(".activity-icon"), box(".activity-line"), box("time")];
+      return { beside: icon.right <= line.left && line.right <= time.left, sameTop: Math.abs(icon.top - line.top) < 8 && Math.abs(time.top - line.top) < 8, toEdge: entry.getBoundingClientRect().right - time.right };
+    }),
+  );
+  expect(rows).toHaveLength(3);
+  for (const r of rows) {
+    expect(r.beside && r.sameTop, JSON.stringify(rows)).toBe(true);
+    expect(r.toEdge).toBeLessThan(2);
+  }
   // Activity alone: no comments, no composer.
   await expect(feed.getByText("Entwurf liegt bereit.")).toHaveCount(0);
   await record.getByRole("button", { name: "Verlauf", exact: true }).click();
