@@ -1,5 +1,5 @@
 ---
-keywords: Raum, Räume, Besprechungsraum, Meetingraum, Konferenzraum, Raum buchen, Raumbuchung, Ausstattung, belegt, frei, Einchecken, Check-in, Raum-Display, Türschild
+keywords: Raum, Räume, Besprechungsraum, Meetingraum, Konferenzraum, Raum buchen, Raumbuchung, Ausstattung, belegt, frei, Einchecken, Check-in, Raum-Display, Türschild, externer Raumkalender, CalDAV, iCal, ICS, Nextcloud, doppelt belegt
 ---
 
 # Räume buchen
@@ -33,6 +33,37 @@ Die Auswahl zeigt alle Räume mit **frei** oder **belegt** für genau diese Zeit
 ### Die Buchung folgt dem Termin
 
 Wird ein Termin verschoben, gekürzt oder gelöscht, zieht die Buchung mit; ein Eintrag im Papierkorb gibt den Raum frei. Ist der Raum zur neuen Zeit schon belegt, sagt der Meeting-Dialog es dir, bevor er speichert. Ein Kalendereintrag, den du ziehst oder der aus einem verbundenen Kalender kommt, wird trotzdem verschoben. Er hat dann keinen Raum mehr, und wer ihn gebucht hat, bekommt eine Nachricht. Serien ohne Ende sind ein Jahr im Voraus gebucht und laufen von selbst weiter.
+
+## Externe Kalender {since=0.16.0}
+
+Wird ein Raum auch außerhalb von Flowplan vergeben, etwa in Nextcloud, verbinden Admins ihn mit diesem Kalender: **Einstellungen → Instanz → Räume**, dann das Kalender-Symbol neben dem Raum.
+
+| Art | Was Flowplan tut |
+| --- | --- |
+| **CalDAV** | Liest die Termine und trägt eigene Buchungen dort ein. Du gibst Server-Adresse, Benutzername und App-Passwort ein und wählst den Kalender des Raums. |
+| **iCal-Link** | Liest nur. Was in Flowplan gebucht ist, sieht dort niemand. |
+
+Der Raum gilt als belegt, sobald dort ein Termin steht, auch bei Serien und ganztägigen Terminen. Abgesagte und als „frei“ markierte Termine zählen nicht. CalDAV-Kalender liest Flowplan alle zwei Minuten, iCal-Links alle zehn, und nach einer Buchung noch einmal sofort. Exchange, Microsoft 365 und Google Workspace lassen sich bisher nur über einen iCal-Link verbinden.
+
+### Wer bei Überschneidungen den Raum bekommt
+
+Der externe Kalender hat Vorrang:
+
+- Ist der Raum dort belegt, lässt er sich in Flowplan für diese Zeit nicht buchen.
+- Kommt dort später ein Termin dazu, verliert deine Buchung den Raum für diese Zeit. Du bekommst eine Nachricht, der Termin selbst bleibt. Wird die Zeit dort wieder frei, hat dein Termin den Raum wieder.
+- Eine Buchung, die schon läuft, behält den Raum bis zu ihrem Ende. Auch dann bekommst du eine Nachricht.
+
+Das gilt auch beim ersten Verbinden für Buchungen, die es in Flowplan schon gibt. Admins sehen im Kalender-Dialog des Raums unter **Doppelt vergeben**, welche Buchungen betroffen sind.
+
+### Was wo zu sehen ist
+
+Am Raum-Display steht für fremde Termine nur **Belegt**. Admins können Titel und Organisator einschalten; als privat markierte Termine bleiben trotzdem verborgen. Umgekehrt steht im externen Kalender der Titel einer Buchung nur, wenn du ihn [im Raum zeigst](#was-im-raum-zu-sehen-ist), sonst **Belegt**. Buchungen aus Flowplan änderst du in Flowplan: Änderungen im externen Kalender werden überschrieben.
+
+### Wenn der Kalender nicht antwortet
+
+Dann gelten die zuletzt gelesenen Zeiten weiter, und Flowplan versucht es in wachsenden Abständen erneut, spätestens jede Stunde. Nach einer Stunde ohne Antwort steht das bei der Raumauswahl und in den Einstellungen. Trennst du den Kalender, löscht Flowplan die Buchungen, die es dort eingetragen hat.
+
+Server im eigenen Netz erlaubt die Instanz über [`FLOWPLAN_CALDAV_ALLOW_PRIVATE`](/configuration-integrations).
 
 ## Was im Raum zu sehen ist {since=0.16.0}
 

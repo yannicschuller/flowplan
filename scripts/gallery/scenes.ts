@@ -978,9 +978,14 @@ async function routeHomeMonth(page: Page) {
 // Meeting rooms (#1472): the instance's rooms belong to every scene, so
 // they are answered here – one free, one taken now and then, one taken.
 const GALLERY_ROOMS = [
-  { id: "00000000-0000-4000-8000-0000000000c1", name: "Alster", capacity: 8, equipment: ["screen", "camera", "whiteboard"], building: "Harbour house", floor: "3rd floor", checkinMin: 10 },
-  { id: "00000000-0000-4000-8000-0000000000c2", name: "Elbe", capacity: 4, equipment: ["screen"], building: "Harbour house", floor: "Ground floor", checkinMin: null },
-  { id: "00000000-0000-4000-8000-0000000000c3", name: "Town hall", capacity: 60, equipment: ["screen", "microphone", "accessible"], building: "", floor: "", checkinMin: null },
+  { id: "00000000-0000-4000-8000-0000000000c1", name: "Alster", capacity: 8, equipment: ["screen", "camera", "whiteboard"], building: "Harbour house", floor: "3rd floor", checkinMin: 10, external: { staleSince: null } },
+  { id: "00000000-0000-4000-8000-0000000000c2", name: "Elbe", capacity: 4, equipment: ["screen"], building: "Harbour house", floor: "Ground floor", checkinMin: null, external: { staleSince: Date.UTC(2026, 9, 15, 5) } },
+  { id: "00000000-0000-4000-8000-0000000000c3", name: "Town hall", capacity: 60, equipment: ["screen", "microphone", "accessible"], building: "", floor: "", checkinMin: null, external: null },
+];
+// Their external calendars: one with an overlap, one that stopped answering.
+const GALLERY_CALENDARS = [
+  { kind: "caldav", label: "Alster", host: "cloud.example.org", showDetails: true, writes: true, syncedAt: Date.UTC(2026, 9, 15, 7, 58), staleSince: null, error: null, skipped: 0, unwritten: 0, conflicts: [{ start: Date.UTC(2026, 9, 20, 8), end: Date.UTC(2026, 9, 20, 9), organizer: "Emma Fischer", running: false }, { start: Date.UTC(2026, 9, 15, 7), end: Date.UTC(2026, 9, 15, 8, 30), organizer: null, running: true }] },
+  { kind: "ics", label: "calendar.example.com", host: "calendar.example.com", showDetails: false, writes: false, syncedAt: Date.UTC(2026, 9, 15, 5), staleSince: Date.UTC(2026, 9, 15, 5), error: "unreachable", skipped: 1, unwritten: 0, conflicts: [] },
 ];
 async function routeRooms(page: Page) {
   const at = (hour: number, minute = 0) => Date.UTC(2026, 9, 15, hour - 2, minute);
@@ -1002,7 +1007,7 @@ async function routeRooms(page: Page) {
   await page.route("**/api/rooms/admin", (route) =>
     route.fulfill({
       json: {
-        rooms: GALLERY_ROOMS.map(({ checkinMin, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, guestQr: i ? [] : [{ title: "Guest Wi-Fi", text: "Network: Harbour guests", qr: "WIFI:T:WPA;S:Harbour guests;P:example;;" }], source: "flowplan", upcoming: 3 })),
+        rooms: GALLERY_ROOMS.map(({ checkinMin, external: _external, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, guestQr: i ? [] : [{ title: "Guest Wi-Fi", text: "Network: Harbour guests", qr: "WIFI:T:WPA;S:Harbour guests;P:example;;" }], source: i < 2 ? "external" : "flowplan", calendar: GALLERY_CALENDARS[i] ?? null, upcoming: 3 })),
         workspaces: [
           { id: "00000000-0000-4000-8000-0000000000e1", name: "Sales" },
           { id: "00000000-0000-4000-8000-0000000000e2", name: "Studio" },
@@ -1774,7 +1779,7 @@ const pages: Scene[] = [
     id: "admin-rooms-list",
     group: "Admin",
     title: "Rooms – a few rooms",
-    covers: ["components/settings/admin/rooms.tsx", "lib/settings-sections.ts", "app/rooms.css"],
+    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/room-calendar.tsx", "lib/settings-sections.ts", "app/rooms.css"],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
@@ -1791,6 +1796,38 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/rooms");
       await button(page, `Edit ${GALLERY_ROOMS[1].name}`).first().click();
       await waitDialog(page, "Edit room");
+    },
+  },
+  {
+    id: "admin-room-calendar",
+    group: "Admin",
+    title: "Rooms – external calendar of a room",
+    covers: ["components/settings/admin/room-calendar.tsx", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `External calendar of ${GALLERY_ROOMS[0].name}`).first().click();
+      await waitDialog(page, `External calendar: ${GALLERY_ROOMS[0].name}`);
+    },
+  },
+  {
+    id: "admin-room-calendar-connect",
+    group: "Admin",
+    title: "Rooms – connect a CalDAV calendar",
+    covers: ["components/settings/admin/room-calendar.tsx", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await page.route("**/api/rooms/calendar", (route) =>
+        route.fulfill({ json: { calendars: [{ url: "https://cloud.example.org/cal/hall/", name: "Town hall", writable: true }, { url: "https://cloud.example.org/cal/all/", name: "Holidays", writable: false }] } }),
+      );
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `External calendar of ${GALLERY_ROOMS[2].name}`).first().click();
+      const form = dialog(page, `External calendar: ${GALLERY_ROOMS[2].name}`).first();
+      await form.getByLabel("Server address").fill("cloud.example.org");
+      await form.getByLabel("Username").fill("rooms");
+      await form.getByLabel("App password").fill("example");
+      await form.getByRole("button", { name: "Find calendars" }).click();
+      await form.getByRole("combobox", { name: "The room's calendar" }).waitFor();
     },
   },
   // Similar notifications collapsed into one row, opened.

@@ -63,7 +63,7 @@ test("from the code on the screen to the booking at the door, and its end", asyn
   // Longer than a display's code holds, in bytes: refused.
   assert.equal((await send("rooms/admin", anna.headers, { action: "create", room: { name: "Elbe", capacity: 4, timeZone: ZONE, guestQr: [{ ...wifi, qr: "ü".repeat(107) }] } })).status, 400);
   // Members choose the room without learning its codes, and may not administer.
-  assert.deepEqual((await ben.ok(`rooms?workspace=${wid}`)).rooms.map((r: object) => Object.keys(r).sort()), [["building", "capacity", "checkinMin", "equipment", "floor", "id", "name"]]);
+  assert.deepEqual((await ben.ok(`rooms?workspace=${wid}`)).rooms.map((r: object) => Object.keys(r).sort()), [["building", "capacity", "checkinMin", "equipment", "external", "floor", "id", "name"]]);
   assert.equal((await send("rooms/admin", ben.headers)).status, 403);
 
   // Pairing: off, on, a code, an administrator.

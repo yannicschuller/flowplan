@@ -220,8 +220,8 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
             label={t("Art", "Type")}
             value={kind}
             options={[
-              { value: "caldav", label: "CalDAV" },
-              { value: "ics", label: t("iCal-Link", "iCal link") },
+              { value: "caldav", title: "CalDAV" },
+              { value: "ics", title: t("iCal-Link", "iCal link") },
             ]}
             onPick={(value) => {
               setKind(value as "caldav" | "ics");

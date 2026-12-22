@@ -115,7 +115,7 @@ test("administrators keep the rooms; a workspace books only those opened to it",
   await assert.rejects(() => plan(anna, T, 60, { room: { id: closed } }), refused(403));
   await assert.rejects(() => plan(anna, T, 60, { room: { id: id() } }), refused(404));
   const changed = await changeRooms(anna, { action: "update", id: open, room: { ...roomFields, name: "Open 2", checkin: true } });
-  assert.deepEqual(changed.rooms.find((r) => r.id === open), { id: open, name: "Open 2", capacity: 8, equipment: ["screen", "camera"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: ZONE, checkin: true, checkinMin: 10, spontaneousMax: 60, guestQr: [], source: "flowplan", upcoming: 0 });
+  assert.deepEqual(changed.rooms.find((r) => r.id === open), { id: open, name: "Open 2", capacity: 8, equipment: ["screen", "camera"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: ZONE, checkin: true, checkinMin: 10, spontaneousMax: 60, guestQr: [], source: "flowplan", calendar: null, upcoming: 0 });
   await changeRooms(anna, { action: "order", ids: [closed, open] });
   assert.deepEqual(await names(olaf, otherWid), ["Closed", "Open 2"]);
   const m = await plan(ben, T, 60, { room: { id: open } });

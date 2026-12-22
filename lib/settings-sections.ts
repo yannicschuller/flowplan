@@ -1010,10 +1010,10 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "services",
     icon: "MapPin",
     title: { de: "Räume", en: "Rooms" },
-    description: { de: "Besprechungsräume mit Ausstattung, wer sie bucht, Einchecken und spontane Buchungen am Display.", en: "Meeting rooms with their equipment, who books them, check-in and booking on the spot at the display." },
+    description: { de: "Besprechungsräume mit Ausstattung, wer sie bucht, externe Kalender, Einchecken und spontane Buchungen am Display.", en: "Meeting rooms with their equipment, who books them, external calendars, check-in and booking on the spot at the display." },
     keywords: {
-      de: "räume raum besprechungsraum meetingraum konferenzraum buchen buchung ausstattung plätze einchecken check-in display belegt frei",
-      en: "rooms room meeting room conference room book booking equipment seats check in check-in display taken free",
+      de: "räume raum besprechungsraum meetingraum konferenzraum buchen buchung ausstattung plätze einchecken check-in display belegt frei externer raumkalender caldav ical ics",
+      en: "rooms room meeting room conference room book booking equipment seats check in check-in display taken free external room calendar caldav ical ics",
     },
     entries: [{ title: { de: "Räume", en: "Rooms" }, anchor: "list" }],
   },

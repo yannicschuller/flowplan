@@ -55,6 +55,7 @@ class CalendarFailed extends Error {
 function errorCode(error: unknown): CalendarError {
   if (error instanceof CalendarFailed) return error.code;
   if (error instanceof DavAuthError) return "auth";
+  if (error instanceof DavChanged) return "write";
   if (error instanceof DavFailed) return error.status === 404 || error.status === 410 ? "gone" : error.status === 403 ? "forbidden" : "unreachable";
   if (error instanceof HttpError) return /zu groß/.test(error.message) ? "too_large" : error.status === 400 || /Interne Adressen/.test(error.message) ? "address" : "unreachable";
   return "unreachable";

@@ -231,6 +231,17 @@ Booking = {
   item), drawn by the display itself. Kept with the
   room under Settings → Instance → Rooms, at most 6; empty when there is none.
 
+- `source: "external"`: the room has an external calendar (CalDAV or an iCal
+  link, connected under Settings → Instance → Rooms). Its events are bookings
+  like any other in `current` and `next`, with `checkin: null`, `join: null`,
+  `canEnd: false` and `canExtend: []`; `end` and `extend` answer 403
+  `not_allowed`. They are `private: true` unless an administrator lets the
+  room show them, and always when marked private there. Bookings made at the
+  display are written to a CalDAV calendar afterwards, never while the display
+  waits: `book` does not answer 502 `calendar_unreachable` today; keep handling
+  it. A booking whose time turns out to be taken there loses the room while it
+  has not begun: read the state on every `state` event.
+
 ### POST /api/display/room/{action}
 
 `Idempotency-Key` header required (a UUID per press of the button).
