@@ -18,6 +18,8 @@ import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, 
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/lib/flowlet-protocol";
 import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type RecordQuery } from "@/lib/flowlet-manifest";
 import { FLOWLET_TOKENS } from "@/lib/flowlet-sdk";
+import { parseFlowletSnapshot, type FlowletSnapshot } from "@/lib/flowlet-snapshot";
+import { figureOf, openSnapshotDialog, registerTaker, storedSnapshots, type SnapshotTaker } from "./flowlet-snapshots";
 import { showToast } from "./toast";
 import { confirmAsk } from "./confirm-dialog";
 import type { PluginInfo } from "./plugin-block";
@@ -32,6 +34,10 @@ export type FlowletMount = {
   pageId?: string;
   // On the start page: the workspace instead of a page (#1496).
   workspaceId?: string;
+  // The record whose document this is, and the block's id in the document
+  // (lib/block-ids.ts): for its still picture (lib/flowlet-snapshots.ts).
+  rowId?: string;
+  blockId?: (assign?: boolean) => string;
   // The largest state the host keeps, in bytes (default: a block's 64 KB).
   maxData?: number;
   onData?: (data: string, text: string) => void;
@@ -110,6 +116,48 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   const host = options.pageId || !options.workspaceId ? { pageId: options.pageId } : { workspaceId: options.workspaceId };
   const hostQuery = host.workspaceId ? `workspace=${encodeURIComponent(host.workspaceId)}` : `page=${encodeURIComponent(options.pageId || "")}`;
 
+  // ---- The still picture (#1318) ----
+  const blockId = () => options.blockId?.() || "";
+  // Printed instead of the frame (app/flowlet-snapshots.css).
+  const print = options.pageId ? el("div", "flowlet-print") : null;
+  let gone = false;
+  const fillPrint = () => {
+    if (!print) return;
+    print.innerHTML = figureOf(options.label || block.label, null);
+    void storedSnapshots(options.pageId!, options.rowId).then((list) => {
+      const mine = list.find((s) => s.blockId === blockId() && s.pluginId === plugin.id && s.blockType === block.type);
+      // Built on the server from the checked tree, every text escaped.
+      if (mine && !gone) print.innerHTML = mine.html;
+    });
+  };
+  const show = (node: HTMLElement) => element.replaceChildren(node, ...(print ? [print] : []));
+  // One request at a time; the frame answers with "snapshot.set".
+  let frameReady = false;
+  let asked: { resolve: (snapshot: FlowletSnapshot | null) => void; reject: (e: Error) => void } | null = null;
+  let request: (() => void) | null = null;
+  const take = () =>
+    new Promise<FlowletSnapshot | null>((resolve, reject) => {
+      asked?.reject(new Error("replaced"));
+      const timer = setTimeout(() => mine.reject(new Error("timeout")), 10_000);
+      const done = () => {
+        clearTimeout(timer);
+        if (asked === mine) asked = null;
+      };
+      const mine = {
+        resolve: (snapshot: FlowletSnapshot | null) => (done(), resolve(snapshot)),
+        reject: (e: Error) => (done(), reject(e)),
+      };
+      asked = mine;
+      // A frame further down the page has not loaded yet: now it does.
+      if (frameReady) request?.();
+      else if (frame) frame.setAttribute("loading", "eager");
+      else mine.reject(new Error("no-frame"));
+    });
+  const taker: SnapshotTaker | null =
+    options.editable && options.pageId && consent.approved?.includes("snapshot")
+      ? { pageId: options.pageId, rowId: options.rowId, blockId: () => options.blockId?.(true) || "", pluginId: plugin.id, blockType: block.type, name: options.label || block.label, take, changed: fillPrint }
+      : null;
+
   const caption = () => {
     const row = el("div", "plugin-block-caption flowlet-caption");
     row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
@@ -118,6 +166,15 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       gear.type = "button";
       gear.addEventListener("click", () => showBindings());
       row.append(gear);
+    }
+    if (taker) {
+      const still = el("button", "flowlet-bind-button", tr("Standbild aktualisieren", "Refresh still picture"));
+      still.type = "button";
+      still.title = tr("Was veröffentlichte Seiten, Exporte und Ausdrucke statt des Blocks zeigen", "What published pages, exports and printouts show in place of the block");
+      still.addEventListener("click", () => {
+        void openSnapshotDialog([taker]);
+      });
+      row.append(still);
     }
     return row;
   };
@@ -138,7 +195,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             : tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der die Seite bearbeiten darf.", "This Flowlet waits for someone who may edit the page to approve its permissions."),
         ),
       );
-      element.replaceChildren(box);
+      show(box);
       return;
     }
     const asksMore = consent.wider.length < consent.requested.length;
@@ -190,7 +247,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     });
     actions.append(approve);
     box.append(actions);
-    element.replaceChildren(box);
+    show(box);
   };
 
   // ---- Bindings (the block's settings) ----
@@ -283,7 +340,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     cancel.addEventListener("click", () => start());
     actions.append(cancel, save);
     panel.append(actions);
-    element.replaceChildren(panel);
+    show(panel);
   };
 
   // ---- The frame ----
@@ -305,6 +362,8 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const post = (message: Record<string, unknown>) => frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, ...message }, "*");
     const reply = (id: string, result: { ok: true; result: unknown } | { ok: false; error: string }) => post({ type: "response", id, ...result });
     const bound = sources.filter((s) => !!bindings[s]);
+    request = () => post({ type: "snapshot.request" });
+    if (taker) cleanups.push(registerTaker(taker));
     frame = document.createElement("iframe");
     // Scripts only: no same origin, no forms, no pop-ups, no top navigation.
     frame.setAttribute("sandbox", "allow-scripts");
@@ -374,6 +433,8 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         );
       switch (message.type) {
         case "ready":
+          frameReady = true;
+          if (asked) request?.();
           post({ type: "data", data: decodeBlockData(data) });
           return;
         case "resize":
@@ -426,6 +487,13 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
           window.location.hash = target;
           return reply(message.id, { ok: true, result: null });
         }
+        // Only as the answer to a request, never by itself.
+        case "snapshot.set": {
+          if (!asked) return reply(message.id, { ok: false, error: "not-requested" });
+          const snapshot = message.snapshot === null ? null : parseFlowletSnapshot(message.snapshot);
+          asked.resolve(snapshot);
+          return reply(message.id, message.snapshot === null || snapshot ? { ok: true, result: null } : { ok: false, error: "bad-snapshot" });
+        }
         case "url.open": {
           const url = openableUrl(message.url);
           if (!url) return reply(message.id, { ok: false, error: "bad-url" });
@@ -456,7 +524,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       wrapper.prepend(hint);
     }
     wrapper.append(caption());
-    element.replaceChildren(wrapper);
+    show(wrapper);
   };
   const stop = () => {
     if (listener) window.removeEventListener("message", listener);
@@ -465,7 +533,11 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     observer = null;
     cleanups.splice(0).forEach((fn) => fn());
     frame = null;
+    frameReady = false;
+    request = null;
+    asked?.reject(new Error("stopped"));
   };
+  fillPrint();
   start();
   return {
     update(next: string) {
@@ -474,6 +546,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, type: "data", data: decodeBlockData(next) }, "*");
     },
     destroy() {
+      gone = true;
       stop();
       element.replaceChildren();
     },

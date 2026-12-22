@@ -1,6 +1,7 @@
 import { Node } from "@tiptap/core";
 import { blockText, storedBlockData } from "./plugin-protocol";
 import { storedBindings } from "./flowlet-manifest";
+import { blockIdOf } from "./block-ids";
 // A block of a block extension (lib/plugins.ts). The stored HTML names the
 // plugin and block type, keeps the plugin's data (JSON, at most 64 KB) and
 // the plain text it handed over for search and exports; the frame is drawn
@@ -44,9 +45,11 @@ export const PluginBlock = Node.create({
       },
     },
   ],
-  renderHTML: ({ node }) => [
+  renderHTML: ({ node, HTMLAttributes }) => [
     "div",
     {
+      // Its still picture is found by it (lib/flowlet-snapshots.ts).
+      ...blockIdOf(HTMLAttributes),
       "data-plugin": node.attrs.pluginId,
       "data-plugin-type": node.attrs.blockType,
       "data-plugin-label": node.attrs.label,

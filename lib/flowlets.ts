@@ -85,7 +85,7 @@ export const flowletNetworkEnvOff = (env: Record<string, string | undefined> = p
 export async function flowletsOn() {
   return !flowletsEnvOff() && (await instanceSettings()).flowlets && !(await moduleOff("marketplace"));
 }
-async function requireFlowlets() {
+export async function requireFlowlets() {
   await requireModule("marketplace");
   if (!(await flowletsOn())) throw new HttpError(403, "Flowlets sind auf dieser Instanz ausgeschaltet.");
 }
@@ -322,6 +322,15 @@ export async function consentState(pluginId: string, hash: string, manifest: Flo
   }
   const granted = approved ? approved.filter((g) => requested.includes(g)) : null;
   return { requested, approved: granted, wider: granted ? [] : wider.length ? wider : requested, network: intersectNetwork(granted ?? [], allow.origins, allow.on) };
+}
+// The approved grants of a Flowlet's active version (null while it waits)
+// and its block types, for the workspace it belongs to.
+export async function flowletGrants(pluginId: string, workspaceId: string) {
+  const row = await requireFlowletRow(pluginId);
+  const version = row.workspace_id === workspaceId && row.enabled && !row.blocked ? await versionOf(row.id, row.active_version) : null;
+  if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
+  const manifest = manifestOf(version);
+  return { grants: (await consentState(row.id, version.hash, manifest)).approved, blocks: manifest.blocks.map((b) => b.type) };
 }
 // "Erlauben" in the block: someone who may edit the page – or, for a start
 // page widget, an editor of the workspace – approves the active version's

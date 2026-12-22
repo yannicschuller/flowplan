@@ -42,6 +42,8 @@ export async function expandPageEmbeds(
   html: string,
   memo: Map<string, PageEmbedResult> = new Map(),
   chain: string[] = [hostId],
+  // The embedded page's own content first (its Flowlets' still pictures).
+  prepare: (pageId: string, html: string) => Promise<string> = async (_, html) => html,
 ): Promise<string> {
   if (!html.includes("data-page-embed")) return html;
   const found = [...html.matchAll(EMBED)];
@@ -70,7 +72,7 @@ export async function expandPageEmbeds(
       parts.push(line(title, ""));
       continue;
     }
-    const inner = await expandPageEmbeds(user, pageId, result.html || "", memo, [...chain, pageId]);
+    const inner = await expandPageEmbeds(user, pageId, await prepare(pageId, result.html || ""), memo, [...chain, pageId], prepare);
     parts.push(line(title, "") + inner + (result.truncated ? `<p><em>${escaped(ct("Gekürzt – der Rest steht auf der Seite.", "Shortened – the rest is on the page."))}</em></p>` : ""));
   }
   parts.push(html.slice(last));

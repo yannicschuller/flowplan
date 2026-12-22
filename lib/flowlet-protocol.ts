@@ -32,6 +32,9 @@ export const flowletMessageSchema = z.discriminatedUnion("type", [
   z.object({ ...request, type: z.literal("page.open"), pageId: z.uuid().optional(), source: source.optional(), recordId: z.uuid().optional() }).strict(),
   z.object({ ...request, type: z.literal("url.open"), url: z.string().max(2000) }).strict(),
   z.object({ ...request, type: z.literal("toast"), text: z.string().min(1).max(200), tone: z.enum(["info", "error"]).default("info") }).strict(),
+  // The answer to the host's "snapshot.request": the still picture
+  // (lib/flowlet-snapshot.ts checks the tree), null for none.
+  z.object({ ...request, type: z.literal("snapshot.set"), snapshot: z.unknown() }).strict(),
 ]);
 export type FlowletMessage = z.infer<typeof flowletMessageSchema>;
 export function parseFlowletMessage(raw: unknown, nonce: string): FlowletMessage | null {
@@ -63,6 +66,8 @@ export function flowletPermissionError(message: FlowletMessage, frame: FlowletFr
       return (frame.readOnly ? "read-only" : null) ?? needs("records.update") ?? (frame.bound.includes(message.source) ? null : "not-bound");
     case "records.create":
       return (frame.readOnly ? "read-only" : null) ?? needs("records.create") ?? (frame.bound.includes(message.source) ? null : "not-bound");
+    case "snapshot.set":
+      return (frame.readOnly ? "read-only" : null) ?? needs("snapshot");
     case "page.open":
       return message.pageId || (message.source && message.recordId && frame.bound.includes(message.source)) ? null : "not-bound";
     default:

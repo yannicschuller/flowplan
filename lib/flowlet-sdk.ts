@@ -75,6 +75,7 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
   var parentWindow = window.parent;
   var nonce = null, seq = 0, info = null;
   var pending = {}, listeners = { data: [], context: [] }, subscriptions = {};
+  var snapshotOf = null;
   var resolveReady;
   var ready = new Promise(function (resolve) { resolveReady = resolve; });
   function send(message) {
@@ -151,6 +152,13 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       applyContext(message.context);
       if (info) info.context = message.context;
       emit("context", message.context);
+    } else if (message.type === "snapshot.request") {
+      // The page asks for a still picture: what the Flowlet's function returns, else none.
+      Promise.resolve()
+        .then(function () { return snapshotOf ? snapshotOf() : null; })
+        .catch(function () { return null; })
+        .then(function (snapshot) { return request("snapshot.set", { snapshot: snapshot === undefined ? null : snapshot }); })
+        .catch(function (e) { setTimeout(function () { throw e; }); });
     } else if (message.type === "records") {
       var subscription = subscriptions[message.subscription];
       if (subscription) subscription(message.result);
@@ -187,6 +195,10 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       },
       update: function (source, recordId, values) { return request("records.update", { source: source, recordId: recordId, values: values }); },
       create: function (source, values) { return request("records.create", { source: source, values: values }); }
+    },
+    snapshot: {
+      provide: function (fn) { snapshotOf = typeof fn === "function" ? fn : null; },
+      set: function (snapshot) { return request("snapshot.set", { snapshot: snapshot }); }
     },
     openPage: function (pageId) { return request("page.open", { pageId: pageId }); },
     openRecord: function (source, recordId) { return request("page.open", { source: source, recordId: recordId }); },

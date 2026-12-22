@@ -85,6 +85,9 @@ const exact: Record<string, string> = {
   "Flowlets lesen, ändern und erstellen Datensätze – löschen können sie nicht.": "Flowlets read, change and create records – they can't delete them.",
   "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.": "This Flowlet waits for its permissions to be approved.",
   "Für Flowlets nicht verfügbar.": "Not available for Flowlets.",
+  "Standbilder gibt es nur in Dokumenten.": "Still pictures only exist in documents.",
+  "Das Standbild des Flowlets ist ungültig oder größer als 100 KB.": "The Flowlet's still picture is invalid or larger than 100 KB.",
+  "Höchstens 50 Standbilder je Seite.": "At most 50 still pictures per page.",
   "Flowlets sind auf dieser Instanz ausgeschaltet.": "Flowlets are switched off on this instance.",
   "Bitte Ursprünge wie https://api.example.org angeben.": "Please give origins like https://api.example.org.",
   // Relations matched by another property in the import (#1268, lib/import-relations.ts).

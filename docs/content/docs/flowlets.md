@@ -53,13 +53,14 @@ Entfernt, ausgeschaltet oder gesperrt zeigt das Widget stattdessen einen kurzen 
 | `records.subscribe` | Mitbekommen, wenn sich diese Datensätze ändern. |
 | `records.update` | Zugeordnete Eigenschaften von Datensätzen ändern. |
 | `records.create` | Datensätze anlegen. |
+| `snapshot` | Ein [Standbild](/flowlet-still-pictures) für veröffentlichte Seiten und Exporte liefern, wenn jemand es anfordert. |
 | `page.read` | Der Titel der Seite, auf der der Block steht. |
 | `user.self` | Kennung und Name der lesenden Person – freiwillig, nur angehakt. |
 | `network:https://…` | Anfragen an diesen Ursprung (siehe unten). |
 
 Datensätze löschen geht nicht – eine solche Berechtigung gibt es nicht.
 
-Alles läuft mit den Rechten der lesenden Person: Private Datensätze und Eigenschaften mit Leseregel werden nie gesendet, Eigenschaften, die jemand nicht ändern darf, bleiben unverändert, wer nur ansieht, liest nur. Der eigene Zustand des Blocks (höchstens 64 KB) liegt in der Seite und ändert sich nur durch Personen mit Bearbeitungsrecht. Auf [veröffentlichten Seiten](/publishing) erscheinen Flowlets noch nicht.
+Alles läuft mit den Rechten der lesenden Person: Private Datensätze und Eigenschaften mit Leseregel werden nie gesendet, Eigenschaften, die jemand nicht ändern darf, bleiben unverändert, wer nur ansieht, liest nur. Der eigene Zustand des Blocks (höchstens 64 KB) liegt in der Seite und ändert sich nur durch Personen mit Bearbeitungsrecht. Auf [veröffentlichten Seiten](/publishing), in Links und Exporten läuft ein Flowlet nicht: Dort steht sein [Standbild](/flowlet-still-pictures).
 
 ### Sicherheitsmodell
 
@@ -144,10 +145,11 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.records.subscribe(source, query, fn)` | Wie `query`, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | Der geänderte oder neue Datensatz. |
 | `flowlet.context()` | Thema, Sprache und mit Berechtigung `page` und `user`. |
+| `flowlet.snapshot.provide(fn)` | Die Funktion, die das [Standbild](/flowlet-still-pictures#ein-standbild-liefern) liefert. |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. |
 | `flowlet.openUrl(url)` | Öffnet eine `http(s)`-Adresse, nachdem die lesende Person bestätigt. |
 | `flowlet.toast(text, "info" \| "error")` | Eine kurze Meldung in Flowplan. |
 
 Filteroperatoren: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Filtern und sortieren lässt sich nur nach zugeordneten Eigenschaften. Die Höhe passt sich von selbst an.
 
-Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.
+Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `snapshot.set`, `page.open`, `url.open` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.

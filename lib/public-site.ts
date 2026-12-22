@@ -10,6 +10,8 @@
 // link with its own permissions, not a single record), behind its password
 // like everything else. Requests are limited per link and per address
 // (ipKey(): hashed, in memory only).
+import { withoutFlowletData } from "./flowlet-copy";
+import { cleanHtml } from "./document-server";
 import { documentText as indexText } from "./search-index";
 import { all } from "./db";
 import { HttpError } from "./auth";
@@ -119,7 +121,8 @@ export async function publicationSearch(token: string, raw: unknown): Promise<{ 
       `SELECT page_id,html FROM documents WHERE page_id IN (${part.map(() => "?").join(",")})`,
       ...part,
     ))
-      html.set(d.page_id, d.html || "");
+      // Without what a Flowlet handed over for the members' search (#1318).
+      html.set(d.page_id, d.html?.includes("data-plugin=") ? await withoutFlowletData(cleanHtml(d.html)) : d.html || "");
   }
   return { results: searchPages(pages.map((p) => ({ id: p.id, title: p.title || "", text: documentText(html.get(p.id) || "") })), query) };
 }

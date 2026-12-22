@@ -120,7 +120,7 @@ const get = async (path: string, headers: Record<string, string> = {}) =>
 
 test("manifest v2: the example is valid, broken ones are refused", () => {
   const manifest = manifestLib.flowletManifestSchema.parse(exampleManifest);
-  assert.deepEqual(manifest.grants, ["records.create", "records.read", "records.subscribe", "records.update"]);
+  assert.deepEqual(manifest.grants, ["records.create", "records.read", "records.subscribe", "records.update", "snapshot"]);
   assert.deepEqual(manifestLib.blockSources(manifest, "tasks"), ["tasks"]);
   const bad = (patch: Record<string, unknown>) => assert.equal(manifestLib.flowletManifestSchema.safeParse({ ...exampleManifest, ...patch }).success, false, JSON.stringify(patch));
   bad({ grants: ["records.delete"] });
@@ -282,7 +282,7 @@ test("approval: nothing runs before it, it is stored per version, wider grants a
   const same = await upload(owner, withManifest({ version: "1.0.1" }), pluginId);
   await command(owner, { action: "flowlet.activate", pluginId, hash: same.hash });
   const sameState = await flowlets.consentState(pluginId, same.hash, manifestLib.flowletManifestSchema.parse({ ...exampleManifest, version: "1.0.1" }));
-  assert.deepEqual(sameState.approved, ["records.create", "records.read", "records.subscribe", "records.update"]);
+  assert.deepEqual(sameState.approved, ["records.create", "records.read", "records.subscribe", "records.update", "snapshot"]);
   // One asking for more: waits, and the records stay closed until then.
   const widerManifest = { ...exampleManifest, version: "1.1.0", grants: [...exampleManifest.grants, "page.read"] };
   const wider = await upload(owner, withManifest(widerManifest), pluginId);

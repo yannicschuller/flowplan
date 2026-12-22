@@ -53,13 +53,14 @@ Removed, switched off or blocked, the widget shows a short note instead and keep
 | `records.subscribe` | Hear when these records change. |
 | `records.update` | Change mapped properties of records. |
 | `records.create` | Create records. |
+| `snapshot` | Provide a [still picture](/flowlet-still-pictures) for published pages and exports when someone asks for it. |
 | `page.read` | The title of the page the block is on. |
 | `user.self` | The reader's id and name – optional, only when ticked. |
 | `network:https://…` | Requests to this origin (see below). |
 
 Deleting records is not possible – there is no such permission.
 
-Everything runs with the reader's rights: private records and properties with a read rule are never sent, properties a person may not change stay unchanged, viewers only read. The block's own state (at most 64 KB) is stored in the page and changed only by people with edit rights. Flowlets do not appear on [published pages](/publishing) yet.
+Everything runs with the reader's rights: private records and properties with a read rule are never sent, properties a person may not change stay unchanged, viewers only read. The block's own state (at most 64 KB) is stored in the page and changed only by people with edit rights. A Flowlet does not run on [published pages](/publishing), in links and in exports: its [still picture](/flowlet-still-pictures) stands there.
 
 ### Security model
 
@@ -144,10 +145,11 @@ No inline scripts or styles: the policy only allows files. The stylesheet brings
 | `flowlet.records.subscribe(source, query, fn)` | Like `query`, then again on every change. Returns a function to stop. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | The changed or new record. |
 | `flowlet.context()` | Theme, locale, and with permission `page` and `user`. |
+| `flowlet.snapshot.provide(fn)` | The function that provides the [still picture](/flowlet-still-pictures#provide-a-still-picture). |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Opens a page or a record. |
 | `flowlet.openUrl(url)` | Opens an `http(s)` address after the reader confirms. |
 | `flowlet.toast(text, "info" \| "error")` | A short message in Flowplan. |
 
 Filter operators: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Only mapped properties can be filtered and sorted. Resizing happens by itself.
 
-Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.
+Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `snapshot.set`, `page.open`, `url.open` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.

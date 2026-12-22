@@ -14,6 +14,8 @@ import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { notePresence } from "@/lib/page-presence";
 import { listPlugins, pluginsForHome, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
+import { flowletSnapshots, saveFlowletSnapshot } from "@/lib/flowlet-snapshots";
+import { MAX_SNAPSHOT_BYTES } from "@/lib/flowlet-snapshot";
 import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/lib/flowlets";
 import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomain } from "@/lib/custom-domains";
 import { aiAllowedUsers, instanceAiSettings } from "@/lib/ai/settings";
@@ -404,6 +406,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return NextResponse.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") || undefined, workspaceId: url.searchParams.get("workspace") || undefined }), {
         headers: { "Cache-Control": "no-store" },
       });
+    // The still pictures of a page's Flowlets (lib/flowlet-snapshots.ts).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "snapshots")
+      return NextResponse.json(await flowletSnapshots(user, { pageId: url.searchParams.get("page"), rowId: url.searchParams.get("row") || undefined }), { headers: { "Cache-Control": "no-store" } });
     // Every Flowlet of the instance, for the administrators' kill switch.
     if (path.length === 2 && path[0] === "admin" && path[1] === "flowlets") {
       requireAdmin(user);
@@ -2020,6 +2025,9 @@ async function handlePOST(
         { headers: { "Cache-Control": "no-store" } },
       );
     }
+    // The still picture an editor took of a Flowlet's block (lib/flowlet-snapshots.ts).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "snapshot")
+      return NextResponse.json(await saveFlowletSnapshot(user, await readJsonLimited(req, MAX_SNAPSHOT_BYTES * 2, "Das Standbild des Flowlets ist ungültig oder größer als 100 KB.")), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "records")
       return NextResponse.json(await flowletRecords(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // Custom domains: checks the DNS TXT record (the only proof accepted).

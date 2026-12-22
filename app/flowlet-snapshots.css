@@ -1,0 +1,120 @@
+/* A Flowlet's still picture (#1318, lib/flowlet-snapshot.ts) on published
+   pages, in print and in the dialog that takes it
+   (components/flowlet-snapshot-dialog.tsx). */
+.flowlet-snapshot {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.flowlet-snapshot.is-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  border-style: dashed;
+}
+.flowlet-snapshot.is-empty span,
+.flowlet-snapshot .is-muted,
+.flowlet-snapshot figcaption {
+  color: var(--muted);
+}
+.flowlet-snapshot p,
+.flowlet-snapshot ul,
+.flowlet-snapshot ol {
+  margin: 0;
+}
+.flowlet-snapshot .is-strong,
+.flowlet-snapshot-heading {
+  font-weight: 600;
+}
+.flowlet-snapshot-heading.level-1 {
+  font-size: var(--text-xl);
+}
+.flowlet-snapshot-heading.level-2 {
+  font-size: var(--text-lg);
+}
+.flowlet-snapshot figcaption {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.flowlet-snapshot img {
+  max-width: 100%;
+  height: auto;
+}
+.flowlet-snapshot-table {
+  overflow-x: auto;
+}
+.flowlet-snapshot-table table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+.flowlet-snapshot-table :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+.flowlet-snapshot .flowlet-snapshot-bars {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+.flowlet-snapshot-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.flowlet-bar-track {
+  height: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  overflow: hidden;
+}
+.flowlet-bar-track > span {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  print-color-adjust: exact;
+}
+.flowlet-bar-value {
+  font-variant-numeric: tabular-nums;
+}
+.flowlet-snapshot-dialog {
+  display: grid;
+  gap: var(--space-3);
+}
+.flowlet-snapshot-dialog p {
+  margin: 0;
+}
+.flowlet-snapshot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+/* In the app the frame shows; printed, the still picture. The frame's copy
+   in a print view would be empty. */
+.flowlet-print {
+  display: none;
+}
+.print-view .flowlet-print {
+  display: block;
+}
+.print-view .flowlet-block > :not(.flowlet-print) {
+  display: none;
+}
+@media print {
+  .flowlet-print {
+    display: block;
+  }
+  .flowlet-block > :not(.flowlet-print) {
+    display: none;
+  }
+}

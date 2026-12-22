@@ -117,7 +117,8 @@ widget whose Flowlet is gone; the widget shows a placeholder then.
 - Updates use the record's current version with `base` = the stored values
   of the patched properties (last writer wins per property).
 - View bindings apply the view's filter, not its sort.
-- Not on published pages or share links (bindings are stripped there).
+- Not on published pages or share links: state, bindings and text are stripped
+  there; a still picture stands in (part D).
 - Hosted (app.flowplan.org): all plans, `FLOWLETS_NETWORK=off`.
 
 ## Phases for 0.16.0 (contract)
@@ -182,17 +183,36 @@ version, not load it: only `plugins.active_version` loads.**
 
 ### Snapshots, templates (part D)
 
-- `snapshot.set { snapshot }` with the grant `snapshot`: a tree of plain
-  parts (`text`, `heading`, `list`, `table`, `bars`, `image` as a PNG/JPEG/WebP
-  data URI), at most 100 KB, validated by zod, never HTML. The host asks with
-  `snapshot.request`.
+- The host asks the frame with `snapshot.request { id }`; the frame answers
+  with the request `snapshot.set { id, snapshot }` (grant `snapshot`): a tree
+  `{ parts: [...] }` of plain parts (`text`, `heading`, `list`, `table`,
+  `bars`, `image` as a PNG/JPEG/WebP data URI of at most 4,096 pixels per
+  side), at most 100 KB and 100 parts, 5 pictures; or `null` for none. Never
+  HTML, no unknown keys (`lib/flowlet-snapshot.ts`). Refusals: `not-requested`
+  without a request of the host (a frame never stores one by itself),
+  `read-only`, `not-granted`, `bad-snapshot`. SDK:
+  `flowlet.snapshot.provide(fn)`.
+- A snapshot shows what its taker could see. It is therefore not part of the
+  document but a row of `flowlet_snapshots` per page (or record) and block,
+  written only by `POST /api/flowlets/snapshot`: edit rights on the page, the
+  approved grant, the tree checked again on the server. No API tokens, no
+  demo, no locked pages, no encrypted spaces, only documents, journals and
+  records. A snapshot in pasted HTML or in a forged change to the document
+  does nothing.
+- It is taken only in a dialog that says who will see it and shows it first:
+  with "Refresh still picture" in the block's caption, or offered after a page
+  was published. The same dialog removes it.
 - Published pages, share links, PDF, Markdown, HTML, print and Word show the
-  stored snapshot, never the frame. A snapshot shows what its taker could
-  see: it is taken only when a person with edit rights publishes, or presses
-  "Refresh still picture", after a notice that visitors will see it. Without
-  one: the name and "Only in Flowplan".
-- Templates and copies keep a Flowlet of the same workspace; bindings follow
-  databases copied along, others are cleared, snapshots are dropped.
+  stored snapshot, never the frame, while the Flowlet is switched on, not
+  blocked and of the page's workspace. Without one: the name and "Only in
+  Flowplan". State, bindings and search text of a block never reach a public
+  page; what a guest edits through a link keeps them for the members. In a
+  person's own export the search text follows the placeholder.
+- Copies, templates and imports keep the block with its state; bindings follow
+  databases copied along (only the database's id changes: copies keep view and
+  property ids), others are cleared. Snapshots stay behind, as the copy is a
+  page of its own. Record templates and duplicated records stay in their
+  database's workspace and keep their bindings.
 
 ### Marketplace (part E)
 
