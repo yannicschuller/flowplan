@@ -4,7 +4,7 @@
 import { id, one, run } from "./db";
 import { createPage } from "./seed";
 import { insertRelationPair } from "./relation-sync";
-import { htmlState } from "./document-server";
+import { storedDocument } from "./document-server";
 import { resolveCatalogDates, templateCatalog, type CatalogTemplate, type TemplateKey } from "./template-catalog";
 import { catalogFor } from "./template-catalogs";
 import { contentLocale } from "./content-locale";
@@ -37,7 +37,8 @@ export async function applyStarterTemplate(pageId: string, userId: string, key: 
         pages.has(key) || ![...(template.workflows || []), ...(template.dashboards || [])].some((w) => w.key === key) ? link : text,
       )
       .replace(/\/#page=@([\w-]+)/g, (link, key: string) => (pages.has(key) ? `/#page=${pages.get(key)}` : link));
-    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
+    const stored = storedDocument(html);
+    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, pageId);
     return;
   }
   await run(

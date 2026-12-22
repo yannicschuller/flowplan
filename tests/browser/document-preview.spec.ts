@@ -25,7 +25,10 @@ async function setup(page: Page, html: string, title: string) {
 
 // The start page with the app's code (the start page polls, so no
 // "networkidle" on phones).
+// With the data saver on, the start page does not load the editor's code
+// ahead while idle: the document opens without it, as on a cold start.
 async function startPage(page: Page) {
+  await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "4g" }, configurable: true }));
   await page.goto("/#home");
   // A new load of the app (from a page of it, goto only changes the hash).
   await page.reload();

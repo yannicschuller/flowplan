@@ -22,6 +22,7 @@ import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
 import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "./user-nextcloud-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
+import { bootTheme, chooseTheme, deleteTheme, saveTheme, setWorkspaceTheme, themeToolbarDefault, themesView } from "./ui-themes-server";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
 import { setUserMotion, userMotion } from "./user-motion";
 import { setUserCorners, userCorners } from "./user-corners";
@@ -60,6 +61,7 @@ import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, us
 import { deletePdfTemplate, listPdfTemplates, savePdfTemplate, starterSource, usablePdfTemplate } from "./pdf-templates";
 import { requireDocumentSize } from "./document-size";
 import { patchStillApplies } from "./row-patch";
+import { writeLinkResults } from "./link-check-write";
 import { bannersFor } from "./instance-banners";
 import type { TransactionHook } from "./idempotency";
 import { teamReply } from "./service-desk";
@@ -388,6 +390,7 @@ import {
   applyDocumentUpdate,
   cleanHtml,
   htmlState,
+  storedDocument,
   stateHtml,
   markdownHtml,
   escaped,
@@ -532,6 +535,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
   const { members, tag: membersTag } = await workspaceMembers(user, workspace.id, guestHere);
   // The workspace as a library and its hidden places (#564).
   const navigation = await workspaceNavigation(workspace.id);
+  const shownTheme = await bootTheme(user.id, workspace.id);
   return withKeptParts({
     // The session's unlock key stays on the server (#950).
     user: { ...user, unlockKey: undefined },
@@ -548,6 +552,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // person chose Flowplan's own look or their own colours instead (#796:
     // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
+    // The theme that applies here (docs/specs/themes.md, lib/ui-theme.ts):
+    // this person's choice over the workspace's default over Flowplan's.
+    uiTheme: shownTheme,
     // The workspace's own logo and icon (#1127, lib/branding.ts): the
     // sidebar's mark and the browser tab while it is open.
     branding: await workspaceBrand(workspace.id),
@@ -585,7 +592,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
-    formattingToolbar: await userFormattingToolbar(user.id),
+    // Never chosen: the theme's default (switch formattingToolbar).
+    formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
     // built-in one) and whether it is the person's own.
@@ -1729,6 +1737,24 @@ async function runCommand(
       case "workspace.theme":
         result = await saveWorkspaceTheme(user, wid(), b.theme);
         break;
+      // Themes (docs/specs/themes.md, lib/ui-themes-server.ts): the list,
+      // saving and deleting (the instance's: administrators, a workspace's:
+      // owners, one's own), a person's choice and the workspace's default.
+      case "theme.list":
+        result = await themesView(user, wid());
+        break;
+      case "theme.save":
+        result = await saveTheme(user, { id: b.id, scope: b.scope, workspaceId: wid(), theme: b.theme });
+        break;
+      case "theme.delete":
+        result = await deleteTheme(user, b.id);
+        break;
+      case "theme.choose":
+        result = await chooseTheme(user, b.themeId, wid());
+        break;
+      case "workspace.uiTheme":
+        result = await setWorkspaceTheme(user, wid(), b.themeId);
+        break;
       // The workspace's own logo and icon (#1127, lib/branding.ts): members
       // read them, owners remove them (uploads: POST /api/branding/upload).
       case "workspace.branding":
@@ -2077,11 +2103,11 @@ async function runCommand(
               .object({ html: z.string().max(2_000_000) })
               .parse(p.data);
             assertDocumentFits(doc.html);
-            const html = rewriteHtml(doc.html);
+            const stored = storedDocument(rewriteHtml(doc.html));
             await run(
               "UPDATE documents SET html=?,state=? WHERE page_id=?",
-              html,
-              htmlState(html),
+              stored.html,
+              stored.state,
               np,
             );
           } else {
@@ -2789,13 +2815,10 @@ async function runCommand(
           host.journal_date ? host.parent_id : host.id,
         );
         await run("UPDATE pages SET synced=1 WHERE id=?", sid);
-        if (html)
-          await run(
-            "UPDATE documents SET html=?,state=? WHERE page_id=?",
-            cleanHtml(html),
-            htmlState(html),
-            sid,
-          );
+        if (html) {
+          const stored = storedDocument(html);
+          await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, sid);
+        }
         result = { id: sid };
         break;
       }
@@ -3843,6 +3866,15 @@ async function runCommand(
       case "rows.bulk":
         result = await bulkRows(user, pid(), b);
         break;
+      case "rows.linkCheck": {
+        // "Links prüfen" (#1176): results written into the records.
+        const p = await write();
+        // Several records at once: a version to go back to, as rows.bulk.
+        if (Array.isArray(b.rows) && b.rows.length > 1) await databaseSnapshot(user, p);
+        else await autoDatabaseSnapshot(user, p);
+        result = await writeLinkResults(user, p, (await database(p.id)).fields, b);
+        break;
+      }
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
         const selectedTemplate = await selectedRowTemplate(pid(), b.templateId);
@@ -4247,7 +4279,8 @@ async function runCommand(
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
           const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
-          const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]!) : "";
+          const html = documents?.[i] || (contents?.[i] ? importContentHtml(contents[i]!) : "");
+          const document = html ? storedDocument(html) : null;
           const created = createdTimes[i];
           await run(
             `INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,number${created != null ? ",created_at" : ""}) VALUES(?,?,?,?,?,?,?,?${created != null ? ",?" : ""})`,
@@ -4267,12 +4300,12 @@ async function runCommand(
             start + at,
             user.id,
             user.id,
-            html,
+            document?.html ?? "",
             // A number of the file, or the next one (the insert trigger).
             ticketNumbers?.[i] ?? kept?.numbers.get(i) ?? null,
             ...(created != null ? [nowText(created)] : []),
           );
-          if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
+          if (document?.html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, document.state, document.html, id());
           if (contactsImport) await afterContactWrite(pid(), rid);
         }));
         // The notes (#1285): on each added or updated (or unchanged) record;
@@ -5682,7 +5715,8 @@ async function runCommand(
           break;
         }
         const created = await createPage(wid(), sid, user.id, title.slice(0, 200), "document");
-        await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, htmlState(body), created);
+        const stored = storedDocument(body);
+        await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, created);
         result = { id: created };
         break;
       }
@@ -6166,6 +6200,7 @@ const recordEditActions = new Set([
   "row.move",
   "row.schedule",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "rows.import",
 ]);
@@ -6182,6 +6217,7 @@ export const editActions = new Set([
   "timeline.restore",
   "row.move",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "row.create",
   "row.document.sync",

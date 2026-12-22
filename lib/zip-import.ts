@@ -12,7 +12,7 @@ import { importScratchDir } from "./importers/upload";
 import { jobProgress } from "./background-jobs";
 import { decodeName, nameKey } from "./zip-names";
 import { createPage } from "./seed";
-import { htmlState } from "./document-server";
+import { storedDocument } from "./document-server";
 import { markdownToHtml, markdownToHtmlAsync } from "./markdown-import";
 import { splitFrontmatter } from "./frontmatter";
 import { frontmatterAliases, storedAliases } from "./aliases";
@@ -847,19 +847,13 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const total = documents.length + recordDocs.length;
     await batches.prepared(
       documents,
-      (doc) => {
-        const html = resolvePendingAnchors(doc.html, lookup);
-        return { html, state: htmlState(html) };
-      },
+      (doc) => storedDocument(resolvePendingAnchors(doc.html, lookup)),
       (prepared, doc) => run("UPDATE documents SET html=?,state=? WHERE page_id=?", prepared.html, prepared.state, doc.pid),
       (count) => jobProgress(0.8 + (0.2 * count) / Math.max(1, total), { phase: "write", done: count, total: Math.max(1, total) }),
     );
     await batches.prepared(
       recordDocs,
-      (record) => {
-        const html = resolvePendingAnchors(record.html, lookup);
-        return { html, state: htmlState(html) };
-      },
+      (record) => storedDocument(resolvePendingAnchors(record.html, lookup)),
       async (prepared, record) => {
         if (prepared.html !== record.html) await run("UPDATE rows SET content=? WHERE id=?", prepared.html, record.rid);
         await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", record.rid, prepared.state, prepared.html, id());

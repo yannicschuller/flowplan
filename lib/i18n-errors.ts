@@ -11,6 +11,10 @@ const exact: Record<string, string> = {
   "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
   "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
     "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
+  // "Links prüfen" (#1176, lib/link-check.ts).
+  "In verschlüsselten Bereichen kann der Server keine Links prüfen.": "The server cannot check links in encrypted spaces.",
+  "Links lassen sich nur in einer URL-Eigenschaft prüfen.": "Links can only be checked in a URL property.",
+  "Zu viele Links in kurzer Zeit geprüft. Bitte später erneut versuchen.": "Too many links checked in a short time. Please try again later.",
   // Device calendars (lib/device-calendars.ts).
   "Ungültiger Zeitraum.": "Invalid range.",
   "Keine Berechtigung für diese Datenbank.": "No permission for this database.",
@@ -653,6 +657,13 @@ const exact: Record<string, string> = {
   "Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).": "The content is not a Flowplan template (flowplan-template-1).",
   "Der Workflow ist größer als 2 MB.": "The workflow is larger than 2 MB.",
   "Die Art der Vorlage passt nicht zum Paket.": "The kind of template does not match the package.",
+  // Themes in the marketplace (docs/specs/themes.md, lib/marketplace-package.ts).
+  "Nur wer das Theme bearbeiten darf, kann es veröffentlichen.": "Only who may edit the theme can publish it.",
+  "Das Theme ist ungültig.": "The theme is invalid.",
+  "Keine Theme-Datei (flowplan.theme).": "Not a theme file (flowplan.theme).",
+  "Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).": "The text would be hard to read (contrast below 4.5:1).",
+  "Der Text des Themes wäre nicht gut lesbar.": "The theme's text would be hard to read.",
+  "Das Theme ist größer als 16 KB.": "The theme is larger than 16 KB.",
   "Die Beschreibung ist zu lang.": "The description is too long.",
   "Die Beschreibung der Vorlage (template.json) ist ungültig.": "The template's description (template.json) is invalid.",
   "Die Schriftenliste ist ungültig.": "The list of typefaces is invalid.",

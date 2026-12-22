@@ -97,7 +97,7 @@ test("wired into the workspace, the call and the status dialog; nothing about ot
   const shell = read("components/workspace-app.tsx");
   // Loaded only inside an app with the rail: the shell renders the hook's
   // component, the module comes with it.
-  assert.match(shell, /\{identityRail && <DesktopIdentity workspace=\{boot\.workspace\} accent=\{shownLook\?\.theme\?\.accent\} \/>\}/);
+  assert.match(shell, /\{identityRail && <DesktopIdentity workspace=\{boot\.workspace\} accent=\{boot\.uiTheme\?\.theme \? boot\.uiTheme\.theme\.tokens\.colors\.light\.accent : shownLook\?\.theme\?\.accent\} \/>\}/);
   assert.match(shell, /const identityRailHere = \(\) => !!desktopApp\(\)\?\.identity;/);
   assert.doesNotMatch(shell, /from "\.\/desktop-identity"/);
   const calls = read("components/calls/call-view-controls.tsx");

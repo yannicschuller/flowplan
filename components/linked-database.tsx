@@ -23,6 +23,7 @@ import { MenuContent } from "./menu-sheet";
 import { ArrowSquareOut, Check, DotsThree, MagnifyingGlass, Trash } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "./safe-area";
 import { registerLinkedDatabase } from "./linked-database-registry";
+import { linkedUrl, takeLinked } from "./linked-preload";
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), {
   ssr: false,
   loading: () => <ViewSkeleton />,
@@ -96,11 +97,9 @@ function LinkedDatabaseView({
     if (busy.current) return;
     const request = ++sequence.current;
     try {
-      const next = await api<LinkedData>(
-        hostRow
-          ? `/api/pages/${host}/rows/${hostRow}/linked/${block}`
-          : `/api/pages/${host}/linked/${block}`,
-      );
+      const url = linkedUrl(host, block, hostRow);
+      // The first answer may have been loaded with the document (components/linked-preload.ts).
+      const next = await (takeLinked<LinkedData>(url) ?? api<LinkedData>(url));
       if (alive.current && request === sequence.current) {
         setData(next);
         setError("");

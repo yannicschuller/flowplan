@@ -105,6 +105,7 @@ import * as watchAction from "../watch/[action]/handler";
 import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
+import * as pagesIdLinkCheck from "../pages/[id]/link-check/handler";
 import * as pagesIdRecordings from "../pages/[id]/recordings/handler";
 import * as pdfTemplatesPreview from "../pdf-templates/preview/handler";
 import * as pdfFiles from "../pdf-files/handler";
@@ -231,6 +232,7 @@ const routes = apiRoutes([
   ["nextcloud/[[...path]]", nextcloudPath],
   ["openapi.json", openapiJson],
   ["pages/[id]/ink", pagesIdInk],
+  ["pages/[id]/link-check", pagesIdLinkCheck],
   ["pages/[id]/recordings", pagesIdRecordings],
   ["pdf-templates/preview", pdfTemplatesPreview],
   ["pdf-files", pdfFiles],

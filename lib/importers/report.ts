@@ -8,7 +8,7 @@
 // once everything else is written, inside the import's transaction.
 import { run } from "../db";
 import { createPage } from "../seed";
-import { cleanHtml, htmlState } from "../document-server";
+import { cleanHtml, storedCleanDocument } from "../document-server";
 import { ct } from "../content-locale";
 import { esc } from "./html";
 import type { ImportReport, ReportEntry, ReportKind } from "./types";
@@ -82,7 +82,8 @@ export async function writeImportReport(
   const title = `${ct("Importbericht", "Import report")}: ${source}`.slice(0, 200);
   const pageId = await createPage(workspaceId, spaceId, user.id, title, "document", null);
   const html = reportHtml(source, report, target);
-  await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
+  const stored = storedCleanDocument(html);
+  await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, pageId);
   await run("UPDATE pages SET icon=? WHERE id=?", "📋", pageId);
   return { pageId, total, counts: { ...report.counts } };
 }

@@ -119,11 +119,11 @@ test("the import writes synced blocks across pages, tags, properties and the rep
   assert.equal(synced.parent_id, glossary);
   assert.match(await html(synced.id), /<strong>Begriff<\/strong>/);
   // The original and the include show the same synced page.
-  assert.match(await html(glossary), new RegExp(`<div data-synced-block="${synced.id}"></div>`));
+  assert.match(await html(glossary), new RegExp(`<div data-synced-block="${synced.id}"[^>]*>[^<]*</div>`));
   const start = await html(await byTitle("Start"));
-  assert.match(start, new RegExp(`<div data-synced-block="${synced.id}"></div>`));
-  assert.match(start, /<span data-status-badge="green" class="status-badge tag tag-colored opt-green">Fertig<\/span>/);
-  assert.match(start, /<div data-toc-block="2" class="page-list-block"><\/div>/);
+  assert.match(start, new RegExp(`<div data-synced-block="${synced.id}"[^>]*>[^<]*</div>`));
+  assert.match(start, /<span(?=[^>]* data-status-badge="green")[^>]* class="status-badge tag tag-colored opt-green"[^>]*>Fertig<\/span>/);
+  assert.match(start, /<div(?=[^>]* data-toc-block="2")[^>]* class="page-list-block"[^>]*><\/div>/);
   const tags = await all<{ name: string }>("SELECT t.name FROM page_tag_links l JOIN page_tags t ON t.id=l.tag_id WHERE l.page_id=?", await byTitle("Projekt A"));
   assert.deepEqual(tags.map((t) => t.name), ["projekt"]);
   const values = await all<{ name: string; value: string }>(

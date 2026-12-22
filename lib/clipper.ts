@@ -16,7 +16,7 @@ import { blockedRequest } from "./security-events";
 import { pageRole, requireMember, requirePage, spaceRole } from "./permissions";
 import { journalLocked, lockedPageIds } from "./journal-extras";
 import { createPage } from "./seed";
-import { cleanHtml, htmlState } from "./document-server";
+import { cleanHtml, storedDocument } from "./document-server";
 import { captureRecord } from "./capture";
 import { unwritableFieldIds } from "./field-access";
 import { addBookmarks, bookmarksDatabase } from "./web-clip";
@@ -498,7 +498,8 @@ export async function saveClip(user: Identity, raw: unknown) {
       const pageId = await createPage(workspaceId, space!.id, user.id, title, "document");
       const left = await addPageTags(user, { id: pageId, workspace_id: workspaceId, space_id: space!.id }, tags);
       const intro = cleanHtml(`<p>${link(url, url)}</p>${tagText(left)}`);
-      await run("UPDATE documents SET html=?,state=? WHERE page_id=?", intro, htmlState(intro), pageId);
+      const stored = storedDocument(intro);
+      await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, pageId);
       return { pageId, append: body, truncated: picked.truncated };
     }
     // The whole page or the selection.
@@ -527,7 +528,8 @@ export async function saveClip(user: Identity, raw: unknown) {
     const pageId = await createPage(workspaceId, spaceId, user.id, title, "document", target?.id || null);
     const left = await addPageTags(user, { id: pageId, workspace_id: workspaceId, space_id: spaceId }, tags);
     const html = cleanHtml(`<p>${link(url, url)}</p>${tagText(left)}<hr>${content}`);
-    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
+    const stored = storedDocument(html);
+    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, pageId);
     await audit(user.id, "page.clip", pageId, url.slice(0, 200));
     return { pageId, truncated: picked.truncated };
   }, user);

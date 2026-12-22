@@ -23,6 +23,9 @@ import { api, friendlyError, isTransient } from "./ui";
 import { BrandMark } from "./brand-mark";
 import { setMotionPrefLocal } from "@/lib/motion-pref-client";
 import { motionAttribute, motionPrefOf, type MotionPref } from "@/lib/motion-pref";
+// The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
+// its own: loaded only when a theme other than Flowplan's is active.
+const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 
 const loadWorkspace = () => import("./workspace-app");
 const WorkspaceApp = dynamic(loadWorkspace, { ssr: false, loading: () => <StartSplash /> });
@@ -130,7 +133,9 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
       {/* The workspace's look and this person's typeface, as in the
           workspace (components/workspace-app.tsx), which is not mounted
           while the capture start screen shows (#626). */}
-      <WorkspaceThemeStyle look={shownLook(initial)} />
+      <WorkspaceThemeStyle look={initial.uiTheme?.theme ? null : shownLook(initial)} />
+      {/* The person's theme (docs/specs/themes.md) instead of the look. */}
+      {initial.uiTheme?.theme && <UiThemeStyle theme={initial.uiTheme.theme} fonts={initial.uiTheme.fonts} />}
       <PersonalFontStyle font={initial.uiFont} />
       <main className="start-capture" aria-labelledby="start-capture-title">
         <header className="start-capture-head">

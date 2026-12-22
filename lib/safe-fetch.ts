@@ -86,6 +86,33 @@ type Options = {
   headers?: Record<string, string>;
   body?: string;
 };
+// Why an address is not asked at all; safeFetch turns it into its messages,
+// safeStatus's callers (the link check) read the reason.
+export type RefusedReason = "scheme" | "credentials" | "port" | "internal";
+const REFUSED_TEXT: Record<RefusedReason, string> = {
+  scheme: "Nur öffentliche HTTPS-Adressen sind erlaubt.",
+  credentials: "Nur öffentliche HTTPS-Adressen sind erlaubt.",
+  port: "Dieser Port ist nicht erlaubt.",
+  internal: "Interne Adressen sind nicht erlaubt.",
+};
+export class RefusedAddress extends Error {
+  constructor(readonly reason: RefusedReason) {
+    super(REFUSED_TEXT[reason]);
+  }
+}
+// The check of an address before each hop: scheme, credentials, port (only
+// where `ports` lists some) and an IP address written out (a name is
+// checked when it is resolved, pinnedLookup).
+function assertPublicAddress(url: URL, { http, allowPrivate, ports }: { http: boolean; allowPrivate: boolean; ports?: ReadonlySet<string> }) {
+  if (url.protocol !== "https:" && !(http && url.protocol === "http:")) throw new RefusedAddress("scheme");
+  if (url.username || url.password) throw new RefusedAddress("credentials");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (!allowPrivate && isIP(host) && privateAddress(host)) {
+    securityEvent("blocked.ssrf", { detail: url.hostname });
+    throw new RefusedAddress("internal");
+  }
+  if (ports && !allowPrivate && url.port && !ports.has(url.port)) throw new RefusedAddress("port");
+}
 const flatHeaders = (headers: Record<string, string | string[] | undefined>) =>
   Object.fromEntries(Object.entries(headers).map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value ?? "")]));
 // DNS lookup that refuses internal addresses and hands the request the very
@@ -103,7 +130,7 @@ export function pinnedLookup(allowPrivate: boolean) {
       const list = addresses as { address: string; family: number }[];
       if (!list.length || (!allowPrivate && list.some((a) => privateAddress(a.address)))) {
         if (list.length) securityEvent("blocked.ssrf", { detail: `${host} → ${list[0].address}` });
-        return done(new Error("Interne Adressen sind nicht erlaubt."), "", 4);
+        return done(new RefusedAddress("internal"), "", 4);
       }
       if ((options as { all?: boolean }).all) return done(null, list);
       done(null, list[0].address, list[0].family);
@@ -175,7 +202,17 @@ export function safeSend(
     req.end(body);
   });
 }
-function once(url: URL, maxBytes: number, timeout: number, accept: string, allowPrivate: boolean, extra: Pick<Options, "method" | "headers" | "body"> = {}) {
+function once(
+  url: URL,
+  maxBytes: number,
+  timeout: number,
+  accept: string,
+  allowPrivate: boolean,
+  // `statusOnly` (safeStatus): the answer's status and headers, its body
+  // never read; `timeout` is then the most the whole exchange may take, name
+  // lookup included.
+  extra: Pick<Options, "method" | "headers" | "body"> & { statusOnly?: boolean; signal?: AbortSignal } = {},
+) {
   return new Promise<Fetched & { location?: string }>((resolve, reject) => {
     const request = url.protocol === "http:" ? httpRequest : httpsRequest;
     const method = extra.method || "GET";
@@ -194,9 +231,17 @@ function once(url: URL, maxBytes: number, timeout: number, accept: string, allow
         // of its own.
         lookup: pinnedLookup(allowPrivate),
         agent: false,
+        signal: extra.signal,
       },
       (res) => {
         const status = res.statusCode || 0;
+        if (extra.statusOnly) {
+          const headers = flatHeaders(res.headers);
+          resolve({ url: url.href, status, type: "", body: "", data: Buffer.alloc(0), headers, location: status >= 300 && status < 400 ? res.headers.location : undefined });
+          res.on("error", () => {});
+          req.destroy();
+          return;
+        }
         if (status >= 300 && status < 400 && res.headers.location && method === "GET" && !extra.headers) {
           res.resume();
           return resolve({
@@ -235,8 +280,48 @@ function once(url: URL, maxBytes: number, timeout: number, accept: string, allow
     );
     req.on("timeout", () => req.destroy(new Error("Zeitüberschreitung.")));
     req.on("error", reject);
+    if (extra.statusOnly) {
+      const timer = setTimeout(() => req.destroy(timedOut()), timeout);
+      req.on("close", () => clearTimeout(timer));
+    }
     req.end(extra.body);
   });
+}
+const timedOut = () => Object.assign(new Error("Zeitüberschreitung."), { code: "ETIMEDOUT" });
+// How an address answers, without its content (the link check,
+// lib/link-check.ts): public http and https addresses, every hop checked
+// like safeFetch's (scheme, credentials, port, resolved address), no
+// cookies or credentials, the body never read. `hops` are the addresses the
+// redirects led to, with the status that sent there; `status` is the last
+// answer's. Throws a RefusedAddress for an address not asked, else the
+// connection's own error with its `code`.
+export async function safeStatus(
+  raw: string,
+  {
+    method = "GET",
+    timeout,
+    userAgent,
+    ports,
+    // Only for tests with a local server: which addresses may be private.
+    allowPrivate,
+    maxHops = MAX_REDIRECTS,
+    signal,
+  }: { method?: "HEAD" | "GET"; timeout: number; userAgent: string; ports: ReadonlySet<string>; allowPrivate?: (url: URL) => boolean; maxHops?: number; signal?: AbortSignal },
+): Promise<{ status: number; hops: { status: number; url: string }[]; tooMany?: boolean }> {
+  const until = Date.now() + timeout;
+  const hops: { status: number; url: string }[] = [];
+  let url = new URL(raw);
+  for (;;) {
+    const local = allowPrivate?.(url) ?? false;
+    assertPublicAddress(url, { http: true, allowPrivate: local, ports });
+    const left = until - Date.now();
+    if (left <= 0) throw timedOut();
+    const answer = await once(url, 0, left, "text/html, */*;q=0.8", local, { method, headers: { "user-agent": userAgent }, statusOnly: true, signal });
+    if (!answer.location || ![301, 302, 303, 307, 308].includes(answer.status)) return { status: answer.status, hops };
+    if (hops.length >= maxHops) return { status: answer.status, hops, tooMany: true };
+    url = new URL(answer.location, url);
+    hops.push({ status: answer.status, url: url.href });
+  }
 }
 // The request after a redirect (RFC 9110 §15.4) that safeSend's callers
 // follow themselves (workflow HTTP requests): 303, and 301/302 after
@@ -269,19 +354,10 @@ export async function safeFetch(
     throw new HttpError(400, "Ungültige Adresse.");
   }
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (
-      !(url.protocol === "https:" || (allowPrivate && url.protocol === "http:")) ||
-      url.username ||
-      url.password
-    )
-      throw new HttpError(400, "Nur öffentliche HTTPS-Adressen sind erlaubt.");
-    if (
-      !allowPrivate &&
-      isIP(url.hostname.replace(/^\[|\]$/g, "")) &&
-      privateAddress(url.hostname.replace(/^\[|\]$/g, ""))
-    ) {
-      securityEvent("blocked.ssrf", { detail: url.hostname });
-      throw new HttpError(400, "Interne Adressen sind nicht erlaubt.");
+    try {
+      assertPublicAddress(url, { http: allowPrivate, allowPrivate });
+    } catch (error) {
+      throw new HttpError(400, (error as Error).message);
     }
     let result;
     try {
