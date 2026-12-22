@@ -1125,8 +1125,8 @@
 .call-roster-room {
   display: grid;
   place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
+  width: var(--space-6);
+  height: var(--space-6);
   border-radius: var(--radius-sm);
   background: var(--hover);
   color: var(--secondary);
