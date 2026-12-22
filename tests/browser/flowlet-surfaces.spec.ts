@@ -7,8 +7,8 @@ import { ZipFile } from "yazl";
 import * as Y from "yjs";
 
 // Flowlets on dashboards, in database views and on whiteboards (#1318): the
-// frame in each place, its approval there, the view's filter, sort and
-// search, the pointer that stays the board's until "Bedienen", frames that
+// frame in each place, its approval there, the view's filter and sort,
+// the pointer that stays the board's until "Bedienen", frames that
 // leave with the picture, and live messages between two tabs. Fixed task
 // dates, nothing depends on today.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -147,7 +147,7 @@ test("dashboard: add a Flowlet as a tile, approve it there; its state survives, 
   expect(errors).toEqual([]);
 });
 
-test("database: a view shown by a Flowlet, with the view's filter and sort and the reader's search", async ({ page }, info) => {
+test("database: a view shown by a Flowlet, with the view's filter and sort", async ({ page }, info) => {
   const { upload, create, approve } = await setup(page);
   const pluginId = await upload(await example());
   const db = await create("Launch tasks", "database");
