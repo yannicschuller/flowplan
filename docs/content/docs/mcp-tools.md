@@ -57,3 +57,7 @@ Für [Workflows](/workflows) gibt es `list_workflows`, `get_workflow`, `get_work
 `set_my_features` blendet für dich aus (`hide`) oder ein (`show`) – mit denselben Regeln wie unter **Einstellungen → Funktionen**: Ausblenden nimmt mit, was den Baustein braucht, Einblenden bringt mit, was er braucht. Was für die Instanz oder den Arbeitsbereich ausgeschaltet ist, lässt sich nicht einblenden – das wird abgelehnt. Hast du von einem ausgeblendeten Baustein schon etwas, nennt die Antwort es unter `warnings`; es bleibt erhalten. `useDefault` kehrt zur Voreinstellung der Instanz zurück.
 
 `propose_instance_features` ändert nichts an der Instanz – auch nicht mit dem Token einer Admin-Person. Es liefert einen [Einrichtungslink](/feature-assistant#als-link-weitergeben), eine kurze Zusammenfassung und dieselbe Einstellungsdatei: eine Admin-Person öffnet den Link angemeldet im Browser, prüft den Vorschlag und übernimmt ihn dort. Deshalb steht das Werkzeug auch Lese-Tokens zur Verfügung.
+
+## Flowlets {since=0.16.0}
+
+`list_flowlet_actions` listet die Aktionen, die die [Flowlets](/flowlets) eines Arbeitsbereichs mitbringen, mit ihren Eingaben und Eigenschaften. `run_flowlet_action` führt eine davon aus: Sie erstellt oder ändert genau einen Datensatz der Datenbank, die der Aufruf nennt – mit einem Schreib-Token, deinen Rechten und nur, wenn die Berechtigungen des Flowlets freigegeben sind. Mehr unter [Flowlets entwickeln](/flowlet-development#fuer-ki-assistenten).

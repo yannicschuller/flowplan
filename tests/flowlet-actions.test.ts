@@ -71,6 +71,8 @@ const add = async (who: Identity = editor, more: Record<string, unknown> = {}) =
 const newRow = async (c: Record<string, unknown>, who = owner) => ((await act({ action: "row.create", pageId: db, cells: c }, who)) as { id: string }).id;
 const count = async () => (await one<{ n: number }>("SELECT count(*) n FROM rows WHERE page_id=?", db))!.n;
 
+type Exported = { nodes: { type: string; config: Record<string, unknown> }[] };
+
 test("nothing runs before the grants are approved", async () => {
   await fails(() => add(), 403, /Freigabe/);
   await fails(() => emitFlowletEvent(editor, { pluginId: flowlet.id, pageId: doc, event: "ordered", values: { title: "x" } }), 403, /Freigabe/);
@@ -236,7 +238,7 @@ test("a workflow file names its Flowlet; imported elsewhere it is left to choose
   assert.deepEqual(file.references[flowlet.id], { kind: "flowlet", title: "Bestellungen" });
   const target = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Kopie" })).id as string;
   await act({ action: "workflow.import", pageId: target, data: file });
-  const copy = (await exportWorkflow(owner, target)).graph.nodes.find((n) => n.type === "action.flowlet.run")!;
+  const copy = ((await exportWorkflow(owner, target)).graph as Exported).nodes.find((n) => n.type === "action.flowlet.run")!;
   assert.equal(copy.config.flowlet, flowlet.id);
   assert.deepEqual(copy.config.properties, properties);
   const other = await createWorkspace(owner.id, "Import");
@@ -244,7 +246,7 @@ test("a workflow file names its Flowlet; imported elsewhere it is left to choose
   const away = (await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "workflow", title: "Fremd" })).id as string;
   const result = await act({ action: "workflow.import", pageId: away, data: file });
   assert.ok(result.unresolved.some((u: { kind: string }) => u.kind === "flowlet"));
-  const moved = (await exportWorkflow(owner, away)).graph.nodes.find((n) => n.type === "action.flowlet.run")!;
+  const moved = ((await exportWorkflow(owner, away)).graph as Exported).nodes.find((n) => n.type === "action.flowlet.run")!;
   assert.ok(!moved.config.flowlet);
 });
 

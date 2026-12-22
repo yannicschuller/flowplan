@@ -44,6 +44,8 @@ async function fresh() {
 const manifestOf = (dir: string) => JSON.parse(readFileSync(join(dir, "flowplan-plugin.json"), "utf8"));
 const change = (dir: string, patch: Record<string, unknown>) => writeFileSync(join(dir, "flowplan-plugin.json"), JSON.stringify({ ...manifestOf(dir), ...patch }));
 
+const noEnv = {} as NodeJS.ProcessEnv;
+
 test("dist is bundled from the server's code and current (npm run regen)", async () => {
   for (const [path, text] of Object.entries(await flowletCliFiles())) assert.ok(readFileSync(path, "utf8") === text, `${path} is stale: npm run regen`);
   assert.equal(JSON.parse(readFileSync("sdk/flowlet-cli/package.json", "utf8")).private, true);
@@ -222,7 +224,7 @@ test("publish uploads a new Flowlet, then its next version; the token is stored 
   assert.ok(!first.text.includes(TOKEN) && !second.text.includes(TOKEN));
   // Asked for when it is not in the environment.
   const asked: string[] = [];
-  await publish(dir, { server: url }, { env: {}, ask: async (q: string) => (asked.push(q), TOKEN) });
+  await publish(dir, { server: url }, { env: noEnv, ask: async (q: string) => (asked.push(q), TOKEN) });
   assert.equal(asked.length, 1);
   await assert.rejects(async () => promptHidden("?", { isTTY: false } as never), /FLOWPLAN_TOKEN/);
 });
@@ -245,7 +247,7 @@ test("the token goes only to the named server: HTTPS, no redirects, never one a 
   const dir = await fresh();
   const target = await mock(() => ({ status: 200, body: { id: flowletId } }));
   const redirecting = await mock(() => ({ status: 307, location: `${target.url}/api/flowlets` }));
-  const env = { FLOWPLAN_TOKEN: TOKEN };
+  const env = { ...noEnv, FLOWPLAN_TOKEN: TOKEN };
   await assert.rejects(publish(dir, { server: redirecting.url, workspace }, { env }));
   assert.equal(target.seen.length, 0);
   // A folder that brings a server along gets nothing sent there.
@@ -264,7 +266,7 @@ test("a server that repeats the token does not get it printed; refusals are show
   assert.equal(existsSync(join(dir, ".flowlet.json")), false);
   // A broken Flowlet is not sent, and the token not asked for.
   change(dir, { grants: ["records.delete"] });
-  await assert.rejects(publish(dir, { server: url, workspace }, { env: {}, ask: async () => assert.fail("asked") }), /problems/);
+  await assert.rejects(publish(dir, { server: url, workspace }, { env: noEnv, ask: async () => assert.fail("asked") }), /problems/);
 });
 
 test("the tool runs on its own", () => {

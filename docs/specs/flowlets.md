@@ -156,17 +156,38 @@ version, not load it: only `plugins.active_version` loads.**
 
 - `actions` in the manifest are data, not code: create or update one record
   of a bound source. Run by the server as a person: the workflow step
-  "Flowlet action" (as the workflow's runner) and MCP tools (as the token's
-  person). The binding is chosen in the step, or named in the tool call.
-  Same path as `flowletRecords`.
-- `events` + grant `workflow.trigger`: message `event.emit { event, values }`,
-  checked against the manifest, 10 per minute and block, not in read-only
-  frames. Starts workflows with the trigger "Flowlet event" of that Flowlet
-  that the person's page belongs to.
+  "Flowlet action" (`action.flowlet.run`, as the workflow's runner) and the
+  MCP tools `list_flowlet_actions` / `run_flowlet_action` (as the token's
+  person, write tokens only). The binding is chosen in the step, or named in
+  the tool call. Both call `runFlowletAction` (`lib/flowlet-actions.ts`),
+  which goes the way of `flowletRecords`, pinned to the version the action
+  was read from. Guests are refused: the step and the tools have no page
+  shared with them as their host.
+- `events` + grant `workflow.trigger`: message `event.emit { event, values }`
+  (`flowlet.emit`, `POST /api/flowlets/events`), checked against the
+  manifest, not in read-only frames. 10 per minute and block in the page; the
+  server knows no block and counts 10 per minute, person, Flowlet and page
+  (or start page). Only where the person may edit; never guests, the demo or
+  encrypted spaces. The answer never says whether a workflow listens.
+- An event starts the workflows with the trigger "Flowlet event"
+  (`trigger.flowlet.event`) of that Flowlet and event in the page's
+  workspace, limited by the trigger's scope (workspace, space, below a page);
+  an event of the start page fits the whole workspace only. The runner must
+  be able to read the page, as for every trigger. The values count as data
+  from outside (`lib/workflows/provenance.ts`).
+- Loops: what an action writes carries the run that wrote it, so the existing
+  protection holds (not by its own changes, at most 5 deep). A round trip
+  through a frame (action → subscription → `event.emit`) starts a new chain:
+  only the limits per minute (events, runs) bound it. The docs and SKILL.md
+  tell authors to report what people did, never what a subscription says.
 - CLI `flowlet` in `sdk/flowlet-cli`: `init`, `dev`, `check`, `pack`,
   `publish` (`POST /api/flowlets`, API token from the environment or a
-  prompt, never an argument) and a `SKILL.md`. `dev` serves the folder with
-  the same CSP and a mock host with sample records.
+  prompt, never an argument; only to a server named in the call or the
+  environment, never one a file in the folder names) and a `SKILL.md`. `dev`
+  serves the folder with the same CSP and a mock host with sample records.
+  No dependencies: `scripts/flowlet-cli.mjs` bundles the server's rules
+  (`lib/flowlet-rules.ts`, manifest, protocol, SDK) into its `dist`;
+  `tests/flowlet-cli.test.ts` checks that they match.
 
 ### Surfaces (part C)
 

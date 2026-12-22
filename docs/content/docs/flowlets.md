@@ -54,6 +54,7 @@ Entfernt, ausgeschaltet oder gesperrt zeigt das Widget stattdessen einen kurzen 
 | `records.update` | Zugeordnete Eigenschaften von Datensätzen ändern. |
 | `records.create` | Datensätze anlegen. |
 | `page.read` | Der Titel der Seite, auf der der Block steht. |
+| `workflow.trigger` | [Workflows](/flowlet-development#ereignisse) mit den Ereignissen starten, die das Manifest nennt. |
 | `user.self` | Kennung und Name der lesenden Person – freiwillig, nur angehakt. |
 | `network:https://…` | Anfragen an diesen Ursprung (siehe unten). |
 
@@ -87,7 +88,7 @@ Standardmäßig aus. Ein Flowlet erreicht einen Ursprung nur, wenn sein Manifest
 
 ## Für Entwickler: ein Flowlet bauen {since=0.16.0}
 
-Ein vollständiges Beispiel – eine Aufgabenliste, die liest, abhakt und anlegt – liegt im Repository unter `examples/flowlet-tasks/`. Packe die Dateien des Ordners in ein ZIP und lade es hoch.
+Ein vollständiges Beispiel – eine Aufgabenliste, die liest, abhakt und anlegt – liegt im Repository unter `examples/flowlet-tasks/`. Packe die Dateien des Ordners in ein ZIP und lade es hoch. Einfacher geht es mit dem [Kommandozeilenwerkzeug](/flowlet-development#das-kommandozeilenwerkzeug), mit Vorschau und Prüfung.
 
 ### Das Manifest
 
@@ -122,6 +123,7 @@ Ein vollständiges Beispiel – eine Aufgabenliste, die liest, abhakt und anlegt
 | `blocks[].dataSources` | Die Datenquellen, die der Block nutzt (Standard: alle). |
 | `dataSources` | Bis zu 5, je mit `name` und 1–30 `properties` der Typen `text`, `number`, `checkbox`, `select`, `multiSelect`, `date`, `url`, `person`. |
 | `grants` | Die Berechtigungen oben; Datensatz-Berechtigungen brauchen eine Datenquelle. |
+| `actions`, `events` | Für Workflows und KI-Assistenten: [Flowlets entwickeln](/flowlet-development). |
 
 ### Das SDK
 
@@ -143,6 +145,7 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
 | `flowlet.records.subscribe(source, query, fn)` | Wie `query`, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | Der geänderte oder neue Datensatz. |
+| `flowlet.emit(event, values)` | Meldet ein [Ereignis](/flowlet-development#ereignisse) an Workflows. |
 | `flowlet.context()` | Thema, Sprache und mit Berechtigung `page` und `user`. |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. |
 | `flowlet.openUrl(url)` | Öffnet eine `http(s)`-Adresse, nachdem die lesende Person bestätigt. |
@@ -150,4 +153,4 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 
 Filteroperatoren: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Filtern und sortieren lässt sich nur nach zugeordneten Eigenschaften. Die Höhe passt sich von selbst an.
 
-Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.
+Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `event.emit`, `page.open`, `url.open` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.

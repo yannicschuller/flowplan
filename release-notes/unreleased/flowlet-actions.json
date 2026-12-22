@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Flowlets und Workflows: Der Schritt „Flowlet-Aktion“ führt Aktionen aus, die ein Flowlet mitbringt, und der Auslöser „Flowlet-Ereignis“ startet einen Workflow, wenn ein Flowlet etwas meldet – auch KI-Assistenten können Aktionen über MCP ausführen. Zum Bauen gibt es das Werkzeug `flowlet` mit Vorschau, Prüfung und Veröffentlichen.",
+  "en": "Flowlets and workflows: the step “Flowlet action” runs actions a Flowlet brings along, and the trigger “Flowlet event” starts a workflow when a Flowlet reports something – AI assistants can run actions through MCP as well. To build them there is the tool `flowlet` with a preview, checks and publishing.",
+  "issues": [1318]
+}

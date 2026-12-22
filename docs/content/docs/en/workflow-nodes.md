@@ -28,6 +28,7 @@ This list is generated from Flowplan's node catalogue; `GET /api/workflows/catal
 | Mention | `trigger.mention` | Someone is mentioned in a page, record or comment. | out | `page`, `record`, `mentioned`, `actor` |
 | Start manually | `trigger.manual` | Starts with “Run”, the API or a button. | out | `inputs`, `startedBy`, `source` |
 | Inbound webhook | `trigger.webhook` | Another service calls the workflow’s address. | out | `body`, `query`, `headers`, `receivedAt` |
+| Flowlet event | `trigger.flowlet.event` | A [Flowlet reports](/flowlet-development#events) something. {since=0.16.0} | out | `event`, `values`, `page`, `actor` |
 | E-mail received | `trigger.mail.received` | An e-mail arrives at an address that goes to this workflow. | out | `mail`, `authenticated` |
 | New journal day | `trigger.journal.day` | A day’s page is created in a journal. | out | `day`, `date`, `journal` |
 
@@ -51,6 +52,7 @@ This list is generated from Flowplan's node catalogue; `GET /api/workflows/catal
 | --- | --- | --- | --- | --- |
 | Create record | `action.record.create` | Creates a record in a database. | out | `record` |
 | Update record ⚡ | `action.record.update` | Changes properties of a record. | out | `record`, `before` |
+| Flowlet action | `action.flowlet.run` | [A Flowlet's action](/flowlet-development#actions). {since=0.16.0} | out | `record` |
 | Find records | `action.record.find` | Finds records by conditions. | out | `records`, `first`, `count` |
 | Apply template ⚡ | `action.record.template` | Applies a record template to a record. | out | `record` |
 | Reply to requester | `action.record.reply` | Sends the requester of a record a [reply by e-mail](/inbound-email#replies-to-requesters), as the person who activated the workflow. Without an address in the record the step is skipped. {since=0.14.3} | out | `record`, `sent` |
@@ -102,7 +104,7 @@ This list is generated from Flowplan's node catalogue; `GET /api/workflows/catal
 | AI: Custom prompt | `ai.prompt` | A prompt of your own, answered as text or JSON. | out | `text`, `json` |
 | AI: Generate title | `ai.title` | Gives a page or record of an earlier step a short title from its content. | out | `title`, `changed`, `before` {since=0.13.0} |
 
-**AI: Generate title** names the record or page under **Title for**: the triggering record when **Record** is empty, or a record or page from a placeholder. The title comes from the content – a record's document, or its properties when it has no text (choose them under **Title from**). **Pattern** puts the title into fixed text: `…` is the generated part, `{Category}` the value of a property of the record. **At most characters** limits the whole title (default 80). **Replace the title**: **Only if empty or a default title** (the default) replaces an empty title, “Untitled” or a file name like “IMG_1234” – a real title stays; **Always** replaces any title. It writes as the person the workflow runs as. Example: a **Form answer** trigger and the pattern `[{Category}] …` give every answer a title like “[Question] Invoice address”. {since=0.13.0}
+**AI: Generate title** names the record or page under **Title for**: the triggering record when **Record** is empty, or a record or page from a placeholder. The title comes from the content – a record's document, or its properties when it has no text (choose them under **Title from**). **Pattern** puts the title into fixed text: `…` is the generated part, `{Category}` the value of a property of the record. **At most characters** limits the whole title (default 80). **Replace the title**: **Only if empty or a default title** (the default) replaces an empty title, “Untitled” or a file name like “IMG_1234” – a real title stays; **Always** replaces any title. It writes as the person the workflow runs as. Example for form answers: `[{Category}] …` gives “[Question] Invoice address”. {since=0.13.0}
 
 ## HTTP
 
@@ -110,7 +112,7 @@ This list is generated from Flowplan's node catalogue; `GET /api/workflows/catal
 | --- | --- | --- | --- | --- |
 | HTTP request | `http.request` | Calls an HTTPS address (fixed host). | out | `status`, `headers`, `body`, `json` |
 
-**Hosts and redirects**: the host is fixed text in the node; placeholders only go into the path, query, headers and body. A run calls only the hosts written as fixed text in the HTTP nodes of its activated version (a test: those of the draft). On a redirect to another origin (307/308) the body and the node's own headers, such as an API key, stay behind; 303, and 301/302 after a POST, become a GET. The check reports an AI answer in the path or query as a note. {since=0.10.0}
+**Hosts and redirects**: the host is fixed text in the node; placeholders only go into the path, query, headers and body. A run calls only the hosts in the HTTP nodes of its activated version (a test: of the draft). On a redirect to another origin (307/308) the body and the node's own headers, such as an API key, stay behind; 303, and 301/302 after a POST, become a GET. The check reports an AI answer in the path or query as a note. {since=0.10.0}
 
 ⚡ – can run in the immediate part: right when a record is saved, in the same change. The immediate part does not write a record the person the workflow runs as may only view. {since=0.11.5}
 
