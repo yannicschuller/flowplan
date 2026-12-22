@@ -87,8 +87,8 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await expect(listed).toContainText("8 Plätze · Haus 1 · Bildschirm, Kamera");
     await fits();
     await shot("rooms-list");
-    const stored = (await (await context.request.get(`${origin}/api/rooms/admin`)).json()).rooms.find((r: { name: string }) => r.name === room);
-    expect(stored.guestQr).toEqual([{ title: "Gäste-WLAN", text: "", qr: "WIFI:T:WPA;S:Gast;P:beispiel;;" }]);
+    const kept = (await (await context.request.get(`${origin}/api/rooms/admin`)).json()).rooms.find((r: { name: string }) => r.name === room);
+    expect(kept.guestQr).toEqual([{ title: "Gäste-WLAN", text: "", qr: "WIFI:T:WPA;S:Gast;P:beispiel;;" }]);
 
     // A meeting two days ahead at 10:00 books it, with its title for the room.
     const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);

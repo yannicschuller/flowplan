@@ -242,6 +242,8 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   "admin/mail": () => import("./admin/mail"),
   "admin/push": () => import("./admin/push"),
   "admin/messengers": () => import("./admin/messengers"),
+  "admin/displays": () => import("./admin/displays"),
+  "admin/rooms": () => import("./admin/rooms"),
   "admin/ai": () => import("./admin/ai"),
   "admin/security": () => import("./admin/security"),
   "admin/threats": () => import("./admin/security-center"),
