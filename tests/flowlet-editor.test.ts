@@ -324,6 +324,17 @@ test("a pinned block's events and still picture go by its own version", async ()
   await command(owner, { action: "plugin.delete", pluginId: v1.id });
 });
 
+test("changed here, a version from the Marketplace no longer carries its publisher", async () => {
+  const first = await publish(creator, await start(creator, "Vom Markt"));
+  await run("UPDATE plugin_versions SET source='marketplace',signature=? WHERE plugin_id=?", JSON.stringify({ slug: "x", version: 1, publisher: "mara" }), first.id);
+  const versions = async () => (await flowlets.flowletVersions(creator, first.id)).versions;
+  assert.equal((await versions())[0].marketplace?.publisher, "mara");
+  const next = await publish(creator, await save(creator, await drafts.flowletEditorState(creator, { pluginId: first.id }), { "app.js": "// anders" }), { version: "1.0.1" });
+  const mine = (await versions()).find((v) => v.hash === next.hash)!;
+  assert.deepEqual([mine.marketplace, mine.source], [null, "editor"]);
+  await command(owner, { action: "plugin.delete", pluginId: first.id });
+});
+
 test("the 50 versions count published ones only", async () => {
   const state = await start(creator, "Voll");
   const first = await publish(creator, state);

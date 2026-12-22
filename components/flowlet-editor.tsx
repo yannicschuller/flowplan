@@ -345,7 +345,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                 />
               </div>
             </nav>
-            <section className="flowlet-source" aria-label={current.path}>
+            <section className="flowlet-editor-source" aria-label={current.path}>
               {current.path === MANIFEST && <ManifestForm manifest={manifest} disabled={thinking} onChange={(next) => setText(current.id, JSON.stringify(next, null, 2) + "\n")} />}
               {current.text === null ? (
                 <p className="flowlet-muted">{t("Diese Datei lässt sich hier nicht als Text bearbeiten.", "This file cannot be edited as text here.")}</p>

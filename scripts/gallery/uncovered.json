@@ -27,7 +27,6 @@
     "components/ink/ink-style-picker.tsx",
     "components/link-question.tsx",
     "components/markdown-records-import.tsx",
-    "components/marketplace.tsx",
     "components/media-duplicates.tsx",
     "components/media-library.tsx",
     "components/media-picker.tsx",

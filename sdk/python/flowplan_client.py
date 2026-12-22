@@ -4731,13 +4731,13 @@ ImportTemplateForm = TypedDict("ImportTemplateForm", {
 }, total=False)
 
 MarketplaceDraftQuery = TypedDict("MarketplaceDraftQuery", {
-    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules"]],  # What to publish
+    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules", "theme", "flowlet"]],  # What to publish
     "workspace": Required[str],  # Workspace ID
     "id": str,  # Template, workflow page or whiteboard template (not for appearance and link-rules)
 }, total=False)
 
 MarketplacePackageForm = TypedDict("MarketplacePackageForm", {
-    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules"]],
+    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules", "theme", "flowlet"]],
     "workspaceId": Required[str],
     "id": str,
     "meta": Required[str],
@@ -5752,7 +5752,7 @@ class FlowplanClient:
         return self._json("POST", "/api/templates/import", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def marketplace_draft(self, query: "MarketplaceDraftQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """What a marketplace package would carry — Defaults for the publish dialog (title, category, minVersion) and notes on what stays on this instance. Checked like building the package: own document and database templates (creator or owner), workflows (editors), own whiteboard templates, the appearance and the link rules (owners); never guests. 404 when the marketplace is switched off (`FLOWPLAN_MARKETPLACE_URL=off` or Administration). (GET /api/marketplace/draft)"""
+        """What a marketplace package would carry — Defaults for the publish dialog (title, category, minVersion) and notes on what stays on this instance. Checked like building the package: own document and database templates (creator or owner), workflows (editors), own whiteboard templates, the appearance and the link rules (owners), Flowlets (whoever manages them); never guests. 404 when the marketplace is switched off (`FLOWPLAN_MARKETPLACE_URL=off` or Administration). (GET /api/marketplace/draft)"""
         return self._json("GET", "/api/marketplace/draft", query=dict(query) if query else None, headers=headers)
 
     def marketplace_package(self, form: "MarketplacePackageForm", headers: Optional[dict[str, str]] = None) -> bytes:
@@ -5764,7 +5764,7 @@ class FlowplanClient:
         return self._json("POST", "/api/marketplace/check", form=dict(form), headers=headers)
 
     def marketplace_import(self, form: "MarketplaceImportForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Check or import a marketplace package — Every check runs again here (size ≤ 25 MB, ZIP safety, template.json, the kind's schema). `preview=1` only answers what would be created (for workflows: nodes, external hosts, AI and e-mail steps). Otherwise imported with the kind's own import: templates and whiteboard templates (editors; `spaceId`, `private`), a workflow as a paused draft on a new page (`spaceId` required, `parentId`), the appearance (replaces the current one) and link rules (owners). (POST /api/marketplace/import)"""
+        """Check or import a marketplace package — Every check runs again here (size ≤ 25 MB, ZIP safety, template.json, the kind's schema). `preview=1` only answers what would be created (for workflows: nodes, external hosts, AI and e-mail steps). Otherwise imported with the kind's own import: templates and whiteboard templates (editors; `spaceId`, `private`), a workflow as a paused draft on a new page (`spaceId` required, `parentId`), the appearance (replaces the current one) and link rules (owners). A Flowlet only with the marketplace's signature (`FLOWPLAN_MARKETPLACE_KEYS`): 403 without one that fits the files, address, version and publisher, 409 when that or a newer version is installed; answers `flowletId`, `updated` and `active` (an update waits for `flowlet.activate`). (POST /api/marketplace/import)"""
         return self._json("POST", "/api/marketplace/import", form=dict(form), headers=headers)
 
     def export_template(self, template_id: str, query: "ExportTemplateQuery", headers: Optional[dict[str, str]] = None) -> bytes:

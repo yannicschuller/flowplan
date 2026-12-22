@@ -113,6 +113,11 @@
   padding: 0;
   list-style: none;
 }
+/* The versions take the row's width; the buttons go below them. */
+.setting-control:has(> .flowlet-versions) {
+  flex-direction: column;
+  align-items: stretch;
+}
 .flowlet-version {
   display: flex;
   flex-wrap: wrap;
@@ -268,7 +273,7 @@
   display: grid;
   gap: var(--space-2);
 }
-.flowlet-source {
+.flowlet-editor-source {
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -474,7 +479,7 @@
     flex: 1;
   }
   .flowlet-editor-body:not([data-pane="files"]) .flowlet-files,
-  .flowlet-editor-body:not([data-pane="code"]) .flowlet-source,
+  .flowlet-editor-body:not([data-pane="code"]) .flowlet-editor-source,
   .flowlet-editor-body:not([data-pane="preview"], [data-pane="ai"]) .flowlet-side,
   .flowlet-editor-body:not([data-pane="preview"]) .flowlet-preview,
   .flowlet-editor-body:not([data-pane="ai"]) .flowlet-ai {
@@ -494,4 +499,10 @@
   .flowlet-code :is(pre, textarea) {
     font-size: var(--text-lg);
   }
+}
+.flowlet-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

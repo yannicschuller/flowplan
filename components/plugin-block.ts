@@ -44,6 +44,8 @@ export type PluginInfo = {
   consent?: ConsentState;
   // Whether the reader may open it in the editor (lib/flowlet-drafts.ts).
   canEdit?: boolean;
+  // Who published it in the Marketplace (null: uploaded here).
+  publisher?: string | null;
 };
 
 // The plugins of a page's workspace, fetched once per page for a minute.

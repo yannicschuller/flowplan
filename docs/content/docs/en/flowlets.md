@@ -22,6 +22,8 @@ Instead of uploading a ZIP you can also write a Flowlet in the [Flowlet editor](
 
 **Active** switches a Flowlet off: its blocks then only show their text and its files are no longer served. The trash icon removes it with all its versions.
 
+Ready-made Flowlets by others are in the [marketplace](/marketplace#flowlets): reviewed, signed and taken over with one click. You can publish your own there too.
+
 ## Insert, approve and bind {since=0.16.0}
 
 ::: steps

@@ -10,7 +10,7 @@ import { api } from "../../ui";
 import { EmptyState, SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
-type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean };
+type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean; publisher: string | null };
 
 export function FlowletAdminSettings() {
   const t = useT();
@@ -87,7 +87,7 @@ export function FlowletAdminSettings() {
           )}
         </div>
       </SettingRow>
-      <SettingRow wide label={t("Flowlets dieser Instanz", "Flowlets of this instance")} description={t("Gesperrt lädt ein Flowlet in keinem Arbeitsbereich.", "Blocked, a Flowlet loads in no workspace.")}>
+      <SettingRow wide label={t("Flowlets dieser Instanz", "Flowlets of this instance")} description={t("Gesperrt lädt ein Flowlet nicht mehr. Eines aus dem Marketplace ist dann in allen Arbeitsbereichen gesperrt und lässt sich nicht neu installieren.", "Blocked, a Flowlet no longer loads. One from the Marketplace is then blocked in every workspace and can't be installed again.")}>
         {rows.length ? (
           <ul className="flowlet-versions">
             {rows.map((row) => (
@@ -95,6 +95,7 @@ export function FlowletAdminSettings() {
                 <strong>{row.name}</strong>
                 <span className="ws-note">
                   {row.version} · {row.workspace}
+                  {row.publisher && ` · ${t(`Marketplace, von ${row.publisher}`, `Marketplace, by ${row.publisher}`)}`}
                 </span>
                 {row.blocked && <StatusBadge tone="off">{t("Gesperrt", "Blocked")}</StatusBadge>}
                 <span className="flowlet-version-actions">
