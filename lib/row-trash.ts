@@ -14,6 +14,7 @@ import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
 import { returnRowActivity, takeRowActivity, type TrashedActivity } from "./row-activity";
 import { withRowActivity } from "./row-activity-context";
+import { returnRecordEntries, takeRecordEntries, type TrashedEntries } from "./record-entries-trash";
 import { purgeRecordSubPages, restoreRecordSubPages, trashRecordSubPages, type TrashedSubPages } from "./record-pages";
 
 // Deleted records keep their content, document and comments in the trash so
@@ -34,6 +35,8 @@ type Payload = {
   subPages?: TrashedSubPages;
   // Its activity (#1091, lib/row-activity.ts); none before schema 201.
   activity?: TrashedActivity;
+  // Its calls, meetings, notes and attached mails (#1440).
+  entries?: TrashedEntries;
 };
 export const trashedRole = async (user: Identity, page: Page, payload: Payload) =>
   await roleWithGrants(
@@ -97,6 +100,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
       rowId,
     ),
     activity: await takeRowActivity(rowId),
+    entries: await takeRecordEntries(rowId),
   };
   await run(
     "INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET page_id=excluded.page_id,workspace_id=excluded.workspace_id,title=excluded.title,payload=excluded.payload,deleted_by=excluded.deleted_by,deleted_at=excluded.deleted_at",
@@ -219,6 +223,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     number,
     String(r.repeat || ""),
   ), user.id);
+  await returnRecordEntries(page.id, trashId, payload.entries);
   for (const g of payload.grants || [])
     await run(
       "INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
