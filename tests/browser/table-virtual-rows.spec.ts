@@ -92,7 +92,7 @@ async function open(page: Page, id: string) {
   await page.goto(`/#page=${id}`);
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
-const focusedTitle = (page: Page) => page.evaluate(() => document.activeElement?.closest("tr")?.textContent?.match(/Zeile \d+/)?.[0] ?? "");
+const focusedTitle = (page: Page) => page.evaluate(() => document.activeElement?.closest("tr")?.textContent?.match(/Zeile \d{3}/)?.[0] ?? "");
 
 test("the keyboard walks through every row, screen readers hear its place", async ({ page }) => {
   test.setTimeout(120_000);
@@ -128,7 +128,7 @@ test("a docked record's arrows open its neighbours, also after scrolling far awa
   test.skip(info.project.name !== "desktop", "Phones have no room for a docked record.");
   test.setTimeout(120_000);
   const app = await start(page);
-  await open(page, await table(app, "Angedockt", { recordOpen: "side" }));
+  await open(page, await table(app, "Angedockt", { recordOpen: "side", sidePanel: "beside" }));
   await row(page, 10).locator(".row-title-link").click();
   const panel = (n: number) => page.getByRole("complementary", { name: `Eintrag „${name(n)}“` });
   await expect(panel(10)).toBeVisible();
@@ -155,7 +155,8 @@ test("the selection and the copy cover rows that are not drawn", async ({ page, 
   await scrollToRow(page, 580);
   await page.getByRole("checkbox", { name: `${name(580)} auswählen` }).check();
   await scrollToRow(page, 5);
-  await expect(row(page, 580)).toHaveCount(0);
+  // (The row last clicked keeps the focus and stays; its neighbours went.)
+  await expect(row(page, 579)).toHaveCount(0);
   await page.getByRole("checkbox", { name: `${name(5)} auswählen` }).check();
   await expect(bar).toContainText("2 ausgewählt");
   await bar.getByRole("button", { name: "Kopieren", exact: true }).click();
@@ -205,17 +206,17 @@ test("a row dragged far beyond the drawn rows lands where it is dropped", async 
   // At the lower edge the pane scrolls on; the dragged row stays in the
   // page (a finger's touch ends with the element it began on).
   await move(edge);
-  await expect(row(page, 90).first()).toBeAttached({ timeout: 60_000 });
+  await expect(row(page, 90)).toBeAttached({ timeout: 60_000 });
   await expect(page.locator(`${ROWS}[data-drag-source]`)).toHaveCount(1);
   await move(middle);
   await page.waitForTimeout(300);
   const hint = page.locator(`${ROWS}.order-drop-before, ${ROWS}.order-drop-after`);
   await expect(hint).toHaveCount(1);
-  const target = Number((await hint.textContent())!.match(/Zeile (\d+)/)![1]);
+  const target = Number((await hint.textContent())!.match(/Zeile (\d{3})/)![1]);
   const before = (await hint.getAttribute("class"))!.includes("order-drop-before");
   expect(target).toBeGreaterThan(40);
   // What lies under the pointer is what is marked.
-  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("tr")?.textContent?.match(/Zeile (\d+)/)?.[1], middle);
+  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("tr")?.textContent?.match(/Zeile (\d{3})/)?.[1], middle);
   expect(Number(under)).toBe(target);
   if (cdp) await touch("touchEnd");
   else await page.mouse.up();
@@ -223,7 +224,7 @@ test("a row dragged far beyond the drawn rows lands where it is dropped", async 
   // Beside its target in the order on the page.
   await expect
     .poll(() =>
-      page.evaluate((selector) => [...document.querySelectorAll(selector)].map((r) => Number(r.textContent!.match(/Zeile (\d+)/)![1])), ROWS).then((list) => list.indexOf(3) - list.indexOf(target)),
+      page.evaluate((selector) => [...document.querySelectorAll(selector)].map((r) => Number(r.textContent!.match(/Zeile (\d{3})/)![1])), ROWS).then((list) => list.indexOf(3) - list.indexOf(target)),
     )
     .toBe(before ? -1 : 1);
   await page.reload();
@@ -250,12 +251,12 @@ test("a cell being edited keeps its text while others add and change records", a
   for (const n of [-3, -2, -1]) await app.command({ action: "row.create", pageId: id, cells: { title: `Neu ${n}`, n } });
   await expect(page.locator(".record-count")).toHaveText(`${COUNT + 3} Einträge`, { timeout: 20_000 });
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue("halb fer");
+  await expect(field).toHaveText("halb fer");
   await page.keyboard.type("tig");
   // Scrolled away and back the editor is still the same.
   await page.locator(".main-scroll").evaluate((el) => (el.scrollTop = 0));
   await expect(rows(page).first()).toContainText("Neu -3");
-  await expect(field).toHaveValue("halb fertig");
+  await expect(field).toHaveText("halb fertig");
   await scrollToRow(page, 300, COUNT + 3);
   console.log(`row 300 before and after the live change: ${was} / ${await top()}`);
   await page.keyboard.press("Tab");

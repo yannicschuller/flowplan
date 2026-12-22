@@ -16,9 +16,10 @@
 // long (drawRowsForFind(), components/find-in-page.tsx).
 //
 // Rows above the visible part that turn out taller or shorter than expected
-// must not move what one reads: the browser's scroll anchoring sees to it,
-// and where there is none (Safari) the list scrolls by the difference
-// itself (`pin`). For the same reason the average height of the rows not
+// must not move what one reads: the list scrolls by the difference itself
+// (`pin`). Safari has no scroll anchoring, and Chromium's misses some of
+// these changes; it rests while the list draws, or both would scroll. For
+// the same reason the average height of the rows not
 // measured yet is taken once, from the first ones, and then stays.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
@@ -27,7 +28,7 @@ import { rowOffsets, rowRange, rowRuns } from "@/lib/virtual-rows";
 // Tables with more rows than this draw only the visible ones.
 export const VIRTUAL_MIN = 100;
 // A row's height until one is measured, and the rows drawn before then.
-const ESTIMATE = 37;
+const ESTIMATE = 45;
 const FIRST = 40;
 /** How many rows of a table are printed at most; the copy says how many are missing. */
 export const PRINT_ROWS_MAX = 1000;
@@ -146,8 +147,22 @@ function scroller(list: HTMLElement[]) {
   return list.find((el) => el.scrollHeight > el.clientHeight + 1 && /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY)) || null;
 }
 
-// Browsers without scroll anchoring (Safari).
-const anchors = () => typeof CSS !== "undefined" && !!CSS.supports?.("overflow-anchor", "auto");
+// The browser's own scroll anchoring rests for this frame (note()).
+const resting = new Set<HTMLElement>();
+function restAnchoring(el: HTMLElement) {
+  if (resting.has(el)) return;
+  resting.add(el);
+  const was = el.style.getPropertyValue("overflow-anchor");
+  el.style.setProperty("overflow-anchor", "none");
+  // The frame after the one that shows the change.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      resting.delete(el);
+      if (was) el.style.setProperty("overflow-anchor", was);
+      else el.style.removeProperty("overflow-anchor");
+    }),
+  );
+}
 
 // `held`: the keys drawn beside the window (the focused row, a held one).
 const EVERY = Number.MAX_SAFE_INTEGER;
@@ -206,8 +221,7 @@ export function VirtualRows({
   const live = useRef({ offsets, keys, index, count });
   live.current = { offsets, keys, index, count };
   const clip = useRef<HTMLElement[] | null>(null);
-  // Without scroll anchoring: the first row in view and where it is, noted
-  // before the list draws other rows or other heights.
+  // The first row in view and where it is, noted before the list draws other rows or other heights.
   const pin = useRef<{ row: Element; top: number; scroll: number } | null>(null);
   const drawnRows = () => {
     const list: HTMLElement[] = [];
@@ -217,11 +231,12 @@ export function VirtualRows({
   };
   const scrollTop = () => (clip.current && scroller(clip.current)?.scrollTop) ?? window.scrollY;
   const note = () => {
-    if (anchors() || !clip.current) return;
+    if (!clip.current) return;
     const band = visibleBand(clip.current);
     const row = drawnRows().find((el) => el.getBoundingClientRect().bottom > band.top);
     const at = row?.getBoundingClientRect().top;
     pin.current = row && at! < band.bottom ? { row, top: at!, scroll: scrollTop() } : null;
+    if (pin.current) restAnchoring(scroller(clip.current) ?? document.documentElement);
   };
   const settle = () => {
     const was = pin.current;
@@ -268,6 +283,8 @@ export function VirtualRows({
     let changed = false;
     for (const el of drawnRows()) {
       const key = el.dataset.rowId!;
+      // A drag renders the view on its way: only rows not measured yet.
+      if (held && heights.current.has(key)) continue;
       const h = el.getBoundingClientRect().height;
       if (h > 0 && Math.abs((heights.current.get(key) ?? -1) - h) > 0.5) {
         heights.current.set(key, h);

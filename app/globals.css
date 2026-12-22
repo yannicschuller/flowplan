@@ -24418,7 +24418,7 @@ button.task-assignee {
    an empty stretch. */
 .data-table tbody tr.virtual-spacer-loading > td,
 .data-table tbody tr.virtual-spacer-loading:hover > td {
-  background: repeating-linear-gradient(to bottom, transparent 0 14px, var(--row-stripe) 14px 24px, transparent 24px 37px);
+  background: repeating-linear-gradient(to bottom, transparent 0 18px, var(--row-stripe) 18px 28px, transparent 28px 45px);
 }
 /* A large database's records on their way (components/row-window.ts). */
 .database-loading {
