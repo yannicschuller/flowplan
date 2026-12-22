@@ -1,14 +1,14 @@
 // Databases linked into a document start loading with the document's data
 // (modules/databases/ui/linked-preload.ts): their view's code and their first answer,
 // which the block takes once while it is fresh.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 const asked: string[] = [];
-globalThis.fetch = (async (url: string) => {
+mock.method(globalThis, "fetch", async (url: string) => {
   asked.push(String(url));
   return new Response(JSON.stringify({ ok: String(url) }), { status: 200, headers: { "Content-Type": "application/json" } });
-}) as typeof fetch;
+});
 const { linkedBlocks, linkedUrl, preloadLinked, takeLinked } = await import("../modules/databases/ui/linked-preload");
 
 const a = "11111111-1111-4111-8111-111111111111",

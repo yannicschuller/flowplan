@@ -1,4 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // A document's stored text while the editor's code loads
 // (modules/documents/ui/document-preview.tsx): the text is on screen at once, inert,
@@ -9,18 +11,18 @@ const shots = process.env.SCREENSHOT_DIR;
 
 async function setup(page: Page, html: string, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title });
+  const doc = z.object({ id: z.string() }).parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title }));
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${doc.id}`)).json()).generation;
   await command({ action: "document.sync", pageId: doc.id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  return doc as { id: string };
+  return doc;
 }
 
 // The start page with the app's code (the start page polls, so no
@@ -34,6 +36,19 @@ async function startPage(page: Page) {
   await page.reload();
   await page.waitForLoadState("load");
   await page.waitForTimeout(2500);
+}
+async function holdScripts(page: Page) {
+  const held: Route[] = [];
+  let open = false;
+  await page.route("**/assets/*.js", async (route) => {
+    if (open) await route.continue();
+    else held.push(route);
+  });
+  const release = async () => {
+    open = true;
+    for (const route of held.splice(0)) await route.continue();
+  };
+  return { held, release };
 }
 // Where the parts of the page are (for the message when something moved).
 const places = (page: Page) =>
@@ -63,9 +78,7 @@ test("the stored text shows while the editor loads, and stays in place when it a
   await page.waitForTimeout(500);
   await startPage(page);
   // From here new code waits (the editor's chunks).
-  const held: Route[] = [];
-  let open = false;
-  await page.route("**/_next/static/chunks/**", (route) => (open ? route.continue() : void held.push(route)));
+  const { held, release } = await holdScripts(page);
   await page.evaluate((id) => (location.hash = `#page=${id}`), doc.id);
   const preview = page.locator("[data-document-preview]");
   await expect(preview).toBeVisible();
@@ -74,13 +87,12 @@ test("the stored text shows while the editor loads, and stays in place when it a
   await expect(preview.locator("input[type=checkbox]").first()).toBeChecked();
   // Inert: nothing to type into or focus, and no editor yet.
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
-  expect(await preview.evaluate((el) => (el as HTMLElement).inert)).toBe(true);
+  expect(await preview.evaluate((el) => el instanceof HTMLElement && el.inert)).toBe(true);
   expect(held.length).toBeGreaterThan(0);
   if (shots) await page.screenshot({ path: `${shots}/document-preview-${info.project.name}.png` });
   const before = await preview.getByText("Absatz 3", { exact: true }).boundingBox();
   const placesBefore = await places(page);
-  open = true;
-  for (const route of held.splice(0)) await route.continue();
+  await release();
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Absatz 3");
   await expect(preview).toHaveCount(0);
@@ -101,16 +113,13 @@ test("the first document on a device: the text starts where the editor's will (n
   const html = "<h2>Erstes Mal</h2>" + Array.from({ length: 8 }, (_, i) => `<p>Zeile ${i + 1}</p>`).join("");
   const doc = await setup(page, html, "Erstes Mal");
   await startPage(page);
-  const held: Route[] = [];
-  let open = false;
-  await page.route("**/_next/static/chunks/**", (route) => (open ? route.continue() : void held.push(route)));
+  const { release } = await holdScripts(page);
   await page.evaluate((id) => (location.hash = `#page=${id}`), doc.id);
   const preview = page.locator("[data-document-preview]");
   await expect(preview).toContainText("Zeile 3");
   const before = await preview.getByText("Zeile 3", { exact: true }).boundingBox();
   const placesBefore = await places(page);
-  open = true;
-  for (const route of held.splice(0)) await route.continue();
+  await release();
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Zeile 3");
   await page.waitForTimeout(500);
@@ -123,13 +132,10 @@ test("a new, empty document keeps the editor's shape while it loads", async ({ p
   test.skip(info.project.name !== "desktop", "Once is enough.");
   const doc = await setup(page, "<p></p>", "Leer");
   await startPage(page);
-  const held: Route[] = [];
-  let open = false;
-  await page.route("**/_next/static/chunks/**", (route) => (open ? route.continue() : void held.push(route)));
+  const { release } = await holdScripts(page);
   await page.evaluate((id) => (location.hash = `#page=${id}`), doc.id);
   await expect(page.locator('.page-body-skeleton[data-skeleton="document"]')).toBeVisible();
   await expect(page.locator("[data-document-preview]")).toHaveCount(0);
-  open = true;
-  for (const route of held.splice(0)) await route.continue();
+  await release();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
 });

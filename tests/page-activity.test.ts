@@ -119,13 +119,14 @@ test("changed records since the last visit count only records the person may see
   assert.equal((await since(ben))!.rows, 1);
 });
 
-test("an unchanged document's visit only moves the time; a changed one keeps the new text", async () => {
+test("an unchanged document's visit only moves the time; a changed one keeps the new text", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   const row = async () => (await one<{ seen_at: number; html: string | null }>("SELECT seen_at,html FROM page_visits WHERE user_id=? AND page_id=?", ben.id, pageId))!;
   await visitPage(ben, page, "<p>Stand A</p>");
   const first = await row();
   assert.equal(first.html, "<p>Stand A</p>");
-  await new Promise((done) => setTimeout(done, 5));
+  t.mock.timers.tick(5);
   await visitPage(ben, page, "<p>Stand A</p>");
   const again = await row();
   assert.equal(again.html, "<p>Stand A</p>");

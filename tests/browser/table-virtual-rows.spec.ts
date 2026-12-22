@@ -6,6 +6,9 @@
 // (Opening, scrolling and the end of 10,000 records: database-virtual-rows.spec.ts.)
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
+import { nextFrame } from "./frame-signals";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const COUNT = 1200;
@@ -13,10 +16,10 @@ const COUNT = 1200;
 const BOUND = 200;
 const name = (n: number) => `Zeile ${String(n).padStart(4, "0")}`;
 
-type Command = (data: Record<string, unknown>) => Promise<{ id: string } & Record<string, unknown>>;
+const created = z.object({ id: z.string() });
 async function start(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command: Command = async (data) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data, timeout: 60_000 });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -30,14 +33,14 @@ async function start(page: Page) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const read = async (id: string) => (await page.request.get(`/api/pages/${id}`)).json();
   const create = async (kind: string, title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind, title: `${title} ${Date.now()}` })).id;
+    created.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind, title: `${title} ${Date.now()}` })).id;
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   return { command, read, create, errors };
 }
 type App = Awaited<ReturnType<typeof start>>;
 
-async function table(app: App, title: string, view: Record<string, unknown> = {}, note: (n: number) => string = () => "", count = COUNT) {
+async function table(app: App, title: string, view: JsonMembers = {}, note: (n: number) => string = () => "", count = COUNT) {
   const id = await app.create("database", title);
   await app.command({
     action: "database.update",
@@ -95,7 +98,6 @@ async function open(page: Page, id: string) {
 const focusedTitle = (page: Page) => page.evaluate(() => document.activeElement?.closest("tr")?.textContent?.match(/Zeile \d{4}/)?.[0] ?? "");
 
 test("the keyboard walks through every row, screen readers hear its place", async ({ page }) => {
-  test.setTimeout(120_000);
   const app = await start(page);
   await open(page, await table(app, "Tastatur"));
   const grid = page.locator("table.configurable-table");
@@ -126,7 +128,6 @@ test("the keyboard walks through every row, screen readers hear its place", asyn
 
 test("a docked record's arrows open its neighbours, also after scrolling far away", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Phones have no room for a docked record.");
-  test.setTimeout(120_000);
   const app = await start(page);
   await open(page, await table(app, "Angedockt", { recordOpen: "side", sidePanel: "beside" }));
   await row(page, 10).locator(".row-title-link").click();
@@ -147,7 +148,6 @@ test("a docked record's arrows open its neighbours, also after scrolling far awa
 
 test("the selection and the copy cover rows that are not drawn", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "The same selection on phones.");
-  test.setTimeout(120_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
   const app = await start(page);
   await open(page, await table(app, "Auswahl"));
@@ -173,7 +173,6 @@ test("the selection and the copy cover rows that are not drawn", async ({ page, 
 });
 
 test("a row dragged far beyond the drawn rows lands where it is dropped", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const app = await start(page);
   const id = await table(app, "Ziehen");
   await open(page, id);
@@ -186,12 +185,12 @@ test("a row dragged far beyond the drawn rows lands where it is dropped", async 
   const edge = { x: from.x, y: Math.min(pane.y + pane.height, page.viewportSize()!.height) - 8 };
   const middle = { x: from.x, y: pane.y + pane.height / 2 };
   const cdp = mobile ? await page.context().newCDPSession(page) : null;
-  const touch = (type: string, point?: { x: number; y: number }) => cdp!.send("Input.dispatchTouchEvent", { type: type as "touchMove", touchPoints: point ? [point] : [] });
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", point?: { x: number; y: number }) => cdp!.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
   const move = async (to: { x: number; y: number }, steps = 8) => {
     if (!cdp) return page.mouse.move(to.x, to.y, { steps });
     for (let i = 1; i <= steps; i++) {
       await touch("touchMove", { x: to.x, y: from.y + ((to.y - from.y) * i) / steps });
-      await page.waitForTimeout(16);
+      await nextFrame(page);
     }
   };
   if (cdp) {
@@ -235,7 +234,6 @@ test("a row dragged far beyond the drawn rows lands where it is dropped", async 
 
 test("a cell being edited keeps its text while others add and change records", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same editor on phones.");
-  test.setTimeout(120_000);
   const app = await start(page);
   const id = await table(app, "Gemeinsam", { sorts: [{ field: "n", direction: "asc" }] });
   await open(page, id);
@@ -272,12 +270,11 @@ test("a cell being edited keeps its text while others add and change records", a
 const uneven = (n: number) => "Ein längerer Text in der Zelle. ".repeat((n * 7) % 6);
 for (const anchoring of [true, false])
   test(`wrapped rows of different heights do not jump while scrolling up${anchoring ? "" : ", in a browser without scroll anchoring"}`, async ({ page }) => {
-    test.setTimeout(120_000);
     if (!anchoring)
       await page.addInitScript(() => {
         // As in Safari.
-        const supports = CSS.supports.bind(CSS) as (...args: string[]) => boolean;
-        CSS.supports = ((...args: string[]) => !args[0].includes("overflow-anchor") && supports(...args)) as typeof CSS.supports;
+        const native = CSS.supports.bind(CSS);
+        CSS.supports = (condition: string, value?: string) => !condition.includes("overflow-anchor") && (value === undefined ? native(condition) : native(condition, value));
         addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "* { overflow-anchor: none !important }" })));
       });
     const app = await start(page);
@@ -311,7 +308,6 @@ for (const anchoring of [true, false])
   });
 
 test("groups and sub-groups draw their own rows, with their totals and the keyboard across them", async ({ page }) => {
-  test.setTimeout(120_000);
   const app = await start(page);
   await open(page, await table(app, "Gruppen", { groupBy: "area", subGroupBy: "state", calculations: { n: "sum" } }));
   const heads = page.locator(".data-table tbody .database-group-row");
@@ -340,20 +336,20 @@ test("groups and sub-groups draw their own rows, with their totals and the keybo
   expect(app.errors).toEqual([]);
 });
 
-test("a long view inside a document: bounded, found by the find bar, printed", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "Find bar and print menu of the desktop.");
-  test.setTimeout(180_000);
-  const app = await start(page);
+async function tableInDocument(page: Page, app: App) {
   const source = await table(app, "Quelle");
   const host = await app.create("document", "Bericht");
   const { htmlState, escaped } = await import("../../modules/document-model/document-server");
   const views = escaped(JSON.stringify((await app.read(source)).database.views));
   const html = `<p>Davor</p><div data-linked-database="${randomUUID()}" data-linked-source="${source}" data-linked-version="1" data-linked-views="${views}">Linked</div><p>Danach</p>`;
   await app.command({ action: "document.sync", pageId: host, generation: (await app.read(host)).generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  await page.addInitScript(() => {
-    window.print = () => {};
-  });
-  await open(page, host);
+  return host;
+}
+
+test("a long view inside a document: bounded, found by the find bar", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Find bar of the desktop.");
+  const app = await start(page);
+  await open(page, await tableInDocument(page, app));
   expect(await rows(page).count()).toBeLessThan(BOUND);
   await scrollToRow(page, 450);
   expect(await rows(page).count()).toBeLessThan(BOUND);
@@ -375,19 +371,35 @@ test("a long view inside a document: bounded, found by the find bar, printed", a
   await find.getByRole("searchbox").fill("Zeile 00");
   const current = () =>
     page.evaluate(() => {
-      const highlight = (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("find-current");
-      return highlight ? ([...highlight][0]?.startContainer.textContent ?? "") : "";
+      const [range] = CSS.highlights.get("find-current") ?? [];
+      return range?.startContainer.textContent ?? "";
+    });
+  // A change of the page, and the find bar's new search after it (250 ms later).
+  const searchedAgain = () =>
+    page.evaluate(async () => {
+      const before = CSS.highlights.get("find-current");
+      document.body.appendChild(document.createElement("i")).remove();
+      while (CSS.highlights.get("find-current") === before) await new Promise((done) => requestAnimationFrame(done));
     });
   await expect.poll(current).toBe(name(1));
   for (let n = 2; n <= 99; n++) {
     await page.keyboard.press("Enter");
-    // Searched again 250 ms after rows were drawn.
-    if (n % 10 === 0) await page.waitForTimeout(400);
+    if (n % 10 === 0) await searchedAgain();
     expect(await current()).toBe(name(n));
   }
   await page.keyboard.press("Escape");
   await expect(find).toHaveCount(0);
+  expect(app.errors).toEqual([]);
+});
 
+test("a long view inside a document is printed with its first 1,000 rows", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Print menu of the desktop.");
+  const app = await start(page);
+  const host = await tableInDocument(page, app);
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await open(page, host);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
@@ -404,7 +416,6 @@ test("a long view inside a document: bounded, found by the find bar, printed", a
 
 test("the stripes keep their rows when a row further up stays drawn", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One layout is enough.");
-  test.setTimeout(120_000);
   const app = await start(page);
   await open(page, await table(app, "Streifen", { zebra: true }));
   const colour = (n: number) => row(page, n).locator("td").nth(3).evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -423,7 +434,6 @@ test("the stripes keep their rows when a row further up stays drawn", async ({ p
 
 // Both sides of the limit (VIRTUAL_MIN, 1,000 records).
 test("999 records are drawn in steps as ever, 1,000 only near the visible part", async ({ page }) => {
-  test.setTimeout(120_000);
   const app = await start(page);
   const grid = page.locator("table.configurable-table");
   await open(page, await table(app, "Darunter", {}, undefined, 999));
@@ -444,7 +454,6 @@ test("999 records are drawn in steps as ever, 1,000 only near the visible part",
 
 test("a record coming in over the limit leaves an open editor and the place alone", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same on phones.");
-  test.setTimeout(120_000);
   const app = await start(page);
   const id = await table(app, "Wächst", { wrapCells: true }, uneven, 999);
   await open(page, id);

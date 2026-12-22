@@ -2,6 +2,9 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { z } from "zod";
+import { parsedJson, type JsonMembers, type JsonValue } from "../../modules/shared/json-value";
+import type { SpeechEvent, SpeechRequest } from "../../modules/ui/native-speech";
 
 // Live captions recognised on the device (#1481) through a stubbed
 // window.FlowplanApp.speech – the contract of docs/specs/device-captions.md
@@ -17,39 +20,53 @@ test.use({
   },
   permissions: ["microphone", "camera"],
 });
-test.setTimeout(150_000);
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-type Fake = { starts: { purpose: string; language: string }[]; stops: number; chunks: number; say: (event: unknown) => void };
+type Fake = { starts: Pick<SpeechRequest, "purpose" | "language">[]; stops: number; chunks: number; say: (event: SpeechEvent) => void };
 
 // The shell: hears nothing by itself, says what the test tells it to.
 async function stubBridge(page: Page) {
   await page.addInitScript(() => {
-    let hear: ((event: unknown) => void) | null = null;
+    let hear: ((event: SpeechEvent) => void) | null = null;
     const fake: Fake = { starts: [], stops: 0, chunks: 0, say: (event) => hear?.(event) };
-    (window as unknown as { __speech: Fake }).__speech = fake;
-    (window as unknown as Record<string, unknown>).FlowplanApp = {
+    Object.assign(window, { __speech: fake });
+    const app = {
       platform: "ios",
       version: "test",
       speech: {
         version: 1,
         availability: async () => ({ available: true, permission: "granted", audio: "page", languages: [{ tag: "de-DE", ready: true }, { tag: "en-US", ready: true }] }),
-        start: async (request: { purpose: string; language: string }, onEvent: (event: unknown) => void) => {
+        start: async (request: SpeechRequest, onEvent: (event: SpeechEvent) => void) => {
           fake.starts.push({ purpose: request.purpose, language: request.language });
           hear = onEvent;
         },
-        audio: () => void fake.chunks++,
+        audio: () => {
+          fake.chunks++;
+        },
         stop: async () => {
           fake.stops++;
           hear = null;
         },
-        cancel: () => void (hear = null),
+        cancel: () => {
+          hear = null;
+        },
       },
     };
+    Object.assign(window, { FlowplanApp: app });
   });
 }
-const speech = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { __speech: Fake }).__speech, say: null }));
-const say = (page: Page, event: unknown) => page.evaluate((e) => (window as unknown as { __speech: Fake }).__speech.say(e), event);
+const speech = (page: Page) =>
+  page.evaluate(() => {
+    const w: Window & { __speech?: Fake } = window;
+    if (w.__speech === undefined) throw new Error("Missing __speech");
+    return { starts: w.__speech.starts, stops: w.__speech.stops, chunks: w.__speech.chunks };
+  });
+const say = (page: Page, event: SpeechEvent) =>
+  page.evaluate((heard) => {
+    const w: Window & { __speech?: Fake } = window;
+    if (w.__speech === undefined) throw new Error("Missing __speech");
+    w.__speech.say(heard);
+  }, event);
 
 function database() {
   const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
@@ -74,9 +91,9 @@ async function person(browser: Browser, db: DatabaseSync, name: string, workspac
   const page = await context.newPage();
   if (options.bridge) await stubBridge(page);
   // Everything this tab sends to the call's captions.
-  const sent: Record<string, unknown>[] = [];
+  const sent: JsonValue[] = [];
   page.on("request", (r) => {
-    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/calls/caption") sent.push(r.postDataJSON());
+    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/calls/caption") sent.push(parsedJson.parse(r.postDataJSON()));
   });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -100,12 +117,14 @@ async function team(browser: Browser) {
   await command(ada, { action: "workspace.modules", workspaceId: workspace, turnOn: ["calls"] });
   return { db, workspace, space, ada, ben, close: async () => (await ada.context.close(), await ben.context.close(), db.close()) };
 }
-async function command(who: Person, data: Record<string, unknown>) {
+async function command(who: Person, data: JsonMembers) {
   const r = await who.page.request.post(`${origin}/api/command`, { data, headers: { origin } });
   expect(r.ok(), await r.text()).toBe(true);
   return await r.json();
 }
 const panelOf = (who: Person) => who.page.locator(".side-panel-call");
+const captionsBar = (who: Person) => panelOf(who).getByRole("status", { name: "Untertitel", exact: true });
+const captionLines = (who: Person) => panelOf(who).getByRole("list", { name: "Untertitel", exact: true });
 async function join_(who: Person, pageId: string, button: string) {
   if (!who.page.url().includes(pageId)) await who.page.goto(`${origin}/#page=${pageId}`);
   await who.page.getByRole("button", { name: button }).click({ timeout: 30_000 });
@@ -135,7 +154,7 @@ test("captions from the device: text to everyone, no sound to the server, mute, 
     // No Whisper on this server: Ada's device makes captions possible, and
     // anyone may switch them on.
     await captionsOn(ben);
-    await expect(panelOf(ada).locator(".call-captions-bar")).toContainText("Untertitel an");
+    await expect(captionsBar(ada)).toContainText("Untertitel an");
     expect((await speech(ada.page)).starts).toEqual([]);
     await micOn(ada);
     await expect.poll(async () => (await speech(ada.page)).starts).toEqual([{ purpose: "captions", language: "de-DE" }]);
@@ -144,8 +163,8 @@ test("captions from the device: text to everyone, no sound to the server, mute, 
     await say(ada.page, { type: "partial", text: "Willkommen zur" });
     await say(ada.page, { type: "final", text: "Willkommen zur <b>Runde</b>." });
     for (const who of [ada, ben]) {
-      await expect(panelOf(who).locator(".call-captions")).toContainText("Ada Gerät");
-      await expect(panelOf(who).locator(".call-captions")).toContainText("Willkommen zur <b>Runde</b>.");
+      await expect(captionLines(who)).toContainText("Ada Gerät");
+      await expect(captionLines(who)).toContainText("Willkommen zur <b>Runde</b>.");
     }
     expect(ada.sent.length).toBeGreaterThan(0);
     for (const body of ada.sent) expect(body).not.toHaveProperty("audio");
@@ -197,7 +216,7 @@ test("an encrypted space: the server passes on encrypted lines only", async ({ b
     await setUpKeys(ada.page, "ada ihr langer satz");
     await create.getByRole("button", { name: "Bereich erstellen" }).click();
     await expect(create).toBeHidden();
-    const vault = db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND name='Tresor'").get(workspace) as { id: string };
+    const vault = z.object({ id: z.string() }).parse(db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND name='Tresor'").get(workspace));
     const doc = await command(ada, { action: "page.create", workspaceId: workspace, spaceId: vault.id, title: "Vertraulich" });
     await ada.page.getByRole("button", { name: "Mitglieder und Schlüssel von Tresor" }).click();
     const members = ada.page.getByRole("dialog", { name: "Mitglieder und Schlüssel" });
@@ -213,8 +232,8 @@ test("an encrypted space: the server passes on encrypted lines only", async ({ b
     await micOn(ada);
     await expect.poll(async () => (await speech(ada.page)).starts.length).toBe(1);
     await say(ada.page, { type: "final", text: "Das bleibt unter uns 4711." });
-    await expect(panelOf(ben).locator(".call-captions")).toContainText("Das bleibt unter uns 4711.");
-    await expect(panelOf(ada).locator(".call-captions")).toContainText("Das bleibt unter uns 4711.");
+    await expect(captionLines(ben)).toContainText("Das bleibt unter uns 4711.");
+    await expect(captionLines(ada)).toContainText("Das bleibt unter uns 4711.");
     expect(ada.sent.length).toBeGreaterThan(0);
     for (const body of ada.sent) {
       expect(body).toHaveProperty("cipher");

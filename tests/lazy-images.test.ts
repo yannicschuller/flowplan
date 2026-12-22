@@ -9,9 +9,8 @@ import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "HTMLImageElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "HTMLImageElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
 after(async () => {
   await win.happyDOM.close();
@@ -24,10 +23,10 @@ test("the editor's pictures are lazy and decode asynchronously, also after an up
   const { htmlState, stateHtml } = await import("../modules/document-model/document-server");
   const Y = await import("yjs");
   const Lazy = AnnotatedImage.configure({ HTMLAttributes: LAZY_IMAGE, resize: { enabled: true, directions: ["left", "right"], minWidth: 60, alwaysPreserveAspectRatio: true } });
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
   const editor = new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [...documentExtensions.filter((e) => e.name !== "image"), Lazy],
     content: '<p>a</p><img src="/api/files/one" alt="eins"><img src="/api/files/two">',
   });
@@ -43,10 +42,10 @@ test("the editor's pictures are lazy and decode asynchronously, also after an up
   assert.match(stateHtml(stored), /<img src="\/api\/files\/one"/);
   assert.doesNotMatch(stateHtml(stored), /loading=|decoding=/);
   const changes: string[] = [];
-  const watch = new win.MutationObserver((records) => {
+  const watch = new MutationObserver((records) => {
     for (const r of records) if (r.type === "attributes") changes.push(String(r.attributeName));
   });
-  watch.observe(element as never, { attributes: true, subtree: true });
+  watch.observe(element, { attributes: true, subtree: true });
   // An update of the picture (its alt text) keeps them.
   let at = -1;
   editor.state.doc.descendants((node, pos) => {
@@ -57,7 +56,7 @@ test("the editor's pictures are lazy and decode asynchronously, also after an up
   assert.equal(updated.getAttribute("alt"), "neu");
   assert.equal(updated.getAttribute("loading"), "lazy");
   assert.equal(updated.getAttribute("decoding"), "async");
-  await new Promise((done) => setTimeout(done, 10));
+  await win.happyDOM.waitUntilComplete();
   watch.disconnect();
   assert.ok(!changes.includes("loading") && !changes.includes("decoding"), `attributes changed: ${changes.join(", ")}`);
   editor.destroy();

@@ -73,7 +73,7 @@ test("a route's head parts hold the texts of the client code it loads with the p
   assert.ok(parts.files["modules/app-shell/ui/workspace-app.tsx"]?.length);
   // Server data the browser shows untranslated ({ de, en } of a marketplace
   // entry) is in "base"; texts server code translates itself are in no part.
-  assert.ok(parts.head.base.includes("Project kickoff"));
+  assert.ok(parts.head.base.includes("Project status report"));
   const all = new Set([...Object.values(parts.head).flat(), ...Object.values(parts.lazy).flat()]);
   const english = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/en.json", import.meta.url), "utf8")));
   for (const key of all) assert.ok(Object.hasOwn(english, key), key);

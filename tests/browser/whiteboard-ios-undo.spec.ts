@@ -4,6 +4,7 @@
 // (historyUndo / historyRedo) undoes and redoes the board's steps. The
 // gesture itself cannot be made here; its event is dispatched instead.
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -11,7 +12,7 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 async function setup(page: Page, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -30,11 +31,10 @@ const gesture = (page: Page, inputType: "historyUndo" | "historyRedo") =>
 test.describe("iPhone", () => {
   test.use({ userAgent: IPHONE });
   test.beforeEach(async ({ page }) => {
-    // Chromium keeps its own platform in the client hints; as on an iPhone,
-    // only the user agent speaks. Past the hint that Flowplan is also an
-    // app (modules/mobile/ui/app-promo.tsx).
+    // Playwright takes the client hints' platform from the user agent too
+    // ("iOS"). Past the hint that K-Note is also an app
+    // (modules/mobile/ui/app-promo.tsx).
     await page.addInitScript(() => {
-      Object.defineProperty(navigator, "userAgentData", { value: undefined });
       localStorage.setItem("flowplan-app-promo", "1");
     });
   });

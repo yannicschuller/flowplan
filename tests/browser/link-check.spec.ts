@@ -1,16 +1,22 @@
 import { test, expect } from "@playwright/test";
+import { z } from "zod";
+import { parsedJson, type JsonMembers } from "../../modules/shared/json-value";
+
+type LinkAnswer = { state: string; status: number; reason?: string; address?: string };
+const recordList = z.object({ rows: z.array(z.object({ cells: z.object({ title: z.string() }).catchall(parsedJson) })) });
+const checkRequest = z.object({ fieldId: z.string(), rowIds: z.array(z.string()) });
+const fieldList = z.array(z.object({ id: z.string(), name: z.string() }));
 
 // "Links prüfen …" of a database (#1176, modules/databases/ui/link-check.tsx): the
 // results by state, their filter, taking over new addresses, and the result
 // and the day written into new properties. What the sites answer is made up
 // here: the server's own check is tests/link-check.test.ts.
 test("links of the view are checked, taken over and written into properties", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -30,25 +36,25 @@ test("links of the view are checked, taken over and written into properties", as
       { id: "url", name: "Link", type: "url" },
     ],
   });
-  const answers: Record<string, Record<string, unknown>> = {
-    "https://example.com/good": { state: "ok", status: 200 },
-    "https://example.com/old": { state: "redirected", status: 200, address: "https://example.com/new" },
-    "https://example.com/older": { state: "redirected", status: 200, address: "https://example.com/newer" },
-    "https://example.com/gone": { state: "broken", reason: "gone", status: 404 },
-    "https://example.com/members": { state: "unclear", reason: "login", status: 401 },
-  };
+  const answers = new Map<string, LinkAnswer>([
+    ["https://example.com/good", { state: "ok", status: 200 }],
+    ["https://example.com/old", { state: "redirected", status: 200, address: "https://example.com/new" }],
+    ["https://example.com/older", { state: "redirected", status: 200, address: "https://example.com/newer" }],
+    ["https://example.com/gone", { state: "broken", reason: "gone", status: 404 }],
+    ["https://example.com/members", { state: "unclear", reason: "login", status: 401 }],
+  ]);
   const rows = new Map<string, string>();
   for (const [title, url] of [["Gut", "https://example.com/good"], ["Alt", "https://example.com/old"], ["Älter", "https://example.com/older"], ["Weg", "https://example.com/gone"], ["Intern", "https://example.com/members"], ["Ohne", ""]])
-    rows.set((await command({ action: "row.create", pageId: db.id, cells: { title, ...(url ? { url } : {}) } })).id, url);
-  const cells = async () => new Map(((await load()).rows as { cells: Record<string, unknown> }[]).map((r) => [r.cells.title as string, r.cells]));
+    rows.set((await command({ action: "row.create", pageId: db.id, cells: url ? { title, url } : { title } })).id, url);
+  const cells = async () => new Map(recordList.parse(await load()).rows.map((r) => [r.cells.title, r.cells]));
 
   let calls = 0;
   await page.route(`**/api/pages/${db.id}/link-check`, (route) => {
-    const { fieldId, rowIds } = route.request().postDataJSON() as { fieldId: string; rowIds: string[] };
+    const { fieldId, rowIds } = checkRequest.parse(route.request().postDataJSON());
     expect(fieldId).toBe("url");
     // The first call does not get to all of them.
     const now = calls++ ? rowIds : rowIds.slice(0, 2);
-    return route.fulfill({ json: { results: now.map((rowId) => ({ rowId, value: rows.get(rowId), ...answers[rows.get(rowId)!] })), later: rowIds.slice(now.length) } });
+    return route.fulfill({ json: { results: now.map((rowId) => ({ rowId, value: rows.get(rowId), ...answers.get(rows.get(rowId)!) })), later: rowIds.slice(now.length) } });
   });
 
   await page.goto(`/#page=${db.id}`);
@@ -84,7 +90,7 @@ test("links of the view are checked, taken over and written into properties", as
   await dialog.getByRole("combobox", { name: "Datum der Prüfung" }).selectOption({ label: "Neue Eigenschaft „Link geprüft am“" });
   await dialog.getByRole("button", { name: "Schreiben", exact: true }).click();
   await expect(dialog.getByText("In 5 Einträge geschrieben.")).toBeVisible();
-  const fields = (await load()).database.fields as { id: string; name: string }[];
+  const fields = fieldList.parse((await load()).database.fields);
   const state = fields.find((f) => f.name === "Link-Status")!.id,
     day = fields.find((f) => f.name === "Link geprüft am")!.id;
   const written = await cells();

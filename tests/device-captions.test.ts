@@ -9,8 +9,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import { statusOrZod } from "./helpers/rejection";
+import { parsedJson, type JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
-import type { SpeechAvailability } from "../modules/ui/native-speech";
+import type { SpeechAvailability, SpeechBridge } from "../modules/ui/native-speech";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-device-captions-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "WHISPER_URL", "CALLS_WHISPER_URL", "CALLS_TRANSCRIBE_URL", "MEETING_LIVE_TRANSCRIPTION"]) delete process.env[key];
@@ -109,7 +113,7 @@ test("lines are one line of plain text, long ones split between words", () => {
 
 // ---- The bridge ----
 
-type Hear = (event: unknown) => void;
+type Hear = Parameters<SpeechBridge["start"]>[1];
 function fakeBridge(o: { availability?: unknown; startError?: unknown; startWait?: Promise<void>; onStop?: (hear: Hear) => void } = {}) {
   const log: string[] = [];
   const audio: string[] = [];
@@ -123,19 +127,40 @@ function fakeBridge(o: { availability?: unknown; startError?: unknown; startWait
       if (o.startError) throw o.startError;
       hear = onEvent;
     },
-    audio: (_: string, base64: string) => void audio.push(base64),
+    audio: (_: string, base64: string) => {
+      audio.push(base64);
+    },
     stop: async () => {
       log.push("stop");
       o.onStop?.(hear);
     },
-    cancel: () => void log.push("cancel"),
+    cancel: () => {
+      log.push("cancel");
+    },
   };
-  return { bridge, log, audio, say: (e: unknown) => hear(e) };
+  return { bridge, log, audio, say: (e: Parameters<Hear>[0]) => hear(e) };
 }
-const track = {} as MediaStreamTrack;
+function unsupported(): never {
+  throw new Error("Unexpected use of the microphone's track");
+}
+const track: MediaStreamTrack = Object.assign(new EventTarget(), {
+  kind: "audio", id: "microphone", label: "microphone", enabled: true, muted: false, readyState: "live" as const,
+  contentHint: "", onended: null, onmute: null, onunmute: null,
+  applyConstraints: unsupported, clone: unsupported, getCapabilities: unsupported,
+  getConstraints: unsupported, getSettings: unsupported, stop: unsupported,
+});
 function fakeFeed() {
   let push: (s: Int16Array) => void = () => {};
-  const f = { stopped: 0, push: (s: Int16Array) => push(s), feed: async (_: MediaStreamTrack, on: (s: Int16Array) => void) => ((push = on), () => void f.stopped++) };
+  const f = {
+    stopped: 0,
+    push: (s: Int16Array) => push(s),
+    feed: async (_: MediaStreamTrack, on: (s: Int16Array) => void) => {
+      push = on;
+      return () => {
+        f.stopped++;
+      };
+    },
+  };
   return f;
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));
@@ -171,7 +196,7 @@ test("listening: early sound waits, last words come with stop, an error ends it 
   const f = fakeFeed();
   const finals: string[] = [];
   const errors: string[] = [];
-  const o = { track, language: "de-DE", purpose: "captions" as const, audio: "page" as const, feed: f.feed, onFinal: (t: string) => void finals.push(t), onError: (c: string) => void errors.push(c) };
+  const o = { track, language: "de-DE", purpose: "captions" as const, audio: "page" as const, feed: f.feed, onFinal: (t: string) => { finals.push(t); }, onError: (c: string) => { errors.push(c); } };
   const a = speech.listen({ ...o, bridge: slow.bridge });
   await settle();
   f.push(new Int16Array([1, 2]));
@@ -247,29 +272,28 @@ test("a recording's transcript has the recording's times and says when a part is
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.com`);
-  return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${uid}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
-const fails = (fn: () => Promise<unknown>, status: number) =>
-  assert.rejects(fn, (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
+const make = async <Input extends { action: string }>(who: Identity, body: Input) => createdResult(await command(who, body)).id;
+const fails = <T>(fn: () => Promise<T>, status: number) => assert.rejects(fn, statusOrZod(status));
 const ada = await user("Ada");
 const ben = await user("Ben");
 const wid = await createWorkspace(ada.id, "Untertitel");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 await setWorkspaceModules(ada, { workspaceId: wid, turnOn: ["calls"] });
 async function callIn(encrypted: boolean) {
-  const spaceId = (await act(ada, { action: "space.create", workspaceId: wid, name: encrypted ? "Tresor" : "Team" })).id as string;
-  const page = (await act(ada, { action: "page.create", workspaceId: wid, spaceId, title: "Runde" })).id as string;
+  const spaceId = await make(ada, { action: "space.create", workspaceId: wid, name: encrypted ? "Tresor" : "Team" });
+  const page = await make(ada, { action: "page.create", workspaceId: wid, spaceId, title: "Runde" });
   if (encrypted) await run("UPDATE spaces SET encrypted=1,key_version=2 WHERE id=?", spaceId);
   const a = id();
   const b = id();
   const { call } = await store.joinCall(ada, { kind: "page", id: page }, a);
   await store.joinCall(ben, { kind: "page", id: page }, b);
-  const events: Record<string, unknown>[] = [];
+  const events: JsonMembers[] = [];
   const stop = watchCall(call.id, ben.id, b, (chunk) => {
-    for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(JSON.parse(line.slice(6)));
+    for (const line of chunk.split("\n")) if (line.startsWith("data: ")) events.push(z.record(z.string(), parsedJson).parse(JSON.parse(line.slice(6))));
   });
-  const recognises = (on: boolean) => store.setMedia(ada, call.id, a, { mic: true, cam: false, screen: false, ...(on ? { speech: true } : {}) });
+  const recognises = (on: boolean) => store.setMedia(ada, call.id, a, { mic: true, cam: false, screen: false, ...(on && { speech: true }) });
   return { call, spaceId, a, b, recognises, captions: () => events.filter((e) => e.type === "caption"), stop };
 }
 const view = async (callId: string) => (await store.callViewOf(callId))!;
@@ -285,7 +309,11 @@ test("ordinary spaces: possible without Whisper as soon as a device recognises, 
   await captions.setCaptions(ben, c.call.id, c.b, true);
   assert.deepEqual(await captions.memberCaption(ada, c.call.id, c.a, { text: " Geheimwort-4711\n<b>fett</b> " }), { ok: true });
   // The same shape as the server's own captions.
-  assert.deepEqual(c.captions().map(({ at, ...e }) => (assert.equal(typeof at, "number"), e)), [{ type: "caption", from: ada.id, name: "Ada", text: "Geheimwort-4711 <b>fett</b>" }]);
+  const said = c.captions().map(({ at, ...e }) => {
+    assert.ok(Number.isFinite(at));
+    return e;
+  });
+  assert.deepEqual(said, [{ type: "caption", from: ada.id, name: "Ada", text: "Geheimwort-4711 <b>fett</b>" }]);
   // Only text, and not both.
   await fails(() => captions.memberCaption(ada, c.call.id, c.a, { text: "x".repeat(501) }), 400);
   await fails(() => captions.memberCaption(ada, c.call.id, c.a, { text: "a", audio: "AAAA" }), 400);
@@ -329,7 +357,7 @@ test("encrypted spaces: only encrypted text of the current key, never sound or p
     const cipher = await e2ee.encryptCaption(key, c.call.id, ada.id, cid, "Ganz geheim 0815");
     assert.ok(!cipher.includes("geheim"));
     await captions.memberCaption(ada, c.call.id, c.a, { id: cid, cipher });
-    const [event] = c.captions() as { from: string; id: string; cipher: string; text?: string }[];
+    const [event] = z.array(z.looseObject({ from: z.string(), id: z.string(), cipher: z.string(), text: z.string().optional() })).parse(c.captions());
     assert.equal(event.text, undefined);
     const keys = (n: number) => (n === 2 ? key : undefined);
     assert.equal(await e2ee.decryptCaption(keys, c.call.id, event.from, event.id, event.cipher), "Ganz geheim 0815");

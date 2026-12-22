@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-push-conversation-"));
@@ -16,12 +18,13 @@ const api = await import("../modules/api/api");
 const chat = await import("../modules/chat/chat");
 const { pushConversation } = await import("../modules/notifications/push-conversation");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (as: Identity, input: Record<string, unknown>) => (await api.command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => await api.command(as, input);
+const sentMessage = z.object({ message: z.object({ id: z.string() }) });
 const olga = await account("Olga"),
   ed = await account("Ed"),
   vera = await account("Vera");
@@ -40,8 +43,8 @@ const noteOf = (user: string, link: string) =>
   );
 
 test("a direct message: the sender, the text, no title", async () => {
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
-  const sent = (await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Kommst du morgen?" })) as { message: { id: string } };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] }));
+  const sent = sentMessage.parse(await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Kommst du morgen?" }));
   const note = (await noteOf(vera.id, `#chat/${dm.id}/${sent.message.id}`))!;
   assert.ok(note);
   assert.deepEqual(await pushConversation(note, "de"), {
@@ -63,14 +66,14 @@ test("a direct message: the sender, the text, no title", async () => {
 });
 
 test("a group conversation is named after its other members; a mention in a channel after the channel", async () => {
-  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id, olga.id] })) as { id: string };
-  const sent = (await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Hallo zusammen" })) as { message: { id: string } };
+  const dm = createdResult(await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id, olga.id] }));
+  const sent = sentMessage.parse(await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Hallo zusammen" }));
   const note = (await noteOf(vera.id, `#chat/${dm.id}/${sent.message.id}`))!;
   const conversation = (await pushConversation(note, "en"))!;
   assert.equal(conversation.group, true);
   assert.equal(conversation.title, "Ed, Olga");
 
-  const mention = (await act(ed, { action: "chat.send", channelId: general.id, messageId: id(), text: `Schau mal <@${vera.id}>` })) as { message: { id: string } };
+  const mention = sentMessage.parse(await act(ed, { action: "chat.send", channelId: general.id, messageId: id(), text: `Schau mal <@${vera.id}>` }));
   const mentioned = (await noteOf(vera.id, `#chat/${general.id}/${mention.message.id}`))!;
   assert.equal(mentioned.kind, "mention");
   const inChannel = (await pushConversation(mentioned, "en"))!;

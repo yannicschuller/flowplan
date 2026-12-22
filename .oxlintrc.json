@@ -1011,7 +1011,7 @@
         "shadcn/no-unknown-classes": [
           "error",
           {
-            "allow": [
+            "allow": ["call-caption-notes", "call-caption-device", 
               "button", "compact", "primary", "icon-button", "link-button", "muted", "input", "sr-only", "no-select", "side-panel-icon", "topbar-phone-hidden",
               "call-panel", "call-full", "call-frame", "stage", "small", "grid", "screen", "pinned", "spotlit", "call-tile", "has-video",
               "call-stage", "call-screen", "can-mark", "call-view", "call-view-stage", "call-view-strip", "call-view-grid", "call-view-why",
@@ -2038,7 +2038,7 @@
         "shadcn/no-unknown-classes": [
           "error",
           {
-            "allow": [
+            "allow": ["admin-text-setting", "multiline", "admin-text-actions", 
               "ai-ask-note",
               "ask-disclosure-body",
               "ai-action-list",

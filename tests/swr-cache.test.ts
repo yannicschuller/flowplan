@@ -162,7 +162,7 @@ test("documents may keep a larger copy in the tab's storage, at most half of it"
   // A reload finds it.
   const again = createSwrCache({ storage, maxPersistBytes: 2000, maxStoredBytes: 10_000 });
   again.scope("u1");
-  assert.equal((again.get(pageKey("doc"))?.value as { html: string }).html, big.html);
+  assert.equal(again.get<{ html: string }>(pageKey("doc"))?.value.html, big.html);
 });
 
 test("trimming reads each entry's age without parsing it, and still trims old entries", () => {

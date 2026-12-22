@@ -58,7 +58,7 @@ test("the text cannot close its block, and is cut at the limit", () => {
   assert.equal(cleanInstructions(undefined), "");
 });
 
-test("FLOWPLAN_AI_INSTRUCTIONS and _FILE preset the administration's field; saved values win", async () => {
+test("FLOWPLAN_AI_INSTRUCTIONS and _FILE preset the administration's field; saved values win", async (t) => {
   try {
     assert.equal((await instanceAiSettings()).instructions, "");
     const file = join(process.env.FLOWPLAN_DATA_DIR!, "instructions.txt");
@@ -70,12 +70,11 @@ test("FLOWPLAN_AI_INSTRUCTIONS and _FILE preset the administration's field; save
     assert.equal((await adminAiView()).env.instructions, true);
     // Longer than the limit: cut, not dropped.
     process.env.FLOWPLAN_AI_INSTRUCTIONS = "y".repeat(AI_INSTRUCTIONS_MAX + 10);
-    const original = console.error;
-    console.error = () => {};
+    const quiet = t.mock.method(console, "error", () => {});
     try {
       assert.equal((await instanceAiSettings()).instructions.length, AI_INSTRUCTIONS_MAX);
     } finally {
-      console.error = original;
+      quiet.mock.restore();
     }
     process.env.FLOWPLAN_AI_INSTRUCTIONS = "From the variable.";
     await act({ action: "admin.ai", settings: { instructions: "Saved." } }, admin);
@@ -128,7 +127,7 @@ test("the settings API: the administration's and a person's own, limited, remova
     act({ action: "ai.settings", instructions: "x" }, {
       ...editor,
       apiScope: "write",
-    } as never),
+    }),
   );
 });
 

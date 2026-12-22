@@ -63,9 +63,17 @@ test("UI roles keep their font-size tokens on desktop and touch", async () => {
 
 test("touch scaling leaves controls with their own breakpoints alone", () => {
   const values = new Map<string, string[]>();
+  // Some take the variable a theme sets (docs/specs/themes.md): its default counts.
+  const themed = new Map<string, string>();
+  styles[0].walkRules(":root", (rule) => {
+    rule.walkDecls(/^--(sidebar-text-size|page-title-base|page-title-narrow|section-title-size)$/, ({ prop, value }) => {
+      if (!themed.has(prop)) themed.set(prop, value);
+    });
+  });
   styles[0].walkRules(":root", (rule) => {
     rule.walkDecls(/^--text-/, ({ prop, value }) => {
-      values.set(prop, [...(values.get(prop) ?? []), value]);
+      const size = themed.get(/^var\((--[\w-]+)\)$/.exec(value)?.[1] ?? "") ?? value;
+      values.set(prop, [...(values.get(prop) ?? []), size]);
     });
   });
   assert.deepEqual(values.get("--text-base"), ["16px", "16px"]);

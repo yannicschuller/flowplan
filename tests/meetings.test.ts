@@ -35,6 +35,7 @@ const { resolveAi } = await import("../modules/ai/resolve");
 const { webmClusters, webmHeader } = await import("../modules/transcription/webm");
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 import { tokenResult } from "./helpers/token-result";
 const { enterContentLocale, withContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
@@ -901,12 +902,12 @@ test("transcribing while recording: windows as the pieces come, the overlap once
 
 test("the own microphone recognised on the recording device: its words count, the server hears only the call (#1481)", async () => {
   const { pageId, meetingId } = await pageWithMeeting("Gerät");
-  const rec = async (transcripts?: unknown, device: unknown = ["me"]) => {
+  const rec = async (transcripts?: JsonValue, device: JsonValue = ["me"]) => {
     const started = await meetings.startMeetingSession(ada, { meetingId, pageId, tracks: ["me", "others"], mime: "audio/webm", device });
     for (const track of ["me", "others"] as const)
       for (let index = 0; index < 2; index++) await meetings.storeMeetingChunk(ada, meetingId, { session: started.session, track, index }, new Uint8Array([1, 2, 3, index]));
     whisperCalls.length = 0;
-    await meetings.finishMeetingSession(ada, meetingId, { session: started.session, parts: { me: 2, others: 2 }, durationMs: 70_000, language: "de", ...(transcripts ? { transcripts } : {}) });
+    await meetings.finishMeetingSession(ada, meetingId, { session: started.session, parts: { me: 2, others: 2 }, durationMs: 70_000, language: "de", ...(!!transcripts && { transcripts }) });
     await meetings.meetingJob(meetingId);
     return whisperCalls.map((name) => /-(me|others)\./.exec(name)?.[1]);
   };

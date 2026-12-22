@@ -10,7 +10,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
-import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import type { Identity, Row } from "../modules/shared/types";
 import type { ImportTree } from "../modules/import-export/importers/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-stored-html-"));
 const { all, one, run, id } = await import("../modules/platform/db");
@@ -24,7 +25,7 @@ const { writeImport } = await import("../modules/import-export/importers/write")
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
-const ana = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const ana: Identity = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Marks");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
 
@@ -52,9 +53,9 @@ async function firstSaveChangesNothing(pageId: string) {
   assert.equal((await pageDocument(pageId)).html, before.html);
 }
 async function firstRecordSaveChangesNothing(pageId: string) {
-  const [row] = await all<{ id: string; content: string }>("SELECT * FROM rows WHERE page_id=? AND content LIKE '%<mark%'", pageId);
+  const [row] = await all<Row>("SELECT * FROM rows WHERE page_id=? AND content LIKE '%<mark%'", pageId);
   assert.ok(row, "a record with the content");
-  const before = await ensureRowDocument(row as never);
+  const before = await ensureRowDocument(row);
   await syncRowDocument(ana, pageId, row.id, before.generation, nothingNew(before.state));
   assert.equal((await one<Stored>("SELECT html FROM row_documents WHERE row_id=?", row.id))!.html, before.html);
   // No version of a change nobody made.
@@ -88,7 +89,7 @@ test("page.import: short, and long in a worker thread", async () => {
     ["html", SAMPLE],
     ["html", SAMPLE.repeat(200)],
   ]) {
-    const { id: pageId } = (await command(ana, { action: "page.import", workspaceId: wid, spaceId: space, title: "Import", content, format })) as { id: string };
+    const { id: pageId } = createdResult(await command(ana, { action: "page.import", workspaceId: wid, spaceId: space, title: "Import", content, format }));
     await firstSaveChangesNothing(pageId);
   }
 });
@@ -100,9 +101,10 @@ test("the importers' pages, days and records (Notion, Obsidian …)", async () =
     files: new Map(),
     warnings: [],
     pages: [
-      { key: "a", title: `${title} Seite`, html: SAMPLE, kind: "document" } as ImportTree["pages"][number],
+      { key: "a", parent: null, title: `${title} Seite`, html: SAMPLE, kind: "document" },
       {
         key: "b",
+        parent: null,
         title: `${title} Datenbank`,
         html: "",
         kind: "database",
@@ -111,7 +113,7 @@ test("the importers' pages, days and records (Notion, Obsidian …)", async () =
           views: [{ id: id(), name: "Tabelle", type: "table", filters: [], sorts: [] }],
           rows: [{ cells: { title: "Eintrag" }, html: SAMPLE }],
         },
-      } as unknown as ImportTree["pages"][number],
+      },
     ],
   });
   await writeImport(ana, wid, space, tree("Notion"));
@@ -125,11 +127,11 @@ test("the importers' pages, days and records (Notion, Obsidian …)", async () =
 
 test("a ZIP with Notion's HTML export and with Markdown", async () => {
   const body = '<p><mark class="highlight-purple_background">lila<br/>weiter<br/>Ende</mark></p>';
-  const zip = await writeZip([
+  const zip = await writeZip(new Map([
     ["Seite 0123456789abcdef0123456789abcdef.html", Buffer.from(`<html><body><article class="page sans"><header><h1 class="page-title">Zip-Seite</h1></header><div class="page-body">${body}</div></article></body></html>`)],
     ["Notiz.md", Buffer.from("Text mit ==einer\nMarkierung== und mehr\n\n- eins\n- zwei\n")],
-  ] as never);
-  await importZip(ana, wid, space, zip as never);
+  ]));
+  await importZip(ana, wid, space, zip);
   await firstSaveChangesNothing(await byTitle("Zip-Seite"));
   const note = await pageDocument(await byTitle("Notiz"));
   await command(ana, { action: "document.sync", pageId: await byTitle("Notiz"), generation: note.generation, update: nothingNew(note.state) });
@@ -137,17 +139,17 @@ test("a ZIP with Notion's HTML export and with Markdown", async () => {
 });
 
 test("records of a CSV import, templates, copies and Flowplan's own archive", async () => {
-  const { id: base } = (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "CSV", kind: "database" })) as { id: string };
+  const { id: base } = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "CSV", kind: "database" }));
   await command(ana, { action: "rows.import", pageId: base, rows: [{ title: "Eintrag" }], documents: [SAMPLE] });
   await firstRecordSaveChangesNothing(base);
   // A source stored before this change: its HTML as an importer wrote it.
-  const { id: source } = (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Quelle" })) as { id: string };
+  const { id: source } = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Quelle" }));
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", cleanHtml(SAMPLE), htmlState(SAMPLE), source);
-  const template = (await command(ana, { action: "template.save", pageId: source, name: "Vorlage", spaceId: null })) as { id: string };
-  const { id: fromTemplate } = (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aus Vorlage", templateId: template.id })) as { id: string };
+  const template = createdResult(await command(ana, { action: "template.save", pageId: source, name: "Vorlage", spaceId: null }));
+  const { id: fromTemplate } = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aus Vorlage", templateId: template.id }));
   await firstSaveChangesNothing(fromTemplate);
   const other = await createWorkspace(uid, "Archiv");
-  await importArchive(ana, other, await exportArchive(ana, wid) as never);
+  await importArchive(ana, other, await exportArchive(ana, wid));
   const copy = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Quelle'", other))!;
   await firstSaveChangesNothing(copy.id);
 });

@@ -95286,7 +95286,6 @@
     {
       "from": "modules/calls/captions.ts",
       "names": [
-        "deliverCaption",
         "switchCaptions",
         "memberCaption",
         "guestCaption"
@@ -95294,7 +95293,7 @@
       "to": [
         "modules/calls/captions.ts"
       ],
-      "note": "Device captions (#1481): deliverCaption takes a typed caption event and reads the room's members with the query builder; switchCaptions imports captionsAvailable from captions-state.ts."
+      "note": "Device captions (#1481): deliverCaption (typed caption event, room members with the query builder) and CAPTION_TEXTS are in caption-delivery.ts, so captions.ts and device-captions.ts form no cycle; switchCaptions imports captionsAvailable from captions-state.ts."
     },
     {
       "from": "modules/calls/device-captions.ts",
@@ -95994,6 +95993,174 @@
         "modules/app-shell/ui/top-bar"
       ],
       "note": "Themes (sync 0b56ce93): not kept. K-Note owns its top bar; the theme switch topbar stays in the file format only."
+    },
+    {
+      "from": "tests/ai-instructions-1457.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-instructions-1457.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/browser/database-virtual-rows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-virtual-rows.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Split in two tests with the import in beforeAll (no test.setTimeout); the welcome dialog names K-Note."
+    },
+    {
+      "from": "tests/browser/device-captions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/device-captions.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. The captions bar is found by its role and name: the fork's has no upstream class."
+    },
+    {
+      "from": "tests/browser/document-open.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/document-open.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/browser/document-preview.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/document-preview.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. The held scripts are the fork's /assets/*.js."
+    },
+    {
+      "from": "tests/browser/link-check.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/link-check.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/browser/record-crm.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-crm.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. The fork's Mail tab is added first (addMailTab); a record's switch has four choices."
+    },
+    {
+      "from": "tests/browser/table-virtual-rows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-virtual-rows.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Split in two tests (no test.setTimeout)."
+    },
+    {
+      "from": "tests/browser/whiteboard-ios-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-ios-undo.spec.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. No navigator.userAgentData stand-in: the iPhone's user agent already says iOS."
+    },
+    {
+      "from": "tests/device-captions.test.ts",
+      "names": [],
+      "to": [
+        "tests/device-captions.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/document-catch-up.test.ts",
+      "names": [],
+      "to": [
+        "tests/document-catch-up.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/file-cache.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-cache.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. The fork has no next.config.ts: the last test asks app/http-entry.ts for a real file and checks its Cache-Control and 304."
+    },
+    {
+      "from": "tests/import-stored-html-1106.test.ts",
+      "names": [],
+      "to": [
+        "tests/import-stored-html-1106.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/lazy-images.test.ts",
+      "names": [],
+      "to": [
+        "tests/lazy-images.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/link-check.test.ts",
+      "names": [],
+      "to": [
+        "tests/link-check.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/linked-preload.test.ts",
+      "names": [],
+      "to": [
+        "tests/linked-preload.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/push-conversation.test.ts",
+      "names": [],
+      "to": [
+        "tests/push-conversation.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/record-crm.test.ts",
+      "names": [],
+      "to": [
+        "tests/record-crm.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Writing the computed next step is expected to be refused instead of any error being swallowed."
+    },
+    {
+      "from": "tests/title-save.test.ts",
+      "names": [],
+      "to": [
+        "tests/title-save.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. onTitle is async, as the fork's SaveTitle."
+    },
+    {
+      "from": "tests/voice-note-insert.test.ts",
+      "names": [],
+      "to": [
+        "tests/voice-note-insert.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+    },
+    {
+      "from": "tests/text-size-pref.test.ts",
+      "names": [],
+      "to": [
+        "tests/text-size-pref.test.ts"
+      ],
+      "note": "Sync 0b56ce93: --doc-text-size is 16px in K-Note's own look (upstream 15px)."
     }
   ]
 }

@@ -4,22 +4,18 @@
 // lost about one time in ten in Chromium when the next page came at once
 // (tests/browser/title-save.spec.ts on CI). "pagehide" still sends it where
 // "beforeunload" never came, and the title goes only once.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
-Object.assign(globalThis, {
-  window: win,
-  document: win.document,
-  HTMLElement: win.HTMLElement,
-  Element: win.Element,
-  Node: win.Node,
-  Event: win.Event,
-});
 // Node's own navigator has no onLine: the page is online.
-Object.defineProperty(globalThis, "navigator", { value: win.navigator, configurable: true });
-(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const browser = {
+  window: win, document: win.document, navigator: win.navigator,
+  HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event,
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [name, value] of Object.entries(browser)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
 
 const React = await import("react");
 const { act } = React;
@@ -29,10 +25,10 @@ const { useTitleSave, titleToSend } = await import("../modules/documents/ui/titl
 type Sent = { url: string; init: RequestInit };
 const sent: Sent[] = [];
 let answer = () => Promise.resolve(new Response("{}", { status: 200 }));
-globalThis.fetch = ((url: string, init: RequestInit) => {
+mock.method(globalThis, "fetch", (url: string, init: RequestInit) => {
   sent.push({ url, init });
   return answer();
-}) as typeof fetch;
+});
 
 type Hook = ReturnType<typeof useTitleSave>;
 async function mount(title = "Alt") {
@@ -57,7 +53,7 @@ async function mount(title = "Alt") {
   await act(async () => root.render(React.createElement(Probe)));
   return { hook: () => hook!, saved, states, unmount: () => act(async () => root.unmount()) };
 }
-const leave = (type: "beforeunload" | "pagehide") => window.dispatchEvent(new win.Event(type) as unknown as Event);
+const leave = (type: "beforeunload" | "pagehide") => window.dispatchEvent(new Event(type));
 const bodyOf = (s: Sent) => JSON.parse(String(s.init.body));
 
 test("titleToSend: an empty or unchanged title sends nothing", () => {
@@ -67,7 +63,8 @@ test("titleToSend: an empty or unchanged title sends nothing", () => {
   assert.equal(titleToSend("Neu", "Alt"), "Neu");
 });
 
-test("a title typed right before the page goes leaves on beforeunload, once", async () => {
+test("a title typed right before the page goes leaves on beforeunload, once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   sent.length = 0;
   const view = await mount();
   await act(async () => view.hook().change("Sofort"));
@@ -80,7 +77,7 @@ test("a title typed right before the page goes leaves on beforeunload, once", as
   assert.deepEqual(bodyOf(sent[0]), { action: "page.update", pageId: "p1", patch: { title: "Sofort" } });
   // pagehide right after: nothing waits any more, the title goes once.
   leave("pagehide");
-  await act(async () => new Promise((done) => setTimeout(done, 700)));
+  await act(async () => t.mock.timers.tick(700));
   assert.equal(sent.length, 1);
   assert.deepEqual(view.saved, [], "not sent a second time by the pause or the cleanup");
   // The leaving was called off: the answer sets the state back to saved.

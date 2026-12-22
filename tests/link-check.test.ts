@@ -1,15 +1,18 @@
 // "Links prüfen" (#1176): what each answer of a site counts as, that no
 // private address is ever asked – written out, by name or behind a redirect
 // –, whose records are checked, the limits, and what is written back.
-import { after, test } from "node:test";
+import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync } from "node:fs";
-import type { AddressInfo } from "node:net";
-import dns from "node:dns";
+import dns, { type LookupAddress, type LookupAllOptions } from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import { tcpAddress } from "./helpers/tcp-address";
+import { parsedJson, type JsonValue } from "../modules/shared/json-value";
 import type { Field, Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-link-check-"));
 
@@ -17,18 +20,18 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-link-check-
 // not answer, one that points into the private network.
 const realLookup = dns.lookup;
 const asked: string[] = [];
-dns.lookup = ((host: string, options: unknown, callback: (...args: unknown[]) => void) => {
+const lookup = mock.method(dns, "lookup", (host: string, options: LookupAllOptions, callback: (error: NodeJS.ErrnoException | null, addresses: LookupAddress[]) => void) => {
   asked.push(host);
-  const fail = (code: string) => callback(Object.assign(new Error(code), { code }));
+  const fail = (code: string) => callback(Object.assign(new Error(code), { code }), []);
   if (host === "gone.example.com") return fail("ENOTFOUND");
   if (host === "slow-dns.example.com") return fail("EAI_AGAIN");
   if (host === "rebind.example.com") return callback(null, [{ address: "10.0.0.7", family: 4 }]);
   if (host === "mixed.example.com") return callback(null, [{ address: "93.184.216.34", family: 4 }, { address: "::ffff:169.254.169.254", family: 6 }]);
-  return (realLookup as unknown as (...args: unknown[]) => void)(host, options, callback);
-}) as typeof dns.lookup;
+  return realLookup(host, options, callback);
+});
 syncBuiltinESMExports();
 after(() => {
-  dns.lookup = realLookup;
+  lookup.mock.restore();
   syncBuiltinESMExports();
 });
 
@@ -56,13 +59,18 @@ function site(req: IncomingMessage, res: ServerResponse) {
   // Knows no HEAD, answers it as missing, hangs up on it.
   if (path === "/no-head") return status(req.method === "HEAD" ? 405 : 200);
   if (path === "/head-404") return status(req.method === "HEAD" ? 404 : 200);
-  if (path === "/head-reset") return req.method === "HEAD" ? void req.socket.destroy() : status(200);
+  if (path === "/head-reset") {
+    if (req.method !== "HEAD") return status(200);
+    req.socket.destroy();
+    return;
+  }
   if (path === "/silent") return;
   if (path === "/endless") {
     if (req.method === "HEAD") return status(405);
     res.writeHead(200, { "content-type": "text/html" });
     const timer = setInterval(() => res.write("x".repeat(1000)), 5);
-    return void res.on("close", () => clearInterval(timer));
+    res.on("close", () => clearInterval(timer));
+    return;
   }
   if (path === "/moved") return status(301, { location: "/ok?new=1", "set-cookie": "s=1" });
   if (path === "/moved-twice") return status(308, { location: "/moved" });
@@ -81,16 +89,17 @@ function site(req: IncomingMessage, res: ServerResponse) {
   if (path === "/to-file") return status(302, { location: "file:///etc/passwd" });
   if (path === "/wait") {
     most = Math.max(most, ++open);
-    return void setTimeout(() => {
+    setTimeout(() => {
       open--;
       status(200);
     }, 40);
+    return;
   }
   status(404);
 }
 const server = createServer(site);
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-const port = (server.address() as AddressInfo).port;
+const port = tcpAddress(server.address()).port;
 const base = `http://127.0.0.1:${port}`;
 // Another service of the "private network" that must never hear anything.
 let secretRequests = 0;
@@ -99,7 +108,7 @@ const secret = createServer((_req, res) => {
   res.end("secret");
 });
 await new Promise<void>((done) => secret.listen(0, "127.0.0.1", done));
-const secretPort = (secret.address() as AddressInfo).port;
+const secretPort = tcpAddress(secret.address()).port;
 after(() => {
   for (const s of [server, secret]) {
     s.closeAllConnections();
@@ -195,7 +204,7 @@ test("two requests at a time to one host, each address once; what does not fit t
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const ana = await person("Ana"),
   ben = await person("Ben"),
@@ -214,11 +223,11 @@ const fields: Field[] = [
   { id: "secret", name: "Intern", type: "url", access: { read: { groups: [group] } } },
   { id: "state", name: "Status", type: "select", options: ["reachable"] },
 ];
-const pageId = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Lesezeichen", kind: "database" })) as { id: string }).id;
+const pageId = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Lesezeichen", kind: "database" })).id;
 const d = await database(pageId);
 await command(ana, { action: "database.update", pageId, version: d.version, views: d.views, fields });
-const record = async (cells: Record<string, unknown>) => ((await command(ana, { action: "row.create", pageId, cells })) as { id: string }).id;
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const record = async (cells: Record<string, JsonValue>) => createdResult(await command(ana, { action: "row.create", pageId, cells })).id;
+const cellsOf = async (rowId: string) => z.record(z.string(), parsedJson).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells));
 const refused = (promise: Promise<unknown>, status: number) => assert.rejects(promise, (e: Error & { status?: number }) => e.status === status);
 
 test("the records' own links are checked, for editors, never hidden records or properties", async () => {
@@ -233,7 +242,7 @@ test("the records' own links are checked, for editors, never hidden records or p
   await refused(checkRecordLinks(ben, pageId, { fieldId: "secret", rowIds: [good] }, { allowPrivate }), 400);
   await refused(checkRecordLinks(ana, pageId, { fieldId: "title", rowIds: [good] }, { allowPrivate }), 400);
   await refused(checkRecordLinks(vera, pageId, { fieldId: "url", rowIds: [good] }, { allowPrivate }), 403);
-  await refused(checkRecordLinks({ ...ana, demo: true } as Identity, pageId, { fieldId: "url", rowIds: [good] }, { allowPrivate }), 403);
+  await refused(checkRecordLinks({ ...ana, demo: true }, pageId, { fieldId: "url", rowIds: [good] }, { allowPrivate }), 403);
   // Addresses come from the records only, and no more than a call takes.
   await assert.rejects(checkRecordLinks(ana, pageId, { fieldId: "url", rowIds: [good], url: base }, { allowPrivate }));
   await assert.rejects(checkRecordLinks(ana, pageId, { fieldId: "url", rowIds: Array.from({ length: LINK_CHECK_BATCH + 1 }, id) }, { allowPrivate }));
@@ -254,7 +263,8 @@ test("results are written: new addresses, state and day, into new or existing pr
   const moved = await record({ title: "Umgezogen", url: "https://old.example.com/a" }),
     dead = await record({ title: "Weg", url: "https://old.example.com/b" }),
     changed = await record({ title: "Geändert", url: "https://old.example.com/c" });
-  const write = (body: Record<string, unknown>, who = ana) => command(who, { action: "rows.linkCheck", pageId, fieldId: "url", ...body }) as Promise<{ changed: number; skipped: number; stateField?: string; dateField?: string }>;
+  const written = z.looseObject({ changed: z.number(), skipped: z.number(), stateField: z.string().optional(), dateField: z.string().optional() });
+  const write = async (body: Record<string, JsonValue>, who = ana) => written.parse(await command(who, { action: "rows.linkCheck", pageId, fieldId: "url", ...body }));
   assert.deepEqual(await write({ rows: [{ id: moved, value: "https://old.example.com/a", address: "https://new.example.com/a" }] }), { changed: 1, skipped: 0 });
   assert.equal((await cellsOf(moved)).url, "https://new.example.com/a");
   // Another link by now: left alone.

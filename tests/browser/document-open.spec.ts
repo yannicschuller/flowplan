@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
+import { gate } from "./frame-signals";
 
 // Opening a document (perf/document-open): the page's data is loaded once –
 // the live channel's "ready" brings what the editor lacks instead of a
@@ -12,7 +15,7 @@ const landscape = readFileSync(join(process.cwd(), "tests/fixtures/images/landsc
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -21,7 +24,7 @@ async function setup(page: Page) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   return { boot, command };
 }
-async function withText(page: Page, command: (d: Record<string, unknown>) => Promise<{ id: string }>, pageId: string, html: string) {
+async function withText(page: Page, command: Awaited<ReturnType<typeof setup>>["command"], pageId: string, html: string) {
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${pageId}`)).json()).generation;
   await command({ action: "document.sync", pageId, generation, update: Buffer.from(htmlState(html)).toString("base64") });
@@ -43,20 +46,22 @@ test("a document is loaded once when it opens, and the live channel catches it u
   const loads = pageLoads(page, doc.id);
   // The channel opens a moment after the page's data: a change saved in
   // between (another window) must still arrive – it comes with "ready".
-  const gate: { release?: () => void } = {};
+  const asked = gate(),
+    channel = gate();
   await page.route("**/api/documents/live?**", async (route) => {
-    await new Promise<void>((done) => (gate.release = done));
+    asked.release();
+    await channel.held;
     await route.continue();
   });
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Erster Stand");
-  await expect.poll(() => !!gate.release).toBe(true);
+  await asked.held;
   // From here the page's own reloads are refused: what the other window
   // saves can only come through the live channel.
   await page.route(`**/api/pages/${doc.id}?**`, (route) => route.abort());
   // Someone else adds a paragraph meanwhile (the API, not this tab).
-  const state = (await (await page.request.get(`/api/pages/${doc.id}`)).json()) as { state: string; generation: string };
+  const state = z.object({ state: z.string(), generation: z.string() }).parse(await (await page.request.get(`/api/pages/${doc.id}`)).json());
   const Y = await import("yjs");
   const remote = new Y.Doc();
   Y.applyUpdate(remote, new Uint8Array(Buffer.from(state.state, "base64")));
@@ -69,7 +74,7 @@ test("a document is loaded once when it opens, and the live channel catches it u
     data: { action: "document.sync", pageId: doc.id, generation: state.generation, update: Buffer.from(Y.encodeStateAsUpdate(remote, before)).toString("base64"), client: crypto.randomUUID() },
   });
   expect(saved.ok(), await saved.text()).toBe(true);
-  gate.release!();
+  channel.release();
   await page.unroute("**/api/documents/live?**");
   await expect(editor).toContainText("Dazwischen gespeichert", { timeout: 5000 });
   await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -86,7 +91,7 @@ test("pictures load lazily, and an unchanged picture answers 304", async ({ page
   const upload = async (name: string) => {
     const response = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId: doc.id, file: { name, mimeType: "image/jpeg", buffer: landscape } } });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()) as { id: string; url: string };
+    return z.object({ id: z.string(), url: z.string() }).parse(await response.json());
   };
   const file = await upload("oben.jpg"),
     below = await upload("unten.jpg");
@@ -107,7 +112,7 @@ test("pictures load lazily, and an unchanged picture answers 304", async ({ page
   await expect(editor)
     .toContainText("Oben")
     .catch(async (error) => {
-      throw new Error(`${(error as Error).message}\nerrors: ${errors.join(" | ")}\npage: ${(await page.locator("body").innerText().catch(() => "")).slice(0, 600)}`);
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\nerrors: ${errors.join(" | ")}\npage: ${(await page.locator("body").innerText().catch(() => "")).slice(0, 600)}`);
     });
   const images = editor.locator("img");
   await expect(images).toHaveCount(2);

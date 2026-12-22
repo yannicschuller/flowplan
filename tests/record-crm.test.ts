@@ -9,7 +9,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import { parsedJson, type JsonValue } from "../modules/shared/json-value";
+import type { Field, Filter, FilterGroup, Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-crm-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -29,7 +32,9 @@ async function person(name: string) {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
-  return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))! as Identity };
+  const identity = await identityFromToken(token);
+  assert.ok(identity);
+  return { id: uid, cookie: `flowplan_session=${token}`, identity };
 }
 const owner = await person("Olivia");
 const viewer = await person("Viktor");
@@ -37,15 +42,16 @@ const stranger = await person("Sam");
 const wid = await createWorkspace(owner.id, "Sales");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'viewer')", wid, viewer.id);
 const space = (await bootstrap(owner.identity, wid)).spaces[0].id;
-const act = async (body: Record<string, unknown>, who: Identity = owner.identity): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who: Identity = owner.identity) => await command(who, body);
+const cellsOf = async (rid: string) => z.record(z.string(), parsedJson).parse(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells));
 const contactFields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "mail", name: "E-Mail", type: "email" },
   { id: "mail2", name: "Privat", type: "email" },
 ];
-const contacts = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Kontakte" })).id as string;
+const contacts = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Kontakte" })).id;
 await act({ action: "database.update", pageId: contacts, version: (await database(contacts)).version, fields: contactFields, views: (await database(contacts)).views });
-const anna = (await act({ action: "row.create", pageId: contacts, cells: { title: "Anna", mail: "Anna@Example.org", mail2: "Anna Privat <anna@home.example>; kaputt" } })).id as string;
+const anna = createdResult(await act({ action: "row.create", pageId: contacts, cells: { title: "Anna", mail: "Anna@Example.org", mail2: "Anna Privat <anna@home.example>; kaputt" } })).id;
 
 const MAIL = { account: "acct01", folder: "INBOX", uid: 42, messageId: "<m1@example.org>", subject: "Angebot", from: "Anna <anna@example.org>", date: new Date("2026-11-03T09:15:00Z"), excerpt: null };
 
@@ -99,15 +105,17 @@ test("an attached mail: only what the card shows is stored, once per record", as
 });
 
 test("API: reading and writing the entries, attaching mail only with the mail client", async () => {
-  const call = async (method: "GET" | "POST", who: { cookie: string }, body?: unknown) => {
+  const answered = z.looseObject({ id: z.string().optional(), kind: z.string().optional(), entries: z.array(z.looseObject({ kind: z.string() })).optional() });
+  const call = async (method: "GET" | "POST", who: { cookie: string }, body?: JsonValue) => {
     const url = method === "GET" ? `${ORIGIN}/api/record-history?page=${contacts}&row=${anna}` : `${ORIGIN}/api/record-history`;
-    const req = new Request(url, { method, headers: { "content-type": "application/json", origin: ORIGIN, cookie: who.cookie }, body: body ? JSON.stringify(body) : undefined });
+    const headers = { "content-type": "application/json", origin: ORIGIN, cookie: who.cookie };
+    const req = method === "GET" ? new Request(url, { headers }) : new Request(url, { method: "POST", headers, body: JSON.stringify(body) });
     const { value } = await inRequestScope<Response>(req, () => (method === "GET" ? handler.GET(req) : handler.POST(req)));
-    return { status: value.status, body: (await value.json()) as any };
+    return { status: value.status, body: answered.parse(await value.json()) };
   };
   const listed = await call("GET", viewer);
   assert.equal(listed.status, 200);
-  assert.ok(listed.body.entries.some((e: { kind: string }) => e.kind === "mail"));
+  assert.ok(listed.body.entries?.some((e) => e.kind === "mail"));
   const added = await call("POST", owner, { action: "add", pageId: contacts, rowId: anna, kind: "meeting", at: "2026-11-10T10:00:00Z", text: "Termin vor Ort" });
   assert.equal(added.status, 200);
   assert.equal(added.body.kind, "meeting");
@@ -157,10 +165,9 @@ test("the properties: filled by the server, refreshed by entries and linked appo
     fields: [...fieldsNow, { id: "last", name: "Letzter Kontakt", type: "last_contact" }, { id: "next", name: "Nächster Schritt", type: "next_step" }],
     views: (await database(contacts)).views,
   });
-  const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
   // Filled at once when the property is added (from the entries of the tests above).
   assert.match(String((await cellsOf(anna)).last), /^2026-11-\d\dT\d\d:\d\d:\d\dZ$/);
-  const meetings = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Termine" })).id as string;
+  const meetings = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Termine" })).id;
   const meetingFields: Field[] = [
     { id: "title", name: "Titel", type: "text" },
     { id: "when", name: "Wann", type: "date" },
@@ -168,7 +175,7 @@ test("the properties: filled by the server, refreshed by entries and linked appo
   ];
   await act({ action: "database.update", pageId: meetings, version: (await database(meetings)).version, fields: meetingFields, views: (await database(meetings)).views });
   const future = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
-  const meeting = (await act({ action: "row.create", pageId: meetings, cells: { title: "Workshop", when: future, who: [anna] } })).id as string;
+  const meeting = createdResult(await act({ action: "row.create", pageId: meetings, cells: { title: "Workshop", when: future, who: [anna] } })).id;
   // The new record that links Anna gave her a next step.
   assert.equal((await cellsOf(anna)).next, future);
   // Moving it into the past makes it the last contact once the day is over.
@@ -189,18 +196,18 @@ test("the properties: filled by the server, refreshed by entries and linked appo
   // The round finds nothing more to do; values do not change on their own.
   assert.equal(await processRecordContacts(), 0);
   assert.equal(await refreshRecordContacts(contacts), 0);
-  // Not typed: a write of the property is ignored like any computed one.
+  // Not typed: a write of the property is refused like any computed one.
   const v = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", anna))!.version;
-  await act({ action: "row.update", pageId: contacts, rowId: anna, version: v, cells: { next: "2030-01-01" } }).catch(() => undefined);
+  await assert.rejects(act({ action: "row.update", pageId: contacts, rowId: anna, version: v, cells: { next: "2030-01-01" } }), /Eigenschaft kann nicht bearbeitet werden/);
   assert.notEqual((await cellsOf(anna)).next, "2030-01-01");
   // Filters treat them as dates.
   const lastField = (await database(contacts)).fields.find((f) => f.id === "last")!;
   assert.ok(operatorsFor(lastField).includes("before"));
   assert.ok(operatorsFor(lastField).includes("in_relative"));
   const cells = await cellsOf(anna);
-  const rule = (op: string, value: string) => ({ kind: "group" as const, join: "and" as const, rules: [{ kind: "condition" as const, field: "last", op, value, timeZone: "UTC" }] });
-  assert.equal(matchesFilterGroup(cells, rule("after", "2026-01-01") as never, [lastField]), true);
-  assert.equal(matchesFilterGroup(cells, rule("before", "2026-01-01") as never, [lastField]), false);
+  const rule = (op: Filter["op"], value: string): FilterGroup => ({ kind: "group", join: "and", rules: [{ kind: "condition", field: "last", op, value, timeZone: "UTC" }] });
+  assert.equal(matchesFilterGroup(cells, rule("after", "2026-01-01"), [lastField]), true);
+  assert.equal(matchesFilterGroup(cells, rule("before", "2026-01-01"), [lastField]), false);
   // Filled values are no changes in the record's activity.
   const { drainRowActivity } = await import("../modules/databases/row-activity");
   await drainRowActivity();
@@ -220,12 +227,11 @@ test("the history: entries, linked appointments the reader may see, tasks; next 
 });
 
 test("stored values: nothing private, nothing from spaces or properties not open to everyone", async () => {
-  const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
   const setFields = async (pageId: string, fields: Field[]) => await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
-  const ben = (await act({ action: "row.create", pageId: contacts, cells: { title: "Ben" } })).id as string;
+  const ben = createdResult(await act({ action: "row.create", pageId: contacts, cells: { title: "Ben" } })).id;
   const meetings = (await one<{ id: string }>("SELECT id FROM pages WHERE title='Termine' AND workspace_id=?", wid))!.id;
   const soon = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
-  const hidden = (await act({ action: "row.create", pageId: meetings, cells: { title: "Vertraulich", when: soon(2), who: [ben] } })).id as string;
+  const hidden = createdResult(await act({ action: "row.create", pageId: meetings, cells: { title: "Vertraulich", when: soon(2), who: [ben] } })).id;
   assert.equal((await cellsOf(ben)).next, soon(2));
   await act({ action: "row.access", pageId: meetings, rowId: hidden, access: "private", grants: [] });
   await refreshRecordContacts(contacts, [ben]);
@@ -237,7 +243,7 @@ test("stored values: nothing private, nothing from spaces or properties not open
   // A calendar in a private space.
   const secret = id();
   await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,'private',?)", secret, wid, "Privat", owner.id);
-  const own = (await act({ action: "page.create", workspaceId: wid, spaceId: secret, kind: "database", title: "Eigene Termine" })).id as string;
+  const own = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: secret, kind: "database", title: "Eigene Termine" })).id;
   const link: Field[] = [
     { id: "title", name: "Titel", type: "text" },
     { id: "when", name: "Wann", type: "date" },
@@ -254,7 +260,7 @@ test("stored values: nothing private, nothing from spaces or properties not open
   await refreshRecordContacts(contacts, [ben]);
   assert.equal((await cellsOf(ben)).next, soon(4));
   // A date only some may read counts for nobody, and shows only to them.
-  await setFields(own, link.map((f) => (f.id === "when" ? { ...f, access: { read: "owners" } } : f)) as never);
+  await setFields(own, link.map((f): Field => (f.id === "when" ? { ...f, access: { read: "owners" } } : f)));
   await refreshRecordContacts(contacts, [ben]);
   assert.equal((await cellsOf(ben)).next, undefined);
   assert.deepEqual((await recordHistory(viewer.identity, contacts, ben)).linked, []);
@@ -262,7 +268,7 @@ test("stored values: nothing private, nothing from spaces or properties not open
 
 test("entries go to the trash with the record, come back, and are gone with it; they move to another database", async () => {
   const count = async (rid: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM record_entries WHERE row_id=?", rid))!.n);
-  const cara = (await act({ action: "row.create", pageId: contacts, cells: { title: "Cara" } })).id as string;
+  const cara = createdResult(await act({ action: "row.create", pageId: contacts, cells: { title: "Cara" } })).id;
   await entries.addRecordEntry(owner.identity, { pageId: contacts, rowId: cara, kind: "note", at: "2026-11-01T08:00:00Z", text: "Notiz" });
   await act({ action: "row.delete", pageId: contacts, rowId: cara });
   assert.equal(await count(cara), 0);
@@ -271,7 +277,7 @@ test("entries go to the trash with the record, come back, and are gone with it; 
   assert.equal(back.text, "Notiz");
   assert.equal(back.by.name, "Olivia");
   // Moved: the entry belongs to the other database, so it survives this one.
-  const other = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Archiv" })).id as string;
+  const other = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Archiv" })).id;
   await act({ action: "rows.transfer", pageId: contacts, rowIds: [cara], targetPageId: other, mode: "move" });
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM record_entries WHERE row_id=?", cara))?.page_id, other);
   await act({ action: "row.delete", pageId: other, rowId: cara });

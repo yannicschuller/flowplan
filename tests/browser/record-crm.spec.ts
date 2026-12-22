@@ -3,6 +3,9 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
+import { addMailTab } from "./mail-tab";
 // CRM on a record (#1439, #1440) against the local fake IMAP/SMTP server
 // (tests/helpers/fake-mail-server.ts, see tests/browser/mail.spec.ts):
 // a contact with an e-mail property shows the mails with its address,
@@ -13,7 +16,8 @@ import { join } from "node:path";
 // "Schreiben" opens a new mail to the address. Needs the specs'
 // production build (`npm run build:e2e`), openssl and FLOWPLAN_DATA_DIR.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
+const idRow = z.object({ id: z.string() });
 const HOST = "mail-crm.flowplan.test";
 const PASSPHRASE = "Pferd Batterie Heftklammer";
 const PASSWORD = "imap-geheim-crm";
@@ -44,7 +48,6 @@ async function signedInPerson(page: Page) {
 test("a contact's mails live from the mailbox, attached on purpose, in the history with a call", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Desktop only.");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
@@ -56,9 +59,11 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
   try {
     const clara = await signedInPerson(page);
     await page.addInitScript((pem) => {
-      (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+      Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
     }, fake.caPem);
     await page.goto("/");
+    await addMailTab(page);
+    await page.reload();
     await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
 
     // Mail set up with the account.
@@ -86,27 +91,26 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
 
     // A contact with Lena's address, last contact and next step.
     const { workspace, space } = sql((db) => {
-      const w = db.prepare("SELECT workspace_id FROM members WHERE user_id=?").get(clara) as { workspace_id: string };
-      const s = db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY rowid LIMIT 1").get(w.workspace_id) as { id: string };
+      const w = z.object({ workspace_id: z.string() }).parse(db.prepare("SELECT workspace_id FROM members WHERE user_id=?").get(clara));
+      const s = idRow.parse(db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY rowid LIMIT 1").get(w.workspace_id));
       return { workspace: w.workspace_id, space: s.id };
     });
-    const ids = await page.evaluate(
-      async ([workspaceId, spaceId]) => {
-        const command = async (body: Record<string, unknown>) => (await fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
-        const db = await command({ action: "page.create", workspaceId, spaceId, title: "Kontakte", kind: "database" });
-        const { database } = await (await fetch(`/api/pages/${db.id}`)).json();
-        await command({
-          action: "database.update",
-          pageId: db.id,
-          version: database.version,
-          fields: [...database.fields, { id: "mail", name: "E-Mail", type: "email" }, { id: "last", name: "Letzter Kontakt", type: "last_contact" }, { id: "next", name: "Nächster Schritt", type: "next_step" }],
-          views: database.views,
-        });
-        const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Lena Hoffmann", mail: "lena@partner.test" } });
-        return { db: db.id as string, row: row.id as string };
-      },
-      [workspace, space],
-    );
+    const command = async (data: JsonMembers) => {
+      const response = await page.request.post("/api/command", { headers: { origin }, data });
+      expect(response.ok(), await response.text()).toBe(true);
+      return response.json();
+    };
+    const contacts = idRow.parse(await command({ action: "page.create", workspaceId: workspace, spaceId: space, title: "Kontakte", kind: "database" }));
+    const { database } = await (await page.request.get(`/api/pages/${contacts.id}`)).json();
+    await command({
+      action: "database.update",
+      pageId: contacts.id,
+      version: database.version,
+      fields: [...database.fields, { id: "mail", name: "E-Mail", type: "email" }, { id: "last", name: "Letzter Kontakt", type: "last_contact" }, { id: "next", name: "Nächster Schritt", type: "next_step" }],
+      views: database.views,
+    });
+    const lena = idRow.parse(await command({ action: "row.create", pageId: contacts.id, cells: { title: "Lena Hoffmann", mail: "lena@partner.test" } }));
+    const ids = { db: contacts.id, row: lena.id };
     await page.evaluate((hash) => (location.hash = hash), `#page=${ids.db}&row=${ids.row}`);
     const record = page.getByRole("dialog", { name: "Eintrag" });
     await expect(record).toBeVisible();
@@ -118,7 +122,7 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     await expect(mail.getByText("Angebot Website-Relaunch", { exact: true })).toBeVisible();
     await expect(mail.getByText(/^an Lena Hoffmann/)).toBeVisible();
     await expect(mail.getByText("Retro am Donnerstag")).toHaveCount(0);
-    expect(sql((db) => db.prepare("SELECT COUNT(*) AS n FROM record_entries WHERE row_id=?").get(ids.row) as { n: number }).n).toBe(0);
+    expect(sql((db) => z.object({ n: z.number() }).parse(db.prepare("SELECT COUNT(*) AS n FROM record_entries WHERE row_id=?").get(ids.row)).n)).toBe(0);
 
     // "Anhängen": the notice, then the card is stored with the record.
     // The newest: Lena's answer with the schedule.
@@ -128,7 +132,7 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     await attach.getByRole("button", { name: "Anhängen" }).click();
     await expect(attach).toBeHidden();
     await expect(mail.getByRole("heading", { name: "Angehängt" })).toBeVisible();
-    const stored = sql((db) => db.prepare("SELECT mail FROM record_entries WHERE row_id=? AND kind='mail'").get(ids.row) as { mail: string });
+    const stored = sql((db) => z.object({ mail: z.string() }).parse(db.prepare("SELECT mail FROM record_entries WHERE row_id=? AND kind='mail'").get(ids.row)));
     expect(stored.mail).toContain("Re: Angebot Website-Relaunch");
     expect(stored.mail).not.toContain(PASSWORD);
     expect(stored.mail).not.toContain("Zeitplan");
@@ -143,7 +147,11 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     await expect(history.getByText("Rückruf wegen Zeitplan")).toBeVisible();
     await expect(history.locator(".history-summary")).toContainText("Letzter Kontakt");
     // The property got the call's time.
-    await expect.poll(() => sql((db) => JSON.parse((db.prepare("SELECT cells FROM rows WHERE id=?").get(ids.row) as { cells: string }).cells).last as string | undefined)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    const lastContact = () => {
+      const { cells } = sql((db) => z.object({ cells: z.string() }).parse(db.prepare("SELECT cells FROM rows WHERE id=?").get(ids.row)));
+      return z.object({ last: z.string().default("") }).parse(JSON.parse(cells)).last;
+    };
+    await expect.poll(lastContact).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
     // "Schreiben": a new mail to Lena in the mail client.
     await mail.getByRole("button", { name: "Schreiben" }).click();

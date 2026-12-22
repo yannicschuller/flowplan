@@ -8,6 +8,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
+import { z } from "zod";
+import { within } from "./helpers/within";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-catch-up-"));
@@ -21,9 +23,11 @@ const { MAX_VECTOR_CHARS } = await import("../modules/document-model/live-vector
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
-const ana = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const ana: Identity = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "WS");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
+const openedDocument = z.object({ state: z.string(), generation: z.string() });
+const channelMessage = z.looseObject({ type: z.string(), update: z.string().optional(), generation: z.string().optional() });
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 const from64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
 
@@ -42,7 +46,7 @@ const texts = (doc: Y.Doc) => doc.getXmlFragment("default").toString();
 
 test("ready carries what the editor lacks, and nothing saved in between is lost", async () => {
   const page = await createPage(wid, space, uid, "Notes");
-  const opened = (await pageData(ana, page)) as unknown as { state: string; generation: string };
+  const opened = openedDocument.parse(await pageData(ana, page));
   // The editor as it opened with the page's answer.
   const editor = new Y.Doc();
   Y.applyUpdate(editor, from64(opened.state));
@@ -51,18 +55,21 @@ test("ready carries what the editor lacks, and nothing saved in between is lost"
   // Saved after the page was read, before the channel opened.
   await typeElsewhere(page, opened.generation, "before the channel");
   const events: string[] = [];
-  let release!: () => void;
-  const held = new Promise<void>((done) => (release = done));
-  const stop = watchDocument(documentKey(page, null, opened.generation), crypto.randomUUID(), (e) => events.push(e), async () => {
+  const held = Promise.withResolvers<void>();
+  const caughtUp = Promise.withResolvers<void>();
+  const stop = watchDocument(documentKey(page, null, opened.generation), crypto.randomUUID(), (e) => {
+    events.push(e);
+    if (e.includes('"type":"ready"')) caughtUp.resolve();
+  }, async () => {
     // Saved while the catch-up waits: after the listener is in place.
-    await held;
+    await held.promise;
     return await documentCatchUp(page, null, opened.generation, vector!);
   });
   await typeElsewhere(page, opened.generation, "while catching up");
-  release();
-  await new Promise((done) => setTimeout(done, 20));
+  held.resolve();
+  await within(caughtUp.promise, 10_000, "the channel's ready");
   stop();
-  const messages = events.filter((e) => e.startsWith("data:")).map((e) => JSON.parse(e.slice(5)) as { type: string; update?: string; generation?: string });
+  const messages = events.filter((e) => e.startsWith("data:")).map((e) => channelMessage.parse(JSON.parse(e.slice(5))));
   const ready = messages.find((m) => m.type === "ready");
   assert.ok(ready?.update, "ready brings the missing changes");
   assert.equal(ready.generation, opened.generation);
@@ -75,7 +82,7 @@ test("ready carries what the editor lacks, and nothing saved in between is lost"
 
 test("an editor that is up to date gets an empty catch-up", async () => {
   const page = await createPage(wid, space, uid, "Quiet");
-  const opened = (await pageData(ana, page)) as unknown as { state: string; generation: string };
+  const opened = openedDocument.parse(await pageData(ana, page));
   const editor = new Y.Doc();
   Y.applyUpdate(editor, from64(opened.state));
   const before = Y.encodeStateVector(editor);
@@ -88,7 +95,7 @@ test("an editor that is up to date gets an empty catch-up", async () => {
 
 test("another generation (a restored version) or no stored state: no catch-up", async () => {
   const page = await createPage(wid, space, uid, "Restored");
-  const opened = (await pageData(ana, page)) as unknown as { generation: string };
+  const opened = openedDocument.pick({ generation: true }).parse(await pageData(ana, page));
   assert.equal(await documentCatchUp(page, null, `${opened.generation}-old`, new Uint8Array([0])), null);
   const fresh = await createPage(wid, space, uid, "Never opened");
   await run("UPDATE documents SET state=NULL WHERE page_id=?", fresh);
