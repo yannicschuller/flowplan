@@ -16,7 +16,7 @@ import { z } from "zod";
 import { all, id, one, run } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { allow } from "@/modules/platform/action-limits";
-import { command } from "@/modules/api/api";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { escaped } from "@/modules/document-model/document-server";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
@@ -30,6 +30,9 @@ import { watchAudioDir, watchAudioPath } from "./watch-audio";
 import { questionText } from "./watch-snapshot";
 import type { WatchCaller } from "./watch-tokens";
 import type { Identity } from "@/modules/shared/types";
+
+// command() of modules/api/api.ts, which this module must not import.
+const command: CommandRunner = (user, body) => registeredCommandRunner()(user, body);
 
 export const MAX_WATCH_ACTIONS = 25;
 export const ACTION_LOG_DAYS = 7;
@@ -129,7 +132,7 @@ async function currentDocTask(user: Identity, ref: Extract<TaskRef, { source: "d
     ref.rowId || "",
   );
   const task = tasks.find((t) => Number(t.idx) === ref.index && taskKey(t.text) === ref.key) ?? tasks.find((t) => taskKey(t.text) === ref.key);
-  if (!task) throw new HttpError(409, ct("Die Aufgabe gibt es so nicht mehr. Bitte in Flowplan öffnen.", "The task no longer exists as it was. Please open it in Flowplan."));
+  if (!task) throw new HttpError(409, ct("Die Aufgabe gibt es so nicht mehr. Bitte in K-Note öffnen.", "The task no longer exists as it was. Please open it in K-Note."));
   return { ...task, idx: Number(task.idx) };
 }
 

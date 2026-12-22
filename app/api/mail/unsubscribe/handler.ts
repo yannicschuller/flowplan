@@ -13,8 +13,6 @@ import { readTextLimited } from "@/modules/platform/request-body";
 // too), or the one-click POST of a mail program (RFC 8058: ?token=… with
 // the body "List-Unsubscribe=One-Click"). Ticks the record's unsubscribe
 // checkbox, so later serial mails skip it.
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "no-store" };
 

@@ -11,43 +11,10 @@
 // reading `window`, kept out of the mail chunk so signing out can forget
 // the watch without loading the mail client. Tests:
 // tests/mail-desktop-watch.test.ts.
+import { MAIL_WATCH_VERSION, type MailWatchHandover, type MailWatchStatus } from "@/modules/ui/desktop-mail-bridge";
 import type { MailAccount } from "./mail-app/accounts";
 
-export const MAIL_WATCH_VERSION = 1;
-
-export type MailWatchState = "starting" | "connecting" | "watching" | "offline" | "paused" | "auth" | "tls" | "host";
-export type MailWatchAccount = { accountId: string; state: MailWatchState | string; unread: number | null };
-export type MailWatchStatus = { version: number; available: boolean; accounts: MailWatchAccount[] };
-export type MailWatchHandover = {
-  version: 1;
-  userId: string;
-  accountId: string;
-  label: string;
-  email: string;
-  imap: { host: string; port: 993; user: string };
-  auth: { kind: "password"; password: string } | { kind: "oauth"; provider: "microsoft"; refreshToken: string; clientId: string; tokenUrl: string };
-};
-export type MailWatchBridge = {
-  version: number;
-  status(userId: string): Promise<MailWatchStatus>;
-  enable(payload: MailWatchHandover): Promise<{ ok: boolean; error?: string }>;
-  disable(accountId: string): Promise<boolean>;
-  reset(): Promise<boolean>;
-  active(on: boolean): void;
-};
-
-type Host = { FlowplanDesktop?: { mailWatch?: unknown; os?: unknown } | null } | undefined;
-
-// The desktop app's bridge when it has this contract, else null (a browser,
-// the phone app, an older desktop app).
-export function desktopMailWatch(host: Host = typeof window === "undefined" ? undefined : (window as unknown as Host)): MailWatchBridge | null {
-  const bridge = host?.FlowplanDesktop?.mailWatch as Partial<MailWatchBridge> | undefined;
-  if (!bridge || bridge.version !== MAIL_WATCH_VERSION) return null;
-  for (const name of ["status", "enable", "disable", "reset", "active"] as const) if (typeof bridge[name] !== "function") return null;
-  return bridge as MailWatchBridge;
-}
-// "Mac" or "PC" for the setting's words.
-export const desktopKind = (host: Host = typeof window === "undefined" ? undefined : (window as unknown as Host)): "mac" | "pc" => (host?.FlowplanDesktop?.os === "darwin" ? "mac" : "pc");
+export * from "@/modules/ui/desktop-mail-bridge";
 
 // Microsoft's token endpoint for the mail client's public client (the
 // tenant the browser signs in with, modules/mail/oauth.ts providerEndpoints).
@@ -85,13 +52,4 @@ export function normalizeWatchStatus(raw: unknown): MailWatchStatus {
       .filter((a): a is Record<string, unknown> => !!a && typeof a === "object" && typeof (a as Record<string, unknown>).accountId === "string")
       .map((a) => ({ accountId: String(a.accountId), state: typeof a.state === "string" ? a.state : "starting", unread: typeof a.unread === "number" && Number.isInteger(a.unread) ? a.unread : null })),
   };
-}
-
-// Signing out on this device, deleting the vault: the desktop app forgets
-// every watched account of this instance (never throws).
-export async function forgetDesktopMailWatch(bridge: MailWatchBridge | null = desktopMailWatch()): Promise<void> {
-  if (!bridge) return;
-  try {
-    await bridge.reset();
-  } catch {}
 }

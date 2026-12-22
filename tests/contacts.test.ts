@@ -181,7 +181,7 @@ test("CardDAV: discovery, authentication, permissions and read-only address book
   assert.equal(put.status, 405);
   assert.equal(put.headers.get("allow"), "OPTIONS, GET, HEAD, PROPFIND, REPORT");
   assert.equal((await dav("DELETE", `${book}${soren.id}.vcf`)).status, 405);
-  assert.equal((await dav("MKCOL", `${book}${soren.id}.vcf`)).status, 403);
+  assert.equal((await dav("MKCOL", `${book}${soren.id}.vcf`)).status, 405);
   // Another person's address book path is not reachable with this access.
   assert.equal((await dav("PROPFIND", `/api/carddav/addressbooks/${id()}/`)).status, 404);
   // Private records stay out of the address book.

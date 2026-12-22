@@ -46,11 +46,11 @@ export const ImportWizard = dynamic(() => loadView(() => import("@/modules/impor
 export const StudyAnkiImport = dynamic(() => loadView(() => import("@/modules/study/ui/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
 // The page's QR code (#448): loaded when opened.
 export const ItemQrDialog = dynamic(() => loadView(() => import("@/modules/documents/ui/item-qr")), { ssr: false });
-// Journals (modules/journal/ui/journal-view.tsx, journal-day-bar.tsx, journal-parts.tsx):
+// Journals (modules/journal/ui/journal-view.tsx, journal-day-bar.tsx, modules/page-locks/ui/journal-lock-screen.tsx):
 // the overview, the bar above a day and the PIN lock, loaded when a journal opens.
 export const JournalView = dynamic(() => loadView(() => import("@/modules/journal/ui/journal-view").then((m) => ({ default: m.JournalView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 export const JournalDayBar = dynamic(() => import("@/modules/journal/ui/journal-day-bar").then((m) => m.JournalDayBar), { ssr: false });
-export const JournalLockScreen = dynamic(() => import("@/modules/journal/ui/journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+export const JournalLockScreen = dynamic(() => import("@/modules/page-locks/ui/journal-lock-screen").then((m) => m.JournalLockScreen), { ssr: false });
 // The notifications (#inbox): loaded when they are opened.
 export const Inbox = dynamic(() => loadView(() => import("@/modules/notifications/ui/inbox").then((m) => ({ default: m.Inbox }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 // The shortcut overlay and the command palette: loaded with their first

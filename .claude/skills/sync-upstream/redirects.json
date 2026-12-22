@@ -5765,6 +5765,24 @@
       "names": [
         "SourceState"
       ]
+    },
+    {
+      "from": "modules/mail/mail-desktop-watch.ts",
+      "to": "modules/ui/desktop-mail-bridge.ts",
+      "names": [
+        "MAIL_WATCH_VERSION",
+        "MailWatchState",
+        "MailWatchAccount",
+        "MailWatchStatus",
+        "MailWatchHandover",
+        "MailWatchBridge",
+        "desktopMailWatch",
+        "desktopKind",
+        "forgetDesktopMailWatch"
+      ],
+      "importers": [
+        "modules/auth/ui/sign-out.ts"
+      ]
     }
   ],
   "packages": [

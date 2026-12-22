@@ -189,7 +189,7 @@ test("a run: unsubscribe links, a new checkbox property, sent mails on the recor
   const db = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid);
   assert.deepEqual(
     (JSON.parse(db!.fields) as Field[]).filter((f) => f.id === field).map((f) => [f.name, f.type]),
-    [["Unsubscribed", "checkbox"]],
+    [["配信停止", "checkbox"]],
   );
   const [lena, max] = started.body!.sends as { rowId: string; sendId: string; unsubscribeUrl: string; oneClickUrl: string }[];
   assert.match(lena.unsubscribeUrl, /^https:\/\/flowplan\.example\.test\/unsubscribe\?token=[\w-]{32}$/);

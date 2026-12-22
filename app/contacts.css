@@ -132,7 +132,7 @@
   margin: 0;
   cursor: pointer;
 }
-.contact-duplicate-option.static {
+.contact-duplicate-option.title-only {
   cursor: default;
 }
 .contact-duplicate-option.chosen {

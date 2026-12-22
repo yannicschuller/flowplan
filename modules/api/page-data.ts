@@ -11,7 +11,7 @@ import { syncedUsage } from "@/modules/documents/synced-blocks";
 import { textBacklinks } from "@/modules/document-model/text-backlinks";
 import { notePresence, pagePresence } from "@/modules/document-model/page-presence";
 import { hiddenFileIds } from "@/modules/databases/row-files";
-import { dayEntry, journalAppUnlock, journalDayDetails, journalLockPasskey, mayResetJournalLock, journalOf, journalSettings } from "@/modules/journal/journal-extras";
+import { dayEntry, journalAppUnlock, journalDayDetails, journalLockPasskey, journalPinDigits, mayResetJournalLock, journalOf, journalSettings } from "@/modules/journal/journal-extras";
 import { pageLock, journalUnlock } from "@/modules/page-locks/page-locks";
 import { openProtection, protectedLockInfo } from "@/modules/page-locks/protected-pages";
 import { contactsPageData } from "@/modules/contacts/contacts";
@@ -101,7 +101,16 @@ async function assemblePageData(user: Identity, pid: string, options: PageOption
   return { ...data, ...records, ...draft, ...shielded, ...meta };
 }
 async function journalLockInfo(user: Identity, journal: Page) {
-  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal), appUnlock: await journalAppUnlock(user, journal) };
+  return {
+    journalId: journal.id,
+    // For a lock screen's heading, icon and PIN boxes (K-Note's own shows none of them).
+    title: journal.title,
+    icon: journal.icon,
+    digits: await journalPinDigits(journal.id),
+    canReset: await mayResetJournalLock(user, journal),
+    passkey: await journalLockPasskey(user, journal),
+    appUnlock: await journalAppUnlock(user, journal),
+  };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);

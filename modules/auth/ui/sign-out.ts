@@ -24,12 +24,12 @@
 import { authMessage } from "./auth-action";
 import { showToast } from "@/modules/ui/ui/toast";
 import { clearAppCache } from "@/modules/shared/swr-cache";
-import { forgetDesktopMailWatch } from "@/modules/mail/mail-desktop-watch";
+import { forgetDesktopMailWatch } from "@/modules/ui/desktop-mail-bridge";
 import { disableOffline } from "@/modules/ui/offline-disable";
 
 export async function clearAccountData() {
   await disableOffline().catch((cause) => showToast({ tone: "error", text: authMessage(cause) }));
-  // The desktop app's mail watch: the sign-ins it keeps go (modules/mail/mail-desktop-watch.ts).
+  // The desktop app's mail watch: the sign-ins it keeps go (modules/ui/desktop-mail-bridge.ts).
   await forgetDesktopMailWatch();
   clearAppCache();
 }

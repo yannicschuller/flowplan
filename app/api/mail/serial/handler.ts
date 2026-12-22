@@ -13,8 +13,6 @@ import { readJsonLimited } from "@/modules/platform/request-body";
 // and what was sent. The mails themselves go from the browser over the
 // person's own SMTP and never reach this server. Signed-in browser sessions
 // only; the commands need the mail client and the instance's switch.
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "no-store" };
 const POST_LIMIT = [600, 60_000] as const;

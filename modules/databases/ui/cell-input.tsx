@@ -585,9 +585,9 @@ function CellInputBody({
     );
   return (
     <>
-      <span className="number-unit-input">
+      <span className="number-unit-input flex items-center gap-fixed-6 min-w-[0]">
         {input}
-        <span className="number-unit" aria-hidden="true">
+        <span className="number-unit flex-none text-secondary-text whitespace-nowrap" aria-hidden="true">
           {unit}
         </span>
       </span>

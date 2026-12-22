@@ -97,7 +97,7 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
                   <span className="contact-duplicate-same">{shownValue(group.records[0])}</span>
                 ) : f.list ? (
                   group.records.map((r) => (
-                    <span key={r.id} className="contact-duplicate-option static">
+                    <span key={r.id} className="contact-duplicate-option title-only">
                       {shownValue(r)}
                     </span>
                   ))

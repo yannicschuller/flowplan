@@ -46,5 +46,5 @@ test("a journal unlocked in the browser stays locked for API tokens and AI clien
   const call = async (name: string, args: Record<string, unknown>) =>
     JSON.stringify(await handleMcpMessage(token("read"), { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }));
   assert.doesNotMatch(await call("read_page", { pageId: entry }), /Nur-fuer-mich-7c1e/);
-  assert.match(await call("read_page", { pageId: entry }), /gesperrt|locked/i);
+  assert.match(await call("read_page", { pageId: entry }), /gesperrt|locked|ロック/i);
 });

@@ -13,6 +13,7 @@ import { rekeyDirectConversations } from "@/modules/chat/chat-rekey";
 import { publishEncryptedUpdate } from "@/modules/document-model/document-live";
 import { dropLiveProjections } from "@/modules/document-model/shared-live";
 import { inPinJournal, pinJournalPageIds } from "@/modules/page-locks/page-locks";
+import { removeWatchAudioOf } from "@/modules/mobile/watch-audio";
 import { seedDemoShowcase } from "./demo-content";
 
 registerAuthHooks({
@@ -20,6 +21,7 @@ registerAuthHooks({
     await stopRunning(userId);
   },
   rewriteMergedDocument: (pageId, rowId, userId, swap) => rewriteDocument(pageId, rowId, userId, (doc) => rewriteReferences(doc, swap)),
+  removeWatchAudio: removeWatchAudioOf,
   rekeyMergedConversations: rekeyDirectConversations,
   publishEncryptedUpdate,
   dropLiveProjections,

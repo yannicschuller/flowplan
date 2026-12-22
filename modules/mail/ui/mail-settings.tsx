@@ -338,8 +338,8 @@ function DesktopWatchSection({ runtime, accounts }: { runtime: MailRuntime; acco
   const [error, setError] = useState("");
   const mac = desktopKind() === "mac";
   const label = mac
-    ? t("Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem Mac)", "Announce new mail also when Flowplan is closed (only on this Mac)")
-    : t("Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem PC)", "Announce new mail also when Flowplan is closed (only on this PC)");
+    ? t("Neue Mails auch melden, wenn K-Note geschlossen ist (nur auf diesem Mac)", "Announce new mail also when K-Note is closed (only on this Mac)")
+    : t("Neue Mails auch melden, wenn K-Note geschlossen ist (nur auf diesem PC)", "Announce new mail also when K-Note is closed (only on this PC)");
   if (!accounts.length) return null;
   const watched = new Map((status?.accounts ?? []).map((a) => [a.accountId, a]));
   const toggle = async (account: MailAccount, on: boolean) => {

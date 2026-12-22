@@ -192,7 +192,8 @@ function SharePanel({
       onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
     }
   };
-  const publish = async (patch: PublishOptions) => {
+  // `again`: only the switch goes along (togglePublished).
+  const publish = async ({ again = false, ...patch }: PublishOptions & { again?: boolean }) => {
     const includeChildren = patch.includeChildren ?? !!publication?.includeChildren;
     if (!editable || !pageId || (!published && (!mayShare || !publishing))) return;
     const signal = begin();
@@ -201,7 +202,9 @@ function SharePanel({
       await act({
         action: "page.publish",
         pageId,
-        ...(patch.enabled
+        ...(again
+          ? { enabled: true }
+          : patch.enabled
           ? {
               enabled: true,
               includeChildren,
@@ -229,7 +232,7 @@ function SharePanel({
   // (kept by the server, modules/publishing/publication.ts parkPublication), so nothing
   // but the switch goes along.
   const togglePublished = async () => {
-    if (!published) return act({ action: "page.publish", pageId, enabled: true });
+    if (!published) return publish({ enabled: true, again: true });
     const ok = await confirmDanger(
       t(
         "Nicht mehr im Web veröffentlichen? Jeder bereits verschickte Link funktioniert dann nicht mehr. Schaltest du es wieder ein, gilt dieselbe Adresse mit denselben Einstellungen.",

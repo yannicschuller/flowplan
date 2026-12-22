@@ -31,7 +31,7 @@ import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { allow } from "@/modules/platform/action-limits";
 import { ct } from "@/modules/platform/content-locale";
-import { database } from "@/modules/api/api";
+import { database } from "@/modules/databases/database-row";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";

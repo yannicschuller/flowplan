@@ -54,7 +54,9 @@
   "issue-sync/preview",
   "mail/ai",
   "mail/card",
+  "mail/serial",
   "mail/shares",
+  "mail/unsubscribe",
   "mail/vault",
   "maintenance",
   "markdown-export",
@@ -106,6 +108,7 @@
   "time-reports",
   "transcribe/[...path]",
   "uploads/[[...path]]",
+  "watch/[action]",
   "webhooks/livekit",
   "webhooks/slack/[id]",
   "whiteboards/[id]/comments",
@@ -319,6 +322,9 @@
   "device-calendars/sync": ["device-calendars/[[...path]]",{"path":["sync"]}],
   "mail/ai": ["mail/ai",{}],
   "mail/card": ["mail/card",{}],
+  "mail/serial": ["mail/serial",{}],
   "mail/shares": ["mail/shares",{}],
+  "mail/unsubscribe": ["mail/unsubscribe",{}],
+  "watch/snapshot": ["watch/[action]",{"action":"snapshot"}],
   "share/abc/search": ["share/[token]/search",{"token":"abc"}]
 }}

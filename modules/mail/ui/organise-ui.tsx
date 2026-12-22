@@ -110,8 +110,8 @@ export function SendLaterDialog({ onPick, onClose }: { onPick: (at: number) => P
       kind="send"
       submitLabel={t("Planen", "Schedule")}
       note={t(
-        "Die Mail wartet in deinen Entwürfen und geht zur gewählten Zeit raus, wenn dann ein Gerät Flowplan offen und Mail entsperrt hat. Sonst fragt Flowplan beim nächsten Öffnen, ob sie jetzt noch raus soll – der Server kann ohne dich keine Mails senden.",
-        "The mail waits in your drafts and goes out at the chosen time if a device has Flowplan open and Mail unlocked then. Otherwise Flowplan asks the next time you open it whether to send it now – the server can't send mail without you.",
+        "Die Mail wartet in deinen Entwürfen und geht zur gewählten Zeit raus, wenn dann ein Gerät K-Note offen und Mail entsperrt hat. Sonst fragt K-Note beim nächsten Öffnen, ob sie jetzt noch raus soll – der Server kann ohne dich keine Mails senden.",
+        "The mail waits in your drafts and goes out at the chosen time if a device has K-Note open and Mail unlocked then. Otherwise K-Note asks the next time you open it whether to send it now – the server can't send mail without you.",
       )}
       onPick={onPick}
       onClose={onClose}
@@ -127,8 +127,8 @@ export function SnoozeDialog({ org, messages, onDone, onClose }: { org: Organise
       kind="snooze"
       submitLabel={t("Zurückstellen", "Snooze")}
       note={t(
-        "Die Mail liegt bis dahin im Ordner „Zurückgestellt“ und kommt ungelesen in ihren Ordner zurück, sobald ein Gerät Flowplan offen und Mail entsperrt hat.",
-        "Until then the mail waits in the “Snoozed” folder and comes back to its folder, unread, as soon as a device has Flowplan open and Mail unlocked.",
+        "Die Mail liegt bis dahin im Ordner „Zurückgestellt“ und kommt ungelesen in ihren Ordner zurück, sobald ein Gerät K-Note offen und Mail entsperrt hat.",
+        "Until then the mail waits in the “Snoozed” folder and comes back to its folder, unread, as soon as a device has K-Note open and Mail unlocked.",
       )}
       onPick={async (at) => {
         onDone();
@@ -163,8 +163,8 @@ export function ScheduledDialog({ org, onClose }: { org: Organiser; onClose: () 
       <div className="mail-form mail-scheduled">
         <DeviceNote
           text={t(
-            "Geplante Mails, zurückgestellte Mails und Erinnerungen stehen verschlüsselt in deinem Mail-Tresor. Sie werden fällig, wenn ein Gerät Flowplan offen und Mail entsperrt hat – der Server sieht sie nicht und kann nichts davon allein tun.",
-            "Scheduled mail, snoozed mail and reminders are encrypted in your mail vault. They fall due when a device has Flowplan open and Mail unlocked – the server doesn't see them and can't do any of it on its own.",
+            "Geplante Mails, zurückgestellte Mails und Erinnerungen stehen verschlüsselt in deinem Mail-Tresor. Sie werden fällig, wenn ein Gerät K-Note offen und Mail entsperrt hat – der Server sieht sie nicht und kann nichts davon allein tun.",
+            "Scheduled mail, snoozed mail and reminders are encrypted in your mail vault. They fall due when a device has K-Note open and Mail unlocked – the server doesn't see them and can't do any of it on its own.",
           )}
         />
         {empty && <EmptyState size="sm" title={t("Nichts geplant", "Nothing scheduled")} text={t("„Später senden“ im Editor, „Zurückstellen“ an einer Mail.", "“Send later” in the editor, “Snooze” on a mail.")} />}
@@ -345,8 +345,8 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
       <div className="mail-form mail-rules">
         <DeviceNote
           text={t(
-            "Regeln laufen in deinem Browser auf neue Mails im Posteingang, solange ein Gerät Flowplan offen und Mail entsperrt hat; Mails, die währenddessen kamen, beim nächsten Entsperren. Gespeichert sind sie verschlüsselt in deinem Mail-Tresor. Die Suche nach Absender, Betreff oder Text übernimmt dein Mailserver.",
-            "Rules run in your browser on new mail in the inbox while a device has Flowplan open and Mail unlocked; mail that came meanwhile at the next unlock. They're stored encrypted in your mail vault. Your mail server does the matching of sender, subject or text.",
+            "Regeln laufen in deinem Browser auf neue Mails im Posteingang, solange ein Gerät K-Note offen und Mail entsperrt hat; Mails, die währenddessen kamen, beim nächsten Entsperren. Gespeichert sind sie verschlüsselt in deinem Mail-Tresor. Die Suche nach Absender, Betreff oder Text übernimmt dein Mailserver.",
+            "Rules run in your browser on new mail in the inbox while a device has K-Note open and Mail unlocked; mail that came meanwhile at the next unlock. They're stored encrypted in your mail vault. Your mail server does the matching of sender, subject or text.",
           )}
         />
         {rules.length === 0 ? (

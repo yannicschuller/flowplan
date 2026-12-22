@@ -88,23 +88,23 @@ function UnsubscribeDialog({ unsubscribe, envelope, onClose }: { unsubscribe: Un
         {unsubscribe.mailto ? (
           <p>
             {t(
-              `Flowplan schickt von ${account?.email ?? "deinem Konto"} eine Mail an ${unsubscribe.mailto.address} mit dem Betreff „${unsubscribe.mailto.subject}“ – so, wie es der Absender verlangt, sonst nichts.`,
-              `Flowplan sends a mail from ${account?.email ?? "your account"} to ${unsubscribe.mailto.address} with the subject “${unsubscribe.mailto.subject}” – as the sender asks, nothing else.`,
+              `K-Note schickt von ${account?.email ?? "deinem Konto"} eine Mail an ${unsubscribe.mailto.address} mit dem Betreff „${unsubscribe.mailto.subject}“ – so, wie es der Absender verlangt, sonst nichts.`,
+              `K-Note sends a mail from ${account?.email ?? "your account"} to ${unsubscribe.mailto.address} with the subject “${unsubscribe.mailto.subject}” – as the sender asks, nothing else.`,
             )}
           </p>
         ) : (
           <p>
             {t(
-              `Die Abmeldeseite von ${host} öffnet sich in einem neuen Tab; dort bestätigst du die Abmeldung. Flowplan schickt den Link nicht an seinen Server.`,
-              `The unsubscribe page of ${host} opens in a new tab, where you confirm it. Flowplan doesn't send the link to its server.`,
+              `Die Abmeldeseite von ${host} öffnet sich in einem neuen Tab; dort bestätigst du die Abmeldung. K-Note schickt den Link nicht an seinen Server.`,
+              `The unsubscribe page of ${host} opens in a new tab, where you confirm it. K-Note doesn't send the link to its server.`,
             )}
           </p>
         )}
         {unsubscribe.oneClick && !unsubscribe.mailto && (
           <p className="muted">
             {t(
-              "Der Absender bietet Abmelden mit einem Klick an. Das geht nur ohne Umweg über eine Seite, wenn das Programm selbst die Adresse aufruft – Flowplan-Seiten dürfen aber nur mit dem eigenen Server sprechen.",
-              "The sender offers one-click unsubscribe. That needs the program itself to call the address – but Flowplan's pages may only talk to their own server.",
+              "Der Absender bietet Abmelden mit einem Klick an. Das geht nur ohne Umweg über eine Seite, wenn das Programm selbst die Adresse aufruft – K-Note-Seiten dürfen aber nur mit dem eigenen Server sprechen.",
+              "The sender offers one-click unsubscribe. That needs the program itself to call the address – but K-Note's pages may only talk to their own server.",
             )}
           </p>
         )}

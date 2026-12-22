@@ -15,9 +15,6 @@ import { addPin, listPins, removePin } from "@/modules/mobile/watch-pins";
 import { watchSnapshot } from "@/modules/mobile/watch-snapshot";
 import { MAX_WATCH_AUDIO, storeWatchAudio, watchActions } from "@/modules/mobile/watch-actions";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 // The Apple Watch (#1471, docs/specs/watch.md):
 // POST   /api/watch/token     phone app (session or Bearer fpd_…): a watch token for this profile
 // DELETE /api/watch/token     the watch itself (Bearer fpw_…), or the phone/settings with ?id=

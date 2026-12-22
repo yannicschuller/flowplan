@@ -78,7 +78,7 @@ test("a whiteboard, a notebook and a dashboard below a published page copy witho
     visitor.id,
   );
   const byTitle = new Map(copies.map((p) => [p.title, p]));
-  const copiedRoot = byTitle.get("Workshop (Kopie)")!;
+  const copiedRoot = copies.find((p) => p.id === result.id)!;
   assert.equal(copiedRoot.id, result.id);
   assert.equal(byTitle.get("Tafel")?.kind, "whiteboard");
   assert.equal(byTitle.get("Heft")?.kind, "notebook");

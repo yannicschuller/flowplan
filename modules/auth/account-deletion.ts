@@ -435,7 +435,7 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
     }
   }
   // The watch's waiting voice notes are files too (#1471).
-  await (await import("@/modules/mobile/watch-audio")).removeWatchAudioOf(userId);
+  await hooks.removeWatchAudio(userId);
   // Kept raw: a list of table names.
   for (const table of PERSONAL)
     try {

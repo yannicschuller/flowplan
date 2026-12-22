@@ -8,7 +8,7 @@
 // modules/templates/template-catalog.ts and modules/templates/template-catalog-en.ts.
 // Client-safe: plain data only.
 import type { Field, View } from "@/modules/shared/types";
-import type { CatalogTemplate } from "./template-catalog";
+import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
 import type { OptionColor } from "@/modules/shared/option-colors";
 
 type W = (de: string, en: string) => string;
@@ -23,7 +23,7 @@ const select = (id: string, name: string, options: [string, OptionColor][]): Fie
   optionColors: Object.fromEntries(options),
 });
 
-export function crmTemplate(w: W): CatalogTemplate {
+export function crmTemplate(w: W): CatalogTemplate<never> {
   const [lead, qualified, proposal, negotiation, won, lost] = [
     w("Lead", "Lead"),
     w("Qualifiziert", "Qualified"),

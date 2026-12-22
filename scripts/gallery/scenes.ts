@@ -4959,30 +4959,27 @@ const journalScenes: Scene[] = [
     },
   },
   {
-    // The lock screen of a journal with a PIN (modules/page-locks/ui/lock-screen.tsx):
-    // one box per digit, three typed; an owner sees "Forgot PIN?".
+    // The lock screen of a journal with a PIN (modules/page-locks/ui/journal-lock-screen.tsx).
     id: "journal-lock",
     group: "Journal",
     title: "Journal locked with a PIN",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/page-locks/ui/lock-screen.tsx"],
+    covers: ["modules/page-locks/ui/journal-lock-screen.tsx"],
     steps: async (page, ctx) => {
       await lockedJournal(page, ctx);
-      const pin = page.getByLabel("PIN", { exact: true });
-      await pin.pressSequentially("246");
-      await page.locator(".pin-box.filled").nth(2).waitFor();
+      await page.getByLabel("PIN", { exact: true }).fill("246");
     },
   },
   {
-    // A wrong PIN: the boxes empty, the message below them.
+    // A wrong PIN: the field empties, the message below it.
     id: "journal-lock-wrong",
     group: "Journal",
     title: "Journal locked with a PIN (wrong PIN)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/page-locks/ui/lock-screen.tsx"],
+    covers: ["modules/page-locks/ui/journal-lock-screen.tsx"],
     steps: async (page, ctx) => {
       await lockedJournal(page, ctx);
       await page.getByLabel("PIN", { exact: true }).fill("135791");
+      await button(page, "Unlock").click();
       await page.locator(".journal-lock-error").waitFor();
-      await page.locator(".pin-field:not(.shaking)").waitFor();
     },
   },
   {
@@ -4992,7 +4989,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-passkey",
     group: "Journal",
     title: "Journal locked with a PIN (passkey)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/passkey-unlock.ts", "modules/page-locks/ui/lock-screen.tsx"],
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/passkey-unlock.ts"],
     steps: async (page, ctx) => {
       await lockedJournal(page, ctx, (locked) => {
         locked.passkey = true;
@@ -5008,7 +5005,7 @@ const journalScenes: Scene[] = [
     id: "protected-lock",
     group: "Pages",
     title: "Protected page locked (password and passkey)",
-    covers: ["modules/page-locks/ui/protected-lock.tsx", "app/protected-pages.css", "modules/page-locks/ui/lock-screen.tsx"],
+    covers: ["modules/page-locks/ui/protected-lock.tsx", "app/protected-pages.css"],
     steps: async (page, ctx) => {
       const pageId = await ctx.fixture({ title: "Salaries 2027" });
       const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as { spaces?: { id: string; name: string }[] };
@@ -5037,7 +5034,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-unlock",
     group: "Journal",
     title: "Journal locked with a PIN (Face ID in the app)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx", "modules/page-locks/ui/lock-screen.tsx"],
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx"],
     steps: async (page, ctx) => {
       await lockedJournalWithApp(page, ctx, { allowed: true, key: true, ready: true });
       await button(page, "Unlock with Face ID").waitFor();
@@ -5048,7 +5045,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-offer",
     group: "Journal",
     title: "Journal locked with a PIN (offer Face ID in the app)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx", "modules/page-locks/ui/lock-screen.tsx"],
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx"],
     steps: async (page, ctx) => {
       await lockedJournalWithApp(page, ctx, { allowed: true, key: false, ready: false });
       await page.getByLabel("Unlock with Face ID in this app from now on").waitFor();
@@ -7016,7 +7013,7 @@ const mailScenes: Scene[] = [
     },
   },
   // The unsubscribe link of a serial mail, signed out (nothing happens before the button).
-  { id: "serial-unsubscribe", group: "Auth", title: "Unsubscribe from serial mail", path: "/unsubscribe?token=gallery-example-token-0000", signedOut: true, covers: ["modules/mail/ui/serial-unsubscribe.tsx", "app/unsubscribe/page.tsx"] },
+  { id: "serial-unsubscribe", group: "Auth", title: "Unsubscribe from serial mail", path: "/unsubscribe?token=gallery-example-token-0000", signedOut: true, covers: ["modules/mail/ui/serial-unsubscribe.tsx", "src/routes/unsubscribe.tsx"] },
   {
     id: "mail-signature",
     instanceSettings: MAIL_ON,
