@@ -8,7 +8,7 @@ import { requireAdmin } from "../permissions";
 import { validZone } from "../date-values";
 import type { Identity } from "../types";
 import { tellOrganizer } from "./notify";
-import { ROOM_TEXTS, equipmentOf, lockRoom, roomChanged, roomRow, MINUTE, type BookingRow, type RoomRow } from "./store";
+import { ROOM_TEXTS, equipmentOf, guestQrOf, lockRoom, roomChanged, roomRow, MINUTE, type BookingRow, type RoomRow } from "./store";
 import { EQUIPMENT, type AdminRoom } from "./types";
 
 const uuid = z.uuid();
@@ -27,6 +27,8 @@ const fields = z.object({
   checkinMin: z.number().int().min(5).max(60).default(10),
   // 0: not from the display.
   spontaneousMax: z.number().int().min(0).max(240).default(60),
+  // QR codes on the room's displays, e.g. the guest Wi-Fi.
+  guestQr: z.array(z.object({ title: z.string().trim().min(1).max(80), text: z.string().trim().max(200).default(""), qr: z.string().trim().min(1).max(1000) })).max(6).default([]),
 });
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), room: fields }),
@@ -59,6 +61,7 @@ export async function adminRooms(user: Identity, now = Date.now()): Promise<{ ro
       checkin: !!r.checkin,
       checkinMin: r.checkin_min,
       spontaneousMax: r.spontaneous_max,
+      guestQr: guestQrOf(r).map(({ title, text, qr }) => ({ title, text, qr })),
       source: r.source,
       upcoming: counts.get(r.id) ?? 0,
     })),
@@ -85,18 +88,19 @@ export async function changeRooms(user: Identity, body: unknown, now = Date.now(
         if (next) await tellOrganizer(booking, room, "removed", { start: Number(next.start_ms), end: Number(next.end_ms) });
       }
       await run("DELETE FROM rooms WHERE id=?", b.id);
+      // Its displays (displays.room_id, no foreign key) show no room from now on.
       roomChanged(b.id);
       await audit(user.id, "admin.room.delete", b.id, room.name);
       return;
     }
     const r = b.room;
     const id = b.action === "create" ? newId() : b.id;
-    const values = [r.name, r.capacity, JSON.stringify([...new Set(r.equipment)]), r.building, r.floor, r.allWorkspaces ? 1 : 0, r.timeZone, r.checkin ? 1 : 0, r.checkinMin, r.spontaneousMax, now];
+    const values = [r.name, r.capacity, JSON.stringify([...new Set(r.equipment)]), r.building, r.floor, r.allWorkspaces ? 1 : 0, r.timeZone, r.checkin ? 1 : 0, r.checkinMin, r.spontaneousMax, JSON.stringify(r.guestQr.map((g) => ({ id: newId(), ...g }))), now];
     if (b.action === "create") {
       const n = await one<{ n: number; last: number | null }>("SELECT COUNT(*) n,MAX(position) last FROM rooms");
       if (Number(n?.n) >= MAX_ROOMS) throw new HttpError(409, "Höchstens 500 Räume.");
       await run(
-        "INSERT INTO rooms(id,name,capacity,equipment,building,floor,all_workspaces,time_zone,checkin,checkin_min,spontaneous_max,updated_at,created_at,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO rooms(id,name,capacity,equipment,building,floor,all_workspaces,time_zone,checkin,checkin_min,spontaneous_max,guest_qr,updated_at,created_at,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         id,
         ...values,
         now,
@@ -106,7 +110,7 @@ export async function changeRooms(user: Identity, body: unknown, now = Date.now(
       await lockRoom(id);
       const before = await roomRow(id);
       if (!before) throw new HttpError(404, ROOM_TEXTS.notFound);
-      await run("UPDATE rooms SET name=?,capacity=?,equipment=?,building=?,floor=?,all_workspaces=?,time_zone=?,checkin=?,checkin_min=?,spontaneous_max=?,updated_at=? WHERE id=?", ...values, id);
+      await run("UPDATE rooms SET name=?,capacity=?,equipment=?,building=?,floor=?,all_workspaces=?,time_zone=?,checkin=?,checkin_min=?,spontaneous_max=?,guest_qr=?,updated_at=? WHERE id=?", ...values, id);
       // The new rule holds for what has not begun; a running booking keeps its own.
       if (!!before.checkin !== r.checkin || before.checkin_min !== r.checkinMin)
         await run("UPDATE room_slots SET checkin_by=CASE WHEN ?=1 THEN start_ms+? ELSE NULL END WHERE room_id=? AND start_ms>?", r.checkin ? 1 : 0, r.checkinMin * MINUTE, id, now);

@@ -213,7 +213,8 @@ Booking = {
 - `equipment` values are open; unknown ones are not shown.
 - An external meeting (Teams, Zoom) has `join.kind: "external"` and is not
   joined by the display; it shows that the meeting takes place elsewhere.
-- `guestQr`: content for QR codes, drawn by the display itself.
+- `guestQr`: content for QR codes, drawn by the display itself. Kept with the
+  room under Settings → Instance → Rooms, at most 6; empty when there is none.
 
 ### POST /api/display/room/{action}
 

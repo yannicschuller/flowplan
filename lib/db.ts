@@ -2536,6 +2536,7 @@ export function migrateDisplays(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS display_items_shared_by ON display_items(shared_by);`);
 }
 // rooms.source: 'flowplan' (kept here); external calendars come later.
+// rooms.guest_qr: a list of { id, title, text, qr } for its displays.
 // room_bookings: one per meeting (meeting_id) or record (row_id – without a
 //   foreign key, so a record that comes back from the trash gets its room
 //   again), or made at the room's display (display_id). `stale`: what it
@@ -2546,7 +2547,7 @@ export function migrateDisplays(d: DatabaseSync) {
 //   display); state 'booked', 'taken' (somebody else had the room), 'released'
 //   (nobody checked in until checkin_by) or 'ended'.
 export function migrateRooms(d: DatabaseSync) {
-  d.exec(`CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,capacity INTEGER NOT NULL DEFAULT 1,equipment TEXT NOT NULL DEFAULT '[]',building TEXT NOT NULL DEFAULT '',floor TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,all_workspaces INTEGER NOT NULL DEFAULT 1,time_zone TEXT NOT NULL DEFAULT 'UTC',checkin INTEGER NOT NULL DEFAULT 0,checkin_min INTEGER NOT NULL DEFAULT 10,spontaneous_max INTEGER NOT NULL DEFAULT 60,source TEXT NOT NULL DEFAULT 'flowplan',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+  d.exec(`CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,capacity INTEGER NOT NULL DEFAULT 1,equipment TEXT NOT NULL DEFAULT '[]',building TEXT NOT NULL DEFAULT '',floor TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,all_workspaces INTEGER NOT NULL DEFAULT 1,time_zone TEXT NOT NULL DEFAULT 'UTC',checkin INTEGER NOT NULL DEFAULT 0,checkin_min INTEGER NOT NULL DEFAULT 10,spontaneous_max INTEGER NOT NULL DEFAULT 60,guest_qr TEXT NOT NULL DEFAULT '[]',source TEXT NOT NULL DEFAULT 'flowplan',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS room_workspaces(room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,PRIMARY KEY(room_id,workspace_id));
     CREATE INDEX IF NOT EXISTS room_workspaces_workspace ON room_workspaces(workspace_id);
     CREATE TABLE IF NOT EXISTS room_bookings(id TEXT PRIMARY KEY,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,meeting_id TEXT UNIQUE REFERENCES sched_meetings(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT UNIQUE,view_id TEXT,time_zone TEXT NOT NULL DEFAULT 'UTC',display_id TEXT,organizer_id TEXT REFERENCES users(id) ON DELETE SET NULL,show_details INTEGER NOT NULL DEFAULT 0,stale INTEGER NOT NULL DEFAULT 0,synced_until INTEGER,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);

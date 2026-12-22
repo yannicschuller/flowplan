@@ -17,6 +17,7 @@ Admins add rooms under **Settings → Instance → Rooms**. As long as there is 
 | **Every workspace may book it** | Switched off, you choose the workspaces that see and book the room. |
 | **Check-in required** | If nobody checks in within the set time (10 minutes by default), the room is released ([below](#checking-in)). |
 | **Book on the spot at the display** | How long a booking made at the room display may last, or **Not allowed**. |
+| **QR codes on the room display** | Codes that guests scan there, for example for the Wi-Fi (`WIFI:T:WPA;S:Name;P:Password;;`). Members don't see them when they choose a room. |
 
 The arrows change the order in which rooms are offered. When you delete a room, its events stay without a room; their organizers get a notification.
 
@@ -35,7 +36,7 @@ When an event is moved, shortened or deleted, the booking goes with it; a record
 
 ## What the room shows {since=0.16.0}
 
-The room display only says **Busy** and the time of a booking. Title and name appear once you, as the organizer, switch on **Show title and organizer on the room display**. Events in encrypted spaces, behind a journal PIN or page protection, and records only certain people may see always stay private.
+A room display is a TV or tablet that you pair under [Displays](/displays#pairing-a-display) and assign to the room. It only says **Busy** and the time of a booking. Title and name appear once you, as the organizer, switch on **Show title and organizer on the room display**. Events in encrypted spaces, behind a journal PIN or page protection, and records only certain people may see always stay private.
 
 ## Checking in {since=0.16.0}
 

@@ -4,7 +4,7 @@
 // rooms, or the texts of a welcome screen and QR codes.
 import dynamic from "next/dynamic";
 import { useEffect, useId, useState } from "react";
-import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import type { AdminDisplayItem, DisplayTarget } from "@/lib/displays/admin";
 import type { ItemConfig } from "@/lib/displays/store";
 import type { DisplayItemType } from "@/lib/displays/types";
@@ -12,13 +12,13 @@ import { useT } from "../../../i18n";
 import { Select } from "../../../select";
 import { SettingsBlock, SettingsFooter, SettingsGroup, SettingsRow } from "../../../settings-dialog";
 import { api } from "../../../ui";
+import { EMPTY_QR, QrCodes, type QrCode } from "../qr-codes";
 import { typeNames } from "./names";
 
 const MediaPickerDialog = dynamic(() => import("../../../media-picker"), { ssr: false });
 
 export type ItemDraft = { type: DisplayItemType; config: ItemConfig; title: string };
 const TYPES: DisplayItemType[] = ["dashboard", "announcements", "calendar", "board", "page", "picture", "roomPlan", "welcome", "qr"];
-type Qr = { title: string; text: string; qr: string };
 
 export function ItemForm({
   workspaceId,
@@ -41,7 +41,7 @@ export function ItemForm({
   const [target, setTarget] = useState<{ page: DisplayTarget; viewId: string } | null>(null);
   const [roomIds, setRooms] = useState<string[]>(start && "roomIds" in start ? start.roomIds : rooms.map((r) => r.id));
   const [welcome, setWelcome] = useState(start && "headline" in start ? { ...start, guests: start.guests.join("\n") } : { headline: t("Willkommen", "Welcome"), guests: "", text: "" });
-  const [codes, setCodes] = useState<Qr[]>(start && "items" in start ? start.items : [{ title: "", text: "", qr: "" }]);
+  const [codes, setCodes] = useState<QrCode[]>(start && "items" in start ? start.items : [EMPTY_QR]);
   const [picking, setPicking] = useState(false);
   const picture = "imageFileId" in welcome ? welcome.imageFileId : undefined;
   const byPage = !["roomPlan", "welcome", "qr"].includes(type);
@@ -143,30 +143,7 @@ export function ItemForm({
             )}
           </>
         )}
-        {type === "qr" &&
-          codes.map((code, i) => {
-            const set = (patch: Partial<Qr>) => setCodes(codes.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-            return (
-              <SettingsBlock key={i} className="display-qr">
-                <input aria-label={t("Titel", "Title")} placeholder={t("Titel, z. B. Gäste-WLAN", "Title, e.g. guest Wi-Fi")} maxLength={80} value={code.title} onChange={(e) => set({ title: e.target.value })} />
-                <input aria-label={t("Text", "Text")} placeholder={t("Text darunter (optional)", "Text below it (optional)")} maxLength={200} value={code.text} onChange={(e) => set({ text: e.target.value })} />
-                <input aria-label={t("Inhalt des QR-Codes", "Content of the QR code")} placeholder="https://" maxLength={1000} value={code.qr} onChange={(e) => set({ qr: e.target.value })} />
-                {codes.length > 1 && (
-                  <button type="button" className="text-button display-add" onClick={() => setCodes(codes.filter((_, j) => j !== i))}>
-                    {t("Code entfernen", "Remove code")}
-                  </button>
-                )}
-              </SettingsBlock>
-            );
-          })}
-        {type === "qr" && codes.length < 6 && (
-          <SettingsBlock>
-            <button type="button" className="button compact display-add" onClick={() => setCodes([...codes, { title: "", text: "", qr: "" }])}>
-              <Plus size={16} aria-hidden />
-              {t("Weiterer Code", "Another code")}
-            </button>
-          </SettingsBlock>
-        )}
+        {type === "qr" && <QrCodes codes={codes} onChange={setCodes} />}
         <SettingsFooter>
           <button type="button" className="button" onClick={onCancel}>
             {t("Zurück", "Back")}

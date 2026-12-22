@@ -10,12 +10,13 @@ import { confirmDanger } from "../../confirm-dialog";
 import { equipmentLabel, roomDetails, seats } from "../../rooms/room-data";
 import { browserZone, timeZones } from "../../scheduling/meeting-format";
 import { Select } from "../../select";
-import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
+import { DialogFooter, SettingsBlock, SettingsGroup, SettingsNote, SettingsRow, SettingsToggle } from "../../settings-dialog";
 import { EmptyState, NumberField, SaveState, SettingGroup, useSaveState } from "../../settings-ui";
 import { Modal, api } from "../../ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs } from "./parts";
+import { QrCodes } from "./qr-codes";
 import "@/app/rooms.css";
 
 type Data = { rooms: AdminRoom[]; workspaces: { id: string; name: string }[]; equipment: string[] };
@@ -44,7 +45,7 @@ export default function RoomsSection() {
   if (!data) return <AdminLoading />;
   const post = (body: Record<string, unknown>) => run(async () => setData(await api<Data>("/api/rooms/admin", body)));
   const add = () =>
-    setDraft({ id: null, name: "", capacity: 6, equipment: ["screen"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: browserZone(), checkin: false, checkinMin: 10, spontaneousMax: 60 });
+    setDraft({ id: null, name: "", capacity: 6, equipment: ["screen"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: browserZone(), checkin: false, checkinMin: 10, spontaneousMax: 60, guestQr: [] });
   const move = (index: number, by: number) => {
     const ids = data.rooms.map((r) => r.id);
     [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
@@ -58,6 +59,8 @@ export default function RoomsSection() {
         action={<FixLink href={docs("rooms")}>{t("Anleitung", "Guide")}</FixLink>}
       >
         {t("Mitglieder buchen Räume in Meetings und Kalendereinträgen. Jeder Raum ist zur selben Zeit nur einmal vergeben.", "Members book rooms in meetings and calendar records. Each room is given out only once at a time.")}
+        {" "}
+        <a href="#settings/instance/displays">{t("Raum-Displays koppeln", "Pair room displays")}</a>
       </AdminStatus>
       <SettingGroup
         id="list"
@@ -148,7 +151,7 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
   const [status, run] = useSaveState();
   const change = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
-  const valid = d.name.trim() && d.capacity >= 1 && (d.allWorkspaces || d.workspaces.length > 0);
+  const valid = d.name.trim() && d.capacity >= 1 && (d.allWorkspaces || d.workspaces.length > 0) && d.guestQr.every((g) => g.title.trim() && g.qr.trim());
   const save = () =>
     void run(async () => {
       const words = own.split(",").map((w) => w.trim()).filter(Boolean);
@@ -230,6 +233,10 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
               ))}
             </Select>
           </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup title={t("QR-Codes am Raum-Display", "QR codes on the room display")} labelled>
+          <SettingsNote>{t("Zum Beispiel das Gäste-WLAN. Alle im Raum können sie scannen.", "For example the guest Wi-Fi. Everyone in the room can scan them.")}</SettingsNote>
+          <QrCodes codes={d.guestQr} onChange={(guestQr) => change({ guestQr })} min={0} />
         </SettingsGroup>
         <DialogFooter text={<SaveState status={status} />}>
           <button type="button" className="button" onClick={onClose}>

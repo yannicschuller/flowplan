@@ -118,7 +118,7 @@ type Shown = { title: string; updatedAt: number; body: DisplayBodies[DisplayItem
 async function render(type: DisplayItemType, raw: unknown, ctx: RenderContext): Promise<Shown | null> {
   // Nothing of a disabled person stays up, also not a greeting.
   if (ctx.sharer.disabled) return null;
-  if (type === "roomPlan") return { title: "", updatedAt: 0, body: { rooms: await roomPlan(strings(config<"roomPlan">(raw).roomIds, 100), ctx.now) } };
+  if (type === "roomPlan") return { title: "", updatedAt: 0, body: { rooms: await roomPlan(strings(config<"roomPlan">(raw).roomIds, 100), ctx.now, ctx.lang) } };
   if (type === "qr") {
     const items = qrItems(raw);
     return { title: items[0]?.title ?? "", updatedAt: 0, body: { items } };
