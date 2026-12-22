@@ -114,10 +114,16 @@ const count = async (wid: string) => (await one<{ n: number }>("SELECT count(*) 
 // ---- Closed without a key ----
 test("without a usable key nothing is installed", async () => {
   const wid = await workspace("No key");
-  for (const value of [undefined, "", "off", "not a key", pub(main).slice(4), generateKeyPairSync("x25519").publicKey.export({ type: "spki", format: "der" }).toString("base64"), main.privateKey.export({ type: "pkcs8", format: "der" }).toString("base64")]) {
+  // Unset: the Marketplace's own key is built in, and only that one counts.
+  for (const value of [undefined, ""]) {
     if (value === undefined) delete process.env.FLOWPLAN_MARKETPLACE_KEYS;
     else process.env.FLOWPLAN_MARKETPLACE_KEYS = value;
-    assert.equal(sig.marketplaceKeys().size, 0, String(value === undefined));
+    assert.deepEqual([...sig.marketplaceKeys().keys()], ["0251be518a0997c7"]);
+    await fails(() => install(owner, wid), 403, /den diese Instanz nicht kennt/);
+  }
+  for (const value of ["off", "not a key", pub(main).slice(4), generateKeyPairSync("x25519").publicKey.export({ type: "spki", format: "der" }).toString("base64"), main.privateKey.export({ type: "pkcs8", format: "der" }).toString("base64")]) {
+    process.env.FLOWPLAN_MARKETPLACE_KEYS = value;
+    assert.equal(sig.marketplaceKeys().size, 0);
     await fails(() => install(owner, wid), 403, /keinen Schlüssel/);
   }
   const p = await preview(owner);

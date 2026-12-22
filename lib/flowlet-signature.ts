@@ -18,8 +18,8 @@
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 import { z } from "zod";
 
-// The Marketplace's own keys. Empty until its key pair exists.
-const BUILT_IN_KEYS: string[] = [];
+// The Marketplace's own public keys (gallery.flowplan.org).
+const BUILT_IN_KEYS: string[] = ["MCowBQYDK2VwAyEAMDtZnOXSPncKBMvTY6uYDGHDF8Hui/j1Ig3/Hm5lLvo="];
 
 export const signedSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,80}$/),
