@@ -4559,9 +4559,9 @@ function DocumentEditor({
         summarizeHint={aiBlockedHint}
         actions={embedded || rowId ? "hidden" : aiActions}
         onClose={() => setVoice(false)}
-        onInsert={(file, toText, summarize, actions, seconds) => {
+        onInsert={(file, toText, summarize, actions, seconds, transcript) => {
           setVoice(false);
-          void insertVoice(file, toText, summarize, actions, null, seconds);
+          void insertVoice(file, toText, summarize, actions, transcript, seconds);
         }}
       />
       {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}

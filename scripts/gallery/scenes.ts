@@ -1457,6 +1457,54 @@ const pages: Scene[] = [
       await page.locator(".pre-join").waitFor();
     },
   },
+  // Live captions recognised on this device (#1481): the call's tools with
+  // captions on and the language spoken here – the app's bridge as a stub
+  // (docs/specs/device-captions.md), nobody speaks.
+  {
+    id: "call-captions-device",
+    group: "Pages",
+    title: "Call – captions recognised on this device",
+    covers: [
+      "components/calls/call-features.tsx",
+      "components/calls/caption-status.tsx",
+      "components/calls/device-captions.ts",
+      "components/calls/call-session.ts",
+      "app/call-features.css",
+      "lib/native-speech.ts",
+    ],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await page.addInitScript(() => {
+        const none = async () => {};
+        (window as unknown as Record<string, unknown>).FlowplanApp = {
+          platform: "ios",
+          version: "gallery",
+          speech: {
+            version: 1,
+            availability: async () => ({
+              available: true,
+              permission: "granted",
+              audio: "app",
+              languages: ["de-DE", "en-US", "en-GB", "fr-FR"].map((tag) => ({ tag, ready: true })),
+            }),
+            start: none,
+            stop: none,
+            cancel: () => {},
+          },
+        };
+      });
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open(`#page=${ctx.ids.documentId}`);
+      await page.getByRole("button", { name: /^(Start a call|Anruf starten|Call running – join|Anruf läuft – beitreten)$/ }).first().click();
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
+      await panel.locator(".call-caption-device").waitFor();
+      await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).check();
+      await panel.locator(".call-captions-bar").waitFor();
+      await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
+    },
+  },
   // An incoming call (components/calls/call-host.tsx): the card at the
   // bottom, on phones above the tab bar and clear of the system's gesture
   // bar (#1354).

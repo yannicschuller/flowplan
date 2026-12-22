@@ -227,6 +227,9 @@ export type CallSession = {
   request: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
   onEvent: (listener: (data: Record<string, unknown>) => void) => () => void;
   micTrack: () => MediaStreamTrack | null;
+  // This device recognises its person's speech for captions (#1481): the
+  // others see who gives captions.
+  setSpeech: (on: boolean) => Promise<void>;
 };
 // The screens shared in this tab's room – several at once (at most
 // CALL_MAX_SCREENS, lib/calls/limits.ts): this tab's own first, then the
@@ -353,6 +356,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // The effect's notice is said once per effect.
   let effectNoticed: EffectNotice = null;
   let ended = false;
+  let speech = false;
   const timers = new Set<number>();
 
   const set = (change: Partial<SessionView>) => {
@@ -406,6 +410,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     blur: view.blur,
     ...(tracks.screen && tracks.screenAudio ? { screenAudio: true } : {}),
     ...(tracks.screen && view.pointersAllowed ? { pointers: true } : {}),
+    ...(speech ? { speech: true } : {}),
     ...(transport ? { camStream: transport.streamIds.camera, screenStream: transport.streamIds.screen } : {}),
   });
   const publishMedia = async () => {
@@ -1168,6 +1173,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       return () => void eventListeners.delete(listener);
     },
     micTrack: () => (ended ? null : rawMic),
+    async setSpeech(on) {
+      if (speech === on) return;
+      speech = on;
+      if (callId && !ended) await post("media", { media: media() });
+    },
   };
   return session;
 }
