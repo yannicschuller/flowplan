@@ -273,8 +273,8 @@ export const CALL_FEATURES = { book: true, checkin: true, calls: true, screenSha
 export const callBooking = (more: Partial<Booking> = {}) => booking({ join: { kind: "flowplan", available: true }, ...more });
 export const joined = (more: Record<string, unknown> = {}) => ({ callId: "call", title: "Sprint planning", media: { url: "wss://livekit.example", token: "t", expiresAt: 0 }, me: "room", publish: { microphone: true, camera: true, screen: false }, captions: false, recording: null, ...more });
 export const share = (active: string | null = null, room = "share.1"): NonNullable<State["share"]> => ({
-  code: "482193",
-  url: "https://flowplan.example/share-screen/482193",
+  code: "7K4M2QXP",
+  url: "https://flowplan.example/share-screen/7K4M2QXP",
   expiresAt: AT + 15 * MINUTE,
   active: active ? { name: active, media: { url: "wss://livekit.example", token: `x.${Buffer.from(JSON.stringify({ video: { room } })).toString("base64url")}.${Math.random()}`, expiresAt: AT + 240 * MINUTE } } : null,
 });

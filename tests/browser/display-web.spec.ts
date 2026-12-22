@@ -425,7 +425,7 @@ test("a laptop's screen: the code in the room view, then the screen, stopped fro
   const shared = (active: string | null, media = "share.1") => state({ room: room(null), features: CALL_FEATURES, share: share(active, media) });
   const server = await routeDisplay(page, shared(null));
   await open(page);
-  await expect(page.getByText("482 193")).toBeVisible();
+  await expect(page.getByText("7K4M 2QXP")).toBeVisible();
   await expect(page.getByText("flowplan.example/share-screen", { exact: false })).toBeVisible();
   server.state = shared("Laptop of Ben");
   server.events.push({ event: "state" });
@@ -446,7 +446,7 @@ test("a laptop's screen: the code in the room view, then the screen, stopped fro
   await expect.poll(() => server.requests.filter((r) => r.path === "share/stop").length).toBe(1);
   server.state = shared(null);
   server.events.push({ event: "state" });
-  await appears(page, "482 193");
+  await appears(page, "7K4M 2QXP");
   expect(await live(page, (it) => it.closed)).toBe(2);
 });
 test("the media server's client loads under the page's policy and names what it can do", async ({ page }) => {

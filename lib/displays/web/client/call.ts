@@ -405,7 +405,7 @@ const initials = (name: string) =>
 /* ---------- A laptop's screen ---------- */
 
 export const shareAddress = (share: Share) => share.url.replace(/^https?:\/\//, "").replace(/\/[^/]*$/, "");
-export const shareCode = (share: Share) => share.code.replace(/^(\d{3})(\d{3})$/, "$1 $2");
+export const shareCode = (share: Share) => share.code.replace(/^(.{4})(.{4})$/, "$1 $2");
 function stopSharing(page: Page) {
   request("POST", "share/stop", { body: {} }).catch((error: Failure) => {
     page.trouble(error);

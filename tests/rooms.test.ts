@@ -417,6 +417,19 @@ test("checking in from the app: those invited may, others do not even learn of i
   await checkIn(ben, { id: slot }, T);
   assert.equal((await roomState(r, T + 30 * MIN, "en"))!.status, "busy");
 });
+test("checking in at a record: its organizer and whoever may change it, not everybody who reads it", async () => {
+  const r = await room({ checkin: true });
+  const pageId = await calendar();
+  const rowId = await record(pageId, T, T + HOUR);
+  await book(anna, pageId, rowId, r);
+  const slot = (await one<{ id: string }>("SELECT id FROM room_slots WHERE room_id=?", r))!.id;
+  await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, ben.id);
+  await assert.rejects(() => checkIn(ben, { id: slot }, T), refused(403));
+  assert.equal((await recordRoom(ben, { pageId, rowId }, T)).room!.checkin, null);
+  assert.equal((await recordRoom(anna, { pageId, rowId }, T)).room!.checkin!.id, slot);
+  await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, ben.id);
+  await checkIn(ben, { id: slot }, T);
+});
 
 test("at the display: book, extend and end, with the exact refusals", async () => {
   const r = await room({ spontaneousMax: 60 });

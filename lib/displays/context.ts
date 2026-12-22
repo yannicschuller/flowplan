@@ -4,6 +4,7 @@
 import { languageHours } from "../clock-pref";
 import { isLocale, localeTag, pickLocale, type Locale } from "../i18n";
 import type { Identity } from "../types";
+import { memberRole } from "../permissions";
 import { runnerIdentity } from "../workflows/runner";
 import type { DisplayRow } from "./store";
 import type { RenderContext } from "./types";
@@ -20,7 +21,8 @@ export async function sharerIdentity(userId: string | null): Promise<Identity | 
 }
 export async function renderContext(display: Pick<DisplayRow, "workspace_id" | "zone" | "lang" | "device_lang">, sharedBy: string | null, now: number): Promise<RenderContext | null> {
   const sharer = display.workspace_id ? await sharerIdentity(sharedBy) : null;
-  if (!sharer || !display.workspace_id) return null;
+  // Whoever left the workspace shows nothing there any more, not even a greeting.
+  if (!sharer || !display.workspace_id || !(await memberRole(sharer, display.workspace_id))) return null;
   const lang = displayLocale(display);
   return { sharer, workspaceId: display.workspace_id, lang, zone: display.zone, hour12: languageHours(localeTag(lang)) === 12, now };
 }

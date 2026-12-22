@@ -20,12 +20,12 @@ const next = (page: Page) => page.getByRole("button", { name: "Weiter" });
 test("a wrong code is refused by the server, without an account or a hint", async ({ page }) => {
   await page.context().clearCookies();
   await page.addInitScript(fakeScreen);
-  await page.goto("/share-screen/12-34 56");
+  await page.goto("/share-screen/7k-4m2 QXP");
   const code = page.getByLabel("Code auf dem Display");
-  await expect(code).toHaveValue("123 456");
+  await expect(code).toHaveValue("7K4M 2QXP");
   await code.fill("12");
   await expect(next(page)).toBeDisabled();
-  await code.fill("000000");
+  await code.fill("zzzzzzzz");
   await next(page).click();
   await expect(page.locator(".meet-error")).toBeVisible();
   await expect(page.getByLabel("Dein Name")).toHaveCount(0);
@@ -43,7 +43,7 @@ test("code, name, screen; stopped at the display, the page says so", async ({ pa
     if (action === "start") return route.fulfill(start);
     return route.fulfill({ json: { ok: true } });
   });
-  await page.goto("/share-screen/482193");
+  await page.goto("/share-screen/7K4M2QXP");
   // The address only fills the code in; the person goes on.
   await expect(next(page)).toBeEnabled({ timeout: 30_000 });
   expect(asked).toEqual([]);

@@ -366,6 +366,9 @@ export type DatabaseQuery = {
   // sends it along; otherwise read only when a rollup, subtask progress or a
   // sort or search by a relation needs it.
   related?: Related;
+  // Properties left out besides those hidden from the person: no values,
+  // and nothing filtered or sorted by them.
+  hidden?: ReadonlySet<string>;
   // Only the number of records the view shows.
   countOnly?: boolean;
   // The reader's role on the database page, when known.
@@ -418,7 +421,7 @@ export async function queryDatabaseRows(
   const query = options.query || "";
   const offset = Math.max(0, options.offset || 0);
   const role = options.role !== undefined ? options.role : await pageRole(user, page);
-  const hidden = await hiddenFieldsFor(user, page, undefined, role);
+  const hidden = new Set([...(await hiddenFieldsFor(user, page, undefined, role)), ...(options.hidden ?? [])]);
   const resolve = await rowRoleResolver(user, page, role);
   const labels: QueryLabels | undefined = options.searchIn ? { ...options.labels, searchIn: options.searchIn } : options.labels;
   // "Ich" stands for the reader (lib/me-filter.ts).

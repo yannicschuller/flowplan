@@ -41,7 +41,7 @@ Das Gerät bleibt gekoppelt, auch nach einem Neustart. Für den Dauerbetrieb ric
 
 Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, Ankündigungen (eine Datenbankansicht), Kalender, Boards, Dokumente, Whiteboards als Bild, die Raumübersicht, eine Willkommensseite mit Gästen und einem Bild aus der Mediathek, und QR-Codes. Jeder Inhalt kann eine eigene Dauer haben, sonst gilt der **Wechsel**.
 
-- Du gibst Inhalte **mit deinen Leserechten** frei. Verlierst du den Zugriff oder wird dein Konto deaktiviert, verschwindet der Inhalt vom Display. Die Liste nennt, mit wessen Rechten ein Display zeigt.
+- Du gibst Inhalte **mit deinen Leserechten** frei. Eigenschaften, die nur bestimmte Personen lesen dürfen, und private Einträge erscheinen nie, auch wenn du sie selbst siehst. Verlierst du den Zugriff, verlässt du den Arbeitsbereich oder wird dein Konto deaktiviert, verschwindet der Inhalt vom Display. Die Liste nennt, mit wessen Rechten ein Display zeigt.
 - **Mit meinen Rechten zeigen** übernimmt einen Inhalt, den jemand anderes zugewiesen hat.
 - Seiten aus Ende-zu-Ende-verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen, auch nicht nachträglich.
 - Titel von Seiten, die du nicht lesen darfst, siehst du auch in der Verwaltung nicht.

@@ -283,13 +283,24 @@ test("an administrator assigns only what they may read, and learns no titles fro
   const seen = (await adminDisplays(eve)).displays.find((x) => x.id === d.id)!;
   assert.deepEqual([seen.items[0].title, seen.items[0].unavailable, seen.workspace?.member], [null, false, false]);
   assert.ok(!JSON.stringify(seen).includes("News"));
+  // Nor a greeting's guests; sent back without it, the item stays as it is.
+  const greeting = { type: "welcome", config: { headline: "Hello guests", guests: ["Ms Secret"], text: "" }, seconds: null, slot: "" };
+  const kept = (await act(anna, content(d.id, [greeting]))).displays.find((x) => x.id === d.id)!.items[0];
+  const hers = (await adminDisplays(eve)).displays.find((x) => x.id === d.id)!.items[0];
+  assert.deepEqual([hers.config, hers.title], [null, null]);
+  await act(eve, content(d.id, [{ ...greeting, id: kept.id, config: null, seconds: 45 }]));
+  const after_ = (await adminDisplays(anna)).displays.find((x) => x.id === d.id)!.items[0];
+  assert.deepEqual([after_.config, after_.seconds, after_.sharedBy?.id], [kept.config, 45, anna.id]);
+  assert.equal(await status(() => act(eve, content(d.id, [{ ...greeting, config: null }]))), 400);
+  await act(anna, content(d.id, [item(news)]));
   assert.deepEqual((await act(eve, { action: "targets", workspaceId: wid, type: "page" })).targets, []);
   assert.deepEqual((await act(anna, { action: "targets", workspaceId: wid, type: "page", query: "sal" })).targets.map((x: any) => x.title), ["Sales"]);
   assert.equal(await status(() => act(anna, content(d.id, [item(randomUUID())]))), 404);
   assert.equal(await status(() => act(anna, content(d.id, [{ ...item(news), config: { pageId: news, extra: 1 } }]))), 400);
+  const again = (await adminDisplays(anna)).displays.find((x) => x.id === d.id)!.items[0];
   // Protected pages are refused when assigned, and later when read.
   await run("UPDATE pages SET protected_at=? WHERE id=?", Date.now(), news);
-  assert.equal((await call(`content/${stored.id}`, { token: d.token })).body.type, "unavailable");
+  assert.equal((await call(`content/${again.id}`, { token: d.token })).body.type, "unavailable");
   assert.equal(await status(() => act(anna, content(d.id, [item(news)]))), 409);
   await run("UPDATE pages SET protected_at=NULL WHERE id=?", news);
   const actions = (await all<{ action: string; detail: string }>("SELECT action,detail FROM audit WHERE resource_id=?", d.id)).map((a) => a.action);

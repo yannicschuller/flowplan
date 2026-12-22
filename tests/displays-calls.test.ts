@@ -366,14 +366,14 @@ test("the code: only where allowed and awake, and guessing it is limited", async
   assert.equal(await share(await newDisplay(null)), null, "without a room");
   const tv = await newDisplay(roomId);
   const s = await share(tv);
-  assert.match(s.code, /^\d{6}$/);
+  assert.match(s.code, /^[2-9A-HJKMNP-Z]{8}$/);
   assert.equal(s.url, `${ORIGIN}/share-screen/${s.code}`);
   assert.equal(s.active, null);
   assert.ok(s.expiresAt - Date.now() <= 15 * MIN);
   assert.equal((await share(tv)).code, s.code, "the same until it is used or old");
 
   const from = { ip: "192.0.2.9" };
-  const wrongCode = s.code === "000000" ? "000001" : "000000";
+  const wrongCode = s.code === "22222222" ? "33333333" : "22222222";
   assert.deepEqual([(await page("open", { code: wrongCode }, from)).status, (await page("open", { code: "" }, from)).body.code], [404, "wrong_code"]);
   assert.equal((await page("open", { code: s.code }, { ...from, origin: "https://evil.example" })).status, 403);
   for (let i = 0; i < 8; i++) await page("open", { code: wrongCode }, from);
@@ -395,7 +395,7 @@ test("the code: only where allowed and awake, and guessing it is limited", async
 test("sharing: one laptop per code, a screen and nothing else, the display watches and stops it", async () => {
   const tv = await newDisplay(await newRoom("Share"));
   const { code } = await share(tv);
-  const [one_, two] = await Promise.all([page("open", { code }), page("open", { code: `${code.slice(0, 3)} ${code.slice(3)}` })]);
+  const [one_, two] = await Promise.all([page("open", { code }), page("open", { code: `${code.slice(0, 4)} ${code.slice(4).toLowerCase()}` })]);
   assert.deepEqual([one_.status, two.status].sort(), [200, 404]);
   const { ticket, display: name } = (one_.status === 200 ? one_ : two).body;
   assert.equal(name, "TV");

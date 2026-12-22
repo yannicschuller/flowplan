@@ -18,7 +18,7 @@ import { checkOrigin } from "../auth";
 import { ct } from "../content-locale";
 import { httpsInstance } from "../instance-https";
 import { readOnlyState } from "../instance-read-only";
-import { DISPLAY_IDLE_MS, DisplayError, displaysOff, displaysOn, endDisplayToken, type DisplayRow } from "./store";
+import { DISPLAY_IDLE_MS, DisplayError, displaysOff, displaysOn, endDisplayToken, type DisplayRow, withOpenRoom } from "./store";
 
 export const DISPLAY_COOKIE = "flowplan-display";
 const TOKEN = /^fpt_[A-Za-z0-9_-]{43}$/;
@@ -53,7 +53,7 @@ export async function displayFromRequest(req: Request, now = Date.now()): Promis
   const found = displayTokenOf(req.headers);
   if (!found) throw unauthorized();
   const tokenHash = hashDisplayToken(found.token);
-  const display = await one<DisplayRow>("SELECT * FROM displays WHERE token_hash=?", tokenHash);
+  const display = await withOpenRoom(await one<DisplayRow>("SELECT * FROM displays WHERE token_hash=?", tokenHash));
   if (!display) throw unauthorized();
   const seen = Number(display.last_seen_at ?? display.paired_at);
   if (now - seen > DISPLAY_IDLE_MS) {
@@ -72,6 +72,6 @@ export async function displayFromRequest(req: Request, now = Date.now()): Promis
 }
 // Still the same token (a running event stream asks every 20 seconds).
 export async function displayAlive(id: string, tokenHash: string) {
-  const display = await one<DisplayRow>("SELECT * FROM displays WHERE id=? AND token_hash=?", id, tokenHash);
+  const display = await withOpenRoom(await one<DisplayRow>("SELECT * FROM displays WHERE id=? AND token_hash=?", id, tokenHash));
   return display && (await displaysOn()) ? display : null;
 }

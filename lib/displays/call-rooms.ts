@@ -232,7 +232,7 @@ export async function joinRoomCall(display: DisplayRow, input: unknown, lang: Lo
   // notices it (callFollower).
   await run(
     `INSERT INTO call_rooms(call_id,room_id,display_id,slot_id,name,speaker,media,joined_at,seen_at) VALUES(?,?,?,?,?,?,NULL,?,?)
-     ON CONFLICT(call_id,room_id) DO UPDATE SET display_id=excluded.display_id,slot_id=excluded.slot_id,name=excluded.name,seen_at=excluded.seen_at${existing?.display_id === display.id ? "" : ",media=NULL"}`,
+     ON CONFLICT(call_id,room_id) DO UPDATE SET display_id=excluded.display_id,slot_id=excluded.slot_id,name=excluded.name,speaker=excluded.speaker,seen_at=excluded.seen_at${existing?.display_id === display.id ? "" : ",media=NULL"}`,
     call.id,
     roomId,
     display.id,

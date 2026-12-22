@@ -1,6 +1,7 @@
 // The stored displays (#1473, docs/specs/displays.md): rows, their parsing
 // and the sweep. A leaf module (the database and the instance settings
 // only), so the operations worker can load it without the rest.
+import { openRooms } from "../rooms/store";
 import { all, one, run } from "../db";
 import { HttpError } from "../auth";
 import { ct } from "../content-locale";
@@ -84,7 +85,11 @@ export const displaysOn = async () => (await instanceSettings()).displays;
 export const presentDisplays = async (user: Identity, workspaceId: string) =>
   (await displaysOn()) && !user.apiScope && !user.demo && !!(await one("SELECT 1 FROM displays d WHERE d.workspace_id=? AND d.present=1 AND d.token_hash IS NOT NULL AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=d.workspace_id AND g.user_id=?) LIMIT 1", workspaceId, user.id));
 
-export const displayRow = async (id: string) => await one<DisplayRow>("SELECT * FROM displays WHERE id=?", id);
+// A display's room counts only while it is open to the display's workspace.
+export async function withOpenRoom<T extends DisplayRow | undefined>(row: T): Promise<T> {
+  return row?.room_id && !(await openRooms([row.room_id], row.workspace_id)).length ? { ...row, room_id: null } : row;
+}
+export const displayRow = async (id: string) => await withOpenRoom(await one<DisplayRow>("SELECT * FROM displays WHERE id=?", id));
 
 export function scheduleOf(row: Pick<DisplayRow, "schedule">): DisplaySchedule {
   try {
