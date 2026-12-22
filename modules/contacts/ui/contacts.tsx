@@ -399,7 +399,7 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
           active={!!status?.carddav}
           properties={status?.carddavProperties}
           onClose={() => setDialog(null)}
-          onChange={(on, properties) => refreshStatus({ carddav: on, ...(properties ? { carddavProperties: properties } : {}) })}
+          onChange={(on, properties) => refreshStatus({ carddav: on, ...(!!properties && { carddavProperties: properties }) })}
         />
       )}
     </>
@@ -715,7 +715,7 @@ function CardDavDialog({
   const [access, setAccess] = useState<{ server: string; addressBook: string; username: string; password: string } | null>(null);
   // Which properties the phone gets: as the current access, else all.
   const [chosen, setChosen] = useState<Set<CardProperty>>(() => new Set(properties ?? CARD_PROPERTIES));
-  const label: Record<CardProperty, string> = {
+  const label = {
     company: t("Firma", "Company"),
     position: t("Position", "Position"),
     email: t("E-Mail", "E-mail"),
@@ -726,7 +726,7 @@ function CardDavDialog({
     tags: t("Tags", "Tags"),
     note: t("Notizen", "Notes"),
     photo: t("Foto", "Photo"),
-  };
+  } satisfies Record<CardProperty, string>;
   const picked = () => CARD_PROPERTIES.filter((p) => chosen.has(p));
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -738,7 +738,7 @@ function CardDavDialog({
       const r = await api<{ server: string; addressBook: string; username: string; password: string }>("/api/contacts", {
         action,
         pageId,
-        ...(action === "carddav.create" ? { properties: picked() } : {}),
+        ...(action === "carddav.create" && { properties: picked() }),
       });
       setAccess(action === "carddav.create" ? r : null);
       await onChange(action === "carddav.create", action === "carddav.create" ? picked() : undefined);
@@ -812,12 +812,12 @@ function CardDavDialog({
           </>
         ) : (
           <>
-          <fieldset className="carddav-properties">
-            <legend>{t("Was das Adressbuch zeigt", "What the address book shows")}</legend>
-            <p className="muted small">{t("Der Name immer, dazu:", "The name always, and:")}</p>
-            <div className="carddav-property-list">
+          <fieldset className="m-0 display-grid gap-fixed-4 [border:0] p-0">
+            <legend className="p-0 text-md font-semibold">{t("Was das Adressbuch zeigt", "What the address book shows")}</legend>
+            <p className="muted small m-0">{t("Der Name immer, dazu:", "The name always, and:")}</p>
+            <div className="display-grid grid-cols-[repeat(auto-fill,minmax(8.125rem,1fr))] gap-x-fixed-12 gap-y-fixed-4">
               {CARD_PROPERTIES.map((p) => (
-                <label key={p} className="carddav-property">
+                <label key={p} className="m-0 flex cursor-pointer flex-row items-center gap-fixed-8 text-md">
                   <input
                     type="checkbox"
                     checked={chosen.has(p)}
@@ -835,7 +835,7 @@ function CardDavDialog({
                 </label>
               ))}
             </div>
-            {active && <p className="muted small">{t("Eine geänderte Auswahl gilt mit dem neuen Passwort.", "A changed choice applies with the new password.")}</p>}
+            {active && <p className="muted small m-0">{t("Eine geänderte Auswahl gilt mit dem neuen Passwort.", "A changed choice applies with the new password.")}</p>}
           </fieldset>
           <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
             <button className="button" disabled={busy} onClick={() => {

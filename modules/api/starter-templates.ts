@@ -171,7 +171,7 @@ async function applyTemplatePages(parentId: string, userId: string, template: Ca
     for (const spec of template.dashboards) {
       const pid = await createPage(parent.workspace_id, parent.space_id, userId, spec.name, "dashboard", parentId);
       const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
-      await saveDashboard(page, spec.tiles.map((t) => ("source" in t && typeof t.source === "string" ? { ...t, source: target(t.source) } : t)));
+      await saveDashboard(page, spec.tiles.map((t) => ("source" in t ? { ...t, source: target(t.source) } : t)));
       pages.set(spec.key, pid);
     }
   return pages;

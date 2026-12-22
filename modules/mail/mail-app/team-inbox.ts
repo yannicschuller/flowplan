@@ -8,6 +8,7 @@
 // Message-ID, so the same conversation is found in every member's browser
 // and in every folder. Pure (the hash uses WebCrypto), for
 // tests/mail-team-inbox.test.ts.
+import { jsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import { idsOf } from "./threads";
 
 export type TeamStatus = "open" | "waiting" | "done";
@@ -33,28 +34,28 @@ export const TEAM_INBOX_MAX_CHARS = 360_000;
 export const emptyTeamInbox = (): TeamInbox => ({ v: 1, items: {} });
 
 const KEY = /^[0-9a-f]{32}$/;
-const isStatus = (value: unknown): value is TeamStatus => TEAM_STATUSES.includes(value as TeamStatus);
-const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+const isText = (value: JsonValue | undefined): value is string => typeof value === "string";
+const isNumber = (value: JsonValue | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+const isObject = (value: JsonValue | undefined) => value instanceof Object;
+const str = (value: JsonValue | undefined, max: number) => (isText(value) ? value.slice(0, max) : "");
+const num = (value: JsonValue | undefined) => (isNumber(value) ? value : 0);
 
 // What a browser decrypted, checked: unknown or broken entries are left out.
-export function normalizeTeamInbox(value: unknown): TeamInbox {
+export function normalizeTeamInbox(value: JsonValue): TeamInbox {
   const out = emptyTeamInbox();
-  const items = (value as { items?: unknown } | null)?.items;
-  if (!items || typeof items !== "object") return out;
-  for (const [key, raw] of Object.entries(items as Record<string, unknown>)) {
-    if (!KEY.test(key) || !raw || typeof raw !== "object") continue;
-    const item = raw as Record<string, unknown>;
+  for (const [key, raw] of Object.entries(jsonMembers(jsonMembers(value).items))) {
+    if (!KEY.test(key) || !isObject(raw)) continue;
+    const item = jsonMembers(raw);
     const notes = Array.isArray(item.notes)
       ? item.notes
-          .filter((n): n is Record<string, unknown> => !!n && typeof n === "object")
+          .map((note) => jsonMembers(note))
           .map((n) => ({ id: str(n.id, 40), author: str(n.author, 64), text: str(n.text, TEAM_NOTE_MAX), at: num(n.at) }))
           .filter((n) => n.id && n.text)
           .slice(-TEAM_NOTES_PER_CONVERSATION)
       : [];
     out.items[key] = {
-      assignee: typeof item.assignee === "string" && item.assignee ? item.assignee.slice(0, 64) : null,
-      status: isStatus(item.status) ? item.status : "open",
+      assignee: isText(item.assignee) && item.assignee ? item.assignee.slice(0, 64) : null,
+      status: TEAM_STATUSES.find((status) => status === item.status) ?? "open",
       notes,
       at: num(item.at),
     };

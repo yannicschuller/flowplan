@@ -5,7 +5,9 @@
 // "1,234.5" both read right; a lone separator before exactly three digits
 // ("1,234", "1.234") is the thousands separator of the UI language and its
 // decimal separator otherwise.
+import { isCellNumber } from "./empty-value";
 import { parseNumber } from "./table-database";
+import type { Row } from "@/modules/shared/types";
 
 export type DecimalSeparator = "." | ",";
 
@@ -38,8 +40,8 @@ export function parseNumberInput(raw: string, decimal: DecimalSeparator): number
 
 // A stored number as the input shows it: no grouping, the language's
 // decimal separator – so reading it back gives the same number.
-export function numberDraft(value: unknown, decimal: DecimalSeparator): string {
-  if (typeof value !== "number" || !Number.isFinite(value)) return value === null || value === undefined ? "" : String(value);
+export function numberDraft(value: Row["cells"][string], decimal: DecimalSeparator): string {
+  if (!isCellNumber(value) || !Number.isFinite(value)) return value === null || value === undefined ? "" : String(value);
   const text = String(value);
   return decimal === "," && !/e/i.test(text) ? text.replace(".", ",") : text;
 }

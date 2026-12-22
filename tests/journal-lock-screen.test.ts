@@ -11,9 +11,12 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scryptSync } from "node:crypto";
+import { z } from "zod";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-journal-lock-screen-"));
-const { run, id, one } = await import("../modules/platform/db");
+const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const journals = await import("../modules/journal/journal-extras");
@@ -21,24 +24,26 @@ const journals = await import("../modules/journal/journal-extras");
 async function account(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const person: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return person;
 }
 const owner = await account("Olga"),
   editor = await account("Eddi");
 const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await api.command(as, input)) as { id: string };
-const space = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-type Locked = { journalId: string; title?: string; icon?: string; digits?: number | null };
-const locked = async (as: Identity, page: string) => ((await api.pageData(as, page)) as { locked?: Locked }).locked;
+const act = async (input: JsonMembers, as = owner) => await api.command(as, input);
+const make = async (input: JsonMembers) => createdResult(await act(input)).id;
+const space = await make({ action: "space.create", workspaceId: wid, name: "Team" });
+const lockedPage = z.object({ locked: z.object({ journalId: z.string(), title: z.string().optional(), icon: z.string().optional(), digits: z.number().nullish() }).optional() });
+const locked = async (as: Identity, page: string) => lockedPage.parse(await api.pageData(as, page)).locked;
 
 test("the lock screen gets the journal's title, icon and the PIN's length", async () => {
-  const j = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Olgas Tagebuch", kind: "journal" })).id;
+  const j = await make({ action: "page.create", workspaceId: wid, spaceId: space, title: "Olgas Tagebuch", kind: "journal" });
   await run("UPDATE pages SET icon=? WHERE id=?", "📔", j);
   let current = "";
   for (const pin of ["123456", "1234567", "12345678"]) {
     // Changing it needs the current PIN.
-    await act({ action: "journal.lock", pageId: j, pin, ...(current ? { current } : {}) });
+    await act({ action: "journal.lock", pageId: j, pin, ...(!!current && { current }) });
     current = pin;
     const info = await locked(editor, j);
     assert.equal(info?.journalId, j);
@@ -53,7 +58,7 @@ test("the lock screen gets the journal's title, icon and the PIN's length", asyn
 });
 
 test("a PIN set before the length was kept: no length, and it still opens", async () => {
-  const j = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Altes Tagebuch", kind: "journal" })).id;
+  const j = await make({ action: "page.create", workspaceId: wid, spaceId: space, title: "Altes Tagebuch", kind: "journal" });
   await act({ action: "journal.lock", pageId: j, pin: "246810" });
   const salt = "00112233445566778899aabbccddeeff";
   await run("UPDATE journal_settings SET lock_hash=? WHERE page_id=?", `${salt}:${scryptSync("4711", salt, 32).toString("hex")}`, j);

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity, View } from "../modules/shared/types";
 import { CONVERTED_OPTIONS_MAX, optionsFromValues } from "../modules/database-model/select-conversion";
 
@@ -22,12 +23,12 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Conversion"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async (body: JsonMembers): Promise<any> => await command(owner, body);
 const table: View = { id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] };
 const board: View = { id: "b", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] };
 
-async function databaseWith(values: unknown[]) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Orders" })).id as string;
+async function databaseWith(values: string[]) {
+  const pageId: string = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Orders" })).id;
   await act({
     action: "database.update",
     pageId,

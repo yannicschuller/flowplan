@@ -5,6 +5,7 @@ import { z } from "zod";
 import { FakeMailServer, sampleMessages, type FakeMessage } from "../../tests/helpers/fake-mail-server";
 import { hasOpenssl } from "../../tests/helpers/mail-net";
 import { createVault } from "../../modules/mail/mail-vault";
+import type { JsonValue } from "../../modules/shared/json-value";
 import type { SceneContext } from "./types";
 
 // The mail client's scenes (docs/specs/mail.md, modules/mail/ui): a local
@@ -18,6 +19,8 @@ import type { SceneContext } from "./types";
 export const GALLERY_MAIL_HOST = "mail-gallery.flowplan.test";
 const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
 const storedVault = z.object({ vault: z.object({ identity: z.object({ publicKey: z.string() }).optional() }).nullable() });
+const signedIn = z.object({ user: z.object({ id: z.string() }).nullish() });
+const inboxSave = z.object({ action: z.literal("inbox.save") });
 export const GALLERY_MAIL = { user: `ada@${GALLERY_MAIL_HOST}`, password: "gallery-imap-1", passphrase: "gallery mail passphrase" };
 
 let server: FakeMailServer | null = null;
@@ -110,7 +113,7 @@ export async function openGalleryMail(page: Page, ctx: SceneContext, hash = "#ma
 // `team`: its team inbox (#1442, modules/mail/mail-app/team-inbox.ts), made for the
 // gallery account's user id and encrypted with the same mailbox key; GET
 // /api/mail/shares?inbox= returns it, saving is answered as if stored.
-export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext, options: { team?: (me: string, grace: string) => Promise<unknown> } = {}) {
+export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext, options: { team?: (me: string, grace: string) => Promise<JsonValue> } = {}) {
   const { encryptShare, encryptShareInbox, newMailboxKey, sealMailboxKey } = await import("../../modules/mail/mail-vault");
   const shareId = "6a1f2c3d-4b5e-4f60-8a7b-9c0d1e2f3a4b";
   const mailboxKey = newMailboxKey(1);
@@ -121,15 +124,15 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext, o
     await page.route(
       (url) => url.pathname.endsWith("/api/mail/shares") && url.searchParams.has("inbox"),
       async (route) => {
-        const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
+        const me = signedIn.parse(await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "";
         await route.fulfill({ json: { inbox: { keyVersion: 1, version, data: await encryptShareInbox(await mailboxKey, shareId, await team(me, graceId)) } } });
       },
     );
     await page.route(
       (url) => url.pathname.endsWith("/api/mail/shares"),
       async (route) => {
-        const body = route.request().method() === "POST" ? (route.request().postDataJSON() as { action?: string } | null) : null;
-        if (body?.action !== "inbox.save") return route.fallback();
+        const body = route.request().method() === "POST" ? route.request().postDataJSON() : null;
+        if (!inboxSave.safeParse(body).success) return route.fallback();
         await route.fulfill({ json: { version: ++version } });
       },
     );
@@ -168,7 +171,7 @@ export async function routeGallerySharedMailbox(page: Page, ctx: SceneContext, o
             updatedAt: Date.now(),
             data: await encryptShare(key, shareId, account),
             myKey: await sealMailboxKey(key, publicKey, shareId),
-            people: [{ userId: ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id as string) || "00000000-0000-4000-8000-00000000a002", name: "Ada Lovelace" }, { userId: "00000000-0000-4000-8000-00000000a003", name: "Alan Turing" }],
+            people: [{ userId: signedIn.parse(await (await ctx.api.get("/api/bootstrap")).json()).user?.id || "00000000-0000-4000-8000-00000000a002", name: "Ada Lovelace" }, { userId: "00000000-0000-4000-8000-00000000a003", name: "Alan Turing" }],
             holders: [],
             pending: [],
             waiting: [],

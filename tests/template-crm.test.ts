@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
+import { z } from "zod";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-crm-tpl-"));
 const { run, one, all, id } = await import("../modules/platform/db");
@@ -22,6 +23,8 @@ const { isContactsDatabase } = await import("../modules/contacts/contacts");
 const { offlineTemplate } = await import("../modules/offline/offline-create");
 const { OFFICIAL_SKIPPED } = await import("../modules/marketplace/marketplace-official");
 const { dashboardData } = await import("../modules/home/dashboard");
+import { createdResult } from "./helpers/created-result";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Field, Page, Row, View } from "../modules/shared/types";
 
 const uid = id();
@@ -30,13 +33,21 @@ const token = randomBytes(16).toString("hex");
 await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
 const ana = (await identityFromToken(token))!;
 
-type Db = { id: string; title: string; fields: Field[]; views: View[]; settings: Record<string, unknown>; rows: Row[] };
+type Db = { id: string; title: string; fields: Field[]; views: View[]; settings: JsonMembers; rows: Row[] };
+const storedCells = (text: string): Row["cells"] => JSON.parse(text);
+const links = z.array(z.string());
+const numberTile = z.object({ value: z.number() });
+const viewTile = z.object({ view: z.string() });
+const chartTile = z.object({
+  rows: z.array(z.object({ cells: z.record(z.string(), z.json().optional()) })),
+  view: z.object({ chart: z.object({ kind: z.string(), xField: z.string(), yField: z.string().optional(), aggregate: z.string(), dateBucket: z.string().optional() }) }),
+});
 async function make(locale: "de" | "en", workspaceName = "CRM") {
   const wid = await createWorkspace(uid, workspaceName);
   const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-  const { id: start } = (await withContentLocale(locale, () =>
+  const { id: start } = createdResult(await withContentLocale(locale, () =>
     command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "", kind: "document", starterTemplate: "crmSuite" }),
-  )) as { id: string };
+  ));
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", start))!.html;
   const spec = catalogFor(locale).crmSuite.pages!;
   const children = await all<{ id: string; title: string }>("SELECT id,title FROM pages WHERE parent_id=? AND kind='database' ORDER BY position", start);
@@ -44,7 +55,7 @@ async function make(locale: "de" | "en", workspaceName = "CRM") {
   const pages = new Map<string, Db>();
   for (const [i, child] of children.entries()) {
     const db = (await one<{ fields: string; views: string; settings: string | null; version: number }>("SELECT fields,views,settings,version FROM databases WHERE page_id=?", child.id))!;
-    const rows = (await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? ORDER BY position", child.id)).map((r) => ({ id: r.id, cells: JSON.parse(r.cells) }) as Row);
+    const rows = (await all<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", child.id)).map((r) => ({ ...r, cells: storedCells(r.cells) }));
     pages.set(spec[i].key, { id: child.id, title: child.title, fields: JSON.parse(db.fields), views: JSON.parse(db.views), settings: JSON.parse(db.settings || "{}"), rows });
     // The same validation as a change in the app.
     await command(ana, { action: "database.update", pageId: child.id, version: db.version, fields: JSON.parse(db.fields), views: JSON.parse(db.views) });
@@ -79,12 +90,12 @@ test("CRM: deals, contacts and companies linked both ways, the pipeline board an
   assert.equal(pairs.length, 3);
   const demir = companies.rows.find((r) => r.cells.title === "Demir & Partner")!;
   const aylin = contacts.rows.find((r) => r.cells.lastName === "Demir")!;
-  const demirDeals = deals.rows.filter((r) => (r.cells.company as string[]).includes(demir.id));
+  const demirDeals = deals.rows.filter((r) => links.parse(r.cells.company).includes(demir.id));
   assert.equal(demirDeals.length, 2);
-  assert.deepEqual([...(demir.cells.deals as string[])].sort(), demirDeals.map((r) => r.id).sort());
+  assert.deepEqual(links.parse(demir.cells.deals).sort(), demirDeals.map((r) => r.id).sort());
   assert.deepEqual(demir.cells.contacts, [aylin.id]);
   assert.deepEqual(aylin.cells.companies, [demir.id]);
-  assert.equal((aylin.cells.deals as string[]).length, 2);
+  assert.equal(links.parse(aylin.cells.deals).length, 2);
   // The stages, with colours; won and lost count as done.
   const stage = deals.fields.find((f) => f.id === "stage")!;
   assert.deepEqual(stage.options, ["Lead", "Qualifiziert", "Angebot", "Verhandlung", "Gewonnen", "Verloren"]);
@@ -117,24 +128,24 @@ test("CRM: the dashboard shows pipeline per stage, forecast per month, won and l
   assert.ok(made.html.includes(`/#page=${made.dashboard!.id}`), "the start page links to the dashboard");
   for (const page of made.pages.values()) assert.ok(made.html.includes(`/#page=${page.id}`), `link to ${page.title}`);
   assert.doesNotMatch(made.html, /#page=@/);
-  const { tiles, data } = (await dashboardData(ana, made.dashboard!, "owner")) as { tiles: { id: string; type: string; source?: string }[]; data: Record<string, Record<string, unknown>> };
+  const { tiles, data } = await dashboardData(ana, made.dashboard!, "owner");
   assert.deepEqual(tiles.map((t) => [t.id, t.type]), [["open", "number"], ["forecast", "number"], ["won", "number"], ["lost", "number"], ["stages", "chart"], ["months", "chart"], ["closed", "chart"], ["board", "view"]]);
-  assert.ok(tiles.every((t) => t.source === deals.id), "every tile reads the deals");
+  assert.ok(tiles.every((t) => "source" in t && t.source === deals.id), "every tile reads the deals");
   for (const t of tiles) assert.equal(data[t.id].available, true, `${t.id} available`);
-  assert.equal(data.open.value, 24000 + 9500 + 14000 + 4000);
-  assert.equal(data.forecast.value, 14400 + 2850 + 11200 + 400);
-  assert.equal(data.won.value, 6000);
-  assert.equal(data.lost.value, 3000);
+  assert.equal(numberTile.parse(data.open).value, 24000 + 9500 + 14000 + 4000);
+  assert.equal(numberTile.parse(data.forecast).value, 14400 + 2850 + 11200 + 400);
+  assert.equal(numberTile.parse(data.won).value, 6000);
+  assert.equal(numberTile.parse(data.lost).value, 3000);
   // The charts: per stage over the open deals, per month of the close date
   // summing the weighted value (computed on the server), won against lost.
-  const months = data.months as { rows: Row[]; view: View };
-  assert.deepEqual([months.view.chart!.xField, months.view.chart!.yField, months.view.chart!.aggregate, months.view.chart!.dateBucket], ["close", "weighted", "sum", "month"]);
+  const months = chartTile.parse(data.months);
+  assert.deepEqual([months.view.chart.xField, months.view.chart.yField, months.view.chart.aggregate, months.view.chart.dateBucket], ["close", "weighted", "sum", "month"]);
   assert.equal(months.rows.reduce((n, r) => n + Number(r.cells.weighted), 0), 28850);
-  const stages = data.stages as { rows: Row[]; view: View };
-  assert.deepEqual([stages.view.chart!.xField, stages.view.chart!.yField, stages.rows.length], ["stage", "amount", 4]);
-  const closed = data.closed as { rows: Row[]; view: View };
-  assert.deepEqual([closed.view.chart!.kind, closed.rows.map((r) => r.cells.stage).sort()], ["donut", ["Gewonnen", "Verloren"]]);
-  assert.equal((data.board as { view: string }).view, "pipeline");
+  const stages = chartTile.parse(data.stages);
+  assert.deepEqual([stages.view.chart.xField, stages.view.chart.yField, stages.rows.length], ["stage", "amount", 4]);
+  const closed = chartTile.parse(data.closed);
+  assert.deepEqual([closed.view.chart.kind, closed.rows.map((r) => r.cells.stage).sort()], ["donut", ["Gewonnen", "Verloren"]]);
+  assert.equal(viewTile.parse(data.board).view, "pipeline");
 });
 
 test("CRM: in English, the same structure, and no dashboard where dashboards are off (#1443)", async () => {
@@ -148,12 +159,12 @@ test("CRM: in English, the same structure, and no dashboard where dashboards are
   assert.ok(made.html.includes("How your CRM is organised"));
   const de = templateCatalog.crmSuite,
     en = templateCatalogEn.crmSuite;
-  const shape = (t: typeof de) => [
+  const outline = (t: typeof de) => [
     t.pages!.map((p) => [p.key, p.fields.map((f) => [f.id, f.type, f.relationPage]), p.views.map((v) => v.id), (p.rows || []).map((r) => r.ref)]),
     t.dashboards!.map((d) => [d.key, d.tiles.map((x) => [x.id, x.type])]),
     t.links,
   ];
-  assert.deepEqual(shape(en), shape(de));
+  assert.deepEqual(outline(en), outline(de));
   // Made on the server only; no marketplace package (it carries one page).
   assert.equal(offlineTemplate("crmSuite", de), false);
   assert.ok(OFFICIAL_SKIPPED.includes("crmSuite"));
@@ -162,9 +173,9 @@ test("CRM: in English, the same structure, and no dashboard where dashboards are
   const wid = await createWorkspace(uid, "CRM off");
   await run("UPDATE workspaces SET modules_off=? WHERE id=?", JSON.stringify(["dashboards"]), wid);
   const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-  const { id: start } = (await withContentLocale("de", () =>
+  const { id: start } = createdResult(await withContentLocale("de", () =>
     command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "", kind: "document", starterTemplate: "crmSuite" }),
-  )) as { id: string };
+  ));
   assert.equal(await one("SELECT id FROM pages WHERE parent_id=? AND kind='dashboard'", start), undefined);
   assert.equal((await all("SELECT id FROM pages WHERE parent_id=? AND kind='database'", start)).length, 3);
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", start))!.html;

@@ -56,7 +56,6 @@ import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { hiddenRowIds, visibleRows } from "@/modules/record-access/row-access";
-import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { fixedLanguage } from "@/modules/platform/user-locale";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { personJobs } from "@/modules/platform/background-jobs";

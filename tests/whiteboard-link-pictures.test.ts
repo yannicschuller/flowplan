@@ -14,6 +14,7 @@ import { join } from "node:path";
 import * as Y from "yjs";
 import sharp from "sharp";
 import type { Identity, Page } from "../modules/shared/types";
+import type { Props } from "../modules/publishing/share-canvas";
 import { tcpAddress } from "./helpers/tcp-address";
 import { tokenResult } from "./helpers/token-result";
 import { createdResult } from "./helpers/created-result";
@@ -294,7 +295,7 @@ test("the still picture of a shared or published board shows what the link's liv
   const board = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Retro", kind: "whiteboard" });
   const hidden = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Intern", kind: "document" });
   const state = new Y.Doc();
-  const put = (key: string, props: Record<string, unknown>) => {
+  const put = (key: string, props: Props) => {
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     state.getMap("items").set(key, map);
@@ -308,21 +309,21 @@ test("the still picture of a shared or published board shows what the link's liv
   put("timeline", { type: "timeline", x: 400, y: 400, w: 300, h: 100, z: 7, timeline: { scale: "month", start: "2026-01-01", end: "2026-03-01", source: { pageId: hidden, startField: "when" } } });
   put("ownline", { type: "timeline", x: 400, y: 600, w: 300, h: 100, z: 8, timeline: { scale: "month", start: "2026-01-01", end: "2026-03-01" } });
   await writeWhiteboard(board, Y.encodeStateAsUpdate(state));
-  const token = ((await command(owner, { action: "share.create", pageId: board, role: "viewer", includeChildren: false, name: "viewer" })) as { token: string }).token;
-  const page = (await one("SELECT * FROM pages WHERE id=?", board)) as never;
+  const token = tokenResult(await command(owner, { action: "share.create", pageId: board, role: "viewer", includeChildren: false, name: "viewer" })).token;
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", board))!;
   const items = await publicBoardItems(token, page, new Set([board]));
-  const byId = new Map(items.map((item) => [item.id, item as Record<string, unknown>]));
+  const byId = new Map(items.map((item) => [item.id, item]));
   const all = JSON.stringify(items);
   assert.ok(!all.includes("COVERED-MARKER"), "covered notes keep only their outline");
   assert.ok(!all.includes(owner.id), "no user ids");
   assert.ok(!all.includes(hidden), "no pages outside the link");
   assert.deepEqual(Object.keys(byId.get("covered")!).sort(), ["covered", "h", "id", "type", "w", "x", "y", "z"]);
-  for (const key of ["author", "votes", "rowId"]) assert.equal(byId.get("voted")![key], undefined, key);
+  for (const key of ["author", "votes", "rowId"] as const) assert.equal(byId.get("voted")![key], undefined, key);
   assert.equal(byId.get("voted")!.text, "Offen");
   assert.equal(byId.get("card")!.pageId, undefined);
   assert.equal(byId.get("self")!.pageId, board);
-  assert.deepEqual((byId.get("pin")!.messages as { author: string }[]).map((m) => m.author), ["", "guest:abc"]);
+  assert.deepEqual(byId.get("pin")!.messages!.map((m) => m.author), ["", "guest:abc"]);
   assert.equal(byId.get("frame")!.relationGraph, undefined);
   assert.equal(byId.get("timeline")!.timeline, undefined);
-  assert.equal((byId.get("ownline")!.timeline as { start: string }).start, "2026-01-01");
+  assert.equal(byId.get("ownline")!.timeline!.start, "2026-01-01");
 });

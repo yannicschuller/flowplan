@@ -28,8 +28,10 @@ import { sanitizeFileName, verifiedMime } from "@/modules/files/upload-safety";
 import { requireHabitPin, requireQuickTarget } from "./watch-pins";
 import { watchAudioDir, watchAudioPath } from "./watch-audio";
 import { questionText } from "./watch-snapshot";
+import { isWidgetNumber } from "./widget-data";
 import type { WatchCaller } from "./watch-tokens";
-import type { Identity } from "@/modules/shared/types";
+import { parsedJson, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
+import type { Identity, Row } from "@/modules/shared/types";
 
 // command() of modules/api/api.ts, which this module must not import.
 const command: CommandRunner = (user, body) => registeredCommandRunner()(user, body);
@@ -87,19 +89,23 @@ export const watchActionSchemas = {
     .refine((b) => b.value !== undefined || b.delta !== undefined, { message: "value or delta" }),
 } as const;
 export type WatchActionType = keyof typeof watchActionSchemas;
-export const WATCH_ACTION_TYPES = Object.keys(watchActionSchemas) as WatchActionType[];
+const watchActionType = z.keyof(z.object(watchActionSchemas));
+export const WATCH_ACTION_TYPES = watchActionType.options;
 
 export const watchBatchSchema = z.object({
   today: day.optional(),
   zone: z.string().max(100).optional(),
   actions: z
-    .array(z.object({ clientId, type: z.enum(WATCH_ACTION_TYPES as [WatchActionType, ...WatchActionType[]]) }).passthrough())
+    .array(z.object({ clientId, type: watchActionType }).catchall(parsedJson.optional()))
     .min(1)
     .max(MAX_WATCH_ACTIONS),
 });
 
 type Ctx = { caller: WatchCaller; today: string; zone: string };
-type Result = Record<string, unknown>;
+type Result = JsonMembers;
+const batchedTasks = z.object({ done: z.number(), reason: z.string().optional() });
+const addedTask = z.object({ pageId: z.string(), rowId: z.string().nullish() });
+const journalDay = z.object({ dayId: z.string() });
 
 // ---- Tasks ----
 
@@ -144,7 +150,7 @@ async function taskDone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["task.d
   }
   const task = await currentDocTask(ctx.caller.user, ref);
   if (!!Number(task.checked) !== b.done)
-    await command(writerOf(ctx.caller.user), { action: "task.update", pageId: ref.pageId, rowId: ref.rowId, index: task.idx, key: ref.key, checked: b.done, ...(b.done ? { today: ctx.today } : {}) });
+    await command(writerOf(ctx.caller.user), { action: "task.update", pageId: ref.pageId, rowId: ref.rowId, index: task.idx, key: ref.key, checked: b.done, ...(b.done && { today: ctx.today }) });
   return { done: b.done };
 }
 
@@ -166,7 +172,7 @@ async function taskPostpone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["ta
     return { due };
   }
   // A record: its due date property, as "Fälligkeit …" in My tasks does it.
-  const result = (await command(writer, { action: "tasks.batch", items: [{ kind: "record", pageId: ref.pageId, rowId: ref.rowId, due }], op: { kind: "due", due } })) as { done: number; reason?: string };
+  const result = batchedTasks.parse(await command(writer, { action: "tasks.batch", items: [{ kind: "record", pageId: ref.pageId, rowId: ref.rowId, due }], op: { kind: "due", due } }));
   if (!result.done) throw new HttpError(409, result.reason || ct("Diese Aufgabe lässt sich nicht verschieben.", "This task cannot be postponed."));
   return { due };
 }
@@ -188,7 +194,7 @@ export async function storeWatchAudio(user: Identity, file: { name: string; type
   if (!file.bytes.length) throw new HttpError(400, ct("Datei fehlt.", "File missing."));
   if (file.bytes.length > MAX_WATCH_AUDIO) throw new HttpError(413, ct("Die Sprachnotiz ist zu groß.", "The voice note is too large."));
   const mime = verifiedMime(file.type, file.bytes);
-  if (!/^audio\//.test(mime)) throw new HttpError(400, ct("Bitte eine Sprachnotiz senden.", "Please send a voice memo."));
+  if (!mime.startsWith("audio/")) throw new HttpError(400, ct("Bitte eine Sprachnotiz senden.", "Please send a voice memo."));
   // Voice notes not captured yet: a few per person, and they count
   // towards the person's storage like any upload.
   const waiting = await one<{ n: number; bytes: number | null }>("SELECT COUNT(*) n,SUM(size) bytes FROM watch_audio WHERE user_id=?", user.id);
@@ -226,31 +232,31 @@ async function capture(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["capture
     const bytes = readFileSync(watchAudioPath(audio.id));
     const result = await widgetAction(
       user,
-      { action: "capture.upload", targetId, type: "voice", ...(b.text ? { title: b.text.split("\n")[0].slice(0, 300) } : {}), transcribe: !b.text },
+      { action: "capture.upload", targetId, type: "voice", ...(!!b.text && { title: b.text.split("\n")[0].slice(0, 300) }), transcribe: !b.text },
       { name: audio.name, type: audio.mime, bytes },
     );
     await run("DELETE FROM watch_audio WHERE id=?", audio.id);
     rmSync(watchAudioPath(audio.id), { force: true });
-    const { ok: _ok, action: _action, ...rest } = result;
+    const { ok: _ok, action: _action, value: _value, ...rest } = result;
     return rest;
   }
   if (!b.text) throw new HttpError(400, ct("Nichts zum Speichern.", "Nothing to save."));
   const [first, ...more] = b.text.split("\n");
   if (b.target === "task") {
     const locale = contentLocale();
-    const added = (await command(writerOf(user), {
+    const added = addedTask.parse(await command(writerOf(user), {
       action: "task.add",
       workspaceId: b.workspaceId ?? (await firstWorkspace(user)),
       text: b.text.replace(/\s+/g, " ").slice(0, 500),
       today: ctx.today,
       zone: ctx.zone,
-      ...(locale === "de" || locale === "en" || locale === "fr" ? { locale } : {}),
-    })) as { pageId: string; rowId?: string | null };
-    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}) };
+      ...((locale === "de" || locale === "en" || locale === "fr") && { locale }),
+    }));
+    return { pageId: added.pageId, ...(!!added.rowId && { rowId: added.rowId }) };
   }
   const { saveCapture } = await import("./mobile-capture");
-  const saved = (await saveCapture(user, { targetId: b.targetId ?? "inbox", title: first.slice(0, 300), text: more.join("\n").trim() })) as Result;
-  return { pageId: saved.pageId, ...(saved.rowId ? { rowId: saved.rowId } : {}), ...(saved.url ? { url: saved.url } : {}) };
+  const saved = await saveCapture(user, { targetId: b.targetId ?? "inbox", title: first.slice(0, 300), text: more.join("\n").trim() });
+  return { pageId: saved.pageId, ...(!!saved.rowId && { rowId: saved.rowId }), ...(!!saved.url && { url: saved.url }) };
 }
 
 // ---- Chat, mentions, approvals ----
@@ -270,7 +276,7 @@ async function chatReply(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["chat.
   // goes from the phone.
   if (access.encrypted) throw new HttpError(409, ct("In verschlüsselten Bereichen bitte auf dem iPhone antworten.", "In encrypted spaces please reply on the iPhone."));
   const messageId = messageIdFor(user.id, client);
-  await command(writerOf(user), { action: "chat.send", channelId: b.conversation, messageId, text: b.text, ...(b.threadId ? { threadId: b.threadId } : {}) });
+  await command(writerOf(user), { action: "chat.send", channelId: b.conversation, messageId, text: b.text, ...(!!b.threadId && { threadId: b.threadId }) });
   return { messageId };
 }
 
@@ -278,21 +284,22 @@ async function mentionAction(ctx: Ctx, action: "reply" | "read", notification: s
   const { notificationAction } = await import("@/modules/notifications/notification-actions");
   if (!(await one("SELECT 1 FROM notifications WHERE id=? AND user_id=? AND kind='mention'", notification, ctx.caller.user.id)))
     throw new HttpError(404, ct("Benachrichtigung nicht gefunden.", "Notification not found."));
-  const result = await notificationAction(ctx.caller.user, { action, notificationId: notification, ...(replyText ? { text: replyText } : {}) });
+  const result = await notificationAction(ctx.caller.user, { action, notificationId: notification, ...(!!replyText && { text: replyText }) });
   return { unread: result.unread };
 }
 
 async function approvalAnswer(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["approval.answer"]>) {
   const { decideApprovalOnDevice } = await import("@/modules/workflows/actions");
   const approval = await one<{ approvers: string; decision: string | null }>("SELECT approvers,decision FROM workflow_approvals WHERE id=?", b.id);
-  if (!approval || !(JSON.parse(approval.approvers) as string[]).includes(ctx.caller.user.id))
+  const approvers: string[] = approval ? JSON.parse(approval.approvers) : [];
+  if (!approvers.includes(ctx.caller.user.id))
     throw new HttpError(404, ct("Freigabe nicht gefunden.", "Approval not found."));
   const decided = await decideApprovalOnDevice(ctx.caller.user, ctx.caller.device, {
     approvalId: b.id,
     decision: b.approve ? "approved" : "rejected",
     confirmation: b.approve ? b.confirmation : undefined,
   });
-  return { decision: decided.decision, ...("already" in decided && decided.already ? { already: true } : {}) };
+  return { decision: decided.decision, ...("already" in decided && !!decided.already && { already: true }) };
 }
 
 // ---- Journal, habits, quick actions ----
@@ -300,14 +307,14 @@ async function approvalAnswer(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["
 async function journalAnswer(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["journal.answer"]>) {
   const user = ctx.caller.user;
   if (b.mood === undefined && !b.text) throw new HttpError(400, ct("Nichts zum Speichern.", "Nothing to save."));
-  const journalId = b.journalId ?? ((await journalData(widgetContext(user, ctx.today, ctx.zone), {})).journal?.id as string | undefined);
+  const journalId = b.journalId ?? (await journalData(widgetContext(user, ctx.today, ctx.zone), {})).journal?.id;
   if (!journalId) throw new HttpError(404, ct("Kein Journal gefunden.", "No journal found."));
   const { pageAccess } = await import("./mobile-widgets");
   const access = await pageAccess(user, journalId);
   if (!access || access.page.kind !== "journal") throw new HttpError(404, ct("Kein Journal gefunden.", "No journal found."));
   if (access.encrypted) throw new HttpError(409, ct("Für verschlüsselte Seiten nicht verfügbar.", "Not available for encrypted pages."));
   const writer = writerOf(user);
-  const { dayId } = (await command(writer, { action: "journal.roll", pageId: journalId, date: ctx.today, write: true })) as { dayId: string };
+  const { dayId } = journalDay.parse(await command(writer, { action: "journal.roll", pageId: journalId, date: ctx.today, write: true }));
   if (b.mood !== undefined) {
     const { journalSettings } = await import("@/modules/journal/journal-extras");
     const mood = (await journalSettings(journalId)).trackers.find((t) => t.kind === "mood");
@@ -339,22 +346,25 @@ async function quickSet(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["quick.
   const { page, field } = await requireQuickTarget(user, b.pinId, b.rowId);
   const writer = writerOf(user);
   const { row } = await requireRow(writer, page.id, b.rowId, true);
-  const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+  const stored = z.string().safeParse(row.cells);
+  const cells: Row["cells"] = stored.success ? JSON.parse(stored.data) : row.cells;
   const invalid = () => new HttpError(400, ct("Dieser Wert passt nicht zur Eigenschaft.", "This value does not fit the property."));
-  let value: unknown;
+  const chosen = z.string().safeParse(b.value).data;
+  let value: typeof b.value;
   if (field.type === "checkbox") {
-    if (typeof b.value !== "boolean") throw invalid();
+    if (b.value !== true && b.value !== false) throw invalid();
     value = b.value;
   } else if (field.type === "number") {
-    const current = typeof cells[field.id] === "number" ? (cells[field.id] as number) : 0;
+    const before = cells[field.id];
+    const current = isWidgetNumber(before) ? before : 0;
     value = b.delta !== undefined ? current + b.delta : b.value;
-    if (value !== null && (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > 1e15)) throw invalid();
+    if (value !== null && (!isWidgetNumber(value) || !Number.isFinite(value) || Math.abs(value) > 1e15)) throw invalid();
   } else if (field.type === "select") {
-    if (b.value !== null && (typeof b.value !== "string" || !(field.options || []).includes(b.value))) throw invalid();
-    value = b.value ?? "";
+    if (b.value !== null && (chosen === undefined || !(field.options || []).includes(chosen))) throw invalid();
+    value = chosen ?? "";
   } else {
-    if (b.value !== null && typeof b.value !== "string") throw invalid();
-    value = b.value ?? "";
+    if (b.value !== null && chosen === undefined) throw invalid();
+    value = chosen ?? "";
   }
   if (b.delta !== undefined && field.type !== "number") throw invalid();
   await command(writer, { action: "row.update", pageId: page.id, rowId: row.id, version: Number(row.version), cells: { [field.id]: value } });
@@ -363,7 +373,7 @@ async function quickSet(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["quick.
 
 // ---- The batch ----
 
-async function runOne(ctx: Ctx, type: WatchActionType, raw: Record<string, unknown>, client: string): Promise<Result> {
+async function runOne(ctx: Ctx, type: WatchActionType, raw: JsonMembers, client: string): Promise<Result> {
   const user = ctx.caller.user;
   switch (type) {
     case "task.done":
@@ -403,16 +413,16 @@ async function runOne(ctx: Ctx, type: WatchActionType, raw: Record<string, unkno
   }
 }
 
-const fingerprint = (type: string, raw: Record<string, unknown>) => {
+const fingerprint = (type: string, raw: JsonMembers) => {
   const { clientId: _client, ...rest } = raw;
-  const sorted = (value: unknown): unknown =>
-    Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, sorted(v)])) : value;
-  return createHash("sha256").update(JSON.stringify([type, sorted(rest)])).digest("hex");
+  const members = (value: JsonMembers): JsonMembers => Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, v === undefined ? v : sorted(v)]));
+  const sorted = (value: JsonValue): JsonValue => (Array.isArray(value) ? value.map(sorted) : z.util.isObject(value) ? members(value) : value);
+  return createHash("sha256").update(JSON.stringify([type, members(rest)])).digest("hex");
 };
 
-const statusOf = (e: unknown) => (e instanceof HttpError ? e.status : e instanceof z.ZodError || e instanceof SyntaxError ? 400 : 500);
-const messageOf = (e: unknown, status: number) =>
-  status === 500 ? ct("Fehler", "Error") : e instanceof z.ZodError ? ct("Ungültige Anfrage.", "Invalid request.") : localizedMessage((e as Error).message, contentLocale());
+const statusOf = (cause: unknown) => (cause instanceof HttpError ? cause.status : cause instanceof z.ZodError || cause instanceof SyntaxError ? 400 : 500);
+const messageOf = (cause: unknown, status: number) =>
+  status === 500 || !(cause instanceof Error) ? ct("Fehler", "Error") : cause instanceof z.ZodError ? ct("Ungültige Anfrage.", "Invalid request.") : localizedMessage(cause.message, contentLocale());
 
 // Reserves the client id; the stored result when it was done before.
 async function reserve(userId: string, client: string, print: string, now: number): Promise<{ replay?: Result; conflict?: number }> {
@@ -421,13 +431,16 @@ async function reserve(userId: string, client: string, print: string, now: numbe
   const row = await one<{ fingerprint: string; result: string; created_at: number }>("SELECT fingerprint,result,created_at FROM watch_action_log WHERE user_id=? AND client_id=?", userId, client);
   if (!row) return await reserve(userId, client, print, now);
   if (row.fingerprint !== print) return { conflict: 422 };
-  if (row.result) return { replay: JSON.parse(row.result) as Result };
+  if (row.result) {
+    const replay: Result = JSON.parse(row.result);
+    return { replay };
+  }
   if (now - Number(row.created_at) < STALE_RESERVATION_MS) return { conflict: 409 };
   await run("UPDATE watch_action_log SET created_at=? WHERE user_id=? AND client_id=?", now, userId, client);
   return {};
 }
 
-export async function watchActions(caller: WatchCaller, input: unknown, now = Date.now()) {
+export async function watchActions(caller: WatchCaller, input: JsonValue, now = Date.now()) {
   const user = caller.user;
   if (!allow(`watch-actions:${user.id}`, 30, 60_000))
     throw new HttpError(429, ct("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.", "Too many requests in a short time. Please try again later."));
@@ -436,9 +449,8 @@ export async function watchActions(caller: WatchCaller, input: unknown, now = Da
   const ctx: Ctx = { caller, today: base.today, zone: base.zone };
   const results: Result[] = [];
   for (const action of batch.actions) {
-    const raw = action as Record<string, unknown>;
     const { clientId: client, type } = action;
-    const print = fingerprint(type, raw);
+    const print = fingerprint(type, action);
     const head = { clientId: client, type };
     const reserved = await reserve(user.id, client, print, now);
     if (reserved.replay) {
@@ -458,7 +470,7 @@ export async function watchActions(caller: WatchCaller, input: unknown, now = Da
       continue;
     }
     try {
-      const { clientId: _c, type: _t, ...params } = raw;
+      const { clientId: _c, type: _t, ...params } = action;
       const result = await runOne(ctx, type, params, client);
       await run("UPDATE watch_action_log SET result=? WHERE user_id=? AND client_id=?", JSON.stringify(result ?? {}), user.id, client);
       results.push({ ...head, ok: true, ...result });

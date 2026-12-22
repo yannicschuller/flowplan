@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-watch-approvals-"));
@@ -26,7 +27,7 @@ async function watchOf(who: Identity, confirm = true) {
   const secret = randomBytes(32).toString("base64url");
   const issued = await issueWatchToken(
     { user: who, sessionToken: session },
-    { watchId: randomUUID(), name: "Watch", ...(confirm ? { approvalKey: createHash("sha256").update(secret).digest("base64url") } : {}) },
+    { watchId: randomUUID(), name: "Watch", ...(confirm && { approvalKey: createHash("sha256").update(secret).digest("base64url") }) },
   );
   assert.equal(issued.approvals, confirm);
   return { secret, caller: (await watchCaller(`Bearer ${issued.token}`))! };
@@ -47,14 +48,14 @@ async function asking(title: string) {
   return (await one<{ id: string }>("SELECT id FROM workflow_approvals WHERE run_id=?", r.id))!.id;
 }
 const decision = async (approvalId: string) => (await one<{ decision: string | null; decided_by: string | null }>("SELECT decision,decided_by FROM workflow_approvals WHERE id=?", approvalId))!;
-const answer = async (w: { caller: NonNullable<Awaited<ReturnType<typeof watchCaller>>> }, body: Record<string, unknown>) =>
+const answer = async (w: { caller: NonNullable<Awaited<ReturnType<typeof watchCaller>>> }, body: JsonMembers) =>
   (await watchActions(w.caller, { actions: [{ clientId: `a-${randomUUID()}`, type: "approval.answer", ...body }] })).results[0];
 
 test("the snapshot lists the person's open approvals, only theirs", async () => {
   const approvalId = await asking("Listed");
-  const mine = (await watchSnapshot(viewerWatch.caller, {})).body.approvals as { id: string; message: string }[];
+  const mine = (await watchSnapshot(viewerWatch.caller, {})).body.approvals;
   assert.ok(mine.some((a) => a.id === approvalId && a.message === "Pay the invoice?"));
-  const owners = (await watchSnapshot(ownerWatch.caller, {})).body.approvals as { id: string }[];
+  const owners = (await watchSnapshot(ownerWatch.caller, {})).body.approvals;
   assert.ok(!owners.some((a) => a.id === approvalId), "the owner is no approver");
 });
 

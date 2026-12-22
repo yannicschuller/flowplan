@@ -2477,7 +2477,7 @@ export function migrateWatch(d: DatabaseSync) {
 }
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
 }
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!pragmaColumnNames(d, "PRAGMA table_info(journal_settings)").includes("lock_set_by"))
@@ -2497,7 +2497,7 @@ export function migratePublicationSite(d: DatabaseSync) {
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
 }
 export function migrateSharedCommentTokens(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(shared_comments)").all() as { name: string }[]).some((c) => c.name === "token"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(shared_comments)").includes("token"))
     d.exec("ALTER TABLE shared_comments ADD COLUMN token TEXT");
   d.exec("CREATE INDEX IF NOT EXISTS shared_comments_token ON shared_comments(token,page_id) WHERE token IS NOT NULL");
 }
@@ -4298,7 +4298,7 @@ export function migrateCallFeatures(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id);`);
 }
 export function migratePasskeyVerification(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(passkeys)").all() as { name: string }[]).some((c) => c.name === "user_verified"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(passkeys)").includes("user_verified"))
     d.exec("ALTER TABLE passkeys ADD COLUMN user_verified INTEGER");
 }
 export function migrateRelatedPref(d: DatabaseSync) {

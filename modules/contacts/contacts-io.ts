@@ -84,6 +84,7 @@ export async function exportVCards(user: Identity, pageId: string, rowIds?: stri
   return { text: serializeVCards(await contactsAsVCards(user, page, rows), version), count: rows.length, title: page.title };
 }
 
+type ImportResult = { created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number };
 // A .vcf file with one or more cards: new records, or – for cards exported
 // from this database (UID = record id) – updates of those records.
 // `createCompanies`: with a company relation (#1444, modules/contacts/contact-companies.ts)
@@ -108,7 +109,7 @@ export async function importVCards(user: Identity, pageId: string, text: string,
     const categories = [...new Set(contacts.flatMap((c) => c.categories))];
     await ensureOptions(page.id, CONTACT_FIELDS.tags, categories.filter((c) => !missing.includes(c)).slice(0, 200));
     const fields = await contactFields(page.id);
-    const result: { created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number } = { created: 0, updated: 0, skipped: 0 };
+    const result: ImportResult = { created: 0, updated: 0, skipped: 0 };
     // ORG into the company relation, when the database has one.
     const relation = companyRelation(fields);
     const companies = relation

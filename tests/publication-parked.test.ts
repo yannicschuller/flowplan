@@ -8,7 +8,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-parked-"));
 const { id, run, one } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
@@ -24,7 +27,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Kunden"),
   space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string, spaceId = space) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, parentId })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, parentId })).id;
 const tokenOf = async (pageId: string) => (await one<{ public_token: string | null }>("SELECT public_token FROM pages WHERE id=?", pageId))?.public_token ?? null;
 const pageOf = async (pageId: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
 const status = (code: number) => (e: { status?: number }) => e.status === code;
@@ -97,16 +100,18 @@ test("a takedown is not brought back by switching on again", async () => {
 });
 
 test("a space's publication comes back with its address and password", async () => {
-  const site = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Website" })) as { id: string }).id;
+  const site = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Website" })).id;
   const start = await create("Start", undefined, site);
   await create("Über uns", undefined, site);
-  const first = (await command(owner, { action: "space.publish", spaceId: site, enabled: true, allowCopy: false })) as { token: string };
+  const first = tokenResult(await command(owner, { action: "space.publish", spaceId: site, enabled: true, allowCopy: false }));
   await command(owner, { action: "publication.protect", pageId: start, password: "website-123" });
-  const off = (await command(owner, { action: "space.publish", spaceId: site, enabled: false })) as { published: boolean; token: string | null };
+  const off = z.object({ published: z.boolean(), token: z.string().nullable() }).parse(await command(owner, { action: "space.publish", spaceId: site, enabled: false }));
   assert.equal(off.published, false);
   assert.equal(off.token, null);
   await assert.rejects(publicTree(first.token), status(404));
-  const again = (await command(owner, { action: "space.publish", spaceId: site, enabled: true })) as { token: string; startPageId: string; settings: { password: boolean; allowCopy: boolean } };
+  const again = z
+    .object({ token: z.string(), startPageId: z.string(), settings: z.object({ password: z.boolean(), allowCopy: z.boolean() }) })
+    .parse(await command(owner, { action: "space.publish", spaceId: site, enabled: true }));
   assert.equal(again.token, first.token);
   assert.equal(again.startPageId, start);
   assert.equal(again.settings.password, true);

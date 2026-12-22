@@ -305,7 +305,7 @@ export class TemplateError extends HttpError {
 
 // `job`: whose PDF (one at a time each) and the request (modules/import-export/typst-pdf.ts).
 async function compileTemplate(source: Pick<TemplateSource, "main" | "plain" | "files" | "plainFiles" | "images">, job: PoolJobOptions, timeoutMs?: number): Promise<TypstResult> {
-  const limits = { ...(timeoutMs ? { timeoutMs } : {}), owner: job.owner, signal: job.signal };
+  const limits = { ...(!!timeoutMs && { timeoutMs }), owner: job.owner, signal: job.signal };
   try {
     return await compileTypst({ main: source.main, files: source.files, images: source.images }, limits);
   } catch (error) {

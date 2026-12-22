@@ -27,6 +27,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { securityEvent } from "@/modules/auth/security-events";
 import type { MobileDevice } from "./mobile-devices";
 import { deviceFromToken } from "@/modules/mobile/device-session";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity, User } from "@/modules/shared/types";
 
 export const WATCH_SCOPES = [
@@ -100,7 +101,7 @@ export async function watchIssuer(req: Request): Promise<WatchIssuer | null> {
 }
 
 // A new token for this watch; the same watch again replaces its entry.
-export async function issueWatchToken(issuer: WatchIssuer, input: unknown) {
+export async function issueWatchToken(issuer: WatchIssuer, input: JsonValue) {
   const { user, sessionToken } = issuer;
   if (user.demo) throw new HttpError(403, ct("In der Demo nicht verfügbar.", "Not available in the demo."));
   const b = watchTokenInput.parse(input);
@@ -156,7 +157,7 @@ export async function listWatches(user: Identity) {
   }));
 }
 
-export async function revokeWatch(user: Identity, watchEntry: unknown) {
+export async function revokeWatch(user: Identity, watchEntry: JsonValue | undefined) {
   const removed = Number((await run("DELETE FROM watch_tokens WHERE id=? AND user_id=?", z.string().min(1).max(100).parse(watchEntry), user.id)).changes) > 0;
   if (removed) securityEvent("account.token_revoked", { actorId: user.id, detail: "watch" });
   return { ok: true, removed };

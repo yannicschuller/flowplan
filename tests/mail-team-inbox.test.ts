@@ -11,6 +11,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-team-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -131,19 +133,27 @@ test("crypto: the team document opens only with the mailbox key, bound to the ma
 });
 
 type Person = Awaited<ReturnType<typeof person>>;
+type MailKeys = { privateKey: CryptoKey | null; publicKey: string };
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
-  return { id: uid, cookie: `flowplan_session=${token}`, privateKey: null as CryptoKey | null, publicKey: "" };
+  const keys: MailKeys = { privateKey: null, publicKey: "" };
+  return { id: uid, cookie: `flowplan_session=${token}`, ...keys };
 }
-const call = async (method: "GET" | "POST", who: Person, body?: unknown, query = "") => {
-  const headers: Record<string, string> = { "content-type": "application/json", origin: ORIGIN, cookie: who.cookie };
-  const req = new Request(`${ORIGIN}/api/mail/shares${query}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const call = async (method: "GET" | "POST", who: Person, body?: JsonValue, query = "") => {
+  const init: RequestInit = { method, headers: { "content-type": "application/json", origin: ORIGIN, cookie: who.cookie } };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const req = new Request(`${ORIGIN}/api/mail/shares${query}`, init);
   const res = await handler[method](req);
-  return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, any> | null };
+  return { status: res.status, body: z.json().parse(await res.json()) };
 };
+// What GET /api/mail/shares answers, as far as this test reads it.
+const inboxAnswer = z.object({ inbox: z.object({ keyVersion: z.number(), version: z.number(), data: z.object({ alg: z.literal("AES-256-GCM"), v: z.number(), iv: z.string(), ct: z.string() }) }) });
+const sharesAnswer = z.object({
+  shares: z.array(z.object({ id: z.string(), rotatePending: z.boolean(), version: z.number(), data: z.json(), holders: z.array(z.object({ userId: z.string(), publicKey: z.string() })) })),
+});
 async function setUpMail(p: Person) {
   const created = await vault.createVault("my mail passphrase", { v: 1, accounts: [] }, 100_000);
   const ensured = await vault.ensureIdentity(created.body, created.key);
@@ -175,13 +185,13 @@ test("API: members read and write the encrypted document, versions checked, noth
   const key = await team.conversationKey("<order-4711@customer.test>");
   let doc = team.applyTeamOp(team.emptyTeamInbox(), { kind: "assign", key, userId: ben.id, at: Date.now() });
   doc = team.applyTeamOp(doc, { kind: "note", key, note: { id: "n1", author: ben.id, text: "Refund approved by Anna", at: Date.now() } });
-  const save = async (who: Person, baseVersion: number, k = k1, d: unknown = doc) =>
+  const save = async (who: Person, baseVersion: number, k = k1, d: JsonValue = doc) =>
     call("POST", who, { action: "inbox.save", shareId, keyVersion: k.version, baseVersion, data: await vault.encryptShareInbox(k, shareId, d) });
   assert.deepEqual((await save(ben, 0)).body, { version: 1 });
   // A second first save, or one from an old version: stale.
   assert.equal((await save(cara, 0)).status, 409);
   // Cara reads it and opens it with the same key.
-  const read = (await call("GET", cara, undefined, `?inbox=${shareId}`)).body!;
+  const read = inboxAnswer.parse((await call("GET", cara, undefined, `?inbox=${shareId}`)).body);
   assert.equal(read.inbox.version, 1);
   assert.equal(read.inbox.keyVersion, 1);
   assert.deepEqual(team.normalizeTeamInbox(await vault.decryptShareInbox(k1, shareId, read.inbox.data)), doc);
@@ -205,16 +215,16 @@ test("API: members read and write the encrypted document, versions checked, noth
   // Cara is removed: the next key must carry the document along, from its current version.
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", ws, cara.id);
   assert.equal((await call("POST", anna, { action: "people.remove", shareId, userId: cara.id })).status, 200);
-  const annaView = ((await call("GET", anna)).body!.shares as Record<string, any>[]).find((s) => s.id === shareId)!;
+  const annaView = sharesAnswer.parse((await call("GET", anna)).body).shares.find((s) => s.id === shareId)!;
   assert.equal(annaView.rotatePending, true);
   const k2 = await vault.newMailboxKey(2);
-  const keys = await Promise.all(annaView.holders.map(async (h: any) => ({ userId: h.userId, sealed: await vault.sealMailboxKey(k2, h.publicKey, shareId) })));
-  const rotate = (inbox?: unknown) => call("POST", anna, { action: "rotate", shareId, keyVersion: 2, baseVersion: annaView.version, data: annaView.data, keys, ...(inbox ? { inbox } : {}) });
+  const keys = await Promise.all(annaView.holders.map(async (h) => ({ userId: h.userId, sealed: await vault.sealMailboxKey(k2, h.publicKey, shareId) })));
+  const rotate = (inbox?: JsonValue) => call("POST", anna, { action: "rotate", shareId, keyVersion: 2, baseVersion: annaView.version, data: annaView.data, keys, ...(inbox !== undefined && { inbox }) });
   // Without the document, or from an older version of it: refused.
   assert.equal((await rotate()).status, 409);
   assert.equal((await rotate({ baseVersion: 1, data: await vault.encryptShareInbox(k2, shareId, waiting) })).status, 409);
   assert.equal((await rotate({ baseVersion: 2, data: await vault.encryptShareInbox(k2, shareId, waiting) })).status, 200);
-  const after = (await call("GET", ben, undefined, `?inbox=${shareId}`)).body!.inbox;
+  const after = inboxAnswer.parse((await call("GET", ben, undefined, `?inbox=${shareId}`)).body).inbox;
   assert.equal(after.keyVersion, 2);
   assert.equal(after.version, 3);
   assert.deepEqual(team.normalizeTeamInbox(await vault.decryptShareInbox(k2, shareId, after.data)), waiting);

@@ -22,6 +22,9 @@ const header = (headers: { key: string; value: string }[], name: string) => head
 
 const ADDRESS = /^[^\s@<>()",;:]{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,63}$/i;
 
+// Control characters other than tab and line breaks.
+const CONTROLS = new RegExp(String.raw`[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]`, "g");
+
 // A mailto: URL as RFC 6068 has it: the address (one; more are left out)
 // and the subject and body to send. Null for anything else.
 export function parseMailto(url: string): MailtoUnsubscribe | null {
@@ -38,7 +41,7 @@ export function parseMailto(url: string): MailtoUnsubscribe | null {
     return null;
   }
   if (!ADDRESS.test(address)) return null;
-  const clean = (value: string | null, max: number) => (value ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, max);
+  const clean = (value: string | null, max: number) => (value ?? "").replace(CONTROLS, "").slice(0, max);
   return { address: address.toLowerCase(), subject: clean(params.get("subject"), 200).replace(/[\r\n]+/g, " ") || "unsubscribe", body: clean(params.get("body"), 2000) };
 }
 

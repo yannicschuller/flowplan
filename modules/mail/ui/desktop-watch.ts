@@ -7,10 +7,13 @@
 // - stops the watch of accounts no longer in the vault,
 // - tells the app whether this page announces new mail itself (unlocked,
 //   notifications on and allowed), so the app does not show them twice.
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { MailAccount } from "@/modules/mail/mail-app/accounts";
 import { desktopMailWatch, normalizeWatchStatus, watchHandover, type MailWatchBridge, type MailWatchStatus } from "@/modules/mail/mail-desktop-watch";
-import type { MailRuntime } from "./runtime";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { warnFailure, type MailRuntime } from "./runtime";
+
+type WatchResult = Awaited<ReturnType<MailWatchBridge["enable"]>>;
 
 let status: MailWatchStatus | null = null;
 const listeners = new Set<() => void>();
@@ -39,7 +42,7 @@ export async function refreshWatchStatus(runtime: MailRuntime, bridge: MailWatch
   }
 }
 
-async function hand(runtime: MailRuntime, bridge: MailWatchBridge, account: MailAccount): Promise<{ ok: boolean; error?: string }> {
+async function hand(runtime: MailRuntime, bridge: MailWatchBridge, account: MailAccount): Promise<WatchResult> {
   const payload = watchHandover(account, { userId: runtime.userId, microsoftClientId: runtime.boot.oauth.microsoft });
   if (!payload) return { ok: false, error: "oauth-off" };
   const result = await bridge.enable(payload);
@@ -47,18 +50,28 @@ async function hand(runtime: MailRuntime, bridge: MailWatchBridge, account: Mail
   return result ?? { ok: false };
 }
 
+async function release(bridge: MailWatchBridge, account: MailAccount): Promise<WatchResult> {
+  await bridge.disable(account.id);
+  handed.delete(account.id);
+  return { ok: true };
+}
+
 // Switches the watch of one account on (hands its sign-in over) or off.
-export async function setAccountWatch(runtime: MailRuntime, account: MailAccount, on: boolean): Promise<{ ok: boolean; error?: string }> {
+export async function setAccountWatch(runtime: MailRuntime, account: MailAccount, on: boolean): Promise<WatchResult> {
   const bridge = desktopMailWatch();
   if (!bridge) return { ok: false, error: "unavailable" };
-  let result: { ok: boolean; error?: string } = { ok: true };
-  if (on) result = await hand(runtime, bridge, account);
-  else {
-    await bridge.disable(account.id);
-    handed.delete(account.id);
-  }
+  const result = on ? await hand(runtime, bridge, account) : await release(bridge, account);
   await refreshWatchStatus(runtime, bridge);
   return result;
+}
+
+function pollWatchStatus(runtime: MailRuntime) {
+  const refresh = () => {
+    refreshWatchStatus(runtime).catch(warnFailure("Mail: desktop watch status not read"));
+  };
+  refresh();
+  const timer = setInterval(refresh, 5000);
+  return () => clearInterval(timer);
 }
 
 export function useDesktopWatch(runtime: MailRuntime): MailWatchStatus | null {
@@ -71,12 +84,7 @@ export function useDesktopWatch(runtime: MailRuntime): MailWatchStatus | null {
     () => null,
   );
   // While shown: the states (connected, sign-in refused …) every few seconds.
-  useEffect(() => {
-    if (!desktopMailWatch()) return;
-    void refreshWatchStatus(runtime);
-    const timer = setInterval(() => void refreshWatchStatus(runtime), 5000);
-    return () => clearInterval(timer);
-  }, [runtime]);
+  useSubscription(() => (desktopMailWatch() ? pollWatchStatus(runtime) : () => {}), [runtime]);
   return value;
 }
 
@@ -96,7 +104,7 @@ export function installDesktopWatch(runtime: MailRuntime) {
     for (const entry of watched) {
       const account = runtime.getSnapshot().accounts.find((a) => a.id === entry.accountId);
       if (!account || runtime.getSnapshot().phase !== "unlocked") continue;
-      if (handed.get(account.id) !== (await fingerprint(account))) await hand(runtime, bridge, account).catch(() => undefined);
+      if (handed.get(account.id) !== (await fingerprint(account))) await hand(runtime, bridge, account).catch(warnFailure("Mail: sign-in not handed to the desktop watch"));
     }
   };
   // Accounts no longer in the vault (removed here or on another device): the
@@ -106,7 +114,7 @@ export function installDesktopWatch(runtime: MailRuntime) {
     if (snap.phase !== "unlocked") return;
     const watched = (await refreshWatchStatus(runtime, bridge))?.accounts ?? [];
     const ids = new Set(runtime.getSnapshot().accounts.map((a) => a.id));
-    for (const entry of watched) if (!ids.has(entry.accountId)) await bridge.disable(entry.accountId).catch(() => undefined);
+    for (const entry of watched) if (!ids.has(entry.accountId)) await bridge.disable(entry.accountId).catch(warnFailure("Mail: desktop watch not ended"));
     await refreshWatchStatus(runtime, bridge);
   };
 
@@ -128,11 +136,13 @@ export function installDesktopWatch(runtime: MailRuntime) {
     }
     if (!unlockedAt) {
       unlockedAt = Date.now();
-      cleanup = setTimeout(() => void prune(), 15_000);
+      cleanup = setTimeout(() => {
+        prune().catch(warnFailure("Mail: desktop watch not cleaned up"));
+      }, 15_000);
     }
     if (snap.accounts !== accounts) {
       accounts = snap.accounts;
-      void sync();
+      sync().catch(warnFailure("Mail: desktop watch not synced"));
     }
   };
   runtime.subscribe(changed);

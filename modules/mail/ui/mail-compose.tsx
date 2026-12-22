@@ -308,19 +308,21 @@ export function MailCompose({
   const [pickerOpen, setPickerOpen] = useState(false);
   const snippets = snapshot.snippets;
   const slashItems = useMemo(() => (slash && snippets.length ? matchSnippets(snippets, slash.query) : []), [slash, snippets]);
-  const caretAfter = useRef<number | null>(null);
+  const caretAfter = useRef<{ text: string; caret: number } | null>(null);
   useLayoutSync(() => {
-    if (caretAfter.current === null || !bodyRef.current) return;
-    bodyRef.current.focus();
-    bodyRef.current.setSelectionRange(caretAfter.current, caretAfter.current);
+    const after = caretAfter.current;
+    if (!after || !bodyRef.current) return;
     caretAfter.current = null;
+    if (after.text !== draft.body) return;
+    bodyRef.current.focus();
+    bodyRef.current.setSelectionRange(after.caret, after.caret);
   }, [draft.body]);
   const insertSnippet = (snippet: MailSnippet, from?: number) => {
     const area = bodyRef.current;
     const end = area ? area.selectionEnd : draft.body.length;
     const start = from ?? (area ? area.selectionStart : draft.body.length);
     const next = insertText(draft.body, start, end, fillNow(snippet.text));
-    caretAfter.current = next.text === draft.body ? null : next.caret;
+    caretAfter.current = next.text === draft.body ? null : next;
     setSlash(null);
     setPickerOpen(false);
     // A template also fills an empty subject.
@@ -410,8 +412,13 @@ export function MailCompose({
     }
     // Later: what is written goes into Drafts first (no autosave runs
     // after it), the copy that waits there replaces it.
-    if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account));
-    else onSend(filled, built.message, account);
+    if (later && onSchedule) {
+      saveDraft()
+        .then(() => onSchedule(draftRef.current, built.message, account))
+        .catch((cause) => {
+          console.warn("Mail: draft not scheduled", cause);
+        });
+    } else onSend(filled, built.message, account);
   };
 
   const discard = async () => {

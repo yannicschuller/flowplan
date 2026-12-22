@@ -352,7 +352,6 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
 test("mail: a conversation in one row – older mails folded, quotes behind …, one mail archived alone; signature and text snippet in a reply", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The conversation view is the same on phones, below the list's screen.");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-thread.flowplan.test";
@@ -426,7 +425,7 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await body.press("Enter");
     await expect(body).toHaveValue(/^Bis Dienstag\. Viele Grüße aus dem Büro/);
     await body.press("Control+Enter");
-    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    await fake.untilSent(1);
     const sent = fake.sent[0].data;
     expect(sent.indexOf("Viele Gr")).toBeGreaterThan(-1);
     expect(sent.indexOf("Beispiel GmbH")).toBeGreaterThan(sent.indexOf("Dienstag um 10 Uhr passt"));
@@ -445,7 +444,6 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
 test("mail: unsubscribe, invitation card, snooze, send later, filter rules, search all folders", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The dialogs are the same on phones (as sheets).");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-organise.flowplan.test";
@@ -474,7 +472,7 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     const unsubscribe = page.getByRole("dialog", { name: "Abmelden" });
     await expect(unsubscribe).toContainText("leave@newsletter.test");
     await unsubscribe.getByRole("button", { name: "Abmelde-Mail senden" }).click();
-    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    await fake.untilSent(1);
     expect(fake.sent[0].to).toEqual(["leave@newsletter.test"]);
     expect(fake.sent[0].data).toMatch(/Subject: unsubscribe 42/);
 
@@ -521,7 +519,7 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await page.getByRole("button", { name: /^Geplant/ }).click();
     await expect(planned).toContainText("Später gesendet");
     await planned.getByRole("button", { name: "Jetzt senden" }).click();
-    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(2);
+    await fake.untilSent(2);
     expect(fake.sent[1].to).toEqual(["jonas@team.test"]);
     expect(fake.sent[1].data).toContain("Guten Morgen!");
     await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(0);
@@ -566,7 +564,6 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
 test("mail: a saved draft opens in the editor again, is saved over and sent (#1409)", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The editor on phones has its own test above.");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const host = "mail-draft.flowplan.test";
@@ -639,7 +636,7 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     // attachment; the draft is gone from the server and the list.
     await compose.getByLabel("Text der Mail").press("Control+Enter");
     await expect(compose).toBeHidden();
-    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    await fake.untilSent(1);
     expect(fake.sent[0].to.sort()).toEqual(["chef@team.test", "jonas@team.test"]);
     expect(fake.sent[0].data).toContain("Und der zweite.");
     expect(fake.sent[0].data).toContain("budget.csv");

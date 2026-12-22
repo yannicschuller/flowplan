@@ -65,6 +65,7 @@ const QUOTE_SELECTORS = [
   "blockquote[type=cite]",
 ];
 
+const isElement = (node: Node): node is Element => node.nodeType === 1;
 const textOf = (node: Node | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 // Removes the trailing quote from a document's body; true when something
@@ -122,7 +123,7 @@ function lastQuietQuote(body: HTMLElement, selector: string): Element | null {
 function textAfter(element: Element, root: Element): boolean {
   let node: Node | null = element;
   while (node && node !== root) {
-    for (let next = node.nextSibling; next; next = next.nextSibling) if (textOf(next) || (next.nodeType === 1 && (next as Element).querySelector?.("img"))) return true;
+    for (let next = node.nextSibling; next; next = next.nextSibling) if (textOf(next) || (isElement(next) && next.querySelector("img"))) return true;
     node = node.parentNode;
   }
   return false;

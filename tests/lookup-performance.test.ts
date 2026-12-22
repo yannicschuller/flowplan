@@ -13,6 +13,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-lookups-"));
 const { id, run, all } = await import("../modules/platform/db");
 const { bootstrap, command } = await import("../modules/api/api");
@@ -22,16 +23,17 @@ const { withRequestContext } = await import("../modules/platform/request-context
 const W = await import("../modules/mobile/mobile-widgets");
 const widgetData = await import("../modules/mobile/widget-data");
 const { relatedForView } = await import("../modules/database-model/related-data");
+const { requirePage } = await import("../modules/workspaces/permissions");
 const { computedCells } = await import("../modules/database-model/database");
 const { onPostgres } = await import("./helpers/backend");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ana", "ana@example.test");
-const ana = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const ana: Identity = { id: uid, name: "Ana", email: "ana@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(ana.id, "Lookups");
 const space = (await bootstrap(ana, wid)).spaces[0].id;
 const database = async (title: string, fields: Field[], views: Partial<View>[] = []) => {
-  const pid = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })) as { id: string }).id;
+  const pid = createdResult(await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "database" })).id;
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views.map((v) => ({ filters: [], sorts: [], ...v }))), pid);
   return pid;
 };
@@ -72,11 +74,11 @@ test("the administrators are read once per GET request, anew in other requests",
 });
 
 test("a calendar widget finds every entry of its days, also beyond 5,000 records", async () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "title", name: "Titel", type: "text" },
     { id: "date", name: "Datum", type: "date" },
     { id: "end", name: "Ende", type: "date" },
-  ] as Field[];
+  ];
   const pid = await database("Termine", fields, [{ id: "cal", name: "Kalender", type: "calendar", dateField: "date", endDateField: "end" }]);
   await run("BEGIN");
   // 6,000 old entries first (lower positions), then those of the week.
@@ -96,38 +98,38 @@ test("a calendar widget finds every entry of its days, also beyond 5,000 records
   // Late in the evening in UTC, the next day in Berlin.
   assert.equal(events.find((e) => e.title === "Termin am Abend")!.day, "2026-05-06");
   // The window lets through the week's records and the repeating one only.
-  const window = widgetData.calendarWindow(fields, { id: "cal", type: "calendar", dateField: "date", endDateField: "end" } as View, { first: days[0], last: days[6] })!;
+  const window = widgetData.calendarWindow(fields, { id: "cal", name: "Kalender", type: "calendar", dateField: "date", endDateField: "end", filters: [], sorts: [] }, { first: days[0], last: days[6] })!;
   const n = await all<{ n: number }>(`SELECT count(*) n FROM rows WHERE page_id=? AND (${window.sql})`, pid, ...window.params);
   assert.equal(Number(n[0].n), 4);
   // A formula's date is computed: no window.
-  assert.equal(widgetData.calendarWindow([{ id: "when", name: "Wann", type: "formula", formula: "now()" } as Field], { id: "v", type: "calendar", dateField: "when" } as View, { first: days[0], last: days[6] }), undefined);
+  assert.equal(widgetData.calendarWindow([{ id: "when", name: "Wann", type: "formula", formula: "now()" }], { id: "v", name: "v", type: "calendar", dateField: "when", filters: [], sorts: [] }, { first: days[0], last: days[6] }), undefined);
 });
 
 test("related records carry Created time and the ticket id only where a property reads them", async () => {
   const people = await database("Personen", [
     { id: "title", name: "Name", type: "text" },
     { id: "joined", name: "Seit", type: "created_at" },
-  ] as Field[]);
+  ]);
   const person = id();
   await run("INSERT INTO rows(id,page_id,cells,position,created_by,created_at,number) VALUES(?,?,?,?,?,?,?)", person, people, JSON.stringify({ title: "Ada" }), 1, uid, "2026-03-01 08:00:00", 7);
   const plain = await database("Aufgaben", [
     { id: "title", name: "Aufgabe", type: "text" },
     { id: "who", name: "Wer", type: "relation", relationPage: people },
-  ] as Field[]);
-  const slim = (await relatedForView(ana, { id: plain, workspace_id: wid, kind: "database" } as never)).related[people][0] as unknown as Record<string, unknown>;
+  ]);
+  const slim = (await relatedForView(ana, await requirePage(ana, plain))).related[people][0];
   assert.deepEqual(slim.cells, { title: "Ada" });
   for (const gone of ["created_at", "updated_at", "created_by", "number", "recurrence", "cover"]) assert.ok(!(gone in slim), gone);
   for (const kept of ["id", "page_id", "icon", "access", "role"]) assert.ok(kept in slim, kept);
-  const fields = [
+  const fields: Field[] = [
     { id: "title", name: "Aufgabe", type: "text" },
     { id: "who", name: "Wer", type: "relation", relationPage: people },
     { id: "since", name: "Seit", type: "rollup", relationField: "who", rollupField: "joined", aggregate: "earliest_date" },
-  ] as Field[];
+  ];
   const rolled = await database("Aufgaben mit Rollup", fields);
-  const view = await relatedForView(ana, { id: rolled, workspace_id: wid, kind: "database" } as never);
-  const full = view.related[people][0] as unknown as Record<string, unknown>;
+  const view = await relatedForView(ana, await requirePage(ana, rolled));
+  const full = view.related[people][0];
   assert.equal(full.created_at, "2026-03-01 08:00:00");
   assert.ok(!("number" in full));
-  const cells = computedCells({ id: "t", page_id: rolled, cells: { who: [person] } } as never, fields, view.related, view.relatedSchemas);
+  const cells = computedCells({ id: "t", page_id: rolled, cells: { who: [person] } }, fields, view.related, view.relatedSchemas);
   assert.match(String(cells.since), /^2026-03-01T08:00:00/);
 });

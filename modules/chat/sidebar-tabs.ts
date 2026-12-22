@@ -251,7 +251,7 @@ export function unreadFirstOrder<T extends Pick<ChannelSummary, "kind" | "unread
 // going to fewer happens at once (nothing may be cut).
 export type SidebarTabLabels = "all" | "active" | "icons";
 export const SIDEBAR_TAB_LABELS_SLACK = 12;
-const LABEL_RANK: Record<SidebarTabLabels, number> = { icons: 0, active: 1, all: 2 };
+const LABEL_RANK = { icons: 0, active: 1, all: 2 } satisfies Record<SidebarTabLabels, number>;
 export function sidebarTabLabels(o: { width: number; all: number; active: number; current: SidebarTabLabels | null }): SidebarTabLabels {
   const fits = (need: number, mode: SidebarTabLabels) => o.width >= need + (o.current && LABEL_RANK[mode] > LABEL_RANK[o.current] ? SIDEBAR_TAB_LABELS_SLACK : 0);
   if (fits(o.all, "all")) return "all";

@@ -16,7 +16,8 @@ import { suggestAddresses } from "../modules/mail/mail-app/addresses";
 
 const win = new Window();
 after(() => win.close());
-const parse = (html: string) => new win.DOMParser().parseFromString(html, "text/html") as unknown as Document;
+Object.defineProperty(globalThis, "DOMParser", { configurable: true, writable: true, value: win.DOMParser });
+const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 
 const DAY = 86_400_000;
 let uid = 0;
@@ -103,7 +104,7 @@ test("toCachedEnvelope keeps the References header fetched with the envelope", (
     uid: 5,
     envelope: { date: "Mon, 1 Dec 2025 10:00:00 +0000", subject: "Re: x", from: [], sender: [], replyTo: [], to: [], cc: [], bcc: [], inReplyTo: "<b@x>", messageId: "<c@x>" },
     bodies: { "HEADER.FIELDS (REFERENCES)": header },
-  } as never);
+  });
   assert.deepEqual(envelope?.references, ["<a@x>", "<b@x>"]);
 });
 

@@ -116,7 +116,7 @@ export function computedCellsDetailed(
         // over all of them gave).
         const index = recordIndex(related[relation.relationPage]);
         const linked = [...new Set<Row["cells"][string]>(Array.isArray(ids) ? ids : [])]
-          .flatMap((id) => (typeof id === "string" ? (index.get(id) ?? []) : []))
+          .flatMap((id) => (isCellText(id) ? (index.get(id) ?? []) : []))
           .sort((a, b) => a.at - b.at)
           .map((e) => e.row);
         const targetFields = schemas[relation.relationPage];

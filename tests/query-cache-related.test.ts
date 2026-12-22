@@ -8,21 +8,21 @@ import assert from "node:assert/strict";
 import { createQueryCache, queryRows } from "../modules/database-model/database";
 import type { Field, Row, View } from "../modules/shared/types";
 
-const row = (id: string, page: string, cells: Record<string, unknown>, position: number, version = 1) =>
-  ({ id, page_id: page, cells, position, version, created_at: "", updated_at: "" }) as unknown as Row;
-const view = { id: "v", name: "v", type: "table", filters: [], sorts: [] } as unknown as View;
+const row = (id: string, page: string, cells: Row["cells"], position: number, version = 1): Row =>
+  ({ id, page_id: page, cells, position, version, created_at: "", updated_at: "", created_by: "", updated_by: "" });
+const view: View = { id: "v", name: "v", type: "table", filters: [], sorts: [] };
 const now = new Date(0);
 const cellsOf = (shown: Row[], id: string) => shown.find((r) => r.id === id)!.cells;
 
 test("an edit keeps the other records' computed cells and computes the edited one anew", () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "amount", name: "Betrag", type: "number" },
     { id: "net", name: "Netto", type: "formula", formula: "Betrag * 2" },
     { id: "customer", name: "Kunde", type: "relation", relationPage: "C" },
     { id: "budget", name: "Budget", type: "rollup", relationField: "customer", rollupField: "budget", aggregate: "sum" },
-  ] as Field[];
+  ];
   const customers = [row("c1", "C", { budget: 10 }, 0), row("c2", "C", { budget: 20 }, 1)];
-  const schemas = { C: [{ id: "budget", name: "Budget", type: "number" }] as Field[] };
+  const schemas = { C: [{ id: "budget", name: "Budget", type: "number" }] } satisfies Record<string, Field[]>;
   const deals = [row("d1", "D", { amount: 1, customer: ["c1"] }, 0), row("d2", "D", { amount: 2, customer: ["c2"] }, 1)];
   const cache = createQueryCache();
   const first = queryRows(deals, fields, view, "", { C: customers, D: deals }, schemas, now, {}, cache);
@@ -42,11 +42,11 @@ test("an edit keeps the other records' computed cells and computes the edited on
 });
 
 test("a rollup over a relation to the own database follows the other records", () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "hours", name: "Stunden", type: "number" },
     { id: "parts", name: "Teile", type: "relation", relationPage: "T" },
     { id: "sum", name: "Summe", type: "rollup", relationField: "parts", rollupField: "hours", aggregate: "sum" },
-  ] as Field[];
+  ];
   const schemas = { T: fields };
   const tasks = [row("a", "T", { hours: 1, parts: ["b"] }, 0), row("b", "T", { hours: 2 }, 1)];
   const cache = createQueryCache();
@@ -57,11 +57,11 @@ test("a rollup over a relation to the own database follows the other records", (
 });
 
 test("progress follows a child ticked off", () => {
-  const fields = [
+  const fields: Field[] = [
     { id: "parent", name: "Über", type: "relation", relationPage: "T", parent: true },
     { id: "done", name: "Erledigt", type: "checkbox" },
     { id: "progress", name: "Fortschritt", type: "progress", parentField: "parent", doneField: "done" },
-  ] as Field[];
+  ];
   const tasks = [row("p", "T", {}, 0), row("c1", "T", { parent: ["p"], done: false }, 1), row("c2", "T", { parent: ["p"], done: true }, 2)];
   const cache = createQueryCache();
   assert.equal(cellsOf(queryRows(tasks, fields, view, "", { T: tasks }, {}, now, {}, cache), "p").progress, 0.5);

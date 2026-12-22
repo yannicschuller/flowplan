@@ -20,15 +20,19 @@
 // their own.
 import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { api } from "@/modules/ui/ui/ui";
 import { expandRows, mergeDelta, windowState, type RowsDelta, type RowWindowInfo, type WindowWant } from "@/modules/database-model/ui/page-rows";
+import type { ColumnSummary } from "@/modules/databases/database-summary";
 import type { Row } from "@/modules/shared/types";
 
 export const WINDOW_STEP = 200;
 const WINDOW_MAX = 1000;
 const REFRESH_MAX = 5000;
 
+type FooterAnswer = { summaries: Record<string, ColumnSummary | null> };
+type Footer = FooterAnswer & { key: string; cursor: string | undefined };
 type Answer = { total: number; offset: number; rows: RowsDelta["changed"]; cursor: string };
 export type RowsUpdate = (rows: Row[], info: RowWindowInfo | undefined) => { rows: Row[]; info: RowWindowInfo };
 
@@ -209,27 +213,20 @@ export function useRowWindow({
   // change (the last ones stay until the new ones are there); never those
   // of other filters, sorts or another search.
   const footerKey = `${want.viewId}|${want.query}|${want.searchIn}|${want.spec}|${want.version}`;
-  const [footerState, setFooterState] = useState<{ key: string; summaries: Record<string, unknown> } | null>(null);
-  const footerAsked = useRef("");
+  const [footerState, setFooterState] = useState<Footer | null>(null);
   const wantsFooter = active && !all && footer && usable;
-  useSubscription(() => {
-    if (!wantsFooter) return () => {};
-    const key = `${cursor}|${footerKey}`;
-    if (footerAsked.current === key) return () => {};
-    footerAsked.current = key;
-    let live = true;
-    api<{ summaries: Record<string, unknown> }>(windowUrl(pageId, { view: want.viewId, query: want.query, searchIn: want.searchIn, summaries: true }))
-      .then((answer) => live && setFooterState({ key: footerKey, summaries: answer.summaries }))
-      .catch(() => {
-        if (live) footerAsked.current = "";
-      });
-    return () => {
-      live = false;
-      if (footerAsked.current === key) footerAsked.current = "";
-    };
-    // `want` is spelled out in footerKey.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantsFooter, cursor, footerKey, pageId]);
+  const loadFooter = useCallback(async (): Promise<Footer | null> => {
+    if (!wantsFooter) return null;
+    const { summaries } = await api<FooterAnswer>(windowUrl(pageId, { view: wantedView, query: wantedQuery, searchIn: wantedColumn, summaries: true }));
+    return { key: footerKey, cursor, summaries };
+  }, [wantsFooter, cursor, footerKey, pageId, wantedView, wantedQuery, wantedColumn]);
+  // One that failed is asked again with the next change.
+  useAbortableTask(loadFooter, {
+    onSuccess: (loaded) => {
+      if (loaded) setFooterState(loaded);
+    },
+    onError: (cause) => console.warn("Loading the footer calculations failed", cause),
+  });
   // The next window, appended (records already there are not repeated).
   const more = useRef(false);
   const loadMore = useCallback(async () => {

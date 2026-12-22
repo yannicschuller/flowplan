@@ -13,7 +13,8 @@ async function createPage(page: Page, title: string) {
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()).id as string;
+  const created: { id: string } = await response.json();
+  return created.id;
 }
 const storedTitle = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page?.title;
 

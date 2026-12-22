@@ -6,6 +6,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { rejectionMessage, rejectionStatus } from "./helpers/rejection";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-archive-limits-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -21,8 +23,8 @@ async function person(name: string, isAdmin = false): Promise<Identity> {
 const MB = 1024 * 1024;
 const author = await person("Autorin");
 const source = await createWorkspace(author.id, "Quelle");
-const space = ((await command(author, { action: "space.create", workspaceId: source, name: "Bereich" })) as { id: string }).id;
-const page = ((await command(author, { action: "page.create", workspaceId: source, spaceId: space, title: "Anhang", kind: "document" })) as { id: string }).id;
+const space = createdResult(await command(author, { action: "space.create", workspaceId: source, name: "Bereich" })).id;
+const page = createdResult(await command(author, { action: "page.create", workspaceId: source, spaceId: space, title: "Anhang", kind: "document" })).id;
 const fid = id(),
   bytes = Buffer.alloc(3 * MB, 7);
 mkdirSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads"), { recursive: true });
@@ -30,12 +32,13 @@ writeFileSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads", fid), bytes);
 await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, page, "gross.bin", "application/octet-stream", bytes.length, author.id);
 const archive = await exportArchive(author, source);
 const storedBy = async (user: Identity) => Number((await one<{ n: number }>("SELECT count(*) n FROM files WHERE created_by=?", user.id))!.n);
-const refusal = async (work: Promise<unknown>) => {
-  const error = (await work.then(
-    () => null,
-    (e: unknown) => e,
-  )) as { status?: number; message?: string } | null;
-  return error && { status: error.status, message: error.message };
+const refusal = async (work: ReturnType<typeof importArchive>) => {
+  try {
+    await work;
+    return null;
+  } catch (cause) {
+    return { status: rejectionStatus(cause), message: rejectionMessage(cause) };
+  }
 };
 
 test("a file above the importer's largest upload is refused", async () => {

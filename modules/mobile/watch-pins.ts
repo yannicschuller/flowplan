@@ -11,8 +11,10 @@ import { ct } from "@/modules/platform/content-locale";
 import { cellText } from "@/modules/shared/cell-text";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { assertRowAccess } from "@/modules/record-access/row-access";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { clip, habitDay, pageAccess, parse, rank, rowTitle, untitled } from "./mobile-widgets";
-import { loadView } from "./widget-data";
+import { decodeWidgetRow, isWidgetNumber, loadView, type StoredWidgetRow } from "./widget-data";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export const MAX_PINS = 20;
@@ -35,14 +37,14 @@ const view = (p: PinRow) => ({
   id: p.id,
   kind: p.kind,
   pageId: p.page_id,
-  ...(p.row_id ? { rowId: p.row_id } : {}),
-  ...(p.view_id ? { viewId: p.view_id } : {}),
-  ...(p.field_id ? { fieldId: p.field_id } : {}),
+  ...(!!p.row_id && { rowId: p.row_id }),
+  ...(!!p.view_id && { viewId: p.view_id }),
+  ...(!!p.field_id && { fieldId: p.field_id }),
   label: p.label,
   createdAt: Number(p.created_at),
 });
 
-export const quickKind = (field: Field): QuickKind | null => (QUICK_KINDS as readonly string[]).includes(field.type) ? (field.type as QuickKind) : null;
+export const quickKind = (field: Field): QuickKind | null => isOneOf(QUICK_KINDS, field.type) ? field.type : null;
 
 // The database of a pin as the person sees it now: readable, not behind a
 // PIN, not end-to-end encrypted (the server cannot write those).
@@ -63,7 +65,7 @@ async function writableField(user: Identity, page: Page, fields: Field[], shown:
   return field;
 }
 
-export async function addPin(user: Identity, input: unknown) {
+export async function addPin(user: Identity, input: JsonValue) {
   if (user.apiScope && user.apiScope !== "read") throw new HttpError(403, ct("Mit einem API-Token nicht erlaubt.", "Not allowed with an API token."));
   const b = pinInput.parse(input);
   const access = await pinnedDatabase(user, b.pageId);
@@ -72,12 +74,12 @@ export async function addPin(user: Identity, input: unknown) {
   let rowId: string | null = null,
     viewId: string | null = null,
     field: string | null = null;
-  if (kind === "habits") {
+  if (b.kind === "habits") {
     const { dateField, checks } = await habitDay(user, access.page, "2000-01-01");
     if (!dateField || !checks.length) throw new HttpError(400, ct("Diese Datenbank hat keine Gewohnheiten (Datum und Kontrollkästchen).", "This database has no habits (a date and checkboxes)."));
   } else {
     const loaded = await loadView(user, access.page, "viewId" in b ? b.viewId : undefined);
-    field = (await writableField(user, access.page, loaded.fields, loaded.shown, (b as { fieldId: string }).fieldId)).id;
+    field = (await writableField(user, access.page, loaded.fields, loaded.shown, b.fieldId)).id;
     if ("rowId" in b) {
       const row = await one<Row>("SELECT * FROM rows WHERE id=? AND page_id=?", b.rowId, access.page.id);
       if (!row) throw new HttpError(404, ct("Datensatz nicht gefunden.", "Record not found."));
@@ -133,7 +135,7 @@ export async function listPins(user: Identity) {
   return { pins };
 }
 
-export async function removePin(user: Identity, pinId: unknown) {
+export async function removePin(user: Identity, pinId: JsonValue | undefined) {
   if (user.apiScope && user.apiScope !== "read") throw new HttpError(403, ct("Mit einem API-Token nicht erlaubt.", "Not allowed with an API token."));
   const removed = Number((await run("DELETE FROM watch_pins WHERE id=? AND user_id=?", z.string().min(1).max(100).parse(pinId), user.id)).changes) > 0;
   return { ok: true, removed };
@@ -153,7 +155,7 @@ export type QuickEntry = {
   record: string;
   database: string;
   kind: QuickKind;
-  value: unknown;
+  value: string | number | boolean | null;
   options?: string[];
   canEdit: boolean;
 };
@@ -170,9 +172,9 @@ export async function quickEntries(user: Identity, max = 40): Promise<QuickEntry
       const rows = pin.row_id ? loaded.rows.filter((r) => r.id === pin.row_id) : loaded.rows.slice(0, VIEW_PIN_ROWS);
       // A record pin outside the default view's filters is still the record.
       if (pin.row_id && !rows.length) {
-        const row = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", pin.row_id, access.page.id);
+        const row = await one<StoredWidgetRow>("SELECT * FROM rows WHERE id=? AND page_id=?", pin.row_id, access.page.id);
         if (!row) continue;
-        const parsed = { ...row, cells: parse<Record<string, unknown>>(row.cells as unknown as string, {}) } as Row;
+        const parsed = decodeWidgetRow(row);
         try {
           await assertRowAccess(user, access.page, parsed, false);
         } catch {
@@ -199,8 +201,8 @@ export async function quickEntries(user: Identity, max = 40): Promise<QuickEntry
           record: clip(rowTitle(loaded, row) || untitled(), 60),
           database: clip(access.page.title || untitled(), 40),
           kind: quickKind(field)!,
-          value: field.type === "checkbox" ? raw === true : field.type === "number" ? (typeof raw === "number" ? raw : null) : raw == null || raw === "" ? null : clip(cellText(raw), 200),
-          ...(field.type === "select" ? { options: (field.options || []).slice(0, 20) } : {}),
+          value: field.type === "checkbox" ? raw === true : field.type === "number" ? (isWidgetNumber(raw) ? raw : null) : raw == null || raw === "" ? null : clip(cellText(raw), 200),
+          ...(field.type === "select" && { options: (field.options || []).slice(0, 20) }),
           canEdit: writable,
         });
       }

@@ -85,11 +85,11 @@ const guestAuthor = (token: string) => `guest:${createHash("sha256").update(`sha
 
 // ---- Whiteboards ----
 
-type CanvasValue = string | number | boolean | null | undefined | bigint | Uint8Array | CanvasValue[] | Props;
-type Props = { [key: string]: CanvasValue };
+export type CanvasValue = string | number | boolean | null | undefined | bigint | Uint8Array | CanvasValue[] | Props;
+export type Props = { [key: string]: CanvasValue };
 type BoardEvent = { type?: string; userId?: z.JSONType; cursors?: BoardEvent[]; others?: z.JSONType; from?: z.JSONType };
-const isText = (value: CanvasValue): value is string => Object(value) !== value && z.util.getParsedType(value) === "string";
-const isCanvasObject = (value: ReturnType<typeof mapPictures>): value is Props => z.util.isObject(value) || Array.isArray(value);
+export const isText = (value: CanvasValue): value is string => Object(value) !== value && z.util.getParsedType(value) === "string";
+export const isCanvasObject = (value: ReturnType<typeof mapPictures>): value is Props => z.util.isObject(value) || Array.isArray(value);
 const MAX_PROJECTION = 8_000_000;
 const MAX_ITEMS = 5000;
 const MAX_VALUE = 200_000;
@@ -177,7 +177,12 @@ const ownPicture = (ctx: BoardContext) => (value: string) => {
   const own = new RegExp(`^/api/share/${ctx.token.replace(/[^\w-]/g, "")}/files/([\\w-]+)$`).exec(value);
   return own && ctx.files.get(own[1]) ? `/api/files/${own[1]}` : undefined;
 };
+type BoardElement = Omit<WhiteboardItem, "id"> & Props;
+const isPlainItem = (item: WhiteboardItem): item is WhiteboardItem & Props => isCanvasObject(item);
 // An element as the link shows it (null: not shown at all).
+// A board's own element stays one: its properties are left out or replaced by the same kind.
+export function projectItem(raw: BoardElement, ctx: BoardContext): BoardElement;
+export function projectItem(raw: Props, ctx: BoardContext): Props;
 export function projectItem(raw: Props, ctx: BoardContext) {
   const out: Props = {};
   if (raw.covered && !UNCOVERED_TYPES.has(String(raw.type))) {
@@ -225,9 +230,9 @@ export function projectItem(raw: Props, ctx: BoardContext) {
 // projection shows it – covered notes as their outline, no authors, votes
 // or records, pages only of the link, pictures only through the link.
 export async function publicBoardItems(token: string, page: Page, shared: Set<string>): Promise<WhiteboardItem[]> {
-  const items = await whiteboardSnapshotItems(page);
-  const ctx = await boardContext(token, page, shared, new Map(items.map((item) => [item.id, item as unknown as Props])));
-  return items.map((item) => ({ ...projectItem(item as unknown as Props, ctx), id: item.id }) as unknown as WhiteboardItem);
+  const items = (await whiteboardSnapshotItems(page)).filter(isPlainItem);
+  const ctx = await boardContext(token, page, shared, new Map<string, Props>(items.map((item) => [item.id, item])));
+  return items.map((item) => ({ ...projectItem(item, ctx), id: item.id }));
 }
 
 // A board's elements as the visitors of a link or publication see them

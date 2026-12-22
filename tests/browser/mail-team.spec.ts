@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { addMailTab } from "./mail-tab";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // The team inbox of a shared mailbox end to end (#1442, docs/specs/mail.md
 // "Team inbox"): Anna shares her account with Ben, assigns the offer
@@ -13,11 +15,13 @@ import { join } from "node:path";
 // e2e build and openssl.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
 const HOST = "mail-team.flowplan.test";
 const PASSPHRASE = "Pferd Batterie Heftklammer Team";
 const PASSWORD = "imap-geheim-team";
 const NOTE = "Rabatt bis fünf Prozent ist in Ordnung";
+const memberRow = z.object({ workspace_id: z.string() });
+const vaultRow = z.object({ public_key: z.string().nullable() });
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 function sql<T>(work: (db: DatabaseSync) => T): T {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -44,7 +48,6 @@ async function signedInPerson(page: Page, name: string) {
 test("team inbox: assign, status and an internal note in a shared mailbox, views, encrypted on the server", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Desktop only.");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
@@ -54,12 +57,14 @@ test("team inbox: assign, status and an internal note in a shared mailbox, views
   try {
     const anna = await signedInPerson(page, "Anna Team");
     await page.addInitScript((pem) => {
-      (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+      Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
     }, fake.caPem);
     await page.goto("/");
+    await addMailTab(page);
+    await page.reload();
     await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
     sql((db) => {
-      const w = db.prepare("SELECT workspace_id FROM members WHERE user_id=?").get(anna) as { workspace_id: string };
+      const w = memberRow.parse(db.prepare("SELECT workspace_id FROM members WHERE user_id=?").get(anna));
       const ben = randomUUID();
       db.prepare("INSERT INTO users(id,subject,name,email,email_verified,onboarded_at) VALUES(?,?,?,?,1,?)").run(ben, `local:${ben}`, "Ben Kollege", `${ben.slice(0, 8)}@example.test`, Date.now());
       db.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(w.workspace_id, ben);
@@ -87,7 +92,7 @@ test("team inbox: assign, status and an internal note in a shared mailbox, views
     await add.getByRole("button", { name: "Verbindung testen und speichern" }).click();
     await expect(add).toBeHidden({ timeout: 60_000 });
     await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
-    await expect.poll(() => sql((db) => (db.prepare("SELECT public_key FROM mail_vault WHERE user_id=?").get(anna) as { public_key: string | null }).public_key)).toBeTruthy();
+    await expect.poll(() => sql((db) => vaultRow.parse(db.prepare("SELECT public_key FROM mail_vault WHERE user_id=?").get(anna)).public_key)).toBeTruthy();
     await page.getByRole("tab", { name: "Mail" }).click();
     const sidebar = page.getByRole("navigation", { name: "Mail" });
     await sidebar.getByRole("button", { name: `Aktionen für anna@${HOST}` }).click();

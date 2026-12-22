@@ -8,8 +8,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import type { Props } from "../modules/publishing/share-canvas";
+import { createdResult } from "./helpers/created-result";
+import { hasStatus } from "./helpers/rejection";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-pubcopy-kinds-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -28,8 +32,8 @@ const wid = await createWorkspace(owner.id, "Quelle"),
 const theirs = await createWorkspace(visitor.id, "Besucher"),
   theirSpace = (await bootstrap(visitor, theirs)).spaces[0].id;
 const create = async (title: string, kind: string, parentId?: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })) as { id: string }).id;
-async function board(pageId: string, items: Record<string, Record<string, unknown>>) {
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, parentId })).id;
+async function board(pageId: string, items: Record<string, Props>) {
   const doc = new Y.Doc();
   const map = doc.getMap<Y.Map<unknown>>("items");
   for (const [key, props] of Object.entries(items)) map.set(key, new Y.Map<unknown>(Object.entries(props)));
@@ -44,13 +48,14 @@ const boardItems = async (pageId: string) => {
   const row = (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", pageId))!;
   const doc = new Y.Doc();
   Y.applyUpdate(doc, row.state);
-  return doc.getMap<Y.Map<unknown>>("items").toJSON() as Record<string, Record<string, unknown>>;
+  const items: Record<string, Props> = doc.getMap<Y.Map<unknown>>("items").toJSON();
+  return items;
 };
 
 test("a whiteboard, a notebook and a dashboard below a published page copy without failing", async () => {
   const root = await create("Workshop", "document");
   const wb = await create("Tafel", "whiteboard", root);
-  const nb = await create("Heft", "notebook", root);
+  await create("Heft", "notebook", root);
   const dash = await create("Übersicht", "dashboard", root);
   const below = await create("Unter der Übersicht", "document", dash);
   const secret = await create("Privat", "document");
@@ -64,11 +69,9 @@ test("a whiteboard, a notebook and a dashboard below a published page copy witho
   await command(owner, { action: "page.publish", pageId: root, enabled: true, includeChildren: true });
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", root))!.public_token;
 
-  const result = (await command(visitor, { action: "publication.copy", token, workspaceId: theirs, spaceId: theirSpace })) as {
-    id: string;
-    pages: number;
-    skipped: { title: string; kind: string }[];
-  };
+  const result = z
+    .object({ id: z.string(), pages: z.number(), skipped: z.array(z.looseObject({ title: z.string(), kind: z.string() })) })
+    .parse(await command(visitor, { action: "publication.copy", token, workspaceId: theirs, spaceId: theirSpace }));
   assert.deepEqual(result.skipped, [{ title: "Übersicht", kind: "dashboard" }]);
   assert.equal(result.pages, 4);
   const copies = await all<{ id: string; title: string; kind: string; parent_id: string | null }>(
@@ -101,7 +104,7 @@ test("a publication with nothing a copy can hold answers 409, not 500", async ()
   const dash = await create("Nur Übersicht", "dashboard");
   await command(owner, { action: "page.publish", pageId: dash, enabled: true });
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", dash))!.public_token;
-  await assert.rejects(command(visitor, { action: "publication.copy", token, workspaceId: theirs, spaceId: theirSpace }), (e: { status?: number }) => e.status === 409);
+  await assert.rejects(command(visitor, { action: "publication.copy", token, workspaceId: theirs, spaceId: theirSpace }), (cause) => hasStatus(cause, 409));
 });
 
 test("a board element's files and page links map to the copies", () => {

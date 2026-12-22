@@ -4,7 +4,7 @@
 // with a List-Unsubscribe header, and a card for a calendar invitation
 // with "In Kalender übernehmen" into a database of the person's choice,
 // its attendees linked to their contacts (invite-contacts.tsx).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { CalendarPlus, Info, Prohibit } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/modules/mail/mime";
 import type { ListedEnvelope } from "@/modules/mail/mail-app/inbox";
@@ -19,6 +19,9 @@ import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import type { JsonMembers } from "@/modules/shared/json-value";
+import { warnFailure } from "./runtime";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import InviteContacts, { type CalendarDatabase, type ContactLink } from "./invite-contacts";
 
@@ -73,7 +76,15 @@ function UnsubscribeDialog({ unsubscribe, envelope, onClose }: { unsubscribe: Un
     showToast({
       text: t("Abmelde-Mail wird gesendet …", "Sending the unsubscribe mail …"),
       tone: seconds > 0 ? "undo" : "info",
-      ...(seconds > 0 ? { duration: seconds * 1000, action: { label: t("Rückgängig", "Undo"), run: () => void runtime.sendQueue.cancel(id) } } : {}),
+      ...(seconds > 0 && {
+        duration: seconds * 1000,
+        action: {
+          label: t("Rückgängig", "Undo"),
+          run: () => {
+            runtime.sendQueue.cancel(id);
+          },
+        },
+      }),
     });
   };
   const openPage = () => {
@@ -160,7 +171,7 @@ function InviteCard({ invite }: { invite: Invite }) {
           </span>
         )}
         {invite.recurring && <span className="muted">{t("Ein Serientermin – übernommen wird der erste Termin.", "A recurring event – the first occurrence is added.")}</span>}
-        {invite.cancelled && <span className="form-error">{t("Abgesagt", "Cancelled")}</span>}
+        {invite.cancelled && <span className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere">{t("Abgesagt", "Cancelled")}</span>}
       </div>
       {!invite.cancelled && (
         <Button size="sm" onClick={() => setOpen(true)}>
@@ -179,33 +190,34 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
   const ctx = useMailContext();
   const { snapshot } = useMail();
   const people = useMemo(() => invitePeople(invite, snapshot.accounts.map((a) => a.email)), [invite, snapshot.accounts]);
-  const [link, setLink] = useState<ContactLink>(null);
-  const onLink = useCallback((next: ContactLink) => setLink(next), []);
+  const contactLink = useRef<ContactLink>(null);
   const [reloads, setReloads] = useState(0);
   const [pageId, setPageId] = useState(ctx.databases[0]?.id ?? "");
   const [database, setDatabase] = useState<Database | null>(null);
   const [viewId, setViewId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    if (!pageId) return;
-    let live = true;
-    if (!reloads) setDatabase(null);
-    setError("");
-    api<{ database?: Database }>(`/api/pages/${pageId}`)
-      .then((answer) => {
-        if (!live) return;
-        const db = answer.database ?? { fields: [], views: [] };
-        setDatabase(db);
-        const dated = datedViews(db.fields, db.views);
-        // A reload (a property was added) keeps the view chosen.
-        setViewId((chosen) => (reloads && dated.some((v) => v.id === chosen) ? chosen : (dated.find((v) => v.type === "calendar")?.id ?? dated[0]?.id ?? "")));
-      })
-      .catch((e) => live && setError(mailErrorText(e, t)));
-    return () => {
-      live = false;
-    };
-  }, [pageId, reloads, t]);
+  const loadDatabase = useCallback(async () => {
+    if (!pageId) return null;
+    const answer = await api<{ database?: Database }>(`/api/pages/${pageId}`);
+    return answer.database ?? { fields: [], views: [] };
+  }, [pageId]);
+  useAbortableTask(loadDatabase, {
+    reload: reloads,
+    onStart: () => {
+      if (!pageId) return;
+      if (!reloads) setDatabase(null);
+      setError("");
+    },
+    onSuccess: (db) => {
+      if (!db) return;
+      setDatabase(db);
+      const dated = datedViews(db.fields, db.views);
+      // A reload (a property was added) keeps the view chosen.
+      setViewId((chosen) => (reloads && dated.some((v) => v.id === chosen) ? chosen : (dated.find((v) => v.type === "calendar")?.id ?? dated[0]?.id ?? "")));
+    },
+    onError: (e) => setError(mailErrorText(e, t)),
+  });
   const dated = database ? datedViews(database.fields, database.views) : [];
   const submit = async () => {
     const view = dated.find((v) => v.id === viewId);
@@ -215,7 +227,8 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
     setBusy(true);
     setError("");
     try {
-      const cells: Record<string, unknown> = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event"));
+      const cells: JsonMembers = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event"));
+      const link = contactLink.current;
       const linked = link && database.fields.some((f) => f.id === link.fieldId) ? link : null;
       if (linked) cells[linked.fieldId] = linked.ids;
       const created = await api<{ id: string }>("/api/command", { action: "row.create", pageId, cells });
@@ -226,7 +239,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
         action: { label: t("Öffnen", "Open"), run: () => ctx.openPage(pageId, created.id) },
       });
     } catch (e) {
-      setError((e as Error).message || mailErrorText(e, t));
+      setError((e instanceof Error && e.message) || mailErrorText(e, t));
       setBusy(false);
     }
   };
@@ -236,7 +249,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
         className="mail-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          submit().catch(warnFailure("Mail: event not added"));
         }}
       >
         <p className="mail-note">
@@ -279,9 +292,9 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
             </Select>
           </label>
         )}
-        {database && dated.length > 0 && <InviteContacts people={people} pageId={pageId} database={database} onReload={() => setReloads((n) => n + 1)} onLink={onLink} />}
+        {database && dated.length > 0 && <InviteContacts people={people} pageId={pageId} database={database} onReload={() => setReloads((n) => n + 1)} link={contactLink} />}
         {error && (
-          <p className="form-error" role="alert">
+          <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
             {error}
           </p>
         )}

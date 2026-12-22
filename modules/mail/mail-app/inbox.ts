@@ -113,7 +113,7 @@ export function toCachedEnvelope(message: FetchedMessage, snippet?: string): Cac
 
 // The References header fetched with the envelope (fetchEnvelopes with
 // `references`), as Message-IDs; nothing when it was not asked for.
-function referencesOf(message: FetchedMessage): { references?: string[] } {
+function referencesOf(message: FetchedMessage): Pick<CachedEnvelope, "references"> {
   const section = Object.keys(message.bodies).find((name) => /^HEADER\.FIELDS\b/i.test(name));
   if (section === undefined) return {};
   const header = new TextDecoder().decode(message.bodies[section]).replace(/\r?\n[ \t]+/g, " ");

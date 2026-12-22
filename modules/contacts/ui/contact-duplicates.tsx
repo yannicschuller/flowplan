@@ -6,16 +6,27 @@
 // property. Lists (relations, tags, files) are joined; comments, history
 // and notes go to the kept record, the others move to the trash. Loaded
 // only when opened (next/dynamic in modules/contacts/ui/contacts.tsx).
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ArrowsMerge, CheckCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorText } from "@/modules/platform/error-message";
 
 type Field = { id: string; name: string; type: string; list: boolean };
 type DuplicateRecord = { id: string; title: string; values: Record<string, string>; updatedAt: string; comments: number; ldap: boolean; icon: string };
 type Group = { rows: string[]; reasons: ("email" | "phone" | "name")[]; records: DuplicateRecord[] };
 type Answer = { fields: Field[]; groups: Group[]; scanned: number; truncated: boolean };
+
+const ROW = "display-grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] [align-items:start] gap-x-fixed-12 gap-y-fixed-8 at-sheet:grid-cols-[minmax(0,1fr)] at-sheet:gap-fixed-4";
+const LABEL = "pt-fixed-8 text-md font-medium text-secondary-text at-sheet:pt-0";
+// One option per record, all of equal width; a phone stacks them.
+const OPTIONS = "display-grid auto-cols-fr grid-flow-col gap-fixed-8 at-sheet:auto-cols-auto at-sheet:grid-flow-row";
+const VALUE = "m-0 flex min-w-0 flex-row items-start gap-fixed-8 rounded-(--radius-md) border bg-background p-fixed-8 text-md wrap-break-word";
+const option = (chosen: boolean) => `${VALUE} cursor-pointer ${chosen ? "border-primary" : "border-border"}`;
+// The radio at its own size, not the width and padding of text fields.
+const RADIO = "mx-0 mt-fixed-2 mb-0 h-auto w-auto flex-none p-0 accent-primary";
 
 const key = (g: Group) => g.rows.join(",");
 
@@ -53,30 +64,30 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
       await api("/api/contacts", { action: "contacts.merge", pageId, ...mergeBody(group, keep, picked) });
       await onMerged();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <section className="contact-duplicate" aria-label={group.records.map((r) => r.title).join(" · ")}>
-      <p className="contact-duplicate-reasons">
+    <section className="mt-fixed-12 display-grid gap-fixed-8 rounded-(--radius-lg) border border-border bg-surface p-fixed-12" aria-label={group.records.map((r) => r.title).join(" · ")}>
+      <p className="m-0 flex flex-wrap gap-fixed-4">
         {group.reasons.map((r) => (
-          <span key={r} className="contact-duplicate-reason">
+          <span key={r} className="rounded-full bg-hover px-fixed-8 py-fixed-2 text-xs text-secondary-text">
             {reason[r]}
           </span>
         ))}
       </p>
-      <div className="contact-duplicate-rows" role="group" aria-label={t("Werte wählen", "Choose values")}>
-        <div className="contact-duplicate-row contact-duplicate-head">
-          <span className="contact-duplicate-label">{t("Behalten", "Keep")}</span>
-          <div className="contact-duplicate-options">
+      <div className="display-grid gap-fixed-8" role="group" aria-label={t("Werte wählen", "Choose values")}>
+        <div className={`${ROW} border-b border-border pb-fixed-8`}>
+          <span className={LABEL}>{t("Behalten", "Keep")}</span>
+          <div className={OPTIONS}>
             {group.records.map((r) => (
-              <label key={r.id} className={`contact-duplicate-option${keep === r.id ? " chosen" : ""}`}>
-                <input type="radio" name={`keep-${key(group)}`} checked={keep === r.id} disabled={!editable || busy} onChange={() => setKeep(r.id)} />
-                <span className="contact-duplicate-record">
+              <label key={r.id} className={option(keep === r.id)}>
+                <input className={RADIO} type="radio" name={`keep-${key(group)}`} checked={keep === r.id} disabled={!editable || busy} onChange={() => setKeep(r.id)} />
+                <span className="display-grid min-w-0 flex-1 wrap-anywhere">
                   <strong>{r.title || t("Ohne Titel", "Untitled")}</strong>
-                  <small>
+                  <small className="text-xs text-muted-foreground">
                     {keep === r.id ? t("bleibt", "stays") : t("wird zusammengeführt", "is merged")}
                     {r.comments ? ` · ${r.comments === 1 ? t("1 Kommentar", "1 comment") : t(`${r.comments} Kommentare`, `${r.comments} comments`)}` : ""}
                     {r.ldap ? ` · ${t("aus LDAP", "from LDAP")}` : ""}
@@ -89,23 +100,23 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
         {shown.map((f) => {
           const shownValue = (r: DuplicateRecord) => (f.type === "relation" && r.values[f.id] ? t(`${r.values[f.id]} verknüpft`, `${r.values[f.id]} linked`) : r.values[f.id] || t("(leer)", "(empty)"));
           return (
-            <div key={f.id} className="contact-duplicate-row">
-              <span className="contact-duplicate-label">{f.name}</span>
-              <div className="contact-duplicate-options">
+            <div key={f.id} className={ROW}>
+              <span className={LABEL}>{f.name}</span>
+              <div className={OPTIONS}>
                 {!differs(f) ? (
                   // The same everywhere: once, across the records.
-                  <span className="contact-duplicate-same">{shownValue(group.records[0])}</span>
+                  <span className={`${VALUE} col-span-full border-dashed border-border text-secondary-text`}>{shownValue(group.records[0])}</span>
                 ) : f.list ? (
                   group.records.map((r) => (
-                    <span key={r.id} className="contact-duplicate-option title-only">
+                    <span key={r.id} className={`${VALUE} cursor-default border-border`}>
                       {shownValue(r)}
                     </span>
                   ))
                 ) : (
                   group.records.map((r) => (
-                    <label key={r.id} className={`contact-duplicate-option${source(f) === r.id ? " chosen" : ""}`}>
-                      <input type="radio" name={`${key(group)}-${f.id}`} checked={source(f) === r.id} disabled={!editable || busy} onChange={() => setChoose((c) => ({ ...c, [f.id]: r.id }))} />
-                      <span>{r.values[f.id] || t("(leer)", "(empty)")}</span>
+                    <label key={r.id} className={option(source(f) === r.id)}>
+                      <input className={RADIO} type="radio" name={`${key(group)}-${f.id}`} checked={source(f) === r.id} disabled={!editable || busy} onChange={() => setChoose((c) => ({ ...c, [f.id]: r.id }))} />
+                      <span className="min-w-0 flex-1 wrap-anywhere">{r.values[f.id] || t("(leer)", "(empty)")}</span>
                     </label>
                   ))
                 )}
@@ -123,11 +134,11 @@ function GroupCard({ pageId, group, fields, editable, onMerged, onSkip }: { page
         </p>
       )}
       {editable && (
-        <div className="contact-duplicate-actions">
+        <div className="flex flex-wrap justify-end gap-fixed-8">
           <button className="button" disabled={busy} onClick={onSkip}>
             {t("Überspringen", "Skip")}
           </button>
-          <button className="button primary" disabled={busy} onClick={() => void merge()}>
+          <button className="button primary" disabled={busy} onClick={merge}>
             <ArrowsMerge size={16} aria-hidden="true" /> {t("Zusammenführen", "Merge")}
           </button>
         </div>
@@ -141,22 +152,17 @@ export function mergeBody(group: Pick<Group, "rows">, keep: string, choose: Reco
   return { keep, merge: group.rows.filter((r) => r !== keep), choose };
 }
 
-export default function ContactDuplicatesDialog({ pageId, editable, onClose, onChanged }: { pageId: string; editable: boolean; onClose: () => void; onChanged: () => Promise<unknown> }) {
+export default function ContactDuplicatesDialog({ pageId, editable, onClose, onChanged }: { pageId: string; editable: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
   const t = useT();
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const load = () =>
-    api<Answer>(`/api/contacts?view=duplicates&page=${pageId}`)
-      .then(setAnswer)
-      .catch((e) => setError((e as Error).message));
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  const load = useCallback(() => api<Answer>(`/api/contacts?view=duplicates&page=${pageId}`), [pageId]);
+  const failed = (cause: unknown) => setError(errorText(cause));
+  useAbortableTask(load, { onSuccess: setAnswer, onError: failed });
   const groups = answer?.groups.filter((g) => !skipped.has(key(g))) ?? [];
   return (
-    <Modal open wide title={t("Dubletten finden", "Find duplicates")} onClose={onClose} className="contact-duplicates">
+    <Modal open wide title={t("Dubletten finden", "Find duplicates")} onClose={onClose}>
       <p className="muted small">
         {t(
           "Kontakte mit gleicher E-Mail-Adresse, gleicher Telefonnummer oder ähnlichem Namen. Beim Zusammenführen bleibt ein Eintrag; Kommentare, Verlauf, Notizen und Verknüpfungen der anderen kommen zu ihm, sie selbst landen im Papierkorb.",
@@ -170,7 +176,7 @@ export default function ContactDuplicatesDialog({ pageId, editable, onClose, onC
       )}
       {!answer && !error && <p className="muted">{t("Suche Dubletten …", "Looking for duplicates …")}</p>}
       {answer && !groups.length && (
-        <p className="contact-duplicates-none">
+        <p className="flex items-center gap-fixed-8">
           <CheckCircle size={18} aria-hidden="true" /> {t("Keine (weiteren) Dubletten gefunden.", "No (more) duplicates found.")}
         </p>
       )}
@@ -189,7 +195,7 @@ export default function ContactDuplicatesDialog({ pageId, editable, onClose, onC
             onMerged={async () => {
               showToast({ text: t(`${g.rows.length} Kontakte zusammengeführt`, `${g.rows.length} contacts merged`), tone: "info" });
               await onChanged();
-              await load();
+              await load().then(setAnswer, failed);
             }}
           />
         ))}

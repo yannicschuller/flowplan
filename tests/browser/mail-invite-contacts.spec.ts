@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { addMailTab } from "./mail-tab";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // An invitation's people linked to contacts (#1445, modules/mail/ui/
 // invite-contacts.tsx): "In Kalender übernehmen" with a contacts database
@@ -14,10 +16,18 @@ import { join } from "node:path";
 // today's date: the invitation's date is fixed and only stored.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
 const PASSPHRASE = "Pferd Batterie Heftklammer";
 const PASSWORD = "imap-geheim-1";
 const HOST = "mail-invite-contacts.flowplan.test";
+const created = z.object({ id: z.string() });
+const bootAnswer = z.object({ workspace: z.object({ id: z.string() }), spaces: z.array(z.object({ id: z.string() })).min(1) });
+const fieldsAnswer = z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string(), relationPage: z.string().optional() }));
+const databaseAnswer = z.object({
+  database: z.object({ version: z.number(), fields: fieldsAnswer, views: z.array(z.looseObject({ id: z.string() })) }),
+  rows: z.array(z.object({ id: z.string(), cells: z.record(z.string(), z.json()) })),
+});
+type CommandData = NonNullable<Parameters<Page["request"]["post"]>[1]>["data"];
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const database = () => {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -54,7 +64,6 @@ const invitation = (to: string) =>
 test("mail: an invitation's attendees are matched with contacts and linked to the new appointment", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The dialog is the same on phones (as a sheet).");
-  test.setTimeout(240_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const { FakeMailServer } = await import("../helpers/fake-mail-server");
@@ -67,30 +76,33 @@ test("mail: an invitation's attendees are matched with contacts and linked to th
     page.on("pageerror", (e) => errors.push(e.message));
     await signedInPerson(page);
     await page.addInitScript((pem) => {
-      (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+      Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
     }, fake.caPem);
     // The first visit sets up the person's workspace.
     await page.goto("/");
+    await addMailTab(page);
+    await page.reload();
     await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
 
     // A contacts database with Lena, an appointments database without a relation yet.
-    const command = async (data: Record<string, unknown>) => {
+    const command = async (data: CommandData) => {
       const response = await page.request.post("/api/command", { headers: { origin }, data });
       expect(response.ok(), await response.text()).toBe(true);
       return response.json();
     };
-    const boot = await (await page.request.get("/api/bootstrap")).json();
-    const make = async (title: string, fields: Record<string, unknown>[]) => {
-      const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
-      const { database: db } = await (await page.request.get(`/api/pages/${id}`)).json();
+    const boot = bootAnswer.parse(await (await page.request.get("/api/bootstrap")).json());
+    const stored = async (id: string) => databaseAnswer.parse(await (await page.request.get(`/api/pages/${id}`)).json());
+    const make = async (title: string, fields: z.infer<typeof fieldsAnswer>) => {
+      const { id } = created.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" }));
+      const { database: db } = await stored(id);
       await command({ action: "database.update", pageId: id, version: db.version, fields, views: db.views });
-      return id as string;
+      return id;
     };
     const contacts = await make("Kunden", [
       { id: "title", name: "Name", type: "text" },
       { id: "mail", name: "E-Mail", type: "email" },
     ]);
-    const lena = (await command({ action: "row.create", pageId: contacts, cells: { title: "Lena Hoffmann", mail: "Lena@partner.test" } })).id as string;
+    const lena = created.parse(await command({ action: "row.create", pageId: contacts, cells: { title: "Lena Hoffmann", mail: "Lena@partner.test" } })).id;
     const meetings = await make("Kundentermine", [
       { id: "title", name: "Titel", type: "text" },
       { id: "when", name: "Wann", type: "date" },
@@ -147,15 +159,15 @@ test("mail: an invitation's attendees are matched with contacts and linked to th
     await expect(page.getByText("Termin übernommen und mit 2 Kontakten verknüpft.")).toBeVisible({ timeout: 20_000 });
 
     // On the server: Tom as a contact, the appointment linked to both.
-    const contactRows = (await (await page.request.get(`/api/pages/${contacts}`)).json()).rows as { id: string; cells: Record<string, unknown> }[];
-    const tom = contactRows.find((r) => r.cells.mail === "tom@partner.test");
+    const tom = (await stored(contacts)).rows.find((r) => r.cells.mail === "tom@partner.test");
     expect(tom?.cells.title).toBe("Tom Berger");
-    const stored = (await (await page.request.get(`/api/pages/${meetings}`)).json()) as { database: { fields: { id: string; type: string; relationPage?: string }[] }; rows: { cells: Record<string, unknown> }[] };
-    const relation = stored.database.fields.find((f) => f.type === "relation" && f.relationPage === contacts);
+    const calendar = await stored(meetings);
+    const relation = calendar.database.fields.find((f) => f.type === "relation" && f.relationPage === contacts);
     expect(relation).toBeTruthy();
-    expect(stored.rows).toHaveLength(1);
-    expect(stored.rows[0].cells.title).toBe("Kickoff Relaunch");
-    expect([...(stored.rows[0].cells[relation!.id] as string[])].sort()).toEqual([lena, tom!.id].sort());
+    expect(calendar.rows).toHaveLength(1);
+    expect(calendar.rows[0].cells.title).toBe("Kickoff Relaunch");
+    const linked = z.array(z.string()).parse(calendar.rows[0].cells[relation!.id]);
+    expect(linked.sort()).toEqual([lena, tom!.id].sort());
 
     // The contacts database is remembered for the next invitation.
     await page.getByRole("region", { name: "Einladung" }).getByRole("button", { name: "In Kalender übernehmen" }).click();

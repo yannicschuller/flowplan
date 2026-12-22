@@ -12,6 +12,7 @@
 // the watch without loading the mail client. Tests:
 // tests/mail-desktop-watch.test.ts.
 import { MAIL_WATCH_VERSION, type MailWatchHandover, type MailWatchStatus } from "@/modules/ui/desktop-mail-bridge";
+import { jsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import type { MailAccount } from "./mail-app/accounts";
 
 export * from "@/modules/ui/desktop-mail-bridge";
@@ -41,15 +42,18 @@ export function watchHandover(account: MailAccount, options: { userId: string; m
   };
 }
 
+const isText = (value: JsonValue | undefined): value is string => typeof value === "string";
+const isNumber = (value: JsonValue | undefined): value is number => typeof value === "number";
+
 // The status as this version understands it (checked: it crosses from the app).
-export function normalizeWatchStatus(raw: unknown): MailWatchStatus {
-  const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+export function normalizeWatchStatus(raw: JsonValue | undefined): MailWatchStatus {
+  const value = jsonMembers(raw);
   const accounts = Array.isArray(value.accounts) ? value.accounts : [];
   return {
-    version: typeof value.version === "number" ? value.version : 0,
+    version: isNumber(value.version) ? value.version : 0,
     available: value.available === true,
     accounts: accounts
-      .filter((a): a is Record<string, unknown> => !!a && typeof a === "object" && typeof (a as Record<string, unknown>).accountId === "string")
-      .map((a) => ({ accountId: String(a.accountId), state: typeof a.state === "string" ? a.state : "starting", unread: typeof a.unread === "number" && Number.isInteger(a.unread) ? a.unread : null })),
+      .map((account) => jsonMembers(account))
+      .flatMap((a) => (isText(a.accountId) ? [{ accountId: a.accountId, state: isText(a.state) ? a.state : "starting", unread: isNumber(a.unread) && Number.isInteger(a.unread) ? a.unread : null }] : [])),
   };
 }

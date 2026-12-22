@@ -41,7 +41,7 @@ import { viewRowIds } from "@/modules/databases/view-rows";
 import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import { requireMailClient } from "./mail-client-config";
 import { ticketId } from "@/modules/database-model/ticket-ids";
-import type { Field, Identity } from "@/modules/shared/types";
+import type { Field, Identity, Row } from "@/modules/shared/types";
 
 export const SERIAL_MAX = 200;
 // Records of a view looked at for one run: a larger view must be filtered.
@@ -56,7 +56,7 @@ const READ = new Set(["text", "number", "date", "select", "multiselect", "checkb
 const EMAIL = /^[^\s@<>()",;:\\]{1,64}@[^\s@<>()",;:\\.]+(\.[^\s@<>()",;:\\.]+)+$/;
 
 export type SerialField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string };
-export type SerialRecipient = { rowId: string; title: string; address: string; cells: Record<string, unknown> };
+export type SerialRecipient = { rowId: string; title: string; address: string; cells: Row["cells"] };
 export type SerialList = {
   fields: SerialField[];
   emailFields: { id: string; name: string }[];
@@ -87,7 +87,7 @@ const selection = z.object({
   emailField: z.string().max(100).nullish(),
   unsubscribeField: z.string().max(100).nullish(),
 });
-const command = z.discriminatedUnion("action", [
+export const serialMailInput = z.discriminatedUnion("action", [
   selection.extend({ action: z.literal("list") }),
   selection.extend({ action: z.literal("start"), rowIds: z.array(z.uuid()).min(1).max(SERIAL_MAX) }),
   z.object({ action: z.literal("sent"), sendId: z.uuid(), subject: z.string().max(2000) }),
@@ -102,9 +102,11 @@ async function requireSerial(user: Identity | null | undefined) {
   return user!;
 }
 
-function firstAddress(value: unknown): string {
+const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
+const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
+function firstAddress(value: Row["cells"][string]): string {
   for (const item of Array.isArray(value) ? value : [value]) {
-    if (typeof item !== "string") continue;
+    if (!isText(item)) continue;
     for (const part of item.split(/[\s,;]+/)) {
       const address = part.trim().replace(/^mailto:/i, "").toLowerCase();
       if (address.length <= 254 && EMAIL.test(address)) return address;
@@ -123,23 +125,24 @@ function withoutTags(value: string) {
   }
   return out;
 }
-const titleText = (value: unknown) =>
-  withoutTags(typeof value === "string" ? value : typeof value === "number" ? String(value) : "")
+const titleText = (value: Row["cells"][string]) =>
+  withoutTags(isText(value) ? value : isNumber(value) ? String(value) : "")
     .replace(/[*_~`[\]\\]/g, "")
     .split("\n")[0]
     .trim()
     .slice(0, 200);
 
+type StoredRow = { id: string; number: number | null; created_at: string; updated_at: string; created_by: string; updated_by: string };
 async function readRows(pageId: string, ids: string[]) {
-  const byId = new Map<string, { id: string; cells: Record<string, unknown>; number: number | null; created_at: string; updated_at: string; created_by: string; updated_by: string }>();
+  const byId = new Map<string, StoredRow & Pick<Row, "cells">>();
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500);
-    for (const r of await all<{ id: string; cells: string; number: number | null; created_at: string; updated_at: string; created_by: string; updated_by: string }>(
+    for (const r of await all<StoredRow & { cells: string }>(
       `SELECT id,cells,number,created_at,updated_at,created_by,updated_by FROM rows WHERE page_id=? AND id IN (${chunk.map(() => "?").join(",")})`,
       pageId,
       ...chunk,
     ))
-      byId.set(r.id, { ...r, cells: JSON.parse(r.cells) as Record<string, unknown> });
+      byId.set(r.id, { ...r, cells: JSON.parse(r.cells) });
   }
   return ids.flatMap((rid) => (byId.has(rid) ? [byId.get(rid)!] : []));
 }
@@ -191,11 +194,11 @@ export async function serialRecipients(user: Identity, input: z.infer<typeof sel
       continue;
     }
     seen.add(address);
-    const cells: Record<string, unknown> = {};
+    const cells: Row["cells"] = {};
     for (const f of read) {
-      let value: unknown = Object.hasOwn(row.cells, f.id) ? row.cells[f.id] : undefined;
+      let value: Row["cells"][string] = Object.hasOwn(row.cells, f.id) ? row.cells[f.id] : undefined;
       if (f.type === "created_at" || f.type === "updated_at" || f.type === "created_by" || f.type === "updated_by") value = row[f.type];
-      if (f.type === "id") value = ticketId(f as Field, row.number ?? null);
+      if (f.type === "id") value = ticketId(f, row.number ?? null);
       if (value === undefined || value === null || value === "") continue;
       cells[f.id] = value;
       if (f.type === "person" || f.type === "created_by" || f.type === "updated_by") for (const v of Array.isArray(value) ? value : [value]) people.add(String(v));
@@ -205,7 +208,7 @@ export async function serialRecipients(user: Identity, input: z.infer<typeof sel
   const guest = !!(await one("SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?", page.workspace_id, user.id));
   const { members } = people.size ? await workspaceMembers(user, page.workspace_id, guest) : { members: [] };
   return {
-    fields: read.map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.noTime ? { noTime: true } : {}), ...(typeof f.decimals === "number" ? { decimals: f.decimals } : {}), ...(f.unit ? { unit: f.unit } : {}) })),
+    fields: read.map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.noTime && { noTime: true }), ...(isNumber(f.decimals) && { decimals: f.decimals }), ...(!!f.unit && { unit: f.unit }) })),
     emailFields: emailFields.map((f) => ({ id: f.id, name: f.name })),
     checkboxFields: checkboxFields.map((f) => ({ id: f.id, name: f.name })),
     emailField: emailField.id,
@@ -225,7 +228,7 @@ async function unsubscribeFieldFor(pageId: string, chosen: string | null) {
     if (!field || field.type !== "checkbox") throw new HttpError(400, "Die Eigenschaft für Abmeldungen muss ein Kontrollkästchen der Datenbank sein.");
     return field.id;
   }
-  const field = { id: id().slice(0, 8), name: ct("Abgemeldet", "Unsubscribed"), type: "checkbox" } as Field;
+  const field: Field = { id: id().slice(0, 8), name: ct("Abgemeldet", "Unsubscribed"), type: "checkbox" };
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify([...fields, field]), pageId);
   return field.id;
 }
@@ -271,8 +274,7 @@ async function start(user: Identity, input: z.infer<typeof selection> & { rowIds
   }, user);
 }
 
-export async function serialMailCommand(user: Identity | null | undefined, raw: unknown) {
-  const body = command.parse(raw);
+export async function serialMailCommand(user: Identity | null | undefined, body: z.infer<typeof serialMailInput>) {
   const who = await requireSerial(user);
   if (body.action === "list") return await serialRecipients(who, body);
   if (body.action === "start") return await start(who, body);
@@ -319,7 +321,7 @@ export async function unsubscribe(token: string): Promise<{ done: true; already:
     const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", send.row_id, send.page_id);
     const fields = row ? (await database(send.page_id)).fields : [];
     if (row && fields.some((f) => f.id === send.unsubscribe_field && f.type === "checkbox")) {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       if (cells[send.unsubscribe_field] !== true) {
         cells[send.unsubscribe_field] = true;
         await run("UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=?", JSON.stringify(cells), nowText(), send.user_id, send.row_id);

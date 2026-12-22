@@ -3,6 +3,7 @@
 // the record (./placeholders.ts), the account's signature, and the required
 // unsubscribe line with the recipient's own link at the end. Pure, for
 // tests/serial-mail.test.ts; modules/mail/ui/serial-mail-dialog.tsx sends.
+import type { Row } from "@/modules/shared/types";
 import { fillPlaceholders, foldPlaceholder, oneLine, recordValues, type PlaceholderContext, type PlaceholderField } from "./placeholders";
 
 export const SERIAL_MAX = 200;
@@ -13,7 +14,7 @@ export const PAUSE_MAX = 600;
 export const FAILURES_STOP = 3;
 
 export type SerialTemplate = { subject: string; text: string; footer: string; signature: string };
-export type SerialRecord = { rowId: string; title: string; address: string; cells: Record<string, unknown> };
+export type SerialRecord = { rowId: string; title: string; address: string; cells: Row["cells"] };
 export type SerialMail = { subject: string; text: string; unknown: string[]; empty: string[] };
 
 export const clampPause = (seconds: number) => (Number.isFinite(seconds) ? Math.min(PAUSE_MAX, Math.max(PAUSE_MIN, Math.round(seconds))) : PAUSE_DEFAULT);

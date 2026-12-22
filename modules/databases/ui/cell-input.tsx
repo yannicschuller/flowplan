@@ -564,7 +564,7 @@ function CellInputBody({
           unsaved.current = null;
           return;
         }
-        blurred(isNumber ? readNumber(draft) : draft);
+        return blurred(isNumber ? readNumber(draft) : draft);
       }}
     />
   );

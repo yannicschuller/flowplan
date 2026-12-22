@@ -3,6 +3,7 @@
 // the HTML part for an HTML signature, text snippets ("Textbausteine")
 // inserted with "/" or the picker, and addresses from a Flowplan database
 // chosen as contacts. Pure, for tests/mail-threads.test.ts.
+import type { Row } from "@/modules/shared/types";
 import type { MailAccount, MailSnippet } from "./accounts";
 import type { Address } from "./addresses";
 
@@ -26,16 +27,23 @@ export function composeBody(kind: "new" | "reply" | "forward", account: Signatur
   return `${start}\n\n${sig ? `${sig}\n\n` : ""}${quoted}\n`;
 }
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+const HTML_ENTITIES = new Map([
+  ["&", "&amp;"],
+  ["<", "&lt;"],
+  [">", "&gt;"],
+  ['"', "&quot;"],
+  ["'", "&#39;"],
+]);
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => HTML_ENTITIES.get(c) ?? c);
 
 // Plain text as simple HTML: lines kept, ">" quotes as blockquotes.
 export function textToHtml(text: string): string {
   const out: string[] = [];
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   for (let i = 0; i < lines.length; ) {
-    if (/^>/.test(lines[i])) {
+    if (lines[i].startsWith(">")) {
       const block: string[] = [];
-      while (i < lines.length && /^>/.test(lines[i])) block.push(lines[i++].replace(/^> ?/, ""));
+      while (i < lines.length && lines[i].startsWith(">")) block.push(lines[i++].replace(/^> ?/, ""));
       out.push(`<blockquote type="cite">${textToHtml(block.join("\n"))}</blockquote>`);
     } else out.push(`${escapeHtml(lines[i++])}<br>`);
   }
@@ -88,8 +96,10 @@ export function matchSnippets(snippets: MailSnippet[], query: string, limit = 8)
     .map((x) => x.s);
 }
 
+export type InsertedText = { text: string; caret: number };
+
 // The text with `insert` in place of [start, end), and where the caret goes.
-export function insertText(text: string, start: number, end: number, insert: string): { text: string; caret: number } {
+export function insertText(text: string, start: number, end: number, insert: string): InsertedText {
   return { text: text.slice(0, start) + insert + text.slice(end), caret: start + insert.length };
 }
 
@@ -101,7 +111,7 @@ export function newSnippetId(random: (n: number) => Uint8Array = (n) => crypto.g
 // ---- Contacts from a database ----
 
 type ContactField = { id: string; name: string; type: string };
-type ContactRow = { cells: Record<string, unknown> };
+type ContactRow = { cells: Row["cells"] };
 const EMAIL = /^[^\s@<>()",;]{1,64}@[^\s@<>()",;.]+(\.[^\s@<>()",;.]+)+$/;
 
 // The text outside of tags, without any "<" or ">" (one pass).
@@ -115,11 +125,13 @@ function withoutTags(value: string) {
   }
   return out;
 }
-const plain = (value: unknown): string => {
+const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
+const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
+const plain = (value: Row["cells"][string]): string => {
   // Rich text keeps its tags; a name is plain text (shown as React text),
   // so any "<" or ">" left after removing the tags goes too.
-  if (typeof value === "string") return withoutTags(value).trim();
-  if (typeof value === "number") return String(value);
+  if (isText(value)) return withoutTags(value).trim();
+  if (isNumber(value)) return String(value);
   return "";
 };
 
@@ -135,7 +147,8 @@ export function contactsFromRecords(fields: ContactField[], rows: ContactRow[], 
   for (const row of rows) {
     const name = title ? plain(row.cells[title.id]).split("\n")[0].slice(0, 200) : "";
     for (const field of mailFields) {
-      const values = Array.isArray(row.cells[field.id]) ? (row.cells[field.id] as unknown[]) : [row.cells[field.id]];
+      const cell = row.cells[field.id];
+      const values = Array.isArray(cell) ? cell : [cell];
       for (const value of values) {
         const address = plain(value).toLowerCase();
         if (!EMAIL.test(address) || seen.has(address)) continue;
@@ -150,16 +163,23 @@ export function contactsFromRecords(fields: ContactField[], rows: ContactRow[], 
 
 // The plain text of an HTML signature (the text part of a mail and what the
 // editor shows): lines from <br> and blocks, links' text, pictures' alt text.
+const isElement = (node: Node): node is Element => node.nodeType === 1;
 export function htmlToText(doc: Document): string {
   const BLOCK = /^(P|DIV|TR|LI|UL|OL|TABLE|H[1-6]|BLOCKQUOTE|SECTION|ARTICLE|HEADER|FOOTER)$/;
   let out = "";
   const walk = (node: Node) => {
     if (node.nodeType === 3) out += (node.textContent ?? "").replace(/\s+/g, " ");
-    else if (node.nodeType === 1) {
-      const el = node as Element;
+    else if (isElement(node)) {
+      const el = node;
       if (/^(SCRIPT|STYLE|HEAD|TITLE)$/.test(el.tagName)) return;
-      if (el.tagName === "BR") return void (out += "\n");
-      if (el.tagName === "IMG") return void (out += el.getAttribute("alt") ?? "");
+      if (el.tagName === "BR") {
+        out += "\n";
+        return;
+      }
+      if (el.tagName === "IMG") {
+        out += el.getAttribute("alt") ?? "";
+        return;
+      }
       const block = BLOCK.test(el.tagName);
       if (block) out += "\n";
       el.childNodes.forEach(walk);

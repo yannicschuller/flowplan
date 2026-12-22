@@ -5,9 +5,10 @@
 // that nothing happens while no device has Flowplan open with Mail
 // unlocked – the rules and times are in the encrypted vault, the server
 // cannot act on them.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretUp, Info, PaperPlaneTilt, Plus, Trash, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import {
   fromLocalInput,
   keywordOf,
@@ -28,8 +29,13 @@ import { Button, EmptyState, IconButton } from "@/modules/ui/ui/ui-kit";
 import { folderName } from "./folder-icon";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import type { Organiser } from "./organise";
+import { warnFailure, type MailSnapshot } from "./runtime";
 
-const formatWhen = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// In the browser's zone, as the times are chosen (timeChoices, the date and time field).
+const formatWhen = (ms: number) => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return `${displayWeekdayDate(ms, LOCALE_TAG, "short", zone)} ${displayTime(ms, zone)}`;
+};
 
 function DeviceNote({ text }: { text: string }) {
   return (
@@ -42,7 +48,7 @@ function DeviceNote({ text }: { text: string }) {
 
 // ---- Choosing a time ----
 
-function TimeDialog({ title, kind, note, submitLabel, onPick, onClose }: { title: string; kind: "send" | "snooze"; note: string; submitLabel: string; onPick: (at: number) => Promise<unknown>; onClose: () => void }) {
+function TimeDialog({ title, kind, note, submitLabel, onPick, onClose }: { title: string; kind: "send" | "snooze"; note: string; submitLabel: string; onPick: (at: number) => Promise<void>; onClose: () => void }) {
   const t = useT();
   const choices = useMemo(() => timeChoices(new Date(), kind), [kind]);
   const [custom, setCustom] = useState(() => localInputValue(choices[0].at));
@@ -69,7 +75,9 @@ function TimeDialog({ title, kind, note, submitLabel, onPick, onClose }: { title
         <ul className="mail-time-choices">
           {choices.map((c) => (
             <li key={c.key}>
-              <button type="button" className="mail-time-choice" disabled={busy} onClick={() => void pick(c.at)}>
+              <button type="button" className="mail-time-choice" disabled={busy} onClick={() => {
+                pick(c.at).catch(warnFailure("Mail: time not chosen"));
+              }}>
                 <span>{label(c.key)}</span>
                 <span className="muted">{formatWhen(c.at)}</span>
               </button>
@@ -80,7 +88,7 @@ function TimeDialog({ title, kind, note, submitLabel, onPick, onClose }: { title
           className="mail-time-custom"
           onSubmit={(e) => {
             e.preventDefault();
-            void pick(fromLocalInput(custom));
+            pick(fromLocalInput(custom)).catch(warnFailure("Mail: time not chosen"));
           }}
         >
           <label>
@@ -93,7 +101,7 @@ function TimeDialog({ title, kind, note, submitLabel, onPick, onClose }: { title
         </form>
         <DeviceNote text={note} />
         {error && (
-          <p className="form-error" role="alert">
+          <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
             {error}
           </p>
         )}
@@ -102,7 +110,7 @@ function TimeDialog({ title, kind, note, submitLabel, onPick, onClose }: { title
   );
 }
 
-export function SendLaterDialog({ onPick, onClose }: { onPick: (at: number) => Promise<unknown>; onClose: () => void }) {
+export function SendLaterDialog({ onPick, onClose }: { onPick: (at: number) => Promise<void>; onClose: () => void }) {
   const t = useT();
   return (
     <TimeDialog
@@ -147,9 +155,9 @@ export function ScheduledDialog({ org, onClose }: { org: Organiser; onClose: () 
   const { runtime, snapshot } = useMail();
   const { scheduled, snoozed, followUps } = snapshot.organise;
   const [busy, setBusy] = useState("");
-  const run = (id: string, work: () => Promise<unknown>) => {
+  const run = (id: string, work: () => Promise<void>) => {
     setBusy(id);
-    void work()
+    work()
       .catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)))
       .finally(() => setBusy(""));
   };
@@ -182,7 +190,7 @@ export function ScheduledDialog({ org, onClose }: { org: Organiser; onClose: () 
                         {t("An", "To")} {s.recipients}
                         {account(s.accountId)}
                       </span>
-                      <span className={s.error ? "form-error" : "muted"}>{s.error ? t(`Nicht gesendet: ${s.error}`, `Not sent: ${s.error}`) : formatWhen(s.due)}</span>
+                      <span className={s.error ? "form-error text-danger [font-size:var(--text-md)] wrap-anywhere" : "muted"}>{s.error ? t(`Nicht gesendet: ${s.error}`, `Not sent: ${s.error}`) : formatWhen(s.due)}</span>
                       {s.remindDays > 0 && <span className="muted">{t(`Erinnerung, wenn ${s.remindDays} Tag(e) keine Antwort`, `Reminder after ${s.remindDays} day(s) without an answer`)}</span>}
                     </div>
                     <div className="mail-actions-row">
@@ -272,10 +280,14 @@ export function OverdueBar({ org }: { org: Organiser }) {
           ? t(`„${view.overdue[0].subject || "(ohne Betreff)"}“ sollte schon ${formatWhen(view.overdue[0].due)} gesendet werden – kein Gerät hatte Mail offen.`, `“${view.overdue[0].subject || "(no subject)"}” was due ${formatWhen(view.overdue[0].due)} – no device had Mail open.`)
           : t(`${n} geplante Mails sind überfällig – kein Gerät hatte Mail offen.`, `${n} scheduled mails are overdue – no device had Mail open.`)}
       </span>
-      <Button size="sm" variant="ghost" onClick={() => void org.answerOverdue(true)}>
+      <Button size="sm" variant="ghost" onClick={() => {
+        org.answerOverdue(true).catch(warnFailure("Mail: overdue mail not sent"));
+      }}>
         {t("Jetzt senden", "Send now")}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => void org.answerOverdue(false)}>
+      <Button size="sm" variant="ghost" onClick={() => {
+        org.answerOverdue(false).catch(warnFailure("Mail: overdue mail not put off"));
+      }}>
         {t("Nicht jetzt", "Not now")}
       </Button>
     </div>
@@ -303,9 +315,9 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const save = (next: FilterRule[]) => runtime.update((c) => ({ ...c, organise: { ...c.organise, rules: next } }));
-  const run = (id: string, work: () => Promise<unknown>) => {
+  const run = (id: string, work: () => Promise<void>) => {
     setBusy(id);
-    void work()
+    work()
       .catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)))
       .finally(() => setBusy(""));
   };
@@ -408,20 +420,22 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
 const fieldLabel = (f: RuleField, t: (de: string, en: string) => string) =>
   f === "from" ? t("Von", "From") : f === "to" ? t("An", "To") : f === "subject" ? t("Betreff", "Subject") : f === "contains" ? t("Enthält", "Contains") : t("List-Id", "List-Id");
 
+const RULE_FIELDS: RuleField[] = ["from", "to", "subject", "contains", "listId"];
+
+const targetFolders = (all: MailSnapshot["folders"], accountId: string | null) => (accountId ? (all[accountId] ?? []).filter((f) => f.selectable) : []);
+// A folder of another account is no target.
+const withOwnFolder = (rule: FilterRule, all: MailSnapshot["folders"]): FilterRule =>
+  rule.actions.move && !targetFolders(all, rule.accountId).some((f) => f.path === rule.actions.move) ? { ...rule, actions: { ...rule.actions, move: null } } : rule;
+
 function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRule; onSave: (rule: FilterRule) => Promise<void>; onCancel: () => void; onClose: () => void }) {
   const t = useT();
   const { snapshot } = useMail();
-  const [rule, setRule] = useState(initial);
+  const [rule, setRule] = useState(() => withOwnFolder(initial, snapshot.folders));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const folders = rule.accountId ? (snapshot.folders[rule.accountId] ?? []).filter((f) => f.selectable) : [];
+  const folders = targetFolders(snapshot.folders, rule.accountId);
   const patch = (p: Partial<FilterRule>) => setRule((r) => ({ ...r, ...p }));
   const actions = (p: Partial<FilterRule["actions"]>) => setRule((r) => ({ ...r, actions: { ...r.actions, ...p } }));
-  useEffect(() => {
-    // A folder of another account is no target.
-    if (rule.actions.move && !folders.some((f) => f.path === rule.actions.move)) actions({ move: null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rule.accountId]);
   const submit = async () => {
     const normalized = normalizeRule({ ...rule, actions: { ...rule.actions, label: keywordOf(rule.actions.label) } });
     if (!normalized) return setError(t("Bitte mindestens eine Bedingung mit Text angeben.", "Please add at least one condition with text."));
@@ -440,7 +454,7 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
         className="mail-form mail-rule-editor"
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          submit().catch(warnFailure("Mail: rule not saved"));
         }}
       >
         <label>
@@ -450,7 +464,10 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
         {snapshot.accounts.length > 1 && (
           <label>
             {t("Konto", "Account")}
-            <Select value={rule.accountId ?? ""} onChange={(e) => patch({ accountId: e.target.value || null })}>
+            <Select value={rule.accountId ?? ""} onChange={(e) => {
+                const accountId = e.target.value || null;
+                setRule((r) => withOwnFolder({ ...r, accountId }, snapshot.folders));
+              }}>
               <option value="">{t("Alle Konten", "All accounts")}</option>
               {snapshot.accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -474,9 +491,12 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
               <Select
                 aria-label={t(`Feld der Bedingung ${i + 1}`, `Field of condition ${i + 1}`)}
                 value={c.field}
-                onChange={(e) => patch({ conditions: rule.conditions.map((x, j) => (j === i ? { ...x, field: e.target.value as RuleField } : x)) })}
+                onChange={(e) => {
+                  const field = RULE_FIELDS.find((f) => f === e.target.value);
+                  if (field) patch({ conditions: rule.conditions.map((x, j) => (j === i ? { ...x, field } : x)) });
+                }}
               >
-                {(["from", "to", "subject", "contains", "listId"] as RuleField[]).map((f) => (
+                {RULE_FIELDS.map((f) => (
                   <option key={f} value={f}>
                     {fieldLabel(f, t)}
                   </option>
@@ -540,7 +560,7 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
           )}
         </fieldset>
         {error && (
-          <p className="form-error" role="alert">
+          <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
             {error}
           </p>
         )}

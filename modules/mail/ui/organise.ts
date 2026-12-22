@@ -7,6 +7,7 @@
 // never sees them and does nothing on its own. A mail planned for 8:00
 // goes when a device with Flowplan open and Mail unlocked reaches 8:00;
 // opened later, the overdue ones are asked about first.
+import { z } from "zod";
 import { buildMessage, formatDate } from "@/modules/mail/mime";
 import { pageOf, toCachedEnvelope, uidSet, type ListedEnvelope } from "@/modules/mail/mail-app/inbox";
 import { INBOX, UNIFIED } from "@/modules/shared/mail-app-route";
@@ -33,12 +34,13 @@ import {
   type SnoozedMail,
 } from "@/modules/mail/mail-app/organise";
 import type { CachedEnvelope } from "@/modules/mail/cache";
-import type { MailRuntime, SendJob } from "./runtime";
+import { warnFailure, type MailRuntime, type SendJob } from "./runtime";
 
 const TICK_MS = 30_000;
 const DAY = 86_400_000;
 
 export type OrganiseNotice = { kind: "followUp" | "sendFailed" | "sentLater" | "snoozeBack"; text: string; account?: string; messageId?: string };
+const ruleMarker = z.object({ v: z.number(), u: z.number() });
 type OrganiseView = { overdue: ScheduledSend[] };
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
@@ -64,10 +66,17 @@ export class Organiser {
   onNotice: ((notice: OrganiseNotice) => void) | null = null;
 
   constructor(readonly runtime: MailRuntime) {
-    runtime.arrivals.add((accountId, envelopes) => void this.onArrival(accountId, envelopes).catch(() => undefined));
-    runtime.sentListeners.add((job, messageId) => void this.onSent(job, messageId).catch(() => undefined));
+    runtime.arrivals.add((accountId, envelopes) => {
+      this.onArrival(accountId, envelopes).catch(warnFailure("Mail: rules not run on new mail"));
+    });
+    runtime.sentListeners.add((job, messageId) => {
+      this.onSent(job, messageId).catch(warnFailure("Mail: reminder not saved"));
+    });
     runtime.subscribe(() => this.phaseChanged());
-    setInterval(() => void this.tick(), TICK_MS);
+    const tick = () => {
+      this.tick().catch(warnFailure("Mail: due work failed"));
+    };
+    setInterval(tick, TICK_MS);
     this.phaseChanged();
   }
 
@@ -101,8 +110,8 @@ export class Organiser {
       this.asked.clear();
       // Once the folders are listed: catch up on rules, then the due work.
       setTimeout(() => {
-        void this.catchUpRules().catch(() => undefined);
-        void this.tick();
+        this.catchUpRules().catch(warnFailure("Mail: rules not caught up"));
+        this.tick().catch(warnFailure("Mail: due work failed"));
       }, 1500);
     } else if (!unlocked && this.wasUnlocked) {
       this.wasUnlocked = false;
@@ -120,12 +129,12 @@ export class Organiser {
       if (this.lastTick && now - this.lastTick > 3 * TICK_MS) this.seenSince = now;
       this.lastTick = now;
       const { send, ask } = dueSends(this.state.scheduled, now, this.tab, this.seenSince);
-      for (const entry of send) await this.sendScheduled(entry).catch(() => undefined);
+      for (const entry of send) await this.sendScheduled(entry).catch(warnFailure("Mail: scheduled mail not sent"));
       const fresh = ask.filter((s) => !this.asked.has(s.id));
       if (fresh.length || this.view.overdue.some((s) => !this.state.scheduled.some((x) => x.id === s.id)))
         this.setView({ overdue: this.state.scheduled.filter((s) => ask.some((a) => a.id === s.id) && !this.asked.has(s.id)) });
-      for (const entry of dueSnoozed(this.state.snoozed, now)) await this.wake(entry).catch(() => undefined);
-      for (const entry of dueFollowUps(this.state.followUps, now)) await this.checkFollowUp(entry).catch(() => undefined);
+      for (const entry of dueSnoozed(this.state.snoozed, now)) await this.wake(entry).catch(warnFailure("Mail: snoozed mail not brought back"));
+      for (const entry of dueFollowUps(this.state.followUps, now)) await this.checkFollowUp(entry).catch(warnFailure("Mail: reminder not checked"));
     } finally {
       this.busy = false;
     }
@@ -136,7 +145,7 @@ export class Organiser {
     const overdue = this.view.overdue;
     for (const s of overdue) this.asked.add(s.id);
     this.setView({ overdue: [] });
-    if (send) for (const s of overdue) await this.sendScheduled(s).catch(() => undefined);
+    if (send) for (const s of overdue) await this.sendScheduled(s).catch(warnFailure("Mail: scheduled mail not sent"));
   }
 
   // ---- Sending later ----
@@ -171,7 +180,7 @@ export class Organiser {
       error: "",
     };
     await this.change((s) => ({ ...s, scheduled: [...s.scheduled, entry] }));
-    if (job.draft) await runtime.discardDraft(account.id, job.draft).catch(() => undefined);
+    if (job.draft) await runtime.discardDraft(account.id, job.draft).catch(warnFailure("Mail: draft not discarded"));
     runtime.reloadList(account.id, drafts.path);
     return entry;
   }
@@ -211,13 +220,13 @@ export class Organiser {
           await client.store(String(found.uid), "+", ["\\Deleted"], { silent: true });
           await client.expunge(String(found.uid));
         })
-        .catch(() => undefined);
+        .catch(warnFailure("Mail: sent draft not removed"));
       runtime.reloadList(entry.accountId, entry.folder);
       if (entry.remindDays > 0) await this.addFollowUp(entry.accountId, entry.messageId, entry.subject, entry.recipients, entry.remindDays);
       this.notice({ kind: "sentLater", text: tr(`Gesendet: ${entry.subject || "(ohne Betreff)"}`, `Sent: ${entry.subject || "(no subject)"}`) });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await this.change((s) => ({ ...s, scheduled: s.scheduled.map((x) => (x.id === entry.id ? { ...x, claim: null, error: message.slice(0, 300) || "error" } : x)) })).catch(() => undefined);
+      await this.change((s) => ({ ...s, scheduled: s.scheduled.map((x) => (x.id === entry.id ? { ...x, claim: null, error: message.slice(0, 300) || "error" } : x)) })).catch(warnFailure("Mail: scheduled mail not marked as failed"));
       this.notice({ kind: "sendFailed", text: tr(`Geplante Mail nicht gesendet: ${entry.subject || "(ohne Betreff)"}`, `Scheduled mail not sent: ${entry.subject || "(no subject)"}`) });
       if (throwing) throw error;
     }
@@ -232,7 +241,7 @@ export class Organiser {
 
   // The account's "Zurückgestellt" folder, made when there is none.
   private async snoozeFolder(accountId: string): Promise<string> {
-    const find = () => (this.runtime.getSnapshot().folders[accountId] ?? []).find((f) => f.selectable && (SNOOZE_FOLDER_NAMES as readonly string[]).includes(f.name));
+    const find = () => (this.runtime.getSnapshot().folders[accountId] ?? []).find((f) => f.selectable && SNOOZE_FOLDER_NAMES.some((name) => name === f.name));
     const known = find() ?? (await this.runtime.refreshFolders(accountId).then(find));
     if (known) return known.path;
     // One of the two names it is found by again (not translated further).
@@ -259,7 +268,7 @@ export class Organiser {
     try {
       await runtime.move(accountId, from, own.map((m) => m.uid), folder);
     } catch (error) {
-      await this.change((s) => ({ ...s, snoozed: s.snoozed.filter((x) => x.id !== entry.id) })).catch(() => undefined);
+      await this.change((s) => ({ ...s, snoozed: s.snoozed.filter((x) => x.id !== entry.id) })).catch(warnFailure("Mail: snoozed mail not taken back"));
       throw error;
     }
   }
@@ -303,7 +312,7 @@ export class Organiser {
     if (!runtime.account(entry.accountId)) return this.dismissFollowUp(entry.id);
     const folders = [INBOX, runtime.folderOf(entry.accountId, "archive")?.path, runtime.folderOf(entry.accountId, "all")?.path].filter((f): f is string => !!f);
     let answered = false;
-    for (const folder of [...new Set(folders)]) {
+    for (const folder of new Set(folders)) {
       if (answered) break;
       answered = await runtime.imapTask(entry.accountId, folder, async (client) => {
         for (const name of ["In-Reply-To", "References"]) if ((await client.search({ header: { name, value: entry.messageId } })).length) return true;
@@ -333,8 +342,7 @@ export class Organiser {
   // numbers; another device may run them again, which changes nothing).
   private marker(accountId: string): { v: number; u: number } | null {
     try {
-      const parsed = JSON.parse(storage()?.getItem(this.markerKey(accountId)) ?? "null") as { v?: unknown; u?: unknown } | null;
-      return parsed && typeof parsed.v === "number" && typeof parsed.u === "number" ? { v: parsed.v, u: parsed.u } : null;
+      return ruleMarker.safeParse(JSON.parse(storage()?.getItem(this.markerKey(accountId)) ?? "null")).data ?? null;
     } catch {
       return null;
     }
@@ -382,14 +390,14 @@ export class Organiser {
       const matches: { rule: FilterRule; uids: number[] }[] = [];
       for (const rule of rules) {
         const hits: number[][] = [];
-        for (const condition of rule.conditions) hits.push(await client.search({ ...(range ? { uid: range } : {}), ...conditionSearch(condition) }));
+        for (const condition of rule.conditions) hits.push(await client.search({ ...(!!range && { uid: range }), ...conditionSearch(condition) }));
         const uids = combineHits(rule.match, hits);
         if (uids.length) matches.push({ rule: rule.actions.move && !folders.some((f) => f.path === rule.actions.move) ? { ...rule, actions: { ...rule.actions, move: null } } : rule, uids });
       }
       const plan = planRules(matches);
       if (plan.seen.length) await client.store(uidSet(plan.seen), "+", ["\\Seen"], { silent: true });
       if (plan.flagged.length) await client.store(uidSet(plan.flagged), "+", ["\\Flagged"], { silent: true });
-      for (const [label, uids] of plan.labels) await client.store(uidSet(uids), "+", [label], { silent: true }).catch(() => undefined);
+      for (const [label, uids] of plan.labels) await client.store(uidSet(uids), "+", [label], { silent: true }).catch(warnFailure("Mail: label not set"));
       for (const [target, uids] of plan.moves) await client.move(uidSet(uids), target);
       return plan;
     });

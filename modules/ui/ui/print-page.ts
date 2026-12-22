@@ -34,11 +34,13 @@ export function printPage(root?: HTMLElement, options?: PrintOptions) {
     // Apps on the iPhone and iPad home screen cannot print at all: the view
     // opens in the browser instead. That way stores the copy on the server,
     // so never for end-to-end encrypted content.
-    if (printUploadsContent(way, source))
-      return void showToast({
+    if (printUploadsContent(way, source)) {
+      showToast({
         tone: "error",
         text: tr("Verschlüsselte Seiten können nicht aus der Home-Bildschirm-App gedruckt werden.", "Encrypted pages cannot be printed from the home screen app."),
       });
+      return;
+    }
     if (way === "browser")
       return printInBrowser(async () => {
         const copy = leanCopy(source, document, options);

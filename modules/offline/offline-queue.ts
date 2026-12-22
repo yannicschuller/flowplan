@@ -23,7 +23,7 @@ export type QueuedChange = { key?: string } & (
       // All of the record's values when the change was made (#1412): a
       // record deleted elsewhere comes back whole ("Als neuen Eintrag
       // anlegen"). Changes queued before have none.
-      snapshot?: Record<string, unknown>;
+      snapshot?: Row["cells"];
       at: number;
     }
   | {
@@ -116,12 +116,12 @@ const PLAIN = new Set(["text", "number", "select", "multiselect", "checkbox", "d
 // (the second attempt when the server refused the first).
 export function recreatedCells(
   change: Extract<QueuedChange, { kind: "update" }>,
-  copy: Record<string, unknown> | null | undefined,
+  copy: Row["cells"] | null | undefined,
   fields?: Pick<Field, "id" | "type">[],
   readOnly: readonly string[] = [],
   plain = false,
-): Record<string, unknown> {
-  const all = { ...change.base, ...(change.snapshot ?? copy ?? {}), ...change.cells };
+): Row["cells"] {
+  const all = { ...change.base, ...(change.snapshot ?? copy), ...change.cells };
   if (!fields) return all;
   const locked = new Set(readOnly);
   const kept = new Set(

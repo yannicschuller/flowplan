@@ -1,14 +1,14 @@
 import { checkOrigin, refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
-import { withContentLocale } from "@/modules/platform/content-locale";
+import { ct, withContentLocale } from "@/modules/platform/content-locale";
 import { pickLocale } from "@/modules/i18n/i18n";
 import { deviceFailure } from "@/modules/mobile/mobile-device-route";
 import { widgetLocale } from "@/modules/mobile/mobile-widgets";
 import { readFormData, readTextLimited } from "@/modules/platform/request-body";
 import { requireBodySize } from "@/modules/files/upload-safety";
 import { allow } from "@/modules/platform/action-limits";
-import { ct } from "@/modules/platform/content-locale";
 import { withIdempotency } from "@/modules/platform/idempotency";
+import { requiredMembers, type JsonValue } from "@/modules/shared/json-value";
 import type { Identity } from "@/modules/shared/types";
 import { issueWatchToken, listWatches, revokeOwnWatch, revokeWatch, watchCaller, watchIssuer, type WatchCaller } from "@/modules/mobile/watch-tokens";
 import { addPin, listPins, removePin } from "@/modules/mobile/watch-pins";
@@ -87,7 +87,7 @@ async function asWatch(req: Request, work: (caller: WatchCaller) => Promise<Resp
   }
 }
 
-const jsonBody = async (req: Request, limit = 64_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as Record<string, unknown>;
+const jsonBody = async (req: Request, limit = 64_000): Promise<JsonValue> => JSON.parse((await readTextLimited(req, limit)) || "{}");
 
 export async function GET(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
@@ -128,7 +128,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
 export async function DELETE(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
   const fallback = pickLocale(null, req.headers.get("accept-language"));
-  const idOf = async () => new URL(req.url).searchParams.get("id") ?? (await jsonBody(req, 2_000).catch(() => ({}) as Record<string, unknown>)).id;
+  const idOf = async () => new URL(req.url).searchParams.get("id") ?? requiredMembers(await jsonBody(req, 2_000).catch(() => ({}))).id;
   if (action === "token") {
     // The watch signs itself out (also while the phone's session is gone).
     if (/^Bearer\s+fpw_/.test(req.headers.get("authorization") || "")) {

@@ -45,19 +45,19 @@ const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "crea
 // Lists whose values are joined.
 const LISTS = new Set(["relation", "multiselect", "files"]);
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
 export type DuplicateReason = "email" | "phone" | "name";
 
 /* ---------- Pure: keys and groups ---------- */
 
-const plain = (value: unknown) => toPlain(cellText(value)).trim();
-export const emailKey = (value: unknown) => {
+const plain = (value: Cells[string]) => toPlain(cellText(value)).trim();
+export const emailKey = (value: string) => {
   const v = plain(value).toLowerCase();
   return /^[^\s@]+@[^\s@]+$/.test(v) ? v : "";
 };
 // The last nine digits: "+49 170 1234567", "0049 170 1234567" and
 // "0170/1234567" are one number. Shorter than six digits is no number.
-export const phoneKey = (value: unknown) => {
+export const phoneKey = (value: string) => {
   const digits = plain(value).replace(/\D/g, "");
   return digits.length >= 6 ? digits.slice(-9) : "";
 };
@@ -148,7 +148,7 @@ export function duplicateGroups(records: readonly DuplicateCandidate[]): Duplica
 export function mergedCells(fields: readonly Field[], keep: Row, others: readonly Row[], choose: Record<string, string>): Cells {
   const next: Cells = { ...keep.cells };
   const all = [keep, ...others];
-  const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+  const empty = (v: Cells[string]) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
   for (const field of fields) {
     if (COMPUTED.has(field.type)) continue;
     if (LISTS.has(field.type)) {
@@ -177,12 +177,12 @@ export function mergedCells(fields: readonly Field[], keep: Row, others: readonl
 
 /* ---------- Finding ---------- */
 
-const fieldsOf = async (pageId: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields) as Field[];
+const fieldsOf = async (pageId: string): Promise<Field[]> => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!.fields);
 // A value as a person reads it in the merge dialog.
-function shown(field: Field, value: unknown): string {
-  if (value === undefined || value === null || value === "") return "";
+function shown(field: Field, value: Cells[string]): string {
+  if (value === undefined || value === null || value === "" || value === false) return "";
+  if (value === true) return "✓";
   if (Array.isArray(value)) return field.type === "relation" || field.type === "files" || field.type === "person" ? String(value.length) : value.map((v) => plain(v)).join(", ");
-  if (typeof value === "boolean") return value ? "✓" : "";
   return plain(value).slice(0, 300);
 }
 
@@ -235,7 +235,7 @@ export async function contactDuplicates(user: Identity, pageId: string): Promise
           updatedAt: String(r.updated_at ?? ""),
           comments: comments.get(r.id) ?? 0,
           ldap: linked.has(r.id),
-          icon: /^\/api\/files\/[\w-]+$/.test(r.icon || "") ? (r.icon as string) : "",
+          icon: r.icon && /^\/api\/files\/[\w-]+$/.test(r.icon) ? r.icon : "",
         };
       }),
     })),
@@ -256,11 +256,12 @@ async function repointRelations(page: Page, from: string, to: string) {
     `%${page.id}%`,
   );
   for (const source of sources) {
-    const relations = (JSON.parse(source.fields) as Field[]).filter((f) => f.type === "relation" && f.relationPage === page.id);
+    const fields: Field[] = JSON.parse(source.fields);
+    const relations = fields.filter((f) => f.type === "relation" && f.relationPage === page.id);
     if (!relations.length) continue;
     for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=? AND cells LIKE ?", source.page_id, `%${from}%`)) {
       if (row.id === from) continue;
-      const cells = JSON.parse(row.cells) as Cells;
+      const cells: Cells = JSON.parse(row.cells);
       let changed = false;
       for (const f of relations) {
         const v = cells[f.id];
@@ -286,9 +287,9 @@ export async function mergeContacts(user: Identity, pageId: string, input: Merge
   await requireUnlocked(user, page);
   await requireContactsDatabase(page.id);
   return await transaction(async () => {
-    const load = async (rid: string) => {
+    const load = async (rid: string): Promise<Row> => {
       const { row } = await requireRow(user, page.id, rid, true);
-      return { ...row, cells: JSON.parse(row.cells as unknown as string) } as Row;
+      return { ...row, cells: JSON.parse(String(row.cells)) };
     };
     const keep = await load(input.keep);
     const merged: Row[] = [];

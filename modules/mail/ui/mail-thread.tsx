@@ -7,12 +7,13 @@
 // that mail only; "Edit" on a saved draft, flowplan#1409) and its quoted
 // text folded behind "…". Loaded when the
 // first conversation of more than one mail opens (modules/mail/ui/mail-view.tsx).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CaretDown, CaretLeft } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/modules/mail/mime";
 import { envelopeKey, isUnread, senderName, type ListedEnvelope, type ThreadRow } from "@/modules/mail/mail-app/inbox";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import type { MailLinkAction } from "./mail-actions";
 import { MailReader, type ReplyKind } from "./mail-reader";
@@ -49,8 +50,13 @@ export default function MailConversation({
   // Mails that left (archived, deleted, moved) before the list knows it.
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const items = useRef(new Map<string, HTMLLIElement>());
-  useEffect(() => {
-    setOpen((current) => (current.has(selectedKey) ? current : new Set([...current, selectedKey])));
+  // The mail of the address opens when it or the number of mails changes.
+  const [shown, setShown] = useState({ key: selectedKey, count: row.messages.length });
+  if (shown.key !== selectedKey || shown.count !== row.messages.length) {
+    setShown({ key: selectedKey, count: row.messages.length });
+    if (!open.has(selectedKey)) setOpen(new Set([...open, selectedKey]));
+  }
+  useLayoutSync(() => {
     if (row.messages.length > 1) items.current.get(selectedKey)?.scrollIntoView({ block: "nearest" });
   }, [selectedKey, row.messages.length]);
   const messages = useMemo(() => row.messages.filter((m) => !gone.has(envelopeKey(m))), [row.messages, gone]);

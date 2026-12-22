@@ -6,8 +6,9 @@
 import { csvListSplitter } from "@/modules/shared/cell-text";
 import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { isTagField } from "@/modules/shared/tag-field";
+import { isCellNumber, isCellText } from "./empty-value";
 import { cleanOptionName, foldOption } from "./option-search";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // The most options a property has (modules/databases/database-schema.ts). A column with
 // more distinct values keeps its most frequent ones; the other values stay
@@ -29,10 +30,15 @@ export function convertsToOptions(before: Pick<Field, "type"> | undefined, after
 
 // The plain text of a stored value of `before` (formatted text keeps its
 // Markdown, #126).
-export function plainValue(value: unknown, before: Field, fields: Field[]): string | null {
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  if (typeof value !== "string") return null;
-  return isFormattedText(before, fields) ? toPlain(value) : value;
+export function plainValue(value: Row["cells"][string], before: Field, fields: Field[]): string | null {
+  const text = storedText(value);
+  return text !== null && isCellText(value) && isFormattedText(before, fields) ? toPlain(text) : text;
+}
+
+// A stored text or number as text, null for anything else.
+export function storedText(value: Row["cells"][string]): string | null {
+  if (isCellNumber(value) && Number.isFinite(value)) return String(value);
+  return isCellText(value) ? value : null;
 }
 
 // The values of one cell as options would name them: a multi-select splits
@@ -70,21 +76,22 @@ export function optionsFromValues(values: readonly string[], multi: boolean, exi
 
 // A stored value as the converted property holds it: the option's spelling
 // for a select, a list of options for a multi-select. A value that names no
-// option stays as it was (`changed` false).
+// option stays as it was (null). The value is plain text by now
+// (modules/platform/formatted-text.ts ran first).
 export function convertCell(
-  value: unknown,
+  value: Row["cells"][string],
   multi: boolean,
   canonical: ReadonlyMap<string, string>,
   split: (text: string) => string[],
-  plain: (value: unknown) => string | null,
-): { value: unknown; changed: boolean } {
-  const text = plain(value);
-  if (text === null || !text.trim()) return { value, changed: false };
+): string | string[] | null {
+  const text = storedText(value);
+  if (text === null || !text.trim()) return null;
   if (!multi) {
     const hit = canonical.get(foldOption(text));
-    return hit !== undefined && hit !== value ? { value: hit, changed: true } : { value, changed: false };
+    return hit !== undefined && hit !== value ? hit : null;
   }
-  const parts = cellParts(text, true, split).map((p) => canonical.get(foldOption(p)));
-  if (!parts.length || parts.some((p) => p === undefined)) return { value, changed: false };
-  return { value: [...new Set(parts as string[])], changed: true };
+  const parts = cellParts(text, true, split);
+  const options = parts.flatMap((p) => canonical.get(foldOption(p)) ?? []);
+  if (!parts.length || options.length !== parts.length) return null;
+  return [...new Set(options)];
 }

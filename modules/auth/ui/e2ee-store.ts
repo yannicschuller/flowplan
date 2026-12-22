@@ -146,7 +146,8 @@ export async function unlock(passphrase: string) {
 }
 // Changes to the key pair on the server (new wraps, or deleting it): the
 // interface confirms them once more first (modules/auth/step-up.ts) and sends them.
-export type IdentityChange = (fields: Record<string, unknown>, reset?: boolean) => Promise<unknown>;
+export type IdentityFields = { version?: number; wrappedPrivate?: e2ee.PassphraseWrap; recoveryWrapped?: e2ee.RecoveryWrap };
+export type IdentityChange = (fields: IdentityFields, reset?: boolean) => Promise<void>;
 // The recovery key opens the private key; a new passphrase replaces the old one.
 export async function recover(recoveryKey: string, newPassphrase: string, change: IdentityChange) {
   if (!identity) throw new AuthNotice(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));

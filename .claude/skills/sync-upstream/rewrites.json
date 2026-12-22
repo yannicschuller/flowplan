@@ -24,12 +24,13 @@
     {
       "from": "modules/screens/ui/database-view.tsx",
       "names": [
-        "DatabaseViewBody"
+        "DatabaseViewBody",
+        "isWindowSummary"
       ],
       "to": [
         "modules/screens/ui/database-view.tsx"
       ],
-      "note": "Preserve the K-Note tab menu, docked settings and view-scoped drafts. Port personal filters, reading mode and group controls into the same toolbar."
+      "note": "Preserve the K-Note tab menu, docked settings and view-scoped drafts. Port personal filters, reading mode and group controls into the same toolbar. Sync 2778fd2c: Strict lint: the chosen property type is read once when the select changes and narrowed by isFieldType; isWindowSummary takes a missing summary."
     },
     {
       "from": "app/ai-results.css",
@@ -1140,7 +1141,7 @@
       "to": [
         "tests/calls-features.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 631cec3b3 refactor(calls): in-call features, guest links, rings, clips, page shares, history and app tokens use the Drizzle query builder. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in calls-features act input while preserving fields for comment.create, space.create, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it. Validate conversation and meeting results and require the encrypted-page join so a failed join cannot bypass caption privacy checks."
+      "note": "Fork-added tests or assertions (upstream's stay): 631cec3b3 refactor(calls): in-call features, guest links, rings, clips, page shares, history and app tokens use the Drizzle query builder. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in calls-features act input while preserving fields for comment.create, space.create, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it. Validate conversation and meeting results and require the encrypted-page join so a failed join cannot bypass caption privacy checks. Sync 2778fd2c: act parses its answer."
     },
     {
       "from": "tests/capture-improve.test.ts",
@@ -1668,7 +1669,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -2180,7 +2181,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -2372,7 +2373,7 @@
       "to": [
         "tests/two-factor.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Drop the redundant cast because TypeScript already infers { pending: string }."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Drop the redundant cast because TypeScript already infers { pending: string }. Sync 2778fd2c: Strict lint: the exported key parsed with zod."
     },
     {
       "from": "tests/two-way-relations.test.ts",
@@ -2879,12 +2880,15 @@
       "from": "modules/platform/db.ts",
       "names": [
         "statement",
-        "sqliteAll"
+        "sqliteAll",
+        "migrateCardDavFields",
+        "migrateSharedCommentTokens",
+        "migratePasskeyVerification"
       ],
       "to": [
         "modules/platform/db.ts"
       ],
-      "note": "For the query builder's values() (modules/platform/orm.ts): statement() takes a values flag (its own cache key, rows as arrays even with a __proto__ column) and sqliteAll() is sqliteRows() with rowObject, shared with sqliteValues(); port an upstream change into sqliteRows() or statement(). Validate SQLite metadata and keep the transitive table dependency cache, driver row types, duplicate column handling and in-place row conversion. Retain asynchronous opening, restore and storage ordering. Return success or refusal from the transaction so kept writes commit before rethrow."
+      "note": "For the query builder's values() (modules/platform/orm.ts): statement() takes a values flag (its own cache key, rows as arrays even with a __proto__ column) and sqliteAll() is sqliteRows() with rowObject, shared with sqliteValues(); port an upstream change into sqliteRows() or statement(). Validate SQLite metadata and keep the transitive table dependency cache, driver row types, duplicate column handling and in-place row conversion. Retain asynchronous opening, restore and storage ordering. Return success or refusal from the transaction so kept writes commit before rethrow. Sync 2778fd2c: Column names are read with the fork's pragmaColumnNames instead of a cast."
     },
     {
       "from": "modules/platform/db.ts",
@@ -3193,12 +3197,13 @@
         "fieldsOf",
         "contactsAsVCards",
         "importVCards",
-        "contactCard"
+        "contactCard",
+        "ImportResult"
       ],
       "to": [
         "modules/contacts/contacts-io.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); importVCards reads only the id of an existing record. Raw: readableContactRows' SELECT * FROM rows (read as a Row). Port an upstream SQL change into the query. For importVCards and contactCard, distinguish serialized cells from Row cells and decode raw requireRow values once at the same access checks and selection boundaries."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); importVCards reads only the id of an existing record. Raw: readableContactRows' SELECT * FROM rows (read as a Row). Port an upstream SQL change into the query. For importVCards and contactCard, distinguish serialized cells from Row cells and decode raw requireRow values once at the same access checks and selection boundaries. Sync 2778fd2c: Strict lint: the import's counts have a named type (ImportResult)."
     },
     {
       "from": "modules/contacts/contacts-ldap.ts",
@@ -4994,12 +4999,15 @@
         "relatedForView",
         "validateDatabaseRelations",
         "databaseFields",
-        "databaseRows"
+        "databaseRows",
+        "COLUMN_TYPES",
+        "recordColumns",
+        "slimRelated"
       ],
       "to": [
         "modules/database-model/related-data.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); databaseFields and databaseRows (new) are the SELECT fields FROM databases and the SELECT * FROM rows … ORDER BY position they shared. Stays raw: databaseRows' SELECT * FROM rows (the whole row reaches the response, also columns the schema does not list). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); databaseFields and databaseRows (new) are the SELECT fields FROM databases and the SELECT * FROM rows … ORDER BY position they shared. Stays raw: databaseRows' SELECT * FROM rows (the whole row reaches the response, also columns the schema does not list). Port an upstream SQL change into the query. Sync 2778fd2c: Strict lint: COLUMN_TYPES is a Map; slimRelated removes the columns with Reflect.deleteProperty instead of casts."
     },
     {
       "from": "modules/database-model/synced-attendees.ts",
@@ -6450,12 +6458,13 @@
     {
       "from": "modules/publishing/publication-copy.ts",
       "names": [
-        "copyPublication"
+        "copyPublication",
+        "copiedBoardItem"
       ],
       "to": [
         "modules/publishing/publication-copy.ts"
       ],
-      "note": "Drizzle: the SQL of this declaration is the query builder (modules/platform/orm.ts). Raw: the whole-row reads SELECT * FROM spaces (a Space for spaceRole) and SELECT * FROM rows (a Row for ensureRowDocument). Port an upstream SQL change into the query; the column names are the SQL's. Type the command, stored fields and row JSON separately and keep the public property allowlist when copying."
+      "note": "Drizzle: the SQL of this declaration is the query builder (modules/platform/orm.ts). Raw: the whole-row reads SELECT * FROM spaces (a Space for spaceRole) and SELECT * FROM rows (a Row for ensureRowDocument). Port an upstream SQL change into the query; the column names are the SQL's. Type the command, stored fields and row JSON separately and keep the public property allowlist when copying. Sync 2778fd2c: Strict lint: board values use share-canvas' CanvasValue and Props with isText and isCanvasObject instead of unknown and typeof; the same properties are kept and dropped."
     },
     {
       "from": "modules/publishing/publication.ts",
@@ -6501,12 +6510,20 @@
         "boardContext",
         "realBoard",
         "syncSharedBoard",
-        "sharedInkVersions"
+        "sharedInkVersions",
+        "CanvasValue",
+        "Props",
+        "isText",
+        "isCanvasObject",
+        "BoardElement",
+        "isPlainItem",
+        "projectItem",
+        "publicBoardItems"
       ],
       "to": [
         "modules/publishing/share-canvas.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); realBoard's sql.forUpdate() is .for(\"update\"). Nothing stays raw. Port an upstream SQL change into the query; the column names are the SQL's. Type canvas values, events and guest identity, retaining file ownership, projection rules, legacy messages, cursor pseudonyms and notebook access."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); realBoard's sql.forUpdate() is .for(\"update\"). Nothing stays raw. Port an upstream SQL change into the query; the column names are the SQL's. Type canvas values, events and guest identity, retaining file ownership, projection rules, legacy messages, cursor pseudonyms and notebook access. Sync 2778fd2c: Strict lint: projectItem has a typed overload for a board's own elements so publicBoardItems needs no assertions, and the value types and guards are exported for publication-copy.ts; the projection's rules are unchanged."
     },
     {
       "from": "modules/publishing/shared-content.ts",
@@ -9732,12 +9749,13 @@
     {
       "from": "modules/api/row-window.ts",
       "names": [
-        "labels"
+        "labels",
+        "viewSummaries"
       ],
       "to": [
         "modules/api/row-window.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema). Raw: storedRows' whole-row SELECT * FROM rows (rows go into the API response). The guest and member lookup now lives in viewQuery. In viewQuery, keep the sprint array check and use the stored sprint type for the shared window and CSV labels."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema). Raw: storedRows' whole-row SELECT * FROM rows (rows go into the API response). The guest and member lookup now lives in viewQuery. In viewQuery, keep the sprint array check and use the stored sprint type for the shared window and CSV labels. Sync 2778fd2c: countOnly is added with a boolean spread instead of an empty-object fallback."
     },
     {
       "from": "modules/api/starter-templates.ts",
@@ -9748,7 +9766,7 @@
       "to": [
         "modules/api/starter-templates.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema). Raw: nothing. Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema). Raw: nothing. Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: A dashboard tile's source is recognised by its key, which the tile type guarantees to be a string, without a runtime typeof."
     },
     {
       "from": "modules/api/my-task-move.ts",
@@ -14376,12 +14394,14 @@
         "ctag",
         "contacts",
         "card",
-        "handleCardDav"
+        "handleCardDav",
+        "cardChoice",
+        "WRITES"
       ],
       "to": [
         "modules/contacts/carddav.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema in modules/platform/db-schema (carddav_accesses, carddav_profile_links); ofPerson and databaseVersion are the fork's helpers. Raw: the SELECT * FROM users and pages of redeemCardDavProfileLink and authenticate (read as an Identity and a Page). Port an upstream SQL change into the query. Untangle contacts: account(userId, pageId) loads the person and the database behind an access or a profile link with one set of checks (both copies had them; one lacked the kind); createCardDavAccess and createCardDavProfileLink guard with requireContactsPage, so the profile link is refused behind a journal PIN; the wrappers contacts and card are inlined. One WRITES list of refused methods (MKCOL on a card was 405, now 403 like the address book). For redeemCardDavProfileLink and authenticate, in the shared account helper, construct the typed Identity with empty groups and no admin privileges."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema in modules/platform/db-schema (carddav_accesses, carddav_profile_links); ofPerson and databaseVersion are the fork's helpers. Raw: the SELECT * FROM users and pages of redeemCardDavProfileLink and authenticate (read as an Identity and a Page). Port an upstream SQL change into the query. Untangle contacts: account(userId, pageId) loads the person and the database behind an access or a profile link with one set of checks (both copies had them; one lacked the kind); createCardDavAccess and createCardDavProfileLink guard with requireContactsPage, so the profile link is refused behind a journal PIN; the wrappers contacts and card are inlined. One WRITES list of refused methods (MKCOL on a card was 405, now 403 like the address book). For redeemCardDavProfileLink and authenticate, in the shared account helper, construct the typed Identity with empty groups and no admin privileges. Sync 2778fd2c: Strict lint: the chosen properties are typed as JsonValue instead of unknown, and the unused WRITES and card are gone; same checks and errors."
     },
     {
       "from": "app/contacts.css",
@@ -14523,7 +14543,7 @@
       "to": [
         "tests/contacts.test.ts"
       ],
-      "note": "Untangle contacts: dropped the assertion that databaseSetup(\"contacts\") has the fields of contactsSetup(): both are database-setup.ts contactsSetup(ct), so it compared a function with itself; contacts.ts no longer wraps it. MKCOL on a card answers 403 like the other writes (one WRITES list in carddav.ts). Require a string action in contacts act input while preserving fields for page.create, row.create, row.update. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Narrow the page union before checking the contacts payload and mention card."
+      "note": "Untangle contacts: dropped the assertion that databaseSetup(\"contacts\") has the fields of contactsSetup(): both are database-setup.ts contactsSetup(ct), so it compared a function with itself; contacts.ts no longer wraps it. MKCOL on a card answers 403 like the other writes (one WRITES list in carddav.ts). Require a string action in contacts act input while preserving fields for page.create, row.create, row.update. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Narrow the page union before checking the contacts payload and mention card. Sync 2778fd2c: MKCOL answers 405 like the other writes now (#1444)."
     },
     {
       "from": "tests/journal-pin-readers.test.ts",
@@ -14642,12 +14662,13 @@
         "ContactsMenu",
         "MAPPING_KEYS",
         "LdapImportDialog",
-        "CardDavDialog"
+        "CardDavDialog",
+        "PageContactsMenu"
       ],
       "to": [
         "modules/contacts/ui/contacts.tsx"
       ],
-      "note": "Untangle contacts. Status combines the server's ContactsSourceStatus with carddav. SyncResult comes from contacts-ldap-settings.ts. The card reads property IDs from CONTACT_FIELDS. MAX_VCARD_BYTES sets the 5 MB limit and MAPPING_KEYS uses ContactKey. A refused copy shows an error. ContactCard and ContactsMenu report export, import and sync failures via friendlyError. ContactsMenu keys PageContactsMenu by account, workspace and page. Its scoped status query logs only the HTTP status or availability on failure. Opening the menu or applying a change cancels the previous read before refetching or merging status. The LDAP and CardDAV dialogs show friendly errors and CardDAV clears stale copy errors before retrying. LdapImportDialog uses cancellable queries for the root and people, debounces searches, hides stale results and clears whole-unit selection when the unit changes. CardDavDialog awaits the status update after creating or revoking access or requesting a profile. For MAPPING_KEYS, validate mapping tuples against ContactKey while retaining literal keys. LdapImportDialog defines selectable directly and leaves optional caching to the React Compiler. CardDavDialog defines qr directly and leaves optional caching to the React Compiler."
+      "note": "Untangle contacts. Status combines the server's ContactsSourceStatus with carddav. SyncResult comes from contacts-ldap-settings.ts. The card reads property IDs from CONTACT_FIELDS. MAX_VCARD_BYTES sets the 5 MB limit and MAPPING_KEYS uses ContactKey. A refused copy shows an error. ContactCard and ContactsMenu report export, import and sync failures via friendlyError. ContactsMenu keys PageContactsMenu by account, workspace and page. Its scoped status query logs only the HTTP status or availability on failure. Opening the menu or applying a change cancels the previous read before refetching or merging status. The LDAP and CardDAV dialogs show friendly errors and CardDAV clears stale copy errors before retrying. LdapImportDialog uses cancellable queries for the root and people, debounces searches, hides stale results and clears whole-unit selection when the unit changes. CardDavDialog awaits the status update after creating or revoking access or requesting a profile. For MAPPING_KEYS, validate mapping tuples against ContactKey while retaining literal keys. LdapImportDialog defines selectable directly and leaves optional caching to the React Compiler. CardDavDialog defines qr directly and leaves optional caching to the React Compiler. Sync 2778fd2c: Tailwind and strict lint: the .carddav-propert* rules of app/contacts.css are utilities in CardDavDialog, conditional spreads use a boolean, and the labels use satisfies."
     },
     {
       "from": "modules/record-access/contact-writable.ts",
@@ -21037,7 +21058,7 @@
       "to": [
         "tests/e2ee.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ai/access, modules/workspaces/page-locks, modules/page-locks/page-locks). Only import paths and grouping differ. Require a string action in e2ee act input while preserving fields for e2ee.identity.setup, space.create, page.create and other commands. Check IDs and numeric append sequences on command replies and use the original page and removal result for encryption and rotation checks."
+      "note": "Local main keeps its test imports after module splits (modules/ai/access, modules/workspaces/page-locks, modules/page-locks/page-locks). Only import paths and grouping differ. Require a string action in e2ee act input while preserving fields for e2ee.identity.setup, space.create, page.create and other commands. Check IDs and numeric append sequences on command replies and use the original page and removal result for encryption and rotation checks. Sync 2778fd2c: Strict lint: typed Identity instead of a cast. Sync 2778fd2c: the rotation's answer is parsed."
     },
     {
       "from": "tests/edge-swipe.test.ts",
@@ -36094,7 +36115,7 @@
       "to": [
         "tests/sign-out-device.test.ts"
       ],
-      "note": "Check the same route behavior and guards at the Fetch response call sites after migration. The End demo check ignores whitespace and matches the complete click handler, which awaits clearAccountData() before awaiting POST /api/auth/trial-end, redirects to / and calls notifyError on exceptions. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise real session storage, check every remaining key and restore the original entries in finally while keeping recording ownership checks. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration. The End demo check ignores whitespace and matches the complete click handler, which awaits clearAccountData() before awaiting POST /api/auth/trial-end, redirects to / and calls notifyError on exceptions. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise real session storage, check every remaining key and restore the original entries in finally while keeping recording ownership checks. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Sync 2778fd2c: forgetDesktopMailWatch comes from modules/ui/desktop-mail-bridge.ts."
     },
     {
       "from": "tests/open-in-app.test.ts",
@@ -41518,7 +41539,7 @@
       "to": [
         "tests/row-window.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field[] values without casts. Remove the redundant cast through unknown for View[] while retaining the target type. Narrow window and ID responses and type view fixtures against View."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field[] values without casts. Remove the redundant cast through unknown for View[] while retaining the target type. Narrow window and ID responses and type view fixtures against View. Sync 2778fd2c: the footer's answer is narrowed instead of cast."
     },
     {
       "from": "tests/rows-import.test.ts",
@@ -41928,7 +41949,7 @@
       "to": [
         "tests/whiteboard-link-pictures.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional demo flag. Require a string action in whiteboard-link-pictures create input while preserving fields for page.create. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful share.create results and keep the original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Check the player variant and raw copied image, read typed page rows and type the stored link and table properties."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional demo flag. Require a string action in whiteboard-link-pictures create input while preserving fields for page.create. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful share.create results and keep the original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Check the player variant and raw copied image, read typed page rows and type the stored link and table properties. Sync 2778fd2c: Strict lint: board elements, page and token are typed or parsed instead of asserted; same assertions."
     },
     {
       "from": "tests/whiteboard-mentions.test.ts",
@@ -43071,12 +43092,13 @@
     {
       "from": "modules/databases/ui/cell-input.tsx",
       "names": [
-        "CellInput"
+        "CellInput",
+        "CellInputBody"
       ],
       "to": [
         "modules/databases/ui/cell-input.tsx"
       ],
-      "note": "Use Zod's util.getParsedType to recognize promises with both then and catch. Keep synchronous changes synchronous. Report thrown or rejected saves even after the editor closes and resolve them to false so FilesInput can retry without a second error."
+      "note": "Use Zod's util.getParsedType to recognize promises with both then and catch. Keep synchronous changes synchronous. Report thrown or rejected saves even after the editor closes and resolve them to false so FilesInput can retry without a second error. Sync 2778fd2c: Strict lint: the number input's blur returns the save's promise."
     },
     {
       "from": "modules/databases/ui/cell-input.tsx",
@@ -44040,7 +44062,7 @@
       "to": [
         "tests/browser/journal-extras.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2778fd2c: the lock screen is K-Note's: one PIN field and the unlock button instead of boxes that submit by themselves."
     },
     {
       "from": "tests/browser/link-cards.spec.ts",
@@ -49061,12 +49083,14 @@
     {
       "from": "modules/auth/ui/e2ee-store.ts",
       "names": [
-        "watchActivity"
+        "watchActivity",
+        "IdentityFields",
+        "IdentityChange"
       ],
       "to": [
         "modules/auth/ui/e2ee-store.ts"
       ],
-      "note": "Report failed background locks through authMessage. Type the server snapshot from the live snapshot and guard browser activity registration through globalThis."
+      "note": "Report failed background locks through authMessage. Type the server snapshot from the live snapshot and guard browser activity registration through globalThis. Sync 2778fd2c: Strict lint: the changed key fields as a named IdentityFields type; the change returns Promise<void> because nobody reads its answer."
     },
     {
       "from": "modules/auth/ui/e2ee-store.ts",
@@ -49130,12 +49154,14 @@
     {
       "from": "modules/auth/ui/e2ee.tsx",
       "names": [
-        "E2eeResetRow"
+        "E2eeResetRow",
+        "useIdentityChange",
+        "E2eeKeySettings"
       ],
       "to": [
         "modules/auth/ui/e2ee.tsx"
       ],
-      "note": "Handle encrypted UI failures and ignore stale member and title reads."
+      "note": "Handle encrypted UI failures and ignore stale member and title reads. Sync 2778fd2c: Strict lint: instanceof Error instead of a cast; the change resolves without the answer."
     },
     {
       "from": "modules/auth/ui/email-change-link.tsx",
@@ -49329,7 +49355,7 @@
       "to": [
         "modules/mobile/mobile-widgets.ts"
       ],
-      "note": "Keep the widget type through cloning, list removal and text clipping while leaving keys used by actions intact. Use the widget schemas for raw inputs and typed cell checks for display and form dates. Preserve recursive clipping, action keys and per-widget failure isolation."
+      "note": "Keep the widget type through cloning, list removal and text clipping while leaving keys used by actions intact. Use the widget schemas for raw inputs and typed cell checks for display and form dates. Preserve recursive clipping, action keys and per-widget failure isolation. Sync 2778fd2c: Removed the unused queryDatabaseRows import; the fork's use is in widget-data.ts."
     },
     {
       "from": "modules/mobile/mobile-widgets.ts",
@@ -51321,12 +51347,14 @@
     {
       "from": "modules/offline/ui/offline-queue.tsx",
       "names": [
-        "answer"
+        "answer",
+        "offlineCopyCells",
+        "useOfflineQueue"
       ],
       "to": [
         "modules/offline/ui/offline-queue.tsx"
       ],
-      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes."
+      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean."
     },
     {
       "from": "modules/offline/ui/offline-queue.tsx",
@@ -51440,7 +51468,7 @@
       "to": [
         "modules/app-shell/ui/workspace-app.tsx"
       ],
-      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations. Name the logout answer type and track a saved template as a boolean. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations. Name the logout answer type and track a saved template as a boolean. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: lazy palette, title saving and the mail client's reach are ported into use-palette-handle.ts, page-view/page-screen.tsx, use-shortcut-state.ts and sidebar/use-sidebar-places.ts."
     },
     {
       "from": "modules/notebooks/ui/ink/use-surface-sync.ts",
@@ -58576,7 +58604,7 @@
       "to": [
         "modules/database-model/database.ts"
       ],
-      "note": "Use row cell types and shared primitive guards for formulas, metadata, rollups, sorting and cache dependencies. Keep access checks and missing values intact."
+      "note": "Use row cell types and shared primitive guards for formulas, metadata, rollups, sorting and cache dependencies. Keep access checks and missing values intact. Sync 2778fd2c: Strict lint: linked ids checked with isCellText instead of typeof."
     },
     {
       "from": "modules/database-model/card-fields.ts",
@@ -63232,12 +63260,13 @@
     {
       "from": "modules/files/file-response.ts",
       "names": [
-        "fileResponse"
+        "fileResponse",
+        "slots"
       ],
       "to": [
         "modules/files/file-response.ts"
       ],
-      "note": "Type response headers with HeadersInit so range and content-length updates stay on the same plain object."
+      "note": "Type response headers with HeadersInit so range and content-length updates stay on the same plain object. Sync 2778fd2c: Strict lint: declare global for the shared view slots instead of a double cast."
     },
     {
       "from": "modules/files/file-text-child.ts",
@@ -68045,12 +68074,13 @@
         "QueuedChange",
         "Conflict",
         "same",
-        "mergeChange"
+        "mergeChange",
+        "recreatedCells"
       ],
       "to": [
         "modules/offline/offline-queue.ts"
       ],
-      "note": "Use the row cell contract for edits, snapshots, comparisons, conflicts and merged fields without changing merge or retry behavior."
+      "note": "Use the row cell contract for edits, snapshots, comparisons, conflicts and merged fields without changing merge or retry behavior. Sync 2778fd2c: Strict lint: snapshot and recreated cells are Row[\"cells\"]; a change queued without a snapshot still falls back to the offline copy, else to its own values."
     },
     {
       "from": "modules/offline/ui/offline-local-data.ts",
@@ -71611,12 +71641,13 @@
       "from": "modules/documents/ui/code-block.tsx",
       "names": [
         "CodeView",
-        "CodeViewSwitch"
+        "CodeViewSwitch",
+        "(module scope)"
       ],
       "to": [
         "modules/documents/ui/code-block.tsx"
       ],
-      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes. Check the code view labels with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes. Check the code view labels with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: Strict lint: unused import dropped, globalThis.IntersectionObserver instead of typeof."
     },
     {
       "from": "modules/documents/ui/code-language-picker.tsx",
@@ -71812,12 +71843,13 @@
       "from": "modules/documents/ui/page-chrome.tsx",
       "names": [
         "PageHeader",
-        "pageContentClass"
+        "pageContentClass",
+        "CompactPageTitle"
       ],
       "to": [
         "modules/documents/ui/page-chrome.tsx"
       ],
-      "note": "Unregister title suggestions when the page changes. PageHeader shows the row Icon hinzufügen / Cover hinzufügen / Kommentar hinzufügen (onAddComment); pageContentClass takes smallText."
+      "note": "Unregister title suggestions when the page changes. PageHeader shows the row Icon hinzufügen / Cover hinzufügen / Kommentar hinzufügen (onAddComment); pageContentClass takes smallText. Sync 2778fd2c: Strict lint: onTitle typed SaveTitle; a rejected save of a suggested title goes to reportError."
     },
     {
       "from": "modules/documents/ui/page-embed-view.tsx",
@@ -73180,12 +73212,17 @@
       "names": [
         "dialogScenes",
         "dialog",
-        "button"
+        "button",
+        "lockedJournal",
+        "databaseScenes",
+        "journalScenes",
+        "publicScenes",
+        "mailScenes"
       ],
       "to": [
         "scripts/gallery/scenes.ts"
       ],
-      "note": "Keep property setup sequential and tolerate existing properties. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Keep property setup sequential and tolerate existing properties. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: Strict lint: typed answers and JsonMembers instead of casts; the mail roots set with Object.assign."
     },
     {
       "from": "scripts/gallery/scenes.ts",
@@ -73560,12 +73597,14 @@
     {
       "from": "modules/databases/ui/row-window.ts",
       "names": [
-        "useRowWindow"
+        "useRowWindow",
+        "FooterAnswer",
+        "Footer"
       ],
       "to": [
         "modules/databases/ui/row-window.ts"
       ],
-      "note": "useRowWindow defines loadMore, selectAll, csvUrl directly and leaves optional caching to the React Compiler. Pages of a table (#1173, upstream 6646aa83): the page offset and size are part of the memoised want and of the request key, loadMore skips pages, and usable keeps the shown page while the next one loads; the page answer adds its summaries with a guarded spread (no-conditional-empty-object-spread)."
+      "note": "useRowWindow defines loadMore, selectAll, csvUrl directly and leaves optional caching to the React Compiler. Pages of a table (#1173, upstream 6646aa83): the page offset and size are part of the memoised want and of the request key, loadMore skips pages, and usable keeps the shown page while the next one loads; the page answer adds its summaries with a guarded spread (no-conditional-empty-object-spread). Sync 2778fd2c: Strict lint: the footer's calculations load through useAbortableTask and a failure is logged; summaries typed ColumnSummary | null."
     },
     {
       "from": "modules/documents/ui/page-properties.tsx",
@@ -75842,7 +75881,7 @@
       "to": [
         "tests/ai-quota.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Verify quota reset times in YYYY-MM-DD HH:mm for English and German. Drop the redundant cast because TypeScript already infers the resolved adminQuotaView type. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Type quota settings and inspect actual rejections for person, instance, embedding and continuation denials."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Verify quota reset times in YYYY-MM-DD HH:mm for English and German. Drop the redundant cast because TypeScript already infers the resolved adminQuotaView type. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Type quota settings and inspect actual rejections for person, instance, embedding and continuation denials. Sync 2778fd2c: Strict lint: the feature list checked through a Set<string> instead of a cast."
     },
     {
       "from": "tests/block-captions.test.ts",
@@ -76358,12 +76397,14 @@
     {
       "from": "modules/app-shell/ui/sidebar-tabs.tsx",
       "names": [
-        "SidebarTabBar"
+        "SidebarTabBar",
+        "useTabLabels",
+        "measureCanvas"
       ],
       "to": [
         "modules/app-shell/ui/sidebar-tabs.tsx"
       ],
-      "note": "Fork (4e4149b84): a `strip` prop draws the row as the phone compact drawer slim strip even without `after`, because the fork shows the magnifier only on the Chat tab."
+      "note": "Fork (4e4149b84): a `strip` prop draws the row as the phone compact drawer slim strip even without `after`, because the fork shows the magnifier only on the Chat tab. Sync 2778fd2c: upstream's compact labels (data-labels, measured widths) are not taken; K-Note's independent tabs fold to icons by themselves."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -77159,12 +77200,13 @@
       "from": "modules/chat/sidebar-tabs.ts",
       "names": [
         "sidebarTabLayoutOf",
-        "moveSidebarTab"
+        "moveSidebarTab",
+        "LABEL_RANK"
       ],
       "to": [
         "modules/chat/sidebar-tabs.ts"
       ],
-      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: Strict lint: satisfies instead of an open dictionary type."
     },
     {
       "from": "modules/editor-kit/node-target.ts",
@@ -79525,7 +79567,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first. P2: \"Als Tabs anzeigen\" of a stacked section heading is in that section's row menu, named after it (\"Chat: Menü\") instead of \"Seitenleiste\". Assert active fill, no underline and 44px phone targets. Upstream's Mail tab (sync ddf2104c) is not in the fork's sidebar tabs, so the saved layout stays the fork's."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first. P2: \"Als Tabs anzeigen\" of a stacked section heading is in that section's row menu, named after it (\"Chat: Menü\") instead of \"Seitenleiste\". Assert active fill, no underline and 44px phone targets. Upstream's Mail tab (sync ddf2104c) is not in the fork's sidebar tabs, so the saved layout stays the fork's. Sync 2778fd2c: upstream's test of the compact labels is left out with that redesign."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -81938,7 +81980,7 @@
       "to": [
         "modules/ui/ui/print-page.ts"
       ],
-      "note": "The fork updates print-page to narrow DOM elements and event targets and validate values before consuming them."
+      "note": "The fork updates print-page to narrow DOM elements and event targets and validate values before consuming them. Sync 2778fd2c: Strict lint (no-void): the encrypted page notice is shown and then the function returns."
     },
     {
       "from": "modules/ui/ui/reactions.tsx",
@@ -88087,7 +88129,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "The fork updates sidebar-tabs-arrange.spec to validate values before consuming them."
+      "note": "The fork updates sidebar-tabs-arrange.spec to validate values before consuming them. Sync 2778fd2c: upstream's test of the compact labels is left out with that redesign."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -88610,12 +88652,13 @@
         "sampleData",
         "previewTemplate",
         "templateData",
-        "templateSourceHere"
+        "templateSourceHere",
+        "compileTemplate"
       ],
       "to": [
         "modules/import-export/pdf-template-render.ts"
       ],
-      "note": "Fork lint: a failed read of the workspace logo is logged (console.warn) instead of an empty catch; limitError's parameter is named cause; sampleValue and sampleData keep their inferred results (anti-slop/no-known-value-widening): the sample fields and the data use satisfies Field[] / TemplateData instead of `as Field[]` and a return annotation, a select's first option is field.options?.[0] without a cast; previewTemplate's unused job parameter is _job (upstream does not use it either). templateData validates resolved relation and file values with Zod, and templateSourceHere types its input from templateData."
+      "note": "Fork lint: a failed read of the workspace logo is logged (console.warn) instead of an empty catch; limitError's parameter is named cause; sampleValue and sampleData keep their inferred results (anti-slop/no-known-value-widening): the sample fields and the data use satisfies Field[] / TemplateData instead of `as Field[]` and a return annotation, a select's first option is field.options?.[0] without a cast; previewTemplate's unused job parameter is _job (upstream does not use it either). templateData validates resolved relation and file values with Zod, and templateSourceHere types its input from templateData. Sync 2778fd2c: timeoutMs is added with a boolean spread."
     },
     {
       "from": "modules/import-export/ui/pdf-template-editor.tsx",
@@ -88625,7 +88668,7 @@
       "to": [
         "modules/import-export/ui/pdf-template-editor.tsx"
       ],
-      "note": "Fork effect rules (anti-slop/effect-hooks-only, no-removable-effect, react/set-state-in-effect): the first load and the preview run through useAbortableTask (modules/ui/ui/use-abortable-task.ts). The preview task (700 ms delay) is keyed by the draft source and logo, the sample, the workspace and the database (t is no longer a dependency), builds a PreviewRequest (rowId only when a record is chosen, no conditional empty spread) and passes its AbortSignal to fetch, so a newer draft aborts the older preview; the results land in onSuccess and onError. A refused preview body is read with the zod schema previewFailure instead of a cast; a page that cannot be drawn is logged. save() and remove() are called with .catch(reportError) and the canvas ref is a block (anti-slop/no-void)."
+      "note": "Fork effect rules (anti-slop/effect-hooks-only, no-removable-effect, react/set-state-in-effect): the first load and the preview run through useAbortableTask (modules/ui/ui/use-abortable-task.ts). The preview task (700 ms delay) is keyed by the draft source and logo, the sample, the workspace and the database (t is no longer a dependency), builds a PreviewRequest (rowId only when a record is chosen, no conditional empty spread) and passes its AbortSignal to fetch, so a newer draft aborts the older preview; the results land in onSuccess and onError. A refused preview body is read with the zod schema previewFailure instead of a cast; a page that cannot be drawn is logged. save() and remove() are called with .catch(reportError) and the canvas ref is a block (anti-slop/no-void). Sync 2778fd2c: A failed preview turn is logged with console.warn instead of swallowed by an empty handler."
     },
     {
       "from": "modules/import-export/ui/export-download.ts",
@@ -88663,7 +88706,7 @@
       "to": [
         "tests/pdf-templates.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's. The identity fixture uses its declared return type, Zod checks command results for created IDs and template saves and lists, and the status helper checks the numeric status on rejected errors."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's. The identity fixture uses its declared return type, Zod checks command results for created IDs and template saves and lists, and the status helper checks the numeric status on rejected errors. Sync 2778fd2c: Parameters are typed as JSON and the aborted preview's error is narrowed with instanceof."
     },
     {
       "from": "tests/browser/pdf-templates.spec.ts",
@@ -89010,7 +89053,7 @@
       "to": [
         "tests/table-freeze-pages.test.ts"
       ],
-      "note": "Strict lint and the fork types (upstream 6646aa83): the API document, page.create, pageData and windowRows answers are read with zod or narrowed with assert (\"rows\" in, \"view\" in) instead of casts; the invalid page size 30 is set with Reflect.set on a View instead of `as never`."
+      "note": "Strict lint and the fork types (upstream 6646aa83): the API document, page.create, pageData and windowRows answers are read with zod or narrowed with assert (\"rows\" in, \"view\" in) instead of casts; the invalid page size 30 is set with Reflect.set on a View instead of `as never`. Sync 2778fd2c: the footer's answer is narrowed instead of cast."
     },
     {
       "from": "tests/sticky-foot.test.ts",
@@ -89833,7 +89876,7 @@
       "to": [
         "tests/cell-search.test.ts"
       ],
-      "note": "Strict lint: identities, fields and views use satisfies or contextual types, stored fields parse with storedFieldsSchema, created ids with createdResult, cells are Row[\"cells\"], windows are narrowed with assert.ok(\"rows\" in answer), no empty-object spread."
+      "note": "Strict lint: identities, fields and views use satisfies or contextual types, stored fields parse with storedFieldsSchema, created ids with createdResult, cells are Row[\"cells\"], windows are narrowed with assert.ok(\"rows\" in answer), no empty-object spread. Sync 2778fd2c: Strict lint: the footer's answer narrowed with assert.ok."
     },
     {
       "from": "tests/expand-viewer-view-1139.test.ts",
@@ -90964,7 +91007,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "The fork's default Home tab has no Meetings row: the compact drawer's chips are Meine Aufgaben (and Bibliothek where on), Meetings is not one."
+      "note": "The fork's default Home tab has no Meetings row: the compact drawer's chips are Meine Aufgaben (and Bibliothek where on), Meetings is not one. Sync 2778fd2c: upstream's test of the compact labels is left out with that redesign."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -91643,7 +91686,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "The tab menu has one switch, \"Tabnamen ausblenden\" (icons only, saved in the layout), so it holds one menuitemcheckbox."
+      "note": "The tab menu has one switch, \"Tabnamen ausblenden\" (icons only, saved in the layout), so it holds one menuitemcheckbox. Sync 2778fd2c: upstream's test of the compact labels is left out with that redesign."
     },
     {
       "from": "tests/browser/sidebar-brand-narrow.spec.ts",
@@ -92404,12 +92447,14 @@
         "encryptVault",
         "decryptVault",
         "createVault",
-        "sealContents"
+        "sealContents",
+        "encryptShareInbox",
+        "decryptShareInbox"
       ],
       "to": [
         "modules/mail/mail-vault.ts"
       ],
-      "note": "Contents are JsonValue; decryptVault returns JsonValue checked with parsedJson (no type parameter); buffer is ownBuffer."
+      "note": "Contents are JsonValue; decryptVault returns JsonValue checked with parsedJson (no type parameter); buffer is ownBuffer. Sync 2778fd2c: The team inbox goes in and comes out as JsonValue (parsedJson) instead of unknown and a generic cast, like encryptShare and decryptShare."
     },
     {
       "from": "modules/mail/mail-vault-server.ts",
@@ -92618,12 +92663,14 @@
     {
       "from": "app/api/mail/shares/handler.ts",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "inboxSaveAction",
+        "handlePOST"
       ],
       "to": [
         "app/api/mail/shares/handler.ts"
       ],
-      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher)."
+      "note": "Fetch Response instead of NextResponse, no runtime/dynamic exports (TanStack Start dispatcher). Sync 2778fd2c: The inbox.save action is recognised and its body parsed with zod in the handler instead of a cast."
     },
     {
       "from": "app/api/share/[token]/search/handler.ts",
@@ -93156,12 +93203,14 @@
     {
       "from": "modules/mail/ui/account-dialog.tsx",
       "names": [
-        "*"
+        "*",
+        "htmlSignature",
+        "AccountDialog"
       ],
       "to": [
         "modules/mail/ui/account-dialog.tsx"
       ],
-      "note": "Strict lint: no-void; discover/save/signIn starts end in a logging catch; form-error as the fork's utilities."
+      "note": "Strict lint: no-void; discover/save/signIn starts end in a logging catch; form-error as the fork's utilities. Sync 2778fd2c: Strict lint: inferred return type, and the signature format and placement are narrowed from the select's value instead of cast."
     },
     {
       "from": "modules/mail/ui/background.ts",
@@ -93245,23 +93294,26 @@
         "vaultRequest",
         "vaultError",
         "MailRuntime",
-        "prfResult"
+        "prfResult",
+        "warnFailure",
+        "teamAnswer"
       ],
       "to": [
         "modules/mail/ui/runtime.ts"
       ],
-      "note": "Strict lint: empty catches log through warnFailure; the vault save queue chains with Promise.allSettled; request bodies typed JsonMembers; identity added in its own statement. Strict lint: the vault and shares answers are parsed with zod (storedVault, vaultAnswer, storedVersion, sharesAnswer, candidatesAnswer, savedShare; loose objects keep every field); sharesPost returns parsedJson; vaultRequest builds its RequestInit without a body for GET; vaultError attaches status with Object.assign and errorStatus() reads it; WebAuthn credentials are narrowed with instanceof PublicKeyCredential and PRF inputs and the HKDF key go through ownBuffer()."
+      "note": "Strict lint: empty catches log through warnFailure; the vault save queue chains with Promise.allSettled; request bodies typed JsonMembers; identity added in its own statement. Strict lint: the vault and shares answers are parsed with zod (storedVault, vaultAnswer, storedVersion, sharesAnswer, candidatesAnswer, savedShare; loose objects keep every field); sharesPost returns parsedJson; vaultRequest builds its RequestInit without a body for GET; vaultError attaches status with Object.assign and errorStatus() reads it; WebAuthn credentials are narrowed with instanceof PublicKeyCredential and PRF inputs and the HKDF key go through ownBuffer(). Sync 2778fd2c: Strict lint: the team inbox answer is parsed with zod, dropped failures are logged; warnFailure is exported for the other mail UI files."
     },
     {
       "from": "modules/mail/ui/mail-view.tsx",
       "names": [
         "*",
-        "MailWorkspace"
+        "MailWorkspace",
+        "MailScreen"
       ],
       "to": [
         "modules/mail/ui/mail-view.tsx"
       ],
-      "note": "Strict lint: logging catches, effects as useSubscription/useAbortableTask/useEffectEvent, send callbacks through bindSendHandlers, background installed once per runtime, long-press timer cleared by a ref callback. Dates other than today as YYYY-MM-DD (displayDate), the fork's format, instead of day and short month. Strict lint: the key handler narrows its target with instanceof Element/HTMLElement; Escape blurs e.currentTarget."
+      "note": "Strict lint: logging catches, effects as useSubscription/useAbortableTask/useEffectEvent, send callbacks through bindSendHandlers, background installed once per runtime, long-press timer cleared by a ref callback. Dates other than today as YYYY-MM-DD (displayDate), the fork's format, instead of day and short month. Strict lint: the key handler narrows its target with instanceof Element/HTMLElement; Escape blurs e.currentTarget. Sync 2778fd2c: Strict lint: the 'assigned to you' notice subscribes to the runtime instead of an effect without cleanup; boolean conditional spread."
     },
     {
       "from": "modules/mail/ui/mail-reader.tsx",
@@ -93304,12 +93356,13 @@
     {
       "from": "modules/mail/ui/mail-settings.tsx",
       "names": [
-        "*"
+        "*",
+        "DesktopWatchSection"
       ],
       "to": [
         "modules/mail/ui/mail-settings.tsx"
       ],
-      "note": "Strict lint: actions start through start() with a logging catch."
+      "note": "Strict lint: actions start through start() with a logging catch. Sync 2778fd2c: Strict lint: one import from mail-app/accounts, the watch switch's failure is logged, form-error carries the fork's utilities."
     },
     {
       "from": "modules/mail/ui/share-dialog.tsx",
@@ -93411,12 +93464,13 @@
     {
       "from": "modules/mail/mail-app/inbox.ts",
       "names": [
-        "*"
+        "*",
+        "referencesOf"
       ],
       "to": [
         "modules/mail/mail-app/inbox.ts"
       ],
-      "note": "Strict lint: thread messages typed ListedEnvelope[] without the double cast."
+      "note": "Strict lint: thread messages typed ListedEnvelope[] without the double cast. Sync 2778fd2c: The return type is picked from CachedEnvelope instead of an anonymous object type."
     },
     {
       "from": "modules/mail/mail-app/prefs.ts",
@@ -93497,12 +93551,14 @@
       "names": [
         "*",
         "HOSTS",
-        "routeGallerySharedMailbox"
+        "routeGallerySharedMailbox",
+        "signedIn",
+        "inboxSave"
       ],
       "to": [
         "scripts/gallery/mail-seed.ts"
       ],
-      "note": "Strict lint: e2e root set with Object.assign(window, …); passkey stub via \"PublicKeyCredential\" in window, no casts. Strict lint: the e2e hosts fixture and the stored vault answer are parsed with zod."
+      "note": "Strict lint: e2e root set with Object.assign(window, …); passkey stub via \"PublicKeyCredential\" in window, no casts. Strict lint: the e2e hosts fixture and the stored vault answer are parsed with zod. Sync 2778fd2c: The bootstrap answer and the posted action are parsed with zod instead of casts."
     },
     {
       "from": "tests/mail-app.test.ts",
@@ -93750,7 +93806,7 @@
       "to": [
         "tests/browser/mail.spec.ts"
       ],
-      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture). The passkey without PRF has PublicKeyCredential.prototype, because the client now checks the created credential with instanceof (strict lint, modules/mail/ui/runtime.ts)."
+      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture). The passkey without PRF has PublicKeyCredential.prototype, because the client now checks the created credential with instanceof (strict lint, modules/mail/ui/runtime.ts). Sync 2778fd2c: Strict lint: await fake.untilSent(n) instead of polling sent.length, no test.setTimeout in the new conversation, organise and draft tests."
     },
     {
       "from": "tests/browser/mail-share.spec.ts",
@@ -93766,7 +93822,7 @@
       "to": [
         "tests/browser/app-unlock.spec.ts"
       ],
-      "note": "Strict lint: the command helper takes a generic input with a string action instead of Record<string, unknown>."
+      "note": "Strict lint: the command helper takes a generic input with a string action instead of Record<string, unknown>. Sync 2778fd2c: the lock screen is K-Note's: its heading and unlock button."
     },
     {
       "from": "tests/browser/scheduling-grid.spec.ts",
@@ -93946,6 +94002,841 @@
         "tests/browser/public-site.spec.ts"
       ],
       "note": "Strict lint: the command helper takes a generic input with a string action; created ids and the public token are parsed with zod."
+    },
+    {
+      "from": "app/api/mail/serial/handler.ts",
+      "names": [
+        "failure",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/mail/serial/handler.ts"
+      ],
+      "note": "Sync 2778fd2c: The handler parses the body with serialMailInput before the command (same order and errors), and failure reads the message with errorMessage instead of a cast."
+    },
+    {
+      "from": "app/api/mail/unsubscribe/handler.ts",
+      "names": [
+        "tokenBody",
+        "failure",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/mail/unsubscribe/handler.ts"
+      ],
+      "note": "Sync 2778fd2c: The JSON body is parsed with a loose zod schema (any token value, as upstream) and failure reads the message with errorMessage instead of a cast."
+    },
+    {
+      "from": "modules/mail/mail-app/compose.ts",
+      "names": [
+        "HTML_ENTITIES",
+        "escapeHtml",
+        "textToHtml",
+        "InsertedText",
+        "insertText",
+        "ContactRow",
+        "isText",
+        "isNumber",
+        "plain",
+        "contactsFromRecords",
+        "isElement",
+        "htmlToText"
+      ],
+      "to": [
+        "modules/mail/mail-app/compose.ts"
+      ],
+      "note": "Sync 2778fd2c: Type guards, a Map of HTML entities, startsWith and a named return type replace casts, void and typeof; same results."
+    },
+    {
+      "from": "modules/mail/mail-app/invite-contacts.ts",
+      "names": [
+        "ContactRow",
+        "isText",
+        "isNumber",
+        "plain"
+      ],
+      "to": [
+        "modules/mail/mail-app/invite-contacts.ts"
+      ],
+      "note": "Sync 2778fd2c: Type guards on the cells' own type replace typeof on unknown and casts; same results."
+    },
+    {
+      "from": "modules/mail/mail-app/invite.ts",
+      "names": [
+        "inviteCells"
+      ],
+      "to": [
+        "modules/mail/mail-app/invite.ts"
+      ],
+      "note": "Sync 2778fd2c: The cells are collected in a Map and returned with Object.fromEntries, so no known value is widened."
+    },
+    {
+      "from": "modules/mail/mail-app/organise.ts",
+      "names": [
+        "isText",
+        "isNumber",
+        "text",
+        "id",
+        "time",
+        "normalizeRule",
+        "normalizeScheduled",
+        "normalizeSnoozed",
+        "normalizeFollowUp",
+        "list",
+        "normalizeOrganise"
+      ],
+      "to": [
+        "modules/mail/mail-app/organise.ts"
+      ],
+      "note": "Sync 2778fd2c: The normalisers take JsonValue and read members with jsonMembers and type guards instead of casts; broken entries are dropped and defaults applied as upstream does."
+    },
+    {
+      "from": "modules/mail/mail-app/placeholders.ts",
+      "names": [
+        "isText",
+        "isNumber",
+        "placeholderValue",
+        "recordValues"
+      ],
+      "to": [
+        "modules/mail/mail-app/placeholders.ts"
+      ],
+      "note": "Sync 2778fd2c: Type guards on the cells' own type replace typeof on unknown and casts; same results."
+    },
+    {
+      "from": "modules/mail/mail-app/quotes.ts",
+      "names": [
+        "isElement",
+        "textAfter"
+      ],
+      "to": [
+        "modules/mail/mail-app/quotes.ts"
+      ],
+      "note": "Sync 2778fd2c: A nodeType type guard replaces the Element cast."
+    },
+    {
+      "from": "modules/mail/mail-app/serial.ts",
+      "names": [
+        "SerialRecord"
+      ],
+      "to": [
+        "modules/mail/mail-app/serial.ts"
+      ],
+      "note": "Sync 2778fd2c: The cells take the shared Row type instead of an unknown dictionary."
+    },
+    {
+      "from": "modules/mail/mail-app/team-inbox.ts",
+      "names": [
+        "isStatus",
+        "isText",
+        "isNumber",
+        "isObject",
+        "str",
+        "num",
+        "normalizeTeamInbox"
+      ],
+      "to": [
+        "modules/mail/mail-app/team-inbox.ts"
+      ],
+      "note": "Sync 2778fd2c: The normaliser takes JsonValue and reads members with jsonMembers and type guards instead of casts; broken entries are dropped as upstream does."
+    },
+    {
+      "from": "modules/mail/mail-app/unsubscribe.ts",
+      "names": [
+        "CONTROLS",
+        "parseMailto"
+      ],
+      "to": [
+        "modules/mail/mail-app/unsubscribe.ts"
+      ],
+      "note": "Sync 2778fd2c: The control character pattern is built with new RegExp for no-control-regex; same characters."
+    },
+    {
+      "from": "modules/mail/mail-desktop-watch.ts",
+      "names": [
+        "isText",
+        "isNumber",
+        "normalizeWatchStatus"
+      ],
+      "to": [
+        "modules/mail/mail-desktop-watch.ts"
+      ],
+      "note": "Sync 2778fd2c: The status is typed as JsonValue and read with jsonMembers and type guards instead of casts; same defaults."
+    },
+    {
+      "from": "modules/mail/mail-share-inbox.ts",
+      "names": [
+        "saveShareInbox"
+      ],
+      "to": [
+        "modules/mail/mail-share-inbox.ts"
+      ],
+      "note": "Sync 2778fd2c: It takes the parsed shareInboxSave input; the handler parses the body."
+    },
+    {
+      "from": "modules/mail/serial-mail.ts",
+      "names": [
+        "SerialRecipient",
+        "command",
+        "serialMailInput",
+        "isText",
+        "isNumber",
+        "firstAddress",
+        "titleText",
+        "StoredRow",
+        "readRows",
+        "serialRecipients",
+        "unsubscribeFieldFor",
+        "serialMailCommand",
+        "unsubscribe"
+      ],
+      "to": [
+        "modules/mail/serial-mail.ts"
+      ],
+      "note": "Sync 2778fd2c: The command schema is exported as serialMailInput and parsed in the handler; cells use the shared Row type with type guards instead of casts."
+    },
+    {
+      "from": "tests/mail-desktop-watch.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-desktop-watch.test.ts"
+      ],
+      "note": "Sync 2778fd2c: The fake bridge is a complete MailWatchBridge instead of a cast partial one."
+    },
+    {
+      "from": "tests/mail-team-inbox.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-team-inbox.test.ts"
+      ],
+      "note": "Sync 2778fd2c: The answers are parsed with zod and the request helper is typed instead of any casts."
+    },
+    {
+      "from": "tests/mail-threads.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-threads.test.ts"
+      ],
+      "note": "Sync 2778fd2c: happy-dom's DOMParser is installed as the global one, so no document or message cast is needed."
+    },
+    {
+      "from": "tests/serial-mail.test.ts",
+      "names": [],
+      "to": [
+        "tests/serial-mail.test.ts"
+      ],
+      "note": "Sync 2778fd2c: The answers are parsed with zod, created pages go through createdResult, and fields and views are typed instead of cast. Sync 2778fd2c: the new checkbox is named in Japanese by default."
+    },
+    {
+      "from": "modules/mail/ui/compose-helpers.tsx",
+      "names": [
+        "ContactsData",
+        "loadContactValues",
+        "SnippetSuggestions",
+        "SnippetsEditor",
+        "ContactsSetting"
+      ],
+      "to": [
+        "modules/mail/ui/compose-helpers.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: record cells are JsonMembers, the snippet list is a div listbox, contacts are counted with useAbortableTask, the name is focused with useLayoutSync, form-error carries the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/desktop-watch.ts",
+      "names": [
+        "WatchResult",
+        "hand",
+        "release",
+        "setAccountWatch",
+        "pollWatchStatus",
+        "useDesktopWatch",
+        "installDesktopWatch"
+      ],
+      "to": [
+        "modules/mail/ui/desktop-watch.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the status poll is a useSubscription, failures are logged with warnFailure instead of dropped, the bridge's result has a named type."
+    },
+    {
+      "from": "modules/mail/ui/invite-contacts.tsx",
+      "names": [
+        "Contacts",
+        "InviteContacts"
+      ],
+      "to": [
+        "modules/mail/ui/invite-contacts.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: contacts load with useAbortableTask, and the link reaches the dialog through a ref (useImperativeHandle, prop link) read on submit instead of an onLink effect; form-error carries the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/mail-compose.tsx",
+      "names": [
+        "MailCompose"
+      ],
+      "to": [
+        "modules/mail/ui/mail-compose.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the caret after a snippet is kept with its text, so the layout sync depends on draft.body; a draft that cannot be scheduled is logged."
+    },
+    {
+      "from": "modules/mail/ui/mail-extras.tsx",
+      "names": [
+        "UnsubscribeDialog",
+        "InviteCard",
+        "InviteDialog"
+      ],
+      "to": [
+        "modules/mail/ui/mail-extras.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the database loads with useAbortableTask, the contact link is a ref read on submit, cells are JsonMembers, form-error carries the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/mail-thread.tsx",
+      "names": [
+        "MailConversation"
+      ],
+      "to": [
+        "modules/mail/ui/mail-thread.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the selected mail opens during render, only scrolling to it stays an effect (useLayoutSync)."
+    },
+    {
+      "from": "modules/mail/ui/organise-ui.tsx",
+      "names": [
+        "formatWhen",
+        "TimeDialog",
+        "SendLaterDialog",
+        "ScheduledDialog",
+        "OverdueBar",
+        "RULE_FIELDS",
+        "targetFolders",
+        "withOwnFolder",
+        "RulesDialog",
+        "RuleEditor"
+      ],
+      "to": [
+        "modules/mail/ui/organise-ui.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: times show as YYYY-MM-DD in the browser's zone, a rule's folder of another account is cleared on open and in the account select instead of an effect, the condition field is narrowed instead of cast, form-error carries the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/organise.ts",
+      "names": [
+        "ruleMarker",
+        "Organiser"
+      ],
+      "to": [
+        "modules/mail/ui/organise.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: failures of due work are logged with warnFailure instead of dropped, the stored rule marker is parsed with zod."
+    },
+    {
+      "from": "modules/mail/ui/serial-mail-dialog.tsx",
+      "names": [
+        "useRuntime",
+        "useSerialRun",
+        "messageOf",
+        "Unlock",
+        "SerialMailDialog"
+      ],
+      "to": [
+        "modules/mail/ui/serial-mail-dialog.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: recipients load with useAbortableTask, useSerialRun owns the run's AbortController, mail's background work is installed during render as in mail-view.tsx, form-error carries the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/serial-unsubscribe.tsx",
+      "names": [
+        "errorAnswer",
+        "SerialUnsubscribe"
+      ],
+      "to": [
+        "modules/mail/ui/serial-unsubscribe.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the error answer is parsed with zod instead of cast."
+    },
+    {
+      "from": "modules/mail/ui/team-inbox.tsx",
+      "names": [
+        "TeamPanel"
+      ],
+      "to": [
+        "modules/mail/ui/team-inbox.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the status comes from errorStatus instead of a cast, handlers log a rejection, form-error carries the fork's utilities."
+    },
+    {
+      "from": "modules/mail/ui/team-views.tsx",
+      "names": [
+        "useConversationKeys"
+      ],
+      "to": [
+        "modules/mail/ui/team-views.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: conversation keys are computed with useAbortableTask."
+    },
+    {
+      "from": "tests/browser/mail-invite-contacts.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mail-invite-contacts.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: K-Note offers Mail as a \"+\" preset tab: the first visit adds it (tests/browser/mail-tab.ts) and reloads. Strict lint: answers are parsed with zod, the window global is set with Object.assign, no test.setTimeout."
+    },
+    {
+      "from": "tests/browser/mail-team.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mail-team.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: K-Note offers Mail as a \"+\" preset tab: the first visit adds it (tests/browser/mail-tab.ts) and reloads. Strict lint: answers are parsed with zod, the window global is set with Object.assign, no test.setTimeout."
+    },
+    {
+      "from": "tests/browser/serial-mail.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/serial-mail.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: K-Note offers Mail as a \"+\" preset tab: the first visit adds it (tests/browser/mail-tab.ts) and reloads. Strict lint: answers are parsed with zod, the window global is set with Object.assign, no test.setTimeout. The dialog opens from the database's tools menu."
+    },
+    {
+      "from": "app/api/watch/[action]/handler.ts",
+      "names": [
+        "jsonBody",
+        "DELETE"
+      ],
+      "to": [
+        "app/api/watch/[action]/handler.ts"
+      ],
+      "note": "Sync 2778fd2c: The request body is typed as JsonValue instead of cast to an open dictionary, and content-locale is imported once."
+    },
+    {
+      "from": "modules/mobile/ui/watch-devices.tsx",
+      "names": [
+        "request",
+        "loadDevices",
+        "WatchDevicesRow"
+      ],
+      "to": [
+        "modules/mobile/ui/watch-devices.tsx"
+      ],
+      "note": "Sync 2778fd2c: Answers are checked with zod, the lists load through useAbortableTask with a reload counter, and the converted head classes carry the utilities of my-sessions.tsx."
+    },
+    {
+      "from": "modules/mobile/watch-actions.ts",
+      "names": [
+        "WATCH_ACTION_TYPES",
+        "watchBatchSchema",
+        "taskDone",
+        "taskPostpone",
+        "storeWatchAudio",
+        "capture",
+        "chatReply",
+        "mentionAction",
+        "approvalAnswer",
+        "journalAnswer",
+        "quickSet",
+        "runOne",
+        "fingerprint",
+        "statusOf",
+        "messageOf",
+        "reserve",
+        "watchActions"
+      ],
+      "to": [
+        "modules/mobile/watch-actions.ts"
+      ],
+      "note": "Sync 2778fd2c: Batches, parameters and results are typed as JSON and command answers parsed with zod instead of cast; fingerprints, statuses and messages stay as upstream's."
+    },
+    {
+      "from": "modules/mobile/watch-pins.ts",
+      "names": [
+        "view",
+        "quickKind",
+        "addPin",
+        "removePin",
+        "QuickEntry",
+        "quickEntries"
+      ],
+      "to": [
+        "modules/mobile/watch-pins.ts"
+      ],
+      "note": "Sync 2778fd2c: Inputs are typed as JSON, kinds narrowed with isOneOf and stored rows decoded with decodeWidgetRow instead of casts."
+    },
+    {
+      "from": "modules/mobile/watch-snapshot.ts",
+      "names": [
+        "tasksPart",
+        "agendaPart",
+        "mentionsPart",
+        "journalPart",
+        "watchSnapshot"
+      ],
+      "to": [
+        "modules/mobile/watch-snapshot.ts"
+      ],
+      "note": "Sync 2778fd2c: Casts and empty-object spreads are replaced by inferred types and boolean spreads, the mood is checked with isWidgetNumber."
+    },
+    {
+      "from": "modules/mobile/watch-tokens.ts",
+      "names": [
+        "issueWatchToken",
+        "revokeWatch"
+      ],
+      "to": [
+        "modules/mobile/watch-tokens.ts"
+      ],
+      "note": "Sync 2778fd2c: The unparsed inputs are typed as JsonValue instead of unknown."
+    },
+    {
+      "from": "modules/templates/template-catalog-crm.ts",
+      "names": [
+        "view",
+        "crmTemplate"
+      ],
+      "to": [
+        "modules/templates/template-catalog-crm.ts"
+      ],
+      "note": "Sync 2778fd2c: The view and its side-panel options are typed by annotation instead of casts."
+    },
+    {
+      "from": "tests/journal-lock-screen.test.ts",
+      "names": [],
+      "to": [
+        "tests/journal-lock-screen.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Commands go through createdResult and the locked page is parsed with zod."
+    },
+    {
+      "from": "tests/journal-pin-tokens.test.ts",
+      "names": [],
+      "to": [
+        "tests/journal-pin-tokens.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Commands go through createdResult and requireUnlocked gets the stored page instead of a cast stub. Sync 2778fd2c: the refusal is Japanese by default."
+    },
+    {
+      "from": "tests/template-crm.test.ts",
+      "names": [],
+      "to": [
+        "tests/template-crm.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Dashboard tiles, relation cells and created pages are parsed with zod, and whole rows are read instead of cast ones."
+    },
+    {
+      "from": "tests/watch-api.test.ts",
+      "names": [],
+      "to": [
+        "tests/watch-api.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Every answer of the watch routes is parsed with a zod schema instead of read as any. Sync 2778fd2c: requests are Fetch Requests, no next/server."
+    },
+    {
+      "from": "tests/watch-approvals.test.ts",
+      "names": [],
+      "to": [
+        "tests/watch-approvals.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Action bodies are typed as JSON and the snapshot's approvals use their inferred type."
+    },
+    {
+      "from": "modules/contacts/contact-companies.ts",
+      "names": [
+        "companies",
+        "companyNames",
+        "linkedCompanies"
+      ],
+      "to": [
+        "modules/contacts/contact-companies.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: rows and fields are read into typed values without assertions, and linkedCompanies (fork helper) reads a record's company links."
+    },
+    {
+      "from": "modules/contacts/contact-duplicates.ts",
+      "names": [
+        "Cells",
+        "plain",
+        "emailKey",
+        "phoneKey",
+        "mergedCells",
+        "fieldsOf",
+        "shown",
+        "contactDuplicates",
+        "repointRelations",
+        "mergeContacts"
+      ],
+      "to": [
+        "modules/contacts/contact-duplicates.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: cells are Row[\"cells\"], keys take strings, and stored JSON goes into typed values without assertions; same results."
+    },
+    {
+      "from": "modules/contacts/ui/contact-duplicates.tsx",
+      "names": [
+        "GroupCard",
+        "ContactDuplicatesDialog",
+        "ROW",
+        "LABEL",
+        "OPTIONS",
+        "VALUE",
+        "option",
+        "RADIO"
+      ],
+      "to": [
+        "modules/contacts/ui/contact-duplicates.tsx"
+      ],
+      "note": "Sync 2778fd2c: Tailwind: the .contact-duplicate* rules of app/contacts.css are utilities here (the chosen option's border is border-primary, upstream's --accent is not defined), and the groups load through useAbortableTask instead of an effect with void."
+    },
+    {
+      "from": "modules/shared/print-way.ts",
+      "names": [
+        "Queryable"
+      ],
+      "to": [
+        "modules/shared/print-way.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: querySelector and closest answer object or null instead of unknown."
+    },
+    {
+      "from": "tests/browser/publish-again.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/publish-again.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the command helper takes a typed action input."
+    },
+    {
+      "from": "tests/contacts-crm-1444.test.ts",
+      "names": [],
+      "to": [
+        "tests/contacts-crm-1444.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: created ids come through createdResult and the merged records are full Row values; same assertions."
+    },
+    {
+      "from": "tests/print-way.test.ts",
+      "names": [],
+      "to": [
+        "tests/print-way.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: happy-dom elements are passed without assertions."
+    },
+    {
+      "from": "tests/publication-copy-kinds.test.ts",
+      "names": [],
+      "to": [
+        "tests/publication-copy-kinds.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: command answers are parsed (zod, createdResult), hasStatus checks the 409, and an unused binding is gone; same assertions. Sync 2778fd2c: the copied root is found by its id (its title is Japanese by default)."
+    },
+    {
+      "from": "tests/publication-parked.test.ts",
+      "names": [],
+      "to": [
+        "tests/publication-parked.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: command answers are parsed (zod, createdResult, tokenResult); same assertions."
+    },
+    {
+      "from": "tests/typst-queue.test.ts",
+      "names": [],
+      "to": [
+        "tests/typst-queue.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: rejections are checked with assert.rejects, and the 20 ms sleep is gone because compileTypst queues a job synchronously."
+    },
+    {
+      "from": "modules/database-model/number-input.ts",
+      "names": [
+        "numberDraft"
+      ],
+      "to": [
+        "modules/database-model/number-input.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: takes a cell value and checks it with isCellNumber."
+    },
+    {
+      "from": "modules/database-model/select-conversion.ts",
+      "names": [
+        "plainValue",
+        "storedText",
+        "convertCell"
+      ],
+      "to": [
+        "modules/database-model/select-conversion.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: cell guards instead of typeof, storedText shared with the server; convertCell returns the new value or null instead of { value, changed }."
+    },
+    {
+      "from": "modules/database-model/select-conversion-server.ts",
+      "names": [
+        "prepareOptionConversions",
+        "applyOptionConversions"
+      ],
+      "to": [
+        "modules/database-model/select-conversion-server.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: stored cells typed Row[\"cells\"]; follows convertCell's value-or-null answer, the text reading moved to storedText."
+    },
+    {
+      "from": "modules/database-model/ui/number-text-input.tsx",
+      "names": [
+        "asNumber",
+        "NumberTextInput"
+      ],
+      "to": [
+        "modules/database-model/ui/number-text-input.tsx"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the draft follows an outside value during render instead of in an effect (\"1,50\" stays as typed), the validity in useLayoutSync, cell guards instead of typeof."
+    },
+    {
+      "from": "modules/documents/ui/title-save.ts",
+      "names": [
+        "SaveTitle",
+        "TitleField",
+        "createTitleSaver",
+        "useTitleSave"
+      ],
+      "to": [
+        "modules/documents/ui/title-save.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: the refs written during render became a createTitleSaver object that the hook updates in useLayoutSync; the same order and flush rules, a change waiting for another page is saved when the page changes, failures are logged."
+    },
+    {
+      "from": "tests/archive-limits.test.ts",
+      "names": [],
+      "to": [
+        "tests/archive-limits.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: createdResult for ids, rejectionStatus and rejectionMessage for the refusal."
+    },
+    {
+      "from": "tests/browser/image-without-alt.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-without-alt.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: command body typed JsonMembers, typed answers instead of casts."
+    },
+    {
+      "from": "tests/browser/long-document-handles.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/long-document-handles.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: split into three tests instead of a raised timeout; lookups counted through a JSHandle instead of a window global, after the paragraph's handle is drawn."
+    },
+    {
+      "from": "tests/browser/number-comma-select-options.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/number-comma-select-options.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: command body typed JsonMembers, page id typed instead of cast."
+    },
+    {
+      "from": "tests/browser/title-save.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/title-save.spec.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: typed answer instead of a cast."
+    },
+    {
+      "from": "tests/computed-lookups.test.ts",
+      "names": [],
+      "to": [
+        "tests/computed-lookups.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: complete Row fixtures and typed fields instead of casts."
+    },
+    {
+      "from": "tests/image-alt-loop.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-alt-loop.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: happy-dom's fetch with an interceptor instead of a replaced global fetch, DOM globals without casts."
+    },
+    {
+      "from": "tests/lookup-performance.test.ts",
+      "names": [],
+      "to": [
+        "tests/lookup-performance.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: createdResult for ids, the real page from requirePage and complete views instead of casts. Sync 2778fd2c: calendarWindow lives in modules/mobile/widget-data.ts."
+    },
+    {
+      "from": "tests/query-cache-related.test.ts",
+      "names": [],
+      "to": [
+        "tests/query-cache-related.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: complete Row and View fixtures instead of casts."
+    },
+    {
+      "from": "tests/row-window-summaries.test.ts",
+      "names": [],
+      "to": [
+        "tests/row-window-summaries.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: createdResult for ids, windowRows answers narrowed with assert.ok."
+    },
+    {
+      "from": "tests/select-conversion.test.ts",
+      "names": [],
+      "to": [
+        "tests/select-conversion.test.ts"
+      ],
+      "note": "Sync 2778fd2c: Strict lint: command body typed JsonMembers, page id typed instead of cast."
+    },
+    {
+      "from": "modules/page-locks/ui/lock-screen.tsx",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/page-locks/ui/journal-lock-screen.tsx",
+        "modules/page-locks/ui/protected-lock.tsx"
+      ],
+      "note": "Sync 2778fd2c: upstream's lock screen redesign (PIN boxes, icon, quiet reset link) is not taken; K-Note keeps its lock screens. page-data.ts still answers title, icon and digits."
+    },
+    {
+      "from": "app/contacts.css",
+      "names": [
+        ".contact-duplicate",
+        ".contact-duplicate-reasons",
+        ".contact-duplicate-reason",
+        ".contact-duplicate-rows",
+        ".contact-duplicate-row",
+        ".contact-duplicate-head",
+        ".contact-duplicate-label",
+        ".contact-duplicate-options",
+        ".contact-duplicate-option, .contact-duplicate-same",
+        ".contact-duplicate-option",
+        ".contact-duplicate-option.static",
+        ".contact-duplicate-option.chosen",
+        ".contact-duplicate-option input[type=\"radio\"]",
+        ".contact-duplicate-option > span",
+        ".contact-duplicate-same",
+        ".contact-duplicate-record",
+        ".contact-duplicate-record small",
+        "@media (max-width: 600px) › .contact-duplicate-row",
+        "@media (max-width: 600px) › .contact-duplicate-label",
+        "@media (max-width: 600px) › .contact-duplicate-options",
+        ".contact-duplicate-actions",
+        ".contact-duplicates-none",
+        ".carddav-properties",
+        ".carddav-properties legend",
+        ".carddav-properties p",
+        ".carddav-property-list",
+        ".caldav-sync label.carddav-property"
+      ],
+      "to": [
+        "modules/contacts/ui/contact-duplicates.tsx",
+        "modules/contacts/ui/contacts.tsx"
+      ],
+      "note": "Tailwind: the duplicates dialog and the CardDAV property list (#1444) carry their styles as utilities; the class names are gone."
     }
   ]
 }

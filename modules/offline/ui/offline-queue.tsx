@@ -110,12 +110,12 @@ async function currentRows(pageId: string): Promise<Row[]> {
 }
 // A record as the device's offline copy of its database still has it
 // (public/sw.js keeps the full answer as `?rows=slim`); null without one.
-async function offlineCopyCells(pageId: string, rowId: string): Promise<Record<string, unknown> | null> {
+async function offlineCopyCells(pageId: string, rowId: string): Promise<Row["cells"] | null> {
   if (typeof caches === "undefined") return null;
   for (const key of [`/api/pages/${pageId}?rows=slim`, `/api/pages/${pageId}`])
     try {
       const response = await caches.match(key);
-      const body = response ? ((await response.json()) as { rows?: Row[] }) : null;
+      const body: { rows?: Row[] } | null = response ? await response.json() : null;
       const row = body?.rows?.find((r) => r.id === rowId);
       if (row?.cells) return row.cells;
     } catch {}
@@ -288,7 +288,7 @@ export function useOfflineQueue<SyncResult>({
             Object.keys(cells).map((f) => [f, row?.cells[f] ?? null]),
           ),
           // The whole record, to bring it back if it is deleted elsewhere (#1412).
-          ...(row ? { snapshot: { ...row.cells } } : {}),
+          ...(!!row && { snapshot: { ...row.cells } }),
           at,
         };
       }

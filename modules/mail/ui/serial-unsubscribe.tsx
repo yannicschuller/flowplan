@@ -5,8 +5,11 @@
 // address. Nothing happens before the button; nobody needs an account.
 import { useState } from "react";
 import { SpinnerGap } from "@phosphor-icons/react";
+import { z } from "zod";
 import { AuthScreen, type AuthFrame } from "@/modules/auth/ui/auth-screen";
 import { useT } from "@/modules/i18n/ui/i18n";
+
+const errorAnswer = z.object({ error: z.string().optional() });
 
 export default function SerialUnsubscribe({ token, ...frame }: AuthFrame & { token: string }) {
   const t = useT();
@@ -25,12 +28,12 @@ export default function SerialUnsubscribe({ token, ...frame }: AuthFrame & { tok
         body: JSON.stringify({ token }),
       });
       if (!response.ok) {
-        const answer = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(answer.error || t("Das hat nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later."));
+        const answer = errorAnswer.safeParse(await response.json().catch(() => ({}))).data;
+        throw new Error(answer?.error || t("Das hat nicht geklappt. Bitte später erneut versuchen.", "That didn't work. Please try again later."));
       }
       setDone(true);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -50,7 +53,9 @@ export default function SerialUnsubscribe({ token, ...frame }: AuthFrame & { tok
               {message}
             </div>
           )}
-          <button type="button" className="button wide primary" disabled={busy} onClick={() => void go()}>
+          <button type="button" className="button wide primary" disabled={busy} onClick={() => {
+            go().catch(console.error);
+          }}>
             {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
             {t("Abmelden", "Unsubscribe")}
           </button>

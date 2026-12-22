@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import type { Field, Identity, Row } from "../modules/shared/types";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 import { duplicateGroups, nameKey, nearlySame, phoneKey, mergedCells } from "../modules/contacts/contact-duplicates";
 import { proposeMapping } from "../modules/databases/import-mapping";
 
@@ -32,11 +34,11 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "CRM"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, { workspaceId: wid, ...body });
-const newContacts = async (title: string) => (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title })).id as string;
-const newDatabase = async (title: string) => (await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+const act = async <Input extends { action: string }>(body: Input) => await command(owner, { workspaceId: wid, ...body });
+const newContacts = async (title: string) => createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title })).id;
+const newDatabase = async (title: string) => createdResult(await act({ action: "page.create", spaceId: boot.spaces[0].id, kind: "database", title })).id;
 const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
-const create = async (pageId: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id as string;
+const create = async (pageId: string, cells: JsonMembers) => createdResult(await act({ action: "row.create", pageId, cells })).id;
 const setFields = async (pageId: string, change: (fields: Field[]) => Field[]) => {
   const d = await database(pageId);
   await act({ action: "database.update", pageId, version: d.version, views: d.views, fields: change(d.fields) });
@@ -80,8 +82,9 @@ test("merged cells: the chosen value, empty ones filled, lists joined, no link t
     { id: "rel", name: "Kunde von", type: "relation", relationPage: "p" },
     { id: "upd", name: "Geändert", type: "updated_at" },
   ];
-  const keep = { id: "k", cells: { title: "Anna", company: "Alt GmbH", tags: ["A"], rel: ["x", "m"] } } as never;
-  const other = { id: "m", cells: { title: "Anna S.", company: "Neu GmbH", city: "Köln", tags: ["B", "A"], rel: ["y"], upd: "2026" } } as never;
+  const record = (rid: string, cells: Row["cells"]): Row => ({ id: rid, page_id: "p", cells, position: 0, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 });
+  const keep = record("k", { title: "Anna", company: "Alt GmbH", tags: ["A"], rel: ["x", "m"] });
+  const other = record("m", { title: "Anna S.", company: "Neu GmbH", city: "Köln", tags: ["B", "A"], rel: ["y"], upd: "2026" });
   assert.deepEqual(mergedCells(fields, keep, [other], { company: "m" }), { title: "Anna", company: "Neu GmbH", city: "Köln", tags: ["A", "B"], rel: ["x", "y"] });
   assert.deepEqual(mergedCells(fields, keep, [other], {}).company, "Alt GmbH");
 });
@@ -213,7 +216,7 @@ test("a contact from the LDAP directory can only be the one that stays", async (
 function davClient(username: string, password: string) {
   const auth = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
   const request = (method: string, path: string, body = "", headers: Record<string, string> = {}, withAuth = true) =>
-    handleCardDav(new Request(`https://flowplan.test${path}`, { method, body: body || undefined, headers: { ...(withAuth ? { authorization: auth } : {}), ...headers } }));
+    handleCardDav(new Request(`https://flowplan.test${path}`, { method, body: body || undefined, headers: { ...(withAuth && { authorization: auth }), ...headers } }));
   return {
     request,
     async discover() {

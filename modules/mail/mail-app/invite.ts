@@ -203,10 +203,10 @@ export function inviteCells(
   fallbackTitle: string,
 ): Record<string, string> {
   const value = (v: string, field: { noTime?: boolean }) => (field.noTime || invite.allDay ? dayIn(v, zone) : v);
-  const cells: Record<string, string> = { [fields.title]: invite.title || fallbackTitle };
-  cells[fields.start.id] = value(invite.start, fields.start);
-  if (fields.end && invite.end !== invite.start) cells[fields.end.id] = value(invite.end, fields.end);
-  return cells;
+  const cells = new Map([[fields.title, invite.title || fallbackTitle]]);
+  cells.set(fields.start.id, value(invite.start, fields.start));
+  if (fields.end && invite.end !== invite.start) cells.set(fields.end.id, value(invite.end, fields.end));
+  return Object.fromEntries(cells);
 }
 
 // An attachment that is an invitation: text/calendar or a .ics file.

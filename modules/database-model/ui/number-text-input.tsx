@@ -3,10 +3,13 @@
 // counts whatever the browser's language ("25000,50" is 25000.5; a number
 // input in English dropped the comma). What cannot be read is marked
 // invalid and not passed on. Rules: modules/database-model/number-input.ts.
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useMemo, useRef, useState, type ComponentProps } from "react";
 import { LANGUAGES } from "@/modules/i18n/i18n";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { decimalSeparator, numberDraft, parseNumberInput, type DecimalSeparator } from "@/modules/database-model/number-input";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import type { Row } from "@/modules/shared/types";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 
 export function useDecimalSeparator(): DecimalSeparator {
   const locale = useLocale();
@@ -20,9 +23,9 @@ export function useNotANumber() {
 
 // A stored value as a number: numbers, numeric text (filter values are
 // text), anything else is empty.
-const asNumber = (value: unknown): number | null => {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value === "string" && value.trim()) {
+const asNumber = (value: Row["cells"][string]): number | null => {
+  if (isCellNumber(value)) return Number.isFinite(value) ? value : null;
+  if (isCellText(value) && value.trim()) {
     const n = Number(value);
     return Number.isFinite(n) ? n : null;
   }
@@ -34,7 +37,7 @@ export function NumberTextInput({
   onValue,
   ...props
 }: Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defaultValue"> & {
-  value: unknown;
+  value: Row["cells"][string];
   // A number, or null for an empty input; never called for unreadable text.
   onValue: (value: number | null) => void;
 }) {
@@ -45,11 +48,14 @@ export function NumberTextInput({
   const input = useRef<HTMLInputElement>(null);
   // A new value from outside replaces the draft, unless the draft already
   // says it ("1,50" stays as typed).
-  useEffect(() => {
-    setDraft((d) => (parseNumberInput(d, decimal) === number && (d.trim() !== "" || number === null) ? d : numberDraft(number, decimal)));
-  }, [number, decimal]);
+  const [seen, setSeen] = useState({ number, decimal });
+  if (seen.number !== number || seen.decimal !== decimal) {
+    setSeen({ number, decimal });
+    const says = parseNumberInput(draft, decimal) === number && (draft.trim() !== "" || number === null);
+    if (!says) setDraft(numberDraft(number, decimal));
+  }
   const invalid = draft.trim() !== "" && parseNumberInput(draft, decimal) === null;
-  useEffect(() => {
+  useLayoutSync(() => {
     input.current?.setCustomValidity(invalid ? message : "");
   }, [invalid, message]);
   return (

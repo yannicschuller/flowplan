@@ -41,7 +41,7 @@ async function fakeBiometricApp(page: Page, slots: string[]) {
   });`);
 }
 // A journal with a PIN, locked, the lock screen's data changed by `edit`.
-async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Record<string, unknown>) => void = () => {}) {
+async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: JsonMembers) => void = () => {}) {
   const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
   await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
   await ctx.command({ action: "journal.relock", pageId: journal });
@@ -3617,7 +3617,7 @@ const databaseScenes: Scene[] = [
           : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
       });
       await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true, config: { title: "Submit an expense" } });
-      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+      const token: string = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token;
       await ctx.open(`/forms/${token}`);
       await page.getByRole("textbox", { name: "What for" }).fill("Train to Hamburg");
       await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
@@ -5008,7 +5008,7 @@ const journalScenes: Scene[] = [
     covers: ["modules/page-locks/ui/protected-lock.tsx", "app/protected-pages.css"],
     steps: async (page, ctx) => {
       const pageId = await ctx.fixture({ title: "Salaries 2027" });
-      const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as { spaces?: { id: string; name: string }[] };
+      const boot: { spaces?: { id: string; name: string }[] } = await (await ctx.api.get("/api/bootstrap")).json();
       const spaceName = boot.spaces?.find((s) => s.id === ctx.ids.spaceId)?.name ?? "Team";
       await page.route(
         (url) => url.pathname === `/api/pages/${pageId}`,
@@ -6194,7 +6194,7 @@ const publicScenes: Scene[] = [
     covers: ["modules/publishing/ui/publication-copy.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/command", (route) => {
-        const body = route.request().postDataJSON() as { action?: string } | null;
+        const body: { action?: string } | null = route.request().postDataJSON();
         if (body?.action !== "publication.copy") return route.continue();
         return route.fulfill({ json: { id: ctx.ids.workspaceId, pages: 3, skipped: [{ title: "Team dashboard", kind: "dashboard" }] } });
       });
@@ -6978,7 +6978,7 @@ const mailScenes: Scene[] = [
       if (!fake) throw new Error("No fake mail server: run the gallery with --dist .next-e2e (and openssl).");
       await galleryMailVault(ctx);
       await page.addInitScript((pem) => {
-        (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+        Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
       }, fake.caPem);
       const db = await ctx.fixture({ kind: "database", title: "Leads" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -7002,7 +7002,8 @@ const mailScenes: Scene[] = [
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
-      await page.getByRole("button", { name: "Send to this view …" }).click();
+      await page.getByRole("button", { name: "More tools" }).first().click();
+      await page.getByRole("menuitem", { name: "Send to this view …" }).click();
       await waitDialog(page, "Send to this view");
       const box = dialog(page, "Send to this view");
       await box.getByLabel("Mail passphrase").fill(GALLERY_MAIL.passphrase);

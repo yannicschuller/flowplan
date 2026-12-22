@@ -30,7 +30,7 @@ import { pageModule, requireModule } from "@/modules/feature-modules/instance-mo
 import { databaseSettings, storeSettings } from "@/modules/databases/database-settings-store";
 import { fittingStudySettings } from "@/modules/shared/study-schema";
 import { splitViewSource, viewSource } from "@/modules/shared/image-view";
-import { guestBoardItems } from "./share-canvas";
+import { guestBoardItems, isCanvasObject, isText, type CanvasValue, type Props } from "./share-canvas";
 import { writeWhiteboard } from "@/modules/whiteboards/whiteboard";
 import { copyNotebook, notebookSheets, writeSheetMeta } from "@/modules/notebooks/notebook";
 import * as Y from "yjs";
@@ -44,34 +44,34 @@ export const COPYABLE_KINDS = new Set<Page["kind"]>(["document", "database", "wh
 // A board's element of the copy: never comments, people's stamps or votes;
 // cards and links only to copied pages; mentions and page links in texts
 // become their plain label unless the page came along.
-export function copiedBoardItem(raw: Record<string, unknown>, pageIds: Map<string, string>, files: Map<string, string>): Record<string, unknown> | null {
+export function copiedBoardItem(raw: Props, pageIds: Map<string, string>, files: Map<string, string>): Props | null {
   if (raw.type === "comment") return null;
-  const out: Record<string, unknown> = {};
+  const out: Props = {};
   const file = (value: string) => (files.has(value) ? files.get(value)! : value);
-  const fileJson = (value: unknown): unknown =>
-    typeof value === "string"
+  const fileJson = (value: CanvasValue): CanvasValue =>
+    isText(value)
       ? file(value)
       : Array.isArray(value)
         ? value.map(fileJson)
-        : value && typeof value === "object"
+        : isCanvasObject(value)
           ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fileJson(v)]))
           : value;
   for (const [key, value] of Object.entries(raw)) {
     if (value === undefined || ["messages", "stamps", "votes", "author", "rowId"].includes(key)) continue;
     if (key === "pageId") {
-      if (typeof value === "string" && pageIds.has(value)) out.pageId = pageIds.get(value);
+      if (isText(value) && pageIds.has(value)) out.pageId = pageIds.get(value);
     } else if (key === "src" || key === "url") {
-      const next = typeof value === "string" ? file(value) : "";
+      const next = isText(value) ? file(value) : "";
       // A picture the publication does not serve stays behind.
-      if (next && !/^\/api\/share\//.test(next)) out[key] = next;
+      if (next && !next.startsWith("/api/share/")) out[key] = next;
     } else if (key === "preview" || key === "links") {
       out[key] = fileJson(value);
-    } else if (key === "link" && typeof value === "string") {
+    } else if (key === "link" && isText(value)) {
       // An element or page of another board: of a copied page, or gone.
       const page = /^\/?#page=([\w-]+)/.exec(value)?.[1];
       if (!page) out.link = value;
       else if (pageIds.has(page)) out.link = value.replace(page, pageIds.get(page)!);
-    } else if (key === "text" && typeof value === "string") {
+    } else if (key === "text" && isText(value)) {
       out.text = value.replace(/\[([^\]]*)\]\(((?:mention:|\/?#page=)[^)\s]*)\)/g, (whole, label: string, target: string) => {
         const page = /#page=([\w-]+)/.exec(target)?.[1];
         return page && pageIds.has(page) ? `[${label}](${target.replace(page, pageIds.get(page)!)})` : label;
@@ -255,8 +255,8 @@ export async function copyPublication(user: Identity, input: { token?: string; w
       const items = await guestBoardItems(b.token, p, new Set(pages.map((x) => x.id)));
       const files = new Map<string, string>();
       const shared = new RegExp(`^/api/share/${b.token.replace(/[^\w-]/g, "")}/files/([\\w-]+)$`);
-      const collect = (value: unknown): string[] =>
-        typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(collect) : value && typeof value === "object" ? Object.values(value).flatMap(collect) : [];
+      const collect = (value: CanvasValue): string[] =>
+        isText(value) ? [value] : Array.isArray(value) ? value.flatMap(collect) : isCanvasObject(value) ? Object.values(value).flatMap(collect) : [];
       for (const raw of items.values())
         for (const value of collect([raw.src, raw.url, raw.preview, raw.links])) {
           const fid = shared.exec(value)?.[1];

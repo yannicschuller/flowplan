@@ -92,7 +92,7 @@ const formOf = (account: MailAccount | null, userName: string): Form =>
 
 // An HTML signature as it is kept: sanitized (as a received mail, remote
 // pictures allowed – they are one's own), and its text for the text part.
-function htmlSignature(source: string): { html: string; text: string } {
+function htmlSignature(source: string) {
   const html = source.trim() ? sanitizeMailHtml(source, { allowRemote: true }).html.slice(0, SIGNATURE_HTML_MAX) : "";
   const text = html ? htmlToText(new DOMParser().parseFromString(html, "text/html")).slice(0, SIGNATURE_MAX) : "";
   return { html, text };
@@ -381,14 +381,14 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                 <div className="mail-form-pair">
                   <label>
                     {t("Signatur als", "Signature as")}
-                    <Select value={form.signatureFormat} onChange={(e) => set({ signatureFormat: e.target.value as Form["signatureFormat"] })}>
+                    <Select value={form.signatureFormat} onChange={(e) => set({ signatureFormat: e.target.value === "html" ? "html" : "text" })}>
                       <option value="text">{t("Text", "Text")}</option>
                       <option value="html">{t("HTML", "HTML")}</option>
                     </Select>
                   </label>
                   <label>
                     {t("Bei Antworten", "In replies")}
-                    <Select value={form.signaturePlacement} onChange={(e) => set({ signaturePlacement: e.target.value as Form["signaturePlacement"] })}>
+                    <Select value={form.signaturePlacement} onChange={(e) => set({ signaturePlacement: e.target.value === "below" ? "below" : "above" })}>
                       <option value="above">{t("Über dem Zitat", "Above the quote")}</option>
                       <option value="below">{t("Unter dem Zitat", "Below the quote")}</option>
                     </Select>

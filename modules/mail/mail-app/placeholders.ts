@@ -10,6 +10,7 @@
 // rollups and formulas are not read (they come out empty: use a fallback).
 // Pure, for tests/serial-mail.test.ts.
 import { toPlain } from "@/modules/shared/inline-markdown";
+import type { Row } from "@/modules/shared/types";
 
 export type PlaceholderField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string; options?: string[] };
 export type PlaceholderContext = {
@@ -60,8 +61,11 @@ function dateText(value: string, locale: string, noTime?: boolean): string {
   }
 }
 
+const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
+const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
+
 // One cell as the text a placeholder puts in.
-export function placeholderValue(field: PlaceholderField, value: unknown, ctx: PlaceholderContext): string {
+export function placeholderValue(field: PlaceholderField, value: Row["cells"][string], ctx: PlaceholderContext): string {
   if (value === null || value === undefined || value === "") return field.type === "checkbox" ? ctx.no : "";
   if (!READ.has(field.type)) return "";
   const list = Array.isArray(value) ? value : [value];
@@ -69,11 +73,11 @@ export function placeholderValue(field: PlaceholderField, value: unknown, ctx: P
     case "checkbox":
       return value === true || value === "true" || value === 1 ? ctx.yes : ctx.no;
     case "number": {
-      const n = typeof value === "number" ? value : Number(value);
+      const n = isNumber(value) ? value : Number(value);
       if (!Number.isFinite(n)) return "";
       let out: string;
       try {
-        out = n.toLocaleString(ctx.locale, { maximumFractionDigits: typeof field.decimals === "number" ? Math.min(10, Math.max(0, field.decimals)) : 2 });
+        out = n.toLocaleString(ctx.locale, { maximumFractionDigits: isNumber(field.decimals) ? Math.min(10, Math.max(0, field.decimals)) : 2 });
       } catch {
         out = String(n);
       }
@@ -83,7 +87,7 @@ export function placeholderValue(field: PlaceholderField, value: unknown, ctx: P
     case "created_at":
     case "updated_at":
       return list
-        .filter((v): v is string => typeof v === "string")
+        .filter(isText)
         .map((v) => dateText(v, ctx.locale, field.noTime))
         .join(" – ");
     case "person":
@@ -95,7 +99,7 @@ export function placeholderValue(field: PlaceholderField, value: unknown, ctx: P
         .join(", ");
     default:
       return list
-        .map((v) => (typeof v === "string" || typeof v === "number" ? toPlain(String(v)) : ""))
+        .map((v) => (isText(v) || isNumber(v) ? toPlain(String(v)) : ""))
         .map((v) => v.replace(/\s+/g, " ").trim())
         .filter(Boolean)
         .join(", ");
@@ -103,7 +107,7 @@ export function placeholderValue(field: PlaceholderField, value: unknown, ctx: P
 }
 
 // A record's values by folded property name.
-export function recordValues(fields: PlaceholderField[], cells: Record<string, unknown>, ctx: PlaceholderContext): Map<string, string> {
+export function recordValues(fields: PlaceholderField[], cells: Row["cells"], ctx: PlaceholderContext): Map<string, string> {
   const out = new Map<string, string>();
   for (const field of fields) {
     const key = foldPlaceholder(field.name);

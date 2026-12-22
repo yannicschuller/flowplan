@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
 const dataDir = mkdtempSync(join(tmpdir(), "flowplan-two-factor-"));
 process.env.FLOWPLAN_DATA_DIR = dataDir;
@@ -294,7 +295,7 @@ async function softPasskey(userId: string) {
   const { createSign, generateKeyPairSync, createHash, randomBytes } = await import("node:crypto");
   const { isoCBOR } = await import("@simplewebauthn/server/helpers");
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const jwk = z.object({ x: z.string(), y: z.string() }).parse(publicKey.export({ format: "jwk" }));
   const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]]));
   const credential = randomBytes(16).toString("base64url");
   // Added before user_verified existed: unknown.

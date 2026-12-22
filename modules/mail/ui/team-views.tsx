@@ -3,33 +3,38 @@
 // modules/mail/mail-app/team-inbox.ts): the views Alle, Meine, Nicht zugewiesen,
 // Offen, Wartet, Erledigt with their counts, and what a row shows (to whom
 // it is assigned, its status). The conversation's panel is ./team-inbox.tsx.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ThreadRow } from "@/modules/mail/mail-app/inbox";
 import { conversationKey, effectiveStatus, inTeamView, reopened, rootMessageId, TEAM_VIEWS, type TeamInbox, type TeamItem, type TeamView } from "@/modules/mail/mail-app/team-inbox";
 import type { MailSharePerson } from "@/modules/mail/mail-shares";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Chip } from "@/modules/ui/ui/ui-kit";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { warnFailure } from "./runtime";
 
 type T = (de: string, en: string) => string;
 
 // Each row's conversation key (a hash of its root Message-ID), once known.
 export function useConversationKeys(rows: ThreadRow[], on: boolean): Map<string, string> {
   const [keys, setKeys] = useState<Map<string, string>>(() => new Map());
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    void Promise.all(
+  const hashKeys = useCallback(async () => {
+    if (!on) return null;
+    const found = new Map<string, string>();
+    await Promise.all(
       rows.map(async (row) => {
         const root = rootMessageId(row.messages);
-        return [row.key, root ? await conversationKey(root) : null] as const;
+        const key = root && (await conversationKey(root));
+        if (key) found.set(row.key, key);
       }),
-    ).then((pairs) => {
-      if (live) setKeys(new Map(pairs.filter((p): p is readonly [string, string] => !!p[1])));
-    });
-    return () => {
-      live = false;
-    };
+    );
+    return found;
   }, [rows, on]);
+  useAbortableTask(hashKeys, {
+    onSuccess: (found) => {
+      if (found) setKeys(found);
+    },
+    onError: warnFailure("Mail: conversation keys not computed"),
+  });
   return keys;
 }
 

@@ -204,7 +204,8 @@ function useIdentityChange(): [IdentityChange, ReactNode] {
           danger: !!reset,
           button: reset ? t("Endgültig zurücksetzen", "Reset for good") : t("Bestätigen", "Confirm"),
           run: async (confirm) => {
-            resolve(await post(reset ? "e2ee-identity-reset" : "e2ee-identity-update", { ...fields, confirm }));
+            await post(reset ? "e2ee-identity-reset" : "e2ee-identity-update", { ...fields, confirm });
+            resolve();
             return t("Bestätigt.", "Confirmed.");
           },
         },
@@ -493,7 +494,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
       await task();
     } catch (e) {
       // A cancelled confirmation says nothing.
-      if ((e as Error).message) onError(accountMessage(e));
+      if (e instanceof Error && e.message) onError(accountMessage(e));
     }
     setBusy(false);
   };
@@ -662,7 +663,7 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
                 await resetIdentity(change);
                 setOpen(false);
               } catch (e) {
-                if ((e as Error).message) onError(accountMessage(e));
+                if (e instanceof Error && e.message) onError(accountMessage(e));
               }
               setBusy(false);
             }}

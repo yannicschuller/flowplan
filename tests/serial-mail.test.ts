@@ -13,6 +13,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
+import type { JsonValue } from "../modules/shared/json-value";
 import type { Field, View } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-serial-mail-"));
@@ -99,19 +102,33 @@ async function person(name: string) {
   return { id: uid, cookie: `flowplan_session=${token}`, identity: (await identityFromToken(token))! };
 }
 type Person = Awaited<ReturnType<typeof person>>;
-const call = async (method: "GET" | "POST", who: Person | null, body?: unknown, query = "") => {
-  const headers: Record<string, string> = { "content-type": "application/json", origin: ORIGIN };
-  if (who) headers.cookie = who.cookie;
-  const req = new Request(`${ORIGIN}/api/mail/serial${query}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const call = async (method: "GET" | "POST", who: Person | null, body?: JsonValue, query = "") => {
+  const headers = new Headers({ "content-type": "application/json", origin: ORIGIN });
+  if (who) headers.set("cookie", who.cookie);
+  const init: RequestInit = { method, headers };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const req = new Request(`${ORIGIN}/api/mail/serial${query}`, init);
   const res = await handler[method](req);
-  return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, any> | null };
+  return { status: res.status, body: z.json().parse(await res.json()) };
 };
+// The answers of /api/mail/serial, as far as these tests read them.
+const listAnswer = z.object({
+  fields: z.array(z.object({ id: z.string() })),
+  emailField: z.string(),
+  unsubscribeField: z.string().nullable(),
+  people: z.record(z.string(), z.string()),
+  recipients: z.array(z.object({ rowId: z.string(), title: z.string(), address: z.string(), cells: z.record(z.string(), z.json()) })),
+  skipped: z.object({ unsubscribed: z.number(), noAddress: z.number(), duplicate: z.number() }),
+  max: z.number(),
+});
+const startAnswer = z.object({ unsubscribeField: z.string(), sends: z.array(z.object({ rowId: z.string(), sendId: z.string(), unsubscribeUrl: z.string(), oneClickUrl: z.string() })) });
+const historyAnswer = z.object({ sends: z.array(z.looseObject({ id: z.string(), runId: z.string(), sentAt: z.number() })) });
 const unsubscribeCall = async (token: string, oneClick = false) => {
   const req = oneClick
     ? new Request(`${ORIGIN}/api/mail/unsubscribe?token=${token}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" })
     : new Request(`${ORIGIN}/api/mail/unsubscribe`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) });
   const res = await unsubscribeHandler.POST(req);
-  return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, any> | null };
+  return { status: res.status, body: z.json().parse(await res.json()) };
 };
 
 const ana = await person("Ana"),
@@ -120,19 +137,19 @@ const ana = await person("Ana"),
 const wid = await createWorkspace(ana.id, "CRM");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
 const space = (await bootstrap(ana.identity, wid)).spaces[0].id;
-const pid = ((await command(ana.identity, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kontakte", kind: "database" })) as { id: string }).id;
-const fields = [
+const pid = createdResult(await command(ana.identity, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kontakte", kind: "database" })).id;
+const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "first", name: "Vorname", type: "text" },
   { id: "mail", name: "E-Mail", type: "email" },
   { id: "owner", name: "Betreuung", type: "person" },
   { id: "firm", name: "Firma", type: "relation", relationPage: pid },
   { id: "kind", name: "Art", type: "select", options: ["Kunde", "Lead"] },
-] as Field[];
-const views = [
+];
+const views: View[] = [
   { id: "all", name: "Alle", type: "table", filters: [], sorts: [] },
   { id: "customers", name: "Kunden", type: "table", filters: [{ field: "kind", op: "eq", value: "Kunde" }], sorts: [] },
-] as unknown as View[];
+];
 await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pid);
 const rows: Record<string, string> = {};
 for (const [i, [name, mail, kind]] of [
@@ -160,9 +177,9 @@ test("serial mail is refused while the mail client or serial mail is off, and to
 });
 
 test("the view's recipients: its filter, one per address, no address and duplicates skipped, readable properties only", async () => {
-  const list = (await call("POST", ana, { action: "list", ...pick })).body!;
+  const list = listAnswer.parse((await call("POST", ana, { action: "list", ...pick })).body);
   assert.deepEqual(
-    list.recipients.map((r: { title: string; address: string }) => [r.title, r.address]),
+    list.recipients.map((r) => [r.title, r.address]),
     [
       ["Lena Lang", "lena@example.org"],
       ["Max Muster", "max@example.org"],
@@ -173,25 +190,27 @@ test("the view's recipients: its filter, one per address, no address and duplica
   assert.equal(list.unsubscribeField, null);
   assert.equal(list.max, 200);
   // Relations are not read by placeholders; people come with their names.
-  assert.deepEqual(list.fields.map((f: { id: string }) => f.id), ["title", "first", "mail", "owner", "kind"]);
+  assert.deepEqual(list.fields.map((f) => f.id), ["title", "first", "mail", "owner", "kind"]);
   assert.equal(list.people[ana.id], "Ana");
   assert.equal(list.recipients[0].cells.first, "Lena");
 });
 
 test("a run: unsubscribe links, a new checkbox property, sent mails on the record, one-click and page unsubscribe", async () => {
-  const list = (await call("POST", ana, { action: "list", ...pick })).body!;
-  const rowIds = list.recipients.map((r: { rowId: string }) => r.rowId);
+  const list = listAnswer.parse((await call("POST", ana, { action: "list", ...pick })).body);
+  const rowIds = list.recipients.map((r) => r.rowId);
   // Only records of the list.
   assert.equal((await call("POST", ana, { action: "start", ...pick, rowIds: [...rowIds, rows["Lea Lead"]] })).status, 409);
   const started = await call("POST", ana, { action: "start", ...pick, rowIds });
   assert.equal(started.status, 200, JSON.stringify(started.body));
-  const field = started.body!.unsubscribeField as string;
+  const startedRun = startAnswer.parse(started.body);
+  const field = startedRun.unsubscribeField;
   const db = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid);
+  const storedFields: Field[] = JSON.parse(db!.fields);
   assert.deepEqual(
-    (JSON.parse(db!.fields) as Field[]).filter((f) => f.id === field).map((f) => [f.name, f.type]),
+    storedFields.filter((f) => f.id === field).map((f) => [f.name, f.type]),
     [["配信停止", "checkbox"]],
   );
-  const [lena, max] = started.body!.sends as { rowId: string; sendId: string; unsubscribeUrl: string; oneClickUrl: string }[];
+  const [lena, max] = startedRun.sends;
   assert.match(lena.unsubscribeUrl, /^https:\/\/flowplan\.example\.test\/unsubscribe\?token=[\w-]{32}$/);
   assert.match(lena.oneClickUrl, /^https:\/\/flowplan\.example\.test\/api\/mail\/unsubscribe\?token=[\w-]{32}$/);
   // (In the language of the request: English without one.)
@@ -205,8 +224,9 @@ test("a run: unsubscribe links, a new checkbox property, sent mails on the recor
   assert.equal((await call("POST", ana, { action: "sent", sendId: lena.sendId, subject: "again" })).status, 404);
   const history = await call("GET", ben, undefined, `?page=${pid}&row=${lena.rowId}`);
   assert.equal(history.status, 200);
-  assert.equal(history.body!.sends.length, 1);
-  assert.deepEqual({ ...history.body!.sends[0], sentAt: 0, id: "", runId: "" }, { id: "", runId: "", sentAt: 0, subject: "News für Lena", address: "lena@example.org", sentBy: { id: ana.id, name: "Ana" }, unsubscribedAt: null });
+  const { sends } = historyAnswer.parse(history.body);
+  assert.equal(sends.length, 1);
+  assert.deepEqual({ ...sends[0], sentAt: 0, id: "", runId: "" }, { id: "", runId: "", sentAt: 0, subject: "News für Lena", address: "lena@example.org", sentBy: { id: ana.id, name: "Ana" }, unsubscribedAt: null });
   // Not sent yet: not on the timeline; a stranger reads nothing.
   assert.deepEqual(await serialMailHistory(ana.identity, pid, max.rowId), []);
   assert.equal((await call("GET", cleo, undefined, `?page=${pid}&row=${lena.rowId}`)).status, 403);
@@ -224,7 +244,7 @@ test("a run: unsubscribe links, a new checkbox property, sent mails on the recor
   assert.ok((await serialMailHistory(ana.identity, pid, lena.rowId))[0].unsubscribedAt);
 
   // The next run skips them.
-  const again = (await call("POST", ana, { action: "list", ...pick })).body!;
+  const again = listAnswer.parse((await call("POST", ana, { action: "list", ...pick })).body);
   assert.deepEqual(again.recipients, []);
   // Also the other record with the same address.
   assert.deepEqual(again.skipped, { unsubscribed: 3, noAddress: 1, duplicate: 0 });

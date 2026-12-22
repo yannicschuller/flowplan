@@ -9,7 +9,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Fingerprint, Funnel, Key, LockSimple, Trash } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/modules/mail/mail-vault";
-import { UNDO_CHOICES } from "@/modules/mail/mail-app/accounts";
+import { accountLabel, UNDO_CHOICES, type MailAccount } from "@/modules/mail/mail-app/accounts";
 import { AUTO_LOCK_CHOICES, saveDevicePrefs, type DevicePrefs } from "@/modules/mail/mail-app/prefs";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
@@ -19,12 +19,11 @@ import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
-import { passkeysPossible, type MailRuntime } from "./runtime";
+import { passkeysPossible, warnFailure, type MailRuntime } from "./runtime";
 import { appDeviceLabel, useBiometricDevice } from "@/modules/auth/ui/app-unlock";
 import { devicePrefs, setDevicePrefs } from "./background";
 import { setAccountWatch, useDesktopWatch } from "./desktop-watch";
 import { desktopKind, desktopMailWatch, type MailWatchState } from "@/modules/mail/mail-desktop-watch";
-import { accountLabel, type MailAccount } from "@/modules/mail/mail-app/accounts";
 
 const SnippetsEditor = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetsEditor })));
 const ContactsSetting = lazy(() => import("./compose-helpers").then((m) => ({ default: m.ContactsSetting })));
@@ -358,7 +357,9 @@ function DesktopWatchSection({ runtime, accounts }: { runtime: MailRuntime; acco
     const entry = watched.get(account.id);
     return (
       <label key={account.id} className="checkbox-label mail-check">
-        <input type="checkbox" checked={!!entry} disabled={busy === account.id || status?.available === false} onChange={(e) => void toggle(account, e.target.checked)} />
+        <input type="checkbox" checked={!!entry} disabled={busy === account.id || status?.available === false} onChange={(e) => {
+          toggle(account, e.target.checked).catch(warnFailure("Mail: desktop watch not switched"));
+        }} />
         <span>
           {text}
           {entry && <span className="muted"> · {watchStateText(entry.state, t)}</span>}
@@ -388,7 +389,7 @@ function DesktopWatchSection({ runtime, accounts }: { runtime: MailRuntime; acco
               )}
       </p>
       {error && (
-        <p className="form-error" role="alert">
+        <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
           {error}
         </p>
       )}

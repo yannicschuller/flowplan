@@ -37,6 +37,7 @@ import { translate } from "@/modules/i18n/i18n";
 import { userLocale } from "@/modules/platform/user-locale";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import type { VCardContact } from "./vcard";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -50,11 +51,11 @@ const LINK_MS = 10 * 60_000;
 export const CARD_PROPERTIES = ["company", "position", "email", "phone", "mobile", "address", "birthday", "tags", "note", "photo"] as const;
 export type CardProperty = (typeof CARD_PROPERTIES)[number];
 // The choice as stored: null for all.
-export function cardChoice(raw: unknown): CardProperty[] | null {
+export function cardChoice(raw: JsonValue | undefined): CardProperty[] | null {
   if (raw === undefined || raw === null) return null;
   if (!Array.isArray(raw) || raw.length > 50) throw new HttpError(400, "Ungültige Auswahl.");
   const chosen = CARD_PROPERTIES.filter((p) => raw.includes(p));
-  if (raw.some((p) => !(CARD_PROPERTIES as readonly unknown[]).includes(p))) throw new HttpError(400, "Ungültige Auswahl.");
+  if (raw.some((p) => !CARD_PROPERTIES.some((known) => known === p))) throw new HttpError(400, "Ungültige Auswahl.");
   return chosen.length === CARD_PROPERTIES.length ? null : chosen;
 }
 const parseChoice = (stored: string | null | undefined): Set<CardProperty> | null => {
@@ -99,7 +100,7 @@ async function newAccess(userId: string, pageId: string, chosen: CardProperty[] 
 }
 // A new access (earlier ones of this person for this database end), with
 // the properties chosen (`properties`, CARD_PROPERTIES; omitted: all).
-export async function createCardDavAccess(user: Identity, pageId: string, properties?: unknown) {
+export async function createCardDavAccess(user: Identity, pageId: string, properties?: JsonValue) {
   refuse(user);
   const chosen = cardChoice(properties);
   const page = await requireContactsPage(user, pageId);
@@ -130,7 +131,7 @@ export async function cardDavProperties(user: Identity, pageId: string): Promise
 
 // A link that downloads the profile once, within ten minutes (Safari has no
 // session); the access is only made when the profile is downloaded.
-export async function createCardDavProfileLink(user: Identity, pageId: string, now = Date.now(), properties?: unknown) {
+export async function createCardDavProfileLink(user: Identity, pageId: string, now = Date.now(), properties?: JsonValue) {
   refuse(user);
   const chosen = cardChoice(properties);
   const page = await requireContactsPage(user, pageId);
@@ -229,8 +230,6 @@ const ctag = async (rows: Row[]) => hash(`${rows.map((r) => etag(r)).join(",")}|
 
 const NS = 'xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/"';
 const DAV_HEADER = "1, 3, addressbook";
-// Read-only address book: changes are made in Flowplan.
-const WRITES = ["PUT", "DELETE", "MKCOL", "PROPPATCH", "MOVE", "COPY"];
 const xml = (body: string) =>
   new Response(`<?xml version="1.0" encoding="utf-8"?>\n<d:multistatus ${NS}>${body}</d:multistatus>`, {
     status: 207,
@@ -266,7 +265,6 @@ function hrefsOf(body: string) {
 // The cards with the chosen properties only (photos are read only when chosen).
 const cardsOf = async (ctx: Context, rows: Row[]) =>
   (await contactsAsVCards(ctx.user, ctx.page, rows, { photos: !ctx.chosen || ctx.chosen.has("photo") })).map((c) => serializeVCard(limitContact(c, ctx.chosen), "3.0"));
-const card = async (ctx: Context, row: Row) => (await cardsOf(ctx, [row]))[0];
 // Read-only: everything but reading is not allowed here.
 const notAllowed = (allow: string) => new Response("Nur lesen", { status: 405, headers: { Allow: allow, DAV: DAV_HEADER } });
 

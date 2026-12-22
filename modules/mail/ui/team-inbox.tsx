@@ -13,6 +13,7 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Button, Chip, IconButton } from "@/modules/ui/ui/ui-kit";
+import { errorStatus, warnFailure } from "./runtime";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { personName, viewName } from "./team-views";
 
@@ -40,7 +41,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
       return true;
     } catch (error) {
       ctx.notifyError(
-        (error as { status?: number }).status === 413
+        errorStatus(error) === 413
           ? t("Zu viele Notizen in diesem Postfach. Lösche alte Notizen erledigter Unterhaltungen.", "Too many notes in this mailbox. Delete old notes of done conversations.")
           : mailErrorText(error, t, ctx.boot),
       );
@@ -49,10 +50,17 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
       setBusy(false);
     }
   };
+  const apply = (op: TeamOp) => {
+    change(op).catch(warnFailure("Mail: team inbox not changed"));
+  };
   const addNote = async () => {
     const note = text.trim();
     if (!note || !convKey) return;
     if (await change({ kind: "note", key: convKey, note: { id: crypto.randomUUID(), author: me, text: note, at: Date.now() } })) setText("");
+  };
+
+  const submitNote = () => {
+    addNote().catch(warnFailure("Mail: note not saved"));
   };
 
   return (
@@ -64,7 +72,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
             className="control-sm"
             value={item?.assignee ?? ""}
             disabled={off || busy}
-            onChange={(e) => convKey && void change({ kind: "assign", key: convKey, userId: e.target.value || null, at: Date.now() })}
+            onChange={(e) => convKey && apply({ kind: "assign", key: convKey, userId: e.target.value || null, at: Date.now() })}
           >
             <option value="">{t("Niemand", "Nobody")}</option>
             {share.members.map((m) => (
@@ -77,7 +85,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
         </label>
         <div className="mail-team-status" role="group" aria-label={t("Status", "Status")}>
           {TEAM_STATUSES.map((s) => (
-            <Chip key={s} pressed={status === s} disabled={off || busy} onClick={() => convKey && status !== s && void change({ kind: "status", key: convKey, status: s, at: Date.now() })}>
+            <Chip key={s} pressed={status === s} disabled={off || busy} onClick={() => convKey && status !== s && apply({ kind: "status", key: convKey, status: s, at: Date.now() })}>
               {viewName(s, t)}
             </Chip>
           ))}
@@ -92,7 +100,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
         </p>
       )}
       {!convKey && <p className="mail-team-hint muted">{t("Diese Mail hat keine Message-ID; sie lässt sich nicht zuweisen.", "This mail has no Message-ID; it can't be assigned.")}</p>}
-      {team?.error ? <p className="mail-team-hint form-error">{mailErrorText(team.error, t, ctx.boot)}</p> : null}
+      {team?.error ? <p className="mail-team-hint form-error text-danger [font-size:var(--text-md)] wrap-anywhere">{mailErrorText(team.error, t, ctx.boot)}</p> : null}
       {notesOpen && convKey && (
         <div className="mail-team-notes">
           {notes.length > 0 && (
@@ -105,7 +113,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
                       {new Date(n.at).toLocaleString(LOCALE_TAG, { dateStyle: "short", timeStyle: "short" })}
                     </time>
                     {n.author === me && (
-                      <IconButton size="sm" label={t("Notiz löschen", "Delete note")} icon={<Trash size={14} />} disabled={busy} onClick={() => void change({ kind: "note.remove", key: convKey, noteId: n.id, by: me })} />
+                      <IconButton size="sm" label={t("Notiz löschen", "Delete note")} icon={<Trash size={14} />} disabled={busy} onClick={() => apply({ kind: "note.remove", key: convKey, noteId: n.id, by: me })} />
                     )}
                   </div>
                   <p>{n.text}</p>
@@ -117,7 +125,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
             className="mail-team-note-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void addNote();
+              submitNote();
             }}
           >
             <textarea
@@ -130,7 +138,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
-                  void addNote();
+                  submitNote();
                 }
               }}
             />

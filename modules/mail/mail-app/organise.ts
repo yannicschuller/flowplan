@@ -5,6 +5,7 @@
 // the server never sees a rule, a due time or a mail, so nothing happens
 // while no device has Mail open. Pure (the clock is passed in), for
 // tests/mail-organise.test.ts.
+import { jsonMembers, type JsonValue } from "@/modules/shared/json-value";
 
 // ---- Filter rules ----
 
@@ -108,9 +109,11 @@ export const SNOOZE_FOLDER_NAMES = ["Zurückgestellt", "Snoozed"] as const;
 
 export const emptyOrganise = (): OrganiseState => ({ rules: [], scheduled: [], snoozed: [], followUps: [] });
 
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
-const id = (value: unknown) => (typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : null);
-const time = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : null);
+const isText = (value: JsonValue | undefined): value is string => typeof value === "string";
+const isNumber = (value: JsonValue | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+const text = (value: JsonValue | undefined, max: number) => (isText(value) ? value.slice(0, max) : "");
+const id = (value: JsonValue | undefined) => (isText(value) && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : null);
+const time = (value: JsonValue | undefined) => (isNumber(value) && value > 0 ? Math.floor(value) : null);
 const FIELDS: RuleField[] = ["from", "to", "subject", "contains", "listId"];
 
 // An IMAP keyword from a label a person typed: letters, digits and _-. only
@@ -131,27 +134,29 @@ export function labelsOf(flags: readonly string[]): string[] {
   return flags.filter((f) => !f.startsWith("\\") && !KNOWN_KEYWORDS.test(f)).slice(0, 5);
 }
 
-export function normalizeRule(raw: unknown): FilterRule | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
+export function normalizeRule(raw: JsonValue): FilterRule | null {
+  const r = jsonMembers(raw);
   const ruleId = id(r.id);
   if (!ruleId) return null;
   const conditions = Array.isArray(r.conditions)
     ? r.conditions
-        .filter((c): c is RuleCondition => !!c && typeof c === "object" && FIELDS.includes((c as RuleCondition).field) && typeof (c as RuleCondition).value === "string")
-        .map((c) => ({ field: c.field, value: c.value.trim().slice(0, 200) }))
+        .flatMap((entry) => {
+          const c = jsonMembers(entry);
+          const field = FIELDS.find((name) => name === c.field);
+          return field && isText(c.value) ? [{ field, value: c.value.trim().slice(0, 200) }] : [];
+        })
         .filter((c) => c.value)
         .slice(0, MAX_CONDITIONS)
     : [];
   if (!conditions.length) return null;
-  const a = (r.actions && typeof r.actions === "object" ? r.actions : {}) as Record<string, unknown>;
+  const a = jsonMembers(r.actions);
   const actions: RuleActions = {
-    move: typeof a.move === "string" && a.move ? a.move.slice(0, 500) : null,
+    move: isText(a.move) && a.move ? a.move.slice(0, 500) : null,
     markRead: a.markRead === true,
     flag: a.flag === true,
     label: keywordOf(text(a.label, 60)),
   };
-  const accountId = typeof r.accountId === "string" && /^[a-z0-9]{1,32}$/.test(r.accountId) ? r.accountId : null;
+  const accountId = isText(r.accountId) && /^[a-z0-9]{1,32}$/.test(r.accountId) ? r.accountId : null;
   // A move without an account would need the same folder everywhere.
   if (!accountId) actions.move = null;
   return {
@@ -247,16 +252,17 @@ export function planRules(matches: { rule: FilterRule; uids: number[] }[]): Rule
 
 // ---- Normalizing the vault's part ----
 
-function normalizeScheduled(raw: unknown): ScheduledSend | null {
-  if (!raw || typeof raw !== "object") return null;
-  const s = raw as Record<string, unknown>;
+function normalizeScheduled(raw: JsonValue): ScheduledSend | null {
+  const s = jsonMembers(raw);
   const entryId = id(s.id),
     due = time(s.due);
-  if (!entryId || !due || typeof s.accountId !== "string" || typeof s.messageId !== "string" || !s.messageId) return null;
-  const to = Array.isArray(s.to) ? s.to.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 320)).slice(0, 500) : [];
-  if (!to.length || typeof s.from !== "string" || typeof s.folder !== "string") return null;
-  const answered = s.answered && typeof s.answered === "object" ? (s.answered as { folder?: unknown; uid?: unknown }) : null;
-  const claim = s.claim && typeof s.claim === "object" ? (s.claim as { by?: unknown; at?: unknown }) : null;
+  if (!entryId || !due || !isText(s.accountId) || !isText(s.messageId) || !s.messageId) return null;
+  const to = Array.isArray(s.to) ? s.to.filter(isText).map((x) => x.slice(0, 320)).slice(0, 500) : [];
+  if (!to.length || !isText(s.from) || !isText(s.folder)) return null;
+  const answered = jsonMembers(s.answered);
+  const answeredUid = time(answered.uid);
+  const claim = jsonMembers(s.claim);
+  const claimedAt = time(claim.at);
   return {
     id: entryId,
     accountId: s.accountId.slice(0, 32),
@@ -268,29 +274,27 @@ function normalizeScheduled(raw: unknown): ScheduledSend | null {
     to,
     subject: text(s.subject, 300),
     recipients: text(s.recipients, 500),
-    answered: answered && typeof answered.folder === "string" && time(answered.uid) ? { folder: answered.folder, uid: time(answered.uid)! } : null,
-    remindDays: (REMIND_CHOICES as readonly number[]).includes(s.remindDays as number) ? (s.remindDays as number) : 0,
-    claim: claim && typeof claim.by === "string" && time(claim.at) ? { by: claim.by.slice(0, 64), at: time(claim.at)! } : null,
+    answered: isText(answered.folder) && answeredUid ? { folder: answered.folder, uid: answeredUid } : null,
+    remindDays: REMIND_CHOICES.find((days) => days === s.remindDays) ?? 0,
+    claim: isText(claim.by) && claimedAt ? { by: claim.by.slice(0, 64), at: claimedAt } : null,
     error: text(s.error, 300),
   };
 }
 
-function normalizeSnoozed(raw: unknown): SnoozedMail | null {
-  if (!raw || typeof raw !== "object") return null;
-  const s = raw as Record<string, unknown>;
+function normalizeSnoozed(raw: JsonValue): SnoozedMail | null {
+  const s = jsonMembers(raw);
   const entryId = id(s.id),
     due = time(s.due);
-  const messageIds = Array.isArray(s.messageIds) ? s.messageIds.filter((x): x is string => typeof x === "string" && !!x).map((x) => x.slice(0, 500)).slice(0, 100) : [];
-  if (!entryId || !due || typeof s.accountId !== "string" || typeof s.folder !== "string" || !messageIds.length) return null;
+  const messageIds = Array.isArray(s.messageIds) ? s.messageIds.filter(isText).filter(Boolean).map((x) => x.slice(0, 500)).slice(0, 100) : [];
+  if (!entryId || !due || !isText(s.accountId) || !isText(s.folder) || !messageIds.length) return null;
   return { id: entryId, accountId: s.accountId.slice(0, 32), folder: s.folder.slice(0, 500), back: text(s.back, 500) || "INBOX", messageIds, due, subject: text(s.subject, 300) };
 }
 
-function normalizeFollowUp(raw: unknown): FollowUp | null {
-  if (!raw || typeof raw !== "object") return null;
-  const f = raw as Record<string, unknown>;
+function normalizeFollowUp(raw: JsonValue): FollowUp | null {
+  const f = jsonMembers(raw);
   const entryId = id(f.id),
     due = time(f.due);
-  if (!entryId || !due || typeof f.accountId !== "string" || typeof f.messageId !== "string" || !f.messageId) return null;
+  if (!entryId || !due || !isText(f.accountId) || !isText(f.messageId) || !f.messageId) return null;
   return {
     id: entryId,
     accountId: f.accountId.slice(0, 32),
@@ -303,7 +307,7 @@ function normalizeFollowUp(raw: unknown): FollowUp | null {
   };
 }
 
-const list = <T>(raw: unknown, parse: (x: unknown) => T | null, max: number, key: (x: T) => string) => {
+const list = <T>(raw: JsonValue | undefined, parse: (x: JsonValue) => T | null, max: number, key: (x: T) => string) => {
   if (!Array.isArray(raw)) return [];
   const out: T[] = [];
   const seen = new Set<string>();
@@ -317,9 +321,8 @@ const list = <T>(raw: unknown, parse: (x: unknown) => T | null, max: number, key
   return out;
 };
 
-export function normalizeOrganise(raw: unknown): OrganiseState {
-  if (!raw || typeof raw !== "object") return emptyOrganise();
-  const o = raw as Record<string, unknown>;
+export function normalizeOrganise(raw: JsonValue | undefined): OrganiseState {
+  const o = jsonMembers(raw);
   return {
     rules: list(o.rules, normalizeRule, MAX_RULES, (r) => r.id),
     scheduled: list(o.scheduled, normalizeScheduled, MAX_SCHEDULED, (s) => s.id),

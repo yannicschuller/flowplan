@@ -175,25 +175,28 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
 }
 // Columns of a record that properties show (modules/database-model/database.ts computedCells
 // reads them from the record, not its cells).
-const COLUMN_TYPES: Record<string, keyof Row> = {
-  created_at: "created_at",
-  updated_at: "updated_at",
-  created_by: "created_by",
-  updated_by: "updated_by",
-  id: "number",
-};
+const COLUMN_TYPES = new Map<Field["type"], keyof Row>([
+  ["created_at", "created_at"],
+  ["updated_at", "updated_at"],
+  ["created_by", "created_by"],
+  ["updated_by", "updated_by"],
+  ["id", "number"],
+]);
 // What a related record carries apart from these: what lists, chips, the
 // relation picker and the access rules read.
 const DROPPED = ["created_at", "updated_at", "created_by", "updated_by", "number", "recurrence", "repeat", "cover"] as const;
 function recordColumns(fields: Field[], cells: Set<string>) {
   const keep = new Set<string>();
-  for (const f of fields) if (cells.has(f.id) && Object.hasOwn(COLUMN_TYPES, f.type)) keep.add(COLUMN_TYPES[f.type]);
+  for (const f of fields) {
+    const column = COLUMN_TYPES.get(f.type);
+    if (column && cells.has(f.id)) keep.add(column);
+  }
   return DROPPED.filter((c) => !keep.has(c));
 }
 function slimRelated<R extends Row>(row: R, drop: readonly string[]): R {
-  const out = { ...row } as Record<string, unknown>;
-  for (const c of drop) delete out[c];
-  return out as R;
+  const out = { ...row };
+  for (const c of drop) Reflect.deleteProperty(out, c);
+  return out;
 }
 export async function validateDatabaseRelations(
   user: Identity,

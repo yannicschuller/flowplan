@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { z } from "zod";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-pdf-templates-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -96,7 +97,7 @@ const logoSecret = await file(deals, "geheim.png", pngImage(8, 8));
 const templateSummary = z.object({ id: z.string(), isDefault: z.boolean(), canEdit: z.boolean() });
 const savedTemplate = templateSummary.extend({ version: z.number() });
 const templateList = z.object({ templates: z.array(templateSummary.extend({ source: z.string() })) });
-const save = async (who: Identity, template: Record<string, unknown>) => savedTemplate.parse(await command(who, { action: "pdfTemplate.save", template }));
+const save = async (who: Identity, template: JsonMembers) => savedTemplate.parse(await command(who, { action: "pdfTemplate.save", template }));
 const errorStatus = z.object({ status: z.number() });
 const status = async (work: Promise<unknown>) => {
   try {
@@ -225,7 +226,7 @@ test("the sandbox: no server files, no packages, no plugins – and errors say w
 
 test("PDFs one at a time per person; a preview whose request ended is not made", async () => {
   // A slow PDF of the editor's is being made.
-  const slow = compileTypst({ main: `#let n = 0\n#for i in range(100000) { for j in range(100000) { n += 1 } }`, files: [] }, { owner: editor.id, timeoutMs: 3000 }).catch((e: unknown) => e);
+  const slow = compileTypst({ main: `#let n = 0\n#for i in range(100000) { for j in range(100000) { n += 1 } }`, files: [] }, { owner: editor.id, timeoutMs: 3000 }).catch((cause: unknown) => cause);
   assert.equal(await status(previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id })), 429);
   // Somebody else's waits for its turn.
   const other = await previewTemplate(owner, { workspaceId: wid, source: RECORDS, logo: "" }, { owner: owner.id });
@@ -233,8 +234,9 @@ test("PDFs one at a time per person; a preview whose request ended is not made",
   assert.ok((await slow) instanceof TypstLimitError);
   const ended = new AbortController();
   ended.abort();
-  const gone = await previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id, signal: ended.signal }).catch((e: unknown) => e);
-  assert.equal((gone as Error)?.name, "AbortError");
+  const gone = await previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id, signal: ended.signal }).catch((cause: unknown) => cause);
+  assert.ok(gone instanceof Error);
+  assert.equal(gone.name, "AbortError");
   assert.equal((await previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id })).pages, 3, "free again");
 });
 

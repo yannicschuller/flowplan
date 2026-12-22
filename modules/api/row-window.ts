@@ -129,7 +129,7 @@ async function viewSummaries(
   const kept = keptSummaries.get(key);
   if (kept && Date.now() - kept.at < SUMMARIES_TTL) return kept.value;
   // Only the cells the footer sums up, computed where they must be.
-  const found = await queryDatabaseRows(user, page, fields, view, { ...options, cells: totalled.map((f) => f.id), computeOnly: totalled.map((f) => f.id), ...(totalled.length ? {} : { countOnly: true }) });
+  const found = await queryDatabaseRows(user, page, fields, view, { ...options, cells: totalled.map((f) => f.id), computeOnly: totalled.map((f) => f.id), ...(!totalled.length && { countOnly: true }) });
   const value: RowSummaries = {
     total: found.total,
     summaries: Object.fromEntries(totalled.map((f) => [f.id, columnSummary(f, found.rows, calculationFor(view.calculations, f.id))])),

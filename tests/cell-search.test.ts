@@ -269,7 +269,9 @@ test("windows: the search runs over the whole table, beyond the first window, on
   assert.equal(far.total, 1);
   assert.equal(far.rows[0]?.cells?.title, "Hannelore Zylinder");
   // The footer (its own request after the window) sums what is found.
-  assert.ok(JSON.stringify(((await windowRows(ana, pid, { view: "all", query: "zylinder", summaries: true })) as { summaries: unknown }).summaries).includes("1400"));
+  const footer = await windowRows(ana, pid, { view: "all", query: "zylinder", summaries: true });
+  assert.ok("summaries" in footer, "the footer's calculations");
+  assert.ok(JSON.stringify(footer.summaries).includes("1400"));
   // One column, all columns: "10007" is an order number and in a city's text.
   assert.equal((await win(ana, "10007")).total, 1 + 500);
   assert.equal((await win(ana, "10007", "order")).total, 1);

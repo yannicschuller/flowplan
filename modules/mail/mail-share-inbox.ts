@@ -37,8 +37,7 @@ export async function getShareInbox(user: Pick<Identity, "id">, shareId: string,
   return { inbox: row ? { keyVersion: Number(row.key_version), version: Number(row.version), data: JSON.parse(row.ciphertext) } : null };
 }
 
-export async function saveShareInbox(user: Pick<Identity, "id">, input: unknown, now = Date.now()): Promise<{ version: number }> {
-  const b = shareInboxSave.parse(input);
+export async function saveShareInbox(user: Pick<Identity, "id">, b: z.infer<typeof shareInboxSave>, now = Date.now()): Promise<{ version: number }> {
   const share = await requireMailShareHolder(user, b.shareId);
   if (b.keyVersion !== share.keyVersion) throw stale();
   const text = JSON.stringify(b.data);

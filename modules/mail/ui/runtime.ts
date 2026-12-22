@@ -87,7 +87,6 @@ import { setMailKnown, type MailCardOpen } from "@/modules/mail/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/modules/mail/mail-shares";
 import { parsedJson, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import { ownBuffer } from "@/modules/mail/bytes";
-import type { ShareInbox } from "@/modules/mail/mail-share-inbox";
 import { applyTeamOp, emptyTeamInbox, normalizeTeamInbox, pruneTeamInbox, type TeamInbox, type TeamOp, type TeamView } from "@/modules/mail/mail-app/team-inbox";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
@@ -194,7 +193,7 @@ const connectionLost = (cause: unknown) =>
   cause instanceof RelayError ||
   (cause instanceof ImapError && (cause.status === "CLOSED" || cause.status === "BYE" || cause.status === "TIMEOUT" || cause.status === "PROTOCOL")) ||
   (cause instanceof Error && cause.name === "TlsError");
-const warnFailure = (message: string) => (cause: unknown) => {
+export const warnFailure = (message: string) => (cause: unknown) => {
   console.warn(message, cause);
 };
 
@@ -240,6 +239,8 @@ const candidatesAnswer = z.object({
   people: z.array(z.looseObject({ userId: z.string(), name: z.string(), email: z.string(), publicKey: z.string().nullish() })),
   workspaces: z.array(z.looseObject({ id: z.string(), name: z.string() })),
 });
+// The team inbox document as GET /api/mail/shares?inbox= returns it (null: none yet).
+const teamAnswer = z.object({ inbox: z.object({ keyVersion: z.number(), version: z.number(), data: vaultData }).nullish() });
 const savedShare = z.object({ version: z.number() });
 // The HTTP status of a failed request (vaultError), or of another error that carries one.
 const withStatus = z.object({ status: z.number() });
@@ -702,7 +703,7 @@ export class MailRuntime {
     const sameSet = before.size === next.size && [...next.keys()].every((id) => before.has(id));
     if (!sameSet) this.restartWatching();
     // The team inboxes: "dir zugewiesen" as soon as mail is unlocked.
-    for (const id of next.keys()) void this.loadTeam(id).catch(() => undefined);
+    for (const id of next.keys()) this.loadTeam(id).catch(warnFailure("Mail: team inbox not loaded"));
     const teams = Object.fromEntries(Object.entries(this.snapshot.teams).filter(([id]) => next.has(id)));
     if (Object.keys(teams).length !== Object.keys(this.snapshot.teams).length) this.set({ teams });
     if (!housekeeping) return;
@@ -750,7 +751,7 @@ export class MailRuntime {
   private async fetchTeam(entry: SharedEntry): Promise<{ inbox: TeamInbox; version: number } | null> {
     const response = await sharesRequest(undefined, `?inbox=${encodeURIComponent(entry.info.id)}`);
     if (!response.ok) throw await vaultError(response);
-    const { inbox } = (await response.json()) as { inbox: ShareInbox | null };
+    const { inbox } = teamAnswer.parse(await response.json());
     if (!inbox) return null;
     if (inbox.keyVersion !== entry.key.version) throw new DecryptError();
     return { inbox: normalizeTeamInbox(await decryptShareInbox(entry.key, entry.info.id, inbox.data)), version: inbox.version };
@@ -1038,7 +1039,7 @@ export class MailRuntime {
       this.shared.delete(id);
       this.publishShares();
     } else await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
-    await desktopMailWatch()?.disable(id).catch(() => undefined);
+    await desktopMailWatch()?.disable(id).catch(warnFailure("Mail: desktop watch not ended"));
     await this.forgetAccount(id);
   }
   // The account's connection, device cache and folders go.
@@ -1245,7 +1246,7 @@ export class MailRuntime {
   async openList(account: string, folder: string) {
     if (account === UNIFIED) return this.openUnified();
     this.viewing.set(account, folder);
-    if (this.shared.has(account)) void this.loadTeam(account).catch(() => undefined);
+    if (this.shared.has(account)) this.loadTeam(account).catch(warnFailure("Mail: team inbox not loaded"));
     const key = listKey(account, folder);
     const current = this.snapshot.lists[key];
     if (!current) {
@@ -1349,7 +1350,12 @@ export class MailRuntime {
       }
       const unseen = status.exists ? (await client.search({ seen: false })).length : 0;
       // Conversations as the server sees them (THREAD=REFERENCES only).
-      const threads = page.length ? await client.thread(uidSet(page)).catch(() => null) : null;
+      const threads = page.length
+        ? await client.thread(uidSet(page)).catch((cause) => {
+            console.warn("Mail: server threads not read", cause);
+            return null;
+          })
+        : null;
       return { all, page, fresh, flagChanges, unseen, threads };
     });
     // A change made here meanwhile (marked read in the list, say) is newer
@@ -1748,13 +1754,13 @@ export class MailRuntime {
   // The folder shown now is synced; another one is read again when opened.
   reloadList(accountId: string, folder: string) {
     const key = listKey(accountId, folder);
-    if (this.viewing.get(accountId) === folder && this.snapshot.lists[key]) void this.openList(accountId, folder).catch(() => undefined);
+    if (this.viewing.get(accountId) === folder && this.snapshot.lists[key]) this.openList(accountId, folder).catch(warnFailure("Mail: list not reopened"));
     else if (this.snapshot.lists[key]) {
       const lists = { ...this.snapshot.lists };
       delete lists[key];
       this.set({ lists });
     }
-    if (folder === INBOX && this.snapshot.lists[UNIFIED] && this.viewing.get(accountId) === INBOX) void this.openUnified().catch(() => undefined);
+    if (folder === INBOX && this.snapshot.lists[UNIFIED] && this.viewing.get(accountId) === INBOX) this.openUnified().catch(warnFailure("Mail: list not reopened"));
   }
   // A whole message as it is (a mail sent later waits as a draft): SMTP to
   // exactly these recipients, then a copy in "Gesendet" unless the provider
@@ -1769,11 +1775,11 @@ export class MailRuntime {
       const result = await smtp.send(envelope.from, envelope.to, raw);
       if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
     } finally {
-      await smtp.quit().catch(() => undefined);
+      await smtp.quit().catch(warnFailure("Mail: SMTP quit failed"));
     }
     const sent = this.folderOf(account.id, "sent");
-    if (sent && !account.sentSavedByServer) await this.exclusive(account.id, (client) => client.append(sent.path, raw, { flags: ["\\Seen"] })).catch(() => undefined);
-    if (answered) await this.setFlag(account.id, answered.folder, [answered.uid], "\\Answered", true).catch(() => undefined);
+    if (sent && !account.sentSavedByServer) await this.exclusive(account.id, (client) => client.append(sent.path, raw, { flags: ["\\Seen"] })).catch(warnFailure("Mail: sent copy not saved"));
+    if (answered) await this.setFlag(account.id, answered.folder, [answered.uid], "\\Answered", true).catch(warnFailure("Mail: answered flag not set"));
     if (sent) this.reloadList(account.id, sent.path);
   }
 

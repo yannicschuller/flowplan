@@ -74,10 +74,20 @@ test("the status read back: accounts and states only", () => {
 
 test("signing out and deleting the vault forget the watch, never throwing", async () => {
   let resets = 0;
-  const bridge = { version: 1, status: async () => ({}), enable: async () => ({ ok: true }), disable: async () => true, reset: async () => (resets++, true), active: () => undefined } as unknown as MailWatchBridge;
+  const bridge: MailWatchBridge = {
+    version: 1,
+    status: async () => ({ version: 1, available: true, accounts: [] }),
+    enable: async () => ({ ok: true }),
+    disable: async () => true,
+    reset: async () => {
+      resets++;
+      return true;
+    },
+    active: () => undefined,
+  };
   await forgetDesktopMailWatch(bridge);
   assert.equal(resets, 1);
-  await forgetDesktopMailWatch({ ...bridge, reset: async () => Promise.reject(new Error("gone")) } as MailWatchBridge);
+  await forgetDesktopMailWatch({ ...bridge, reset: async () => Promise.reject(new Error("gone")) });
   await forgetDesktopMailWatch(null);
   // Wired where it belongs.
   assert.match(readFileSync("modules/auth/ui/sign-out.ts", "utf8"), /await forgetDesktopMailWatch\(\);/);

@@ -11,10 +11,11 @@
 // out.
 import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
-import { all, one } from "@/modules/platform/db";
+import { one } from "@/modules/platform/db";
 import { ct } from "@/modules/platform/content-locale";
 import { journalSettings } from "@/modules/journal/journal-extras";
-import { focusState, journalData, recentTimers, runningTimer, spaceInfo, tasksData, widgetContext, writerOf, clip, type Context } from "./mobile-widgets";
+import { focusState, journalData, recentTimers, runningTimer, spaceInfo, tasksData, widgetContext, writerOf, clip, type Context, type WidgetTask } from "./mobile-widgets";
+import { isWidgetNumber } from "./widget-data";
 import { habitEntries, quickEntries } from "./watch-pins";
 import type { WatchCaller } from "./watch-tokens";
 import type { Identity } from "@/modules/shared/types";
@@ -74,7 +75,7 @@ async function encryptedPages(pageIds: string[]) {
 
 async function tasksPart(ctx: Context) {
   const data = await tasksData(ctx, { source: "mine", filter: "open", max: 500, details: false });
-  const items = data.items as (import("./mobile-widgets").WidgetTask)[];
+  const items: WidgetTask[] = data.items;
   const group = (due: string | null) => (!due ? "none" : due.slice(0, 10) < ctx.today ? "overdue" : due.slice(0, 10) === ctx.today ? "today" : "upcoming");
   return {
     overdue: data.overdue,
@@ -108,8 +109,8 @@ async function agendaPart(ctx: Context) {
             end: e.end,
             allDay: e.allDay,
             day,
-            ...("location" in e && e.location ? { location: e.location } : {}),
-            ...("joinUrl" in e && e.joinUrl ? { joinUrl: e.joinUrl } : {}),
+            ...("location" in e && !!e.location && { location: e.location }),
+            ...("joinUrl" in e && !!e.joinUrl && { joinUrl: e.joinUrl }),
             calendar: e.calendarName,
             url: e.url,
           }
@@ -160,7 +161,7 @@ async function mentionsPart(ctx: Context) {
     const n = await one<{ thread_id: string | null; kind: string | null; link: string | null; page_id: string | null }>("SELECT thread_id,kind,link,page_id FROM notifications WHERE id=? AND user_id=?", item.id, ctx.user.id);
     const secret = n?.page_id ? (await encryptedPages([n.page_id])).has(n.page_id) : false;
     const canReply = !!n && !secret && (!!n.thread_id || !!n.link?.startsWith("#chat/"));
-    items.push({ id: item.id, title: item.title, ...(item.text ? { text: item.text } : {}), at: item.at, canReply, url: item.link });
+    items.push({ id: item.id, title: item.title, ...(!!item.text && { text: item.text }), at: item.at, canReply, url: item.link });
   }
   return { unread: data.unread, items };
 }
@@ -188,11 +189,11 @@ async function journalPart(ctx: Context) {
   return {
     id: journal.id,
     name: journal.name,
-    ...(encrypted ? { encrypted: true } : {}),
+    ...(encrypted && { encrypted: true }),
     written: journal.written,
     streak: journal.streak,
     canWrite: !!journal.canWrite && !encrypted,
-    mood: typeof value === "number" ? value : null,
+    mood: isWidgetNumber(value) ? value : null,
     moodTracker: mood?.id ?? null,
     question: journalQuestion(ctx.today),
   };
@@ -218,17 +219,17 @@ export async function watchSnapshot(caller: WatchCaller, query: { today?: string
     today: ctx.today,
     zone: ctx.zone,
     profile: { name: user.name, watchId: caller.watchId },
-    tasks: await part(() => tasksPart(ctx), { overdue: 0, dueToday: 0, open: 0, items: [] as never[] }),
-    agenda: await part(() => agendaPart(ctx), [] as never[]),
+    tasks: await part(() => tasksPart(ctx), { overdue: 0, dueToday: 0, open: 0, items: [] }),
+    agenda: await part(() => agendaPart(ctx), []),
     timer: await part(() => runningTimer(user), null),
-    recentTimers: await part(() => recentTimers(user, 5), [] as never[]),
+    recentTimers: await part(() => recentTimers(user, 5), []),
     focus: await part(() => focusState(user, now), null),
-    chat: await part(() => chatPart(user, now), { unread: 0, conversations: [] as never[] }),
-    mentions: await part(() => mentionsPart(ctx), { unread: 0, items: [] as never[] }),
-    approvals: await part(() => approvalsPart(user), [] as never[]),
+    chat: await part(() => chatPart(user, now), { unread: 0, conversations: [] }),
+    mentions: await part(() => mentionsPart(ctx), { unread: 0, items: [] }),
+    approvals: await part(() => approvalsPart(user), []),
     journal: await part(() => journalPart(ctx), null),
-    habits: await part(() => habitEntries(user, ctx.today), [] as never[]),
-    quick: await part(() => quickEntries(user), [] as never[]),
+    habits: await part(() => habitEntries(user, ctx.today), []),
+    quick: await part(() => quickEntries(user), []),
   };
   // The tag leaves out the moment and the focus clock's own ticking: the
   // same content gives the same tag.

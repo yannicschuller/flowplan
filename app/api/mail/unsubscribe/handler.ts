@@ -1,10 +1,11 @@
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { localeOfRequest, withRequestLocale } from "@/modules/platform/content-locale";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { unsubscribe } from "@/modules/mail/serial-mail";
 import { serverError } from "@/modules/platform/request-context";
+import { errorMessage } from "@/modules/platform/error-message";
 import { readTextLimited } from "@/modules/platform/request-body";
 
 // The unsubscribe link of a serial mail (#1441, modules/mail/serial-mail.ts): no
@@ -14,12 +15,13 @@ import { readTextLimited } from "@/modules/platform/request-body";
 // the body "List-Unsubscribe=One-Click"). Ticks the record's unsubscribe
 // checkbox, so later serial mails skip it.
 
+const tokenBody = z.object({ token: z.unknown().optional() });
 const headers = { "Cache-Control": "no-store" };
 
-function failure(e: unknown, req: Request) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
-  const message = status === 500 ? "Fehler" : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message;
+function failure(cause: unknown, req: Request) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
+  const message = status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (errorMessage(cause) ?? "Fehler");
   return Response.json({ error: localizedMessage(message, localeOfRequest(req)) }, { status, headers });
 }
 
@@ -31,7 +33,7 @@ async function handlePOST(req: Request) {
     const fromQuery = new URL(req.url).searchParams.get("token");
     const text = await readTextLimited(req, 4096);
     let token = fromQuery || "";
-    if (!token && text.trim().startsWith("{")) token = String((JSON.parse(text) as { token?: unknown }).token ?? "");
+    if (!token && text.trim().startsWith("{")) token = String(tokenBody.parse(JSON.parse(text)).token ?? "");
     return Response.json(await unsubscribe(token), { headers });
   } catch (e) {
     return failure(e, req);

@@ -48,7 +48,7 @@ export const styleText = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1");
 // Its decrypted content stays in the browser: the "browser" way stores the
 // copy on the server, so it is not taken for such content.
 export const ENCRYPTED_CONTENT_SELECTOR = ".e2ee-document, .e2ee-editor";
-type Queryable = { matches(selector: string): boolean; querySelector(selector: string): unknown; closest(selector: string): unknown };
+type Queryable = { matches(selector: string): boolean; querySelector(selector: string): object | null; closest(selector: string): object | null };
 export function holdsEncryptedContent(source: Queryable): boolean {
   return source.matches(ENCRYPTED_CONTENT_SELECTOR) || !!source.querySelector(ENCRYPTED_CONTENT_SELECTOR) || !!source.closest(ENCRYPTED_CONTENT_SELECTOR);
 }

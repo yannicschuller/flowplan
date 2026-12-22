@@ -10,17 +10,18 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
-const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "HTMLImageElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "requestAnimationFrame", "cancelAnimationFrame", "localStorage", "matchMedia", "CustomEvent", "Event"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+// No network in the test: the live names are asked for and not answered.
+const win = new Window({
+  url: "https://flowplan.test/",
+  settings: { fetch: { interceptor: { beforeAsyncRequest: async ({ window }) => new window.Response(JSON.stringify({ names: {} }), { status: 200, headers: { "Content-Type": "application/json" } }) } } },
+});
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "HTMLImageElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "requestAnimationFrame", "cancelAnimationFrame", "localStorage", "matchMedia", "CustomEvent", "Event"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
+for (const [key, value] of Object.entries({ fetch: win.fetch.bind(win) })) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 after(async () => {
   await win.happyDOM.close();
 });
-// No network in the test: the live names are asked for and not answered.
-globalThis.fetch = (async () => new Response(JSON.stringify({ names: {} }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
-
 async function open(html: string, resize: boolean) {
   const { Editor } = await import("@tiptap/core");
   const Collaboration = (await import("@tiptap/extension-collaboration")).default;
@@ -38,17 +39,17 @@ async function open(html: string, resize: boolean) {
       const size = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
       return viewedImageNodeViews(
         imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
-        commentMarkedNodeView(viewedImageNodeView(size && { directions: size.directions as never, minWidth: size.minWidth }, this.options.HTMLAttributes), "img"),
+        commentMarkedNodeView(viewedImageNodeView(size && { directions: size.directions, minWidth: size.minWidth }, this.options.HTMLAttributes), "img"),
       );
     },
   }).configure({ allowBase64: false, resize: resize ? { enabled: true, directions: ["left", "right"], minWidth: 60, alwaysPreserveAspectRatio: true } : false });
   const doc = new Y.Doc();
   Y.applyUpdate(doc, htmlState(html));
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
   let changes = 0;
   const editor = new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [...documentExtensions.filter((e) => e.name !== "image"), Image, LiveFileNames, Collaboration.configure({ document: doc })],
     onTransaction: ({ transaction }) => {
       if (!transaction.docChanged) return;

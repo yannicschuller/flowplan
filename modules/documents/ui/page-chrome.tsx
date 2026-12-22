@@ -20,9 +20,9 @@ import { PageReview } from "./page-review";
 import { PagePropertyBar } from "./page-properties";
 import { PageTitleField } from "./page-title-field";
 import { documentFailed } from "./document-action";
-import { useTitleSave, type TitleSaveState } from "./title-save";
+import { useTitleSave, type SaveTitle, type TitleSaveState } from "./title-save";
 import { RelatedPages } from "./related-pages";
-import { api, PageIcon } from "@/modules/ui/ui/ui";
+import { api, PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useDiscoveryPanels } from "@/modules/document-model/discovery-panels-prefs";
@@ -112,7 +112,7 @@ export function PageHeader({
   // "Kommentar hinzufügen": opens the comments with a field for the page.
   onAddComment?: () => void;
   // Saves the title while one types (#1408, modules/documents/ui/title-save.ts).
-  onTitle: (title: string, pageId: string) => unknown;
+  onTitle: SaveTitle;
   // The save state of the title ("Speichern …" while a change waits).
   onTitleState?: (state: TitleSaveState) => void;
   // Instead of the title field (an encrypted title, modules/screens/ui/encrypted-page.tsx).
@@ -217,7 +217,7 @@ export function PageHeader({
           route={aiTitle!.route}
           onApply={(next) => {
             titleSave.cancel();
-            void onTitle(next, page.id);
+            onTitle(next, page.id).catch(reportError);
             setApplied((a) => ({ pageId: page.id, title: next, n: (a?.n || 0) + 1 }));
           }}
           onClose={() => setSuggest(false)}
@@ -256,7 +256,7 @@ export function CompactPageTitle({
   page: Page;
   readOnly: boolean;
   kindOff: boolean;
-  onTitle: (title: string, pageId: string) => unknown;
+  onTitle: SaveTitle;
   onTitleState?: (state: TitleSaveState) => void;
   // Instead of the title field (an encrypted title, modules/auth/ui/e2ee.tsx).
   title?: ReactNode;

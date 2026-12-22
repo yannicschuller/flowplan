@@ -177,7 +177,7 @@ export function PdfTemplateEditor({
         return signal.aborted ? null : { doc: await loadPdfFile(file) };
       };
       const shown = previewTurn.current.then(show);
-      previewTurn.current = shown.then(() => {}, () => {});
+      previewTurn.current = shown.then(() => {}, (cause) => console.warn("PDF template preview failed", cause));
       return shown;
     },
     [draftSource, draftLogo, sample, workspaceId, databaseId],

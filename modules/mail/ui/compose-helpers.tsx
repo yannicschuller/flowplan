@@ -5,7 +5,7 @@
 // both. Snippets live in the encrypted vault; the contacts database is read
 // from Flowplan like any page the person may open, its records turned into
 // suggestions in the browser.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { MAX_SNIPPETS, SNIPPET_NAME_MAX, SNIPPET_SUBJECT_MAX, SNIPPET_TEXT_MAX, type MailSnippet } from "@/modules/mail/mail-app/accounts";
 import type { Address } from "@/modules/mail/mail-app/addresses";
@@ -13,14 +13,17 @@ import { contactsFromRecords, matchSnippets, newSnippetId } from "@/modules/mail
 import { recordValues, type PlaceholderContext } from "@/modules/mail/mail-app/placeholders";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { api } from "@/modules/ui/ui/ui";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 
 // ---- Contacts ----
 
 const CONTACTS_TTL_MS = 5 * 60_000;
-type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string }[] }; rows?: { cells: Record<string, unknown> }[] };
+type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string }[] }; rows?: { cells: JsonMembers }[] };
 const contactsCache = new Map<string, { at: number; data: Promise<ContactsData> }>();
 
 function contactsData(databaseId: string): Promise<ContactsData> {
@@ -43,7 +46,7 @@ export type ContactValues = (address: string) => Map<string, string> | null;
 export function loadContactValues(databaseId: string, ctx: PlaceholderContext): Promise<ContactValues> {
   return contactsData(databaseId).then((data) => {
     const fields = data.database?.fields ?? [];
-    const byAddress = new Map<string, Record<string, unknown>>();
+    const byAddress = new Map<string, JsonMembers>();
     for (const row of data.rows ?? []) for (const a of contactsFromRecords(fields, [row])) if (!byAddress.has(a.address)) byAddress.set(a.address, row.cells);
     return (address: string) => {
       const cells = byAddress.get(address.trim().toLowerCase());
@@ -58,9 +61,9 @@ export function loadContactValues(databaseId: string, ctx: PlaceholderContext): 
 export function SnippetSuggestions({ id, items, active, onChoose }: { id: string; items: MailSnippet[]; active: number; onChoose: (snippet: MailSnippet) => void }) {
   const t = useT();
   return (
-    <ul className="mail-suggestions mail-snippet-list" role="listbox" id={id} aria-label={t("Textbausteine", "Text snippets")}>
+    <div className="mail-suggestions mail-snippet-list" role="listbox" id={id} aria-label={t("Textbausteine", "Text snippets")}>
       {items.map((s, i) => (
-        <li
+        <div
           key={s.id}
           id={`${id}-${i}`}
           role="option"
@@ -72,9 +75,9 @@ export function SnippetSuggestions({ id, items, active, onChoose }: { id: string
         >
           <span>{s.name}</span>
           <span className="muted">{s.text.replace(/\s+/g, " ").slice(0, 80)}</span>
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -142,14 +145,16 @@ export function SnippetsEditor() {
   const [editing, setEditing] = useState<MailSnippet | null>(null);
   const [error, setError] = useState("");
   const name = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (editing) name.current?.focus();
-  }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (next: MailSnippet[]) =>
+  const editingId = editing?.id;
+  useLayoutSync(() => {
+    if (editingId) name.current?.focus();
+  }, [editingId]);
+  const save = (next: MailSnippet[]) => {
     runtime
       .update((c) => ({ ...c, snippets: next }))
       .then(() => setEditing(null))
       .catch((e) => setError(mailErrorText(e, t, ctx.boot)));
+  };
   const snippets = snapshot.snippets;
   return (
     <div className="mail-snippets">
@@ -161,7 +166,7 @@ export function SnippetsEditor() {
               {s.subject && <span className="mail-snippets-kind">{t("Vorlage", "Template")}</span>}
               <span className="muted mail-snippets-text">{s.text.replace(/\s+/g, " ").slice(0, 60)}</span>
               <IconButton size="sm" label={t(`„${s.name}“ bearbeiten`, `Edit “${s.name}”`)} icon={<PencilSimple size={14} />} onClick={() => setEditing(s)} />
-              <IconButton size="sm" label={t(`„${s.name}“ löschen`, `Delete “${s.name}”`)} icon={<Trash size={14} />} onClick={() => void save(snippets.filter((x) => x.id !== s.id))} />
+              <IconButton size="sm" label={t(`„${s.name}“ löschen`, `Delete “${s.name}”`)} icon={<Trash size={14} />} onClick={() => save(snippets.filter((x) => x.id !== s.id))} />
             </li>
           ))}
         </ul>
@@ -172,10 +177,10 @@ export function SnippetsEditor() {
           onSubmit={(e) => {
             e.preventDefault();
             const subject = (editing.subject ?? "").replace(/[\r\n]+/g, " ").trim();
-            const clean: MailSnippet = { id: editing.id, text: editing.text, name: editing.name.trim().replace(/\s+/g, "-").slice(0, SNIPPET_NAME_MAX), ...(subject ? { subject } : {}) };
+            const clean: MailSnippet = { id: editing.id, text: editing.text, name: editing.name.trim().replace(/\s+/g, "-").slice(0, SNIPPET_NAME_MAX), ...(!!subject && { subject }) };
             if (!clean.name) return setError(t("Bitte einen Namen eingeben.", "Please enter a name."));
             const exists = snippets.some((s) => s.id === clean.id);
-            void save(exists ? snippets.map((s) => (s.id === clean.id ? clean : s)) : [...snippets, clean]);
+            save(exists ? snippets.map((s) => (s.id === clean.id ? clean : s)) : [...snippets, clean]);
           }}
         >
           <label>
@@ -213,7 +218,7 @@ export function SnippetsEditor() {
         )
       )}
       {error && (
-        <p className="form-error" role="alert">
+        <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
           {error}
         </p>
       )}
@@ -229,29 +234,20 @@ export function ContactsSetting() {
   const [count, setCount] = useState<number | null>(null);
   const [error, setError] = useState("");
   const chosen = snapshot.settings.contactsDatabase;
-  useEffect(() => {
-    setCount(null);
-    if (!chosen) return;
-    let live = true;
-    loadContacts(chosen)
-      .then((list) => live && setCount(list.length))
-      .catch(() => live && setCount(0));
-    return () => {
-      live = false;
-    };
-  }, [chosen]);
+  const countContacts = useCallback(async () => (chosen ? (await loadContacts(chosen)).length : null), [chosen]);
+  useAbortableTask(countContacts, { onStart: () => setCount(null), onSuccess: setCount, onError: () => setCount(0) });
   return (
     <>
       <label>
         {t("Kontakte aus Datenbank", "Contacts from a database")}
         <Select
           value={chosen ?? ""}
-          onChange={(e) =>
-            void runtime
+          onChange={(e) => {
+            runtime
               .updateSettings({ contactsDatabase: e.target.value || null })
               .then(() => setError(""))
-              .catch((err) => setError(mailErrorText(err, t, ctx.boot)))
-          }
+              .catch((err) => setError(mailErrorText(err, t, ctx.boot)));
+          }}
         >
           <option value="">{t("Keine", "None")}</option>
           {ctx.databases.map((d) => (
@@ -267,7 +263,7 @@ export function ContactsSetting() {
           : t("Die Datensätze (Titel und E-Mail-Eigenschaften) werden beim Schreiben als Empfänger vorgeschlagen.", "The records (title and e-mail properties) are suggested as recipients while writing.")}
       </p>
       {error && (
-        <p className="form-error" role="alert">
+        <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
           {error}
         </p>
       )}

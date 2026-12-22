@@ -12,7 +12,7 @@ import type { CatalogTemplate } from "@/modules/document-model/template-catalog-
 import type { OptionColor } from "@/modules/shared/option-colors";
 
 type W = (de: string, en: string) => string;
-const view = (id: string, name: string, type: View["type"], extra: Partial<View> = {}): View => ({ id, name, type, filters: [], sorts: [], ...extra }) as View;
+const view = (id: string, name: string, type: View["type"], extra: Partial<View> = {}): View => ({ id, name, type, filters: [], sorts: [], ...extra });
 const callout = (html: string) => `<aside data-callout="true">${html}</aside>`;
 const pageLink = (key: string, text: string) => `<a href="/#page=@${key}">${text}</a>`;
 const select = (id: string, name: string, options: [string, OptionColor][]): Field => ({
@@ -41,7 +41,7 @@ export function crmTemplate(w: W): CatalogTemplate<never> {
   const dealsName = w("Deals", "Deals");
   const dashboardName = w("Vertriebs-Dashboard", "Sales dashboard");
   const open = { field: "stage", op: "none_of" as const, value: "", values: [won, lost] };
-  const side = { recordOpen: "side", sidePanel: "beside" } as Partial<View>;
+  const side: Partial<View> = { recordOpen: "side", sidePanel: "beside" };
   return {
     name: "CRM",
     category: "other",

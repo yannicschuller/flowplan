@@ -7,7 +7,7 @@ import { all, run } from "@/modules/platform/db";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { csvListSplitter } from "@/modules/shared/cell-text";
 import { convertCell, convertsToOptions, foldOption, optionsFromValues, plainValue } from "./select-conversion";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export type OptionConversion = { field: string; multi: boolean; before: Field; capped: boolean };
 
@@ -25,7 +25,7 @@ export async function prepareOptionConversions(user: Identity, page: Page, befor
     page.id,
   )).filter((r) => readable(r));
   const templates = await all<{ cells: string }>("SELECT cells FROM row_templates WHERE page_id=? ORDER BY created_at", page.id);
-  const cells = [...rows, ...templates].map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+  const cells = [...rows, ...templates].map((r): Row["cells"] => JSON.parse(r.cells));
   return pairs.map(({ old, next }) => {
     const multi = next.type === "multiselect";
     const values = cells.flatMap((c) => {
@@ -53,17 +53,15 @@ export async function applyOptionConversions(pageId: string, conversions: Option
       split: csvListSplitter(options),
     }];
   });
-  // The values are plain text by now (modules/platform/formatted-text.ts ran first).
-  const plain = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" ? v : null);
   for (const table of ["rows", "row_templates"] as const)
     for (const row of await all<{ id: string; cells: string }>(`SELECT id,cells FROM ${table} WHERE page_id=?`, pageId)) {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(row.cells);
       let changed = false;
       for (const p of plan) {
         if (!(p.field in cells)) continue;
-        const next = convertCell(cells[p.field], p.multi, p.canonical, p.split, plain);
-        if (next.changed) {
-          cells[p.field] = next.value;
+        const next = convertCell(cells[p.field], p.multi, p.canonical, p.split);
+        if (next !== null) {
+          cells[p.field] = next;
           changed = true;
         }
       }

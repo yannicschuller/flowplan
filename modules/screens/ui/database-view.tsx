@@ -622,7 +622,7 @@ function commandError(error: Parameters<typeof reportError>[0]) {
   return z.util.isObject(error) && isCellText(error.message) ? error.message : String(error);
 }
 
-function isWindowSummary(value: NonNullable<ReturnType<typeof useRowWindow>["summaries"]>[string]): value is ColumnSummary {
+function isWindowSummary(value: NonNullable<ReturnType<typeof useRowWindow>["summaries"]>[string] | undefined): value is ColumnSummary {
   return z.util.isObject(value) && columnCalculations.some((name) => name === value.calculation)
     && isCellNumber(value.errors) && (value.overflow === true || value.overflow === false);
 }
@@ -9289,31 +9289,31 @@ function DatabaseViewBody({
               disabled={
                 !editable || !allowFieldChanges || schemaBusy || !!relationPair
               }
-              onChange={(e) =>
+              onChange={({ target: { value: chosen } }) =>
                 setFieldDraft((f) =>
-                  e.target.value === "@ai"
+                  chosen === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
-                    : e.target.value === "@parent"
+                    : chosen === "@parent"
                     ? { ...f, type: "relation", parent: true, relationPage: page.id, ai: undefined }
-                    : !isFieldType(e.target.value)
+                    : !isFieldType(chosen)
                     ? f
                     : {
                         ...f,
-                        type: e.target.value,
+                        type: chosen,
                         parent: undefined,
                         ai: undefined,
                         ...(() => {
-                          const options = optionsOfValues(e.target.value as FieldType, f);
+                          const options = optionsOfValues(chosen, f);
                           return options ? { options } : {};
                         })(),
                         // Another type starts without a default (#411).
-                        defaultValue: e.target.value === f.type ? f.defaultValue : undefined,
+                        defaultValue: chosen === f.type ? f.defaultValue : undefined,
                         // "Link" is a format of formulas only (#1047).
                         // So is "Datum" (#1385).
-                        ...((f.format === LINK_FORMAT || f.format === FORMULA_DATE_FORMAT) && e.target.value !== "formula" && { format: undefined }),
+                        ...((f.format === LINK_FORMAT || f.format === FORMULA_DATE_FORMAT) && chosen !== "formula" && { format: undefined }),
                         // "Als Symbol" belongs to the type it was chosen for (#1079).
                         linkDisplay: undefined,
-                        ...(e.target.value === "id" && !f.prefix && { prefix: suggestedPrefix(page.title) }),
+                        ...(chosen === "id" && !f.prefix && { prefix: suggestedPrefix(page.title) }),
                       },
                 )
               }

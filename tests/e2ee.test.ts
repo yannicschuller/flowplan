@@ -374,7 +374,7 @@ test("a reset key pair loses the space keys", async () => {
   ).id;
   // A new passphrase replaces the wrap; the version guards against races.
   const pkcs8 = await e2ee.unwrapWithPassphrase(d.identity.wrappedPrivate, "dave passphrase 333");
-  const confirmed = { ...dave, stepUp: true } as Identity;
+  const confirmed: Identity = { ...dave, stepUp: true };
   // New wraps and the reset are confirmed once more (modules/auth/step-up.ts): a
   // session alone changes nothing.
   for (const input of [

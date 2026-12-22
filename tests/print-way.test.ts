@@ -53,9 +53,9 @@ test("the home screen app's print view is never made from encrypted page content
   const encrypted = document.getElementById("enc")!;
   const inner = encrypted.querySelector(".e2ee-editor p")!;
   // The browser way stores the copy on the server: not for encrypted content.
-  assert.equal(printUploadsContent("browser", encrypted as never), true);
-  assert.equal(printUploadsContent("browser", inner as never), true);
-  assert.equal(printUploadsContent("browser", plain as never), false);
+  assert.equal(printUploadsContent("browser", encrypted), true);
+  assert.equal(printUploadsContent("browser", inner), true);
+  assert.equal(printUploadsContent("browser", plain), false);
   // The other ways stay on the device.
-  for (const way of ["app", "in-page", "frame"] as const) assert.equal(printUploadsContent(way, encrypted as never), false);
+  for (const way of ["app", "in-page", "frame"] as const) assert.equal(printUploadsContent(way, encrypted), false);
 });

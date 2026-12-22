@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEditorEditable } from "@/modules/editor-kit/ui/editor-editable";
 import { useId, useRef, useState, type ClipboardEvent  } from "react";
@@ -156,7 +156,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
     if (!pre || collapsedText === null) return () => {};
     const check = () => setAtEnd(pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4);
     let frame = 0;
-    const seen = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && check()) : null;
+    const seen = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && check()) : null;
     if (seen) seen.observe(pre);
     else frame = requestAnimationFrame(check);
     pre.addEventListener("scroll", check, { passive: true });

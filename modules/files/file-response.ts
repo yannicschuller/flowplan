@@ -11,8 +11,10 @@ import { HttpError } from "@/modules/platform/http-error";
 const VIEW_RENDERS = 2;
 const VIEW_WAITING = 8;
 type ViewSlots = { running: number; waiting: (() => void)[] };
-const holder = globalThis as unknown as { flowplanViewSlots?: ViewSlots };
-const slots = (): ViewSlots => (holder.flowplanViewSlots ??= { running: 0, waiting: [] });
+declare global {
+  var flowplanViewSlots: ViewSlots | undefined;
+}
+const slots = (): ViewSlots => (globalThis.flowplanViewSlots ??= { running: 0, waiting: [] });
 export async function withViewSlot<T>(work: () => Promise<T>): Promise<T> {
   const s = slots();
   if (s.running < VIEW_RENDERS) s.running++;

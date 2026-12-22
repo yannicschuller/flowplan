@@ -5,17 +5,20 @@
 // records by e-mail and ticked to be linked, "Als Kontakt anlegen" for an
 // unknown person, and the calendar database's relation property to the
 // contacts – offered as a new property "Kontakte" when there is none.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { UserPlus } from "@phosphor-icons/react";
 import { contactCells, contactsRelationField, matchPeople, relationsTo, type Person } from "@/modules/mail/mail-app/invite-contacts";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import type { Field, View } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { api } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { warnFailure } from "./runtime";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 
-type Contacts = { fields: Field[]; rows: { id: string; cells: Record<string, unknown> }[] };
+type Contacts = { fields: Field[]; rows: { id: string; cells: JsonMembers }[] };
 export type CalendarDatabase = { fields: Field[]; views: View[]; version?: number };
 export type ContactLink = { fieldId: string; ids: string[] } | null;
 
@@ -24,13 +27,14 @@ export default function InviteContacts({
   pageId,
   database,
   onReload,
-  onLink,
+  link,
 }: {
   people: Person[];
   pageId: string;
   database: CalendarDatabase;
   onReload: () => void;
-  onLink: (link: ContactLink) => void;
+  // Holds the contacts ticked and the relation that links them, for the dialog's submit.
+  link: Ref<ContactLink>;
 }) {
   const t = useT();
   const ctx = useMailContext();
@@ -44,18 +48,19 @@ export default function InviteContacts({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    setContacts(null);
-    setError("");
-    if (!contactsId) return;
-    let live = true;
-    api<{ database?: { fields: Field[] }; rows?: Contacts["rows"] }>(`/api/pages/${encodeURIComponent(contactsId)}`)
-      .then((answer) => live && setContacts({ fields: answer.database?.fields ?? [], rows: answer.rows ?? [] }))
-      .catch((e) => live && setError(mailErrorText(e, t)));
-    return () => {
-      live = false;
-    };
-  }, [contactsId, t]);
+  const loadContacts = useCallback(async (): Promise<Contacts | null> => {
+    if (!contactsId) return null;
+    const answer = await api<{ database?: { fields: Field[] }; rows?: Contacts["rows"] }>(`/api/pages/${encodeURIComponent(contactsId)}`);
+    return { fields: answer.database?.fields ?? [], rows: answer.rows ?? [] };
+  }, [contactsId]);
+  useAbortableTask(loadContacts, {
+    onStart: () => {
+      setContacts(null);
+      setError("");
+    },
+    onSuccess: setContacts,
+    onError: (e) => setError(mailErrorText(e, t)),
+  });
 
   const matches = useMemo(() => (contacts ? matchPeople(contacts.fields, contacts.rows, people) : []), [contacts, people]);
   const relations = contactsId ? relationsTo(database.fields, contactsId) : [];
@@ -63,13 +68,11 @@ export default function InviteContacts({
   const ids = [...new Set(matches.flatMap((m) => (m.contact && !unticked.has(m.contact.id) ? [m.contact.id] : [])))];
   const idsKey = ids.join(",");
   const linkFieldId = relation?.id ?? "";
-  useEffect(() => {
-    onLink(linkFieldId && idsKey ? { fieldId: linkFieldId, ids: idsKey.split(",") } : null);
-  }, [linkFieldId, idsKey, onLink]);
+  useImperativeHandle<ContactLink, ContactLink>(link, () => (linkFieldId && idsKey ? { fieldId: linkFieldId, ids: idsKey.split(",") } : null), [linkFieldId, idsKey]);
 
   const choose = (id: string) => {
     setUnticked(new Set());
-    void runtime.updateSettings({ contactsDatabase: id || null }).catch((e) => setError(mailErrorText(e, t)));
+    runtime.updateSettings({ contactsDatabase: id || null }).catch((e) => setError(mailErrorText(e, t)));
   };
   const addContact = async (person: Person) => {
     if (!contacts) return;
@@ -81,7 +84,7 @@ export default function InviteContacts({
       const created = await api<{ id: string }>("/api/command", { action: "row.create", pageId: contactsId, cells });
       setContacts((c) => (c ? { ...c, rows: [...c.rows, { id: created.id, cells }] } : c));
     } catch (e) {
-      setError((e as Error).message || mailErrorText(e, t));
+      setError((e instanceof Error && e.message) || mailErrorText(e, t));
     } finally {
       setBusy("");
     }
@@ -96,7 +99,7 @@ export default function InviteContacts({
       setFieldId(field.id);
       onReload();
     } catch (e) {
-      setError((e as Error).message || mailErrorText(e, t));
+      setError((e instanceof Error && e.message) || mailErrorText(e, t));
     } finally {
       setBusy("");
     }
@@ -143,7 +146,9 @@ export default function InviteContacts({
                   `The event can be linked once its database has a relation to “${contactsTitle}”.`,
                 )}
               </p>
-              <Button size="sm" loading={busy === "relation"} disabled={database.version === undefined} onClick={() => void addRelation()}>
+              <Button size="sm" loading={busy === "relation"} disabled={database.version === undefined} onClick={() => {
+                addRelation().catch(warnFailure("Mail: relation not added"));
+              }}>
                 {t("Eigenschaft „Kontakte“ anlegen", "Add a “Contacts” property")}
               </Button>
             </div>
@@ -180,7 +185,9 @@ export default function InviteContacts({
                         <span className="muted"> · {t("kein Kontakt", "no contact")}</span>
                       </span>
                       {canCreate && (
-                        <Button size="sm" variant="ghost" icon={<UserPlus size={14} />} loading={busy === person.email} onClick={() => void addContact(person)}>
+                        <Button size="sm" variant="ghost" icon={<UserPlus size={14} />} loading={busy === person.email} onClick={() => {
+                          addContact(person).catch(warnFailure("Mail: contact not added"));
+                        }}>
                           {t("Als Kontakt anlegen", "Add as contact")}
                         </Button>
                       )}
@@ -194,7 +201,7 @@ export default function InviteContacts({
         </>
       )}
       {error && (
-        <p className="form-error" role="alert">
+        <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
           {error}
         </p>
       )}

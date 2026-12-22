@@ -19,6 +19,11 @@ export const COMPANIES_FIELD = "companies";
 // The relation that holds the company, when the database has one.
 export const companyRelation = (fields: readonly Field[]) =>
   fields.find((f) => f.id === COMPANIES_FIELD && f.type === "relation" && !!f.relationPage);
+// The company records a contact links to.
+const linkedCompanies = (row: Row, field: Field): string[] => {
+  const linked = row.cells[field.id];
+  return Array.isArray(linked) ? linked : [];
+};
 const fold = (s: string) => s.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase();
 
 async function companies(user: Identity, field: Field, write: boolean) {
@@ -26,8 +31,8 @@ async function companies(user: Identity, field: Field, write: boolean) {
   if (!page) return null;
   const role = await pageRole(user, page);
   if (!role || (await journalLocked(user, page))) return null;
-  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
-  const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", page.id)).map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row);
+  const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]");
+  const rows = (await all<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE page_id=?", page.id)).map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
   const readable = await visibleRows(user, page, rows);
   const title = fields[0]?.id || "title";
   return { page, fields, title, rows: readable, canAdd: write && role !== "viewer" && !page.locked };
@@ -37,13 +42,12 @@ async function companies(user: Identity, field: Field, write: boolean) {
 export async function companyNames(user: Identity, fields: readonly Field[], rows: readonly Row[]) {
   const field = companyRelation(fields);
   const names = new Map<string, string>();
-  if (!field || !rows.some((r) => Array.isArray(r.cells[field.id]) && (r.cells[field.id] as unknown[]).length)) return names;
+  if (!field || !rows.some((r) => linkedCompanies(r, field).length)) return names;
   const source = await companies(user, field, false);
   if (!source) return names;
   const titles = new Map(source.rows.map((r) => [r.id, toPlain(cellText(r.cells[source.title])).trim()]));
   for (const r of rows) {
-    const ids = Array.isArray(r.cells[field.id]) ? (r.cells[field.id] as string[]) : [];
-    const list = ids.map((i) => titles.get(i)).filter((t): t is string => !!t);
+    const list = linkedCompanies(r, field).map((i) => titles.get(i)).filter((t): t is string => !!t);
     if (list.length) names.set(r.id, list.join(", "));
   }
   return names;

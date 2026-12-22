@@ -8,10 +8,11 @@
 // contact with one click. Runs in the browser like the rest of the mail
 // client: only the record's cells reach the server, never the mail. Pure,
 // for tests/mail-invite-contacts.test.ts.
+import type { Row } from "@/modules/shared/types";
 import type { Invite } from "./invite";
 
 type ContactField = { id: string; name: string; type: string; relationPage?: string; parent?: boolean };
-type ContactRow = { id: string; cells: Record<string, unknown> };
+type ContactRow = { id: string; cells: Row["cells"] };
 export type Person = { name: string; email: string };
 export type AttendeeMatch = { person: Person; contact: { id: string; title: string } | null };
 
@@ -29,9 +30,11 @@ function withoutTags(value: string) {
   return out;
 }
 // A cell's plain text (a text property may hold formatted text as HTML).
-const plain = (value: unknown): string => {
-  if (typeof value === "string") return withoutTags(value).trim();
-  if (typeof value === "number") return String(value);
+const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
+const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
+const plain = (value: Row["cells"][string]): string => {
+  if (isText(value)) return withoutTags(value).trim();
+  if (isNumber(value)) return String(value);
   return "";
 };
 

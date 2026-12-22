@@ -370,7 +370,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // Notices of organising: sent later, back from snoozing, no answer.
   useSubscription(() => {
     if (!org) return () => {};
-    return bindNotices(org, (notice) => showToast({ text: notice.text, tone: notice.kind === "sendFailed" ? "error" : "info", ...(notice.kind === "followUp" || notice.kind === "sendFailed" ? { action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) } } : {}) }));
+    return bindNotices(org, (notice) => showToast({ text: notice.text, tone: notice.kind === "sendFailed" ? "error" : "info", ...((notice.kind === "followUp" || notice.kind === "sendFailed") && { action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) } }) }));
   }, [org, t]);
   const schedule = async (at: number) => {
     if (!sendLater || !org) return;
@@ -418,9 +418,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   );
   // "Dir zugewiesen": said once per unlock for each shared mailbox.
   const announced = useRef(new Set<string>());
-  useSubscription(() => {
-    for (const a of accounts) {
-      const team = snapshot.teams[a.id];
+  const announceAssigned = useEffectEvent(() => {
+    const now = runtime.getSnapshot();
+    for (const a of now.accounts) {
+      const team = now.teams[a.id];
       if (!team || announced.current.has(a.id)) continue;
       announced.current.add(a.id);
       const n = assignedTo(team.inbox, ctx.userId);
@@ -433,8 +434,11 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           } },
         });
     }
-    return () => {};
-  }, [snapshot.teams, accounts, ctx, runtime, t]);
+  });
+  useSubscription(() => {
+    announceAssigned();
+    return runtime.subscribe(() => announceAssigned());
+  }, [runtime]);
   const messageAccount = unified ? place.messageAccount : place.account;
   const selectedKey = place.uid && messageAccount ? envelopeKey({ account: messageAccount, folder: unified ? INBOX : place.folder, uid: place.uid }) : null;
   const selectedRow = rows.find((r) => r.messages.some((m) => envelopeKey(m) === selectedKey)) ?? null;

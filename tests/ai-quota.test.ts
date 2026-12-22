@@ -584,7 +584,7 @@ test("the continuation's limit: once used up, AI is off until the period resets;
 
 test("POST /api/ai/run takes only the features a person uses themselves", async () => {
   assert.ok(AI_FEATURE_IDS.includes("workflows"));
-  assert.ok(!(AI_RUN_FEATURE_IDS as string[]).includes("workflows"));
+  assert.ok(!new Set<string>(AI_RUN_FEATURE_IDS).has("workflows"));
   assert.ok(AI_RUN_FEATURE_IDS.includes("write"));
   const { readFileSync } = await import("node:fs");
   const route = readFileSync(join(import.meta.dirname, "../app/api/ai/[...path]/handler.ts"), "utf8");

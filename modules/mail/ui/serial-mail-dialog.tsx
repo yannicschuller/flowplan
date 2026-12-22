@@ -8,7 +8,7 @@
 // Limits: at most 200 recipients, a pause between mails, a required
 // unsubscribe line; unsubscribed records are skipped. Each mail sent is
 // noted on its record (subject and time) for the record's timeline.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CaretLeft, CaretRight, EnvelopeSimple, Fingerprint, PaperPlaneTilt, Stop, Warning } from "@phosphor-icons/react";
 import { accountLabel } from "@/modules/mail/mail-app/accounts";
 import type { PlaceholderContext } from "@/modules/mail/mail-app/placeholders";
@@ -21,8 +21,10 @@ import { api, Modal } from "@/modules/ui/ui/ui";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 import { DialogFooter } from "@/modules/settings-kit/ui/settings-dialog";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { installMailBackground } from "./background";
-import { mailRuntime, passkeysPossible, type MailRuntime, type MailSnapshot } from "./runtime";
+import { mailRuntime, passkeysPossible, warnFailure, type MailRuntime, type MailSnapshot } from "./runtime";
 import { mailErrorText } from "./use-mail";
 import "@/modules/mail/ui/serial-mail.css";
 
@@ -67,7 +69,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
   });
 
-function useRuntime(): { runtime: MailRuntime | null; snapshot: MailSnapshot | null } {
+function useRuntime() {
   const info = mailClient();
   const runtime = info ? mailRuntime(info.boot, info.userId) : null;
   const subscribe = (listener: () => void) => (runtime ? runtime.subscribe(listener) : () => undefined);
@@ -75,6 +77,20 @@ function useRuntime(): { runtime: MailRuntime | null; snapshot: MailSnapshot | n
   const snapshot = useSyncExternalStore(subscribe, get, get);
   return { runtime, snapshot };
 }
+
+// Starting and stopping a run; one still going when the dialog goes is stopped.
+function useSerialRun() {
+  const abort = useRef<AbortController | null>(null);
+  useSubscription(() => () => abort.current?.abort(), []);
+  const begin = () => {
+    const controller = new AbortController();
+    abort.current = controller;
+    return controller;
+  };
+  return { begin, stop: () => abort.current?.abort() };
+}
+
+const messageOf = (cause: unknown, t: T) => (cause instanceof Error ? cause.message : mailErrorText(cause, t));
 
 // Unlocking mail inside the dialog: the passphrase or a passkey.
 function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSnapshot }) {
@@ -100,7 +116,7 @@ function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSna
       className="serial-mail-unlock"
       onSubmit={(e) => {
         e.preventDefault();
-        void go(() => runtime.unlock(passphrase));
+        go(() => runtime.unlock(passphrase)).catch(warnFailure("Mail: vault not unlocked"));
       }}
     >
       <p>{t("Gesendet wird über dein Mailkonto. Entsperre dafür Mail.", "Mails go out through your mail account. Unlock mail for it.")}</p>
@@ -109,7 +125,7 @@ function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSna
         <PasswordInput autoFocus value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="current-password" />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
           {error}
         </p>
       )}
@@ -118,7 +134,9 @@ function Unlock({ runtime, snapshot }: { runtime: MailRuntime; snapshot: MailSna
           {t("Entsperren", "Unlock")}
         </Button>
         {snapshot.passkeys.length > 0 && passkeysPossible() && (
-          <Button icon={<Fingerprint size={16} />} disabled={busy} onClick={() => void go(() => runtime.unlockWithPasskey())}>
+          <Button icon={<Fingerprint size={16} />} disabled={busy} onClick={() => {
+            go(() => runtime.unlockWithPasskey()).catch(warnFailure("Mail: vault not unlocked"));
+          }}>
             {t("Mit Passkey", "With a passkey")}
           </Button>
         )}
@@ -144,9 +162,7 @@ export default function SerialMailDialog({
 }) {
   const t = useT();
   const { runtime, snapshot } = useRuntime();
-  useEffect(() => {
-    if (runtime) installMailBackground(runtime);
-  }, [runtime]);
+  if (runtime) installMailBackground(runtime);
   const [list, setList] = useState<List | null>(null);
   const [loadError, setLoadError] = useState("");
   const [emailField, setEmailField] = useState<string | null>(null);
@@ -159,25 +175,20 @@ export default function SerialMailDialog({
   const [at, setAt] = useState(0);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState("");
-  const abort = useRef<AbortController | null>(null);
+  const run = useSerialRun();
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   // The recipients (again when the e-mail property changes).
-  useEffect(() => {
-    let live = true;
-    setLoadError("");
-    api<List>("/api/mail/serial", { action: "list", pageId, viewId, query, emailField })
-      .then((answer) => {
-        if (!live) return;
-        setList(answer);
-        setUnsubscribeField((current) => current ?? answer.unsubscribeField ?? NEW_FIELD);
-        setAt(0);
-      })
-      .catch((e) => live && setLoadError((e as Error).message));
-    return () => {
-      live = false;
-    };
-  }, [pageId, viewId, query, emailField]);
+  const loadList = useCallback(() => api<List>("/api/mail/serial", { action: "list", pageId, viewId, query, emailField }), [pageId, viewId, query, emailField]);
+  useAbortableTask(loadList, {
+    onStart: () => setLoadError(""),
+    onSuccess: (answer) => {
+      setList(answer);
+      setUnsubscribeField((current) => current ?? answer.unsubscribeField ?? NEW_FIELD);
+      setAt(0);
+    },
+    onError: (e) => setLoadError(e.message),
+  });
 
   const accounts = snapshot?.accounts ?? [];
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null;
@@ -198,13 +209,12 @@ export default function SerialMailDialog({
   const running = progress?.state === "sending" || progress?.state === "waiting";
 
   // Leaving the page while it sends: the browser asks first.
-  useEffect(() => {
-    if (!running) return;
+  useSubscription(() => {
+    if (!running) return () => {};
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [running]);
-  useEffect(() => () => abort.current?.abort(), []);
 
   const insertPlaceholder = (name: string) => {
     const area = textRef.current;
@@ -218,8 +228,12 @@ export default function SerialMailDialog({
     });
   };
 
+  // One run per press: a second click before the server answered would mail
+  // everyone twice.
+  const starting = useRef(false);
   const send = async () => {
-    if (!runtime || !account || !list || problems.length) return;
+    if (!runtime || !account || !list || problems.length || starting.current) return;
+    starting.current = true;
     setError("");
     let started: Started;
     try {
@@ -233,12 +247,13 @@ export default function SerialMailDialog({
         rowIds: recipients.map((r) => r.rowId),
       });
     } catch (e) {
-      setError((e as Error).message);
+      setError(messageOf(e, t));
       return;
+    } finally {
+      starting.current = false;
     }
     if (unsubscribeField === NEW_FIELD) onChanged();
-    const controller = new AbortController();
-    abort.current = controller;
+    const controller = run.begin();
     const release = runtime.hold();
     const byRow = new Map(recipients.map((r) => [r.rowId, r]));
     const state: Progress = { total: started.sends.length, sent: 0, failed: [], current: "", state: "sending" };
@@ -269,7 +284,7 @@ export default function SerialMailDialog({
           });
           state.sent++;
           failuresInRow = 0;
-          await api("/api/mail/serial", { action: "sent", sendId: send.sendId, subject: mail.subject }).catch(() => undefined);
+          await api("/api/mail/serial", { action: "sent", sendId: send.sendId, subject: mail.subject }).catch(warnFailure("Mail: sent serial mail not noted"));
         } catch (e) {
           failuresInRow++;
           state.failed.push({ address: send.address, error: mailErrorText(e, t) });
@@ -308,7 +323,7 @@ export default function SerialMailDialog({
       );
     if (loadError)
       return (
-        <p className="form-error" role="alert">
+        <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
           {loadError}
         </p>
       );
@@ -437,7 +452,7 @@ export default function SerialMailDialog({
           </section>
         )}
         {problems.includes("unknown-placeholders") && preview && preview.unknown.length > 0 && (
-          <p className="form-error" role="alert">
+          <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
             <Warning size={14} aria-hidden="true" /> {t(`Unbekannt: ${preview.unknown.map((n) => `{${n}}`).join(", ")}`, `Unknown: ${preview.unknown.map((n) => `{${n}}`).join(", ")}`)}
           </p>
         )}
@@ -456,7 +471,7 @@ export default function SerialMailDialog({
           )}
         </p>
         {error && (
-          <p className="form-error" role="alert">
+          <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">
             {error}
           </p>
         )}
@@ -470,14 +485,16 @@ export default function SerialMailDialog({
       {body()}
       <DialogFooter text={ready && firstProblem ? problemText(firstProblem, t) : undefined}>
         {running ? (
-          <Button variant="danger" icon={<Stop size={16} />} onClick={() => abort.current?.abort()}>
+          <Button variant="danger" icon={<Stop size={16} />} onClick={run.stop}>
             {t("Anhalten", "Stop")}
           </Button>
         ) : (
           <>
             <Button onClick={onClose}>{progress ? t("Schließen", "Close") : t("Abbrechen", "Cancel")}</Button>
             {ready && (
-              <Button variant="primary" icon={<PaperPlaneTilt size={16} />} disabled={problems.length > 0} onClick={() => void send()}>
+              <Button variant="primary" icon={<PaperPlaneTilt size={16} />} disabled={problems.length > 0} onClick={() => {
+                send().catch(warnFailure("Mail: serial mail failed"));
+              }}>
                 {recipients.length === 1 ? t("An 1 Person senden", "Send to 1 person") : t(`An ${recipients.length} Personen senden`, `Send to ${recipients.length} people`)}
               </Button>
             )}

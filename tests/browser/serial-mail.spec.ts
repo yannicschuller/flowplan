@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { addMailTab } from "./mail-tab";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // Serial mail to a database view (#1441, docs/specs/mail.md "Serial mail"):
 // "An diese Ansicht senden …" unlocks mail in the dialog, lists the view's
@@ -14,10 +16,19 @@ import { join } from "node:path";
 // Needs the specs' production build (`npm run build:e2e`) and openssl.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const HOSTS = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")) as Record<string, Record<string, number>>;
+const HOSTS = z.record(z.string(), z.record(z.string(), z.number())).parse(JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/mail/e2e-hosts.json"), "utf8")));
 const HOST = "mail-serial.flowplan.test";
 const PASSPHRASE = "Pferd Batterie Heftklammer";
 const PASSWORD = "imap-geheim-1";
+const created = z.object({ id: z.string() });
+const bootAnswer = z.object({ workspace: z.object({ id: z.string() }), spaces: z.array(z.object({ id: z.string() })).min(1) });
+const fieldsAnswer = z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string(), relationPage: z.string().optional() }));
+const databaseAnswer = z.object({
+  database: z.object({ version: z.number(), fields: fieldsAnswer, views: z.array(z.looseObject({ id: z.string() })) }),
+  rows: z.array(z.object({ id: z.string(), cells: z.record(z.string(), z.json()) })),
+});
+type CommandData = NonNullable<Parameters<Page["request"]["post"]>[1]>["data"];
+const historyAnswer = z.object({ sends: z.array(z.object({ subject: z.string() })) });
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const database = () => {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -51,9 +62,11 @@ async function signedInPerson(page: Page) {
 
 async function setUpMail(page: Page, caPem: string) {
   await page.addInitScript((pem) => {
-    (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+    Object.assign(window, { __FLOWPLAN_E2E_MAIL_ROOTS__: pem });
   }, caPem);
   await page.goto("/");
+  await addMailTab(page);
+  await page.reload();
   await expect(page.getByRole("tab", { name: "Mail" })).toBeVisible({ timeout: 30_000 });
   await expect(async () => {
     await page.evaluate(() => {
@@ -81,7 +94,6 @@ async function setUpMail(page: Page, caPem: string) {
 test("serial mail: preview per recipient, one mail each from the browser, noted on the record, unsubscribe ticks it", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The dialog is the same on phones; one run is enough.");
-  test.setTimeout(420_000);
   const { hasOpenssl } = await import("../helpers/mail-net");
   test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
   const { FakeMailServer } = await import("../helpers/fake-mail-server");
@@ -94,14 +106,15 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await signedInPerson(page);
     await setUpMail(page, fake.caPem);
 
-    const boot = await (await page.request.get("/api/bootstrap")).json();
-    const command = async (data: Record<string, unknown>) => {
+    const boot = bootAnswer.parse(await (await page.request.get("/api/bootstrap")).json());
+    const stored = async (id: string) => databaseAnswer.parse(await (await page.request.get(`/api/pages/${id}`)).json());
+    const command = async (data: CommandData) => {
       const response = await page.request.post("/api/command", { headers: { origin }, data });
       expect(response.ok(), await response.text()).toBe(true);
       return response.json();
     };
-    const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Leads", kind: "database" });
-    const first = await (await page.request.get(`/api/pages/${db.id}`)).json();
+    const db = created.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Leads", kind: "database" }));
+    const first = await stored(db.id);
     await command({
       action: "database.update",
       pageId: db.id,
@@ -114,14 +127,15 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
       ],
       views: first.database.views,
     });
-    const lena = await command({ action: "row.create", pageId: db.id, cells: { title: "Lena Hoffmann", first: "Lena", firm: "Acme", mail: "lena@partner.test" } });
+    const lena = created.parse(await command({ action: "row.create", pageId: db.id, cells: { title: "Lena Hoffmann", first: "Lena", firm: "Acme", mail: "lena@partner.test" } }));
     await command({ action: "row.create", pageId: db.id, cells: { title: "Max Muster", first: "Max", mail: "max@partner.test" } });
     await command({ action: "row.create", pageId: db.id, cells: { title: "Ohne Adresse", first: "Olga" } });
 
     // A reload (a new hash alone is no reload): mail is locked and unlocks in the dialog.
     await page.goto(`/#page=${db.id}`);
     await page.reload();
-    await page.getByRole("button", { name: "An diese Ansicht senden …" }).click();
+    await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+    await page.getByRole("menuitem", { name: "An diese Ansicht senden …" }).click();
     const dialog = page.getByRole("dialog", { name: /^An diese Ansicht senden/ });
     await dialog.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
     await dialog.getByRole("button", { name: "Entsperren", exact: true }).click();
@@ -156,8 +170,8 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     expect(link).toBeTruthy();
 
     // Noted on the record for its timeline.
-    const history = await (await page.request.get(`/api/mail/serial?page=${db.id}&row=${lena.id}`)).json();
-    expect(history.sends.map((s: { subject: string }) => s.subject)).toEqual(["Neuigkeiten für Acme"]);
+    const history = historyAnswer.parse(await (await page.request.get(`/api/mail/serial?page=${db.id}&row=${lena.id}`)).json());
+    expect(history.sends.map((s) => s.subject)).toEqual(["Neuigkeiten für Acme"]);
 
     // The recipient follows the link, without an account.
     const stranger = await browser.newContext();
@@ -169,10 +183,10 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     } finally {
       await stranger.close();
     }
-    const after = await (await page.request.get(`/api/pages/${db.id}`)).json();
-    const box = (after.database.fields as { id: string; name: string; type: string }[]).find((f) => f.type === "checkbox")!;
+    const after = await stored(db.id);
+    const box = after.database.fields.find((f) => f.type === "checkbox")!;
     expect(box.name).toBe("Abgemeldet");
-    const row = (after.rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === lena.id)!;
+    const row = after.rows.find((r) => r.id === lena.id)!;
     expect(row.cells[box.id]).toBe(true);
     expect(errors).toEqual([]);
   } finally {
