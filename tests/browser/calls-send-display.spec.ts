@@ -17,6 +17,7 @@ test.afterEach(async () => {
 });
 
 async function inCall(page: Page) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
   const command = async (body: object) => await (await page.request.post("/api/command", { headers: { origin }, data: body })).json();
