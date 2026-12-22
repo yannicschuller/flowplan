@@ -238,6 +238,13 @@
   margin: 0;
   font-size: var(--text-sm);
 }
+/* Opened from the remote, so above it. */
+.modal.present-remote-code {
+  z-index: calc(var(--z-presentation) + 2);
+}
+body:has(.modal.present-remote-code) .modal-overlay {
+  z-index: calc(var(--z-presentation) + 1);
+}
 .present-remote-code svg {
   display: block;
   width: min(260px, 100%);

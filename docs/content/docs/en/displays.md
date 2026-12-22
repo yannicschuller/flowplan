@@ -50,7 +50,7 @@ Under **Edit → Content** you put the playlist together: dashboards, announceme
 
 Documents and whiteboards can be [shown on a display](/reading-and-presenting#show-on-a-display), controlled from a laptop or phone. For that you switch on **Open for presenting** for the display under **Edit → General**. It is off until you do.
 
-Then all members of the workspace may present there, guests may not. Everything is shown **with the read rights of the person presenting**, never with yours. A running presentation is above the playlist, the room view and also a black screen; only an urgent message comes first. When you switch the option off or remove the display, it ends at once. The start of every presentation is in the [activity log](/administration).
+Then all members of the workspace may present there, guests may not. Everything is shown **with the read rights of the person presenting**, never with yours. A running presentation is above the playlist, the room view and also a black screen; only an urgent message and a call the room has joined come first. When the call starts meanwhile, **Join the meeting** stands in the corner. When you switch the option off or remove the display, it ends at once. The start of every presentation is in the [activity log](/administration).
 
 ## Times {since=0.16.0}
 
@@ -65,7 +65,7 @@ Both need a [media server](/media-server) and a display of the kind **In a meeti
 **Call:** when a booking with a Flowplan meeting is running in the room, the room joins its call at the display. Everybody sees it as a participant of its own, with the room's name and the mark **Room**.
 
 - The room speaks, shows its camera and listens. It can't moderate, write, ring or record.
-- Whoever moderates mutes or removes it. The microphone can only be switched on in the room.
+- Whoever moderates mutes or removes it. Microphone and camera are off after joining and can only be switched on in the room. A display at the door does not offer to join.
 - A recording starts only once somebody at the display agreed as well.
 - The room leaves the call when the booking ends. If the meeting runs over, it stays for up to ten minutes while nobody has the room next.
 - Rooms don't join calls in end-to-end encrypted spaces.

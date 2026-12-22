@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
-import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, booking as displayBooking, room as displayRoom, routeDisplay, state as displayState } from "./display-seed";
+import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, room as displayRoom, routeDisplay, routeLive, share as displayShare, state as displayState } from "./display-seed";
+import { diagramPng } from "../../tests/helpers/png";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
@@ -6553,6 +6554,60 @@ const appUnlockScenes: Scene[] = [
       await page.getByLabel("Open for presenting").waitFor();
     },
   },
+  // A display in a room: laptops may share to it only when switched on.
+  {
+    id: "admin-display-room",
+    group: "Settings",
+    title: "Instance: a room's display, sharing a screen and presenting",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Meeting room Alster").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByLabel("Laptops may share to this display").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-display-welcome-picture",
+    group: "Settings",
+    title: "Instance: the picture of a display's welcome screen",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      const png = diagramPng(640, 400);
+      const items = ["Foyer.png", "Fair stand.png", "Team.png"].map((name, i) => ({
+        id: `00000000-0000-4000-8000-0000000000f${i}`, name, mime: "image/png", size: 48_000, kind: "image", url: `/api/files/00000000-0000-4000-8000-0000000000f${i}`,
+        created_at: "2026-10-12T09:00:00Z", pageId: "00000000-0000-4000-8000-0000000000f9", pageTitle: "Pictures", unused: false, canDelete: false,
+      }));
+      await page.route("**/api/media?*", (route) => route.fulfill({ json: { items, total: items.length } }));
+      await page.route("**/api/files/00000000-0000-4000-8000-0000000000f*", (route) => route.fulfill({ contentType: "image/png", body: png }));
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("welcome");
+      await page.getByRole("button", { name: "Choose picture" }).click();
+      await page.getByText("Foyer.png").first().waitFor();
+    },
+  },
+  {
+    id: "admin-display-qr",
+    group: "Settings",
+    title: "Instance: QR codes on a display, one too long",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/qr-codes.tsx", "components/settings/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("qr");
+      const content = page.getByLabel("Content of the QR code").first();
+      await content.fill(`https://flowplan.example/${"welcome/".repeat(30)}`);
+      await page.getByText(/^Too long for a QR code/).first().scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "admin-display-add",
     group: "Settings",
@@ -6653,6 +6708,30 @@ const presentScenes: Scene[] = [
       await page.locator(".present-remote-forward").click();
       await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
       await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
+    },
+  },
+  {
+    id: "present-remote-phone",
+    group: "Dialogs",
+    title: "The remote of a presentation: control it with a phone",
+    devices: ["desktop"],
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-remote.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      // The code holds the presentation's id: the same picture every night.
+      const fixed = "00000000-0000-4000-8000-0000000000e1";
+      let real = "";
+      await page.route(/\/api\/displays\/present(\/|$)/, async (route) => {
+        if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
+        const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
+        const text = await answer.text();
+        if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
+        await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
+      });
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.getByRole("button", { name: "Control with a phone" }).click();
+      await page.getByRole("img", { name: "QR code of the remote" }).waitFor();
     },
   },
 ];
@@ -8070,9 +8149,9 @@ const mailScenes: Scene[] = [
 
 // The display in a browser (#1474, /display): the server's answers come from
 // scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
-const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store"].map((name) => `lib/displays/web/client/${name}.ts`);
+const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store", "call"].map((name) => `lib/displays/web/client/${name}.ts`);
 const DISPLAY_FILES = [...DISPLAY_CLIENT, "lib/displays/web/client/display.css", "lib/displays/web/page.ts", "lib/displays/web/texts.ts", "app/display/route.ts"];
-function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null): Scene {
+function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null, more: (page: Page, server: DisplayServer) => Promise<void> = async () => {}): Scene {
   return {
     id: `display-${id}`,
     group: "Public",
@@ -8085,6 +8164,7 @@ function displayScene(id: string, title: string, seen: string, make: () => Displ
       const state = make();
       const server = await routeDisplay(page, state && { ...state, appearance: "auto" });
       server.notes = notes;
+      await more(page, server);
       await ctx.open("/display");
       await page.locator(".scene:last-child").getByText(seen).first().waitFor();
     },
@@ -8103,7 +8183,37 @@ const displayScenes: Scene[] = [
   displayScene("page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
   displayScene("present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
   displayScene("notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
+  // Calls and laptops (#1475, #1477), with a stand-in for the media server.
+  displayScene("room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "482 193", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
+  withVideo(displayScene("laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
+  inCall("call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
+  inCall("call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
 ];
+// Taken when the picture is there.
+function withVideo(scene: Scene): Scene {
+  return {
+    ...scene,
+    steps: async (page, ctx) => {
+      await scene.steps!(page, ctx);
+      await page.locator("video:visible").first().waitFor();
+    },
+  };
+}
+function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene {
+  const scene = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
+    await routeLive(page, { me: "Alster", people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"], cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"], speaking: "Cem Yilmaz", screens: screen ? [{ name: "Ben Short" }] : [] });
+    server.answer = (path) => (path === "call/join" ? { status: 200, json: joined(more) } : null);
+  });
+  return {
+    ...scene,
+    steps: async (page, ctx) => {
+      await scene.steps!(page, ctx);
+      await page.getByRole("button", { name: "Join the meeting" }).click();
+      await page.getByRole("button", { name: "Leave", exact: true }).waitFor();
+      await page.locator("video:visible").first().waitFor();
+    },
+  };
+}
 // ------------------------------------------------------------------ themes
 // Themes (docs/specs/themes.md): the customizer, and the app in each shipped
 // theme. The theme goes into this browser's bootstrap only (the seeded

@@ -50,7 +50,7 @@ Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, A
 
 Dokumente und Whiteboards lassen sich [auf einem Display zeigen](/reading-and-presenting#auf-bildschirm-zeigen), gesteuert vom Laptop oder Handy. Dafür schaltest du das Display unter **Bearbeiten → Allgemein** mit **Zum Präsentieren freigeben** ein. Ausgeschaltet ist es, bis du das tust.
 
-Präsentieren dürfen dann alle Mitglieder des Arbeitsbereichs, Gäste nicht. Gezeigt wird **mit den Leserechten der präsentierenden Person**, nie mit deinen. Eine laufende Präsentation liegt über der Playlist, der Raumansicht und auch über einem schwarzen Bildschirm; nur eine dringende Nachricht geht vor. Schaltest du die Freigabe aus oder entfernst das Display, endet sie sofort. Der Beginn jeder Präsentation steht im [Aktivitätsprotokoll](/administration).
+Präsentieren dürfen dann alle Mitglieder des Arbeitsbereichs, Gäste nicht. Gezeigt wird **mit den Leserechten der präsentierenden Person**, nie mit deinen. Eine laufende Präsentation liegt über der Playlist, der Raumansicht und auch über einem schwarzen Bildschirm; nur eine dringende Nachricht und ein Anruf, dem der Raum beigetreten ist, gehen vor. Startet währenddessen der Anruf, steht **Am Meeting teilnehmen** in der Ecke. Schaltest du die Freigabe aus oder entfernst das Display, endet sie sofort. Der Beginn jeder Präsentation steht im [Aktivitätsprotokoll](/administration).
 
 ## Zeiten {since=0.16.0}
 
@@ -65,7 +65,7 @@ Beides braucht einen [Medienserver](/media-server) und ein Display der Art **Im 
 **Anruf:** Läuft im Raum eine Buchung mit einem Flowplan-Meeting, tritt der Raum dessen Anruf am Display bei. Er erscheint für alle als eigener Teilnehmer mit dem Namen des Raums und der Kennzeichnung **Raum**.
 
 - Der Raum spricht, zeigt seine Kamera und hört zu. Moderieren, schreiben, anklingeln oder aufzeichnen kann er nicht.
-- Wer moderiert, schaltet ihn stumm oder entfernt ihn. Einschalten lässt sich das Mikrofon nur im Raum.
+- Wer moderiert, schaltet ihn stumm oder entfernt ihn. Mikrofon und Kamera sind nach dem Beitritt aus, einschalten lassen sie sich nur im Raum. Ein Display an der Tür bietet den Beitritt nicht an.
 - Eine Aufzeichnung beginnt erst, wenn auch am Display zugestimmt wurde.
 - Der Raum verlässt den Anruf mit dem Ende der Buchung. Dauert das Meeting länger, bleibt er bis zu zehn Minuten, solange niemand den Raum als Nächstes hat.
 - Anrufen in Ende-zu-Ende-verschlüsselten Bereichen treten Räume nicht bei.

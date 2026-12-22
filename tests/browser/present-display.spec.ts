@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { expect, test, type Browser } from "@playwright/test";
+import * as Y from "yjs";
 import { fakeDisplay } from "../../scripts/gallery/present-display";
 
 // "Show on a display" (#1479) on desktop and phone: from the page menu to a
@@ -77,6 +78,14 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   expect(shown).toMatchObject({ kind: "slides", title: "Review", by: "Dana Presents", count: 3, index: 0 });
   expect(JSON.stringify(await display.get(`present/${shown.id}/slides/0`))).not.toContain("Only for me");
 
+  // The phone's code stands above the remote: a click reaches it.
+  if (!phone) {
+    await page.getByRole("button", { name: "Control with a phone" }).click();
+    const code = page.getByRole("dialog", { name: "Control with a phone" });
+    await code.getByRole("img", { name: "QR code of the remote" }).click();
+    await code.getByRole("button", { name: "Close" }).click();
+    await expect(code).toHaveCount(0);
+  }
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(current.getByText("12 new customers")).toBeVisible();
   await expect.poll(async () => (await display.get("state")).present.index).toBe(1);
@@ -131,5 +140,59 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await expect.poll(async () => (await display.get("state")).present).toBeNull();
   await display.remove();
   await other.context.close();
+  await context.close();
+});
+
+test("a whiteboard on a display: its frames one after the other", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(120_000);
+  setDisplays(true);
+  const { context } = await person(browser, "Dana Draws", info.project.name === "mobile", ["flowplan-admins"]);
+  const page = await context.newPage();
+  await page.goto(`${origin}/#home`);
+  await page.locator("aside.sidebar, .topbar").first().waitFor({ timeout: 30_000 });
+  const boot = await (await context.request.get(`${origin}/api/bootstrap`)).json();
+  const workspaceId = boot.workspace.id as string;
+  const made = await context.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: "Map", kind: "whiteboard" } });
+  const pageId = (await made.json()).id as string;
+  const frame = (id: string, x: number, more: object) => ({ id, type: "frame", x, y: 0, w: 400, h: 300, text: id, ...more });
+  const doc = new Y.Doc();
+  for (const item of [
+    frame("Second", 0, { slide: 2, notes: "Only for me" }),
+    frame("First", 600, { slide: 1 }),
+    frame("Hidden", 1200, { slide: 3, presentHidden: true }),
+    { id: "note", type: "note", x: 650, y: 60, w: 160, h: 120, text: "Hello" },
+  ])
+    doc.getMap("items").set(item.id, new Y.Map(Object.entries(item)));
+  const db = database();
+  db.prepare("INSERT INTO whiteboards(page_id,state,generation) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET state=excluded.state,generation=excluded.generation").run(pageId, Y.encodeStateAsUpdate(doc), randomUUID());
+  db.close();
+  const display = await fakeDisplay(context.request, origin, workspaceId, `Elbe ${randomBytes(3).toString("hex")}`);
+  await page.goto(`${origin}/#page=${pageId}`);
+  await page.reload();
+  await page.getByRole("button", { name: "Page actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: display.name }).click();
+  // A picture that really arrives, on the remote and on the display.
+  const picture = page.locator(".present-remote-current img");
+  const loaded = () => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 100);
+  await expect(picture).toBeVisible();
+  await expect.poll(loaded).toBe(true);
+  const shown = (await display.get("state")).present;
+  expect(shown).toMatchObject({ kind: "board", title: "Map", count: 2, index: 0 });
+  const slide = await display.get(`present/${shown.id}/slides/0`);
+  expect(slide).toMatchObject({ type: "picture" });
+  expect(JSON.stringify(await display.get(`present/${shown.id}/slides/1`))).not.toContain("Only for me");
+  const first = await picture.getAttribute("src");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(picture).not.toHaveAttribute("src", first!);
+  await expect.poll(loaded).toBe(true);
+  await expect(page.locator(".present-remote-notes")).toContainText("Only for me");
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+  await expect.poll(async () => (await display.get("state")).present.index).toBe(1);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator(".present-remote")).toHaveCount(0);
+  await expect.poll(async () => (await display.get("state")).present).toBeNull();
+  await display.remove();
   await context.close();
 });
