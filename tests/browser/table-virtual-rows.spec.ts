@@ -162,7 +162,7 @@ test("the selection and the copy cover rows that are not drawn", async ({ page, 
   await bar.getByRole("button", { name: "Kopieren", exact: true }).click();
   await expect(page.getByText("2 Einträge kopiert")).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied.split(/\r?\n/).map((l) => l.split("\t")[0])).toEqual(["Name", name(5), name(1180)]);
+  expect(copied.trimEnd().split(/\r?\n/).map((l) => l.split("\t")[0])).toEqual(["Name", name(5), name(1180)]);
   await scrollToRow(page, 1180);
   await expect(page.getByRole("checkbox", { name: `${name(1180)} auswählen` })).toBeChecked();
   // All of them, by the header's box.
