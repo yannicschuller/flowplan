@@ -331,6 +331,12 @@ export function listen(o: ListenOptions): Listening {
     stop: () =>
       (stopping ??= (async () => {
         closing = true;
+        // The shell's own microphone, not listening yet: it would hear what is
+        // said after stop. Given up; the server hears the recording.
+        if (o.audio === "app" && !started) {
+          await Promise.resolve();
+          return fail("error");
+        }
         // A shell that never answers must not hold the recording; one that
         // did not stop cleanly may owe the last words (fail(): incomplete).
         const answered = async <T,>(step: Promise<T>) => {

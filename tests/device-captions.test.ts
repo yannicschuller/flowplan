@@ -399,14 +399,11 @@ const shellWith = (part: Partial<import("../modules/ui/native-speech").SpeechBri
 });
 const transcriptWith = (part: Partial<import("../modules/ui/native-speech").SpeechBridge>) => new speech.SpeechTranscript({ track, language: "de-DE", audio: "app", bridge: shellWith(part), elapsed: () => 0 });
 
-test("a shell that never starts ends the recording's transcript after a while, incomplete", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("a shell still starting at stop is given up at once: its microphone would hear what comes after", async () => {
   let cancelled = 0;
   const transcript = transcriptWith({ start: never, cancel: () => { cancelled++; } });
   transcript.start();
   const finished = transcript.finish();
-  await turn();
-  t.mock.timers.tick(15_000);
   assert.deepEqual(await finished, { segments: [], complete: false });
   assert.equal(cancelled, 1);
 });
