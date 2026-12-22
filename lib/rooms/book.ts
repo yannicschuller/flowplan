@@ -227,20 +227,3 @@ export async function setRecordRoom(user: Identity, input: unknown, now = Date.n
   });
   return await recordRoom(user, b, now);
 }
-
-// Checking in without a display: the organizer, those invited and whoever
-// may change the event – the meeting page and the record offer it.
-export async function checkIn(user: Identity, input: unknown, now = Date.now()) {
-  const { id } = z.object({ id: uuid }).parse(input);
-  const slot = await one<SlotRow>("SELECT * FROM room_slots WHERE id=?", id);
-  const booking = slot && (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", slot.booking_id));
-  if (!slot || !booking) return fail(404, "Nicht gefunden.");
-  if (booking.meeting_id) {
-    const { requireMeeting } = await import("../scheduling/meetings");
-    await requireMeeting(user, booking.meeting_id);
-  } else if (booking.row_id && booking.page_id) await requireRow(user, booking.page_id, booking.row_id);
-  else fail(404, "Nicht gefunden.");
-  const { roomAction } = await import("./state");
-  await roomAction(booking.room_id, "checkin", { booking: id }, { displayId: "", displayName: "" }, now);
-  return { ok: true };
-}

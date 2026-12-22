@@ -26,6 +26,7 @@ import { bestEffort, livekitToken, roomName, TOKEN_TTL_SECONDS } from "../calls/
 import { callHasRoom } from "../calls/limits";
 import { mediaServerConfig, mediaServerConfigured } from "../calls/media-config";
 import { joinNeedsConsent, type RecordingStatus } from "../calls/media-rules";
+import { answerRoomConsent, settleCallConsent } from "../calls/recording";
 import { routeMaxPeople, routeOfRow, usesMediaServer } from "../calls/route";
 import { announce, callOf, callRow, RECORDING_CONSENT, registerCallTick, removedFrom, runningCall, STALE_MS, type CallMedia, type CallRow } from "../calls/store";
 import { ct } from "../content-locale";
@@ -63,6 +64,7 @@ const sharesIn = async (row: CallRoomRow) =>
   await all<ShareDevice>("SELECT id,started_at FROM display_shares WHERE display_id=? AND call_id=? AND started_at IS NOT NULL AND seen_at>=? ORDER BY started_at", row.display_id, row.call_id, Date.now() - STALE_MS);
 
 registerCallExtras({
+  changed: (call, ended) => meetingCallChanged(call, ended),
   async list(callId) {
     const out = [];
     for (const row of await all<CallRoomRow>("SELECT * FROM call_rooms WHERE call_id=? AND seen_at>=? ORDER BY joined_at,room_id", callId, Date.now() - STALE_MS)) {
@@ -137,7 +139,7 @@ async function takeOut(row: CallRoomRow) {
   if (!call) return;
   await announce(call);
   // A recording request everyone left agreed to starts now.
-  await (await import("../calls/recording")).settleCallConsent(row.call_id);
+  await settleCallConsent(row.call_id);
 }
 // The display goes (removed, signed out, taken over, another room): its room
 // leaves the call it is in through it.
@@ -219,7 +221,7 @@ export async function joinRoomCall(display: DisplayRow, input: unknown, lang: Lo
   if (recording && joinNeedsConsent(recording.stored)) {
     const answered = await one<{ agreed: number }>("SELECT agreed FROM call_room_consents WHERE recording_id=? AND room_id=?", recording.id, roomId);
     const pending = recording.stored === "consent" && existing;
-    if (pending && b.consent !== undefined) await (await import("../calls/recording")).answerRoomConsent(roomId, call.id, recording.id, b.consent, now);
+    if (pending && b.consent !== undefined) await answerRoomConsent(roomId, call.id, recording.id, b.consent, now);
     else if (!Number(answered?.agreed) && !b.consent && !pending) throw new DisplayError(428, "consent", RECORDING_CONSENT);
     else if (b.consent) await run("INSERT INTO call_room_consents(recording_id,room_id,agreed,at) VALUES(?,?,1,?) ON CONFLICT(recording_id,room_id) DO UPDATE SET agreed=1,at=excluded.at", recording.id, roomId, now);
   }
@@ -344,7 +346,7 @@ export function callFollower(displayId: string, send: (data: Record<string, unkn
 // A meeting's call began or ended (lib/calls/call-features.ts): the displays
 // of its rooms offer or withdraw "Join" at once. `started`: only in its
 // first seconds, not with every change of a running call.
-export async function meetingCallChanged(call: CallRow, ended: boolean, now = Date.now()) {
+async function meetingCallChanged(call: CallRow, ended: boolean, now = Date.now()) {
   if (call.context_kind !== "meeting" || (!ended && now - Number(call.started_at) > 5000)) return;
   for (const { room_id } of await all<{ room_id: string }>("SELECT DISTINCT room_id FROM room_bookings WHERE meeting_id=?", call.context_id)) await tellRoom(room_id);
 }

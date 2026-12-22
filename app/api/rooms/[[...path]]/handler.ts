@@ -16,7 +16,8 @@ import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { adminRooms, changeRooms } from "@/lib/rooms/admin";
-import { availability, checkIn, listRooms, recordRoom, roomDay, setRecordRoom } from "@/lib/rooms/book";
+import { availability, listRooms, recordRoom, roomDay, setRecordRoom } from "@/lib/rooms/book";
+import { checkIn } from "@/lib/rooms/check-in";
 import { RoomError } from "@/lib/rooms/store";
 
 export const runtime = "nodejs";
