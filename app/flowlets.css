@@ -113,6 +113,11 @@
   padding: 0;
   list-style: none;
 }
+/* The versions take the row's width; the buttons go below them. */
+.setting-control:has(> .flowlet-versions) {
+  flex-direction: column;
+  align-items: stretch;
+}
 .flowlet-version {
   display: flex;
   flex-wrap: wrap;
