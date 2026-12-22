@@ -37,6 +37,8 @@ export type BookingRow = {
   display_id: string | null;
   organizer_id: string | null;
   show_details: number;
+  // The live notes of the event on the room's display (#1478).
+  show_notes: number;
   stale: number;
   synced_until: number | null;
   created_at: number;

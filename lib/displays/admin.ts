@@ -26,6 +26,7 @@ import { securityEvent } from "../security-events";
 import { behindJournalPin } from "../workflows/runner";
 import type { Identity, Page } from "../types";
 import { signalDisplay } from "./events";
+import { endPresentations } from "./present-store";
 import { acceptPairing, declinePairing, pendingDisplay } from "./pairing";
 import { checkContent } from "./render";
 import { displaySchedule, EMPTY_SCHEDULE, type DisplaySchedule } from "./schedule";
@@ -86,6 +87,8 @@ export type AdminDisplay = {
   deviceLang: string;
   zone: string;
   appearance: DisplayRow["appearance"];
+  // Members of its workspace may present on it (#1479).
+  present: boolean;
   rotateSeconds: number;
   schedule: DisplaySchedule;
   message: DisplayMessage | null;
@@ -168,6 +171,7 @@ export async function adminDisplays(actor: Identity, now = Date.now()): Promise<
       deviceLang: row.device_lang,
       zone: row.zone,
       appearance: row.appearance,
+      present: !!row.present,
       rotateSeconds: Number(row.rotate_seconds),
       schedule: scheduleOf(row),
       message: messageOf(row, now),
@@ -194,6 +198,8 @@ const saveAction = z
     appearance: z.enum(DISPLAY_APPEARANCES),
     lang: z.string().refine(isLocale).nullable(),
     zone,
+    // Left out by an older page: as it was.
+    present: z.boolean().optional(),
   })
   .strict();
 const uuid = z.uuid();
@@ -430,8 +436,10 @@ export async function displayAdminAction(actor: Identity, headers: Headers | nul
     case "save": {
       const row = await requireDisplay(b.id);
       if (b.roomId !== row.room_id) await checkRoom(row.workspace_id, b.roomId);
-      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, row.id);
+      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,present=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, (b.present ?? !!row.present) ? 1 : 0, row.id);
       await audit(user.id, "display.update", row.id, b.name);
+      // Closed for presenting: whoever presents now is told.
+      if (b.present === false) await endPresentations(row.id);
       signalDisplay(row.id, "state");
       return await adminDisplays(user, now);
     }

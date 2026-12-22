@@ -20,12 +20,12 @@ import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
 
 type Post = (body: Record<string, unknown>) => Promise<unknown>;
 type Tab = "general" | "content" | "times" | "actions";
-type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string };
+type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; present: boolean };
 // `assign`: "show as me"; `fresh`: not stored yet.
 type Item = AdminDisplayItem & { assign?: boolean; fresh?: boolean };
 type Content = { rotateSeconds: number; items: Item[]; schedule: AdminDisplay["schedule"] };
 
-const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone });
+const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone, present: d.present });
 const contentOf = (d: AdminDisplay): Content => ({ rotateSeconds: d.rotateSeconds, items: d.items, schedule: d.schedule });
 const WORKDAYS = [1, 2, 3, 4, 5];
 
@@ -133,6 +133,14 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
             </Select>
           </SettingsRow>
         )}
+      </SettingsGroup>
+      <SettingsGroup title={t("Präsentieren", "Presenting")}>
+        <SettingsToggle
+          label={t("Zum Präsentieren freigeben", "Open for presenting")}
+          hint={t("Mitglieder des Arbeitsbereichs dürfen ihre Dokumente und Whiteboards hier zeigen, mit ihren eigenen Rechten. Gäste nicht.", "Members of the workspace may show their documents and whiteboards here, with their own rights. Guests may not.")}
+          checked={value.present}
+          onChange={(present) => onChange({ present })}
+        />
       </SettingsGroup>
       <SettingsGroup title={t("Darstellung", "Appearance")}>
         <SettingsRow label={t("Farbschema", "Colour scheme")}>

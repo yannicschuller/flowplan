@@ -1,0 +1,27 @@
+// "Show on a display" (#1479) from wherever a page is presented: the page
+// menu, the presentation mode, a whiteboard. The dialog and the remote live
+// in one place (present-host.tsx) and hear of it here.
+import { useSyncExternalStore } from "react";
+
+export type ShowRequest = { pageId: string; index?: number };
+export const SHOW_EVENT = "flowplan:show-on-display";
+export const showOnDisplay = (request: ShowRequest) => void window.dispatchEvent(new CustomEvent<ShowRequest>(SHOW_EVENT, { detail: request }));
+
+// Whether this workspace has a display opened for presenting (the
+// bootstrap's instance.presentDisplays); without one nothing offers it.
+let available = false;
+const listeners = new Set<() => void>();
+export function setPresentDisplays(on: boolean) {
+  if (on === available) return;
+  available = on;
+  for (const listener of listeners) listener();
+}
+export const usePresentDisplays = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    () => available,
+    () => false,
+  );

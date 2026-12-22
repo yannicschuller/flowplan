@@ -1,0 +1,140 @@
+// Presenting on a display from the presenter's own browser (#1479,
+// lib/displays/present.ts). The displays themselves use /api/display.
+//
+//   GET    /api/displays/present?page=            the displays offered for a page
+//   POST   /api/displays/present                  start (409 `busy`: somebody presents there)
+//   GET    /api/displays/present/{id}             what runs, for the remote
+//   GET    /api/displays/present/{id}/slides/{n}  a slide with its speaker notes
+//   GET    /api/displays/present/{id}/media/{m}   a picture of a slide
+//   GET    /api/displays/present/{id}/events      server-sent: steps from another remote
+//   POST   /api/displays/present/{id}             step, pointer, zoom
+//   POST   /api/displays/present/{id}/alive       still there, once in 25 seconds
+//   DELETE /api/displays/present/{id}             stop
+//
+// Signed-in sessions only, never API tokens. Titles, slides and notes only
+// to the presenter.
+import { z } from "zod";
+import { checkOrigin, cookieName, hash, HttpError, sessionIdentityFromRequest } from "@/lib/auth";
+import { onShutdown } from "@/lib/cluster/runtime";
+import { withRequestLocale } from "@/lib/content-locale";
+import { readTextLimited } from "@/lib/request-body";
+import { noteRequestCaller, serverError } from "@/lib/request-context";
+import { openDisplayStream } from "@/lib/displays/events";
+import { PresentBusy, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
+import { remoteChannel } from "@/lib/displays/present-store";
+import { MEDIA_WIDTHS } from "@/lib/displays/render";
+import { DisplayError } from "@/lib/displays/store";
+import type { MediaWidth } from "@/lib/displays/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const noStore = { headers: { "Cache-Control": "no-store" } };
+type Context = { params: Promise<{ path?: string[] }> };
+
+function failure(e: unknown) {
+  if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
+  if (!(e instanceof HttpError)) console.error(e);
+  return Response.json(
+    {
+      error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.",
+      ...(e instanceof DisplayError ? { code: e.code } : {}),
+      // Whom the question before taking over names.
+      ...(e instanceof PresentBusy ? { running: { id: e.presentation, by: e.by } } : {}),
+    },
+    { status: e instanceof HttpError ? e.status : serverError(e), ...noStore },
+  );
+}
+async function presenter(req: Request): Promise<Presenter> {
+  const user = req.headers.get("authorization") ? null : await sessionIdentityFromRequest(req);
+  noteRequestCaller(user);
+  if (!user || user.twoFactorSetup) throw new HttpError(401, "Bitte melde dich an.");
+  const cookie = (req.headers.get("cookie") || "").split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`)) ?? "";
+  return { user, session: hash(decodeURIComponent(cookie.slice(cookieName.length + 1))) };
+}
+const notFound = () => new HttpError(404, "Nicht gefunden.");
+const body = async (req: Request) => JSON.parse((await readTextLimited(req, 4_000)) || "{}") as unknown;
+
+const PING_MS = 20_000;
+async function events(req: Request, who: Presenter, id: string) {
+  await remoteState(who, id, false);
+  const encoder = new TextEncoder();
+  let stop = () => {};
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+      const ping = setInterval(() => {
+        try {
+          send(": ping\n\n");
+        } catch {
+          stop();
+        }
+      }, PING_MS);
+      const close = openDisplayStream(remoteChannel(id), { send, stop: () => stop() });
+      const forget = onShutdown(() => stop());
+      stop = () => {
+        clearInterval(ping);
+        close();
+        forget();
+        try {
+          controller.close();
+        } catch {}
+      };
+      req.signal.addEventListener("abort", () => stop());
+      send(": connected\n\n");
+    },
+    cancel() {
+      stop();
+    },
+  });
+  return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
+}
+
+export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
+  try {
+    const [root, id, what, item, ...more] = (await params).path ?? [];
+    if (root !== "present" || more.length) throw notFound();
+    const who = await presenter(req);
+    const query = new URL(req.url).searchParams;
+    if (!id) return Response.json(await presentTargets(who, query.get("page") ?? ""), noStore);
+    if (!what) return Response.json(await remoteState(who, id, false), noStore);
+    if (what === "events" && !item) return await events(req, who, id);
+    if (what === "slides" && /^\d{1,6}$/.test(item ?? "")) return Response.json(await remoteSlide(who, id, Number(item)), noStore);
+    if (what === "media" && item) {
+      const width = Number(query.get("w") ?? 1920);
+      if (!(MEDIA_WIDTHS as readonly number[]).includes(width)) throw notFound();
+      const picture = await remoteMedia(who, id, item, width as MediaWidth);
+      if (!picture) throw notFound();
+      const headers = { ETag: picture.etag, "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" };
+      if (req.headers.get("if-none-match") === picture.etag) return new Response(null, { status: 304, headers });
+      return new Response(new Uint8Array(picture.bytes), { headers: { ...headers, "Content-Type": picture.mime } });
+    }
+    throw notFound();
+  } catch (e) {
+    return failure(e);
+  }
+});
+
+export const POST = withRequestLocale(async (req: Request, { params }: Context) => {
+  try {
+    await checkOrigin(req);
+    const [root, id, what, ...more] = (await params).path ?? [];
+    if (root !== "present" || more.length || (what && what !== "alive")) throw notFound();
+    const who = await presenter(req);
+    if (what) return Response.json(await remoteState(who, id, true), noStore);
+    return Response.json(id ? await remoteMove(who, id, await body(req)) : await startPresenting(who, await body(req)), noStore);
+  } catch (e) {
+    return failure(e);
+  }
+});
+
+export const DELETE = withRequestLocale(async (req: Request, { params }: Context) => {
+  try {
+    await checkOrigin(req);
+    const [root, id, ...more] = (await params).path ?? [];
+    if (root !== "present" || !id || more.length) throw notFound();
+    return Response.json(await stopPresenting(await presenter(req), id), noStore);
+  } catch (e) {
+    return failure(e);
+  }
+});

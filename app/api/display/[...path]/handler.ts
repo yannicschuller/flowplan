@@ -17,10 +17,13 @@ import { roomAction, type RoomAction } from "@/lib/rooms";
 import { signOutDisplay } from "@/lib/displays/admin";
 import { eventText, openDisplayStream } from "@/lib/displays/events";
 import { pollPairing, startPairing } from "@/lib/displays/pairing";
-import { MEDIA_WIDTHS, displayContent, displayMedia, displayState } from "@/lib/displays/state";
+import { displayNotes } from "@/lib/displays/notes";
+import { displayMove, presentSlide } from "@/lib/displays/present";
+import { MEDIA_WIDTHS, displayContent, displayMedia, displayState, etagOf } from "@/lib/displays/state";
 import { DisplayError, displayRow, tooMany, type DisplayRow } from "@/lib/displays/store";
 import { displayAlive, displayCookie, displayFromRequest } from "@/lib/displays/tokens";
 import type { MediaWidth } from "@/lib/displays/types";
+import { watchDisplay } from "@/lib/displays/watch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,8 +71,8 @@ async function signedIn(req: Request) {
 }
 const body = async (req: Request, limit = 8_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as Record<string, unknown>;
 const notFound = () => new DisplayError(404, "not_found", "Nicht gefunden.");
-// Calls, screen sharing, presenting and notes (§7 to §9) come in later steps.
-const LATER = new Set(["call", "share", "present", "notes"]);
+// Calls and screen sharing (§8) come in later steps.
+const LATER = new Set(["call", "share"]);
 const notAvailable = () => new DisplayError(404, "not_available", ct("Das gibt es auf diesem Server noch nicht.", "This server doesn't offer this yet."));
 
 const notModified = (req: Request, etag: string) => (req.headers.get("if-none-match") ?? "").split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
@@ -120,11 +123,14 @@ async function events(req: Request, display: DisplayRow, tokenHash: string) {
           busy = false;
         }
       }, PING_MS);
+      // Presentations and live notes show at once what changed.
+      const unwatch = watchDisplay(display.id, send);
       const close = openDisplayStream(display.id, { send, stop: () => stop() });
       // The instance stops: the display reconnects to another one.
       const forget = onShutdown(() => stop());
       stop = () => {
         clearInterval(ping);
+        unwatch();
         close();
         forget();
         try {
@@ -155,6 +161,16 @@ export async function GET(req: Request, { params }: Context) {
     if (path.length === 2 && path[0] === "content") {
       const { body, etag } = await displayContent(display, path[1]);
       return withEtag(req, etag, body);
+    }
+    if (path.length === 4 && path[0] === "present" && path[2] === "slides") {
+      const index = /^\d{1,6}$/.test(path[3]) ? Number(path[3]) : -1;
+      if (index < 0) throw new DisplayError(400, "invalid", "Ungültige Anfrage.");
+      const slide = await presentSlide(display, path[1], index);
+      return withEtag(req, etagOf(slide), slide);
+    }
+    if (path.length === 1 && path[0] === "notes") {
+      const notes = await displayNotes(display);
+      return withEtag(req, etagOf(notes), notes);
     }
     if (path.length === 2 && path[0] === "media") {
       const wanted = Number(new URL(req.url).searchParams.get("w") ?? 1920);
@@ -204,6 +220,10 @@ export async function POST(req: Request, context: Context) {
       return json({ ok: true });
     }
     const { display } = await signedIn(req);
+    if (path.length === 2 && path[0] === "present") {
+      await refuseWhileReadOnly(req);
+      return json(await displayMove(display, path[1], await body(req)));
+    }
     if (path.length === 2 && path[0] === "room" && ROOM_ACTIONS.includes(path[1])) {
       await refuseWhileReadOnly(req);
       if (!isIdempotencyKey(req.headers.get(IDEMPOTENCY_HEADER))) throw new DisplayError(400, "idempotency_key_required", ct("Der Header Idempotency-Key fehlt.", "The Idempotency-Key header is missing."));

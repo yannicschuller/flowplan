@@ -7,7 +7,7 @@ import { all } from "../db";
 import { onBus, publish } from "../cluster/bus";
 import { onRoomChange } from "../rooms";
 
-export type DisplayEvent = "state" | "content" | "identify" | "reload";
+export type DisplayEvent = "state" | "content" | "present" | "notes" | "identify" | "reload";
 type Stream = { send: (chunk: string) => void; stop: () => void };
 // `end`: the display's token ended; its streams close, and the reconnect
 // gets the 401 that sends the display to its pairing screen.
