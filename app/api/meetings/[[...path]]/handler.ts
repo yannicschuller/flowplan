@@ -9,6 +9,8 @@
 //   POST /api/meetings/{id}/chunk?session=&track=&index=   a piece (raw bytes)
 //   GET  /api/meetings/{id}/chunks?session=  the pieces that arrived
 //   POST /api/meetings/{id}/finish           transcribe and summarise
+//        { …, transcripts?: { me: [{ start, end, text }] } } – the own
+//        microphone as the recording device recognised it (#1481)
 //   POST /api/meetings/{id}/retry            again after an error
 //   POST /api/meetings/{id}/summarize        the summary again (other instructions)
 //   POST /api/meetings/{id}/retranscribe     transcribe the kept audio again
@@ -182,7 +184,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
         noStore,
       );
     }
-    if (path.length === 2 && action === "finish") return NextResponse.json(await finishMeetingSession(user, meetingId, await json(req)), noStore);
+    if (path.length === 2 && action === "finish") return NextResponse.json(await finishMeetingSession(user, meetingId, await json(req, 2_000_000)), noStore);
     if (path.length === 2 && action === "retry") {
       const { language } = await json(req);
       return NextResponse.json(await retryMeeting(user, meetingId, typeof language === "string" ? language : undefined), noStore);

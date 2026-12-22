@@ -61,6 +61,7 @@ import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { transcribeRecording } from "@/lib/transcribe-client";
 import { transcriptHtml, transcriptText } from "@/lib/transcript";
+import { insertBelow } from "@/lib/insert-below";
 import { canRecordInApp, recordInApp } from "@/lib/native-voice";
 import type { Transcript } from "@/lib/transcribe";
 import { aiTargetPlugin } from "@/lib/ai/target";
@@ -2395,7 +2396,7 @@ function DocumentEditor({
       // service separated them) instead of plain paragraphs.
       const block = transcriptHtml(data, { title: t("Transkript", "Transcript"), speaker });
       if (block && editor && !editor.isDestroyed) {
-        editor.chain().focus().insertContent(block).run();
+        insertBelow(editor, block);
         const at = editor.state.selection.from;
         if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
         if (actions && aiWorkspace)
@@ -2407,11 +2408,7 @@ function DocumentEditor({
         .map((p) => p.trim())
         .filter(Boolean);
       if (paragraphs.length) {
-        editor
-          ?.chain()
-          .focus()
-          .insertContent(paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })))
-          .run();
+        if (editor && !editor.isDestroyed) insertBelow(editor, paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })));
         // The summary goes below the transcript, through the preview.
         if (summarize && editor && !editor.isDestroyed) {
           const at = editor.state.selection.from;
@@ -4559,9 +4556,9 @@ function DocumentEditor({
         summarizeHint={aiBlockedHint}
         actions={embedded || rowId ? "hidden" : aiActions}
         onClose={() => setVoice(false)}
-        onInsert={(file, toText, summarize, actions, seconds) => {
+        onInsert={(file, toText, summarize, actions, seconds, transcript) => {
           setVoice(false);
-          void insertVoice(file, toText, summarize, actions, null, seconds);
+          void insertVoice(file, toText, summarize, actions, transcript, seconds);
         }}
       />
       {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}

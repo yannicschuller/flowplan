@@ -31,6 +31,29 @@
 .call-people .subtle {
   color: var(--muted);
 }
+/* Where the captions come from, and from whom there are none (#1481). */
+.call-caption-notes {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.call-captions-bar .call-caption-notes p {
+  display: block;
+}
+.call-caption-device {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.call-caption-device > label {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.call-caption-device select {
+  max-width: 100%;
+}
 .call-captions {
   display: flex;
   flex-direction: column;

@@ -247,7 +247,11 @@ const exact: Record<string, string> = {
   "In diesem Anruf gibt es schon viele Umfragen.": "This call already has many polls.",
   "Beende zuerst eine der laufenden Umfragen.": "End one of the running polls first.",
   "Wähle eine der Antworten.": "Choose one of the answers.",
-  "Untertitel gibt es hier nicht: Sie brauchen die eigene Spracherkennung des Servers, eingeschaltete KI und keinen verschlüsselten Bereich.": "Captions aren't available here: they need the server's own speech recognition, AI switched on and no encrypted space.",
+  "Untertitel gibt es hier gerade nicht: Sie brauchen eingeschaltete KI und die eigene Spracherkennung des Servers oder ein Gerät im Anruf, das Sprache selbst erkennt.":
+    "Captions aren't available here right now: they need AI switched on and the server's own speech recognition, or a device in the call that recognises speech itself.",
+  "In verschlüsselten Bereichen sind Untertitel verschlüsselt.": "In encrypted spaces captions are encrypted.",
+  "Hier sind Untertitel nicht verschlüsselt.": "Captions are not encrypted here.",
+  "Der Schlüssel des Bereichs hat sich geändert.": "The key of the space has changed.",
   "Die Untertitel sind aus.": "Captions are off.",
   "Live-Transkription ist für dich nicht freigeschaltet.": "Live transcription isn't enabled for you.",
   "Zu viele Untertitel in kurzer Zeit.": "Too many captions in a short time.",
