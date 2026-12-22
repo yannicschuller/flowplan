@@ -75,7 +75,12 @@ test("the stored HTML is what the state gives; nothing stays nothing", () => {
   assert.equal(storedCleanDocument(stored.html).html, stored.html);
   const text = (html: string) => html.replace(/<br \/>/g, "\n").replace(/<[^>]+>/g, "");
   assert.equal(text(stored.html), text(clean));
-  assert.deepEqual([storedDocument("").html, storedDocument("").state.length], ["", htmlState("").length]);
+  // An empty text stays empty; its state is the blank page's.
+  const empty = storedDocument("");
+  const blank = new Y.Doc();
+  Y.applyUpdate(blank, empty.state);
+  assert.deepEqual([empty.html, stateHtml(blank)], ["", "<p></p>"]);
+  blank.destroy();
 });
 
 test("page.import: short, and long in a worker thread", async () => {
