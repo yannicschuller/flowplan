@@ -676,6 +676,8 @@ export type Bootstrap = {
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).
     googleEmbeds?: boolean;
+    // This workspace has a display opened for presenting (#1479).
+    presentDisplays?: boolean;
     // Nextcloud servers whose share links become embeds (#1274); [] = off.
     nextcloudServers?: string[];
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).

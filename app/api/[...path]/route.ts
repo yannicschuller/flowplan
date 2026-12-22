@@ -26,6 +26,7 @@ import { isBrandingAssetRead, isPublicApiPath, publicPagesHost, requestHost } fr
 import * as general from "./handler";
 import * as adminBackups from "../admin/backups/handler";
 import * as adminDirectory from "../admin/directory/handler";
+import * as adminDisplays from "../admin/displays/handler";
 import * as adminInstanceBackup from "../admin/instance-backup/handler";
 import * as adminInstanceMove from "../admin/instance-move/handler";
 import * as adminMessengers from "../admin/messengers/handler";
@@ -50,6 +51,8 @@ import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as contacts from "../contacts/handler";
 import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
+import * as displayPath from "../display/[...path]/handler";
+import * as displaysPath from "../displays/[[...path]]/handler";
 import * as exportConfluence from "../export/confluence/handler";
 import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
@@ -112,9 +115,11 @@ import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[f
 import * as recordHistory from "../record-history/handler";
 import * as related from "../related/handler";
 import * as report from "../report/handler";
+import * as roomsPath from "../rooms/[[...path]]/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
 import * as setupRestore from "../setup/restore/handler";
+import * as shareScreenAction from "../share-screen/[action]/handler";
 import * as shareTokenBoard from "../share/[token]/board/handler";
 import * as shareTokenFilesFileIdHtml from "../share/[token]/files/[fileId]/html/handler";
 import * as shareTokenFilesFileIdInk from "../share/[token]/files/[fileId]/ink/handler";
@@ -151,6 +156,7 @@ export const dynamic = "force-dynamic";
 const routes = apiRoutes([
   ["admin/backups", adminBackups],
   ["admin/directory", adminDirectory],
+  ["admin/displays", adminDisplays],
   ["admin/instance-backup", adminInstanceBackup],
   ["admin/instance-move", adminInstanceMove],
   ["admin/messengers", adminMessengers],
@@ -175,6 +181,8 @@ const routes = apiRoutes([
   ["clips/[...path]", clipsPath],
   ["contacts", contacts],
   ["device-calendars/[[...path]]", deviceCalendarsPath],
+  ["display/[...path]", displayPath],
+  ["displays/[[...path]]", displaysPath],
   ["export/confluence", exportConfluence],
   ["export/docx", exportDocx],
   ["export/epub", exportEpub],
@@ -235,9 +243,11 @@ const routes = apiRoutes([
   ["record-history", recordHistory],
   ["related", related],
   ["report", report],
+  ["rooms/[[...path]]", roomsPath],
   ["scheduling/[...path]", schedulingPath],
   ["scim/v2/[...path]", scimV2Path],
   ["setup/restore", setupRestore],
+  ["share-screen/[action]", shareScreenAction],
   ["share/[token]/board", shareTokenBoard],
   ["share/[token]/files/[fileId]/html", shareTokenFilesFileIdHtml],
   ["share/[token]/files/[fileId]/ink", shareTokenFilesFileIdInk],

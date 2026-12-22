@@ -6,6 +6,11 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Content of displays (lib/displays/render/access.ts).
+  "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht auf Displays zeigen.": "A journal with a PIN or a protected page can't be shown on displays.",
+  "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
+  "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
+    "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
   // A record's history entries (CRM, lib/record-entries.ts).
   "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
   // "Links prüfen" (#1176, lib/link-check.ts).
@@ -279,6 +284,31 @@ const exact: Record<string, string> = {
   "Du bist zu diesem Meeting nicht eingeladen.": "You are not invited to this meeting.",
   "Nur Termine einer Serie lassen sich einzeln absagen.": "Only meetings of a series can be cancelled one by one.",
   "Zu dieser Zeit findet kein Termin der Serie statt.": "No meeting of the series takes place at this time.",
+  // Meeting rooms (#1472, lib/rooms/).
+  "Diesen Raum gibt es nicht (mehr).": "This room does not exist (any more).",
+  // External calendars of rooms (lib/rooms/external.ts).
+  "Dieser Raum hat keinen externen Kalender.": "This room has no external calendar.",
+  "In diesen Kalender darf Flowplan nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.": "Flowplan may not write to this calendar. Choose another one or switch writing off.",
+  "In diesen Kalender darf Flowplan nicht schreiben.": "Flowplan may not write to this calendar.",
+  "Dieses Konto hat keine Kalender.": "This account has no calendars.",
+  "Mit einem Demokonto lassen sich keine Kalender verbinden.": "A demo account can't connect calendars.",
+  "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt.": "The CalDAV server refused the username or app password.",
+  "Der Kalender ist zu groß.": "The calendar is too large.",
+  "Diese Adresse ist nicht erlaubt.": "This address is not allowed.",
+  "Unter dieser Adresse gibt es keinen Kalender.": "There is no calendar at this address.",
+  "Der Kalenderserver erlaubt den Zugriff nicht.": "The calendar server doesn't allow access.",
+  "Der Raum ist zu dieser Zeit schon belegt. Wähle eine andere Zeit oder einen anderen Raum.": "The room is already taken at this time. Choose another time or another room.",
+  "Der Raum ist zu einigen Zeiten der Serie schon belegt. Buche ihn nur für die freien Termine oder wähle einen anderen Raum.": "The room is already taken at some times of the series. Book it only for the free ones, or choose another room.",
+  "Das geht gerade nicht.": "That is not possible right now.",
+  "Das ist in diesem Raum nicht erlaubt.": "That is not allowed in this room.",
+  "Dieser Raum lässt sich in diesem Arbeitsbereich nicht buchen.": "This room cannot be booked in this workspace.",
+  "Gib dem Termin zuerst eine Uhrzeit. Ganztägige Termine haben keinen Raum.": "Give the event a time first. All-day events have no room.",
+  "Der Termin liegt in der Vergangenheit.": "The event is in the past.",
+  "Für Termine in verschlüsselten Bereichen lässt sich kein Raum buchen.": "No room can be booked for events in encrypted spaces.",
+  "Dieser Eintrag gehört zu einem Meeting. Den Raum buchst du dort.": "This record belongs to a meeting. Book the room there.",
+  "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organizer can show title and name in the room.",
+  "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.": "Only the event's organizer can show the notes in the room.",
+  "Höchstens 500 Räume.": "At most 500 rooms.",
   "Für dieses Meeting läuft keine Terminabstimmung.": "There is no poll running for this meeting.",
   "Diese Zeit steht nicht zur Wahl.": "This time is not one of the choices.",
   "Wähle einen Bereich, in dem du Seiten erstellen darfst.": "Choose a space where you may create pages.",
@@ -2452,6 +2482,10 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // Meeting rooms (#1472, lib/rooms/notify.ts): the notification's text.
+  [/^Raum (.+): wieder freigegeben$/s, "Room $1: released again"],
+  [/^Raum (.+): schon belegt$/s, "Room $1: already taken"],
+  [/^Raum (.+): gibt es nicht mehr$/s, "Room $1: no longer exists"],
   // Serial mail (#1441, lib/serial-mail.ts).
   [/^Die Ansicht zeigt (\d+) Einträge\. Filtere sie auf höchstens (\d+) Empfänger\.$/s, "The view shows $1 records. Filter it to at most $2 recipients."],
   [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],

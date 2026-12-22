@@ -279,6 +279,7 @@ import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
 import { detachOccurrence } from "./recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
+import { presentDisplays } from "./displays/store";
 import { mailClientBoot } from "./mail-client-config";
 import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "./branding";
 import { starterSettingsInput } from "./starter-content";
@@ -728,6 +729,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, lib/embed-providers.ts).
       googleEmbeds: (await instanceSettings()).googleEmbeds,
+      // "Show on a display" (#1479): only for members, in the browser.
+      ...((await presentDisplays(user, workspace.id)) ? { presentDisplays: true } : {}),
       // The Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),

@@ -22,8 +22,10 @@ import {
   ListChecks,
   LinkSimple,
   LockKey,
+  MapPin,
   Megaphone,
   Microphone,
+  Monitor,
   PaintBrush,
   Palette,
   PlugsConnected,
@@ -89,6 +91,8 @@ const ExportSection = dynamic(() => loadView(() => import("./admin/export")), { 
 const MailSection = dynamic(() => loadView(() => import("./admin/mail")), { ssr: false, loading: Loading });
 const PushSection = dynamic(() => loadView(() => import("./admin/push")), { ssr: false, loading: Loading });
 const MessengersSection = dynamic(() => loadView(() => import("./admin/messengers")), { ssr: false, loading: Loading });
+const DisplaysSection = dynamic(() => loadView(() => import("./admin/displays")), { ssr: false, loading: Loading });
+const RoomsSection = dynamic(() => loadView(() => import("./admin/rooms")), { ssr: false, loading: Loading });
 const AdminAiSection = dynamic(() => loadView(() => import("./admin/ai")), { ssr: false, loading: Loading });
 const SecuritySection = dynamic(() => loadView(() => import("./admin/security")), { ssr: false, loading: Loading });
 const SecurityCenterSection = dynamic(() => loadView(() => import("./admin/security-center")), { ssr: false, loading: Loading });
@@ -119,8 +123,10 @@ export const ICONS: Record<string, Icon> = {
   ListChecks,
   LinkSimple,
   LockKey,
+  MapPin,
   Megaphone,
   Microphone,
+  Monitor,
   PaintBrush,
   Palette,
   PlugsConnected,
@@ -181,6 +187,8 @@ const ADMIN_COMPONENTS: Record<string, ComponentType> = {
   mail: MailSection,
   push: PushSection,
   messengers: MessengersSection,
+  displays: DisplaysSection,
+  rooms: RoomsSection,
   ai: AdminAiSection,
   security: SecuritySection,
   threats: SecurityCenterSection,
@@ -234,6 +242,8 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   "admin/mail": () => import("./admin/mail"),
   "admin/push": () => import("./admin/push"),
   "admin/messengers": () => import("./admin/messengers"),
+  "admin/displays": () => import("./admin/displays"),
+  "admin/rooms": () => import("./admin/rooms"),
   "admin/ai": () => import("./admin/ai"),
   "admin/security": () => import("./admin/security"),
   "admin/threats": () => import("./admin/security-center"),

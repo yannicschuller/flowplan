@@ -192,6 +192,7 @@ import { Collapse, useLeaving } from "./motion";
 import dynamic from "next/dynamic";
 import { PageCommentField } from "./page-comment-field";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { showOnDisplay } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import * as PageMenu from "./page-menu";
@@ -232,6 +233,7 @@ import {
   Table,
   Tray,
   PresentationChart,
+  Screencast,
   Gauge,
   FlowArrow,
   NotePencil,
@@ -599,6 +601,8 @@ const DroppedFilesToRecords = dynamic(() => import("./page-to-record").then((m) 
 // Opened by an action: the presentation (KaTeX and the read-only document
 // renderer), the Ask panel, the AI summary, the space manager.
 const Presentation = dynamic(() => loadView(() => import("./presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
+// "Show on a display" (#1479): the choice of the display, then its remote.
+const PresentHost = dynamic(() => loadView(() => import("./displays/present-host").then((m) => ({ default: m.PresentHost })), { quiet: true }), { ssr: false });
 const AskPanel = dynamic(() => loadView(() => import("./ai-ask").then((m) => ({ default: m.AskPanel }))), { ssr: false });
 // The cover dialog with its existing images (#396): loaded when opened.
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
@@ -3367,6 +3371,8 @@ export default function WorkspaceApp({
     setShortcuts(false);
     setPresenting({ html: readHtml(), title: d.page.title || t("Ohne Titel", "Untitled") });
   };
+  // On a display of the workspace (#1479), where one is opened for it.
+  const presentDisplays = !!boot.instance?.presentDisplays;
   const splitShown = !!tabs.side;
   // The tab bars: from two tabs on, or with two frames (#279). Only the
   // frames on screen count: a narrow window hides the right one, and its
@@ -6227,6 +6233,9 @@ export default function WorkspaceApp({
             ...(openPageData.page.kind === "document" && !openPageData.locked
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
               : []),
+            ...(presentDisplays && ["document", "whiteboard"].includes(openPageData.page.kind) && !openPageData.locked && !openPageData.encrypted
+              ? [{ label: t("Auf Bildschirm zeigen", "Show on a display"), keywords: t("präsentation fernseher apple tv display raum", "präsentation fernseher apple tv display raum presentation screen room cast"), icon: Screencast, run: () => showOnDisplay({ pageId: openPageData.page.id }) }]
+              : []),
             // Folding headings (lib/heading-folds.ts): the page's text, or an open record's.
             ...(["document", "journal", "database"].includes(openPageData.page.kind)
               ? [
@@ -8296,6 +8305,12 @@ export default function WorkspaceApp({
                         <PageMenu.Item className="dropdown-item" onSelect={startPresentation}>
                           <PresentIcon />
                           {t("Präsentieren", "Present")}
+                        </PageMenu.Item>
+                      )}
+                      {presentDisplays && (data.page.kind === "document" || data.page.kind === "whiteboard") && !data.locked && !data.encrypted && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => showOnDisplay({ pageId: data.page.id })}>
+                          <Screencast />
+                          {t("Auf Bildschirm zeigen …", "Show on a display …")}
                         </PageMenu.Item>
                       )}
                       {/* The desktop app: from a browser on a computer, the page
@@ -10768,10 +10783,21 @@ export default function WorkspaceApp({
         onClose={() => setOpenAsMenu(null)}
       />
     )}
+    {presentDisplays && <PresentHost available />}
     {presenting && (
       <Presentation
         html={presenting.html}
         title={presenting.title}
+        // The full screen ends: the display shows the page instead.
+        onShow={
+          presentDisplays && !dataRef.current?.encrypted
+            ? (index) => {
+                const pageId = dataRef.current?.page.id;
+                setPresenting(null);
+                if (pageId) showOnDisplay({ pageId, index });
+              }
+            : undefined
+        }
         onClose={() => {
           setPresenting(null);
           // Back to the document the presentation came from.

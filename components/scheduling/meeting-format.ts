@@ -2,6 +2,7 @@
 // zones to choose from, the address of a meeting. No server imports.
 import type { Recurrence } from "@/lib/recurrence";
 import { clockOptions } from "@/lib/clock";
+import type { EventRoom } from "@/lib/rooms/types";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
 export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean; callRunning: boolean };
@@ -34,6 +35,8 @@ export type MeetingDetail = {
   guest: { url: string; share: string | null } | null;
   poll: { id: string; start: string; startsAt: number; yes: number; maybe: number; no: number; mine: string | null }[] | null;
   waiting: { id: string; name: string; since: number; state: string }[];
+  // Its meeting room (#1472).
+  room?: EventRoom | null;
 };
 
 export const MEETING_HASH = /^#?meetings?(?:\/([0-9a-f-]{36}))?$/i;
@@ -99,5 +102,7 @@ export function formatWhen(ms: number, minutes: number, zone: string, tag: strin
   const end = new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short", timeZone: zone })).format(ms + minutes * 60_000);
   return `${day} – ${end}`;
 }
+// One moment: "22. Dez. 2026, 14:05".
+export const formatMoment = (ms: number, tag: string, zone?: string) => new Intl.DateTimeFormat(tag, clockOptions({ dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) })).format(ms);
 export const formatDay = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(ms);
 export const formatTime = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short" })).format(ms);

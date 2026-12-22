@@ -15,6 +15,7 @@ import type { ChildNode, Element } from "domhandler";
 import { Temporal } from "@js-temporal/polyfill";
 import { validZone } from "./date-values";
 import { fold, icsText, unText } from "./caldav";
+import { windowsZone } from "./windows-zones";
 import { expandRule, type Occurrence, type RuleStart } from "./ical-recurrence";
 
 export type DavMethod = "PROPFIND" | "REPORT" | "GET" | "PUT" | "DELETE";
@@ -405,6 +406,10 @@ export type IcsEvent = {
   // LOCATION as text, and the ORGANIZER's address ("" when none, #1035).
   location: string;
   organizer: string;
+  // Its display name (CN, "" when none).
+  organizerName: string;
+  // CLASS:PRIVATE or CONFIDENTIAL: nothing but its time is anybody's business.
+  confidential: boolean;
   // How the event shows in free/busy: "free" (TRANSP:TRANSPARENT or
   // X-MICROSOFT-CDO-BUSYSTATUS:FREE), "oof" (…BUSYSTATUS:OOF), else "busy".
   show: EventShow;
@@ -426,12 +431,14 @@ const unParam = (value: string) => value.replace(/\^(\^|'|n)/g, (_, c: string) =
 
 const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
 // The IANA zone of a TZID: the name itself, the VTIMEZONE's X-LIC-LOCATION
-// (Thunderbird, Outlook) or the end of a path-like id ("/mozilla.org/…/Europe/Berlin").
+// (Thunderbird, Outlook), Windows' own name (Exchange) or the end of a path-like id ("/mozilla.org/…/Europe/Berlin").
 function zoneOf(tzid: string | undefined, locations: Map<string, string>, fallback: string) {
   if (!tzid) return fallback;
   if (validZone(tzid)) return tzid;
   const located = locations.get(tzid);
   if (located && validZone(located)) return located;
+  const windows = windowsZone(tzid);
+  if (windows && validZone(windows)) return windows;
   const parts = tzid.split("/").filter(Boolean);
   for (let n = Math.min(3, parts.length); n >= 1; n--) {
     const candidate = parts.slice(-n).join("/");
@@ -549,6 +556,8 @@ function eventOf(props: Property[], cal: Calendar, zone: string, recurring: bool
         .slice(0, 200),
       location: unText(get("LOCATION")?.value || ""),
       organizer: mailOf(get("ORGANIZER")?.value || ""),
+      organizerName: unParam(get("ORGANIZER")?.params.CN || "").trim().slice(0, 200),
+      confidential: ["PRIVATE", "CONFIDENTIAL"].includes((get("CLASS")?.value || "").trim().toUpperCase()),
       show: icsShow(get("TRANSP")?.value, get("X-MICROSOFT-CDO-BUSYSTATUS")?.value),
     };
   } catch {
@@ -595,8 +604,35 @@ export type IcsWindow = { from: Temporal.Instant; to: Temporal.Instant };
 // is, a series as its occurrences (RRULE, RDATE, EXDATE and RECURRENCE-ID
 // overrides; at most `max`). `unsupported` names a rule part this engine
 // does not expand – then no occurrences are given.
-export function icsOccurrences(ics: string, zone: string, window: IcsWindow, max = 500): { occurrences: IcsOccurrence[]; series: boolean; unsupported: string | null } | null {
+export type IcsExpansion = { occurrences: IcsOccurrence[]; series: boolean; unsupported: string | null };
+export const icsOccurrences = (ics: string, zone: string, window: IcsWindow, max = 500): IcsExpansion | null => occurrencesIn(readCalendar(ics), zone, window, max);
+// A whole calendar in one text (an ICS feed): each event on its own – a
+// series with its overrides by their UID. null: one that cannot be read.
+export function feedOccurrences(ics: string, zone: string, window: IcsWindow, max = 500): (IcsExpansion | null)[] {
   const cal = readCalendar(ics);
+  const groups: Property[][][] = [];
+  const overrides = new Map<string, Property[][]>();
+  const known = new Map<string, Property[][]>();
+  const uidOf = (event: Property[]) => event.find((p) => p.name === "UID")?.value.trim() || "";
+  for (const event of cal.events) {
+    const uid = uidOf(event);
+    if (uid && event.some((p) => p.name === "RECURRENCE-ID")) {
+      overrides.set(uid, [...(overrides.get(uid) ?? []), event]);
+      continue;
+    }
+    // Some exports list every date under one UID: each is an event.
+    const group = [event];
+    groups.push(group);
+    if (uid && (!known.has(uid) || event.some((p) => p.name === "RRULE"))) known.set(uid, group);
+  }
+  for (const [uid, events] of overrides) {
+    const group = known.get(uid);
+    if (group) group.push(...events);
+    else groups.push(events);
+  }
+  return groups.map((events) => occurrencesIn({ events, locations: cal.locations }, zone, window, max));
+}
+function occurrencesIn(cal: Calendar, zone: string, window: IcsWindow, max: number): IcsExpansion | null {
   if (!cal.events.length) return null;
   const master = masterOf(cal);
   const series = isSeries(cal, master);

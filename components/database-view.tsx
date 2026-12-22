@@ -349,6 +349,8 @@ import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { colorLabel } from "./color-label";
 import { FieldTypeIcon } from "./field-type-icon";
+// The meeting room of a dated record (#1472).
+const RecordRoom = dynamic(() => loadView(() => import("./rooms/record-room").then((m) => ({ default: m.RecordRoom })), { quiet: true }), { ssr: false });
 // The views besides table, board, gallery and list load when a database
 // shows one; their placeholder has the view's shape.
 const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints").then((m) => ({ default: m.DatabaseSprints }))), {
@@ -9655,6 +9657,10 @@ function DatabaseViewBody({
                       {f.id === firstDateId && dateExtras?.recurrence && recurrenceControl(selected)}
                       {f.id === firstDateId && dateExtras?.repeat && (
                         <RecordRepeat row={selected} fields={fields} editable={!!rowEditable(selected)} act={act} autoOpen={openExtra === "repeat"} />
+                      )}
+                      {/* A meeting room for a dated record (#1472). */}
+                      {f.id === firstDateId && !selectedCreating && (
+                        <RecordRoom key={`room-${selected.id}`} workspaceId={page.workspace_id} pageId={page.id} row={selected} fields={fields} views={data.database.views} view={view} editable={!!rowEditable(selected)} />
                       )}
                     </Fragment>
                     )}

@@ -71,6 +71,7 @@ Sobald es Rahmen gibt, erscheint **Präsentieren** in der Leiste unten links; di
 
 - **Sprechernotizen** blendet die Notizen des Rahmens ein.
 - **Referentenansicht** öffnet dieselbe zweite Ansicht wie bei [Dokumenten](/reading-and-presenting#sprechernotizen-und-referentenansicht): aktuelle und nächste Folie, die Notizen und die verstrichene Zeit. Beide Fenster bleiben im Gleichschritt – Blättern geht in jedem von beiden.
+- **Auf Bildschirm zeigen** bringt die Rahmen als Bilder auf einen [Fernseher im Büro](/reading-and-presenting#auf-bildschirm-zeigen). Ein Board ohne Rahmen erscheint als Ganzes. {since=0.16.0}
 
 ## Vorlagen
 

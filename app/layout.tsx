@@ -67,6 +67,7 @@ import "./content-reports.css";
 import "./content-manager.css";
 import "./group-access.css";
 import "./settings-dialog.css";
+import "./displays.css";
 import "./database-phone.css";
 import "./block-display.css";
 import "./consent-embed.css";

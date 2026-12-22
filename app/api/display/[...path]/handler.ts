@@ -1,0 +1,290 @@
+import { z } from "zod";
+import { HttpError, checkOrigin, refuseWhileReadOnly } from "@/lib/auth";
+import { allow } from "@/lib/action-limits";
+import { onShutdown } from "@/lib/cluster/runtime";
+import { ct, localeOfRequest, withContentLocale } from "@/lib/content-locale";
+import { run } from "@/lib/db";
+import { ensureCatalog } from "@/lib/i18n-catalogs-server";
+import { isLocale, pickLocale, type Locale } from "@/lib/i18n";
+import { localizedMessage } from "@/lib/i18n-errors";
+import { withIdempotency } from "@/lib/idempotency";
+import { IDEMPOTENCY_HEADER, isIdempotencyKey } from "@/lib/idempotency-key";
+import { readOnlyState } from "@/lib/instance-read-only";
+import { withReadMemo } from "@/lib/read-memo";
+import { readTextLimited } from "@/lib/request-body";
+import { serverError } from "@/lib/request-context";
+import { roomAction, type RoomAction } from "@/lib/rooms";
+import { signOutDisplay } from "@/lib/displays/admin";
+import { callFollower, joinRoomCall, roomCallAlive, roomCallLeave, roomCallMedia, roomCallToken } from "@/lib/displays/call-rooms";
+import { endShares } from "@/lib/displays/share";
+import { eventText, openDisplayStream } from "@/lib/displays/events";
+import { pollPairing, startPairing } from "@/lib/displays/pairing";
+import { displayNotes } from "@/lib/displays/notes";
+import { displayMove, presentSlide } from "@/lib/displays/present";
+import { MEDIA_WIDTHS, displayContent, displayLocale, displayMedia, displayState, etagOf } from "@/lib/displays/state";
+import { DisplayError, displayRow, tooMany, type DisplayRow } from "@/lib/displays/store";
+import { displayAlive, displayCookie, displayFromRequest } from "@/lib/displays/tokens";
+import type { MediaWidth } from "@/lib/displays/types";
+import { watchDisplay } from "@/lib/displays/watch";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// The displays' own API (#1473, docs/specs/displays.md): everything under
+// /api/display, with the display's token (fpt_…, lib/displays/tokens.ts) –
+// except pairing, which has no credential yet. No person signs in here and
+// no other token is read.
+const noStore = { "Cache-Control": "no-store" };
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...noStore, ...headers } });
+
+// The `code` of refusals that carry none of their own.
+const CODES: Record<number, string> = { 400: "invalid", 401: "unauthorized", 403: "not_allowed", 404: "not_found", 409: "conflict", 410: "ended", 413: "too_large", 423: "read_only", 429: "rate_limited" };
+function failure(e: unknown, locale: Locale, extra: Record<string, unknown> = {}) {
+  const invalid = e instanceof z.ZodError || e instanceof SyntaxError;
+  const status = e instanceof HttpError ? e.status : invalid ? 400 : serverError(e);
+  if (!(e instanceof HttpError) && !invalid) console.error(e);
+  const message = invalid ? "Ungültige Anfrage." : e instanceof HttpError ? e.message : "Fehler";
+  const own = (e as { code?: unknown }).code;
+  const code = e instanceof HttpError && typeof own === "string" ? own : (CODES[status] ?? "error");
+  const retry = e instanceof DisplayError && e.retryAfter ? e.retryAfter : status === 429 ? 60 : 0;
+  return json({ error: localizedMessage(message, locale), code, ...extra }, status, retry ? { "Retry-After": String(retry) } : {});
+}
+
+type Context = { params: Promise<{ path: string[] }> };
+// Errors in the language of ?lang=, else Accept-Language.
+async function answer(req: Request, work: (locale: Locale) => Promise<Response>): Promise<Response> {
+  const wanted = new URL(req.url).searchParams.get("lang");
+  const locale = wanted ? (isLocale(wanted) ? wanted : pickLocale(null, wanted)) : localeOfRequest(req);
+  await ensureCatalog(locale);
+  return await withContentLocale(locale, async () =>
+    withReadMemo(async () => {
+      try {
+        return await work(locale);
+      } catch (e) {
+        return failure(e, locale);
+      }
+    }),
+  );
+}
+async function signedIn(req: Request) {
+  const found = await displayFromRequest(req);
+  if (!allow(`display:${found.display.id}`, 120, 60_000)) throw tooMany(60);
+  return found;
+}
+const body = async (req: Request, limit = 8_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as Record<string, unknown>;
+const notFound = () => new DisplayError(404, "not_found", "Nicht gefunden.");
+
+const notModified = (req: Request, etag: string) => (req.headers.get("if-none-match") ?? "").split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
+function withEtag(req: Request, etag: string, value: unknown) {
+  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  return notModified(req, etag) ? new Response(null, { status: 304, headers }) : json(value, 200, headers);
+}
+
+/* ---------- Events ---------- */
+
+const PING_MS = 20_000;
+// What changed without anybody telling the display – a page was edited, a
+// person lost access, the clock moved on: looked up on every second ping.
+const LOOK_EVERY = 2;
+type Seen = { etag: string; revs: Map<string, string> };
+const seenOf = async (display: DisplayRow): Promise<Seen> => {
+  const { state, etag } = await displayState(display);
+  return { etag, revs: new Map(state.playlist.items.map((i) => [i.id, i.rev])) };
+};
+async function events(req: Request, display: DisplayRow, tokenHash: string) {
+  const encoder = new TextEncoder();
+  let seen = await seenOf(display);
+  let stop = () => {};
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+      let round = 0;
+      let busy = false;
+      const ping = setInterval(async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          // The token and the instance's switch, on every ping: a removed
+          // display's stream ends, its reconnect gets the 401.
+          const current = await displayAlive(display.id, tokenHash);
+          if (!current) return stop();
+          send(": ping\n\n");
+          if (++round % LOOK_EVERY) return;
+          follow();
+          const next = await seenOf(current);
+          if (next.etag !== seen.etag) {
+            for (const [id, rev] of next.revs) if (seen.revs.has(id) && seen.revs.get(id) !== rev) send(eventText("content", { id, rev }));
+            send(eventText("state"));
+          }
+          seen = next;
+        } catch {
+          stop();
+        } finally {
+          busy = false;
+        }
+      }, PING_MS);
+      // Captions, recordings and the end of the call its room is in (§8).
+      const calls = callFollower(display.id, (data) => {
+        try {
+          send(eventText("call", data));
+        } catch {
+          stop();
+        }
+      });
+      const follow = () => void calls.follow().catch((error) => console.error("A display does not follow its call", error));
+      // Presentations and live notes show at once what changed.
+      const unwatch = watchDisplay(display.id, send);
+      const close = openDisplayStream(display.id, { send, stop: () => stop(), onState: follow });
+      follow();
+      // The instance stops: the display reconnects to another one.
+      const forget = onShutdown(() => stop());
+      stop = () => {
+        clearInterval(ping);
+        calls.close();
+        unwatch();
+        close();
+        forget();
+        try {
+          controller.close();
+        } catch {}
+      };
+      req.signal.addEventListener("abort", () => stop());
+      send(": connected\n\n");
+    },
+    cancel() {
+      stop();
+    },
+  });
+  return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
+}
+
+/* ---------- Methods ---------- */
+
+export async function GET(req: Request, { params }: Context) {
+  const path = (await params).path;
+  return answer(req, async () => {
+    const { display, tokenHash } = await signedIn(req);
+    if (path.length === 1 && path[0] === "state") {
+      const { state, etag } = await displayState(display);
+      return withEtag(req, etag, state);
+    }
+    if (path.length === 1 && path[0] === "events") return await events(req, display, tokenHash);
+    if (path.length === 2 && path[0] === "content") {
+      const { body, etag } = await displayContent(display, path[1]);
+      return withEtag(req, etag, body);
+    }
+    if (path.length === 4 && path[0] === "present" && path[2] === "slides") {
+      const index = /^\d{1,6}$/.test(path[3]) ? Number(path[3]) : -1;
+      if (index < 0) throw new DisplayError(400, "invalid", "Ungültige Anfrage.");
+      const slide = await presentSlide(display, path[1], index);
+      return withEtag(req, etagOf(slide), slide);
+    }
+    if (path.length === 1 && path[0] === "notes") {
+      const notes = await displayNotes(display);
+      return withEtag(req, etagOf(notes), notes);
+    }
+    if (path.length === 2 && path[0] === "media") {
+      const wanted = Number(new URL(req.url).searchParams.get("w") ?? 1920);
+      if (!(MEDIA_WIDTHS as readonly number[]).includes(wanted)) throw new DisplayError(400, "invalid", "Ungültige Anfrage.");
+      const picture = await displayMedia(display, path[1], wanted as MediaWidth);
+      if (!picture) throw notFound();
+      const headers = { ETag: picture.etag, "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" };
+      if (notModified(req, picture.etag)) return new Response(null, { status: 304, headers });
+      return new Response(new Uint8Array(picture.bytes), { headers: { ...headers, "Content-Type": picture.mime, "Content-Length": String(picture.bytes.length) } });
+    }
+    throw notFound();
+  });
+}
+
+const line = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.slice(0, max) : ""), z.string());
+const heartbeat = z.object({
+  appVersion: line(40),
+  osVersion: line(40),
+  showing: line(64),
+  error: line(120),
+  uptime: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), 1e10) : null), z.number().nullable()),
+});
+const CALL_ACTIONS: Record<string, (display: DisplayRow, input: unknown) => Promise<unknown>> = {
+  "call/join": (display, input) => joinRoomCall(display, input, displayLocale(display)),
+  "call/token": (display, input) => roomCallToken(display, input),
+  "call/media": (display, input) => roomCallMedia(display, input),
+  "call/alive": (display, input) => roomCallAlive(display, input),
+  "call/leave": (display, input) => roomCallLeave(display, input),
+};
+const ROOM_ACTIONS: readonly string[] = ["book", "checkin", "extend", "end"] satisfies RoomAction[];
+
+export async function POST(req: Request, context: Context) {
+  const path = (await context.params).path;
+  const address = path.join("/");
+  return answer(req, async (locale) => {
+    if (address === "pair" || address === "pair/poll") {
+      await refuseWhileReadOnly(req);
+      const input = await body(req, 4_000);
+      // A browser names its origin: only the instance's own page pairs one
+      // (and gets the cookie). The app sends none.
+      if (req.headers.get("origin") !== null || input.platform === "web") await checkOrigin(req);
+      if (address === "pair") return json(await startPairing(req.headers, input), 201);
+      const polled = await pollPairing(input);
+      if (polled.state === "waiting") return json(polled);
+      const { platform, token, ...rest } = polled;
+      // In a browser the token never reaches the page.
+      return platform === "web" ? json(rest, 200, { "Set-Cookie": displayCookie(token) }) : json({ ...rest, token });
+    }
+    if (address === "heartbeat") {
+      const { display } = await signedIn(req);
+      const b = heartbeat.parse(await body(req));
+      if (!(await readOnlyState()).readOnly)
+        await run("UPDATE displays SET last_seen_at=?,app_version=?,os_version=?,showing=?,error=?,uptime=? WHERE id=?", Date.now(), b.appVersion, b.osVersion, b.showing, b.error, b.uptime, display.id);
+      return json({ ok: true });
+    }
+    const { display } = await signedIn(req);
+    if (path.length === 2 && path[0] === "present") {
+      await refuseWhileReadOnly(req);
+      return json(await displayMove(display, path[1], await body(req)));
+    }
+    if (path.length === 2 && path[0] === "room" && ROOM_ACTIONS.includes(path[1])) {
+      await refuseWhileReadOnly(req);
+      if (!isIdempotencyKey(req.headers.get(IDEMPOTENCY_HEADER))) throw new DisplayError(400, "idempotency_key_required", ct("Der Header Idempotency-Key fehlt.", "The Idempotency-Key header is missing."));
+      const roomId = display.room_id;
+      if (!roomId) throw new DisplayError(403, "not_allowed", ct("Diesem Display ist kein Raum zugeordnet.", "No room is assigned to this display."));
+      const fresh = async () => (await displayState((await displayRow(display.id)) ?? display)).state;
+      // Stored for a retry is only that it was done; the state in the
+      // answer is always the current one.
+      const acted = await withIdempotency(async (request: Request) => {
+        try {
+          await roomAction(roomId, path[1] as RoomAction, await body(request), { displayId: display.id, displayName: display.name }, Date.now());
+          return json({ ok: true });
+        } catch (e) {
+          const conflict = e instanceof HttpError && e.status === 409;
+          return failure(e, locale, conflict ? { state: await fresh() } : {});
+        }
+      })(req);
+      return acted.status === 200 ? json({ ok: true, state: await fresh() }) : acted;
+    }
+    const inCall = CALL_ACTIONS[address];
+    if (inCall) {
+      await refuseWhileReadOnly(req);
+      return json(await inCall(display, await body(req)));
+    }
+    if (address === "share/stop") {
+      await refuseWhileReadOnly(req);
+      await endShares(display.id);
+      return json({ ok: true });
+    }
+    throw notFound();
+  });
+}
+
+export async function DELETE(req: Request, { params }: Context) {
+  const path = (await params).path;
+  return answer(req, async () => {
+    if (path.join("/") !== "token") {
+      await signedIn(req);
+      throw notFound();
+    }
+    const { display, via } = await signedIn(req);
+    await refuseWhileReadOnly(req);
+    await signOutDisplay(display);
+    return json({ ok: true }, 200, via === "cookie" ? { "Set-Cookie": displayCookie("") } : {});
+  });
+}

@@ -286,6 +286,15 @@ const config: NextConfig = {
         source,
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       })),
+      // The display's service worker (#1474) looks after /display, one level
+      // above its own folder.
+      {
+        source: "/display/sw.js",
+        headers: [
+          { key: "Service-Worker-Allowed", value: "/display" },
+          { key: "Cache-Control", value: "no-cache" },
+        ],
+      },
       // Files (lib/file-response.ts): kept by the browser and asked for
       // again each time – "no-cache" with an ETag; the read permission is
       // checked on every request and an unchanged file answers 304.
@@ -307,6 +316,8 @@ const config: NextConfig = {
         "/api/share/:token/board",
         // A call's events (#952).
         "/api/calls/stream",
+        // A display's events (#1473).
+        "/api/display/events",
       ].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "private, no-store, no-transform" }],

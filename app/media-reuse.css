@@ -39,6 +39,9 @@
   flex: 1 1 200px;
   min-width: 0;
   display: flex;
+  /* A label is a column elsewhere. */
+  flex-direction: row;
+  margin-bottom: 0;
   align-items: center;
   gap: 6px;
   color: var(--secondary);

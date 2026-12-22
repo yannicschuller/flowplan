@@ -15,6 +15,7 @@ import {
   MapTrifold,
   Notepad,
   Monitor,
+  Screencast,
   PlayCircle,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -34,6 +35,7 @@ import { useTextStyle } from "./text-style-tools";
 import { pdfPageCount, setEmbedLoaded } from "./embed-item";
 import { useBoardLinks } from "./board-links";
 import { boardDeck, useBoardPresenter } from "./board-presenter";
+import { showOnDisplay, usePresentDisplays } from "../displays/show-on-display";
 import type { PageRef, RowCard } from "./render";
 import { connectorPoint, type Point, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { contentBounds } from "@/lib/whiteboard-geometry";
@@ -405,6 +407,7 @@ export function useBoardExtras(api: BoardApi) {
     () => (currentSlide ? frameMembers(currentSlide, items, (end) => connectorPoint(end, byId)) : null),
     [currentSlide, items, byId],
   );
+  const onDisplay = usePresentDisplays();
   const openPresenter = useBoardPresenter({
     active: presenting !== null,
     index: presenting ?? 0,
@@ -920,6 +923,11 @@ export function useBoardExtras(api: BoardApi) {
       <button aria-label={t("Referentenansicht", "Presenter view")} title={t("Referentenansicht in neuem Fenster", "Presenter view in a new window")} onClick={openPresenter}>
         <Monitor size={18} />
       </button>
+      {onDisplay && (
+        <button aria-label={t("Auf Bildschirm zeigen", "Show on a display")} title={t("Auf Bildschirm zeigen", "Show on a display")} onClick={() => showOnDisplay({ pageId: api.pageId, index: presenting ?? 0 })}>
+          <Screencast size={18} />
+        </button>
+      )}
     </>
   );
   return {
