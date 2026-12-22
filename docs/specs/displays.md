@@ -497,13 +497,13 @@ Somebody in a running call sends it here. The state then has
 ```
 
 and the display joins **by itself**, nobody presses anything. `by` is a name
-or null; `title` is "Meeting" (in `lang`) on a room's display and the call's
+or empty; `title` is "Meeting" (in `lang`) on a room's display and the call's
 own title on a display of one's own. `listens: true`: a display of one's own
 (kind `wall`), which only watches and listens.
 
 - **Join** with `POST /api/display/call/join { "callId": sent.callId }` as soon
   as `sent` appears. The answer is that of any join, with
-  `"sent": { "by": "Anna Berg" | null, "speak": true | false }` and `publish`
+  `"sent": { "by": "Anna Berg", "speak": true | false }` and `publish`
   false for everything. Token, `media`, `alive`, events and reconnecting are
   the same as in any call. A display that has not joined after 3 minutes is
   taken out and the room is free again.
