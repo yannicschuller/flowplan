@@ -163,7 +163,7 @@ test("switches: data attributes only off Flowplan's layout, mirrored on <html>",
   assert.deepEqual(T.switchAttributes({}), {});
   assert.deepEqual(T.switchAttributes(T.FLOWPLAN_THEME.switches), {});
   assert.deepEqual(T.switchAttributes(T.CLEAR_THEME.switches), {
-    "data-ui-sidebar": "notion",
+    "data-ui-sidebar": "plain",
     "data-ui-sidebar-footer": "",
     "data-ui-active-row": "quiet",
     "data-ui-property-row": "hover",
@@ -172,7 +172,7 @@ test("switches: data attributes only off Flowplan's layout, mirrored on <html>",
   });
   const root = document.documentElement;
   client.setUiSwitchesLocal(T.CLEAR_THEME.switches, T.themeBackground(T.CLEAR_THEME));
-  assert.equal(root.getAttribute("data-ui-sidebar"), "notion");
+  assert.equal(root.getAttribute("data-ui-sidebar"), "plain");
   assert.equal(root.dataset.themeBgLight, "#ffffff");
   assert.equal(root.dataset.themeBgDark, "#202020");
   assert.equal(client.uiSwitches().formattingToolbar, "on-demand");

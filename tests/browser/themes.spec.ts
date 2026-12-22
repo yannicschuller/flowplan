@@ -27,7 +27,7 @@ test("apply a theme in the settings, see it on the next page load, switch back",
   await page.goto("/#settings/appearance/theme-gallery");
   const clear = page.locator('.theme-card[data-theme-id="clear"]');
   await clear.getByRole("button", { name: "Verwenden" }).click({ timeout: 30_000 });
-  await expect(page.locator("html")).toHaveAttribute("data-ui-sidebar", "notion");
+  await expect(page.locator("html")).toHaveAttribute("data-ui-sidebar", "plain");
   await expect.poll(() => rootVar(page, "--bg")).toBe("#ffffff");
   await expect.poll(() => rootVar(page, "--blue")).toBe("#0069c4");
   await expect(clear).toHaveClass(/active/);
@@ -44,7 +44,7 @@ test("apply a theme in the settings, see it on the next page load, switch back",
 
   // Back to the workspace's theme (Flowplan): nothing of the theme stays.
   await page.getByLabel("Dein Theme").selectOption("");
-  await expect(page.locator("html")).not.toHaveAttribute("data-ui-sidebar", "notion");
+  await expect(page.locator("html")).not.toHaveAttribute("data-ui-sidebar", "plain");
   await expect.poll(() => rootVar(page, "--bg")).toBe("#fcfbf8");
   await expect(page.locator("style[data-ui-theme]")).toHaveCount(0);
 });
