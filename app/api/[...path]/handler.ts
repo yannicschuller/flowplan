@@ -50,7 +50,7 @@ import { pendingRestore } from "@/lib/instance-backup";
 import { linkedDatabaseData } from "@/lib/linked-databases";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
-import { buildPackage, importPackage, packageDraft, packagePreview, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
+import { buildPackage, importPackage, packageDraft, packagePreviewFor, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/lib/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/lib/inline-comments";
 import { after } from "next/server";
@@ -2287,7 +2287,7 @@ async function handlePOST(
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       if (file.size > 25 * 1024 * 1024) throw new HttpError(413, "Die Vorlage darf höchstens 25 MB groß sein.");
       const pkg = await readPackage(Buffer.from(await file.arrayBuffer()));
-      if (data.get("preview") === "1") return NextResponse.json(packagePreview(pkg), { headers: { "Cache-Control": "no-store" } });
+      if (data.get("preview") === "1") return NextResponse.json(await packagePreviewFor(user, pkg), { headers: { "Cache-Control": "no-store" } });
       return NextResponse.json(
         await importPackage(user, pkg, {
           workspaceId: data.get("workspaceId"),

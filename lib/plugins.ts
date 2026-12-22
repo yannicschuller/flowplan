@@ -31,6 +31,7 @@ import {
 } from "./plugin-protocol";
 import type { Field, Identity, Page } from "./types";
 import { flowletHashes, flowletView, flowletsOn, forgetBundle } from "./flowlets";
+import { flowletOrigin } from "./flowlet-signature";
 
 const uuid = z.uuid();
 type PluginRow = {
@@ -50,6 +51,7 @@ type PluginRow = {
   kind?: string;
   active_version?: string | null;
   blocked?: number;
+  marketplace?: string | null;
 };
 const isBundle = (row: PluginRow) => row.kind === "bundle";
 export type PluginFetcher = (url: string) => Promise<{ url: string; status: number; body: string }>;
@@ -137,6 +139,8 @@ export async function anyPluginView(row: PluginRow, withSettings = true) {
     hash: flowlet.hash,
     dataSources: flowlet.dataSources,
     consent: flowlet.consent,
+    publisher: flowlet.publisher,
+    marketplace: flowletOrigin(row.marketplace),
     sdk: flowlet.sdk,
   };
 }
