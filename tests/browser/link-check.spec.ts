@@ -80,10 +80,8 @@ test("links of the view are checked, taken over and written into properties", as
   await expect(chip("Erreichbar 3")).toBeVisible();
 
   // The result and the day into new properties.
-  await dialog.getByRole("combobox", { name: "Ergebnis" }).click();
-  await page.getByRole("option", { name: "Neue Eigenschaft „Link-Status“" }).click();
-  await dialog.getByRole("combobox", { name: "Datum der Prüfung" }).click();
-  await page.getByRole("option", { name: "Neue Eigenschaft „Link geprüft am“" }).click();
+  await dialog.getByRole("combobox", { name: "Ergebnis" }).selectOption({ label: "Neue Eigenschaft „Link-Status“" });
+  await dialog.getByRole("combobox", { name: "Datum der Prüfung" }).selectOption({ label: "Neue Eigenschaft „Link geprüft am“" });
   await dialog.getByRole("button", { name: "Schreiben", exact: true }).click();
   await expect(dialog.getByText("In 5 Einträge geschrieben.")).toBeVisible();
   const fields = (await load()).database.fields as { id: string; name: string }[];

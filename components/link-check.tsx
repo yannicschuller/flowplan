@@ -313,10 +313,10 @@ export default function LinkCheckDialog({
                       <span className="link-check-address">
                         <LinkValue type="url" value={r.value} />
                         {r.address && (
-                          <>
+                          <span className="link-check-new">
                             <ArrowRight size={12} role="img" aria-label={t("jetzt", "now")} />
                             <LinkValue type="url" value={r.address} />
-                          </>
+                          </span>
                         )}
                       </span>
                       {text && <small className="muted">{text}</small>}

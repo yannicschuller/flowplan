@@ -80,6 +80,15 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.link-check-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.link-check-new svg {
+  flex: none;
+}
 .link-check-store {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
