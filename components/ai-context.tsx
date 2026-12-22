@@ -13,7 +13,7 @@ import { Cloud, DeviceMobile, HardDrives } from "@phosphor-icons/react";
 import { aiLocale } from "@/lib/i18n";
 import { AI_PROVIDER_NAMES, AI_PROVIDER_NAMES_EN, type AiFeature, type AiStatus } from "@/lib/ai/features";
 import { aiPageReadable, aiUsable } from "@/lib/ai/client";
-import { aiRoute, checkDeviceAi, deviceAiState, subscribeDeviceAi, type AiRoute, type DeviceAiState } from "@/lib/ai/device";
+import { aiRoute, checkDeviceAi, DEVICE_MODEL_NAME, deviceAiState, deviceModel, subscribeDeviceAi, type AiRoute, type DeviceAiState } from "@/lib/ai/device";
 import { useLocale, useT } from "./i18n";
 import { AiModelSelect } from "./ai-model-choice";
 
@@ -86,11 +86,13 @@ export function aiProviderFooter(provider: AiStatus["provider"], t: (de: string,
   const parts = [name, provider.model].filter(Boolean);
   return `${parts.join(" · ")} · ${provider.local ? t("lokal", "local") : t(`Daten gehen an ${provider.host || name}`, `Data goes to ${provider.host || name}`)}`;
 }
-// Where a result came from: Apple's model on this device.
+// Where a result came from: the device's own model (Apple Intelligence,
+// Gemini Nano on Android).
 export function DeviceAiChip() {
   const t = useT();
+  const name = DEVICE_MODEL_NAME[deviceModel()];
   return (
-    <span className="ai-device-chip" title={t("Mit Apple Intelligence auf diesem Gerät erstellt – der Text hat das Gerät nicht verlassen.", "Made with Apple Intelligence on this device – the text did not leave the device.")}>
+    <span className="ai-device-chip" title={t(`Mit ${name} auf diesem Gerät erstellt – der Text hat das Gerät nicht verlassen.`, `Made with ${name} on this device – the text did not leave the device.`)}>
       <DeviceMobile size={12} weight="bold" aria-hidden />
       {t("Auf diesem Gerät", "On this device")}
     </span>
@@ -104,7 +106,7 @@ export function AiProviderFooter({ device = false }: { device?: boolean }) {
     return (
       <p className="ai-footer device" title={t("Der Text verlässt das Gerät nicht.", "The text does not leave the device.")}>
         <DeviceMobile size={13} aria-hidden />
-        <span>{t("Apple Intelligence · nur auf diesem Gerät", "Apple Intelligence · only on this device")}</span>
+        <span>{t(`${DEVICE_MODEL_NAME[deviceModel()]} · nur auf diesem Gerät`, `${DEVICE_MODEL_NAME[deviceModel()]} · only on this device`)}</span>
       </p>
     );
   const provider = status?.provider || null;
