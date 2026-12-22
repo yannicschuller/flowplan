@@ -48362,7 +48362,7 @@ html.native-app body {
   cursor: pointer;
 }
 /* On a phone the date, a person and + share one line. */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .meeting-meta {
     gap: 4px;
   }
