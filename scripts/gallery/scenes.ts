@@ -739,11 +739,12 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   });
   await ctx.open(`#page=${id}`);
   await documentReady(page);
-  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-  await page.evaluate(() => {
-    location.hash = "home";
-  });
-  await reloaded;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
   await page.evaluate((hash) => {
     location.hash = hash;
   }, `page=${id}`);
@@ -5635,9 +5636,8 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await waitDialog(page, "New page");
       await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
-      const chooser = page.waitForEvent("filechooser");
-      await button(dialog(page, "New page"), "Upload file…").click();
-      await (await chooser).setFiles({
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(dialog(page, "New page"), "Upload file …").click()]);
+      await chooser.setFiles({
         name: "Budget 2026.xlsx",
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await excelWorkbook({
