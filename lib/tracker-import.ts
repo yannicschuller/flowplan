@@ -10,7 +10,7 @@ import { all, id, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { requireMember, spaceRole } from "./permissions";
 import { createPage } from "./seed";
-import { htmlState, escaped } from "./document-server";
+import { storedDocument, escaped } from "./document-server";
 import { markdownToHtml } from "./markdown-import";
 import { ct } from "./content-locale";
 import type { Field, Identity, Space, View } from "./types";
@@ -251,6 +251,7 @@ export async function importTracker(user: Identity, workspaceId: string, spaceId
       if (r.key) ids.set(r.key, rid);
       // Jira and Trello values are plain text; formatted text properties
       // (#126) keep "*" and "_" as written.
+      const document = r.html ? storedDocument(r.html) : null;
       const cells = escapeFormattedCells(Object.fromEntries(Object.entries(r.cells).filter(([k]) => draft.fields.some((f) => f.id === k))), draft.fields).cells;
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",
@@ -260,9 +261,9 @@ export async function importTracker(user: Identity, workspaceId: string, spaceId
         i,
         user.id,
         user.id,
-        r.html,
+        document?.html ?? "",
       );
-      if (r.html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(r.html), r.html, id());
+      if (document) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, document.state, document.html, id());
       for (const c of r.comments.slice(0, 200)) {
         const prefix = [c.author, c.at].filter(Boolean).join(", ");
         await run(

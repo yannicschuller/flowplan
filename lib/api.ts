@@ -387,6 +387,7 @@ import {
   applyDocumentUpdate,
   cleanHtml,
   htmlState,
+  storedDocument,
   stateHtml,
   markdownHtml,
   escaped,
@@ -2074,11 +2075,11 @@ async function runCommand(
               .object({ html: z.string().max(2_000_000) })
               .parse(p.data);
             assertDocumentFits(doc.html);
-            const html = rewriteHtml(doc.html);
+            const stored = storedDocument(rewriteHtml(doc.html));
             await run(
               "UPDATE documents SET html=?,state=? WHERE page_id=?",
-              html,
-              htmlState(html),
+              stored.html,
+              stored.state,
               np,
             );
           } else {
@@ -2786,13 +2787,10 @@ async function runCommand(
           host.journal_date ? host.parent_id : host.id,
         );
         await run("UPDATE pages SET synced=1 WHERE id=?", sid);
-        if (html)
-          await run(
-            "UPDATE documents SET html=?,state=? WHERE page_id=?",
-            cleanHtml(html),
-            htmlState(html),
-            sid,
-          );
+        if (html) {
+          const stored = storedDocument(html);
+          await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, sid);
+        }
         result = { id: sid };
         break;
       }
@@ -4244,7 +4242,8 @@ async function runCommand(
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
           const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
-          const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]!) : "";
+          const html = documents?.[i] || (contents?.[i] ? importContentHtml(contents[i]!) : "");
+          const document = html ? storedDocument(html) : null;
           const created = createdTimes[i];
           await run(
             `INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,number${created != null ? ",created_at" : ""}) VALUES(?,?,?,?,?,?,?,?${created != null ? ",?" : ""})`,
@@ -4264,12 +4263,12 @@ async function runCommand(
             start + at,
             user.id,
             user.id,
-            html,
+            document?.html ?? "",
             // A number of the file, or the next one (the insert trigger).
             ticketNumbers?.[i] ?? kept?.numbers.get(i) ?? null,
             ...(created != null ? [nowText(created)] : []),
           );
-          if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
+          if (document?.html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, document.state, document.html, id());
           if (contactsImport) await afterContactWrite(pid(), rid);
         }));
         // The notes (#1285): on each added or updated (or unchanged) record;
@@ -5679,7 +5678,8 @@ async function runCommand(
           break;
         }
         const created = await createPage(wid(), sid, user.id, title.slice(0, 200), "document");
-        await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, htmlState(body), created);
+        const stored = storedDocument(body);
+        await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, created);
         result = { id: created };
         break;
       }
