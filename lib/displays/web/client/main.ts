@@ -4,7 +4,7 @@
 // the document, nothing kept that the playlist does not name any more.
 import type { DisplayTexts } from "../texts";
 import { Failure, request, setRequestLang, uuid, type Answer } from "./api";
-import { Call, setLiveSource, Watch } from "./call";
+import { Call, setLiveVersion, Watch } from "./call";
 import { hour, jumped, longDate, now, say, setLocale, setTexts, sync, time } from "./clock";
 import { contentView } from "./content";
 import { clear, h } from "./dom";
@@ -33,7 +33,7 @@ const POLL_MS = 60_000,
 const data = JSON.parse(document.getElementById("display-data")!.textContent || "{}") as { version: string; lang: string; live: string; texts: DisplayTexts };
 setTexts(data.texts);
 setRequestLang(data.lang);
-setLiveSource(data.live);
+setLiveVersion(data.live);
 setLocale({ lang: data.lang, zone: "UTC", hour12: false });
 
 const root = document.documentElement;

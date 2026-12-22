@@ -31,7 +31,7 @@ const text = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;
 
 export function displayPage(locale: Locale, name: string, version: string) {
   // As text of an element, never as a script: "<" escaped, so no text ends it.
-  const data = JSON.stringify({ version, lang: locale, live: `/display/live.js?v=${DISPLAY_ASSETS.live}`, texts: displayTexts(locale) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ version, lang: locale, live: DISPLAY_ASSETS.live, texts: displayTexts(locale) }).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="${text(locale)}" data-theme="dark">
 <head>

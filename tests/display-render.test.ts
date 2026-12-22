@@ -282,6 +282,15 @@ test("a chart has at most 40 points, the rest summed up as Other", async () => {
 
 // ---- Documents ----
 
+test("a table of contents covers spoilers and leaves suggestions out, whatever the text holds", async () => {
+  const doc = await page("document", "Contents");
+  await write(doc, `<div data-toc-block=""></div><h1>Winner: <span data-spoiler="">Ben <strong>Kurz</strong></span> &lt;script&gt;</h1><h2>Rest <span data-suggestion="insert">draft</span>day</h2><p>Text</p>`);
+  const { blocks } = (await shown("page", { pageId: doc })).body;
+  assert.doesNotMatch(JSON.stringify(blocks), /Ben|Kurz|draft/);
+  const list = blocks.find((b) => b.type === "list");
+  if (list) assert.deepEqual((list as Extract<Block, { type: "list" }>).items.map((i) => spansText(i.spans)), ["Winner: ••• <script>", "Rest day"]);
+  else assert.fail("no table of contents");
+});
 test("every node type of the document schema has a form or a name", async () => {
   const host = await page("document", "Everything");
   const linked = await page("document", "Handbook"),

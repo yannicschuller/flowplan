@@ -16,14 +16,14 @@ const ALIVE_MS = 15_000,
 
 /* ---------- Loading ---------- */
 
-let source = "";
-export const setLiveSource = (src: string) => void (source = src);
+let version = "";
+export const setLiveVersion = (v: string) => void (version = v);
 let loading: Promise<Connect> | null = null;
 function live(): Promise<Connect> {
   if (!loading) {
     loading = new Promise<Connect>((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = source;
+      script.src = `/display/live.js?v=${encodeURIComponent(version)}`;
       script.onload = () => {
         const connect = (window as unknown as { flowplanLive?: Connect }).flowplanLive;
         // Loaded, but this browser is too old for it.
