@@ -17,7 +17,7 @@ Admins legen Räume unter **Einstellungen → Instanz → Räume** an. Solange e
 | **Alle Arbeitsbereiche dürfen buchen** | Ausgeschaltet wählst du die Arbeitsbereiche, die den Raum sehen und buchen. |
 | **Einchecken nötig** | Checkt in der eingestellten Zeit niemand ein (Standard 10 Minuten), wird der Raum wieder frei ([unten](#einchecken)). |
 | **Spontan am Display buchen** | Wie lange eine Buchung direkt am Raum-Display höchstens dauert, oder **Nicht erlaubt**. |
-| **QR-Codes am Raum-Display** | Codes, die Gäste dort scannen, etwa für das WLAN (`WIFI:T:WPA;S:Name;P:Passwort;;`). Mitglieder sehen sie bei der Auswahl nicht. |
+| **QR-Codes am Raum-Display** | Codes, die Gäste dort scannen, etwa für das WLAN (`WIFI:T:WPA;S:Name;P:Passwort;;`), je höchstens 213 Zeichen. Mitglieder sehen sie bei der Auswahl nicht. |
 
 Mit den Pfeilen änderst du die Reihenfolge in der Auswahl. Löschst du einen Raum, bleiben die Termine ohne Raum bestehen; wer sie organisiert, bekommt eine Nachricht.
 

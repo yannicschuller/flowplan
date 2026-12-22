@@ -16,7 +16,7 @@ import { Modal, api } from "../../ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs } from "./parts";
-import { QrCodes } from "./qr-codes";
+import { QrCodes, qrReady } from "./qr-codes";
 import "@/app/rooms.css";
 
 type Data = { rooms: AdminRoom[]; workspaces: { id: string; name: string }[]; equipment: string[] };
@@ -151,7 +151,7 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
   const [status, run] = useSaveState();
   const change = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
-  const valid = d.name.trim() && d.capacity >= 1 && (d.allWorkspaces || d.workspaces.length > 0) && d.guestQr.every((g) => g.title.trim() && g.qr.trim());
+  const valid = d.name.trim() && d.capacity >= 1 && (d.allWorkspaces || d.workspaces.length > 0) && d.guestQr.every(qrReady);
   const save = () =>
     void run(async () => {
       const words = own.split(",").map((w) => w.trim()).filter(Boolean);

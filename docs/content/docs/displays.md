@@ -14,12 +14,28 @@ Displays sind ausgeschaltet, bis eine Administratorin oder ein Administrator dor
 
 ## Ein Display koppeln {since=0.16.0}
 
-1. Öffne Flowplan auf dem Bildschirm. Er zeigt einen Code aus acht Zeichen und einen QR-Code, zehn Minuten lang gültig.
+1. Öffne Flowplan auf dem Bildschirm, zum Beispiel [im Browser](#im-browser). Er zeigt einen Code aus acht Zeichen und einen QR-Code, zehn Minuten lang gültig.
 2. Gib den Code unter **Einstellungen → Instanz → Displays** ein oder scanne den QR-Code mit dem Handy.
 3. Prüfe das angezeigte Gerät. **Koppel es nur, wenn du genau diesen Code auf dem Bildschirm vor dir siehst**; sonst **Ablehnen**.
 4. Wähle Arbeitsbereich, Name und Art (**Anzeige im Büro**, **Im Besprechungsraum**, **An der Tür**), bei Bedarf den [Raum](/rooms), dessen Buchungen es zeigt. War das Gerät schon einmal gekoppelt, ist sein bisheriger Eintrag vorausgewählt. Danach öffnet sich das Display, und du legst die Inhalte fest.
 
 Du koppelst nur in Arbeitsbereiche, in denen du selbst Mitglied bist. Ein Display, das sich abgemeldet hat, bleibt in der Liste; beim nächsten Koppeln übernimmst du unter **Eintrag** seine Playlist und seinen Zeitplan.
+
+## Im Browser {since=0.16.0}
+
+Jedes Gerät mit einem aktuellen Browser kann ein Display sein: ein Fernseher, ein Fire TV, ein Raspberry Pi oder ein Tablet neben der Tür.
+
+1. Öffne auf dem Gerät `https://<deine-instanz>/display`. Eine Anmeldung ist nicht nötig.
+2. Kopple es mit dem angezeigten Code, wie oben beschrieben.
+3. Leg unter **Einstellungen → Instanz → Displays** seine Inhalte oder seinen Raum fest. Änderungen erscheinen sofort.
+
+Das Gerät bleibt gekoppelt, auch nach einem Neustart. Für den Dauerbetrieb richtest du den Browser so ein, dass er die Adresse beim Einschalten im Vollbild öffnet (Kioskmodus). Sonst hilft die Schaltfläche **Vollbild** neben dem Code.
+
+- **Bedienung:** Pfeiltasten und Enter der Fernbedienung oder Touch. Bei einem Display mit Raum zeigt eine Berührung den Raum für eine Minute.
+- **Browser:** Chrome ab 68, Safari ab 12, Firefox ab 78. Bei Fernsehern sind das LG ab webOS 5 und Samsung ab Tizen 5.5, beide von 2020. Ist dein Fernseher älter, schließ ein kleines Gerät an.
+- **HTTPS:** Nur über HTTPS kann die Seite das Gerät wach halten und auch dann starten, wenn der Server gerade nicht erreichbar ist.
+- **Ohne Verbindung** laufen die zuletzt geladenen Inhalte weiter. Nach 2 Minuten erscheint ein Hinweis, nach 15 Minuten gelten Buchungen nicht mehr als aktuell. Antwortet der Server wieder, geht es von selbst weiter.
+- **Dauerbetrieb:** Gegen Einbrennen verschiebt sich das Bild alle 3 Minuten leicht. Läuft die Seite länger als 20 Stunden, lädt sie sich nachts zwischen 2 und 5 Uhr neu.
 
 ## Inhalte und Leserechte {since=0.16.0}
 

@@ -60,6 +60,8 @@ test("from the code on the screen to the booking at the door, and its end", asyn
   const wifi = { title: "Guest Wi-Fi", text: "Network: Guests", qr: "WIFI:T:WPA;S:Guests;P:example;;" };
   const created = await anna.ok("rooms/admin", { action: "create", room: { name: "Alster", capacity: 8, equipment: ["screen"], timeZone: ZONE, checkin: true, guestQr: [wifi] } });
   const roomId = created.rooms[0].id as string;
+  // Longer than a display's code holds, in bytes: refused.
+  assert.equal((await send("rooms/admin", anna.headers, { action: "create", room: { name: "Elbe", capacity: 4, timeZone: ZONE, guestQr: [{ ...wifi, qr: "ü".repeat(107) }] } })).status, 400);
   // Members choose the room without learning its codes, and may not administer.
   assert.deepEqual((await ben.ok(`rooms?workspace=${wid}`)).rooms.map((r: object) => Object.keys(r).sort()), [["building", "capacity", "checkinMin", "equipment", "floor", "id", "name"]]);
   assert.equal((await send("rooms/admin", ben.headers)).status, 403);

@@ -1,0 +1,90 @@
+// The display in a browser (#1474, lib/displays/web): what is on the screen
+// (docs/specs/displays.md §3), its page, and that it stays within what old
+// television browsers know. What it does in a browser:
+// tests/browser/display-web.spec.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { displayPage, DISPLAY_POLICY } from "../lib/displays/web/page";
+import { displayTexts } from "../lib/displays/web/texts";
+import { nextChange, sceneOf } from "../lib/displays/web/client/scene";
+import { ensureCatalog } from "../lib/i18n-catalogs-server";
+import { LOCALES, type Locale } from "../lib/i18n";
+import { AT, booking, room, state } from "../scripts/gallery/display-seed";
+
+const MINUTE = 60_000;
+const kind = (more: Parameters<typeof state>[0], playable = true, asked = false) => sceneOf(state(more, ["page"]), AT, playable, asked).kind;
+const urgent = { id: "m", text: "Fire", level: "urgent" as const, until: AT + MINUTE };
+
+test("the order of §3: urgent message, power, booking, playlist, room or welcome", () => {
+  const off = { power: { on: false, until: null } };
+  assert.equal(kind({ ...off, message: urgent, room: room(booking()) }), "message");
+  assert.equal(kind({ ...off, message: { ...urgent, until: AT - 1 } }), "off", "over");
+  assert.equal(kind({ ...off, message: { ...urgent, level: "info" } }), "off");
+  assert.equal(kind({ ...off, room: room(booking()) }, true, true), "off");
+  assert.equal(kind({ room: room(booking()) }), "room");
+  assert.equal(kind({ room: room(booking({ end: AT })) }), "playlist", "a booking that is over");
+  assert.equal(kind({ room: room(null) }), "playlist");
+  assert.equal(kind({ room: room(null, { next: [booking({ start: AT + 10 * MINUTE, end: AT + 20 * MINUTE })] }) }), "room");
+  assert.equal(kind({ room: room(null) }, true, true), "room", "somebody asked for it");
+  assert.equal(kind({ room: room(null) }, false), "room");
+  assert.equal(kind({}, false), "welcome");
+  assert.equal(kind({ display: { id: "d", name: "Foyer", kind: "wall" }, room: room(null) }, false), "welcome");
+  // What this page does not show yet changes nothing.
+  assert.equal(kind({ present: { id: "p" }, call: { callId: "c" }, share: { code: "1" } }), "playlist");
+});
+test("the state is read again when it says that something changes", () => {
+  assert.equal(nextChange(state()), Infinity);
+  assert.equal(nextChange(state({ power: { on: true, until: AT + 5 }, message: { ...urgent, until: AT + 3 } })), AT + 3);
+  assert.equal(nextChange(state({ power: { on: true, until: AT - 5 }, room: room(booking({ checkin: { required: true, done: false, by: AT + 2 } })) })), AT + 2);
+});
+
+test("public/display is built from lib/displays/web/client (npm run regen)", async () => {
+  const { displayFiles } = (await import("../scripts/display-page.mjs" as string)) as { displayFiles: () => Promise<Record<string, string>> };
+  for (const [path, text] of Object.entries(await displayFiles())) assert.ok(readFileSync(path, "utf8") === text, `${path} is out of date`);
+  // Small: a television loads and runs it.
+  assert.ok(readFileSync("public/display/display.js").length < 60_000);
+});
+test("the script uses nothing newer than ES2018", () => {
+  let out = "";
+  try {
+    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "lib/displays/web/client/tsconfig.json"], { stdio: "pipe" });
+  } catch (error) {
+    out = String((error as { stdout?: Buffer }).stdout);
+  }
+  // The server's types it names bring files along that may use more.
+  assert.deepEqual(out.split("\n").filter((line) => /^lib\/(displays\/web|qr)/.test(line)), []);
+  // Interfaces a type check does not know the age of.
+  const script = readFileSync("public/display/display.js", "utf8");
+  assert.doesNotMatch(script, /randomUUID|structuredClone|\.replaceAll\(|\.at\(|allSettled|ResizeObserver|\.replaceChildren\(|innerHTML/);
+});
+test("the styles use nothing newer than Chrome 68", () => {
+  const css = readFileSync("lib/displays/web/client/display.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(css, /(?:^|[\s;{])(?:gap|row-gap|inset|aspect-ratio)\s*:|\b(?:min|max|clamp|color-mix)\(|:(?:is|where|has|focus-visible)\b|@layer|@container|\bdv[hw]\b/m);
+  // env() only where the browser has it: with a variable beside it, an older
+  // one would lose the whole declaration.
+  assert.doesNotMatch(css.replace(/@supports[\s\S]*?\n\}\n/g, ""), /env\(/);
+  assert.doesNotMatch(css, /url\(|@import/);
+});
+test("the page: its own files, no inline style or script, texts that end no element", () => {
+  const html = displayPage("en", 'A "<b>" & Co', "1.0.0");
+  assert.match(html, /<title>A &quot;&lt;b&gt;&quot; &amp; Co<\/title>/);
+  assert.doesNotMatch(html, / style=|<style|_next/);
+  for (const [, attributes] of html.matchAll(/<script([^>]*)>/g)) assert.match(attributes, /src="\/display\/|type="application\/json"/);
+  const data = /id="display-data">([\s\S]*?)<\/script>/.exec(html)![1];
+  assert.ok(!data.includes("<"));
+  assert.equal(JSON.parse(data).texts.free, "Free");
+  assert.doesNotMatch(DISPLAY_POLICY, /unsafe|https:|\*/);
+});
+test("every language has the display's texts with their placeholders", async () => {
+  const english = displayTexts("en") as Record<string, string>;
+  for (const locale of LOCALES as Locale[]) {
+    await ensureCatalog(locale);
+    const texts = displayTexts(locale) as Record<string, string>;
+    for (const [key, text] of Object.entries(texts)) {
+      assert.ok(text, `${locale} ${key}`);
+      assert.deepEqual((text.match(/\{\d\}/g) || []).sort(), (english[key].match(/\{\d\}/g) || []).sort(), `${locale} ${key}`);
+    }
+  }
+});

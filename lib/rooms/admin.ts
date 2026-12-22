@@ -7,6 +7,7 @@ import { HttpError } from "../auth";
 import { requireAdmin } from "../permissions";
 import { validZone } from "../date-values";
 import type { Identity } from "../types";
+import { qrFits } from "../qr";
 import { tellOrganizer } from "./notify";
 import { ROOM_TEXTS, equipmentOf, guestQrOf, lockRoom, roomChanged, roomRow, MINUTE, type BookingRow, type RoomRow } from "./store";
 import { EQUIPMENT, type AdminRoom } from "./types";
@@ -28,7 +29,7 @@ const fields = z.object({
   // 0: not from the display.
   spontaneousMax: z.number().int().min(0).max(240).default(60),
   // QR codes on the room's displays, e.g. the guest Wi-Fi.
-  guestQr: z.array(z.object({ title: z.string().trim().min(1).max(80), text: z.string().trim().max(200).default(""), qr: z.string().trim().min(1).max(1000) })).max(6).default([]),
+  guestQr: z.array(z.object({ title: z.string().trim().min(1).max(80), text: z.string().trim().max(200).default(""), qr: z.string().trim().min(1).refine(qrFits) })).max(6).default([]),
 });
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), room: fields }),

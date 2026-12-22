@@ -17,7 +17,7 @@ Admins add rooms under **Settings → Instance → Rooms**. As long as there is 
 | **Every workspace may book it** | Switched off, you choose the workspaces that see and book the room. |
 | **Check-in required** | If nobody checks in within the set time (10 minutes by default), the room is released ([below](#checking-in)). |
 | **Book on the spot at the display** | How long a booking made at the room display may last, or **Not allowed**. |
-| **QR codes on the room display** | Codes that guests scan there, for example for the Wi-Fi (`WIFI:T:WPA;S:Name;P:Password;;`). Members don't see them when they choose a room. |
+| **QR codes on the room display** | Codes that guests scan there, for example for the Wi-Fi (`WIFI:T:WPA;S:Name;P:Password;;`), at most 213 characters each. Members don't see them when they choose a room. |
 
 The arrows change the order in which rooms are offered. When you delete a room, its events stay without a room; their organizers get a notification.
 

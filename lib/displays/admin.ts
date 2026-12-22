@@ -25,6 +25,7 @@ import { memberRole, pageRole } from "../permissions";
 import { securityEvent } from "../security-events";
 import { behindJournalPin } from "../workflows/runner";
 import type { Identity, Page } from "../types";
+import { qrFits } from "../qr";
 import { signalDisplay } from "./events";
 import { acceptPairing, declinePairing, pendingDisplay } from "./pairing";
 import { checkContent } from "./render";
@@ -191,6 +192,8 @@ const saveAction = z
   })
   .strict();
 const uuid = z.uuid();
+// What a display can draw as a code, counted in bytes (lib/qr.ts).
+const qrContent = z.string().trim().min(1).refine(qrFits);
 const page = z.object({ pageId: uuid }).strict();
 const view = z.object({ pageId: uuid, viewId: z.string().min(1).max(100) }).strict();
 export const itemConfigSchemas = {
@@ -205,7 +208,7 @@ export const itemConfigSchemas = {
     .object({ headline: z.string().trim().min(1).max(120), guests: z.array(z.string().trim().min(1).max(120)).max(12), text: z.string().trim().max(1000), imageFileId: z.uuid().optional() })
     .strict(),
   qr: z
-    .object({ items: z.array(z.object({ title: z.string().trim().min(1).max(80), text: z.string().trim().max(200), qr: z.string().trim().min(1).max(1000) }).strict()).min(1).max(6) })
+    .object({ items: z.array(z.object({ title: z.string().trim().min(1).max(80), text: z.string().trim().max(200), qr: qrContent }).strict()).min(1).max(6) })
     .strict(),
 } satisfies Record<DisplayItemType, z.ZodType<ItemConfig>>;
 const itemInput = z

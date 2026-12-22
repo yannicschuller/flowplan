@@ -106,8 +106,10 @@ last content.
 
 ### GET /api/display/state
 
-ETag, `If-None-Match` answers 304. Read at start, on `state` events, and every
-60 s when the event stream is down.
+ETag, `If-None-Match` answers 304. Read at start, **again as soon as the event
+stream stands** (also after every reconnect), on `state` events, and every 60 s
+when the event stream is down. The stream repeats nothing: a change between the
+first read and the open stream would otherwise be missed.
 
 ```json
 {
@@ -213,7 +215,8 @@ Booking = {
 - `equipment` values are open; unknown ones are not shown.
 - An external meeting (Teams, Zoom) has `join.kind: "external"` and is not
   joined by the display; it shows that the meeting takes place elsewhere.
-- `guestQr`: content for QR codes, drawn by the display itself. Kept with the
+- `guestQr`: content for QR codes (at most 213 bytes in UTF-8, as for the `qr`
+  item), drawn by the display itself. Kept with the
   room under Settings → Instance → Rooms, at most 6; empty when there is none.
 
 ### POST /api/display/room/{action}

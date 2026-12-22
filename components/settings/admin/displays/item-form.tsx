@@ -12,7 +12,7 @@ import { useT } from "../../../i18n";
 import { Select } from "../../../select";
 import { SettingsBlock, SettingsFooter, SettingsGroup, SettingsRow } from "../../../settings-dialog";
 import { api } from "../../../ui";
-import { EMPTY_QR, QrCodes, type QrCode } from "../qr-codes";
+import { EMPTY_QR, QrCodes, qrReady, type QrCode } from "../qr-codes";
 import { typeNames } from "./names";
 
 const MediaPickerDialog = dynamic(() => import("../../../media-picker"), { ssr: false });
@@ -62,7 +62,7 @@ export function ItemForm({
         ? welcome.headline.trim()
           ? { type, title: welcome.headline.trim(), config: { ...welcome, headline: welcome.headline.trim(), text: welcome.text.trim(), guests } }
           : null
-        : codes.every((c) => c.title.trim() && c.qr.trim())
+        : codes.every(qrReady)
           ? { type, title: names.qr, config: { items: codes } }
           : null;
   return (

@@ -14,12 +14,28 @@ Displays are off until an administrator switches on **Allow displays** there. Wh
 
 ## Pairing a display {since=0.16.0}
 
-1. Open Flowplan on the screen. It shows a code of eight characters and a QR code, valid for ten minutes.
+1. Open Flowplan on the screen, for example [in the browser](#in-the-browser). It shows a code of eight characters and a QR code, valid for ten minutes.
 2. Enter the code under **Settings → Instance → Displays**, or scan the QR code with your phone.
 3. Check the device it names. **Only pair it if you see exactly this code on the screen in front of you**; otherwise choose **Decline**.
 4. Choose the workspace, a name and the kind (**Office screen**, **In a meeting room**, **Next to a door**), and, if there is one, the [room](/rooms) whose bookings it shows. If the device was paired before, its previous entry is preselected. The display then opens, and you choose its content.
 
 You can only pair into workspaces you are a member of yourself. A display that signed out stays in the list; when you pair the next one, **Entry** takes over its playlist and schedule.
+
+## In the browser {since=0.16.0}
+
+Any device with a current browser can be a display: a TV, a Fire TV, a Raspberry Pi or a tablet next to the door.
+
+1. Open `https://<your-instance>/display` on the device. No sign-in is needed.
+2. Pair it with the code it shows, as described above.
+3. Choose its content or its room under **Settings → Instance → Displays**. Changes appear at once.
+
+The device stays paired, even after a restart. For permanent use, set up the browser to open the address in full screen when it starts (kiosk mode). Otherwise use the **Full screen** button beside the code.
+
+- **Controls:** the remote's arrow keys and Enter, or touch. On a display with a room, a touch shows the room for one minute.
+- **Browsers:** Chrome 68, Safari 12 and Firefox 78 or later. For TVs that means LG from webOS 5 and Samsung from Tizen 5.5, both from 2020. If your TV is older, connect a small device.
+- **HTTPS:** only over HTTPS can the page keep the device awake and start while the server can't be reached.
+- **Without a connection** the content loaded last keeps running. A note appears after 2 minutes, and after 15 minutes bookings are no longer shown as current. Once the server answers again, the display carries on by itself.
+- **Permanent use:** to prevent burn-in, the picture shifts slightly every 3 minutes. After more than 20 hours, the page reloads itself at night between 2 and 5.
 
 ## Content and read rights {since=0.16.0}
 
