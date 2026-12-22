@@ -435,7 +435,6 @@ const events = new Events(
     }
     // `present`, `notes` and `call` (§7 to §9) come with their views.
   },
-  // 401 or 403: the state says which, and what to do.
   () => void read(),
 );
 let nameUntil = 0;

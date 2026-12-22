@@ -43,11 +43,12 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => /Content Security Policy/.test(message.text()) && errors.push(message.text()));
+  const name = `Foyer ${uid.slice(0, 6)}`;
   await page.goto("/display");
   const shown = page.locator(".code-text");
   await expect(shown).toHaveText(/^\w{4} \w{4}$/);
   const code = (await shown.textContent())!.replace(" ", "");
-  await act({ action: "pair", code, name: "Foyer", kind: "wall", workspaceId, roomId: null, zone: "Europe/Berlin" });
+  await act({ action: "pair", code, name, kind: "wall", workspaceId, roomId: null, zone: "Europe/Berlin" });
   // Paired: the brand and the clock, until something is assigned.
   await expect(page.locator(".big-clock")).toBeVisible({ timeout: 15_000 });
   const cookie = (await context.cookies(`${origin()}/api/display/state`)).find((c) => c.name === "flowplan-display")!;
@@ -55,14 +56,14 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
   expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).not.toContain("fpt_");
 
   const e = db();
-  const id = (e.prepare("SELECT id FROM displays WHERE name='Foyer'").get() as { id: string }).id;
+  const id = (e.prepare("SELECT id FROM displays WHERE name=?").get(name) as { id: string }).id;
   e.close();
   // Over the event stream: well before the next poll.
   await act({ action: "content", id, rotateSeconds: 30, schedule: { power: [], slots: [] }, items: [{ type: "welcome", config: { headline: "Welcome to the house", guests: ["Ms. Novak, ACME"], text: "Coffee is **left**." }, seconds: null, slot: "" }] });
   await expect(page.getByText("Ms. Novak, ACME")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("left", { exact: true })).toHaveClass("b");
   await act({ action: "identify", id });
-  await expect(page.locator(".identify")).toHaveText("Foyer");
+  await expect(page.locator(".identify")).toHaveText(name);
   await act({ action: "message", id, text: "Fire drill at 11", level: "urgent", minutes: 5 });
   await expect(page.getByRole("alert")).toHaveText("Fire drill at 11");
   await act({ action: "message.clear", id });

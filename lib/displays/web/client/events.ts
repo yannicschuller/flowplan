@@ -17,7 +17,9 @@ export class Events {
   private wanted = false;
   constructor(
     private receive: (event: string, data: any) => void,
-    private refused: () => void,
+    // Opened or refused: what changed before it stood was told to nobody,
+    // and why it is refused says the state.
+    private ask: () => void,
   ) {}
   start() {
     this.wanted = true;
@@ -46,10 +48,11 @@ export class Events {
     this.heard = this.opened = performance.now();
     try {
       const response = await fetch(address("events"), { credentials: "same-origin", cache: "no-store", headers: { Accept: "text/event-stream" }, signal: control.signal });
-      if (response.status === 401 || response.status === 403) return this.refused();
+      if (response.status === 401 || response.status === 403) return this.ask();
       if (!response.ok || !response.body) throw new Error();
       this.connected = true;
       this.heard = performance.now();
+      this.ask();
       const reader = response.body.getReader(),
         decoder = new TextDecoder();
       let rest = "";

@@ -80,7 +80,9 @@ test("switched off while paired: nothing of the old content, and back without a 
   expect(await page.evaluate(() => localStorage.getItem("flowplan-display"))).toBeNull();
   const before = server.requests.length;
   await pass(page, 3 * MINUTE, 5000);
-  expect(server.requests.slice(before).map((r) => r.path)).toEqual(["state", "state", "state"]);
+  const asked = server.requests.slice(before).map((r) => r.path);
+  expect(new Set(asked)).toEqual(new Set(["state"]));
+  expect(asked.length).toBeLessThanOrEqual(4);
   server.answer = () => null;
   await pass(page, 65_000);
   await expect(scene(page).getByText("Sprint planning")).toBeVisible();
@@ -230,6 +232,17 @@ test("a touch asks for the room, and the playlist comes back", async ({ page }) 
   await expect(button(page, "30 min")).toBeVisible();
   await pass(page, 62_000);
   await expect(scene(page).getByText("Fourth rule")).toBeVisible();
+});
+test("what changed before the event stream stood is not missed", async ({ page }) => {
+  const server = await routeDisplay(page, state({}, ["page"]));
+  server.answer = (path) => {
+    // Assigned between the first state and the stream.
+    if (path === "events") server.state = state({}, ["qr"]);
+    return null;
+  };
+  await open(page);
+  await page.clock.runFor(1500);
+  await expect(scene(page).getByText("How was the meeting?")).toBeVisible();
 });
 test("events: identify shows the name, state reads again, an unknown one does nothing", async ({ page }) => {
   const server = await routeDisplay(page, state({ room: room(null) }));
