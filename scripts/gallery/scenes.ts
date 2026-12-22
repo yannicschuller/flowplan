@@ -119,8 +119,8 @@ async function sharingExample(ctx: SceneContext) {
 // once per name (every variant reuses it) – "Task list" approved for the
 // scenes that show it working, "Task list (new)" never approved, for the
 // approval itself.
-function exampleFlowletZip(name: string): Promise<Buffer> {
-  const dir = join(process.cwd(), "examples/flowlet-tasks");
+function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
+  const dir = join(process.cwd(), folder);
   const zip = new ZipFile();
   for (const file of readdirSync(dir)) {
     let bytes = readFileSync(join(dir, file));
@@ -136,14 +136,14 @@ function exampleFlowletZip(name: string): Promise<Buffer> {
   });
 }
 type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
-async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<FlowletInfo> {
+async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "examples/flowlet-tasks"): Promise<FlowletInfo> {
   const find = async () =>
     ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
   let flowlet = await find();
   if (!flowlet) {
     await ctx.api.post("/api/flowlets", {
       headers: { origin: ctx.origin },
-      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name) } },
+      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name, folder) } },
     });
     flowlet = await find();
   }
@@ -6468,6 +6468,36 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Insert a node in between");
     },
   },
+  // Flowlets in workflows (#1318): the event that starts it and the action
+  // it runs, with the Flowlet of sdk/flowlet-cli/template.
+  ...(["Item completed", "Add a follow-up"] as const).map((label, i): Scene => ({
+    id: i ? "workflow-flowlet-action" : "workflow-flowlet-event",
+    group: "Dialogs",
+    title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
+    devices: ["desktop"],
+    covers: ["components/workflow/flowlet-config.tsx"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
+      const { tasks } = await flowletTasks(ctx);
+      const id = await ctx.fixture({ kind: "workflow", title: "Follow up on finished items" });
+      const node = (key: string, type: string, name: string, x: number, config: Record<string, unknown>) => ({ id: key, type, typeVersion: 1, label: name, note: "", position: { x, y: 0 }, disabled: false, config });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: {
+          nodes: [
+            node("n_event001", "trigger.flowlet.event", "Item completed", 0, { flowlet: flowlet.id, event: "completed", fields: [{ name: "title", label: "Title", type: "text" }] }),
+            node("n_action01", "action.flowlet.run", "Add a follow-up", 320, { flowlet: flowlet.id, action: "add", database: tasks.database, properties: { title: "title", done: "done" }, inputs: { title: "Follow up: {{n_event001.values.title}}" } }),
+          ],
+          edges: [{ id: "e_1", from: { node: "n_event001", port: "out" }, to: { node: "n_action01", port: "in" } }],
+        },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: label }).click();
+      await page.locator(".wf-panel").getByLabel(i ? "Action *" : "Event *").waitFor();
+    },
+  })),
   {
     id: "dashboard-add-tile",
     group: "Dialogs",

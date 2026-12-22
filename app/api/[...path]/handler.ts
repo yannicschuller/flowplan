@@ -16,6 +16,7 @@ import { notePresence } from "@/lib/page-presence";
 import { listPlugins, pluginsForHome, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
 import { flowletSnapshots, saveFlowletSnapshot } from "@/lib/flowlet-snapshots";
 import { MAX_SNAPSHOT_BYTES } from "@/lib/flowlet-snapshot";
+import { emitFlowletEvent } from "@/lib/flowlet-actions";
 import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/lib/flowlets";
 import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomain } from "@/lib/custom-domains";
 import { aiAllowedUsers, instanceAiSettings } from "@/lib/ai/settings";
@@ -2030,6 +2031,8 @@ async function handlePOST(
       return NextResponse.json(await saveFlowletSnapshot(user, await readJsonLimited(req, MAX_SNAPSHOT_BYTES * 2, "Das Standbild des Flowlets ist ungültig oder größer als 100 KB.")), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "records")
       return NextResponse.json(await flowletRecords(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "events")
+      return NextResponse.json(await emitFlowletEvent(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // Custom domains: checks the DNS TXT record (the only proof accepted).
     if (path.length === 2 && path[0] === "domains" && path[1] === "verify")
       return NextResponse.json(await verifyDomain(user, await req.json()));
