@@ -185,6 +185,8 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
   await page.waitForTimeout(300);
   await page.keyboard.type(" von ");
   await expect(message.locator("strong")).toHaveText("Hallo");
+  // Typed at the end, not at the start (the caret had moved).
+  await expect(message).toHaveText(/^\s*Hallo/);
   await panel.getByRole("button", { name: "Platzhalter einfügen in „Nachricht“" }).click();
   await page.getByRole("dialog", { name: "Platzhalter wählen" }).getByRole("option", { name: /^\$Heute/ }).click();
   await expect(message.locator(".rich-text-placeholder")).toHaveCount(2);

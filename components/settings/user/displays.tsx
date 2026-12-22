@@ -35,7 +35,7 @@ export default function OwnDisplays() {
 
 function Displays() {
   const t = useT();
-  const { boot } = useUserSettings();
+  const { boot, onRefresh } = useUserSettings();
   const [error, setError] = useState("");
   const { view, post } = useDisplays(ENDPOINT, setError);
   const pairing = usePairing({ endpoint: ENDPOINT, post, home: { area: "settings", section: "devices" } });
@@ -85,6 +85,8 @@ function Displays() {
                 onPaired: (id) => {
                   showNotice(t("Display gekoppelt. Lege jetzt fest, was es zeigt.", "Display paired. Now choose what it shows."));
                   setOpen(id);
+                  // Pages offer "Show on a display" from now on.
+                  void onRefresh();
                 },
               })
             ) : (
@@ -98,6 +100,14 @@ function Displays() {
                       "Displays sind auf dieser Instanz ausgeschaltet und zeigen nichts. Du kannst deine hier entfernen.",
                       "Displays are switched off on this instance and show nothing. You can remove yours here.",
                     )}
+              </p>
+            )}
+            {view.pairing && view.displays.length > 0 && (
+              <p className="setting-note">
+                {t(
+                  "Dokumente und Whiteboards zeigst du dort direkt von der Seite aus: „⋯ → Auf Bildschirm zeigen …“.",
+                  "Show documents and whiteboards there right from the page: “⋯ → Show on a display …”.",
+                )}
               </p>
             )}
             {view.displays.length > 0 && <DisplayList view={view} onOpen={setOpen} onRemove={(d) => void remove(d)} />}

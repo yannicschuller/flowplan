@@ -76,7 +76,7 @@ Ein **Hinweis** (`/hinweis`, Art „Hinweis“) als letzter Block einer Folie en
 
 ### Auf Bildschirm zeigen {since=0.16.0}
 
-Hat die Administration einen [Fernseher im Büro](/displays#auf-einem-display-praesentieren) zum Präsentieren freigegeben, zeigst du Dokumente und Whiteboards dort statt im eigenen Vollbild: **Auf Bildschirm zeigen …** im Menü `…` oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die freigegebenen Bildschirme des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest.
+Dokumente und Whiteboards zeigst du statt im eigenen Vollbild auch auf einem Fernseher: auf jedem [Display, das du selbst gekoppelt hast](/displays#eigene-displays), und auf Displays im Büro, die die Administration [zum Präsentieren freigegeben](/displays#auf-einem-display-praesentieren) hat. Wähle **Auf Bildschirm zeigen …** im Menü `…` oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die Displays des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest.
 
 Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:
 

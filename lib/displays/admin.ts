@@ -109,7 +109,8 @@ export type AdminDisplay = {
   deviceLang: string;
   zone: string;
   appearance: DisplayRow["appearance"];
-  // Members of its workspace may present on it (#1479).
+  // All members of its workspace may present on it (#1479); whose display it
+  // is (#1516) may anyway.
   present: boolean;
   rotateSeconds: number;
   // Laptops may share their screen to it (a TV in a room).
@@ -531,7 +532,7 @@ export async function manageDisplays(scope: DisplayScope, headers: Headers | nul
       if (b.roomId !== row.room_id || !share || b.kind !== "room") await endShares(row.id);
       await audit(user.id, "display.update", row.id, b.name);
       // Closed for presenting: whoever presents now is told.
-      if (b.present === false) await endPresentations(row.id);
+      if (b.present === false && row.present) await endPresentations(row.id);
       signalDisplay(row.id, "state");
       return await displaysView(scope, now);
     }

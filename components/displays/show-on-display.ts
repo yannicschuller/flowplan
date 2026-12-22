@@ -7,7 +7,7 @@ export type ShowRequest = { pageId: string; index?: number };
 export const SHOW_EVENT = "flowplan:show-on-display";
 export const showOnDisplay = (request: ShowRequest) => void window.dispatchEvent(new CustomEvent<ShowRequest>(SHOW_EVENT, { detail: request }));
 
-// Whether this workspace has a display opened for presenting (the
+// Whether this workspace has a display this person may present on (the
 // bootstrap's instance.presentDisplays); without one nothing offers it.
 let available = false;
 const listeners = new Set<() => void>();

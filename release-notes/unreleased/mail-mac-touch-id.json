@@ -1,5 +1,6 @@
 {
   "section": "features",
-  "de": "Mail: In der Desktop-App ab 1.6.0 auf dem Mac entsperrt Touch ID den Mail-Tresor. Passkeys, die ihn dort nicht öffnen können, werden nicht mehr angeboten.",
-  "en": "Mail: in the desktop app from 1.6.0 on a Mac, Touch ID unlocks the mail vault. Passkeys, which can't open it there, are no longer offered."
+  "de": "Mail-Client: Auf Wunsch entsperrst du Mail statt mit der Passphrase mit Touch ID, Face ID oder Windows Hello. Flowplan bietet es nach dem Entsperren einmal an. In der Desktop-App auf dem Mac geht es ab Version 1.6.0 mit Touch ID.",
+  "en": "Mail client: if you like, unlock mail with Touch ID, Face ID or Windows Hello instead of the passphrase. Flowplan offers it once after unlocking. In the desktop app on a Mac it works with Touch ID from version 1.6.0.",
+  "issues": []
 }

@@ -18,7 +18,8 @@ Every member pairs displays of their own under **Settings → Offline & devices 
 
 - You see and change only displays you paired yourself, ten at most. Guests can't pair any.
 - If you leave the workspace or your account is deactivated, the display no longer shows your content and messages. You can still remove it.
-- Displays for rooms and doors, the room overview and opening a display for presenting are up to the administrators.
+- You can [present documents and whiteboards](/reading-and-presenting#show-on-a-display) on your displays right away and [send calls to them](#sending-a-call-to-a-display), in the workspace you paired them in. Others can't.
+- Displays for rooms and doors, the room overview and opening a display for everybody's presentations are up to the administrators.
 
 **For administrators:** the list under **Settings → Instance → Displays** includes the members' displays and names who paired them; you can remove any of them. **Members may pair displays of their own** (on by default) switches pairing off for members. What they have paired keeps running, but can only be removed. If you pair a member's entry again, it is yours from then on.
 
@@ -60,7 +61,7 @@ Under **Edit → Content** you put the playlist together: dashboards, announceme
 
 ## Presenting on a display {since=0.16.0}
 
-Documents and whiteboards can be [shown on a display](/reading-and-presenting#show-on-a-display), controlled from a laptop or phone. For that you switch on **Open for presenting** for the display under **Edit → General**. It is off until you do.
+Documents and whiteboards can be [shown on a display](/reading-and-presenting#show-on-a-display), controlled from a laptop or phone. On [your own displays](#displays-of-your-own) this works without any further setting. To let all members use a display, switch on **Open for presenting** for it as an administrator under **Edit → General**. It is off until you do.
 
 Then all members of the workspace may present there, guests may not. Everything is shown **with the read rights of the person presenting**, never with yours. A running presentation is above the playlist, the room view and also a black screen; only an urgent message and a call the room has joined come first. When the call starts meanwhile, **Join the meeting** stands in the corner. When you switch the option off or remove the display, it ends at once. The start of every presentation is in the [activity log](/administration).
 

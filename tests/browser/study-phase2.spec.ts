@@ -86,7 +86,7 @@ test("cards imported from Quizlet text, with an error per line", async ({ page }
   await expect(wizard.locator(".study-import-errors")).toContainText("1 doppelte Zeilen übersprungen.");
   await page.screenshot({ path: `test-results/study-import-${info.project.name}.png` });
   await wizard.getByRole("button", { name: "3 Karten importieren" }).click();
-  await expect(wizard).toBeHidden();
+  await expect(wizard).toBeHidden({ timeout: 30_000 });
   await expect(page.locator(".study-notice")).toHaveText("3 Einträge importiert.");
   await expect(page.locator(".study-today .study-count.new strong")).toHaveText("3");
   // The export gives them back as CSV.

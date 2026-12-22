@@ -312,3 +312,41 @@ test("the QR code leads administrators to the instance, everybody else to their 
   assert.deepEqual(found(SETTINGS_SECTIONS), ["displays"]);
   assert.deepEqual(found(settingsWithoutDisplays(SETTINGS_SECTIONS)), []);
 });
+
+test("a member presents on their own display without an administrator opening it, nobody else does", async () => {
+  await saveInstanceSettings({ displays: true, memberDisplays: true });
+  const doc = await page("Talk");
+  const ask = async (who: { cookie: string }, path: string, body?: Json) => {
+    const method = body ? "POST" : "GET";
+    const req = new Request(`${ORIGIN}/api/displays/${path}`, { method, headers: { "Accept-Language": "en", Origin: ORIGIN, Cookie: who.cookie }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const res = await (peopleRoute as unknown as Route)[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
+    return { status: res.status, body: (await res.json()) as Json };
+  };
+  const offered = async (who: Identity) => ((await bootstrap(who, wid)) as Json).instance.presentDisplays;
+  await run("DELETE FROM displays");
+  assert.equal(await offered(ben), undefined);
+  const pairing = (await tv("pair", { body: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.6.0", osVersion: "19.1", lang: "en" } })).body;
+  const mine = (await own(ben, { action: "pair", code: pairing.code, name: "Living room", kind: "wall", workspaceId: wid, roomId: null, zone: "Europe/Berlin" })).body.paired as string;
+  const { token } = (await tv("pair/poll", { body: { pairId: pairing.pairId, secret: pairing.secret } })).body;
+  assert.equal((await tv("state", { token })).status, 200);
+  assert.equal(await offered(ben), true);
+  assert.deepEqual((await ask(ben, `present?page=${doc}`)).body.displays.map((d: Json) => d.id), [mine]);
+  const started = await ask(ben, "present", { displayId: mine, pageId: doc });
+  assert.equal(started.status, 200);
+  assert.equal((await tv("state", { token })).body.present.title, "Talk");
+  // Saving its settings does not end what runs on it.
+  const shown = (await memberDisplays(ben)).displays.find((d) => d.id === mine)!;
+  await memberDisplayAction(ben, null, { action: "save", id: mine, name: "Den", kind: "wall", roomId: null, appearance: shown.appearance, lang: shown.lang, zone: shown.zone, present: false });
+  assert.equal((await tv("state", { token })).body.present.title, "Talk");
+  // Not somebody else's, not even an administrator's to use.
+  for (const other of [cleo, anna]) {
+    assert.equal(await offered(other), undefined);
+    assert.deepEqual((await ask(other, `present?page=${doc}`)).body.displays, []);
+    assert.equal((await ask(other, "present", { displayId: mine, pageId: doc })).status, 404);
+  }
+  // Switched off for members: over, and not offered any more.
+  await saveInstanceSettings({ memberDisplays: false });
+  assert.equal(await offered(ben), undefined);
+  assert.equal((await tv("state", { token })).body.present, null);
+  await saveInstanceSettings({ memberDisplays: true });
+});

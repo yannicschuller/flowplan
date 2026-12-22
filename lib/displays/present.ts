@@ -15,7 +15,7 @@
 // - A step to another slide is stored (the state is the truth after a
 //   reconnect); pointer and zoom are events only.
 import { z } from "zod";
-import { audit, id as newId, lockFor, all, run, transaction } from "../db";
+import { audit, id as newId, lockFor, all, one, run, transaction } from "../db";
 import { HttpError } from "../auth";
 import { allow } from "../action-limits";
 import { ct } from "../content-locale";
@@ -25,7 +25,7 @@ import { renderContext } from "./context";
 import { signalDisplay } from "./events";
 import { endPresentations, presentationById, presentationOn, remoteChannel, type PresentationRow } from "./present-store";
 import { Reader, renderMedia, slideDeck, within, type SlideDeck } from "./render";
-import { DisplayError, ONLINE_MS, displayRow, displaysOn, tooMany, type DisplayRow } from "./store";
+import { DisplayError, ONLINE_MS, displayRow, displaysOn, ownPresenting, presentable, tooMany, type DisplayRow } from "./store";
 import type { Block, MediaWidth } from "./types";
 
 export type Present = { id: string; kind: "slides" | "board"; title: string; by: string; count: number; index: number };
@@ -121,8 +121,10 @@ export async function presentTargets(who: Presenter, pageId: string, now = Date.
   const page = await requirePage(who.user, z.uuid().parse(pageId));
   if (!(await displaysOn()) || !(await isMember(who.user, page.workspace_id))) return { displays: [] };
   const rows = await all<{ id: string; name: string; room: string | null }>(
-    "SELECT d.id,d.name,r.name room FROM displays d LEFT JOIN rooms r ON r.id=d.room_id WHERE d.workspace_id=? AND d.present=1 AND d.token_hash IS NOT NULL AND d.last_seen_at>? ORDER BY lower(d.name),d.id LIMIT 200",
+    `SELECT d.id,d.name,r.name room FROM displays d LEFT JOIN rooms r ON r.id=d.room_id WHERE d.workspace_id=? AND ${presentable("?")} AND d.token_hash IS NOT NULL AND d.last_seen_at>? ORDER BY lower(d.name),d.id LIMIT 200`,
     page.workspace_id,
+    await ownPresenting(),
+    who.user.id,
     now - ONLINE_MS,
   );
   const displays: PresentTarget[] = [];
@@ -145,7 +147,7 @@ export async function startPresenting(who: Presenter, input: unknown, now = Date
   const b = startInput.parse(input);
   if (!allow(`present-start:${who.user.id}`, 30, 60_000, now)) throw tooMany(60);
   const display = await displayRow(b.displayId);
-  if (!(await displaysOn()) || !display?.present || !display.token_hash || !display.workspace_id || !(await isMember(who.user, display.workspace_id))) throw noDisplay();
+  if (!(await displaysOn()) || !display?.token_hash || !(await one(`SELECT 1 FROM displays d WHERE d.id=? AND ${presentable("?")}`, display.id, await ownPresenting(), who.user.id)) || !display.workspace_id || !(await isMember(who.user, display.workspace_id))) throw noDisplay();
   if (now - Number(display.last_seen_at ?? 0) >= ONLINE_MS) throw new HttpError(409, ct("Dieser Bildschirm ist gerade nicht erreichbar.", "This display can't be reached right now."));
   // As the person's rights are in this session, and then without it: what is
   // unlocked only here stays closed. Says why (encrypted, protected, …).

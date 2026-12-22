@@ -102,9 +102,14 @@ export const ownDisplays = async (user: Identity) =>
   (((await memberDisplaysOn()) && !!(await one("SELECT 1 FROM members m WHERE m.user_id=? AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=m.workspace_id AND g.user_id=m.user_id) LIMIT 1", user.id))) ||
     !!(await one(`SELECT 1 FROM displays WHERE ${OWN} LIMIT 1`, user.id)));
 
-// Whether a workspace has a display its members may present on (#1479).
+// The displays a person (an SQL expression) may present on: opened by an
+// administrator (#1479), or their own (#1516). Its first parameter is
+// ownPresenting(): only while members may have displays of their own.
+export const presentable = (person: string) => `(d.present=1 OR (1=? AND d.created_by=${person} AND d.kind='wall' AND d.room_id IS NULL))`;
+export const ownPresenting = async () => ((await memberDisplaysOn()) ? 1 : 0);
+// Whether a workspace has a display this member may present on.
 export const presentDisplays = async (user: Identity, workspaceId: string) =>
-  (await displaysOn()) && !user.apiScope && !user.demo && !!(await one("SELECT 1 FROM displays d WHERE d.workspace_id=? AND d.present=1 AND d.token_hash IS NOT NULL AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=d.workspace_id AND g.user_id=?) LIMIT 1", workspaceId, user.id));
+  (await displaysOn()) && !user.apiScope && !user.demo && !!(await one(`SELECT 1 FROM displays d WHERE d.workspace_id=? AND ${presentable("?")} AND d.token_hash IS NOT NULL AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=d.workspace_id AND g.user_id=?) LIMIT 1`, workspaceId, await ownPresenting(), user.id, user.id));
 
 // Whether calls offer "Send to a display" (#1518): some display could take one.
 export const sendDisplays = async () => (await displaysOn()) && !!(await one("SELECT 1 FROM displays WHERE token_hash IS NOT NULL AND ((kind='room' AND room_id IS NOT NULL AND receive_calls=1) OR (kind='wall' AND room_id IS NULL AND created_by IS NOT NULL)) LIMIT 1"));
