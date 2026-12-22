@@ -66,6 +66,9 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
   await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: display.name })).toBeVisible();
+  // Pictures for the report of the run.
+  await page.screenshot({ path: info.outputPath("choose.png") });
   await page.getByRole("dialog").getByRole("button", { name: display.name }).click();
   const current = page.locator(".present-remote-current");
   await expect(current.getByText("Where we stand")).toBeVisible();
@@ -80,11 +83,17 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   // The pointer goes out as part of a slide's place, zoom with it.
   const box = (await page.locator(".present-remote-current .present-remote-area").boundingBox())!;
   const pointed = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(`/api/displays/present/${shown.id}`) && !!r.postDataJSON().pointer);
-  if (phone) await page.locator(".present-remote-current .present-remote-area").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", clientX: box.x + box.width / 4, clientY: box.y + box.height / 2, bubbles: true });
-  else await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 3 });
+  const finger = phone ? await context.newCDPSession(page) : null;
+  if (finger) {
+    // A finger that goes over the slide, not a made-up event.
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 3, y: box.y + box.height / 2 }] });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x + box.width / 4, y: box.y + box.height / 2 }] });
+  } else await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 3 });
   const { pointer } = (await pointed).postDataJSON() as { pointer: { x: number; y: number } };
   expect(pointer.x).toBeGreaterThanOrEqual(0);
   expect(pointer.x).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("remote.png") });
+  if (finger) await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const zoomed = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(shown.id) && r.postDataJSON().zoom?.scale === 1.5);
   await page.getByRole("button", { name: "Zoom in" }).click();
   await zoomed;
@@ -112,6 +121,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await expect(theirs.getByRole("dialog")).toContainText("Dana Presents is presenting");
   await theirs.getByRole("dialog").getByRole("button", { name: display.name }).click();
   await expect(theirs.getByRole("alertdialog")).toContainText("Dana Presents is presenting on");
+  await theirs.screenshot({ path: info.outputPath("take-over.png") });
   await theirs.getByRole("button", { name: "Take over" }).click();
   await expect(theirs.locator(".present-remote-current").getByText("Where we stand")).toBeVisible();
   await expect(page.getByText("The presentation on the display has ended.")).toBeVisible({ timeout: 40_000 });
