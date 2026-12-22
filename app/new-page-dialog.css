@@ -51,7 +51,7 @@
   border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 550;
   line-height: 1.2;
   text-align: center;
@@ -330,7 +330,7 @@
   }
   /* 16 px: iOS zooms into smaller fields on focus. */
   .np-name input {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
   .np-footer .button {
     flex: 1;
@@ -340,7 +340,7 @@
     height: 66px;
   }
   .np-type span {
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
   .np-segmented label {
     padding: 7px 8px;
@@ -375,7 +375,7 @@
   .np-prop input:not([type="checkbox"]),
   .np-prop .fp-select {
     min-height: 44px;
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
   .np-prop .multi-options label {
     min-height: 44px;

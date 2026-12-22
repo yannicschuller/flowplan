@@ -37,7 +37,7 @@
   background: transparent;
   color: var(--secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
@@ -106,7 +106,7 @@
   max-width: 920px;
   aspect-ratio: 16 / 9;
   padding: 40px 48px;
-  font-size: 18px;
+  font-size: var(--text-lg);
   line-height: 1.45;
 }
 .office-page {
@@ -117,7 +117,7 @@
 }
 .office-slide-title {
   margin: 0 0 12px;
-  font-size: 28px;
+  font-size: var(--display-md);
   line-height: 1.25;
 }
 .office-heading {
@@ -225,12 +225,12 @@
   gap: 6px;
   margin: 0.6em 0;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .office-empty {
   margin: auto;
   color: var(--secondary);
-  font-size: 15px;
+  font-size: var(--text-base);
 }
 .office-notes {
   box-sizing: border-box;
@@ -240,7 +240,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.5;
 }
 .office-notes summary {
@@ -272,7 +272,7 @@
 .office-pager-count {
   min-width: 72px;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -293,11 +293,11 @@
     font-size: 15px;
   }
   .office-slide-title {
-    font-size: 21px;
+    font-size: var(--text-xl);
   }
   .office-page {
     padding: 22px 18px;
-    font-size: 15px;
+    font-size: var(--text-base);
   }
   .office-level-1 {
     margin-left: 1em;

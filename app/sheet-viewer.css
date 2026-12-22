@@ -42,13 +42,13 @@
   box-shadow: none;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-base);
   outline: none;
 }
 .sheet-viewer-count {
   margin-left: auto;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -71,7 +71,7 @@
   margin: 0;
   padding: 24px 16px;
   color: var(--secondary);
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 /* The grid: fixed layout, one height per row, no wrapping. */
@@ -80,7 +80,7 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
 .sheet-grid col {
@@ -139,7 +139,7 @@
 .sheet-grid .sheet-number {
   left: 0;
   padding: 0 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-align: right;
 }
 .sheet-letters .sheet-corner,
@@ -159,7 +159,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 .sheet-letters button:hover {
@@ -213,7 +213,7 @@
   background: transparent;
   color: var(--secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -247,6 +247,6 @@
     order: 2;
   }
   .sheet-grid {
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 }

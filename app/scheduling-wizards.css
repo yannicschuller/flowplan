@@ -228,6 +228,6 @@
   .meeting-wizard textarea,
   .calendar-wizard input,
   .calendar-wizard select {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
 }

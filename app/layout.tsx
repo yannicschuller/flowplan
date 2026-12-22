@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "./palette.css";
 import "./globals.css";
 import "./expand-viewer.css";
 import "./mobile-ux.css";

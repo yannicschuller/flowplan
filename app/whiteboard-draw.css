@@ -16,13 +16,13 @@
   padding: 0 !important;
   border-radius: 50% !important;
   border: 0;
-  background: conic-gradient(#e03131, #f08c00, #ffd43b, #2f9e44, #1c7ed6, #7048e8, #e03131) !important;
-  color: #fff;
+  background: conic-gradient(var(--paint-red-60-2), var(--paint-orange-75-3), var(--paint-yellow-90-2), var(--paint-green-60-2), var(--paint-blue-60), var(--paint-violet-55-4), var(--paint-red-60-2)) !important;
+  color: var(--white);
   align-self: center;
   justify-self: center;
 }
 .wb-own-color-button svg {
-  filter: drop-shadow(0 0 1px #0009);
+  filter: drop-shadow(0 0 1px var(--shade-60));
 }
 .wb-own-color-button.active {
   outline: 2px solid var(--blue);
@@ -59,7 +59,7 @@
   align-items: center;
   gap: 8px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 :is(.wb-own-color-menu, .wb-own-color-panel) .color-picker-area {
   height: 120px;
@@ -72,7 +72,7 @@
   background: var(--swatch);
 }
 :is(.wb-own-color-menu, .wb-own-color-panel) .color-picker-recent-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -106,7 +106,7 @@
   margin: 0;
   padding: 6px 2px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 /* The switches below: one more section, separated like the others. */
@@ -165,7 +165,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -183,7 +183,7 @@
   height: 100%;
   padding: 0 12px;
   font-size: 12px;
-  color: #868e96;
+  color: var(--paint-grey-65);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

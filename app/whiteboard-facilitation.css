@@ -11,12 +11,12 @@
   justify-content: center;
   gap: 8px;
   padding: 6px 8px 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: var(--text-md);
   animation: menu-in 0.18s var(--ease-out) both;
 }
 .wb-private-banner {
@@ -38,10 +38,10 @@
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-light);
   color: var(--blue);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .wb-private-banner button:hover,
@@ -76,7 +76,7 @@
 }
 .wb-estimate-current {
   fill: none;
-  stroke: #f08c00;
+  stroke: var(--paint-orange-75-3);
 }
 @media (prefers-reduced-motion: no-preference) {
   .wb-estimate-current {
@@ -106,7 +106,7 @@
   color: var(--text);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: var(--text-md);
   animation: menu-in 0.14s var(--ease-out) both;
 }
 .wb-poker header {
@@ -151,7 +151,7 @@
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -195,7 +195,7 @@
 .wb-poker-bar {
   height: 10px;
   min-width: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue);
 }
 .wb-poker-summary {
@@ -206,9 +206,9 @@
 }
 .wb-poker-consensus {
   padding: 0 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, #2f9e44 18%, var(--bg));
-  color: color-mix(in srgb, #2f9e44 75%, var(--text));
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--paint-green-60-2) 18%, var(--bg));
+  color: color-mix(in srgb, var(--paint-green-60-2) 75%, var(--text));
 }
 .wb-poker-votes {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -249,7 +249,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -267,7 +267,7 @@
 /* ---- phones and narrow panes ---- */
 .whiteboard.wb-layout-dock .wb-private-banner,
 .whiteboard.wb-layout-dock .wb-fac-notice {
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .whiteboard.wb-layout-dock .wb-poker {
   left: calc(8px + var(--wb-inset-left));

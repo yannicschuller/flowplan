@@ -16,7 +16,7 @@
 }
 .ink-selection-bar.has-text > .ink-text-bar {
   padding-top: 4px;
-  border-top: 1px solid #ffffff1f;
+  border-top: 1px solid var(--light-12);
 }
 .ink-selection-bar.ink-text-float {
   z-index: 3;
@@ -32,26 +32,26 @@
 }
 .ink-text-font-name {
   overflow: hidden;
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.1;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .ink-text-font-name.is-mixed {
-  font-size: 14px;
-  color: #b3afbd;
+  font-size: var(--text-base);
+  color: var(--paint-grey-75-2);
 }
 .ink-selection-bar .ink-text-size {
   width: auto;
   min-width: 46px;
   padding: 0 8px;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .ink-text-size-label small {
   margin-left: 2px;
-  font-size: 10px;
+  font-size: var(--badge-text);
   font-weight: 500;
   opacity: 0.7;
 }
@@ -60,19 +60,19 @@
   width: 1px;
   height: 20px;
   margin: 0 3px;
-  background: #ffffff2e;
+  background: var(--light-20);
 }
 .ink-selection-bar .ink-text-toggle.active,
 .ink-selection-bar .ink-text-toggle.active:hover {
-  background: #ecebf1;
-  color: #1d1c23;
+  background: var(--paint-grey-95-2);
+  color: var(--bar-dark);
 }
 /* Mixed: some of the boxes have it. */
 .ink-selection-bar .ink-text-toggle.is-mixed {
-  box-shadow: inset 0 -3px 0 -1px #ecebf180;
+  box-shadow: inset 0 -3px 0 -1px var(--paint-grey-95-a50);
 }
 .ink-text-mixed {
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -117,9 +117,9 @@
   min-width: 0;
   height: 34px;
   padding: 0 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -130,11 +130,11 @@
 .ink-selection-bar .ink-text-menu .ink-segmented button.active {
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 3px #1d1a1426;
+  box-shadow: 0 1px 3px var(--shade-14);
 }
 [data-theme="dark"] .ink-selection-bar .ink-text-menu .ink-segmented button.active {
   background: var(--raised);
-  box-shadow: 0 1px 2px #0006;
+  box-shadow: 0 1px 2px var(--shade-40);
 }
 /* Alignment: icons only, the names for screen readers. */
 .ink-text-aligns button > span {
@@ -177,7 +177,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .ink-text-size-field label:focus-within {
   border-color: var(--blue);
@@ -192,7 +192,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
   text-align: right;
   appearance: textfield;

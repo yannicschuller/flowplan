@@ -36,7 +36,7 @@
   flex: 1 1 160px;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -54,7 +54,7 @@
   padding: 0 6px;
   border-radius: var(--radius-sm);
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
 }
@@ -72,7 +72,7 @@
 .expand-viewer-zoom {
   min-width: 52px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -124,10 +124,10 @@
 /* A neutral backdrop for images: transparent PNGs stay readable in light
    and dark. */
 .expand-viewer-frame[data-kind="image"] {
-  background-color: #fff;
-  background-image: conic-gradient(#e9e9ec 25%, transparent 0 50%, #e9e9ec 0 75%, transparent 0);
+  background-color: var(--white);
+  background-image: conic-gradient(var(--paint-grey-95-2) 25%, transparent 0 50%, var(--paint-grey-95-2) 0 75%, transparent 0);
   background-size: 16px 16px;
-  box-shadow: 0 8px 30px -12px #0007;
+  box-shadow: 0 8px 30px -12px var(--shade-50);
 }
 @media (max-width: 640px) {
   .expand-viewer {

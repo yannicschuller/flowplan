@@ -126,14 +126,14 @@
   margin: 0;
   justify-content: center;
   align-items: center;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .wb-title-card .large-page-icon :is(svg, img) {
   width: 20px;
   height: 20px;
 }
 .wb-title-card .large-page-icon :is(span, .page-icon-emoji) {
-  font-size: 18px;
+  font-size: var(--text-lg);
   line-height: 1;
 }
 .wb-title-card .page-header-actions {
@@ -142,7 +142,7 @@
 .wb-title-card .page-title {
   /* !important as the title's own size (see .page-title in globals.css),
      which narrower windows and phones set larger. */
-  font-size: 16px !important;
+  font-size: var(--text-lg) !important;
   flex: 1 1 0;
   min-width: 8ch;
   margin: 0;

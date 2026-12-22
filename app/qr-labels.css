@@ -73,15 +73,15 @@
 }
 .qrl-root {
   --u: 1mm;
-  color: #000;
+  color: var(--black);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 .qrl-page {
   position: relative;
   overflow: hidden;
-  background: #fff;
-  color: #000;
+  background: var(--white);
+  color: var(--black);
 }
 .qrl-label {
   position: absolute;
@@ -90,11 +90,11 @@
 }
 /* Preview only: the places on the sheet, the skipped ones hatched. */
 .qrl-empty {
-  outline: 1px dashed #c4c4c4;
+  outline: 1px dashed var(--paint-grey-85);
   outline-offset: -1px;
 }
 .qrl-skipped {
-  background: repeating-linear-gradient(45deg, #e6e6e6 0 3px, #fff 3px 6px);
+  background: repeating-linear-gradient(45deg, var(--paint-grey-95-2) 0 3px, var(--white) 3px 6px);
 }
 .qrl-code {
   position: absolute;
@@ -107,7 +107,7 @@
   justify-content: center;
   gap: calc(0.5 * var(--u));
   overflow: hidden;
-  color: #000;
+  color: var(--black);
   line-height: 1.2;
 }
 .qrl-title {

@@ -16,7 +16,7 @@
 }
 .cover-library-caption {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .cover-library-grid {
   list-style: none;
@@ -68,8 +68,8 @@
   bottom: 0;
   padding: 2px 6px;
   background: rgb(0 0 0 / 55%);
-  color: #ffffff;
-  font-size: 11px;
+  color: var(--white);
+  font-size: var(--text-xs);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -89,5 +89,5 @@
 }
 .cover-library-source {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }

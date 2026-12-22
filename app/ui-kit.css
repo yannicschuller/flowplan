@@ -236,7 +236,7 @@ button.ui-chip[aria-expanded="true"] {
 .ui-count {
   flex: none;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   line-height: 18px;
 }

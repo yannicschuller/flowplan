@@ -32,7 +32,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 .viewer-state-bar .icon-button {
   margin-left: auto;
@@ -52,7 +52,7 @@
   align-items: center;
   gap: 12px;
   color: var(--secondary);
-  font-size: 14px;
+  font-size: var(--text-base);
   /* A quick load shows only the frame, no flash of the spinner. */
   animation: fade-in var(--motion-slow) var(--ease-standard) 0.25s both;
 }

@@ -73,7 +73,7 @@
 }
 .collection-title-icon {
   display: inline-flex;
-  font-size: 28px;
+  font-size: var(--display-md);
   line-height: 1;
 }
 .collection-query {
@@ -220,7 +220,7 @@
   border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--muted);
-  font-size: 22px;
+  font-size: var(--text-xl);
   line-height: 1;
 }
 @media (hover: hover) {

@@ -22,7 +22,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--secondary);
-  font-size: 18px;
+  font-size: var(--text-lg);
   cursor: pointer;
 }
 .form-rich-toolbar button:hover:not(:disabled) {
@@ -108,7 +108,7 @@
   outline-offset: 2px;
 }
 .form-rich-hint {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .form-rich-answer > .error {
   margin: 0;

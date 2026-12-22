@@ -89,7 +89,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: #000;
+  background: var(--black);
   touch-action: none;
 }
 .call-screen.can-mark {
@@ -183,7 +183,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #000;
+  background: var(--black);
 }
 .call-video.mirrored {
   transform: scaleX(-1);
@@ -209,7 +209,7 @@
 }
 .call-tile.has-video .call-tile-name {
   background: rgb(0 0 0 / 50%);
-  color: #fff;
+  color: var(--white);
 }
 .call-badge {
   display: inline-flex;
@@ -319,7 +319,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  font-size: 18px;
+  font-size: var(--text-lg);
   cursor: pointer;
 }
 .call-reaction:hover {
@@ -343,7 +343,7 @@
   font-size: var(--text-xs);
 }
 .call-floating-emoji {
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 @media (prefers-reduced-motion: no-preference) {
   .call-floating-item {

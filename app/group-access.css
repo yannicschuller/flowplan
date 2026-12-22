@@ -10,7 +10,7 @@
 .group-edit-rename label {
   display: block;
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .group-edit-row {
@@ -48,13 +48,13 @@
 }
 .space-access-title {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 .space-access-note,
 .space-access-empty {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .space-access-list {
   margin: 0 0 8px;
@@ -85,7 +85,7 @@
 }
 .space-access-name small {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .space-access .space-access-role {
   flex: none;
@@ -125,6 +125,6 @@
 .group-edit-rights legend {
   margin: 0 0 6px;
   padding: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
 }

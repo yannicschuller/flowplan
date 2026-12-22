@@ -27,7 +27,7 @@
   justify-content: center;
   padding: 12px;
   border-radius: var(--radius-md);
-  background: var(--sidebar, #f4f4f2);
+  background: var(--sidebar, var(--paint-grey-95));
 }
 .image-crop-frame {
   position: relative;
@@ -62,7 +62,7 @@
   position: absolute;
   /* The frame as a shadow: the handles sit exactly on its edges. */
   box-shadow:
-    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 2px var(--white),
     0 0 0 1px rgba(0, 0, 0, 0.4);
 }
 .image-crop-move {
@@ -97,9 +97,9 @@
   content: "";
   position: absolute;
   inset: calc(50% - 8px);
-  border: 1px solid #1f2937;
-  border-radius: 3px;
-  background: #ffffff;
+  border: 1px solid var(--paint-grey-30);
+  border-radius: var(--radius-xs);
+  background: var(--white);
 }
 @media (pointer: coarse) {
   .image-crop-handle {

@@ -53,7 +53,7 @@
 .sv-scope button[aria-selected="true"] {
   background: var(--bg);
   color: var(--blue);
-  box-shadow: 0 1px 3px #1724391f;
+  box-shadow: 0 1px 3px var(--shade-12);
 }
 .sv-scope.small {
   margin: 0 0 12px;
@@ -457,7 +457,7 @@
   font-weight: 650;
 }
 .sv-preview-icon {
-  font-size: 32px;
+  font-size: var(--display-lg);
   line-height: 1;
 }
 .sv-preview-window[data-icon="inline"] .sv-preview-title {
@@ -502,7 +502,7 @@
   height: 13px;
   margin: 1px;
   border: 1.5px solid var(--muted);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .sv-preview-facts {
   display: flex;
@@ -551,7 +551,7 @@
 }
 .sv-ring-text {
   fill: var(--text);
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 650;
 }
 /* Storage and AI quota share the card's width and stack when it is
@@ -722,7 +722,7 @@
   display: block;
   width: 100%;
   height: 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   overflow: hidden;
 }
 .sv-stack-a {
@@ -752,7 +752,7 @@
 .sv-legend i {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .sv-legend i.a {
   background: var(--chart-1);
@@ -800,10 +800,10 @@
   background: var(--muted);
 }
 .sv-side-list a .sv-side-dot.tone-warn {
-  background: #c99a2e;
+  background: var(--warn);
 }
 .sv-side-list a .sv-side-dot.tone-error {
-  background: #c2474a;
+  background: var(--danger-solid);
 }
 
 /* ---------- start page ---------- */
@@ -880,7 +880,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: 0 1px 2px #1724390a;
+  box-shadow: 0 1px 2px var(--shade-4);
 }
 .sv-start-card > h3 {
   margin: 0;
@@ -1035,7 +1035,7 @@
   background: var(--bg);
   color: var(--text);
   text-decoration: none;
-  box-shadow: 0 1px 2px #1724390a;
+  box-shadow: 0 1px 2px var(--shade-4);
   transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
 }
 /* Only with a real pointer: on touch screens :hover sticks to the tile
@@ -1043,7 +1043,7 @@
 @media (hover: hover) {
   .sv-start-tile:hover {
     border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
-    box-shadow: 0 2px 8px #1724391a;
+    box-shadow: 0 2px 8px var(--shade-10);
   }
 }
 .sv-start-tile.alert {
@@ -1076,16 +1076,16 @@
   color: var(--muted);
 }
 .sv-start-ok {
-  color: #3f8a5e;
+  color: var(--ok);
 }
 .sv-start-warn {
-  color: #c99a2e;
+  color: var(--warn-text);
 }
 .sv-start-warn.tone-error {
-  color: #c2474a;
+  color: var(--danger);
 }
 .sv-start-value {
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-weight: 650;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -1122,7 +1122,7 @@
 .sv-start-modules i {
   width: 14px;
   height: 8px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--chart-3);
 }
 .sv-start-modules i.off {
@@ -1145,7 +1145,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: 0 1px 2px #1724390a;
+  box-shadow: 0 1px 2px var(--shade-4);
 }
 .sv-glance-state .live-strip-head {
   flex: 1 1 260px;
@@ -1171,7 +1171,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: 0 1px 2px #1724390a;
+  box-shadow: 0 1px 2px var(--shade-4);
 }
 .sv-glance-panel.alert {
   border-color: var(--danger-border);
@@ -1217,7 +1217,7 @@
 }
 .sv-glance-value strong {
   color: var(--text);
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-weight: 650;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -1501,7 +1501,7 @@
     padding: 12px;
   }
   .sv-start-value {
-    font-size: 18px;
+    font-size: var(--text-lg);
   }
   .sv-start-all {
     display: inline-flex;
@@ -1550,7 +1550,7 @@
   background: none;
   color: var(--secondary);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;

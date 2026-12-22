@@ -96,5 +96,5 @@ test("the stylesheet gives the dark canvas the theme's background and grid", () 
   assert.match(css, /:root:not\(\[data-theme="dark"\]\) :is\(\.whiteboard\.wb-dark-canvas[^{]*\{[^}]*--bg: #16151b;[^}]*--text: #ecebf1;/);
   assert.match(css, /\.wb-dark-canvas \.wb-grid-dot \{\s*fill: [^;]*var\(--/);
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(globals, /\.whiteboard \{[^}]*background: #fafbfc;/, "the light canvas stays as before");
+  assert.match(globals, /\.whiteboard \{[^}]*background: var\(--board\);/, "the light canvas stays as before");
 });

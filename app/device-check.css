@@ -17,8 +17,8 @@
   overflow: hidden;
   border-radius: var(--radius-lg);
   /* Dark in both themes, like a camera picture. */
-  background: #24232b;
-  color: #f4f3f0;
+  background: var(--paint-grey-25);
+  color: var(--paint-grey-95);
 }
 .dc-video {
   width: 100%;
@@ -41,9 +41,9 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--blue) 55%, #2a2930);
-  color: #fff;
-  font-size: 22px;
+  background: color-mix(in srgb, var(--blue) 55%, var(--paint-grey-30));
+  color: var(--white);
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 .dc-picture {
@@ -67,7 +67,7 @@
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: var(--radius-full);
   background: rgba(20, 19, 24, 0.62);
-  color: #fff;
+  color: var(--white);
   font-size: var(--text-md);
   font-weight: 500;
   white-space: nowrap;
@@ -83,7 +83,7 @@
   }
 }
 .dc-stage .dc-toggle:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--white);
   outline-offset: 2px;
 }
 .dc-devices .sd-row-control {

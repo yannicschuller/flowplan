@@ -49,11 +49,11 @@
   flex: 1 1 160px;
   max-width: 260px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .sharing-note {
   margin: 0 0 10px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .sharing-list,
 .sharing-items {
@@ -93,7 +93,7 @@
   color: var(--text);
 }
 .sharing-row-title > small {
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .sharing-row-actions {
@@ -137,7 +137,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 10px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .sharing-item-control {
   flex: none;
@@ -145,7 +145,7 @@
 }
 .sharing-role {
   color: var(--secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .sharing-item-action {
   flex: none;
@@ -188,5 +188,5 @@
 }
 .my-security-shared span {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
