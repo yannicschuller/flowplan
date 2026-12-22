@@ -2,9 +2,15 @@
 // Keeps the offline copy of this device up to date while the app is open:
 // after the start, when the connection comes back, when the app returns to
 // the foreground and every 6 hours while it is visible. Each run asks the
-// server what changed and fetches only that (components/offline.ts).
+// server what changed and fetches only that (components/offline.ts). It does
+// so without a word (#1514): how far an update is stands in Settings →
+// Offline & devices; the sidebar speaks up only when something is wrong
+// (lib/offline-copy-hint.ts).
 import { useEffect, useRef, useState } from "react";
+import { WarningCircle } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { OLD_COPY, offlineCopyHint, type OfflineCopyHint, type OfflineRunStatus } from "@/lib/offline-copy-hint";
+import { settingsHash } from "@/lib/settings-sections";
 import { BUILD_META } from "@/lib/stale-copy";
 import { useT } from "./i18n";
 import {
@@ -22,13 +28,13 @@ const APP_REFRESH = "flowplan:offline-refresh";
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE;
 const INTERVAL = 6 * HOUR;
-// A copy older than this gets a hint while offline.
-const OLD_COPY = 7 * 24 * HOUR;
 
-export function useOfflineRefresh(userId: string, online: boolean, quiet: boolean) {
+// `note`: the date of an old copy while offline, above the page. `hint`:
+// what is wrong with the copy, for the sidebar (OfflineCopyWarning).
+export function useOfflineRefresh(userId: string, online: boolean) {
   const t = useT();
   const [marker, setMarker] = useState<OfflineMarker | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [status, setStatus] = useState<OfflineRunStatus | null>(null);
   const lastAttempt = useRef(0);
   useEffect(() => {
     if (!offlineSupported()) return;
@@ -43,14 +49,13 @@ export function useOfflineRefresh(userId: string, online: boolean, quiet: boolea
       if (stopped || current?.user !== userId || !navigator.onLine) return;
       if (Date.now() - (current.lastRefresh || 0) < minAge || Date.now() - lastAttempt.current < MINUTE) return;
       lastAttempt.current = Date.now();
-      // Shown only for runs that take a moment.
-      const shown = setTimeout(() => !stopped && setRefreshing(true), 1500);
+      let result: OfflineRunStatus = "failed";
       try {
-        await refreshOffline();
+        result = (await refreshOffline()).status;
       } catch {
       } finally {
-        clearTimeout(shown);
-        if (!stopped) setRefreshing(false);
+        // Another tab's run says nothing about this one.
+        if (!stopped && result !== "busy") setStatus(result);
         load();
       }
     };
@@ -98,19 +103,33 @@ export function useOfflineRefresh(userId: string, online: boolean, quiet: boolea
       navigator.serviceWorker?.removeEventListener("message", message);
     };
   }, [userId]);
-  const age = marker ? marker.lastRefresh || marker.since : 0;
-  if (!online && marker && age && Date.now() - age > OLD_COPY)
-    return (
+  const updated = marker ? marker.lastRefresh || marker.since : 0;
+  const age = updated ? Date.now() - updated : null;
+  const note =
+    !online && age !== null && age > OLD_COPY ? (
       <div className="offline-copy-age" role="note">
-        {t("Offline-Kopie vom", "Offline copy from")}{" "}
-        {new Date(age).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" })}
+        {t("Offline-Kopie vom", "Offline copy from")} {shortDate(updated)}
       </div>
-    );
-  if (online && refreshing && quiet)
-    return (
-      <div className="offline-refresh-status" role="status">
-        {t("Offline-Kopie wird aktualisiert …", "Updating offline copy …")}
-      </div>
-    );
-  return null;
+    ) : null;
+  const hint = online && marker ? offlineCopyHint(status, age) : null;
+  return { note, hint, updated };
+}
+const shortDate = (time: number) => new Date(time).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" });
+
+// At the bottom of the sidebar, like "Install the app": leads to the copy's
+// settings, where "Update now" and the storage are.
+export function OfflineCopyWarning({ hint, updated, onOpen }: { hint: OfflineCopyHint; updated: number; onOpen?: () => void }) {
+  const t = useT();
+  if (!hint) return null;
+  return (
+    <div className="install-hint offline-copy-warning">
+      <a className="install-hint-link" href={settingsHash({ area: "settings", section: "devices", anchor: "offline" })} onClick={onOpen}>
+        <WarningCircle size={18} aria-hidden />
+        <span>
+          <strong>{t("Offline-Kopie nicht aktuell", "Offline copy not up to date")}</strong>
+          <small>{hint === "storage" ? t("Zu wenig Speicher auf diesem Gerät", "Too little storage on this device") : `${t("Offline-Kopie vom", "Offline copy from")} ${shortDate(updated)}`}</small>
+        </span>
+      </a>
+    </div>
+  );
 }

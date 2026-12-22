@@ -175,7 +175,8 @@ first read and the open stream would otherwise be missed.
 - `playlist`: what is due now by time of day, `until` when that changes.
   Items that may not be shown at the moment are left out.
   `rev` changes with the content; same `rev`, no need to load. `seconds:
-  null` uses `rotateSeconds`. One item does not rotate.
+  null` uses `rotateSeconds`. That is the time of an item that fits on one
+  screen; one with several pages may stay longer. One item does not rotate.
 - `message`: `{ "id", "text", "level": "info" | "urgent", "until" }`, a
   message the administration sends to the screen. `urgent` fills the screen
   above everything, also a black one; `info` is a banner over whatever is
@@ -191,6 +192,8 @@ room view (kind `room`/`door`) or the welcome screen.
 (another display of the room joined) changes nothing on this one. What is
 covered goes on: a call that starts during a presentation covers it, and the
 presentation is back at its present slide when the display leaves.
+A display that shows its playlist may show the room view for a while (60
+seconds, say) after a press of the remote, so that a free room can be booked.
 While a presentation or a laptop's screen covers the room, the display still
 has to offer "Join" when the call of the running booking can be joined
 (`join.available`, §8); the browser shows it in the corner for 20 seconds, and
@@ -215,7 +218,7 @@ for 60 s: reconnect with growing pauses (1 s to 60 s, with jitter).
 
 ### POST /api/display/heartbeat
 
-Every 60 s: `{ "appVersion", "osVersion", "showing": "item id or room|call|present|share|message|welcome|off|starting", "uptime": 3600, "error": "last error code or null" }`
+Every 60 s: `{ "appVersion", "osVersion", "showing": "item id or room|call|present|share|message|welcome|notes|off|starting", "uptime": 3600, "error": "last error code or null" }`
 → `{ "ok": true }`. The administration shows a display without contact for
 3 minutes as offline.
 
@@ -245,6 +248,10 @@ Booking = {
 
 - `status: "checkin"`: a booking has started and nobody checked in; at
   `checkin.by` (10 minutes after the start) the server frees the room.
+  `statusUntil` is then that moment too, not the booking's end (`current.end`).
+- `book.minutes` and `canExtend` hold only what fits at `at`, before the next
+  booking. Time passes: leave out what no longer fits.
+- A booking made at the display has no title and no organizer.
 - `private: true` has no `title` and `organizer`; the display writes "Busy".
 - `next`: the rest of the day, at most 8. `statusUntil: null`: free all day.
 - `equipment` values are open; unknown ones are not shown.
@@ -279,6 +286,12 @@ Booking = {
 409 `conflict` (someone was faster; the answer has the fresh `state`), 409
 `not_now`, 403 `not_allowed`, 502 `calendar_unreachable` (external calendar).
 The display never changes its own state before the answer.
+
+The answer of an `Idempotency-Key` is kept for 24 hours: a repeat with the same
+key and body gets it again and nothing happens twice. A refused action (409,
+403) keeps nothing, so a repeat is tried anew. 409 with `Retry-After`: the first
+request is still running. 423 `read_only` has no `Retry-After`: try
+again after a minute.
 
 ## 5. Content
 
@@ -357,7 +370,12 @@ Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true,
   the server cannot draw them without a browser. Emoji are missing in drawn
   pictures.
 - Linked databases become a heading and a `table`.
-- A calendar covers today and the next 6 days (`from`, `days`).
+- A calendar covers today and the next 6 days (`from`, `days`). `endDay` is
+  inclusive; an event over several days comes once, with its first `day`
+  (which may be before `from`).
+- A tile `unavailable` is left out and the grid closes the gap.
+- `imageUrl` of announcements and welcome, and `logoUrl`, come without sizes:
+  keep a fixed frame and fit the picture into it.
 - Ids of cards, rows, columns and events are stable but say nothing about the
   records behind them.
 - At most 400 blocks and 40 pictures in a document, 20 board columns, 200
@@ -382,6 +400,8 @@ Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true,
 - Pointer and zoom count in 0…1 of the picture for `type: "picture"`, else of
   the whole area the slide is shown in. `zoom.x`/`y` is the point in the
   middle; no `zoom` in an event: not zoomed.
+- A slide changed while it is presented keeps its index: ask for the shown
+  slide again with its ETag every 60 seconds.
 - 410 `ended`: the presentation is over (stopped, taken over, or the presenter
   signed out, lost the page or was not heard of for 2 minutes). Read the state.
 - The remote may move as well: `POST /api/display/present/{id}` `{ "index": 4 }`.
@@ -411,6 +431,8 @@ or `{ "callId": "…" }`, the call of the booking that runs now. Answer:
   "av" | "audio", "by": "Anna" | null }` or null.
 - 409 `not_started`: nobody has started the call yet; the button waits.
 - 409 `no_media_server`: the instance has none, or this call runs without it.
+- `captions`: whether captions are on in this call right now. Show `captions`
+  events whenever they come; nothing else depends on it.
 - 409 `full`; 403 `not_allowed` (not a call of this room, or somebody removed
   the room from it).
 - `state.call` = `{ "callId", "title", "since" }` on every display of the
@@ -431,7 +453,15 @@ event `{ "callId", "type": "recording", "recording": { … } | null }`, as above
 `asking`: ask in the room and answer with a second
 `POST /api/display/call/join { "callId", "consent": true | false }`, which
 gives the answer and a fresh `media` (the running connection stays). null: no
-recording any more.
+recording any more. A `recording` event always has the field `recording`.
+
+- **`consent: false`** while `asking`: nobody is recorded, the request ends for
+  the whole call (`recording: null` follows, without saying who refused) and
+  the room stays in the call. Nothing is ever recorded without the room.
+- **No answer:** the server ends the request after two minutes, with the same
+  result. A display may answer no by itself before that (after 60 seconds, say).
+- While `recording`, `false` answers 428 `consent` as for a newcomer; to be
+  recorded no more, the room leaves.
 
 ### Other call endpoints
 
@@ -458,7 +488,7 @@ With `features.screenShare` the room view shows `state.share`:
 
 ```json
 "share": { "code": "7K4M2QXP", "url": "https://flowplan.example/share-screen/7K4M2QXP", "expiresAt": 0,
-           "active": null | { "name": "Laptop of Ben", "media": { "url", "token", "expiresAt" } } }
+           "active": null | { "id": "uuid", "name": "Laptop of Ben", "media": { "url", "token", "expiresAt" } } }
 ```
 
 The laptop opens `url` in its browser, or `/share-screen` and types the code,
@@ -473,7 +503,10 @@ and shares, without an account; the display then gets `active` and subscribes
   `power.on` is false.
 - `active.media.token` lives 4 hours and is not part of the state's ETag: the
   state may bring another token for the same screen; stay connected. A new
-  laptop has another media room.
+  laptop has another `id` (and another media room), also when `active` was
+  never null in between: leave the old one and connect to the new. To connect
+  again after `expiresAt`, read the state **without** `If-None-Match`: the
+  answer has a fresh token, a 304 has none.
 - **During a call** the laptop's screen goes into the call as a device of the
   room (`participant.metadata.person` is the room's `me`) and arrives as a
   normal screen track; `share.active` stays null.
@@ -497,7 +530,11 @@ Only when the organizer shows the notes in the room. `transcribing: true`:
 A recording is announced even when the notes are not shown: the answer then has
 `transcribing: true` and everything else empty. `features.notes` is true
 whenever this endpoint has an answer. `title` is empty when the organizer does
-not show it. The display changes nothing in the notes.
+not show it. Tasks and decisions come in the order of the minutes, the oldest
+first. The display changes nothing in the notes.
+
+The notice also shows on a screen that is black by its schedule: whoever is in
+the room is being recorded, and that comes before a dark screen.
 
 ## 10. Limits and offline
 

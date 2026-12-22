@@ -91,7 +91,7 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   // "@Mia D" opens the list of members; Enter takes Mia.
   await page.keyboard.type(`@${name.slice(0, 5)}`);
   const list = dialog.getByRole("listbox", { name: "Mitglieder" });
-  await expect(list.getByRole("option", { name: new RegExp(name) })).toBeVisible();
+  await expect(list.getByRole("option", { name: new RegExp(name) }).first()).toBeVisible();
   await press(page, "Enter");
   await expect(message.locator(".mention")).toHaveText(`@${name}`);
   await page.keyboard.type("rechnet $E=mc^2$ nach.");

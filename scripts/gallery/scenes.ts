@@ -3651,6 +3651,25 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // A grouped gallery (#1438): each group a header with its option's chip,
+  // the count and the packed total above its cards; one group is folded.
+  {
+    id: "database-gallery-grouped",
+    group: "Databases",
+    title: "Grouped gallery",
+    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, {
+        type: "gallery",
+        gallery: { cover: "none", fit: "cover", size: "small" },
+        groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Documents"'] },
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".database-gallery-group .record-card").first().waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await ctx.settle();
+    },
+  },
   // "Table style: Minimal" (#1347): no frame, no column lines, no shaded
   // header or group rows, a light line between the rows. On desktop the
   // pointer rests on the view's tabs, so "Collapse all groups" and "Expand all
@@ -4088,6 +4107,35 @@ const databaseScenes: Scene[] = [
       await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
       await page.getByRole("textbox", { name: "Kilometres" }).fill("12 km?");
       await page.locator(".number-input-error").waitFor();
+    },
+  },
+  // A relation's picker offers to create the record that is missing (#1517),
+  // below a partial match.
+  {
+    id: "record-relation-create",
+    group: "Databases",
+    title: "Relation picker – create a missing record",
+    covers: ["components/cell-input.tsx", "lib/relation-search.ts"],
+    steps: async (page, ctx) => {
+      const customers = await ctx.fixture({ kind: "database", title: "Customers" });
+      for (const title of ["Example Foundation", "Northwind", "Acme"]) await ctx.command({ action: "row.create", pageId: customers, cells: { title } });
+      const orders = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { database } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: orders,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Order", type: "text" },
+          { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      const { id } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign" } });
+      await ctx.open(`#page=${orders}&row=${id}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
+      await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
     },
   },
   {
@@ -7114,6 +7162,26 @@ const errorScenes: Scene[] = [
     group: "Errors",
     title: "Unknown page link",
     path: "#page=00000000-0000-4000-8000-000000000000",
+  },
+  {
+    id: "offline-copy-old",
+    group: "Errors",
+    title: "Offline copy not up to date (sidebar)",
+    path: "#home",
+    devices: ["desktop"],
+    // A stored copy from long ago (the gallery's clock stands at 15 October)
+    // whose update fails (#1514).
+    steps: async (page) => {
+      await page.context().route("**/api/offline/changes**", (route) => route.fulfill({ status: 503, body: "" }));
+      await page.evaluate(async () => {
+        const { user, workspace } = await (await fetch("/api/bootstrap")).json();
+        const marker = { user: user.id, workspace: workspace.id, since: Date.UTC(2026, 8, 28), lastRefresh: Date.UTC(2026, 8, 28), pages: 12, bytes: 1 };
+        await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
+      });
+      await page.reload();
+      await page.locator(".offline-copy-warning").waitFor({ timeout: 30_000 });
+    },
+    covers: ["components/offline-refresh.tsx"],
   },
   {
     id: "offline-banner",

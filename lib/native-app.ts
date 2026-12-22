@@ -504,6 +504,27 @@ export function nativeRefresh() {
   }, 800);
 }
 
+// Signed in on this page, which now loads again: the app registers this device
+// with every page load, but the one right after a password sign-in was seen to
+// be missing (an iPhone). The page then says once more that there is
+// something new, and an app without its device token registers.
+const SIGNED_IN = "flowplan-signed-in";
+export function markSignedIn() {
+  if (!nativeApp()?.refresh) return;
+  try {
+    sessionStorage.setItem(SIGNED_IN, "1");
+  } catch {}
+}
+export function nativeSignedIn() {
+  try {
+    if (!sessionStorage.getItem(SIGNED_IN)) return;
+    sessionStorage.removeItem(SIGNED_IN);
+  } catch {
+    return;
+  }
+  nativeRefresh();
+}
+
 // Hands a file to the app; false when there is no app to take it.
 export async function nativeSaveFile(name: string, blob: Blob) {
   const app = nativeApp();

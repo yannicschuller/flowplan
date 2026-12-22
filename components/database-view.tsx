@@ -434,6 +434,8 @@ export type DatabaseData = {
   files?: { url: string; name: string; mime: string }[];
   related: Record<string, Row[]>;
   relatedSchemas?: Record<string, Field[]>;
+  // Related databases in which this person may create a record (#1517).
+  relatedCreate?: string[];
   form: {
     token: string;
     enabled: number;
@@ -2161,7 +2163,7 @@ function DatabaseViewBody({
   }
   const allGroups = databaseGroups(shown, groupField, related, members);
   const groups = configuredGroups(allGroups, view);
-  const grouped = !!groupField && ["table", "list"].includes(view.type);
+  const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
     hideEmpty: view.type !== "board",
     sort: "manual" as const,
@@ -3460,7 +3462,7 @@ function DatabaseViewBody({
     if (!viewEditable) return null;
     const siblings =
       groupKey !== undefined
-        ? allGroups.find((g) => g.key === groupKey)?.rows || []
+        ? rowsOfGroup(groupKey) || []
         : shown;
     const index = siblings.findIndex((r) => r.id === row.id);
     return (
@@ -3658,6 +3660,20 @@ function DatabaseViewBody({
   const optionPicker = (f: Field) => ({
     create: optionsEditable && hasOwnOptions(f) ? (name: string) => createOption(f.id, name) : undefined,
   });
+  // "+ Create …" in a relation's picker (#1517): the record is made with
+  // row.create in the related database, as its own "+ New" does (defaults,
+  // the default record template, automations), and stays closed. Straight to
+  // `mutate`, not through the record's queue (lib/row-queue.ts): nobody edits
+  // it yet, and a refused attempt may be tried again with the same id.
+  const relationCreate = (f: Field) => {
+    const target = f.type === "relation" ? f.relationPage : undefined;
+    if (!target || !data.relatedCreate?.includes(target)) return undefined;
+    return {
+      database: target === page.id ? page.title : pages.find((p) => p.id === target)?.title || "",
+      create: async (rowId: string, title: string) =>
+        !!(await mutate({ action: "row.create", pageId: target, rowId, cells: { title }, timeZone: browserZone() })),
+    };
+  };
   function openFieldSettings(f: Field) {
     setFieldDraft({
       ...f,
@@ -4136,6 +4152,7 @@ function DatabaseViewBody({
             formatted={isFormattedText(f, fields)}
             multiline
             optionPicker={optionPicker(f)}
+            relationCreate={relationCreate(f)}
             onChange={(next) => {
               const result = updateCell(r, f, next);
               if (closes) done();
@@ -4866,6 +4883,36 @@ function DatabaseViewBody({
         );
       });
   }
+  // A gallery group's cards in the gallery's grid, a step at a time; below a
+  // subgroup the levels 3 to 5 with their headers, as in tables and lists.
+  // `key` is the group (and subgroup) moves address.
+  function galleryCards(rows: Row[], path: DatabaseGroup[], key: string): ReactNode {
+    const field = path.length > 1 ? deeperFields[path.length - 2] : undefined;
+    if (!field) {
+      const limitKey = path.length > 2 ? pathCollapseKey(path.map((p) => p.key)) : key;
+      const limit = groupLimits[limitKey] ?? ROW_STEP;
+      return (
+        <>
+          <div className={`gallery gallery-size-${galleryConfig.size}`}>{rows.slice(0, limit).map((r) => card(r, key))}</div>
+          {rows.length > limit && (
+            <MoreRows remaining={rows.length - limit} onMore={() => setGroupLimits((l) => ({ ...l, [limitKey]: limit + ROW_STEP }))} />
+          )}
+        </>
+      );
+    }
+    return databaseGroups(rows, field, related, members)
+      .filter((g) => g.rows.length)
+      .map((g) => {
+        const below = [...path, g],
+          closed = collapsed(pathCollapseKey(below.map((p) => p.key)));
+        return (
+          <Fragment key={g.key}>
+            {deepHeader(below, closed)}
+            {!closed && galleryCards(g.rows, below, key)}
+          </Fragment>
+        );
+      });
+  }
   function subgroupHeader(group: DatabaseGroup, sub: DatabaseGroup) {
     const closed = subCollapsed(group.key, sub.key),
       target = { ...sub, key: nestedKey(group.key, sub.key) };
@@ -4914,6 +4961,8 @@ function DatabaseViewBody({
     );
   }
   function groupHeader(group: DatabaseGroup) {
+    // A gallery's groups carry their option's chip, as a board's columns do.
+    const chip = view.type === "gallery" && !group.missing && group.value !== null && (groupField?.type === "select" || groupField?.type === "multiselect");
     return (
       <div
         className="database-group-header"
@@ -4964,7 +5013,19 @@ function DatabaseViewBody({
               transform: collapsed(group.key) ? undefined : "rotate(90deg)",
             }}
           />
-          <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>
+          <span
+            className={
+              group.missing
+                ? "group-missing"
+                : chip
+                  ? chipClass(groupField, group.label)
+                  : undefined
+            }
+            {...(chip ? optionData(groupField, group.label) : {})}
+          >
+            {chip && isTagField(groupField!) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
+            {group.label}
+          </span>
           <span className="muted">{group.rows.length}</span>
         </button>
         <span className="group-summary">{summaries(group.rows)}</span>
@@ -5111,6 +5172,7 @@ function DatabaseViewBody({
                   editing
                   formatted={isFormattedText(f, fields)}
                   optionPicker={optionPicker(f)}
+                  relationCreate={relationCreate(f)}
                   onCancel={() => closeCell(r.id, f.id, groupKey)}
                 />
               </InlineCellEditor>
@@ -5338,6 +5400,7 @@ function DatabaseViewBody({
         related={related}
         onChange={onChange}
         optionPicker={optionPicker(f)}
+        relationCreate={relationCreate(f)}
         upload={uploadFile}
         files={data.files}
         formatted={isFormattedText(f, fields)}
@@ -6883,6 +6946,7 @@ function DatabaseViewBody({
                         formatted={isFormattedText(f, fields)}
                         multiline
                         optionPicker={optionPicker(f)}
+                        relationCreate={relationCreate(f)}
                       />
                     ),
                   document: (
@@ -6914,14 +6978,32 @@ function DatabaseViewBody({
           }}
         />
       )}
-      {view.type === "gallery" && (
-        <div className={`gallery gallery-size-${galleryConfig.size}`}>
-          {shown.slice(0, rowLimit).map((r) => card(r))}
-          {shown.length > rowLimit && (
-            <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
-          )}
-        </div>
-      )}
+      {view.type === "gallery" &&
+        (grouped ? (
+          <div className="gallery-groups">
+            {groups.map((g) => (
+              <section key={g.key} className="database-gallery-group" aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}>
+                {groupHeader(g)}
+                {!collapsed(g.key) &&
+                  (subField
+                    ? (subgroups.get(g.key) || []).map((sg) => (
+                        <Fragment key={sg.key}>
+                          {subgroupHeader(g, sg)}
+                          {!subCollapsed(g.key, sg.key) && galleryCards(sg.rows, [g, sg], nestedKey(g.key, sg.key))}
+                        </Fragment>
+                      ))
+                    : galleryCards(g.rows, [g], g.key))}
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className={`gallery gallery-size-${galleryConfig.size}`}>
+            {shown.slice(0, rowLimit).map((r) => card(r))}
+            {shown.length > rowLimit && (
+              <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
+            )}
+          </div>
+        ))}
       {view.type === "list" && (
         <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
           {viewEditable && shown.length > 0 && (
@@ -7702,7 +7784,7 @@ function DatabaseViewBody({
                     )}
                   </SettingsGroup>
                 )}
-                {subField && ["table", "list", "board"].includes(view.type) && (
+                {subField && ["table", "list", "board", "gallery"].includes(view.type) && (
                   <SettingsGroup title={t("Weitere Gruppenebenen", "Further group levels")}>
                     {Array.from({ length: Math.min(3, deeperFields.length + 1) }, (_, i) => {
                       const used = new Set([groupField!.id, subField.id, ...deeperFields.slice(0, i).map((f) => f.id)]);
@@ -7979,6 +8061,7 @@ function DatabaseViewBody({
                   value={bulkValue}
                   members={members}
                   related={related}
+                  relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
                   onChange={setBulkValue}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}
