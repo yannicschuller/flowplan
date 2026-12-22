@@ -278,8 +278,8 @@ test("the import: hierarchy and order, descriptions, content, images, attachment
   assert.match(html, /<aside[^>]*data-callout="caution"[^>]*><p[^>]*>Gefahr!<\/p><\/aside>/);
   assert.match(html, /<pre[^>]*><code class="language-javascript">const x = 1 &lt; 2;<\/code><\/pre>/);
   assert.match(html, /<td[^>]*><p[^>]*>Kopf<\/p><\/td>/);
-  assert.match(html, /data-type="taskItem" data-checked="true"[^>]*><p[^>]*>Erledigt<\/p>/);
-  assert.match(html, /data-type="taskItem" data-checked="false"[^>]*><p[^>]*>Offen<\/p>/);
+  assert.match(html, /data-checked="true" data-type="taskItem"[^>]*><label>.*?<\/label><div><p[^>]*>Erledigt<\/p>/);
+  assert.match(html, /data-checked="false" data-type="taskItem"[^>]*><label>.*?<\/label><div><p[^>]*>Offen<\/p>/);
   assert.match(html, /<details[^>]*><summary>Mehr<\/summary>/);
   // Links between pages: to a paragraph of another page, by /link/<id>, to
   // a book; to a page outside the import its address; external ones stay.
@@ -307,7 +307,7 @@ test("the import: hierarchy and order, descriptions, content, images, attachment
 
   // A Markdown page through the Markdown converter.
   const md = await htmlOf(notizen.id);
-  assert.match(md, /data-type="taskItem" data-checked="true"/);
+  assert.match(md, /data-checked="true" data-type="taskItem"/);
   assert.match(md, new RegExp(`href="/#page=${start.id}"[^>]*>Zum Start</a>`));
   assert.match(md, /<img [^>]*src="\/api\/files\//);
 

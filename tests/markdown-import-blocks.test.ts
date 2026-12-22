@@ -175,8 +175,8 @@ test("embedded PDFs, audio and video from an import become their blocks", async 
   assert.match(html, new RegExp(`<audio src="${files.get("memo.mp3")}"[^>]*controls`));
   assert.match(html, new RegExp(`<video src="${files.get("clip.mp4")}"[^>]*controls`));
   assert.match(html, new RegExp(`<img src="${files.get("bild.png")}"`));
-  assert.match(html, new RegExp(`<a href="${files.get("archiv.zip")}"[^>]*>archiv\\.zip</a>`));
-  assert.match(html, new RegExp(`<a href="${files.get("kaputt.pdf")}"[^>]*>kaputt\\.pdf</a>`));
+  assert.match(html, new RegExp(`<a [^>]*href="${files.get("archiv.zip")}"[^>]*>archiv\\.zip</a>`));
+  assert.match(html, new RegExp(`<a [^>]*href="${files.get("kaputt.pdf")}"[^>]*>kaputt\\.pdf</a>`));
   assert.doesNotMatch(html, new RegExp(`data-pdf="${files.get("kaputt.pdf")}"`));
   assert.doesNotMatch(html, /fp-import:/);
   // The text around an embed inside a paragraph stays, in the editor too.

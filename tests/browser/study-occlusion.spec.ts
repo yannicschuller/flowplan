@@ -169,45 +169,53 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
   expect(errors).toEqual([]);
 });
 
-test("an image occlusion card in the focus mode: covered, highlighted, revealed", async ({ page }, info) => {
-  test.setTimeout(120_000);
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  const masks = {
-    v: 1,
-    mode: "hide-all",
-    masks: [
-      { id: "0a000000-0000-4000-8000-000000000001", shape: "ellipse", x: 0.07, y: 0.17, w: 0.28, h: 0.44, label: "Nordregion" },
-      { id: "0a000000-0000-4000-8000-000000000002", shape: "rect", x: 0.39, y: 0.11, w: 0.24, h: 0.32, label: "Hochland" },
-      { id: "0a000000-0000-4000-8000-000000000003", shape: "rect", x: 0.69, y: 0.19, w: 0.24, h: 0.24, group: "0b000000-0000-4000-8000-000000000001", label: "Küste" },
-      { id: "0a000000-0000-4000-8000-000000000004", shape: "polygon", x: 0, y: 0, w: 0, h: 0, points: [[0.07, 0.69], [0.33, 0.69], [0.33, 0.89], [0.07, 0.89]], group: "0b000000-0000-4000-8000-000000000001" },
-    ],
-  };
-  const { pageId, total } = await occlusionRecord(page, `Bildkarten ${info.project.name} ${Date.now()}`, masks);
-  expect(await total()).toBe(3);
-  await page.goto(`/#page=${pageId}`);
-  await page.getByRole("button", { name: "Lernen starten" }).click();
-  const focus = page.getByRole("dialog", { name: /^Lernen: / });
-  const card = focus.locator(".occlusion-card");
-  await expect(card.locator(".occlusion-mask.asked").first()).toBeVisible({ timeout: 30_000 });
-  // Cover all: the others covered too, only the card's highlighted.
-  await expect(card.locator(".occlusion-mask")).toHaveCount(4);
-  await expect(card.locator("figcaption")).toHaveText(/^Bild: Karte mit fünf Regionen\. Bereich \d von 3 verdeckt\.$/);
-  await expect(focus.locator(".study-context")).toContainText("Welche Region ist markiert?");
-  await shot(page, "card", info.project.name);
-  // Revealed (a tap on a phone, Space elsewhere): opened, the label is the answer.
-  if (info.project.name === "mobile") await card.tap();
-  else await page.keyboard.press("Space");
-  await expect(card.locator(".occlusion-mask.open").first()).toBeVisible();
-  await expect(card.locator("figcaption")).toContainText("aufgedeckt");
-  await expect(focus.locator(".occlusion-answer")).toHaveText(/Nordregion|Hochland|Küste/);
-  await expect(focus.locator(".study-extra")).toContainText("Atlas, Seite 12");
-  await expect(focus.locator('.sr-only[aria-live="polite"]')).toContainText(/Antwort: (Nordregion|Hochland|Küste)/);
-  await shot(page, "card-revealed", info.project.name);
-  await focus.getByRole("button", { name: /^Gut/ }).click();
-  // The record's other cards wait for tomorrow (siblings); this one comes
-  // back in its learning step, covered again.
-  await expect(focus.locator(".study-focus-count.learning b")).toHaveText("1", { timeout: 30_000 });
-  await expect(card.locator(".occlusion-mask.open")).toHaveCount(0);
-  expect(errors).toEqual([]);
+// The card comes back in its learning step (10 minutes) only while that is
+// still today's study day, which ends at 4:00 in the browser's zone: run in
+// a zone where it is around noon now, so the spec never depends on the hour
+// (it failed in CI between 3:50 and 4:00 UTC).
+const noonOffset = ((new Date().getUTCHours() - 12 + 36) % 24) - 12;
+test.describe("focus mode, around noon in the browser's zone", () => {
+  test.use({ timezoneId: noonOffset === 0 ? "UTC" : `Etc/GMT${noonOffset > 0 ? "+" : "-"}${Math.abs(noonOffset)}` });
+  test("an image occlusion card in the focus mode: covered, highlighted, revealed", async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const masks = {
+      v: 1,
+      mode: "hide-all",
+      masks: [
+        { id: "0a000000-0000-4000-8000-000000000001", shape: "ellipse", x: 0.07, y: 0.17, w: 0.28, h: 0.44, label: "Nordregion" },
+        { id: "0a000000-0000-4000-8000-000000000002", shape: "rect", x: 0.39, y: 0.11, w: 0.24, h: 0.32, label: "Hochland" },
+        { id: "0a000000-0000-4000-8000-000000000003", shape: "rect", x: 0.69, y: 0.19, w: 0.24, h: 0.24, group: "0b000000-0000-4000-8000-000000000001", label: "Küste" },
+        { id: "0a000000-0000-4000-8000-000000000004", shape: "polygon", x: 0, y: 0, w: 0, h: 0, points: [[0.07, 0.69], [0.33, 0.69], [0.33, 0.89], [0.07, 0.89]], group: "0b000000-0000-4000-8000-000000000001" },
+      ],
+    };
+    const { pageId, total } = await occlusionRecord(page, `Bildkarten ${info.project.name} ${Date.now()}`, masks);
+    expect(await total()).toBe(3);
+    await page.goto(`/#page=${pageId}`);
+    await page.getByRole("button", { name: "Lernen starten" }).click();
+    const focus = page.getByRole("dialog", { name: /^Lernen: / });
+    const card = focus.locator(".occlusion-card");
+    await expect(card.locator(".occlusion-mask.asked").first()).toBeVisible({ timeout: 30_000 });
+    // Cover all: the others covered too, only the card's highlighted.
+    await expect(card.locator(".occlusion-mask")).toHaveCount(4);
+    await expect(card.locator("figcaption")).toHaveText(/^Bild: Karte mit fünf Regionen\. Bereich \d von 3 verdeckt\.$/);
+    await expect(focus.locator(".study-context")).toContainText("Welche Region ist markiert?");
+    await shot(page, "card", info.project.name);
+    // Revealed (a tap on a phone, Space elsewhere): opened, the label is the answer.
+    if (info.project.name === "mobile") await card.tap();
+    else await page.keyboard.press("Space");
+    await expect(card.locator(".occlusion-mask.open").first()).toBeVisible();
+    await expect(card.locator("figcaption")).toContainText("aufgedeckt");
+    await expect(focus.locator(".occlusion-answer")).toHaveText(/Nordregion|Hochland|Küste/);
+    await expect(focus.locator(".study-extra")).toContainText("Atlas, Seite 12");
+    await expect(focus.locator('.sr-only[aria-live="polite"]')).toContainText(/Antwort: (Nordregion|Hochland|Küste)/);
+    await shot(page, "card-revealed", info.project.name);
+    await focus.getByRole("button", { name: /^Gut/ }).click();
+    // The record's other cards wait for tomorrow (siblings); this one comes
+    // back in its learning step, covered again.
+    await expect(focus.locator(".study-focus-count.learning b")).toHaveText("1", { timeout: 30_000 });
+    await expect(card.locator(".occlusion-mask.open")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });

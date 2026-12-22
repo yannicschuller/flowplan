@@ -168,7 +168,7 @@ import { PageBreadcrumb } from "./page-breadcrumb";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/lib/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/lib/sidebar-branch";
 import type { UndoPlan } from "@/lib/undo";
-import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/lib/swr-cache";
+import { appCache, bootKey, clearAppCache, DOCUMENT_PERSIST_BYTES, pageCachePolicy, pageKey } from "@/lib/swr-cache";
 import { announceLock } from "@/lib/unlock-signal";
 import { useUnlockWatch } from "./use-unlock-watch";
 import { clearAccountData } from "./sign-out";
@@ -177,7 +177,7 @@ import { deviceZone, zoneCookie, zoneFromCookies } from "@/lib/person-day";
 import { localToday } from "@/lib/task-due";
 import { dueTasksLabel } from "@/lib/task-badge-label";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
-import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
+import { configurePrefetch, installPrefetch, pendingPrefetch, prefetchAllowed } from "./prefetch";
 import { ListSkeleton, SkeletonBusyScope, viewShapeOf } from "./skeleton";
 import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, preloadSidebarTab } from "./sidebar-tab-preload";
 import { RoutePendingPlaceholder } from "./route-pending";
@@ -401,6 +401,10 @@ import { TextSizeStyle } from "./text-size-style";
 import { setTextSizeLocal, useTextSize } from "@/lib/text-size-pref-client";
 import { textSizeOf } from "@/lib/text-size-pref";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
+import { TopbarEdited } from "./topbar-edited";
+import { PageStarters } from "./page-starters";
+import { clearUiSwitches, setUiSwitchesLocal, useUiSwitches } from "@/lib/ui-theme-client";
+import { switchAttributes } from "@/lib/ui-theme-switches";
 import { WorkspaceFavicon } from "./workspace-favicon";
 import { DocumentTitle } from "./document-title";
 import { tabTitle, type TabPlace } from "@/lib/tab-title";
@@ -450,6 +454,7 @@ import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-clien
 import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
+import { preloadLinked } from "./linked-preload";
 import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
@@ -461,6 +466,9 @@ import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
 import { isUndoSink } from "@/lib/system-undo";
+// The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
+// its own: loaded only when a theme other than Flowplan's is active.
+const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
@@ -471,6 +479,10 @@ function Loading({ what }: { what: "document" | "whiteboard" }) {
 // its own (with a wrapper chunk), so the code loaded ahead below
 // (preloadOfflineViews) would not be the code the view then asks for.
 const loadEditor = () => import("./editor");
+// The editor's code while the start page is idle (below): how long after the
+// start page is shown, and the performance mark set when it begins.
+const EDITOR_IDLE_DELAY_MS = 2000;
+const EDITOR_IDLE_MARK = "flowplan:editor-idle-preload";
 const loadDatabaseView = () => import("./database-view");
 const loadWhiteboard = () => import("./whiteboard/whiteboard");
 const loadNotebookView = () => import("./notebook/notebook-view");
@@ -1139,6 +1151,13 @@ export default function WorkspaceApp({
   // app's root, as "Animationen" above. Gone when the app is left.
   useEffect(() => setCornersLocal(boot.corners), [boot.corners]);
   useEffect(() => () => void delete document.documentElement.dataset.corners, []);
+  // The theme's layout switches (docs/specs/themes.md, lib/ui-theme-client.ts):
+  // data attributes on <html> and the app's root, read by the components below.
+  useEffect(() => setUiSwitchesLocal(boot.uiTheme?.theme?.switches, boot.uiTheme?.background ?? null), [boot.uiTheme]);
+  useEffect(() => () => clearUiSwitches(), []);
+  const ui = useUiSwitches(boot.uiTheme?.theme?.switches);
+  const plainSidebar = ui.sidebarLayout === "plain";
+  const quietTopbar = ui.topbar === "quiet";
   const corners = useCorners(cornersOf(boot.corners));
   // "Textgröße" (#857, lib/text-size-pref.ts): the factor of this person's
   // text size as a style element (components/text-size-style.tsx); from the
@@ -1237,6 +1256,43 @@ export default function WorkspaceApp({
     () => (dataState ? layers.reduce((d, layer) => (layer.page ? safeLayer(layer.page, d) : d), dataState) : null),
     [dataState, layers],
   );
+  // A document with linked databases: their view's code and first answers
+  // load with the document's data (components/linked-preload.ts), once per
+  // page opened.
+  const linkedPreloaded = useRef<string | null>(null);
+  const openDocumentId = dataState?.page.kind === "document" ? dataState.page.id : null;
+  const openDocumentHtml = openDocumentId ? dataState?.html || "" : "";
+  useEffect(() => {
+    if (!openDocumentId || linkedPreloaded.current === openDocumentId) return;
+    linkedPreloaded.current = openDocumentId;
+    preloadLinked(openDocumentId, openDocumentHtml, loadDatabaseView);
+  }, [openDocumentId, openDocumentHtml]);
+  // The editor's code loads while the start page is idle, so the first
+  // document opened from it does not wait for it – not with the data saver,
+  // on 2G or offline (prefetchAllowed). The mark lets the quality check
+  // leave this out of the start page's budget (scripts/quality-check.mjs).
+  const editorWarmed = useRef(false);
+  useEffect(() => {
+    if (screen !== "home" || editorWarmed.current) return;
+    let idle: number | undefined;
+    const timer = window.setTimeout(() => {
+      const start = () => {
+        if (editorWarmed.current || !prefetchAllowed()) return;
+        editorWarmed.current = true;
+        try {
+          performance.mark(EDITOR_IDLE_MARK);
+        } catch {}
+        void loadEditor().catch(() => {});
+      };
+      const whenIdle = (window as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      if (whenIdle) idle = whenIdle(start, { timeout: 10_000 });
+      else start();
+    }, EDITOR_IDLE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) (window as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idle);
+    };
+  }, [screen]);
   // "Mit KI zusammenfassen" in the page menu: on the server, or in the apps
   // on Apple devices on the device – there also in encrypted spaces.
   const summaryRoute = useAiRoute("summarize", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
@@ -1829,7 +1885,11 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (!dataState || dataState.page.id !== currentId.current) return;
     const cache = appCache();
-    cache.set(pageKey(dataState.page.id), dataState, { version: dataState.page.updated_at, policy: cachePolicy(dataState) });
+    cache.set(pageKey(dataState.page.id), dataState, {
+      version: dataState.page.updated_at,
+      policy: cachePolicy(dataState),
+      ...(dataState.page.kind === "document" ? { maxBytes: DOCUMENT_PERSIST_BYTES } : {}),
+    });
     // Records that are gone leave the cache too.
     if (dataState.page.kind === "database") {
       const rows = new Set(dataState.rows?.map((r) => r.id));
@@ -2847,7 +2907,7 @@ export default function WorkspaceApp({
     go("library");
   }
   // The browser's bars in the background of the workspace's look (#691),
-  // or Flowplan's, or the person's own (#796).
+  // or Flowplan's, or the person's own (#796); a theme's: components/ui-theme-style.tsx.
   const shownLook = useMemo(
     () => lookShown({ look: boot.look, plainLook: boot.plainLook, lookChoice: boot.lookChoice, personalLook: boot.personalLook }),
     [boot.look, boot.plainLook, boot.lookChoice, boot.personalLook],
@@ -6521,6 +6581,9 @@ export default function WorkspaceApp({
   // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
   // as one row of small chips, without the caret that folds it.
   const chipNav = phone;
+  // The theme's sidebar layout "plain" (docs/specs/themes.md): not in the
+  // phone's drawer, which has its own compact head and bottom bar.
+  const plainNav = plainSidebar && !chipNav;
   // "Neue Seite" in the sidebar and the "+" of the phone's bottom bar: in the space
   // of the open page when the reader may edit there, otherwise where "New
   // page" puts it by default.
@@ -6538,7 +6601,7 @@ export default function WorkspaceApp({
   const focusTreeFilter = () => requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(".tree-filter:not(.chat-nav-filter) input")?.focus());
   const sidebarActions = chipNav ? null : (
     <div className="sidebar-actions">
-      {newPageHere && (
+      {newPageHere && !plainNav && (
         <Button
           variant="primary"
           className="sidebar-new"
@@ -6577,262 +6640,9 @@ export default function WorkspaceApp({
       </div>
     </div>
   );
-  const mainNav = (
-    <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
-      {canAsk && (
-        <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
-          <Sparkle size={19} />
-          <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
-        </button>
-      )}
-      {!chipNav && (
-      <button title={navCompact ? t("Startseite", "Home") : undefined}
-        className={screen === "home" ? "selected" : ""}
-        data-open-place=""
-        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
-        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
-      >
-        <House size={19} />
-        <span className="main-nav-label">{t("Startseite", "Home")}</span>
-      </button>
-      )}
-      {/* The library (#329): only with a space shown as a library. */}
-      {hasLibrary && (
-        <button title={navCompact ? t("Bibliothek", "Library") : undefined}
-          className={screen === "library" && !libraryPlace ? "selected" : ""}
-          data-open-place=""
-          aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
-          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
-          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
-        >
-          <Books size={19} />
-          <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
-        </button>
-      )}
-      {!chipNav && (
-      <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
-        className={screen === "inbox" ? "selected" : ""}
-        data-open-place=""
-        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) && go("inbox")}
-        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e))}
-      >
-        <Bell size={19} />
-        <span className="main-nav-label">{t("Posteingang", "Inbox")}</span>
-        <CountBadge className="inbox-unread" emphasis count={unreadNotifications} max={Infinity} />
-      </button>
-      )}
-      {/* Scheduled meetings (#953): only while switched on. */}
-      {meetingsShown && (
-        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
-          <CalendarCheck size={19} />
-          <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
-        </button>
-      )}
-      {/* Hidden by the workspace (#564) – while open, it stays. */}
-      {(placeShown("tasks") || screen === "tasks") && (
-      <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
-        className={screen === "tasks" ? "selected" : ""}
-        data-open-place=""
-        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
-        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
-      >
-        <CheckSquare size={19} />
-        <span className="main-nav-label">{t("Meine Aufgaben", "My tasks")}</span>
-        {/* Given to me by others since I last opened My tasks (#208). */}
-        {screen !== "tasks" && (
-          <CountBadge
-            className="new-tasks"
-            emphasis
-            count={boot.newTasks || 0}
-            label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-          />
-        )}
-        {/* Due today or overdue on the person's day; red while anything
-            is overdue, the tooltip names both parts (#1112). */}
-        {!!boot.dueTasks && (
-          <CountBadge
-            className={`due-tasks${boot.overdueTasks ? " overdue" : ""}`}
-            count={boot.dueTasks}
-            label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
-          />
-        )}
-      </button>
-      )}
-      {!chipNav && (
-      <button
-        className="main-nav-toggle"
-        aria-expanded={!navCompact}
-        aria-label={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
-        title={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
-        onClick={() => folds.change({ "g:nav": !navCompact })}
-      >
-        {navCompact ? <CaretDown size={14} aria-hidden="true" /> : <CaretUp size={14} aria-hidden="true" />}
-      </button>
-      )}
-    </nav>
-  );
-  // A row of chips with nothing in it is left out.
-  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
-  // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
-  // iPad and wider windows keep it in the row). The sheet follows the row's
-  // choice but always keeps Settings (#589).
-  // Feedback (#846) below the places.
-  const sidebarMore = (
-    <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} after={(close) => <FeedbackSheetPart entries={feedback()} onChosen={close} />} />
-  );
-  // The panels below the page ("Verwandte Seiten", mentions, "Verlinkt
-  // von") and its sub-pages: below the page, on a whiteboard in its title
-  // card (#994).
-  const pageFoot =
-    screen === "page" && data ? (
-      <>
-        {/* While a record of this database is open its own panels show; the page's wait until it closes (no requests for what the dialog covers). */}
-        {!recordView && !data.offlineNew && !(data.page.kind === "database" && typeof location !== "undefined" && parsePageLocation(location.hash)?.rowId) && (
-          <PageDiscovery
-            page={data.page}
-            closed={!!data.locked || !!data.encrypted}
-            editable={editable}
-            backlinks={data.backlinks}
-            onOpenMention={(id, rowId) => {
-              // Where the title is mentioned flashes on arrival.
-              jumpTo({ pageId: id, rowId }, byText(data.page.title));
-              if (rowId) location.hash = pageLocationHash({ pageId: id, rowId });
-              else void openPage(id);
-            }}
-            onOpenBacklink={(p) => {
-              // The block linking here flashes on arrival.
-              jumpTo(
-                { pageId: p.id, rowId: p.rowId },
-                anyOf(
-                  bySelector(`a[href*="page=${CSS.escape(data.page.id)}"]`),
-                  bySelector(`[data-link-card*="page=${CSS.escape(data.page.id)}"]`),
-                ),
-              );
-              if (p.rowId) location.hash = pageLocationHash({ pageId: p.id, rowId: p.rowId });
-              else void openPage(p.id);
-            }}
-            onLinked={() => void refresh()}
-            onError={notifyError}
-          />
-        )}
-        <SubPages
-          page={data.page}
-          pages={activePages}
-          recordParents={boot.recordParents}
-          onOpen={(id) => void openPage(id)}
-          onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
-        />
-      </>
-    ) : null;
-  return (
-    <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
-    <TagOptionsContext.Provider value={tagOptions}>
-    <DatabaseLabelsContext.Provider value={databaseLabels}>
-    <StepDescribeProvider value={describePlace}>
-    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
-    <div
-      ref={shellRef}
-      data-motion={motionAttribute(motion)}
-      data-corners={cornersAttribute(corners)}
-      className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
-      style={
-        sidebarWidth || askWidth || overlayWidth || dock || docListWidth
-          ? ({
-              ...(dock ? { "--side-dock-width": `${dock.width}px` } : {}),
-              ...(docListWidth ? { "--doclist-width": `${docListWidth}px` } : {}),
-              ...(sidebarWidth ? { "--sidebar-width": `${sidebarWidth}px` } : {}),
-              ...(askWidth ? { "--ask-width": `${askWidth}px` } : {}),
-              ...(overlayWidth ? { "--overlay-width": `${overlayWidth}px` } : {}),
-            } as React.CSSProperties)
-          : undefined
-      }
-      inert={switching || !!presenting}
-      aria-busy={switching}
-    >
-      {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
-      {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
-      <WorkspaceThemeStyle look={shownLook} />
-      <WorkspaceFavicon theme={shownLook?.theme} icon={boot.branding?.icons} />
-      {/* The tab's title: what is open (#1083). */}
-      <DocumentTitle title={browserTabTitle} />
-      {/* This person's typeface (#512), over the look's interface font. */}
-      <PersonalFontStyle font={boot.uiFont} />
-      {/* This person's text size (#857) for pages, records and comments. */}
-      <TextSizeStyle size={textSize} />
-      {focusMode && screen === "page" && data && (
-        <FocusBar
-          pageId={data.page.id}
-          html={readHtml}
-          onClose={() => setFocusMode(false)}
-        />
-      )}
-      {/* The first Tab stop jumps over the sidebar; no hash change, so the
-          router stays out of it. */}
-      <a
-        className="skip-link"
-        href="#main-content"
-        onClick={(e) => {
-          e.preventDefault();
-          mainRef.current?.focus();
-        }}
-      >
-        {t("Zum Inhalt", "Skip to content")}
-      </a>
-      <button
-        className="mobile-scrim"
-        aria-label={t("Navigation schließen", "Close navigation")}
-        onClick={() => setNav(false)}
-      />
-      <aside
-        className="sidebar"
-        tabIndex={mobile ? -1 : undefined}
-        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
-        // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
-        // fields of the tabs stay folded until the magnifier opens them.
-        data-drawer-compact={chipNav ? "" : undefined}
-        data-filter-open={drawerFilter ? "" : undefined}
-        onBlur={(e) => {
-          const field = e.target as HTMLElement;
-          // Left empty: folded again – not when the focus goes to the filter's own button, which folds it itself.
-          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value && !(e.relatedTarget as HTMLElement | null)?.closest?.(".sidebar-filter-toggle")) setDrawerFilter(false);
-        }}
-      >
-        <div className="sidebar-top">
-          <a
-            href="#home"
-            className="brand"
-            onClick={(e) => {
-              e.preventDefault();
-              go("home");
-            }}
-          >
-            {/* The workspace's own logo (#1127), else the host's or the
-                instance's, else Flowplan's mark and name. */}
-            {boot.branding?.logo || brandLogo ? (
-              <BrandLogo size={28} logo={boot.branding?.logo} alt={boot.workspace.name} />
-            ) : (
-              <>
-                <BrandMark size={28} />
-                <span>flowplan</span>
-              </>
-            )}
-            {boot.instance?.name && (
-              <small className="instance-name">{boot.instance.name}</small>
-            )}
-          </a>
-          <button
-            type="button"
-            className="icon-button sidebar-hide"
-            aria-label={t("Navigation schließen", "Close navigation")}
-            title={t("Navigation schließen", "Close navigation")}
-            onClick={() => {
-              closeNav();
-              if (!phoneLayout()) chooseCollapsed(true);
-            }}
-          >
-            <SidebarSimple size={19} />
-          </button>
-        </div>
+  // The workspace and account menu: at the sidebar's top, or in its foot
+  // row with the theme's switch sidebarFooter (docs/specs/themes.md).
+  const workspaceMenu = (
         <Dropdown.Root>
           <Dropdown.Trigger className="workspace-switch">
             <WorkspaceIcon
@@ -6948,6 +6758,306 @@ export default function WorkspaceApp({
             </MenuContent>
           </Dropdown.Portal>
         </Dropdown.Root>
+  );
+  const homeButton = (
+      <button title={navCompact ? t("Startseite", "Home") : undefined}
+        className={screen === "home" ? "selected" : ""}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
+      >
+        <House size={19} />
+        <span className="main-nav-label">{t("Startseite", "Home")}</span>
+      </button>
+  );
+  const meetingsButton = meetingsShown ? (
+        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
+          <CalendarCheck size={19} />
+          <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
+        </button>
+  ) : null;
+  const mainNav = (
+    <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact && !plainNav ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+      {canAsk && (
+        <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
+          <Sparkle size={19} />
+          <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
+        </button>
+      )}
+      {plainNav ? (
+        <div className="main-nav-tabs" role="group" aria-label={t("Orte", "Places")}>
+          {homeButton}
+          {meetingsButton}
+        </div>
+      ) : (
+        !chipNav && homeButton
+      )}
+      {/* The library (#329): only with a space shown as a library. */}
+      {hasLibrary && (
+        <button title={navCompact ? t("Bibliothek", "Library") : undefined}
+          className={screen === "library" && !libraryPlace ? "selected" : ""}
+          data-open-place=""
+          aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
+          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
+          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
+        >
+          <Books size={19} />
+          <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
+        </button>
+      )}
+      {!chipNav && !plainNav && (
+      <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
+        className={screen === "inbox" ? "selected" : ""}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) && go("inbox")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e))}
+      >
+        <Bell size={19} />
+        <span className="main-nav-label">{t("Posteingang", "Inbox")}</span>
+        <CountBadge className="inbox-unread" emphasis count={unreadNotifications} max={Infinity} />
+      </button>
+      )}
+      {/* Scheduled meetings (#953): only while switched on. */}
+      {!plainNav && meetingsButton}
+      {/* Hidden by the workspace (#564) – while open, it stays. */}
+      {(placeShown("tasks") || screen === "tasks") && (
+      <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
+        className={screen === "tasks" ? "selected" : ""}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
+      >
+        <CheckSquare size={19} />
+        <span className="main-nav-label">{t("Meine Aufgaben", "My tasks")}</span>
+        {/* Given to me by others since I last opened My tasks (#208). */}
+        {screen !== "tasks" && (
+          <CountBadge
+            className="new-tasks"
+            emphasis
+            count={boot.newTasks || 0}
+            label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
+          />
+        )}
+        {/* Due today or overdue on the person's day; red while anything
+            is overdue, the tooltip names both parts (#1112). */}
+        {!!boot.dueTasks && (
+          <CountBadge
+            className={`due-tasks${boot.overdueTasks ? " overdue" : ""}`}
+            count={boot.dueTasks}
+            label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
+          />
+        )}
+      </button>
+      )}
+      {plainNav && newPageHere && (
+        <button className="main-nav-new" onClick={newPageHere} title={hint("newPage") ? t("Neue Seite", "New page") + hint("newPage") : undefined}>
+          <NotePencil size={19} />
+          <span className="main-nav-label">{t("Neue Seite", "New page")}</span>
+        </button>
+      )}
+      {!chipNav && !plainNav && (
+      <button
+        className="main-nav-toggle"
+        aria-expanded={!navCompact}
+        aria-label={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
+        title={navCompact ? t("Navigation ausklappen", "Expand navigation") : t("Navigation einklappen", "Collapse navigation")}
+        onClick={() => folds.change({ "g:nav": !navCompact })}
+      >
+        {navCompact ? <CaretDown size={14} aria-hidden="true" /> : <CaretUp size={14} aria-hidden="true" />}
+      </button>
+      )}
+    </nav>
+  );
+  // A row of chips with nothing in it is left out.
+  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
+  // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
+  // iPad and wider windows keep it in the row). The sheet follows the row's
+  // choice but always keeps Settings (#589).
+  // Feedback (#846) below the places.
+  const sidebarMore = (
+    <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} after={(close) => <FeedbackSheetPart entries={feedback()} onChosen={close} />} />
+  );
+  // The panels below the page ("Verwandte Seiten", mentions, "Verlinkt
+  // von") and its sub-pages: below the page, on a whiteboard in its title
+  // card (#994).
+  const pageFoot =
+    screen === "page" && data ? (
+      <>
+        {/* While a record of this database is open its own panels show; the page's wait until it closes (no requests for what the dialog covers). */}
+        {!recordView && !data.offlineNew && !(data.page.kind === "database" && typeof location !== "undefined" && parsePageLocation(location.hash)?.rowId) && (
+          <PageDiscovery
+            page={data.page}
+            closed={!!data.locked || !!data.encrypted}
+            editable={editable}
+            backlinks={data.backlinks}
+            onOpenMention={(id, rowId) => {
+              // Where the title is mentioned flashes on arrival.
+              jumpTo({ pageId: id, rowId }, byText(data.page.title));
+              if (rowId) location.hash = pageLocationHash({ pageId: id, rowId });
+              else void openPage(id);
+            }}
+            onOpenBacklink={(p) => {
+              // The block linking here flashes on arrival.
+              jumpTo(
+                { pageId: p.id, rowId: p.rowId },
+                anyOf(
+                  bySelector(`a[href*="page=${CSS.escape(data.page.id)}"]`),
+                  bySelector(`[data-link-card*="page=${CSS.escape(data.page.id)}"]`),
+                ),
+              );
+              if (p.rowId) location.hash = pageLocationHash({ pageId: p.id, rowId: p.rowId });
+              else void openPage(p.id);
+            }}
+            onLinked={() => void refresh()}
+            onError={notifyError}
+          />
+        )}
+        <SubPages
+          page={data.page}
+          pages={activePages}
+          recordParents={boot.recordParents}
+          onOpen={(id) => void openPage(id)}
+          onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
+        />
+      </>
+    ) : null;
+  return (
+    <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
+    <TagOptionsContext.Provider value={tagOptions}>
+    <DatabaseLabelsContext.Provider value={databaseLabels}>
+    <StepDescribeProvider value={describePlace}>
+    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={boot.uiTheme?.theme ? boot.uiTheme.theme.tokens.colors.light.accent : shownLook?.theme?.accent} />}
+    <div
+      ref={shellRef}
+      data-motion={motionAttribute(motion)}
+      data-corners={cornersAttribute(corners)}
+      {...switchAttributes(ui)}
+      className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
+      style={
+        sidebarWidth || askWidth || overlayWidth || dock || docListWidth
+          ? ({
+              ...(dock ? { "--side-dock-width": `${dock.width}px` } : {}),
+              ...(docListWidth ? { "--doclist-width": `${docListWidth}px` } : {}),
+              ...(sidebarWidth ? { "--sidebar-width": `${sidebarWidth}px` } : {}),
+              ...(askWidth ? { "--ask-width": `${askWidth}px` } : {}),
+              ...(overlayWidth ? { "--overlay-width": `${overlayWidth}px` } : {}),
+            } as React.CSSProperties)
+          : undefined
+      }
+      inert={switching || !!presenting}
+      aria-busy={switching}
+    >
+      {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
+      {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
+      {/* A theme (docs/specs/themes.md) brings its own colours and typefaces instead. */}
+      <WorkspaceThemeStyle look={boot.uiTheme?.theme ? null : shownLook} />
+      {boot.uiTheme?.theme && <UiThemeStyle theme={boot.uiTheme.theme} fonts={boot.uiTheme.fonts} />}
+      <WorkspaceFavicon theme={boot.uiTheme?.theme ? { accent: boot.uiTheme.theme.tokens.colors.light.accent } : shownLook?.theme} icon={boot.branding?.icons} />
+      {/* The tab's title: what is open (#1083). */}
+      <DocumentTitle title={browserTabTitle} />
+      {/* This person's typeface (#512), over the look's interface font. */}
+      <PersonalFontStyle font={boot.uiFont} />
+      {/* This person's text size (#857) for pages, records and comments. */}
+      <TextSizeStyle size={textSize} />
+      {focusMode && screen === "page" && data && (
+        <FocusBar
+          pageId={data.page.id}
+          html={readHtml}
+          onClose={() => setFocusMode(false)}
+        />
+      )}
+      {/* The first Tab stop jumps over the sidebar; no hash change, so the
+          router stays out of it. */}
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
+        {t("Zum Inhalt", "Skip to content")}
+      </a>
+      <button
+        className="mobile-scrim"
+        aria-label={t("Navigation schließen", "Close navigation")}
+        onClick={() => setNav(false)}
+      />
+      <aside
+        className="sidebar"
+        tabIndex={mobile ? -1 : undefined}
+        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
+        // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
+        // fields of the tabs stay folded until the magnifier opens them.
+        data-drawer-compact={chipNav ? "" : undefined}
+        data-filter-open={drawerFilter ? "" : undefined}
+        onBlur={(e) => {
+          const field = e.target as HTMLElement;
+          // Left empty: folded again – not when the focus goes to the filter's own button, which folds it itself.
+          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value && !(e.relatedTarget as HTMLElement | null)?.closest?.(".sidebar-filter-toggle")) setDrawerFilter(false);
+        }}
+      >
+        <div className="sidebar-top">
+          {!plainNav && (
+          <a
+            href="#home"
+            className="brand"
+            onClick={(e) => {
+              e.preventDefault();
+              go("home");
+            }}
+          >
+            {/* The workspace's own logo (#1127), else the host's or the
+                instance's, else Flowplan's mark and name. */}
+            {boot.branding?.logo || brandLogo ? (
+              <BrandLogo size={28} logo={boot.branding?.logo} alt={boot.workspace.name} />
+            ) : (
+              <>
+                <BrandMark size={28} />
+                <span>flowplan</span>
+              </>
+            )}
+            {boot.instance?.name && (
+              <small className="instance-name">{boot.instance.name}</small>
+            )}
+          </a>
+          )}
+          <button
+            type="button"
+            className="icon-button sidebar-hide"
+            aria-label={t("Navigation schließen", "Close navigation")}
+            title={t("Navigation schließen", "Close navigation")}
+            onClick={() => {
+              closeNav();
+              if (!phoneLayout()) chooseCollapsed(true);
+            }}
+          >
+            <SidebarSimple size={19} />
+          </button>
+          {/* The "plain" head (docs/specs/themes.md): the inbox and a new
+              page as icons in this row instead of rows and the button below. */}
+          {plainNav && (
+            <span className="sidebar-top-tools">
+              <button
+                type="button"
+                className={`icon-button sidebar-top-inbox${screen === "inbox" ? " active" : ""}`}
+                aria-label={unreadNotifications ? t(`Posteingang (${unreadNotifications} ungelesen)`, `Inbox (${unreadNotifications} unread)`) : t("Posteingang", "Inbox")}
+                title={t("Posteingang", "Inbox")}
+                aria-current={screen === "inbox" ? "page" : undefined}
+                onClick={() => go("inbox")}
+              >
+                <Bell size={19} />
+                {unreadNotifications > 0 && <span className="sidebar-top-dot" aria-hidden />}
+              </button>
+              {newPageHere && (
+                <button type="button" className="icon-button sidebar-top-new" aria-label={t("Neue Seite", "New page")} title={t("Neue Seite", "New page") + hint("newPage")} onClick={newPageHere}>
+                  <NotePencil size={19} />
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+        {!(ui.sidebarFooter && !touchPhone) && workspaceMenu}
         {sidebarActions}
         {/* With tabs (#1082) the navigation and the tab row stay above the
             list; without, the navigation scrolls with it as before. */}
@@ -7509,8 +7619,20 @@ export default function WorkspaceApp({
                 signed in and the account's entries are in the workspace menu
                 at the top (#565), so there is no account row below it any
                 more (#570). */}
-            <SidebarToolRow tools={toolRowOf(sidebarTools, hiddenTools)} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
-            {sidebarMore}
+            {ui.sidebarFooter ? (
+              // The theme's foot row (docs/specs/themes.md): the workspace
+              // menu, settings, help and "Mehr" with every other tool.
+              <div className="sidebar-footer-row">
+                {workspaceMenu}
+                <SidebarToolRow tools={toolRowOf(sidebarTools, hiddenTools).filter((tool) => tool.id === "settings" || tool.id === "shortcuts")} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
+                {sidebarMore}
+              </div>
+            ) : (
+              <>
+                <SidebarToolRow tools={toolRowOf(sidebarTools, hiddenTools)} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
+                {sidebarMore}
+              </>
+            )}
           </div>
         )}
         {/* Over the page (open drawer) the sidebar has a width of its own –
@@ -7741,6 +7863,8 @@ export default function WorkspaceApp({
                   saved (nor while a page that just opened checks in). Offline
                   the icon before it is the one indicator (#332). */}
               <SaveStatusBadge store={saveStatus} online={online} />
+              {/* The theme's quiet top bar (docs/specs/themes.md): when the page last changed. */}
+              {quietTopbar && !recordFull && <TopbarEdited updatedAt={data.page.updated_at} />}
               <PresenceAvatars users={data.present.filter((u) => u.id !== boot.user.id).slice(0, 3)} />
               {!recordFull && !signedOut && <CallButton pageId={data.page.id} self={{ id: boot.user.id, name: boot.user.name }} />}
               {/* A record as a page (#231) has its own actions above it;
@@ -7816,6 +7940,25 @@ export default function WorkspaceApp({
                 >
                   <ShareNetwork size={15} />
                   {t("Teilen", "Share")}
+                </button>
+              )}
+              {/* The quiet top bar: the page's link in one click (also in the page menu and the share dialog). */}
+              {quietTopbar && !data.encrypted && (
+                <button
+                  type="button"
+                  className="icon-button topbar-copy-link topbar-phone-hidden"
+                  title={t("Link kopieren", "Copy link")}
+                  aria-label={t("Link kopieren", "Copy link")}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: data.page.id })}`);
+                      notify(t("Link kopiert", "Link copied"));
+                    } catch {
+                      notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
+                    }
+                  }}
+                >
+                  <LinkIcon size={20} />
                 </button>
               )}
               <PageMenu.Root label={t("Seitenaktionen", "Page actions")} sheet={sheetMenus} icon={<DotsThree size={24} />}>
@@ -8780,6 +8923,15 @@ export default function WorkspaceApp({
                     />
                   )}
                   {pageLibrary && !data.draft && !recordFull && <BookNext space={pageLibrary} pages={activePages} pageId={data.page.id} />}
+                  {/* The theme's "Loslegen mit" below an empty document (docs/specs/themes.md). */}
+                  {ui.emptyPageStarters && data.page.kind === "document" && editable && canCreate && !data.draft && !data.locked && !data.encrypted && !recordFull && !reading && (
+                    <PageStarters
+                      onDatabase={() => addPage("database", data.page.id, data.page.space_id)}
+                      onTemplates={openTemplates}
+                      onImport={online ? () => setImportWizard(true) : undefined}
+                      onMore={() => addPage("document", data.page.id, data.page.space_id)}
+                    />
+                  )}
                   {!data.draft && !recordFull && !boardFull && pageFoot}
                 </article>
                 {aiSummary?.pageId === data.page.id && !comments && (

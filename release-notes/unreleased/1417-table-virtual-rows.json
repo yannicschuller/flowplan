@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Tabellen ab 1.000 Einträgen: Die Tabelle zeichnet nur noch die Zeilen im sichtbaren Bereich und daneben. Auch 10.000 Einträge scrollen flüssig, und das Ende (Taste Ende oder Bildlaufleiste) ist sofort erreichbar.",
+  "en": "Tables with 1,000 records or more: the table now draws only the rows in and near the visible part. Even 10,000 records scroll smoothly, and the end (End key or scrollbar) is reached at once.",
+  "issues": [1417]
+}

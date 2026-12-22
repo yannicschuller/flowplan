@@ -390,8 +390,15 @@ async function main() {
         result.givenUp = true;
         result.error ??= shortError(e);
       }
-      // Closing also stops what a timed-out scene still had running.
-      if (result.context) await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
+      // Closing also stops what a timed-out scene still had running. Route
+      // handlers still waiting on route.fetch() would otherwise throw
+      // "Request context disposed" outside any await and end the whole run
+      // (the scenes after it never rendered); unrouting first lets them go.
+      if (result.context) {
+        for (const p of result.context.pages()) await p.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+        await result.context.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+        await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
+      }
       const shot: Shot = {
         scene: scene.id,
         group: scene.group,

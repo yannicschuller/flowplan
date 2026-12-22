@@ -16,6 +16,14 @@ const GEOMETRY = ["src", "crop", "rotate", "flip", "width", "height"] as const;
 const sameGeometry = (a: PMNode, b: PMNode) => GEOMETRY.every((key) => a.attrs[key] === b.attrs[key]);
 const size = (value: unknown) => (typeof value === "number" && value > 0 ? value : Number(value) > 0 ? Number(value) : undefined);
 
+// Images of a document load when they come near the screen and decode off
+// the main thread: a long document no longer fetches every picture while it
+// opens. Given as the image extension's own attributes (components/editor.tsx):
+// the views set them before the source and keep them through updates (an
+// attribute set by a view itself and dropped on its update would make
+// ProseMirror read the node again).
+export const LAZY_IMAGE = { loading: "lazy", decoding: "async" } as const;
+
 // Chooses the view: `plain` for images as they are, the box for the others.
 export function viewedImageNodeViews(plain: NodeViewRenderer, viewed: NodeViewRenderer): NodeViewRenderer {
   return (props) => {

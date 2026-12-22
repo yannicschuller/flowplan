@@ -187,7 +187,7 @@ test("whole page and selection: new page in a space, sub-page, record with tags"
   });
   assert.equal(saved.url, `https://flowplan.example.test/#page=${saved.pageId}`);
   const page = await html(saved.pageId);
-  assert.match(page, new RegExp(`<a href="${literal(url)}"`));
+  assert.match(page, new RegExp(`<a [^>]*href="${literal(url)}"`));
   // The tags are the page's tags, not text (#990).
   assert.deepEqual(await pageTagNames(saved.pageId), ["planung", "teams"]);
   assert.doesNotMatch(page, /#planung|#teams/);

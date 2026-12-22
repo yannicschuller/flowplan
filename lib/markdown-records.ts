@@ -13,7 +13,7 @@ import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { readZip } from "./archive";
-import { htmlState } from "./document-server";
+import { storedDocument } from "./document-server";
 import { markdownToHtmlAsync } from "./markdown-import";
 import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage } from "./user-limits";
@@ -354,6 +354,7 @@ export async function importMarkdownRecords(
         return;
       }
       // An import: only properties the file does not carry get their default (#411).
+      const document = html ? storedDocument(html) : null;
       const serialized = JSON.stringify(withDefaults(next, cells, { creator: user.id, mode: "missing" }));
       if (serialized.length > 200000) throw new HttpError(413, `${file.path}: Datensatz zu groß.`);
       await run(
@@ -364,9 +365,9 @@ export async function importMarkdownRecords(
         start + i,
         user.id,
         user.id,
-        html,
+        document?.html ?? "",
       );
-      if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
+      if (document) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, document.state, document.html, id());
       created.push(rid);
     });
     await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);

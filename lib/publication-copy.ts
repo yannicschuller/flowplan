@@ -10,7 +10,7 @@ import { requireMember, spaceRole } from "./permissions";
 import { publicFile, publicTree } from "./publication";
 import { publicField } from "./shared-content";
 import { publicHiddenFieldIds } from "./field-access";
-import { cleanHtml, cleanHtmlAsync, htmlState } from "./document-server";
+import { cleanHtml, cleanHtmlAsync, storedDocument } from "./document-server";
 import { ensureRowDocument } from "./row-documents";
 import { createPage } from "./seed";
 import { imageFileId } from "./page-appearance";
@@ -288,16 +288,16 @@ export async function copyPublication(user: Identity, input: unknown) {
       continue;
     }
     if (p.kind === "document") {
-      const html = await rewriteHtml(
+      const stored = storedDocument(await rewriteHtml(
         (await one<{ html: string }>(
           "SELECT html FROM documents WHERE page_id=?",
           p.id,
         ))?.html || "",
-      );
+      ));
       await run(
         "UPDATE documents SET html=?,state=?,generation=? WHERE page_id=?",
-        html,
-        htmlState(html),
+        stored.html,
+        stored.state,
         id(),
         copy,
       );
@@ -346,9 +346,9 @@ export async function copyPublication(user: Identity, input: unknown) {
           ([key]) => kept.has(key),
         ),
       );
-      const content = await rewriteHtml(
+      const document = storedDocument(await rewriteHtml(
         (await ensureRowDocument({ ...row, cells: JSON.parse(row.cells) })).html,
-      );
+      ));
       const rid = id();
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -358,15 +358,15 @@ export async function copyPublication(user: Identity, input: unknown) {
         row.position,
         user.id,
         user.id,
-        content,
+        document.html,
         imageFileId(row.icon || "") ? (await copyFile(row.icon!)) : row.icon || "",
         imageFileId(row.cover || "") ? (await copyCover(row.cover!)) : row.cover || "",
       );
       await run(
         "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)",
         rid,
-        htmlState(content),
-        content,
+        document.state,
+        document.html,
         id(),
       );
     }

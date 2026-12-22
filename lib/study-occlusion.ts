@@ -233,8 +233,9 @@ export function withoutOccludedImages(html: string): string {
   parser.end();
   let out = html;
   for (const cut of cuts.sort((a, b) => b.start - a.start)) {
-    // A line break right after the picture goes with it.
-    const rest = out.slice(cut.end).replace(/^\s*<br\s*\/?>/i, "");
+    // A line break right after the picture goes with it, also where the
+    // editor put it at the start of the next paragraph.
+    const rest = out.slice(cut.end).replace(/^(\s*(?:<p>)?)\s*<br\s*\/?>/i, "$1");
     out = out.slice(0, cut.start) + rest;
   }
   // Paragraphs left empty by the picture go too.

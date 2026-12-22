@@ -195,7 +195,11 @@ export function liveHubCounts() {
   return { documents: documents.size, connections };
 }
 
-export function watchDocument(key: string, clientId: string, send: (event: string) => void) {
+// `catchUp`: what the editor lacks of the stored document (lib/document-catch-up.ts),
+// read after the listener is in place – a change saved before is in it, one
+// saved after comes as its update – and sent with "ready", so the editor
+// needs no full check of the page when the channel opens.
+export function watchDocument(key: string, clientId: string, send: (event: string) => void, catchUp?: () => Promise<Record<string, unknown> | null>) {
   let listeners = documents.get(key);
   if (!listeners) {
     listeners = new Set();
@@ -203,7 +207,16 @@ export function watchDocument(key: string, clientId: string, send: (event: strin
   }
   const listener = { clientId, send };
   listeners.add(listener);
-  send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
+  const ready = (extra: Record<string, unknown> | null) => {
+    try {
+      send(`data: ${JSON.stringify({ type: "ready", ...(extra || {}) })}\n\n`);
+    } catch {}
+  };
+  if (catchUp)
+    void catchUp()
+      .catch(() => null)
+      .then(ready);
+  else ready(null);
   // Whether anyone else has the page or record open live: alone, the
   // editor keeps its cursor moves to itself (lib/collaboration-cursors.ts).
   const [pageId, rowId] = key.split(":");

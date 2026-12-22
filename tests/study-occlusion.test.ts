@@ -98,6 +98,8 @@ test("pictures with masks in a document, and the text around them", () => {
   assert.equal(images[0].alt, "Herz");
   assert.equal(images[1].occlusion.mode, "hide-one");
   assert.equal(withoutOccludedImages(html), '<p>Das Herz</p><p>Zweites Bild:</p><img src="/x.png"><hr><p>Rückseite</p>', "the figure goes with its caption, the empty paragraph too");
+  // As the editor stores a picture followed by a line break and text.
+  assert.equal(withoutOccludedImages(`${img(masks())}<p><br />Das Herz<br />schlägt</p>`), "<p>Das Herz<br />schlägt</p>");
   assert.deepEqual(occludedImages('<img src="/x.png" data-occlusion="kaputt">'), []);
 });
 
