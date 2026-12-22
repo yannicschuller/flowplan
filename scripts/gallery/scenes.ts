@@ -1709,6 +1709,8 @@ const pages: Scene[] = [
       const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
       await ctx.open(`#page=${db}&row=${row.id}`);
       await waitDialog(page, "Record");
+      // On a phone a record's properties start folded.
+      if (page.viewportSize()!.width < 600) await button(page, /^Expand properties/).click();
       await page.locator(".record-room").getByRole("button").first().click();
       await page.locator(".room-show").last().waitFor();
     },
@@ -8151,9 +8153,9 @@ const mailScenes: Scene[] = [
 // scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
 const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store", "call"].map((name) => `lib/displays/web/client/${name}.ts`);
 const DISPLAY_FILES = [...DISPLAY_CLIENT, "lib/displays/web/client/display.css", "lib/displays/web/page.ts", "lib/displays/web/texts.ts", "app/display/route.ts"];
-function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null, more: (page: Page, server: DisplayServer) => Promise<void> = async () => {}): Scene {
-  return {
-    id: `display-${id}`,
+function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null, more: (page: Page, server: DisplayServer) => Promise<void> = async () => {}): Scene[] {
+  const scene: Scene = {
+    id,
     group: "Public",
     title,
     devices: ["desktop"],
@@ -8169,42 +8171,44 @@ function displayScene(id: string, title: string, seen: string, make: () => Displ
       await page.locator(".scene:last-child").getByText(seen).first().waitFor();
     },
   };
+  return [scene];
 }
 const displayScenes: Scene[] = [
-  displayScene("pair", "Display in a browser: the pairing code", "K7QM 2WPD", () => null, ["pair"]),
-  displayScene("room", "Display in a browser: a room in use", "Sprint planning", () => displayState({ room: displayRoom(displayBooking()) }), ["room"]),
-  displayScene("door", "Display in a browser: a tablet beside the door", "Free until 11:30", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(null) }), ["room"], true),
-  displayScene("door-checkin", "Display in a browser: check-in beside the door", "Please check in by", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(displayBooking({ checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 } })) }), ["room"], true),
-  displayScene("dashboard", "Display in a browser: a dashboard", "Requests per day", () => displayState({}, ["dashboard"]), ["content", "charts"]),
-  displayScene("board", "Display in a browser: a team board", "Release 2.4", () => displayState({}, ["board"]), ["content"]),
-  displayScene("calendar", "Display in a browser: the next days", "Trade fair", () => displayState({}, ["calendar"]), ["content"]),
-  displayScene("news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
-  displayScene("welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
-  displayScene("page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
-  displayScene("present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
-  displayScene("notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
+  ...displayScene("display-pair", "Display in a browser: the pairing code", "K7QM 2WPD", () => null, ["pair"]),
+  ...displayScene("display-room", "Display in a browser: a room in use", "Sprint planning", () => displayState({ room: displayRoom(displayBooking()) }), ["room"]),
+  ...displayScene("display-door", "Display in a browser: a tablet beside the door", "Free until 11:30", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(null) }), ["room"], true),
+  ...displayScene("display-door-checkin", "Display in a browser: check-in beside the door", "Please check in by", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(displayBooking({ checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 } })) }), ["room"], true),
+  ...displayScene("display-dashboard", "Display in a browser: a dashboard", "Requests per day", () => displayState({}, ["dashboard"]), ["content", "charts"]),
+  ...displayScene("display-board", "Display in a browser: a team board", "Release 2.4", () => displayState({}, ["board"]), ["content"]),
+  ...displayScene("display-calendar", "Display in a browser: the next days", "Trade fair", () => displayState({}, ["calendar"]), ["content"]),
+  ...displayScene("display-news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
+  ...displayScene("display-welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
+  ...displayScene("display-page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
+  ...displayScene("display-present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
+  ...displayScene("display-notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
   // Calls and laptops (#1475, #1477), with a stand-in for the media server.
-  displayScene("room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "482 193", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
-  withVideo(displayScene("laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
-  inCall("call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
-  inCall("call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
+  ...displayScene("display-room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "482 193", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
+  ...withVideo(displayScene("display-laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
+  ...inCall("display-call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
+  ...inCall("display-call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
 ];
 // Taken when the picture is there.
-function withVideo(scene: Scene): Scene {
-  return {
+function withVideo([scene]: Scene[]): Scene[] {
+  const shown: Scene = {
     ...scene,
     steps: async (page, ctx) => {
       await scene.steps!(page, ctx);
       await page.locator("video:visible").first().waitFor();
     },
   };
+  return [shown];
 }
-function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene {
-  const scene = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
+function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene[] {
+  const [scene] = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
     await routeLive(page, { me: "Alster", people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"], cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"], speaking: "Cem Yilmaz", screens: screen ? [{ name: "Ben Short" }] : [] });
     server.answer = (path) => (path === "call/join" ? { status: 200, json: joined(more) } : null);
   });
-  return {
+  const inIt: Scene = {
     ...scene,
     steps: async (page, ctx) => {
       await scene.steps!(page, ctx);
@@ -8213,6 +8217,7 @@ function inCall(id: string, title: string, more: Record<string, unknown>, screen
       await page.locator("video:visible").first().waitFor();
     },
   };
+  return [inIt];
 }
 // ------------------------------------------------------------------ themes
 // Themes (docs/specs/themes.md): the customizer, and the app in each shipped

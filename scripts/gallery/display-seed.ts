@@ -265,8 +265,9 @@ function fakeLive(cast: Cast) {
     };
   };
 }
+// The function goes over as text; tsx names its inner ones with a helper.
 export async function routeLive(page: Page, cast: Cast) {
-  await page.route("**/display/live.js*", (route) => route.fulfill({ contentType: "text/javascript", body: `(${fakeLive.toString().replace(/__name\([^;]*\);/g, "")})(${JSON.stringify(cast)});` }));
+  await page.route("**/display/live.js*", (route) => route.fulfill({ contentType: "text/javascript", body: `var __name = (f) => f;(${fakeLive.toString()})(${JSON.stringify(cast)});` }));
 }
 export const CALL_FEATURES = { book: true, checkin: true, calls: true, screenShare: true };
 export const callBooking = (more: Partial<Booking> = {}) => booking({ join: { kind: "flowplan", available: true }, ...more });
