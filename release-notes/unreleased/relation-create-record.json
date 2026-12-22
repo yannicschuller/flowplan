@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Fehlt beim Verknüpfen ein Eintrag, legst du ihn direkt in der Auswahl der Relation an: Titel tippen, „… in Kunden erstellen“ wählen, und er ist verknüpft. Du bleibst im Eintrag, den du gerade bearbeitest.",
+  "en": "When the record you want to link does not exist yet, create it right in the relation picker: type its title, choose “Create … in Customers” and it is linked. You stay in the record you are editing.",
+  "issues": [1517]
+}

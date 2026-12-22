@@ -2,7 +2,7 @@
 import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { useState, useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { isEmptyValue } from "@/lib/empty-value";
 import { isRequired } from "@/lib/field-required";
 import { InlineText } from "./inline-text";
@@ -29,7 +29,8 @@ import { TagCellInput } from "./tag-cell-input";
 import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/lib/person-values";
 import { PageIcon } from "./ui";
-import { Cube, Eye, PencilSimple } from "@phosphor-icons/react";
+import { searchRelation } from "@/lib/relation-search";
+import { Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
 import { isModelName } from "@/lib/model-formats";
 import { isHtmlName } from "@/lib/html-files";
 import { openHtml } from "./html-viewer";
@@ -40,6 +41,10 @@ import { openOffice } from "./office-viewer";
 import { fileImageProps } from "./file-image-viewer";
 import { FileNameField } from "./file-name-field";
 import { onFileRenamed } from "./file-rename";
+// The records of a relation's database that can be made in its picker (#1517):
+// the database's name and what creates one there; true once it is there. The
+// id is the picker's, so trying the same title again never makes a second one.
+export type RelationCreate = { database: string; create: (id: string, title: string) => Promise<boolean> };
 export type CellFile = { url: string; name: string; mime: string };
 // The editor of formatted text (#126) loads with the first text cell that
 // is edited (TipTap is shared with the comment composer's chunk). Without a
@@ -127,6 +132,7 @@ function CellInputBody({
   formatted,
   multiline = false,
   optionPicker,
+  relationCreate,
   keep = false,
 }: {
   // A required property's value that may not become empty (CellInput).
@@ -136,6 +142,10 @@ function CellInputBody({
   // for people who may change its properties. Left out (forms, bulk
   // changes, shared records): the plain list and checkboxes.
   optionPicker?: { create?: CreateOption };
+  // "+ Create …" in a relation's picker (#1517), for people who may create
+  // records in the related database. Left out for forms, shared records and
+  // page properties.
+  relationCreate?: RelationCreate;
   // A formatted text property (#126, lib/inline-markdown.ts) edited with
   // its formatting. Left out for the title, page properties and forms
   // (answers are plain text; the server escapes them).
@@ -286,6 +296,8 @@ function CellInputBody({
         value={Array.isArray(value) ? (value as string[]) : []}
         disabled={disabled}
         single={!!f.parent}
+        create={relationCreate}
+        draft={commit === "change"}
         onChange={onChange}
       />
     );
@@ -561,10 +573,12 @@ function CellInputBody({
 
 function RelationPicker({
   name,
-  rows,
+  rows: given,
   value,
   disabled,
   single = false,
+  create,
+  draft = false,
   onChange,
 }: {
   name: string;
@@ -573,6 +587,11 @@ function RelationPicker({
   disabled?: boolean;
   // One record only (parent record of subtasks).
   single?: boolean;
+  // Only for people who may create records in the related database (#1517).
+  create?: RelationCreate;
+  // A value that is saved with others later (bulk change, quick add): once
+  // the picker is gone, so is what the value belonged to.
+  draft?: boolean;
   onChange: (value: string[]) => void | Promise<unknown>;
 }) {
   const t = useT();
@@ -580,12 +599,32 @@ function RelationPicker({
     [limit, setLimit] = useState(50);
   const [selection, setSelection] = useState(value),
     [pending, setPending] = useState(false);
+  const [creating, setCreating] = useState(false),
+    [failure, setFailure] = useState(""),
+    // Records made here, until the reloaded view brings them.
+    [made, setMade] = useState<{ id: string; title: string }[]>([]);
+  // Set before the next render: a double click or a held Enter asks twice.
+  const busy = useRef(false);
+  const attempt = useRef<{ id: string; title: string } | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const online = useOnline();
+  // As last rendered: creating takes a moment, in which the record's data
+  // was loaded again.
+  const latest = useRef({ selection, onChange });
+  latest.current = { selection, onChange };
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   useEffect(() => setSelection(value), [value]);
   async function change(next: string[]) {
     setSelection(next);
     setPending(true);
     try {
-      const result = await onChange(next);
+      const result = await latest.current.onChange(next);
       if (result === null || result === false) setSelection(value);
     } catch {
       setSelection(value);
@@ -593,25 +632,76 @@ function RelationPicker({
       setPending(false);
     }
   }
-  const filtered = (rows || []).filter((r) =>
-    cellText(r.cells.title)
-      .toLocaleLowerCase("de")
-      .includes(query.toLocaleLowerCase("de")),
-  );
+  const rows: Pick<Row, "id" | "icon" | "cells">[] | undefined = given && [
+    ...given,
+    ...made.filter((m) => !given.some((r) => r.id === m.id)).map((m) => ({ id: m.id, cells: { title: m.title } })),
+  ];
+  const found = searchRelation(rows || [], query, (r) => cellText(r.cells.title));
+  const filtered = found.matches;
+  // Not without a connection: the new record could not be shown anywhere.
+  const newTitle = rows && create && online && !disabled ? found.create : undefined;
+  async function createRecord() {
+    if (!newTitle || !create || busy.current || pending) return;
+    busy.current = true;
+    // Reached by keyboard, "+ Create" goes away with the focus on it.
+    if (document.activeElement?.classList.contains("relation-create")) search.current?.focus({ preventScroll: true });
+    setCreating(true);
+    setFailure("");
+    const record = attempt.current?.title === newTitle ? attempt.current : { id: crypto.randomUUID(), title: newTitle };
+    attempt.current = record;
+    try {
+      if (!(await create.create(record.id, record.title))) throw new Error();
+      attempt.current = null;
+      setMade((list) => [...list, record]);
+      if (!alive.current && draft) return;
+      // The text stays: the list shows the new record, ticked.
+      const now = latest.current.selection;
+      await change(single ? [record.id] : [...now.filter((id) => id !== record.id), record.id]);
+    } catch (e) {
+      const reason = (e as Error).message;
+      setFailure(t(`„${record.title}“ wurde nicht erstellt.`, `“${record.title}” was not created.`) + (reason ? ` ${reason}` : ""));
+    } finally {
+      busy.current = false;
+      setCreating(false);
+    }
+  }
+  // ↓ and ↑ move through the search, the records and "+ Create", Enter in the
+  // search creates when nothing else is found.
+  function keyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Enter" && e.target === search.current) {
+      if (!newTitle || filtered.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) void createRecord();
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input[type="search"], .relation-options input:not(:disabled), .relation-create')];
+    const at = stops.indexOf(e.target as HTMLElement);
+    if (at < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    stops[(at + (e.key === "ArrowDown" ? 1 : -1) + stops.length) % stops.length].focus();
+  }
   return (
-    <div className="relation-picker">
+    <div className="relation-picker" onKeyDown={keyDown}>
       <input
+        ref={search}
         type="search"
         aria-label={t(`${name}: Einträge suchen`, `${name}: search records`)}
         placeholder={t("Einträge suchen …", "Search records …")}
         value={query}
-        disabled={disabled || pending || !rows}
+        disabled={disabled || !rows}
+        // Not disabled meanwhile: the field keeps the focus.
+        readOnly={pending || creating}
         onChange={(e) => {
           setQuery(e.target.value);
           setLimit(50);
+          setFailure("");
         }}
       />
-      <small>
+      <small aria-live="polite">
         {selection.length} {t("ausgewählt", "selected")}
         {rows
           ? ` · ${filtered.length === 1 ? t("1 Treffer", "1 match") : t(`${filtered.length} Treffer`, `${filtered.length} matches`)}`
@@ -622,7 +712,7 @@ function RelationPicker({
           <label className="checkbox-label" key={r.id}>
             <input
               type="checkbox"
-              disabled={disabled || pending}
+              disabled={disabled || pending || creating}
               checked={selection.includes(r.id)}
               onChange={(e) =>
                 change(
@@ -643,6 +733,31 @@ function RelationPicker({
           <p className="muted">{t("Keine passenden Einträge.", "No matching records.")}</p>
         )}
       </div>
+      {/* Below the scrolling list, so it shows however many records match. */}
+      {newTitle && create && (
+        <button
+          className="relation-create"
+          type="button"
+          aria-disabled={creating || pending || undefined}
+          aria-busy={creating || undefined}
+          // The focus stays in the search: a table cell's editor closes once
+          // the focus leaves it (Safari does not focus a clicked button).
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void createRecord()}
+        >
+          <Plus size={14} aria-hidden="true" />
+          <span>
+            {create.database
+              ? t(`„${newTitle}“ in ${create.database} erstellen`, `Create “${newTitle}” in ${create.database}`)
+              : t(`„${newTitle}“ erstellen`, `Create “${newTitle}”`)}
+          </span>
+        </button>
+      )}
+      {failure && (
+        <p className="error field-error" role="alert">
+          {failure}
+        </p>
+      )}
       {filtered.length > limit && (
         <button
           className="button"
@@ -656,13 +771,29 @@ function RelationPicker({
         <button
           className="button"
           type="button"
-          disabled={disabled || pending || !rows}
-          onClick={() => change([])}
+          disabled={disabled || pending || creating || !rows}
+          // The second click of a double click on "+ Create", which stood here.
+          onClick={(e) => (e.detail > 1 ? undefined : void change([]))}
         >
           {t("Auswahl leeren", "Clear selection")}
         </button>
       )}
     </div>
+  );
+}
+// Whether this device has a connection.
+function useOnline() {
+  return useSyncExternalStore(
+    (changed) => {
+      window.addEventListener("online", changed);
+      window.addEventListener("offline", changed);
+      return () => {
+        window.removeEventListener("online", changed);
+        window.removeEventListener("offline", changed);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
   );
 }
 
