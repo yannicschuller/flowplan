@@ -25,6 +25,7 @@ import { all, id as newId, one, run } from "../db";
 import { appUrl } from "../auth";
 import { allow } from "../action-limits";
 import { clientAddress } from "../client-address";
+import { registerCallExtras } from "../calls/extras";
 import { SCREENS_FULL, screensFull } from "../calls/limits";
 import { bestEffort, livekitToken, mediaServerApi, roomName, TOKEN_TTL_SECONDS } from "../calls/livekit";
 import { mediaServerConfig, mediaServerConfigured } from "../calls/media-config";
@@ -218,12 +219,14 @@ export async function stopShare(input: unknown) {
 
 // LiveKit says who came into a share's room (lib/calls/recording.ts): a token
 // used after the share ended opens an empty room – out.
-export async function screenJoined(room: string, identity: string) {
+async function screenJoined(room: string, identity: string) {
   const share = await one<ShareRow>("SELECT * FROM display_shares WHERE id=? AND started_at IS NOT NULL", room.slice("share.".length));
   if (share && !share.call_id && (identity === laptopIdentity(share) || identity === `display:${share.display_id}`)) return { handled: true };
   await mediaServerApi()?.remove(room, identity).catch(() => {});
   return { handled: true, removed: true };
 }
+registerCallExtras({ list: async () => [], connected: async (room, identity) => (room.startsWith("share.") ? await screenJoined(room, identity) : null) });
+export { sweepDisplays } from "./store";
 // Laptops gone without a word, unused tickets and old codes (the operations worker).
 export async function sweepShares(now = Date.now()) {
   for (const share of await all<ShareRow>("SELECT * FROM display_shares WHERE seen_at<? OR (started_at IS NULL AND created_at<?)", now - STALE_MS, now - START_MS)) await endShare(share);

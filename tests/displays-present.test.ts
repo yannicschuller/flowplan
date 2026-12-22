@@ -524,20 +524,24 @@ test("the stream says within seconds that the notes changed and that a recording
   const m = await meeting(roomId, { notes: true });
   t.mock.timers.enable({ apis: ["setInterval"] });
   const screen = await listen((await tv(d, "events")).res);
-  const settle = async () => {
-    for (let i = 0; i < 60; i++) await new Promise((done) => setImmediate(done));
+  // Looks until the display hears of it: a look skips its turn while the
+  // one before is still reading (PostgreSQL).
+  const hears = async (part: string, write: () => Promise<unknown>) => {
+    let heard = false;
+    const text = screen.until(part).finally(() => (heard = true));
+    while (!heard) {
+      await write();
+      t.mock.timers.tick(WATCH_MS);
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    return await text;
   };
-  await settle();
-  await run("UPDATE documents SET html=? WHERE page_id=?", "<h2>Notes</h2><p>New line</p>", m.page);
-  t.mock.timers.tick(WATCH_MS);
-  assert.match(await screen.until("event: notes"), /event: notes\ndata: {"rev":"[0-9a-f]{16}"}/);
-  await settle();
+  let line = 0;
+  assert.match(await hears("event: notes", () => run("UPDATE documents SET html=? WHERE page_id=?", `<h2>Notes</h2><p>New line ${++line}</p>`, m.page)), /event: notes\ndata: {"rev":"[0-9a-f]{16}"}/);
   const before = (await tv(d, "notes")).body.rev;
   await record(m.page, true, randomUUID());
-  t.mock.timers.tick(WATCH_MS);
-  await settle();
   const { rev, transcribing } = (await tv(d, "notes")).body;
   assert.ok(transcribing && rev !== before);
-  await screen.until(rev);
+  await hears(rev, async () => {});
   await screen.cancel();
 });

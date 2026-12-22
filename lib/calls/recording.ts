@@ -490,7 +490,7 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
   // holder left): out. Tokens are short-lived; this closes the gap.
   if (event.event === "participant_joined" && event.room && event.identity) {
     // A laptop's screen shared to a display outside a call (#1477).
-    if (event.room.startsWith("share.")) return await (await import("../displays/share")).screenJoined(event.room, event.identity);
+    if (event.room.startsWith("share.")) return await (await import("./extras")).extraConnected(event.room, event.identity);
     const room = parseRoomName(event.room);
     if (!room) return { handled: false };
     // The identity is per device (lib/calls/livekit.ts identityOwner): a
