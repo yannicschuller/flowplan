@@ -10,6 +10,9 @@ import { flowletIdsIn } from "./flowlet-copy";
 import { publishedHtml } from "./publication";
 import { withPublicEmbeds } from "./public-embeds";
 import type { ClockHours } from "./clock-pref";
+import { contentLocale, withContentLocale } from "./content-locale";
+import { ensureCatalog } from "./i18n-catalogs-server";
+import type { Locale } from "./i18n";
 import type { Page } from "./types";
 
 // Blocks of block extensions their owners did not allow on published pages
@@ -28,20 +31,25 @@ export function shortShareLinks(value: string, token: string, customHost: boolea
   return customHost ? value.replaceAll(`"/share/${token}/`, '"/').replaceAll(`"/share/${token}"`, '"/"') : value;
 }
 
-export async function publicDocumentHtml(
-  html: string,
-  options: {
-    token: string;
-    pages: Page[];
-    page: Page;
-    // The record whose content this is (its page, or an entry of a feed).
-    row?: string;
-    plugins: Set<string>;
-    customHost: boolean;
-    // The reader's clock for embedded tables' dates (#1276).
-    hours?: ClockHours;
-  },
-) {
+type PublicDocumentOptions = {
+  token: string;
+  pages: Page[];
+  page: Page;
+  // The record whose content this is (its page, or an entry of a feed).
+  row?: string;
+  plugins: Set<string>;
+  customHost: boolean;
+  // The reader's clock for embedded tables' dates (#1276).
+  hours?: ClockHours;
+  // The reader's language, for the words Flowplan itself adds (#1318).
+  locale?: Locale;
+};
+export async function publicDocumentHtml(html: string, options: PublicDocumentOptions) {
+  const locale = options.locale ?? contentLocale();
+  await ensureCatalog(locale);
+  return await withContentLocale(locale, () => documentHtml(html, options));
+}
+async function documentHtml(html: string, options: PublicDocumentOptions) {
   const { token, pages, page, row } = options;
   const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined, options.hours);
   const shown = new Set([...options.plugins, ...(await flowletIdsIn(embedded))]);

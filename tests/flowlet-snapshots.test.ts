@@ -225,11 +225,11 @@ test("at most 50 per page; those of deleted blocks make room", async () => {
 });
 
 const { readExportZip } = await import("./helpers/read-export-zip");
-async function published(pageId: string) {
+async function published(pageId: string, locale?: "en") {
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pageId))!.public_token;
   const { pages } = await publicTree(token);
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
-  return { token, html: await publicDocumentHtml(await htmlOf(pageId), { token, pages, page, plugins: new Set(), customHost: false }) };
+  return { token, html: await publicDocumentHtml(await htmlOf(pageId), { token, pages, page, plugins: new Set(), customHost: false, locale }) };
 }
 const clean = (html: string) => {
   for (const secret of [STATE, TEXT, db, "data-plugin-bindings", "<iframe"]) assert.ok(!html.includes(secret), `${secret} in ${html}`);
@@ -240,6 +240,8 @@ test("published: the still picture, never state, bindings or text; a placeholder
   const before = await published(doc);
   clean(before.html);
   assert.match(before.html, /flowlet-snapshot is-empty.*Task list.*Nur in Flowplan/);
+  // In the reader's language.
+  assert.match((await published(doc, "en")).html, /Only in Flowplan/);
   await save(editor);
   const after = await published(doc);
   clean(after.html);

@@ -371,7 +371,7 @@ async function renderPublishedPage({
   const shownPlugins = await publicPluginIds(root.workspace_id);
   // The page's or a record's content, the same way everywhere it is shown (#899).
   const documentHtml = (value: string, row?: string) =>
-    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours });
+    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours, locale: readerLocale });
   const children = pages.filter((p) => p.parent_id === page.id);
   // The side bar (lib/public-site.ts): a publication with more than one
   // page, unless its publisher switched it off. A published space is named

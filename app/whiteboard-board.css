@@ -1760,6 +1760,10 @@ p.wb-frame-notes {
   flex: 1;
   min-height: 0;
 }
+/* The element is an embed (.wb-embed), whose players stand on black. */
+.wb-flowlet iframe {
+  background: transparent;
+}
 .wb-flowlet-bar {
   display: flex;
   align-items: center;

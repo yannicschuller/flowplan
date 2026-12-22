@@ -85,7 +85,7 @@ html, body { margin: 0; padding: 0; background: transparent; color: var(--fp-tex
 body { padding: 2px; }
 *, *::before, *::after { box-sizing: border-box; }
 button, input, select, textarea { font: inherit; color: inherit; }
-.fp-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-surface); cursor: pointer; }
+.fp-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-surface); cursor: pointer; }
 .fp-button:hover { background: var(--fp-hover); }
 .fp-button.primary { background: var(--fp-accent); border-color: var(--fp-accent); color: var(--fp-on-accent); }
 .fp-button.primary:hover { background: var(--fp-accent-strong); }

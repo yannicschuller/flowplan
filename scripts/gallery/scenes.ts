@@ -4627,7 +4627,7 @@ const databaseScenes: Scene[] = [
       const id = await flowletPage(ctx, flowlet, true);
       await ctx.open(`#page=${id}`);
       await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
-      await page.locator(".flowlet-block .flowlet-bind-button").last().click();
+      await button(page.locator(".flowlet-block").first(), "Refresh still picture").click();
       await page.locator(".flowlet-snapshot-preview .flowlet-snapshot").waitFor();
     },
   },
