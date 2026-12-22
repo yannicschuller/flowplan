@@ -25,11 +25,13 @@ test("a stretch of the list gives the rows reaching into it, with an even start"
   assert.deepEqual(rowRange(rowOffsets(0, () => 40), 0, 100), { start: 0, end: 0 });
 });
 
-test("kept rows are drawn beside the window, merged where they touch it", () => {
+test("kept rows are drawn beside the window in whole pairs, merged where they touch it", () => {
   assert.deepEqual(rowRuns(40, 80, [], 10_000), [[40, 80]]);
   // An edited row far above and the open record right after the window.
-  assert.deepEqual(rowRuns(40, 80, [3, 80, 50], 10_000), [[3, 4], [40, 81]]);
+  assert.deepEqual(rowRuns(40, 80, [3, 80, 50], 10_000), [[2, 4], [40, 82]]);
+  // Every run starts after an even number of rows: the stripes stay.
+  for (const [from, to] of rowRuns(40, 71, [3, 7, 80, 90], 10_000)) assert.ok(from % 2 === 0 && to % 2 === 0);
   // Kept rows not loaded (beyond the count) are left out; so is an empty window.
-  assert.deepEqual(rowRuns(0, 0, [12_000, 7], 10_000), [[7, 8]]);
-  assert.deepEqual(rowRuns(9990, 10_050, [], 10_000), [[9990, 10_000]]);
+  assert.deepEqual(rowRuns(0, 0, [12_000, 7], 10_000), [[6, 8]]);
+  assert.deepEqual(rowRuns(9990, 10_050, [], 10_001), [[9990, 10_001]]);
 });

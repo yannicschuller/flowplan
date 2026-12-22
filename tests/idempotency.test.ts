@@ -362,7 +362,8 @@ test("OpenAPI: every operation that takes the key documents the header, 409/422 
       }
       found.add(op.operationId);
       assert.equal(op["x-idempotent"], true);
-      assert.ok(op.parameters.some((p: { name: string; in: string }) => p.name === "Idempotency-Key" && p.in === "header"), op.operationId);
+      const resolve = (p: { $ref?: string }) => (p.$ref ? (doc as any).components.parameters[p.$ref.split("/").pop()!] : p);
+      assert.ok(op.parameters.map(resolve).some((p: { name: string; in: string }) => p.name === "Idempotency-Key" && p.in === "header"), op.operationId);
       assert.ok(op.responses["409"] && op.responses["422"], op.operationId);
       const ok = Object.entries(op.responses).find(([status]) => status.startsWith("2"))![1] as { headers?: Record<string, unknown> };
       assert.ok(ok.headers?.["Idempotent-Replayed"], op.operationId);

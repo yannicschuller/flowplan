@@ -270,7 +270,7 @@ test("a change in a large database's table never shows the old value again", asy
   });
   const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${db.id}/rows` && r.request().method() === "GET");
   await row.locator("td").nth(2).click();
-  await expect(row.getByRole("spinbutton", { name: "Menge" })).toBeFocused();
+  await expect(row.getByRole("textbox", { name: "Menge" })).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("0");
   await page.keyboard.press("Tab");

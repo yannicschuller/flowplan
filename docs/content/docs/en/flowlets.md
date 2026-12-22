@@ -6,9 +6,9 @@ keywords: flowlet, custom block, extension, sdk, developer, bindings
 
 Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound to a database, a voting board, a small dashboard. You upload a Flowlet as a ZIP, insert it with `/Flowlet`, bind it to a database – and it reads and changes records, always only with the rights of the person reading.
 
-{since=0.15.1} Flowlets are the next version of [block extensions](/plugins): those keep working unchanged on their own address, Flowlets need no server of their own.
+{since=0.16.0} Flowlets are the next version of [block extensions](/plugins): those keep working unchanged on their own address, Flowlets need no server of their own.
 
-## Upload a Flowlet {since=0.15.1}
+## Upload a Flowlet {since=0.16.0}
 
 ::: steps
 
@@ -20,7 +20,7 @@ Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound
 
 **Active** switches a Flowlet off: its blocks then only show their text and its files are no longer served. The trash icon removes it with all its versions.
 
-## Insert, approve and bind {since=0.15.1}
+## Insert, approve and bind {since=0.16.0}
 
 ::: steps
 
@@ -32,7 +32,20 @@ Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound
 
 A later version that asks for nothing more loads without asking. One that asks for more waits for a new approval and does not load until then.
 
-## What a Flowlet may do – and what not {since=0.15.1}
+## On the home page {since=0.16.0}
+
+A Flowlet's block also works as a [home page widget](/home-widgets#flowlets): under **Customize → Add widget** each block of the workspace's Flowlets is a tile in the group **Flowlets**. The widget runs in the same frame with the same checks as in a document, and the approval is the same one, once per version for the workspace.
+
+What differs from a page:
+
+- There is no page: a Flowlet with `page.read` learns no title on the home page. `user.self` shows your own name, as in a document.
+- Records are read and changed with your rights only. Data sources are bound in the widget itself; the binding is part of your home page.
+- Its state is stored in your home page layout, at most 4,000 bytes. A workspace default layout passes on the Flowlet and its bindings, never the state.
+- Approving there and changing records or state needs edit rights in the workspace; viewers and guests only read.
+
+Removed, switched off or blocked, the widget shows a short note instead and keeps its settings until the Flowlet is back.
+
+## What a Flowlet may do – and what not {since=0.16.0}
 
 | Permission | Meaning |
 | --- | --- |
@@ -61,7 +74,7 @@ Off by default. A Flowlet reaches an origin only when its manifest asks for it, 
 
 `FLOWPLAN_EXTENSION_ORIGIN` (e.g. `https://ext.example.org`) serves the files from an origin of their own as well; that host then answers nothing but `/ext/`. See [configuration](/configuration-integrations#integrations).
 
-## Limits {since=0.15.1}
+## Limits {since=0.16.0}
 
 | What | Limit |
 | --- | --- |
@@ -70,9 +83,9 @@ Off by default. A Flowlet reaches an origin only when its manifest asks for it, 
 | File types | `html`, `js`, `mjs`, `css`, `json`, `map`, `txt`, `md`, `svg`, `png`, `jpg`, `gif`, `webp`, `avif`, `ico`, `woff`, `woff2`, `wasm` |
 | Versions | 50 per Flowlet; 50 extensions and Flowlets per workspace |
 | Records | 100 per page (50 by default), paged up to 10,000 |
-| Block state | 64 KB |
+| Block state | 64 KB (4,000 bytes in a home page widget) |
 
-## For developers: build a Flowlet {since=0.15.1}
+## For developers: build a Flowlet {since=0.16.0}
 
 A complete example – a task list that reads, ticks off and creates – is in the repository under `examples/flowlet-tasks/`. Zip the folder's files and upload them.
 

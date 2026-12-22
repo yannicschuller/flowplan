@@ -39,12 +39,16 @@ export function rowRange(offsets: Float64Array, from: number, to: number): { sta
   return { start, end: Math.max(start, end) };
 }
 
-/** The runs of rows to draw: the window [start, end) and the kept rows, sorted and merged, each as [from, to). */
+/**
+ * The runs of rows to draw: the window [start, end) and the kept rows,
+ * sorted and merged, each as [from, to). Each run is of whole pairs, so a
+ * kept row above the window does not turn its stripes around.
+ */
 export function rowRuns(start: number, end: number, kept: number[], count: number): [number, number][] {
   const runs: [number, number][] = [];
   const add = (from: number, to: number) => {
-    from = Math.max(0, from);
-    to = Math.min(count, to);
+    from = Math.max(0, from - (from % 2));
+    to = Math.min(count, to + (to % 2));
     if (to > from) runs.push([from, to]);
   };
   add(start, end);

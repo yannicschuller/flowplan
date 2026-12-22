@@ -334,6 +334,19 @@ test("message sets, flags and fetch items are checked before they reach the serv
   imap.close();
 });
 
+test("SEARCH HEADER: Message-ID and List-Id for snoozing and filter rules; a bad field name never reaches the server", async () => {
+  let sent = "";
+  const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => {
+    sent = cmd.text;
+    return `* SEARCH 7\r\n${cmd.tag} OK done\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  assert.deepEqual(await imap.search({ uid: "5:*", header: { name: "List-Id", value: "news.example.org" } }), [7]);
+  assert.match(sent, /UID SEARCH UID 5:\* HEADER List-Id "news\.example\.org"$/);
+  await assert.rejects(imap.search({ header: { name: "X\r\nA DELETE INBOX", value: "x" } }), /Not a header name/);
+  imap.close();
+});
+
 test("STATUS: counts of a mailbox that is not selected (the folder list's unread numbers)", async () => {
   let sent = "";
   const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => {
@@ -344,6 +357,26 @@ test("STATUS: counts of a mailbox that is not selected (the folder list's unread
   assert.deepEqual(await imap.status("Archiv/2026"), { messages: 12, unseen: 3, uidNext: 40, uidValidity: 7 });
   assert.match(sent, /STATUS "Archiv\/2026" \(MESSAGES UNSEEN UIDNEXT UIDVALIDITY\)$/);
   imap.close();
+});
+
+test("UID THREAD: the server's conversations as UID lists, only with THREAD=REFERENCES; References fetched with the envelope", async () => {
+  const sent: string[] = [];
+  const { client } = fakeImap("* OK [CAPABILITY IMAP4rev1 THREAD=REFERENCES] hi\r\n", (cmd) => {
+    sent.push(cmd.text);
+    if (/UID THREAD/.test(cmd.text)) return `* THREAD (2)(3 6 (4 23)(44 7 96))\r\n${cmd.tag} OK done\r\n`;
+    return `* 1 FETCH (UID 5 BODY[HEADER.FIELDS (REFERENCES)] {27}\r\nReferences: <a@x> <b@x>\r\n\r\n)\r\n${cmd.tag} OK done\r\n`;
+  });
+  const imap = await ImapClient.connect(client);
+  assert.deepEqual(await imap.thread("2:96"), [[2], [3, 6, 4, 23, 44, 7, 96]]);
+  assert.match(sent[0], /UID THREAD REFERENCES UTF-8 UID 2:96$/);
+  const [message] = await imap.fetchEnvelopes("5", { references: true });
+  assert.match(sent[1], /BODY\.PEEK\[HEADER\.FIELDS \(REFERENCES\)\]/);
+  assert.equal(new TextDecoder().decode(message.bodies["HEADER.FIELDS (REFERENCES)"]), "References: <a@x> <b@x>\r\n\r\n");
+  imap.close();
+  const plain = fakeImap("* OK [CAPABILITY IMAP4rev1] hi\r\n", (cmd) => `${cmd.tag} BAD no\r\n`);
+  const other = await ImapClient.connect(plain.client);
+  assert.equal(await other.thread("1:5"), null, "without THREAD=REFERENCES nothing is asked");
+  other.close();
 });
 
 test("a command issued while IDLE is still starting cancels it instead of waiting behind it", async () => {

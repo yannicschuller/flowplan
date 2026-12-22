@@ -10,6 +10,7 @@ import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { isFolded, unfoldElement } from "@/lib/heading-folds";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { drawRowsForFind } from "./virtual-rows";
 
 const MAX = 2000;
 const SKIP = "script, style, noscript, textarea, input, select, .find-bar, [aria-hidden='true'], [hidden]";
@@ -111,12 +112,22 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   const queryRef = useRef(query);
   queryRef.current = query;
 
+  // The match one is at; searched again it stays the current one, also when
+  // matches before it came or went (a long table draws other rows as it
+  // scrolls, #1417).
+  const at = useRef<Range | undefined>(undefined);
+  at.current = ranges[current];
   const search = useCallback((keepPosition: boolean) => {
     const found = findRanges(findRoot(), queryRef.current.trim());
+    const was = at.current;
+    const same = keepPosition && was ? found.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset) : -1;
     setRanges(found);
-    setCurrent((c) => (keepPosition && c < found.length ? c : 0));
+    setCurrent((c) => (same >= 0 ? same : keepPosition && c < found.length ? c : 0));
     return found;
   }, []);
+
+  // Tables that are not very long show every row while the bar is open.
+  useEffect(() => (open ? drawRowsForFind(findRoot()) : undefined), [open]);
 
   // Opening (and ⌘F again): the selected text, if short, becomes the query.
   useEffect(() => {

@@ -60,7 +60,28 @@ export function blockTypeName(node: Node, parent?: Node | null) {
   const name = ["listItem", "taskItem"].includes(node.type.name) && parent ? parent.type.name : node.type.name;
   return names[name] || names[node.type.name] || name;
 }
+// The text of a node, once per node object (#1415): ProseMirror keeps the
+// nodes a change did not touch, so a keystroke in a long document reads the
+// text of the blocks it changed, not all 1.5 million characters again.
+const texts = new WeakMap<Node, string>();
+function textOf(node: Node) {
+  let text = texts.get(node);
+  if (text === undefined) texts.set(node, (text = node.textContent));
+  return text;
+}
+// The blocks of a document, once per document (and language): the block
+// controls ask for them several times per render and keystroke. The list
+// is shared – callers copy before they change it.
+const listed = new WeakMap<Node, { lang: string; blocks: DocumentBlock[] }>();
 export function documentBlocks(doc: Node): DocumentBlock[] {
+  const lang = tr("de", "en");
+  const known = listed.get(doc);
+  if (known?.lang === lang) return known.blocks;
+  const blocks = collectBlocks(doc);
+  listed.set(doc, { lang, blocks });
+  return blocks;
+}
+function collectBlocks(doc: Node): DocumentBlock[] {
   const blocks: DocumentBlock[] = [];
   // Diagrams are named after the heading above them, not their source.
   let heading = "";
@@ -83,7 +104,7 @@ export function documentBlocks(doc: Node): DocumentBlock[] {
           (["toggle", "meeting"].includes(node.type.name) && node.attrs.title) ||
             // Tabs by their titles (one tab shows at a time).
             (node.type.name === "tabs" && Array.from({ length: node.childCount }, (_, i) => node.child(i).attrs.title).filter(Boolean).join(" · ")) ||
-            node.textContent ||
+            textOf(node) ||
             node.attrs.title ||
             node.attrs.expression ||
             (["mermaidBlock", "drawioBlock", "flowDiagram"].includes(node.type.name) && heading
@@ -95,7 +116,7 @@ export function documentBlocks(doc: Node): DocumentBlock[] {
           .replace(/\s+/g, " ")
           .slice(0, 65);
         if (node.type.name === "heading")
-          heading = node.textContent.replace(/\s+/g, " ").trim().slice(0, 40);
+          heading = textOf(node).replace(/\s+/g, " ").trim().slice(0, 40);
         blocks.push({
           pos,
           end: pos + node.nodeSize,

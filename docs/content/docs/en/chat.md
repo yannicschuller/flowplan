@@ -116,7 +116,7 @@ A dot next to a name shows who is around – in the sidebar's direct messages, i
 
 Only members of the same workspace see this, and only the state – no pages, no calls. Presence is not stored.
 
-**From calendars** {since=0.15.1}: someone busy shows as **In a meeting until 15:00**, someone out of office as **Away until …** (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off **Show when I'm busy in finding a time** hides it.
+**From calendars** {since=0.16.0}: someone busy shows as **In a meeting until 15:00**, someone out of office as **Away until …** (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off **Show when I'm busy in finding a time** hides it.
 
 **Your status** (the smiley in the **Chat** section, or **Status** on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:
 

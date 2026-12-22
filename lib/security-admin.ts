@@ -127,7 +127,19 @@ type IncidentRow = {
   resolved_at: number | null;
   resolver: string | null;
 };
-export async function securityIncidents(input: unknown) {
+// Whether an incident's or a row's address and network are blocked right
+// now, with the block's id (to lift it) and until when: the card shows
+// "Adresse gesperrt" in place of the button that did it.
+type BlockRow = Awaited<ReturnType<typeof blockList>>[number];
+function blockStateOf(blocks: BlockRow[], addressKey: string, network: string) {
+  const of = (b: BlockRow | undefined) => (b ? { id: b.id, until: b.until } : null);
+  return {
+    address: of(addressKey ? blocks.find((b) => b.kind === "address" && b.value === addressKey) : undefined),
+    network: of(network ? blocks.find((b) => b.kind === "network" && b.value === network) : undefined),
+  };
+}
+
+export async function securityIncidents(input: unknown, now = Date.now()) {
   const f = incidentFilterSchema.parse(input);
   const where: string[] = [],
     args: (string | number)[] = [];
@@ -173,6 +185,7 @@ export async function securityIncidents(input: unknown) {
     f.offset,
   );
   const total = f.status === "open" ? open : f.status === "done" ? done : open + done;
+  const blocks = await blockList(now);
   return {
     items: rows.map((i) => ({
       id: i.id,
@@ -187,6 +200,7 @@ export async function securityIncidents(input: unknown) {
       count: i.count,
       resolvedAt: i.resolved_at,
       resolvedBy: i.resolver,
+      blocked: blockStateOf(blocks, i.address_key, i.network),
     })),
     total,
     open,
@@ -342,6 +356,7 @@ export async function securityIncident(incidentId: string) {
       count: i.count,
       resolvedAt: i.resolved_at,
       resolvedBy: i.resolver,
+      blocked: blockStateOf(await blockList(), i.address_key, i.network),
     },
     reason: { de, en },
     window: { from, to },
@@ -392,7 +407,7 @@ async function topAddresses(now: number) {
     accounts: r.accounts,
     refused: r.refused,
     lastAt: r.last_at,
-    blocked: blocked.some((b) => (b.kind === "address" && b.value === r.address_key) || (b.kind === "network" && b.value === r.network)),
+    blocked: blockStateOf(blocked, r.address_key, r.network),
   }));
 }
 
@@ -545,7 +560,7 @@ export async function securityOverview(now = Date.now(), viewer: Identity | null
       exports: await count("SELECT COUNT(*) n FROM security_events WHERE kind='data.export' AND at>=?", day),
     },
     hourly,
-    incidents: await securityIncidents({}),
+    incidents: await securityIncidents({}, now),
     events: await securityEvents({ limit: 50 }),
     addresses: await topAddresses(now),
     sessions: await sessions(now),
@@ -675,6 +690,8 @@ export async function securityAction(admin: Identity, input: unknown, requestHea
       break;
     }
     case "publication.end":
+      // Ended by an administrator: nothing kept to switch on again (#1413).
+      await run("DELETE FROM publication_parked WHERE page_id=?", b.pageId);
       if ((await run("UPDATE pages SET public_token=NULL WHERE id=?", b.pageId)).changes)
         securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `publication ended ${b.pageId}` });
       break;

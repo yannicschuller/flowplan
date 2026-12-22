@@ -6,7 +6,7 @@ keywords: Plugin, Erweiterung, eigener Block, iframe, Entwickler
 
 Block-Erweiterungen bringen eigene Blocktypen in den Editor: eine Umfrage, ein Zähler, ein Diagramm aus einer Datenbank, ein Widget eures Teams. Eine Erweiterung ist eine statische Webseite mit einem Manifest. Flowplan zeigt sie abgeschottet in einem Rahmen und spricht nur über Nachrichten mit ihr.
 
-{since=0.15.1} Ohne eigenen Server: [Flowlets](/flowlets) sind Blöcke, deren Code Flowplan selbst ausliefert – als ZIP hochgeladen, mit Datenbanken verknüpfbar und mit den Rechten der lesenden Person.
+{since=0.16.0} Ohne eigenen Server: [Flowlets](/flowlets) sind Blöcke, deren Code Flowplan selbst ausliefert – als ZIP hochgeladen, mit Datenbanken verknüpfbar und mit den Rechten der lesenden Person.
 
 ## Für Eigentümer: eine Erweiterung registrieren
 

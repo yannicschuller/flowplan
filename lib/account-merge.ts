@@ -91,6 +91,16 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mobile_devices.user_id": "drop",
   // Device keys of the apps (lib/app-devices.ts): registered again at the next sign-in.
   "app_devices.user_id": "drop",
+  // Unlocking with biometrics in the app (lib/app-unlock.ts): bound to a
+  // session, which the merge ends anyway.
+  "app_unlock_keys.user_id": "drop",
+  // The Apple Watch (#1471, lib/watch-tokens.ts): its token is bound to a
+  // session of the source (gone with it), its pins name the source's
+  // choices, the action log and audio are short-lived.
+  "watch_tokens.user_id": "drop",
+  "watch_pins.user_id": "drop",
+  "watch_action_log.user_id": "drop",
+  "watch_audio.user_id": "drop",
   // Emergency access (#281): designations of and for the source end; the
   // target names its own trusted contacts again.
   "emergency_contacts.holder_id": "drop",
@@ -283,6 +293,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mail_shares.owner_id": "move",
   "mail_share_people.user_id": "move",
   "mail_share_keys.user_id": "move",
+  // Serial mail sent (#1441, lib/serial-mail.ts): the history of a record.
+  "serial_mail_sends.user_id": "move",
   // Device calendars (lib/device-calendars.ts): the links move along; where
   // both synced the same calendar of the same device, the target's stays.
   "device_calendar_links.user_id": "move",
@@ -630,6 +642,8 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
   await mergeMemberships(from, to);
   await mergeSingles(from, to);
   const publish = await mergeContent(from, to);
+  // The source's waiting watch voice notes are files (#1471): they go with their rows.
+  await (await import("./watch-audio")).removeWatchAudioOf(from);
   for (const [key, strategy] of Object.entries(USER_REFERENCES)) {
     const [table, column] = split(key);
     if (!(await columnsOf(table)).has(column)) continue;

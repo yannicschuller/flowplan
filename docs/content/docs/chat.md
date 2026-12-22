@@ -116,7 +116,7 @@ Ein Punkt neben dem Namen zeigt, wer gerade da ist – in den Direktnachrichten 
 
 Das sehen nur Mitglieder desselben Arbeitsbereichs, und nur den Zustand – keine Seiten, keine Anrufe. Gespeichert wird die Anwesenheit nicht.
 
-**Aus Kalendern** {since=0.15.1}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit **Im Termin bis 15:00**, wer abwesend ist, mit **Abwesend bis …** (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist **In der Terminsuche zeigen, wann ich beschäftigt bin** aus, erscheint nichts davon.
+**Aus Kalendern** {since=0.16.0}: Wer in einem Meeting, einem verbundenen Kalender oder einem Kalendereintrag, der die Person nennt, belegt ist, erscheint mit **Im Termin bis 15:00**, wer abwesend ist, mit **Abwesend bis …** (ein orange gefüllter Punkt). Zu sehen sind nur der Zustand und sein Ende, nie ein Titel. Ein selbst gesetzter Status geht vor; ist **In der Terminsuche zeigen, wann ich beschäftigt bin** aus, erscheint nichts davon.
 
 **Dein Status** (das Smiley im Abschnitt **Chat** oder **Status** auf der Übersicht) setzt ein Emoji mit kurzem Text, etwa „🌴 Im Urlaub“, auf Wunsch mit einem Ende. Dort stellst du auch ein:
 

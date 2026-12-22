@@ -6,7 +6,7 @@ keywords: plugin, extension, custom block, iframe, developer
 
 Block extensions bring custom block types into the editor: a poll, a counter, a chart from a database, your team's own widget. An extension is a static web page with a manifest. Flowplan shows it isolated in a frame and only talks to it through messages.
 
-{since=0.15.1} Without a server of your own: [Flowlets](/flowlets) are blocks whose code Flowplan hosts itself, uploaded as a ZIP, bindable to databases and with the reader's rights.
+{since=0.16.0} Without a server of your own: [Flowlets](/flowlets) are blocks whose code Flowplan hosts itself, uploaded as a ZIP, bindable to databases and with the reader's rights.
 
 ## For owners: register an extension
 

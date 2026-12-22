@@ -31,7 +31,7 @@ export function MailClientSettings() {
             "Jede Person verbindet ihre eigenen Mailkonten. Der Browser spricht verschlüsselt (TLS) direkt mit dem Mailserver; dieser Server leitet nur verschlüsselte Daten weiter und speichert Zugangsdaten nur verschlüsselt mit einer Passphrase, die er nie erfährt.",
             "Everyone connects their own mail accounts. The browser talks to the mail server encrypted (TLS) itself; this server only passes encrypted data on and stores credentials only encrypted with a passphrase it never learns.",
           )}{" "}
-          <a href={docs("mail-client")} target="_blank" rel="noreferrer">
+          <a href={docs("mail-privacy")} target="_blank" rel="noreferrer">
             {t("Mehr dazu", "Learn more")}
           </a>
         </>
@@ -54,6 +54,15 @@ export function MailClientSettings() {
         description={t(
           "Wer ein Konto verbunden hat, kann es Ende-zu-Ende-verschlüsselt mit Personen oder einem Arbeitsbereich teilen. Ausgeschaltet wird nichts Neues geteilt; bestehende geteilte Postfächer bleiben.",
           "Who connected an account can share it, end-to-end encrypted, with people or a workspace. Off, nothing new is shared; existing shared mailboxes stay.",
+        )}
+      />
+      <InstanceSwitch
+        field="mailClientSerial"
+        disabled={!on}
+        label={t("Serienmails erlauben", "Allow serial mail")}
+        description={t(
+          "„An diese Ansicht senden …“ in Datenbanken: eine Mail je Datensatz, höchstens 200 je Lauf, aus dem Browser über das eigene Mailkonto, mit Abmeldelink. Ausgeschaltet startet niemand einen neuen Lauf; Abmeldelinks gesendeter Mails gelten weiter.",
+          "“Send to this view …” in databases: one mail per record, at most 200 per run, from the browser through one's own mail account, with an unsubscribe link. Off, nobody starts a new run; unsubscribe links of mails already sent keep working.",
         )}
       />
       {on && (

@@ -131,7 +131,8 @@ test("a record dragged across a 200-row table: once per frame, boxes measured on
   await page.goto(`/#page=${p.id}`);
   const rows = ".data-table tbody tr[data-row-id]";
   await expect(page.locator(rows).first()).toBeVisible();
-  expect(await page.locator(rows).count()).toBeGreaterThanOrEqual(100);
+  // (A long table draws only the rows near the visible part, #1417.)
+  expect(await page.locator(rows).count()).toBeGreaterThanOrEqual(10);
   await page.waitForTimeout(500);
   await instrument(page);
   const touch = info.project.name === "mobile";

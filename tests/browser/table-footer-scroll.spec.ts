@@ -184,9 +184,13 @@ test("a large table's footer stays at the bottom while scrolling, in the same fr
   expect(steps).toBeGreaterThan(20);
   // Back up in bigger steps.
   for (let step = 0; step < 12; step++) check(await scrollAndMeasure(page, -900), `up ${step}`);
-  // At the end of the loaded rows the footer comes after the last row.
-  await page.locator(".main-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // At the end of the table the footer comes after the last row.
+  // (The jump asks the server for all records on the way there, #1417.)
+  await expect(async () => {
+    await page.locator(".main-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await expect(table.locator("tbody tr[data-row-id]").last()).toContainText("Zeile 3000", { timeout: 300 });
+  }).toPass({ timeout: 30_000 });
   check(await scrollAndMeasure(page, 0), "end");
   expect(errors).toEqual([]);
 });

@@ -558,6 +558,18 @@
   padding-top: 4px;
   border-top: 1px solid var(--border);
 }
+/* The row draws no second line under the one above, and lines up with the
+   list instead of indenting by the card's row padding. */
+.mon-error-digest > .setting-row {
+  border-top: 0;
+  padding-inline: 0;
+}
+/* The card's buttons (reload, clear) stay side by side next to the text. */
+.mon-card > header > .setting-group-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+}
 .error-issue {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

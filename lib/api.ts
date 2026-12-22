@@ -171,6 +171,8 @@ import {
   journalUnlock,
   mayResetJournalLock,
   journalLockPasskey,
+  journalAppUnlock,
+  journalPinDigits,
   journalOf,
   journalSettings,
   journalSidebarModes,
@@ -204,7 +206,7 @@ import { isLdapAccount } from "./ldap-auth";
 import { validWorkspaceIcon } from "./workspace-icon";
 import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
 import { cleanRecordLayout, parseRecordLayout, recordLayoutSchema } from "./record-layout";
-import { afterContactWrite, contactCellsFor, contactsPageData } from "./contacts";
+import { afterContactWrite, contactCellsFor, contactsPageData, deriveContactCells, isContactsDatabase } from "./contacts";
 import { deviceCalendarPageData } from "./device-calendar-records";
 import {
   assertRowAccess,
@@ -368,6 +370,7 @@ import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "./today-favorites";
 import { all, one, run, id, transaction, transactionKeepingRefusals, audit, db, nowText, sql, lockMembership } from "./db";
 import { convertFormattedValues } from "./formatted-text";
+import { applyOptionConversions, prepareOptionConversions } from "./select-conversion-server";
 import { applyOptionRenames } from "./option-renames-server";
 import { optionRenamesSchema } from "./option-renames";
 import { colorOptions, fillOptionColors, withOptionColors } from "./option-colors";
@@ -401,6 +404,7 @@ import {
   canJoinGroup,
   writableSpaceIds,
   callShareOnly,
+  assertSharingRight,
 } from "./permissions";
 import {
   createPage,
@@ -850,7 +854,16 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
 async function journalLockInfo(user: Identity, journal: Page) {
-  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal) };
+  return {
+    journalId: journal.id,
+    // The lock screen's heading and icon, and how many boxes the PIN has.
+    title: journal.title,
+    icon: journal.icon,
+    digits: await journalPinDigits(journal.id),
+    canReset: await mayResetJournalLock(user, journal),
+    passkey: await journalLockPasskey(user, journal),
+    appUnlock: await journalAppUnlock(user, journal),
+  };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
@@ -3689,6 +3702,9 @@ async function runCommand(
         prepareSubtaskFields(await write(), fields, await databaseSettings(pid()));
         // Multi-selects with the workspace's tags as options (#79).
         await prepareTagFields(user, await write(), fields, d.fields);
+        // A text property that becomes a select or multi-select (#1410):
+        // its values become the options (before they get their colours).
+        const optionConversions = await prepareOptionConversions(user, await write(), d.fields, fields);
         // Option colours (#242): new options get the next colour, renamed
         // ones keep theirs.
         colorOptions(fields, d.fields, optionRenamesSchema.parse(b.optionRenames ?? []));
@@ -3747,6 +3763,8 @@ async function runCommand(
         await convertFormattedValues(pid(), d.fields, fields);
         // "Mehrere Personen" switched on or off (#535): lists or the first person.
         await convertPersonValues(pid(), d.fields, fields);
+        // …and the records' values take the options' spelling (#1410).
+        await applyOptionConversions(pid(), optionConversions, fields);
         // "Vorhandene Nummern übernehmen" (#1087): a text or number property
         // that becomes the ticket number gives the records its values as
         // their numbers; `copyName` keeps the old values in a new text
@@ -4219,9 +4237,12 @@ async function runCommand(
         // when the batches of one file follow each other within seconds.
         const last = (await one<{ p: number | null }>("SELECT MAX(position) AS p FROM rows WHERE page_id=?", pid()))?.p;
         const start = Math.max(Date.now(), Number(last ?? 0) + 1);
+        // A contacts database (#1444): the title follows the imported names
+        // and birthdays repeat, as for records typed in.
+        const contactsImport = await isContactsDatabase(pid());
         // One "imported" entry per record in its activity (#1091).
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
-          const cells = imported[i];
+          const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
           const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]!) : "";
           const created = createdTimes[i];
@@ -4249,6 +4270,7 @@ async function runCommand(
             ...(created != null ? [nowText(created)] : []),
           );
           if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
+          if (contactsImport) await afterContactWrite(pid(), rid);
         }));
         // The notes (#1285): on each added or updated (or unchanged) record;
         // with `report`, how many each row got and skipped.
@@ -4908,9 +4930,12 @@ async function runCommand(
       case "record.publication.protect":
         result = await recordShareCommand(user, action, b);
         break;
-      case "publication.protect":
-        await protectPublication(await write(), protectionChanges(b));
+      case "publication.protect": {
+        const p = await write();
+        await assertSharingRight(user, p);
+        await protectPublication(p, protectionChanges(b));
         break;
+      }
       case "page.publish": {
         const p = await write();
         const enabled = z.boolean().parse(b.enabled);
@@ -4918,9 +4943,11 @@ async function runCommand(
           user,
           p,
           enabled,
-          z.boolean().optional().parse(b.includeChildren) ?? false,
-          z.boolean().optional().parse(b.allowCopy) ?? true,
-          z.boolean().optional().parse(b.autoChildren) ?? false,
+          // Not given: what the publication had when it was switched off
+          // (#1413, lib/publication.ts), else the defaults.
+          z.boolean().optional().parse(b.includeChildren),
+          z.boolean().optional().parse(b.allowCopy),
+          z.boolean().optional().parse(b.autoChildren),
           z.boolean().optional().parse(b.externalLinkIcon),
           // Page icon, font and done tasks for visitors (#526).
           b.appearance === undefined ? undefined : publicAppearanceSchema.parse(b.appearance),
@@ -4984,6 +5011,8 @@ async function runCommand(
           internal = b.internal === undefined ? (previous?.internal ?? 1) : b.internal ? 1 : 0;
         // No public form in a journal with a PIN (lib/journal-extras.ts).
         if (enabled && !internal && await inPinJournal({ id: pid() })) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+        // A public form is a link that outlives a call: not on a call's right alone.
+        if (enabled && !internal) await assertSharingRight(user, formPage);
         // A form that becomes public counts against who may share publicly
         // (#819, lib/public-sharing.ts); one that stays public does not.
         if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user, formPage.workspace_id);

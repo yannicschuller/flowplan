@@ -39,6 +39,7 @@ import { widgetTaskFilters } from "./home-task-filters";
 import {
   calendarSourceList,
   habitDatabases,
+  sourceEvents,
   pageAccess,
   spaceInfo,
   url as recordUrl,
@@ -53,7 +54,8 @@ import { widgetAction } from "./mobile-widget-actions";
 import { searchTimeTargets, timeSuggestions } from "./time-targets";
 import { MAX_HOME_WIDGETS, serverWidgetKinds, widgetConfigs, type ServerWidgetKind, type WidgetConfig } from "./home-layout-schema";
 import type { Field, Identity, Page } from "./types";
-import { filterAsync, findAsync, mapAsync } from "./each-async";
+import { filterAsync, findAsync, flatMapAsync, mapAsync } from "./each-async";
+import { fitMonth, monthDays, monthOfDay } from "./home-month";
 
 // Bytes per widget answer (the phone's widgets get 2 KB).
 export const HOME_WIDGET_BYTES = 12_000;
@@ -75,7 +77,16 @@ function limit(user: Pick<Identity, "id">, what: "data" | "action" | "options") 
 
 // Pages of this workspace only: a layout shared across workspaces may name
 // pages of another one, which then simply do not show here.
-type Scope = { user: Identity; workspaceId: string; inside: (pageId: string | null | undefined) => Promise<boolean>; need: (pageId: string | null | undefined) => Promise<string> };
+type Scope = {
+  user: Identity;
+  workspaceId: string;
+  inside: (pageId: string | null | undefined) => Promise<boolean>;
+  need: (pageId: string | null | undefined) => Promise<string>;
+  // My tasks' lists, read once per request for the same range and filters
+  // (two task widgets, a task widget and the week's numbers …). Different
+  // ranges stay separate reads: each list is cut at 500 records.
+  taskLists: (range: Parameters<typeof myTaskLists>[2], today: string) => ReturnType<typeof myTaskLists>;
+};
 function scopeOf(user: Identity, workspaceId: string): Scope {
   const cache = new Map<string, string | null>();
   const inside = async (pageId: string | null | undefined) => {
@@ -87,7 +98,14 @@ function scopeOf(user: Identity, workspaceId: string): Scope {
     if (!(await inside(pageId))) throw new HttpError(404, ct("Seite nicht gefunden.", "Page not found."));
     return pageId!;
   };
-  return { user, workspaceId, inside, need };
+  const lists = new Map<string, ReturnType<typeof myTaskLists>>();
+  const taskLists = (range: Parameters<typeof myTaskLists>[2], today: string) => {
+    const key = JSON.stringify([range, today]);
+    let found = lists.get(key);
+    if (!found) lists.set(key, (found = myTaskLists(user, workspaceId, range, today)));
+    return found;
+  };
+  return { user, workspaceId, inside, need, taskLists };
 }
 // Whether the person can tick off tasks in a page.
 function editableIn(user: Identity) {
@@ -132,7 +150,7 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   // with the widget's own filters of My tasks (#1029). The browser shows
   // this until the widget's list (components/my-tasks.tsx) has loaded.
   const canEdit = editableIn(ctx.user);
-  const lists = await myTaskLists(ctx.user, scope.workspaceId, widgetTaskFilters(config), today);
+  const lists = await scope.taskLists(widgetTaskFilters(config), today);
   const readable = await shownRecords(lists.records);
   type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
   const entries: Entry[] = [
@@ -181,6 +199,7 @@ const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
   const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(ctx.user, 60), (s) => scope.inside(s.pageId)))
     .slice(0, 10)
     .map((s) => ({ pageId: s.pageId, ...(s.viewId ? { viewId: s.viewId } : {}) }));
+  if (config.display === "month") return await calendarMonth(ctx, scope, config, sources);
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
   // No calendar here: an empty source list would mean "all workspaces".
@@ -191,7 +210,7 @@ const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
   // My tasks of these days, as My tasks lists them (#1019): the tasks from
   // documents and the records of task databases given to the person.
   if (config.tasks) {
-    const lists = await myTaskLists(ctx.user, scope.workspaceId, "dated", ctx.today);
+    const lists = await scope.taskLists("dated", ctx.today);
     const inside = (due: string | null): due is string => !!due && due >= ctx.today && due <= last;
     for (const t of lists.tasks)
       if (inside(t.due))
@@ -206,6 +225,50 @@ const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
   items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event") || String(a.start).localeCompare(String(b.start)));
   return { from: ctx.today, to: last, calendars: sources.length, total: items.length, items: items.slice(0, config.max) };
 };
+
+// The "Month" display (#1495): the entries of one month – the month of
+// today, or the one the widget pages to –, from the same sources, with the
+// same permissions and the same tasks as the list. Every day's number of
+// entries (the grid's marks), and the entries themselves while they fit;
+// a day left out is asked for on its own (display "list", range "today").
+export const MONTH_BYTES = 40_000;
+export const MONTH_ITEMS = 400;
+async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"calendar">, sources: { pageId: string; viewId?: string }[]) {
+  const month = config.month ?? monthOfDay(ctx.today);
+  const days = monthDays(month);
+  const first = days[0],
+    last = days[days.length - 1];
+  const events = await flatMapAsync(sources, async (s) => await sourceEvents(ctx.user, s, days, ctx.zone));
+  const seen = new Set<string>();
+  const items: Record<string, unknown>[] = events
+    .filter((e) => {
+      const key = `${e.rowId}:${e.day}:${e.start}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+  if (config.tasks) {
+    const lists = await scope.taskLists("dated", ctx.today);
+    const inside = (due: string | null): due is string => !!due && due >= first && due <= last;
+    for (const t of lists.tasks)
+      if (inside(t.due))
+        items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId });
+    const shown = new Set(items.map((i) => `${i.url}:${i.day}`));
+    for (const r of await shownRecords(lists.records))
+      if (inside(r.due) && !shown.has(`${recordUrl(r.pageId, r.rowId)}:${r.due}`))
+        items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId });
+  }
+  items.sort(
+    (a, b) =>
+      String(a.day).localeCompare(String(b.day)) ||
+      Number(b.type === "event") - Number(a.type === "event") ||
+      Number(a.timed) - Number(b.timed) ||
+      String(a.start).localeCompare(String(b.start)) ||
+      String(a.title).localeCompare(String(b.title)),
+  );
+  return { display: "month", month, from: first, to: last, calendars: sources.length, ...fitMonth(items, MONTH_BYTES, MONTH_ITEMS) };
+}
 
 // The person's journal in this workspace: their own first.
 async function defaultJournal(user: Identity, workspaceId: string) {
@@ -382,7 +445,7 @@ const stats: Builder<"stats"> = async (ctx, scope) => {
   ), async (l) => await countable(l.page_id, l.row_id));
   // Open and overdue as My tasks counts them (#1019): tasks from documents
   // and the records of task databases given to the person.
-  const lists = await myTaskLists(user, workspaceId, "any", ctx.today);
+  const lists = await scope.taskLists("any", ctx.today);
   const open = [...lists.tasks, ...lists.records];
   // The same sum as the focus widget and the mobile widget (#1044).
   const time = (await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES)) as { week?: number; weekSeconds?: number };

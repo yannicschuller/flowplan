@@ -37,7 +37,7 @@ Admins also set which features **new accounts** start with ([Features for new ac
 ## Where the assistant shows {since=0.13.0}
 
 - **In a new account's introduction** as the step **What do you need?**, after **What would you like to start with?** ([The introduction](/settings#the-introduction)). The answer there already answers the first question, for example **Study & writing** → **Learning**. Accounts that went through the introduction do not see the step – not even when they open the introduction again.
-- **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.15.1}
+- **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.16.0}
 - **For admins** as the step **What does your instance need?** – see [For the whole instance](#for-the-whole-instance).
 
 **Skip step** (in the introduction) or **Cancel** changes nothing.
@@ -62,7 +62,7 @@ One question after the other, as large tiles; the dots at the top show where you
 
 If you choose **On my own**, questions 3 to 5 are skipped, and answers to them no longer count. A no there weighs like a no to AI: the block stays off even when **As a team** would propose it. {since=0.14.0}
 
-With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Next question** {since=0.15.1} and **Back** change the question. After the last one, **Show proposal** shows the result.
+With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Next question** {since=0.16.0} and **Back** change the question. After the last one, **Show proposal** shows the result.
 
 ## The proposal {since=0.13.0}
 
@@ -74,7 +74,7 @@ What the administration switched off for the instance or the owners for the work
 
 ## AI suggestion from your description {since=0.13.0}
 
-If the instance has [AI](/ai) and the AI feature **Feature assistant** is on for you, under **AI suggestion from your description** {since=0.15.1} a field **Describe briefly what you use Flowplan for** sits next to the questions. **Suggest with AI** sends the text (up to 1,000 characters) with the list of building blocks to the instance's AI in one request – nothing else about you or your pages. The AI only picks from that list; its reasons show on the cards with **Suggested by AI**, and your answers to the questions count as well. Here too, nothing changes without **Apply**. The request counts towards your [AI quota](/ai-quotas).
+If the instance has [AI](/ai) and the AI feature **Feature assistant** is on for you, under **AI suggestion from your description** {since=0.16.0} a field **Describe briefly what you use Flowplan for** sits next to the questions. **Suggest with AI** sends the text (up to 1,000 characters) with the list of building blocks to the instance's AI in one request – nothing else about you or your pages. The AI only picks from that list; its reasons show on the cards with **Suggested by AI**, and your answers to the questions count as well. Here too, nothing changes without **Apply**. The request counts towards your [AI quota](/ai-quotas).
 
 Admins switch the feature off under **Settings → Instance → AI**, you yourself under **Settings → AI**. Without AI, if **AI** is off in the workspace or you hid it, the field is missing – the questions always work, also when the AI cannot come up with a usable proposal.
 

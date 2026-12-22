@@ -3,6 +3,7 @@
 // fixed value for text, number, select, multi-select, checkbox and date
 // properties, "Heute"/"Jetzt" for dates and "Ersteller" for people. New
 // records without a value of their own get it; existing ones stay.
+import { NumberTextInput } from "./number-text-input";
 import { cleanDefault, defaultKinds, type FieldDefault } from "@/lib/field-defaults";
 import type { Field } from "@/lib/types";
 import { useT } from "./i18n";
@@ -81,14 +82,12 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
     );
   } else if (draft.type === "number")
     control = (
-      <input
-        type="number"
-        step="any"
+      <NumberTextInput
         aria-label={t("Standardwert", "Default value")}
         placeholder={t("Kein Standardwert", "No default value")}
         disabled={disabled}
-        value={typeof value === "number" ? value : ""}
-        onChange={(e) => (e.target.value === "" || !Number.isFinite(e.target.valueAsNumber) ? set(undefined) : set({ kind: "value", value: e.target.valueAsNumber }))}
+        value={typeof value === "number" ? value : null}
+        onValue={(n) => (n === null ? set(undefined) : set({ kind: "value", value: n }))}
       />
     );
   else if (draft.type === "text")
