@@ -37,11 +37,11 @@ Zur Kopie gehört die ganze App – nicht nur die Teile, die du online schon ge�
 
 #### Die Kopie bleibt aktuell
 
-Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich seit dem letzten Abgleich geändert hat – meist zwei kleine Anfragen.
+Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.
 
 - **Neue Seiten** kommen dazu, **geänderte** Seiten, Einträge und Dokumente werden neu geladen.
 - **Gelöschte Seiten** und Seiten, die du nicht mehr lesen darfst (auch ein Journal hinter einer PIN), verschwinden samt ihren Einträgen und Dateien aus der Kopie.
-- Läuft ein Abgleich länger, steht unten links kurz **Offline-Kopie wird aktualisiert …**.
+- Nur bei zu wenig freiem Speicher oder einer Kopie, die nach einem misslungenen Abgleich älter als 7 Tage ist, steht unten in der Seitenleiste **Offline-Kopie nicht aktuell**. {since=0.16.0}
 - Ist die Anmeldung abgelaufen, gleicht Flowplan nicht ab – die vorhandene Kopie bleibt unverändert.
 
 Unter **Einstellungen → Offline & Geräte** steht der Stand, etwa „Offline-Kopie aktualisiert vor 2 Std. · 312 Seiten · 85 MB“. **Jetzt aktualisieren** lädt alle Seiten neu. Während eines Abgleichs steht dort stattdessen, wie weit er ist („Offline-Kopie wird erstellt … 2 von 3“), und die Zeile bleibt oben sichtbar; die Einstellungen, die von der Kopie abhängen, sind bis dahin ausgegraut. {since=0.12.3}
@@ -51,11 +51,11 @@ Unter **Einstellungen → Offline & Geräte** steht der Stand, etwa „Offline-K
 Ohne Verbindung zeigt Flowplan außerdem das Datum der Kopie, wenn sie älter als 7 Tage ist („Offline-Kopie vom 12. Okt.“).
 
 > [!NOTE]
-> Als App installiert (Chrome, Edge, Android), gleicht Flowplan die Kopie auf Wunsch des Browsers auch im Hintergrund ab, wenn die App geschlossen ist (Periodic Background Sync). Ob und wie oft, entscheidet der Browser – meist nur bei häufig genutzten Apps. Einträge und Dateien, die noch nie geöffnet wurden, lädt erst die geöffnete App.
+> Als App installiert (Chrome, Edge, Android), gleicht Flowplan die Kopie auf Wunsch des Browsers auch im Hintergrund ab, wenn die App geschlossen ist (Periodic Background Sync). Ob und wie oft, entscheidet der Browser. Einträge und Dateien, die noch nie geöffnet wurden, lädt erst die geöffnete App.
 
 ### Datenbank-Einträge offline
 
-Änderungen an Einträgen ohne Verbindung erscheinen sofort in den Ansichten und werden auf dem Gerät gesammelt. Sobald die Verbindung zurück ist, gehen sie der Reihe nach an den Server. Ist der Server dabei kurz nicht erreichbar – etwa während eines Neustarts hinter dem Proxy (Antworten 502, 503, 504, 429 oder 408) –, bleiben die Änderungen in der Warteschlange und gehen beim nächsten Versuch hinaus, statt verworfen zu werden. Hat jemand denselben Eintrag inzwischen geändert, führt Flowplan die Änderungen Feld für Feld zusammen; wurde dasselbe Feld auf beiden Seiten geändert oder der Eintrag gelöscht, entscheidest du im Konfliktdialog.
+Änderungen an Einträgen ohne Verbindung erscheinen sofort in den Ansichten und werden auf dem Gerät gesammelt. Sobald die Verbindung zurück ist, gehen sie der Reihe nach an den Server. Ist der Server dabei kurz nicht erreichbar (etwa während eines Neustarts), bleiben die Änderungen in der Warteschlange und gehen beim nächsten Versuch hinaus, statt verworfen zu werden. Hat jemand denselben Eintrag inzwischen geändert, führt Flowplan die Änderungen Feld für Feld zusammen; wurde dasselbe Feld auf beiden Seiten geändert oder der Eintrag gelöscht, entscheidest du im Konfliktdialog.
 
 > [!NOTE]
 > Das Schema einer Datenbank – Eigenschaften und Ansichten – lässt sich nur mit Verbindung ändern.

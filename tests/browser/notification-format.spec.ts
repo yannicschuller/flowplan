@@ -91,7 +91,7 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
   // "@Mia D" opens the list of members; Enter takes Mia.
   await page.keyboard.type(`@${name.slice(0, 5)}`);
   const list = dialog.getByRole("listbox", { name: "Mitglieder" });
-  await expect(list.getByRole("option", { name: new RegExp(name) })).toBeVisible();
+  await expect(list.getByRole("option", { name: new RegExp(name) }).first()).toBeVisible();
   await press(page, "Enter");
   await expect(message.locator(".mention")).toHaveText(`@${name}`);
   await page.keyboard.type("rechnet $E=mc^2$ nach.");
@@ -181,7 +181,10 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
   // The picker inserts a chip at the cursor.
   await message.focus();
   await page.keyboard.press("ControlOrMeta+End");
+  // The editor hears of the new place a moment later (selectionchange).
+  await page.waitForTimeout(300);
   await page.keyboard.type(" von ");
+  await expect(message.locator("strong")).toHaveText("Hallo");
   await panel.getByRole("button", { name: "Platzhalter einfügen in „Nachricht“" }).click();
   await page.getByRole("dialog", { name: "Platzhalter wählen" }).getByRole("option", { name: /^\$Heute/ }).click();
   await expect(message.locator(".rich-text-placeholder")).toHaveCount(2);
