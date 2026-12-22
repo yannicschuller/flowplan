@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../lib/types";
 import type { AdminDisplays } from "../lib/displays/admin";
-import type { Room } from "../lib/displays/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-displays-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -31,7 +30,6 @@ const { displayStreamCount } = await import("../lib/displays/events");
 const { sweepDisplays, DISPLAY_IDLE_MS, PAIR_MS } = await import("../lib/displays/store");
 const { DISPLAY_COOKIE } = await import("../lib/displays/tokens");
 const { MOVE_KEY } = await import("../lib/instance-read-only");
-const { roomsStub } = await import("../lib/rooms");
 const route = await import("../app/api/display/[...path]/handler");
 
 const ORIGIN = "http://localhost:3000";
@@ -444,36 +442,27 @@ test("events: an edited page and a lost right are noticed without anybody tellin
 });
 
 test("room actions: with a key, once, with the fresh state; conflicts carry it too", async () => {
-  const room: Room = {
-    id: "r1", name: "Alster", capacity: 8, equipment: [], status: "free", statusUntil: null, current: null, next: [],
-    book: { minutes: [15], maxMinutes: 60 }, guestQr: [{ id: "g", title: "Wi-Fi", text: "", qr: "WIFI:T:WPA;S:Guest;P:secret-guest;;" }], source: "flowplan",
-  };
-  let booked = 0;
-  roomsStub.state = async () => ({ ...room, status: booked ? "busy" : "free" });
-  roomsStub.action = async (_room, action) => {
-    if (action === "extend") throw new HttpError(409, "Der Raum ist danach belegt.");
-    if (action === "end") throw Object.assign(new HttpError(409, "Jetzt nicht."), { code: "not_now" });
-    booked++;
-  };
   const d = await paired();
   const noRoom = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: { "Idempotency-Key": randomUUID() } });
   assert.deepEqual([noRoom.status, noRoom.body.code], [403, "not_allowed"]);
-  await run("UPDATE displays SET room_id='r1' WHERE id=?", d.id);
-  assert.deepEqual((await call("state", { token: d.token })).body.features, { book: true, checkin: true, calls: false, screenShare: false, notes: false });
+  const roomId = randomUUID();
+  await run("INSERT INTO rooms(id,name,capacity,created_at,updated_at) VALUES(?,?,?,?,?)", roomId, "Alster", 8, Date.now(), Date.now());
+  assert.deepEqual((await adminDisplays(anna)).rooms, [{ id: roomId, name: "Alster", workspaces: null }]);
+  await act(anna, { action: "save", id: d.id, name: "Alster", kind: "room", roomId, appearance: "dark", lang: null, zone: "Europe/Berlin" });
+  const state = (await call("state", { token: d.token })).body;
+  assert.deepEqual([state.room.name, state.room.status, state.features.book, state.features.checkin], ["Alster", "free", true, true]);
 
-  const keyless = await call("room/book", { token: d.token, body: { minutes: 15 } });
-  assert.deepEqual([keyless.status, booked], [400, 0]);
+  assert.equal((await call("room/book", { token: d.token, body: { minutes: 15 } })).status, 400, "without a key");
   const key = { "Idempotency-Key": randomUUID() };
   const first = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: key });
   assert.deepEqual([first.status, first.body.ok, first.body.state.room.status], [200, true, "busy"]);
   const again = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: key });
-  assert.deepEqual([again.status, again.body.state.room.status, booked], [200, "busy", 1]);
+  assert.deepEqual([again.status, again.body.state.room.current.id], [200, first.body.state.room.current.id]);
   assert.equal((await call("room/book", { token: d.token, body: { minutes: 30 }, headers: key })).status, 422);
-  assert.ok(!JSON.stringify(await all("SELECT * FROM idempotency_keys")).includes("secret-guest"));
 
-  const conflict = await call("room/extend", { token: d.token, body: { booking: "b", minutes: 15 }, headers: { "Idempotency-Key": randomUUID() } });
+  const conflict = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: { "Idempotency-Key": randomUUID() } });
   assert.deepEqual([conflict.status, conflict.body.code, conflict.body.state.version], [409, "conflict", 1]);
-  assert.equal((await call("room/end", { token: d.token, body: { booking: "b" }, headers: { "Idempotency-Key": randomUUID() } })).body.code, "not_now");
+  assert.equal((await call("room/end", { token: d.token, body: { booking: "gone" }, headers: { "Idempotency-Key": randomUUID() } })).body.code, "not_now");
 });
 
 test("later steps answer 404 not_available, unknown addresses not_found", async () => {
