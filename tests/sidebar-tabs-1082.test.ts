@@ -358,6 +358,27 @@ test("the setting: on by default, saved per person, with the bootstrap, validate
   assert.deepEqual(pref.sidebarTabLayoutPref(), tabs.DEFAULT_SIDEBAR_TAB_LAYOUT);
 });
 
+test("an older answer does not undo a tab choice that is still being saved", async () => {
+  const layoutOf = (hidden: unknown[]) => tabs.sidebarTabLayoutOf({ order: [...tabs.SIDEBAR_TABS], hidden });
+  const first = layoutOf(["favorites"]);
+  const second = layoutOf([]);
+  let answer = () => {};
+  const saved = pref.saveSidebarTabLayoutWith(first, async () => {});
+  const saving = pref.saveSidebarTabLayoutWith(second, () => new Promise<void>((resolve) => (answer = resolve)));
+  await saved;
+  pref.receiveSidebarTabLayout(first);
+  assert.deepEqual(pref.sidebarTabLayoutPref(), second);
+  answer();
+  await saving;
+  // Afterwards the server's word counts again (another device).
+  pref.receiveSidebarTabLayout(first);
+  assert.deepEqual(pref.sidebarTabLayoutPref(), first);
+  // A save that fails is undone.
+  await assert.rejects(pref.saveSidebarTabLayoutWith(second, () => Promise.reject(new Error("offline"))));
+  assert.deepEqual(pref.sidebarTabLayoutPref(), first);
+  pref.setSidebarTabLayoutLocal(undefined);
+});
+
 test("“unread first” is an icon toggle inside the Chat tab's filter field", () => {
   const nav = readFileSync(new URL("../components/chat/chat-nav.tsx", import.meta.url), "utf8");
   const field = nav.slice(nav.indexOf('className="tree-filter chat-nav-filter"'));

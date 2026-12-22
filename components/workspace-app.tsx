@@ -108,7 +108,7 @@ import {
   type SidebarTab,
   type SidebarTabLayout,
 } from "@/lib/sidebar-tabs";
-import { setSidebarTabLayoutLocal, setSidebarTabsLocal, sidebarTabLayoutPref, sidebarTabsPref, useSidebarTabLayout, useSidebarTabsPref } from "@/lib/sidebar-tabs-pref-client";
+import { receiveSidebarTabLayout, saveSidebarTabLayoutWith, setSidebarTabsLocal, sidebarTabsPref, useSidebarTabLayout, useSidebarTabsPref } from "@/lib/sidebar-tabs-pref-client";
 import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/lib/phone-media";
 import { ASK_OVERLAY_MEDIA, writeAskPinned, writeAskWidth } from "@/lib/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/lib/side-dock";
@@ -1178,7 +1178,7 @@ export default function WorkspaceApp({
   useEffect(() => setStrikeDoneTasksLocal(boot.strikeDoneTasks), [boot.strikeDoneTasks]);
   // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
   useEffect(() => setSidebarTabsLocal(boot.sidebarTabs), [boot.sidebarTabs]);
-  useEffect(() => setSidebarTabLayoutLocal(boot.sidebarTabLayout), [boot.sidebarTabLayout]);
+  useEffect(() => receiveSidebarTabLayout(boot.sidebarTabLayout), [boot.sidebarTabLayout]);
   // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
   useEffect(() => setWhiteboardCanvasLocal(boot.whiteboardCanvas), [boot.whiteboardCanvas]);
   useEffect(() => setPageOpenLocal(boot.pageOpen), [boot.pageOpen]);
@@ -4027,12 +4027,7 @@ export default function WorkspaceApp({
     });
   };
   const saveSidebarTabLayout = (next: SidebarTabLayout) => {
-    const before = sidebarTabLayoutPref();
-    setSidebarTabLayoutLocal(next);
-    mutate({ action: "profile.sidebarTabLayout", sidebarTabLayout: next }).catch((e) => {
-      setSidebarTabLayoutLocal(before);
-      notifyError(e);
-    });
+    saveSidebarTabLayoutWith(next, () => mutate({ action: "profile.sidebarTabLayout", sidebarTabLayout: next })).catch(notifyError);
   };
   // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
   const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
