@@ -37,6 +37,13 @@ How to add, move and set up widgets is described under [Customize your home page
 
 In the gallery they sit in four groups: **Overview**, **Plan**, **Write & capture** and **Tools**.
 
+## Month and row {since=0.16.0}
+
+Two widgets have another choice under **Display** in their gear menu. Existing start pages stay as they are.
+
+- **Agenda** as **Month**: a month grid whose week starts as the other calendars in your language do. Today is highlighted, a dot marks days with events. The arrows go a month forward or back, **Today** goes back. A click on a day shows its events below the grid; an event opens as in the list. With the keyboard, the arrow keys move the day, Page Up/Down the month, and Enter picks it. It shows the same calendars and tasks as the list, and only what you may see.
+- **Recently edited** (or **Recently viewed**) as **Row**: the cards in one line that scrolls sideways – by swiping, with the trackpad or with the arrows at its edges, which appear only when there is more in their direction. A row shows up to 24 pages, cards and the list up to 12.
+
 ## My tasks {since=0.14.1}
 
 With the source **My tasks** (the default) the widget is a compact version of [My tasks](/tasks-in-documents#tasks-with-assignee-and-date): the same tasks from documents and records from databases, the same rows and commands.

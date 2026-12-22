@@ -71,6 +71,9 @@ export const widgetTaskFiltersSchema = z
   })
   .strict();
 const title = z.string().trim().max(60).optional();
+// Recently edited/viewed: at most 12 cards or rows, 24 in a row (#1495).
+export const RECENT_MAX = 12;
+export const RECENT_ROW_MAX = 24;
 const count = (min: number, max: number, fallback: number) => z.number().int().min(min).max(max).default(fallback);
 // Links of a bookmarks widget: web and mail addresses only.
 export const linkUrl = z
@@ -90,8 +93,9 @@ export const widgetConfigs = {
   recent: z.object({
     title,
     mode: z.enum(["edited", "viewed"]).default("edited"),
-    style: z.enum(["cards", "list"]).default("cards"),
-    max: count(2, 12, 4),
+    // "row" (#1495): one line of cards that scrolls sideways, up to 24.
+    style: z.enum(["cards", "list", "row"]).default("cards"),
+    max: count(2, RECENT_ROW_MAX, 4),
   }),
   quick: z.object({
     title,
@@ -126,6 +130,14 @@ export const widgetConfigs = {
     sources: z.array(z.object({ pageId: uuid, viewId: viewId.optional() })).max(10).default([]),
     tasks: z.boolean().default(true),
     max: count(1, 10, 8),
+    // "month" (#1495): a month grid with marks on days with events; `range`
+    // and `max` are the list's. `month` (YYYY-MM) is only asked for by the
+    // widget itself when paging, never saved: none is the month of today.
+    display: z.enum(["list", "month"]).default("list"),
+    month: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .optional(),
   }),
   database: z.object({
     title,

@@ -37,6 +37,13 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 
 In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreiben & erfassen** und **Werkzeuge**.
 
+## Monat und Zeile {since=0.16.0}
+
+Zwei Widgets haben im Zahnrad unter **Darstellung** eine weitere Wahl. Bestehende Startseiten bleiben, wie sie sind.
+
+- **Termine** als **Monat**: ein Monatsraster, die Woche beginnt wie in den anderen Kalendern deiner Sprache. Heute ist hervorgehoben, ein Punkt markiert Tage mit Terminen. Mit den Pfeilen blätterst du einen Monat vor oder zurück, **Heute** springt zurück. Ein Klick auf einen Tag zeigt seine Termine unter dem Raster; ein Termin öffnet sich wie in der Liste. Mit der Tastatur bewegen die Pfeiltasten den Tag, Bild auf/ab den Monat und Enter wählt ihn. Es erscheinen dieselben Kalender und Aufgaben wie in der Liste und nur, was du sehen darfst.
+- **Zuletzt bearbeitet** (oder **Zuletzt angesehen**) als **Zeile**: die Karten in einer Reihe, die seitlich scrollt – mit Wischen, dem Trackpad oder den Pfeilen am Rand, die nur erscheinen, wenn es in ihrer Richtung weitergeht. Eine Zeile zeigt bis zu 24 Seiten, Karten und Liste bis zu 12.
+
 ## Meine Aufgaben {since=0.14.1}
 
 Mit der Quelle **Meine Aufgaben** (Standard) ist das Widget eine kompakte Fassung von [Meine Aufgaben](/tasks-in-documents#aufgaben-mit-person-und-datum): dieselben Aufgaben aus Dokumenten und Einträge aus Datenbanken, dieselben Zeilen und Befehle.
