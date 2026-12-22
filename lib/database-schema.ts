@@ -54,6 +54,8 @@ export const field = z.object({
     "sprint",
     "aliases",
     "sla",
+    "last_contact",
+    "next_step",
   ]),
   // Up to 100 own options; a property with the workspace's tags as its
   // options (`tagOptions`) mirrors all tags (lib/tag-fields.ts).

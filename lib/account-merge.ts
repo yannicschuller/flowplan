@@ -205,6 +205,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "row_status_log.user_id": "move",
   // Who changed a record (#1091, lib/row-activity.ts).
   "row_activity.user_id": "move",
+  // Who noted a call, meeting or note, or attached a mail (CRM, lib/record-entries.ts).
+  "record_entries.user_id": "move",
   // Who sent a reply to a requester (#1093, lib/requester-mail.ts).
   "requester_mails.user_id": "move",
   "row_favorites.user_id": "move",

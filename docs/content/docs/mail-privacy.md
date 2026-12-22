@@ -1,10 +1,10 @@
 ---
-keywords: Mail, E-Mail, Mail-Client, Datenschutz, Verschlüsselung, Relay, Mail-Tresor, Passphrase, Wiederherstellungsschlüssel, KI für Mail, Microsoft 365, OAuth, PKCE, Gmail App-Passwort, offener Proxy, WebSocket, Reverse Proxy
+keywords: Mail, E-Mail, Mail-Client, Datenschutz, Verschlüsselung, Relay, Mail-Tresor, Passphrase, Wiederherstellungsschlüssel, KI für Mail, Microsoft 365, OAuth, PKCE, Gmail App-Passwort, Outlook, iCloud, GMX, WEB.DE, Yahoo, Fastmail, Posteo, mailbox.org, Telekom, offener Proxy, WebSocket, Reverse Proxy
 ---
 
 # Mail: Datenschutz und Relay
 
-Was der Server vom [Mail-Client](/mail-client) sieht und was nicht, wie Admins KI für Mail und die Anmeldung mit Microsoft einrichten, und die Grenzen, die das Relay vor dem Missbrauch als offener Proxy schützen.
+Was der Server vom [Mail-Client](/mail-client) sieht und was nicht, wie Admins KI für Mail und die Anmeldung mit Microsoft einrichten, wie du dich bei bekannten Anbietern anmeldest, und die Grenzen, die das Relay vor dem Missbrauch als offener Proxy schützen.
 
 **Mehr zum Thema:** [Mail-Client](/mail-client) · [Verschlüsselte Bereiche](/encrypted-spaces) · [Funktionen der Instanz](/instance-features) · [KI](/ai) · [Die Instanz verwalten](/administration)
 
@@ -37,6 +37,22 @@ Ohne weitere Einrichtung verbinden Personen ihre Konten mit IMAP und SMTP und ei
 Die Anmeldung läuft ganz im Browser (OAuth mit PKCE); ein Client-Secret wird nie gebraucht und lässt sich nicht eintragen. Erst mit einer Anwendungs-ID erlaubt die Content Security Policy der Seiten Anfragen an `https://login.microsoftonline.com`.
 
 Eine Anmeldung mit Google gibt es bewusst nicht: Google verlangt für Web-Apps ein Client-Secret, der Tausch gegen das Token müsste dann über den Server laufen – und der Server sähe das Token. Gmail verbindet sich deshalb mit einem App-Passwort, das nur verschlüsselt im Tresor liegt.
+
+## Bekannte Anbieter {since=0.16.0}
+
+Diese Anbieter kennt Flowplan und trägt die Server selbst ein.
+
+| Anbieter | Anmeldung |
+| --- | --- |
+| **Gmail**, Google Workspace | App-Passwort (Bestätigung in zwei Schritten an, dann `myaccount.google.com/apppasswords`); IMAP in den Gmail-Einstellungen an. Workspace: **Manuell einrichten**. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Mit Microsoft anmelden** (einfache Passwörter lehnt Microsoft meist ab), sobald die Admins eine Anwendungs-ID eingetragen haben. |
+| **iCloud** | App-Passwort von `account.apple.com` (Anmeldung und Sicherheit). |
+| **Yahoo**, **Fastmail** | App-Passwort. |
+| **GMX**, **WEB.DE** | Dein Passwort; vorher POP3/IMAP in den Einstellungen des Webmailers einschalten. |
+| **Posteo**, **mailbox.org**, **Telekom** | Dein Passwort (Telekom: das E-Mail-Passwort). |
+| **Eigener Server** | **Manuell einrichten** (siehe [Grenzen](/mail-client#grenzen)). |
+
+Ein Server, der nur aus dem Firmennetz oder VPN erreichbar ist, lässt sich nicht verbinden.
 
 ## Grenzen des Relays {since=0.16.0}
 

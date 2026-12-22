@@ -170,6 +170,9 @@ test("Content Security Policy: the ISPDB, Microsoft's token endpoint only with a
   assert.deepEqual(mailClientConnectOrigins(base), ["https://autoconfig.thunderbird.net"]);
   assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" }), ["https://autoconfig.thunderbird.net", "https://login.microsoftonline.com"]);
   assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: microsoft }, { FLOWPLAN_MAIL_CLIENT: "off" }), []);
+  // The building block "mail" switched off for the instance: off as well (#1437).
+  assert.deepEqual(mailClientConnectOrigins({ ...base, modulesOff: ["mail"] }), []);
+  assert.deepEqual(mailClientConnectOrigins({ ...base, modulesOff: ["chat"] }), ["https://autoconfig.thunderbird.net"]);
   assert.equal(connect(contentSecurityPolicy("n", false)), "connect-src 'self'");
   assert.equal(connect(contentSecurityPolicy("n", false, [], true, [], { google: true }, ["wss://flowplan.example.test", "https://login.microsoftonline.com"])), "connect-src 'self' wss://flowplan.example.test https://login.microsoftonline.com");
 });
@@ -232,4 +235,15 @@ test("vault: apps unlock with the secret they keep behind their biometrics; remo
   ])
     await assert.rejects(() => putMailVault(carla, { baseVersion: 4, ...bad }));
   await assert.rejects(() => putMailVault(carla, { baseVersion: 4, ...many, devices: [...many.devices!, two.body.devices![0]] }));
+});
+
+test("the building block “mail” switched off for the instance switches the mail client off", async () => {
+  const { mailClientPolicyOf } = await import("../lib/mail-client-config");
+  const { instanceSettings } = await import("../lib/instance-settings");
+  const on = { ...(await instanceSettings()), modulesOff: [], mailClient: true };
+  assert.ok(mailClientPolicyOf(on, {}));
+  assert.equal(mailClientPolicyOf({ ...on, modulesOff: ["mail"] }, {}), null);
+  // Only its own block counts, and the block alone does not switch it on.
+  assert.ok(mailClientPolicyOf({ ...on, modulesOff: ["chat"] }, {}));
+  assert.equal(mailClientPolicyOf({ ...on, mailClient: false }, {}), null);
 });

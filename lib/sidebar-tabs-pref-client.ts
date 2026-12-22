@@ -39,6 +39,28 @@ export function setSidebarTabLayoutLocal(value: unknown) {
   layout = next;
   layoutListeners.forEach((listener) => listener());
 }
+// While a change is being saved, a bootstrap that left the server before it
+// carries an older layout: it must not undo the change, nor become the base
+// of the next click in the menu.
+let saving = 0;
+export function receiveSidebarTabLayout(value: unknown) {
+  if (!saving) setSidebarTabLayoutLocal(value);
+}
+export async function saveSidebarTabLayoutWith(next: SidebarTabLayout, send: () => Promise<unknown>) {
+  const before = layout;
+  setSidebarTabLayoutLocal(next);
+  const mine = layout;
+  saving++;
+  try {
+    await send();
+  } catch (e) {
+    // Undone, unless a later change has taken its place.
+    if (layout === mine) setSidebarTabLayoutLocal(before);
+    throw e;
+  } finally {
+    saving--;
+  }
+}
 function subscribeLayout(listener: () => void) {
   layoutListeners.add(listener);
   return () => {

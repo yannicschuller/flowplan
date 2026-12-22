@@ -12,7 +12,9 @@ Mit dem Mail-Client liest und schreibt jede Person ihre eigenen E-Mails in Flowp
 
 Der Mail-Client ist auf jeder Instanz zunächst **aus**. Admins schalten ihn unter **Einstellungen → Instanz → Name & Version → Mail → Mail-Client einschalten** ein. Dann bekommt jede Person einen Tab **Mail** neben **Seiten**, **Chat** und **Kalender** und verbindet dort ihre eigenen Mailkonten. Wer den Tab nicht braucht, blendet ihn im Menü der Tab-Leiste (Rechtsklick oder lange drücken) für sich aus.
 
-Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den Mail-Client mit „nicht gefunden“. Die Umgebungsvariable `FLOWPLAN_MAIL_CLIENT=off` schaltet ihn fest aus, auch wenn er in den Einstellungen an ist. Demo-Konten bekommen den Mail-Client nie.
+Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den Mail-Client mit „nicht gefunden“. Die Umgebungsvariable `FLOWPLAN_MAIL_CLIENT=off` schaltet ihn fest aus, auch wenn er in den Einstellungen an ist. Demo-Konten bekommen den Mail-Client nie, ebenso Konten, die die Zwei-Faktor-Anmeldung noch einrichten müssen.
+
+Mail ist außerdem der Baustein **E-Mail**: Admins schalten ihn unter **Einstellungen → Instanz → Funktionen dieser Instanz** aus ([Funktionen der Instanz](/instance-features)), Eigentümer blenden ihn für ihren Arbeitsbereich aus, jede Person für sich unter **Einstellungen → Funktionen**. Ausblenden löscht nichts.
 
 ## Mail einrichten {since=0.16.0}
 
@@ -24,7 +26,7 @@ Ausgeschaltet gibt es keinen Tab, und der Server beantwortet jede Anfrage an den
 
 Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den **Mail-Einstellungen** (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
 
-**Schneller entsperren mit Touch ID, Face ID oder Windows Hello:** Hat dein Gerät eine eingebaute Anmeldung per Fingerabdruck oder Gesicht, fragt Flowplan nach dem Entsperren mit der Passphrase einmal **Nächstes Mal mit … entsperren?**. **Einrichten** legt auf diesem Gerät einen Passkey an, der den Tresor öffnet; danach erscheint auf dem Sperrbildschirm **Mit Passkey entsperren**. **Später** fragt beim nächsten Entsperren wieder, **Nicht mehr fragen** merkt sich das Gerät für dich. Solange kein Passkey eingerichtet ist, führt eine Zeile auf dem Sperrbildschirm zur Einstellung. Der Passkey braucht die PRF-Erweiterung von WebAuthn (die meisten aktuellen Browser können sie); kann er sie nicht, sagt Flowplan das, und die Passphrase bleibt der Weg. In der iPhone- und Android-App fragt Flowplan nicht: Ihre Web-Ansicht kann solche Passkeys nicht nutzen.
+**Schneller entsperren mit Touch ID, Face ID oder Windows Hello:** Hat dein Gerät eine eingebaute Anmeldung per Fingerabdruck oder Gesicht, fragt Flowplan nach dem Entsperren mit der Passphrase einmal **Nächstes Mal mit … entsperren?**. **Einrichten** legt auf diesem Gerät einen Passkey an, der den Tresor öffnet; danach erscheint auf dem Sperrbildschirm **Mit Passkey entsperren**. **Später** fragt beim nächsten Entsperren wieder, **Nicht mehr fragen** merkt sich das Gerät für dich. Solange kein Passkey eingerichtet ist, führt eine Zeile auf dem Sperrbildschirm zur Einstellung. Der Passkey braucht die PRF-Erweiterung von WebAuthn (die meisten aktuellen Browser können sie); kann er sie nicht, sagt Flowplan das, und die Passphrase bleibt der Weg.
 
 In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, öffnen **Face ID**, **Touch ID** oder der **Fingerabdruck** den Tresor: beim Entsperren mit der Passphrase **In dieser App künftig mit Face ID entsperren** ankreuzen oder in den Mail-Einstellungen **In dieser App mit Face ID entsperren** wählen. Die App bewahrt einen zufälligen Schlüssel hinter der Biometrie des Geräts auf, der den Tresorschlüssel öffnet – der Server sieht ihn nie. Die Mail-Einstellungen listen die Apps; **Entfernen** nimmt einer App den Zugang.
 
@@ -32,9 +34,7 @@ In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet,
 
 Gib deine Mailadresse ein: Flowplan sucht die Servereinstellungen in deinem Browser – in einer eingebauten Liste bekannter Anbieter und in der öffentlichen Anbieterdatenbank von Thunderbird. Findet es nichts, rät es (`imap.` und `smtp.` vor der Domain); mit **Manuell einrichten** trägst du die Server selbst ein.
 
-- **Passwort:** Viele Anbieter (Gmail, iCloud, Yahoo, Fastmail) verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst. Bei GMX und WEB.DE musst du IMAP zuerst einschalten.
-- **Gmail:** nur mit einem **App-Passwort**. Schalte in deinem Google-Konto die Bestätigung in zwei Schritten ein, erstelle unter `myaccount.google.com/apppasswords` ein App-Passwort und trage es als Passwort ein; IMAP muss in den Gmail-Einstellungen an sein. Flowplan zeigt das beim Einrichten an.
-- **Mit Microsoft anmelden:** nur, wenn die Admins eine Anwendungs-ID eingetragen haben (siehe unten). Ein Fenster von Microsoft öffnet sich; Flowplan bekommt nur das Anmeldetoken, nicht dein Passwort.
+Viele Anbieter verlangen für Mailprogramme ein **App-Passwort**, das du in den Sicherheitseinstellungen deines Mailkontos erstellst ([Bekannte Anbieter](/mail-privacy#bekannte-anbieter)). **Mit Microsoft anmelden** öffnet ein Fenster von Microsoft; Flowplan bekommt nur das Anmelde-Token, nicht dein Passwort.
 
 **Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Du kannst mehrere Konten verbinden; **Alle Posteingänge** zeigt dann ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
 
@@ -103,6 +103,8 @@ Im Menü **…** einer Mail:
 
 Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
 
+Am Datensatz eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([CRM mit Flowplan](/crm#mails-am-datensatz)).
+
 ## Mail-Karten in Seiten {since=0.16.0}
 
 **In Seite einfügen …** zeigt eine Vorschau der Karte: Betreff, Absender und Datum. Einen **kurzen Auszug des Textes** zeigt sie nur, wenn du das Häkchen setzt (Standard: aus). Wähle ein Dokument und **Einfügen** – die Karte landet am Ende der Seite. **Kopieren** legt sie in die Zwischenablage, sodass du sie an beliebiger Stelle in jede Seite einfügst, die Blöcke hat.
@@ -113,9 +115,9 @@ Was die Karte zeigt, wird wie normaler Seiteninhalt gespeichert und ist für all
 
 Ein Konto, das du verbunden hast, teilst du mit einzelnen Personen oder einem ganzen Arbeitsbereich: **…** neben dem Konto → **Teilen …**. Alle mit Zugriff lesen die Mails, senden als diese Adresse, verschieben und markieren Mails. Ändern, weiter teilen und löschen darf nur, wer es geteilt hat.
 
-Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Gesendet wird als die Adresse des Postfachs, wer gesendet hat, speichert Flowplan nicht. Die Grenzen des Relays zählen weiter je Person.
+Geteilte Postfächer stehen im Tab **Mail** unter **Geteilte Postfächer**, mit „Geteilt von …“ oder „Geteilt mit …“; **Alle Posteingänge** zeigt sie mit. Gesendet wird als die Adresse des Postfachs, wer gesendet hat, speichert Flowplan nicht.
 
-Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang, sobald die Person Mail eingerichtet hat und jemand mit Zugriff Mail öffnet – ebenso neue Mitglieder eines geteilten Arbeitsbereichs. Gäste nie.
+Auch geteilt sieht der Server die Zugangsdaten nie: Dein Browser verschlüsselt das Konto mit einem eigenen Schlüssel des Postfachs und verschließt diesen für den Mail-Tresor jeder Person einzeln. Wer noch keinen Mail-Tresor hat, bekommt den Zugang, sobald die Person Mail eingerichtet hat und jemand mit Zugriff Mail öffnet. Gäste nie.
 
 **Freigabe verwalten …** entfernt Personen. Das Postfach bekommt dann sofort einen neuen Schlüssel. Wer es hatte, kann das Passwort aber schon kennen: Ändere es beim Anbieter und trage es unter **Konto bearbeiten** neu ein (bei **Mit Microsoft anmelden**: neu anmelden und alte Sitzungen beenden). **Teilen beenden** legt das Konto zurück in deinen Tresor; Mitglieder können ein Postfach **verlassen**.
 
@@ -134,6 +136,10 @@ Still bleibt sie bei **Nicht stören** im Chat, in der App oder im Fokus des Sys
 ## KI im Mail-Client {since=0.16.0}
 
 Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten Mail **Zusammenfassen**, **Aufgaben vorschlagen** (du hakst an, welche erstellt werden) und **Antwort entwerfen** (freundlich, kurz oder förmlich); beim Schreiben hilft **Mit KI schreiben oder verbessern**. Vor der ersten Aktion zu einer Mail erscheint: „Diese Mail wird an den KI-Dienst der Instanz geschickt. Flowplan speichert sie nicht.“ Mit **Nicht mehr fragen** schaltest du den Hinweis ab. Gezählt werden nur die Tokens für das [KI-Kontingent](/ai).
+
+## Offline {since=0.16.0}
+
+Mail braucht eine Verbindung zum Flowplan-Server. Listen und geöffnete Mails bleiben verschlüsselt auf dem Gerät zwischengespeichert; offline gibt es keine neuen Mails, und nichts wird gesendet. **Tresor löschen** leert auch den Zwischenspeicher.
 
 ## Grenzen {since=0.16.0}
 

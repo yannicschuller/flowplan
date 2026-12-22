@@ -42,7 +42,7 @@ Darunter stehen **Deine Vorlagen**: gespeicherte Datenbank-Vorlagen, etwa eine e
 - **Datensatzvorlagen** geben neuen Einträgen Eigenschaften und Inhalt vor. Eine Vorlage kann Standard für neue Einträge sein.
 - Mehrere Einträge auswählen (Kästchen links) und gemeinsam bearbeiten, duplizieren oder löschen – bis zu 500 auf einmal; der Versionsverlauf hält den Stand davor. {since=0.16.0} Das Kästchen im Tabellenkopf wählt nur die [Seite](/views#tabelle) oder Geladenes; **Alle 501 auswählen** nimmt den Rest dazu.
 - Gelöschte Einträge liegen im Papierkorb der Datenbank und lassen sich zurückholen – mit Versionen, Kommentaren und Reaktionen (eine beidseitige Verknüpfung zu einem inzwischen gelöschten Eintrag fällt weg). Schneller gleich nach dem Löschen: **Rückgängig** im Hinweis unten (oder ++⌘ Z++) – auch für eine gemeinsame Bearbeitung, einen in eine andere Spalte gezogenen Eintrag, ein entferntes Datum und eine gelöschte Eigenschaft.
-- **Aktivität** {since=0.14.3}: Über den Kommentaren wählst du **Kommentare**, **Aktivität** oder **Alles**. Die Aktivität zeigt nach Tagen, wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen – nur Eigenschaften, die du lesen darfst, so lange wie die Versionen.
+- **Aktivität** {since=0.14.3}: Über den Kommentaren stehen **Kommentare**, **Aktivität** und **Verlauf** {since=0.16.0}. Die Aktivität zeigt je Tag, wer was wann geändert hat (alt→neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen – nur lesbare Eigenschaften, so lange wie die Versionen.
 
 {{screenshot:record-dialog-desktop}}
 

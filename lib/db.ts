@@ -2163,6 +2163,11 @@ function migrate(d: DatabaseSync) {
   // watch_audio (a voice note uploaded before its capture). An older
   // version ignores the tables (and offers no watch), so no new number.
   migrateWatch(d);
+  // A record's own history (CRM, #1439/#1440, lib/record-entries.ts):
+  // record_entries – calls, meetings and notes typed on the record and
+  // mails attached to it on purpose (what a mail card shows). An older
+  // version ignores the table, so no new number.
+  migrateRecordEntries(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2570,6 +2575,16 @@ export function migrateUiThemes(d: DatabaseSync) {
 }
 export function migrateMailShareInbox(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_share_inbox(share_id TEXT PRIMARY KEY REFERENCES mail_shares(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)`);
+}
+// record_entries: kind 'call' | 'meeting' | 'note' | 'mail'; `at` the
+// time it happened (ms), `mail` the attached mail card's attributes as JSON
+// (lib/mail-card.ts). No foreign key on the record: a deleted record takes
+// its entries to the trash and brings them back (lib/record-entries-trash.ts),
+// like its activity; the database's deletion removes them.
+export function migrateRecordEntries(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS record_entries(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL,kind TEXT NOT NULL,at INTEGER NOT NULL,text TEXT NOT NULL DEFAULT '',mail TEXT,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS record_entries_row ON record_entries(row_id,at);
+    CREATE INDEX IF NOT EXISTS record_entries_page ON record_entries(page_id);`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

@@ -47,6 +47,12 @@ export const FEATURE_MODULES = [
   // block (#199) – and guest links into a meeting's call.
   "scheduling",
   "guestlinks",
+  // The mail client (docs/specs/mail.md): one's own mailboxes over
+  // IMAP/SMTP, end-to-end encrypted in the browser. Its switch for the
+  // instance is the setting mailClient (Administration → Mail, off by
+  // default, INSTANCE_OPT_IN_MODULES); this block hides the Mail tab for a
+  // person or a workspace, and off for the instance it is off like mailClient.
+  "mail",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
 
@@ -59,6 +65,12 @@ export type FeatureModule = (typeof FEATURE_MODULES)[number];
 // people without an account into a call, so they stay off until the owners
 // decide.
 export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks"];
+// Features that are off on an instance until its administrators switch them
+// on with their own setting: the mail client (instance setting mailClient,
+// lib/mail-client-config.ts) – the relay connects to mail servers from the
+// instance's network, so the operator decides. The catalogue marks them
+// (`adminOptIn`, lib/feature-assistant/catalog.ts).
+export const INSTANCE_OPT_IN_MODULES: readonly FeatureModule[] = ["mail"];
 
 const known = new Set<string>(FEATURE_MODULES);
 export const isFeatureModule = (value: unknown): value is FeatureModule => typeof value === "string" && known.has(value);
@@ -178,6 +190,8 @@ export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
   scheduling: ["components/scheduling/schedule-button.tsx"],
   // "Gastlink erstellen" of a meeting (#953).
   guestlinks: ["components/scheduling/meeting-view.tsx"],
+  // The Mail tab of the sidebar and mail cards' "Mail öffnen".
+  mail: ["components/workspace-app.tsx"],
 };
 
 // Whether an entry point belonging to `module` (none: always) shows.

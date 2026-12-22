@@ -10,5 +10,6 @@
   "mail-draft.flowplan.test": { "993": 24991, "465": 24992 },
   "mail-team.flowplan.test": { "993": 25101, "465": 25102 },
   "mail-serial.flowplan.test": { "993": 25021, "465": 25022 },
-  "mail-invite-contacts.flowplan.test": { "993": 25051, "465": 25052 }
+  "mail-invite-contacts.flowplan.test": { "993": 25051, "465": 25052 },
+  "mail-crm.flowplan.test": { "993": 25111, "465": 25112 }
 }

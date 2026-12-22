@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "CRM: Der Tab „Verlauf“ an jedem Eintrag zeigt Mails, Anrufe, Treffen, Notizen, verknüpfte Termine und Aufgaben, Kommentare und Änderungen in zeitlicher Folge. Neue Eigenschaften „Letzter Kontakt“ und „Nächster Schritt“ füllt Flowplan selbst, zum Filtern und Sortieren.",
+  "en": "CRM: the \"History\" tab on every record shows mails, calls, meetings, notes, linked appointments and tasks, comments and changes in time order. New properties \"Last contact\" and \"Next step\" are filled by Flowplan, to filter and sort by.",
+  "issues": [1440]
+}

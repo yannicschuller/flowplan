@@ -60,7 +60,7 @@ As when typing, the title follows the imported names, a full name in the title f
 
 1. **Keep** picks the record that stays (preselected: one from the LDAP directory, else the one with the most details).
 2. Where the values differ, you pick the value to keep per property. Empty values of the kept record are filled from the others. Relations, tags and files are combined.
-3. **Merge**: the others' comments, activity (history) and time entries move to the kept record, their text is added below its own, their photo is taken if it has none. Relations of other records – in other databases too, such as a deal – point to the kept record afterwards.
+3. **Merge**: the others' comments, activity, history (calls, meetings, notes, attached mails) and time entries move to the kept record, their text is added below its own, their photo is taken if it has none. Relations of other records – in other databases too, such as a deal – point to the kept record afterwards.
 
 :::
 

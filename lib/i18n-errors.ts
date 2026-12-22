@@ -6,6 +6,8 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // A record's history entries (CRM, lib/record-entries.ts).
+  "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
   // "Links prüfen" (#1176, lib/link-check.ts).
   "In verschlüsselten Bereichen kann der Server keine Links prüfen.": "The server cannot check links in encrypted spaces.",
   "Links lassen sich nur in einer URL-Eigenschaft prüfen.": "Links can only be checked in a URL property.",
@@ -264,6 +266,8 @@ const exact: Record<string, string> = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  "Der Mail-Client ist auf dieser Instanz ausgeschaltet.": "The mail client is switched off on this instance.",
+  "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.": "The mail client is switched off in this workspace.",
   "Meeting nicht gefunden.": "Meeting not found.",
   "Eingeladen werden können nur Mitglieder dieses Arbeitsbereichs.": "Only members of this workspace can be invited.",
   "Das können nur die Organisatorin, der Organisator und wer den Bereich bearbeiten darf.": "Only the organiser and those who may edit the space can do that.",

@@ -215,6 +215,8 @@ export async function moveRow(
         "progress",
         "time",
         "sla",
+        "last_contact",
+        "next_step",
       ].includes(f.type);
     if (locked(field) || (b.subgroup && locked(subfield)))
       throw new HttpError(400, "Gruppe kann nicht bearbeitet werden.");

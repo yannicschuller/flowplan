@@ -67,6 +67,8 @@ export function cellLabel(field: Field, value: unknown, ctx: CellLabelContext = 
         text = value === true ? `✓ ${field.name}` : "";
         break;
       case "date":
+      case "last_contact":
+      case "next_step":
         text = typeof value === "string" ? formatFieldDate(value, field, ctx.zone, ctx.hours) : "";
         break;
       case "number":

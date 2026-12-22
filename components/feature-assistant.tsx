@@ -145,6 +145,8 @@ const ANSWER_ICONS: Record<string, Icon> = {
   "planning.projects": Kanban,
   "planning.dates": CalendarBlank,
   "planning.hours": Timer,
+  "mail.yes": EnvelopeSimple,
+  "mail.no": Prohibit,
   "automation.none": Hand,
   "automation.some": FlowArrow,
   "automation.lots": Lightning,
