@@ -31,7 +31,9 @@ async function signIn(page: Page, name: string, groups: string[] = []) {
 }
 type Pairing = { pairId: string; secret: string; code: string; url: string };
 async function askForCode(request: APIRequestContext): Promise<Pairing> {
-  const response = await request.post("/api/display/pair", { data: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "de" } });
+  // Ten codes an hour per address: every screen here has its own.
+  const headers = { "X-Forwarded-For": `10.${[...randomBytes(3)].join(".")}` };
+  const response = await request.post("/api/display/pair", { headers, data: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "de" } });
   expect(response.status()).toBe(201);
   return (await response.json()) as Pairing;
 }
@@ -191,7 +193,9 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
   await expect(dialog.getByLabel("Zum Präsentieren freigeben")).toHaveCount(0);
   await dialog.getByLabel("Name").fill("Küche");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await saved(page.getByRole("dialog", { name: "Küche" }));
+  const renamed = page.getByRole("dialog", { name: "Küche" });
+  await expect(renamed).toBeVisible();
+  await saved(renamed);
 
   const polled = await (await screen.post("/api/display/pair/poll", { data: { pairId: pairing.pairId, secret: pairing.secret } })).json();
   const headers = { Authorization: `Bearer ${polled.token}` };
