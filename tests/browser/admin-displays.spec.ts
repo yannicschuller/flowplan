@@ -6,24 +6,26 @@ import { join } from "node:path";
 // Settings → Instance → Displays (#1473): the switch, pairing with the code
 // of a screen (through the address in its QR code), what the display shows,
 // a message to it, and removing it – with the display's side played through
-// its own API.
+// its own API. And a member's own displays under Offline & devices (#1516).
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const db = () => {
   const d = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   d.exec("PRAGMA busy_timeout=5000;");
   return d;
 };
-const setDisplays = (on: boolean) => {
+const setDisplays = (on: boolean, members = true) => {
   const d = db();
-  d.prepare("INSERT INTO instance_settings(key,value) VALUES('displays',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(on));
+  for (const [key, value] of [["displays", on], ["memberDisplays", members]] as const)
+    d.prepare("INSERT INTO instance_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, JSON.stringify(value));
   d.close();
 };
-async function signInAdmin(page: Page) {
+const signInAdmin = (page: Page) => signIn(page, "Dana Display", ["flowplan-admins"]);
+async function signIn(page: Page, name: string, groups: string[] = []) {
   const d = db();
   const uid = randomUUID(),
     token = randomBytes(32).toString("hex");
-  d.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `displays-admin:${uid}`, "Dana Display", `${uid}@example.test`, Date.now());
-  d.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, JSON.stringify(["flowplan-admins"]), Date.now() + 600000);
+  d.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `displays-admin:${uid}`, name, `${uid}@example.test`, Date.now());
+  d.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, JSON.stringify(groups), Date.now() + 600000);
   d.close();
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin(), httpOnly: true, sameSite: "Lax" }]);
 }
@@ -103,6 +105,7 @@ test("a display is paired from its QR code, gets content and a message, and is r
   await expect(row).toContainText("Online");
   await expect(row).toContainText("Zeigt: Willkommen im Haus");
   await expect(row).toContainText("Mit den Leserechten von Dana Display");
+  await expect(row).toContainText("Gekoppelt von Dana Display");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   await row.getByRole("button", { name: "Empfang bearbeiten" }).click();
@@ -144,5 +147,71 @@ test("times: windows and playlists by time of day are saved", async ({ page, pla
   d.close();
   expect(stored.power).toEqual([{ days: [1, 2, 3, 4, 5], from: "22:00", to: "06:00" }]);
   expect(stored.slots).toMatchObject([{ name: "Frühstück", from: "07:00", to: "10:00" }]);
+  await screen.dispose();
+});
+
+test("a member pairs the TV at home from its QR code, fills it and removes it", async ({ page, playwright }) => {
+  setDisplays(true);
+  const screen = await playwright.request.newContext({ baseURL: origin() });
+  await signIn(page, "Mia Member");
+  const pairing = await askForCode(screen);
+  // Not the administration's section: her own displays, with the code.
+  await page.goto(`/${new URL(pairing.url).hash}`);
+  await expect(page).toHaveURL(new RegExp(`#settings/devices/pair/${pairing.code}$`), { timeout: 30_000 });
+  const group = page.locator("#displays");
+  await expect(group.getByLabel("Code auf dem Display")).toHaveValue(`${pairing.code.slice(0, 4)} ${pairing.code.slice(4)}`);
+  await group.getByRole("button", { name: "Weiter" }).click();
+  await expect(group).toContainText("Apple TV · Apple TV 4K");
+  await expect(group.getByLabel("Art", { exact: true })).toHaveCount(0);
+  await expect(group.getByLabel("Raum", { exact: true })).toHaveCount(0);
+  await group.getByLabel("Name").fill("Wohnzimmer");
+  await group.getByRole("button", { name: "Koppeln" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Wohnzimmer" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/#settings\/devices$/);
+  await dialog.getByRole("button", { name: "Inhalt hinzufügen" }).click();
+  // Her pages are looked up over her own address.
+  await expect(dialog.getByRole("searchbox", { name: "Seite suchen" })).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByLabel("Was", { exact: true }).locator("option", { hasText: "Raumübersicht" })).toHaveCount(0);
+  await dialog.getByLabel("Was", { exact: true }).selectOption("welcome");
+  await dialog.getByLabel("Überschrift").fill("Guten Morgen");
+  await dialog.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await dialog.getByRole("tab", { name: "Allgemein" }).click();
+  await expect(dialog.getByLabel("Zum Präsentieren freigeben")).toHaveCount(0);
+  await dialog.getByLabel("Name").fill("Küche");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("dialog", { name: "Küche" }).getByText("Ungespeicherte Änderungen")).toHaveCount(0);
+
+  const polled = await (await screen.post("/api/display/pair/poll", { data: { pairId: pairing.pairId, secret: pairing.secret } })).json();
+  const headers = { Authorization: `Bearer ${polled.token}` };
+  const state = await (await screen.get("/api/display/state", { headers })).json();
+  expect(state.display).toMatchObject({ name: "Küche", kind: "wall" });
+  expect(state.playlist.items).toMatchObject([{ type: "welcome", title: "Guten Morgen" }]);
+
+  // Switched off for members: it keeps running and can only go.
+  await page.getByRole("dialog", { name: "Küche" }).getByRole("button", { name: "Schließen" }).first().click();
+  setDisplays(true, false);
+  await page.goto("/#settings/devices/displays");
+  await page.reload();
+  const row = page.locator(".display-list li", { hasText: "Küche" });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await expect(group).toContainText("Deine Displays laufen weiter");
+  await expect(page.locator("#pair")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect((await screen.get("/api/display/state", { headers })).status()).toBe(200);
+  await row.getByRole("button", { name: "Küche entfernen" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).last().getByRole("button", { name: "Entfernen" }).click();
+  await expect(row).toHaveCount(0);
+  expect((await screen.get("/api/display/state", { headers })).status()).toBe(401);
+
+  // With nothing left the group is gone; a code from a screen says why.
+  await page.reload();
+  await expect(page.locator("#offline")).toBeVisible({ timeout: 30_000 });
+  await expect(group).toHaveCount(0);
+  await page.goto("/#home");
+  await page.goto(`/#settings/displays/pair/${pairing.code}`);
+  await expect(group).toContainText("Du kannst hier kein Display koppeln");
   await screen.dispose();
 });

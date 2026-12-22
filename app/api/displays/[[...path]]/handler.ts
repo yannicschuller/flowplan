@@ -1,6 +1,9 @@
-// Presenting on a display from the presenter's own browser (#1479,
-// lib/displays/present.ts). The displays themselves use /api/display.
+// Displays from a person's own browser: those they paired themselves (#1516,
+// lib/displays/member.ts) and presenting (#1479, lib/displays/present.ts).
+// The displays themselves use /api/display.
 //
+//   GET    /api/displays                          the displays this person paired
+//   POST   /api/displays                          pair, name, content, message, remove …
 //   GET    /api/displays/present?page=            the displays offered for a page
 //   POST   /api/displays/present                  start (409 `busy`: somebody presents there)
 //   GET    /api/displays/present/{id}             what runs, for the remote
@@ -20,6 +23,7 @@ import { withRequestLocale } from "@/lib/content-locale";
 import { readTextLimited } from "@/lib/request-body";
 import { noteRequestCaller, serverError } from "@/lib/request-context";
 import { openDisplayStream } from "@/lib/displays/events";
+import { memberDisplayAction, memberDisplays } from "@/lib/displays/member";
 import { PresentBusy, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
 import { remoteChannel } from "@/lib/displays/present-store";
 import { MEDIA_WIDTHS } from "@/lib/displays/render";
@@ -53,7 +57,7 @@ async function presenter(req: Request): Promise<Presenter> {
   return { user, session: hash(decodeURIComponent(cookie.slice(cookieName.length + 1))) };
 }
 const notFound = () => new HttpError(404, "Nicht gefunden.");
-const body = async (req: Request) => JSON.parse((await readTextLimited(req, 4_000)) || "{}") as unknown;
+const body = async (req: Request, limit = 4_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as unknown;
 
 const PING_MS = 20_000;
 async function events(req: Request, who: Presenter, id: string) {
@@ -93,6 +97,7 @@ async function events(req: Request, who: Presenter, id: string) {
 export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
   try {
     const [root, id, what, item, ...more] = (await params).path ?? [];
+    if (!root) return Response.json(await memberDisplays((await presenter(req)).user), noStore);
     if (root !== "present" || more.length) throw notFound();
     const who = await presenter(req);
     const query = new URL(req.url).searchParams;
@@ -119,6 +124,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
   try {
     await checkOrigin(req);
     const [root, id, what, ...more] = (await params).path ?? [];
+    if (!root) return Response.json(await memberDisplayAction((await presenter(req)).user, req.headers, await body(req, 200_000)), noStore);
     if (root !== "present" || more.length || (what && what !== "alive")) throw notFound();
     const who = await presenter(req);
     if (what) return Response.json(await remoteState(who, id, true), noStore);

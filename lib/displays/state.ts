@@ -124,6 +124,9 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
     const brand = await brandFor(null);
     const inCall = room && display.room_id ? await roomCall(display.room_id, now) : undefined;
     const { share, tag } = await shareState(display, now);
+    // A member's own words go with their membership (#1516).
+    const message = messageOf(display, now);
+    const said = message && (!message.by || (await renderContext(display, message.by, now)));
     const state: DisplayState = {
       version: 1,
       at: now,
@@ -134,7 +137,7 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
       brand: { name: brand.name || brand.appName, accent: brand.accent || FLOWPLAN_THEME.accent, logoUrl: brand.logo ? `/api/display/media/logo?v=${createHash("sha256").update(brand.logo).digest("hex").slice(0, 12)}` : null },
       appearance: display.appearance,
       power: powerAt(schedule, display.zone, now),
-      message: messageOf(display, now),
+      message: said ? { id: message.id, text: message.text, level: message.level, until: message.until } : null,
       room,
       playlist: { rotateSeconds: Number(display.rotate_seconds), items: playlist, until: due.until },
       present: await presentState(display, now),

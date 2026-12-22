@@ -440,12 +440,19 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "personal",
     icon: "DeviceMobile",
     title: { de: "Offline & Geräte", en: "Offline & devices" },
-    description: { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung.", en: "Content on this device for use without a connection." },
+    description: { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung, Apps und deine Displays.", en: "Content on this device for use without a connection, apps and your displays." },
     keywords: { de: "offline synchronisierung gerät kopie cache", en: "offline sync device copy cache" },
     entries: [
       { title: { de: "Offline-Nutzung", en: "Offline use" }, anchor: "offline", level: "normal" },
       { title: { de: "Apps für Computer, Android, iPhone und iPad", en: "Apps for computers, Android, iPhone and iPad" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop windows macos linux", en: "app download app store apk android iphone ipad desktop windows macos linux" }, anchor: "apps" },
       { title: { de: "Hinweis „App installieren“", en: "“Install the app” hint" }, keywords: { de: "app installieren hinweis seitenleiste ausblenden nicht mehr zeigen", en: "install app hint sidebar hide do not show again" }, anchor: "install-hint" },
+      // Displays of one's own (#1516, components/settings/user/displays.tsx);
+      // left out by settingsWithoutDisplays when there are none to have.
+      {
+        title: { de: "Eigene Displays", en: "Your displays" },
+        keywords: { de: "display fernseher tv apple tv tablet bildschirm playlist zeitplan zuhause koppeln code qr verbinden", en: "display television tv apple tv tablet screen playlist schedule home pair code qr connect" },
+        anchor: "displays",
+      },
       // The desktop app (flowplan#1191): its card, and its own settings,
       // which open in the app's settings window (lib/desktop-settings.ts).
       {
@@ -1360,7 +1367,8 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
   if (moved && findSection(area, moved.section)) return route(moved.section, moved.anchor, true);
   if (findSection(area, raw)) return route(raw, anchor, false);
   // The address in a display's QR code (docs/specs/displays.md §2) names no
-  // "instance": screens in use carry it, so it leads there.
+  // "instance": screens in use carry it, so it leads there (and from there
+  // members to their own displays, settingsRouteFor).
   if (area === "settings" && raw === "displays") {
     area = "admin";
     return route(raw, anchor, true);
@@ -1368,6 +1376,20 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
   const legacy = LEGACY_SECTIONS[area][raw];
   if (legacy && findSection(area, legacy)) return route(legacy, anchor, true);
   return route(null, null, true);
+}
+
+// Displays are the administration's or one's own (#1516): for everybody else
+// the instance's address – also from a display's QR code – leads to their own
+// under Offline & devices, with the code.
+export function settingsRouteFor(parsed: ParsedSettingsHash | null, admin: boolean): ParsedSettingsHash | null {
+  if (admin || parsed?.area !== "admin" || parsed.section !== "displays") return parsed;
+  const pairing = parsed.anchor === "pair";
+  return { area: "settings", section: "devices", anchor: pairing ? "pair" : "displays", redirected: true, ...(pairing && parsed.tail ? { tail: parsed.tail } : {}) };
+}
+// The personal sections for somebody who can't have displays of their own
+// (bootstrap's instance.ownDisplays): the search does not offer them.
+export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S[] {
+  return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
 }
 
 // The address of a route; `tail` as parseSettingsHash returns it.

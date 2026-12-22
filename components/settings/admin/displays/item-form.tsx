@@ -1,6 +1,6 @@
 "use client";
 // What a display shows (#1473): the type, then the page or database view
-// (found by name on the server, only what this administrator may read), the
+// (found by name on the server, only what this person may read), the
 // rooms, or the texts of a welcome screen and QR codes.
 import dynamic from "next/dynamic";
 import { loadView } from "../../../view-fallback";
@@ -22,12 +22,15 @@ export type ItemDraft = { type: DisplayItemType; config: ItemConfig; title: stri
 const TYPES: DisplayItemType[] = ["dashboard", "announcements", "calendar", "board", "page", "picture", "roomPlan", "welcome", "qr"];
 
 export function ItemForm({
+  endpoint,
   workspaceId,
   rooms,
   initial,
   onDone,
   onCancel,
 }: {
+  // Where pages are looked up: the administration's or one's own displays.
+  endpoint: string;
   workspaceId: string;
   rooms: { id: string; name: string }[];
   initial: AdminDisplayItem | null;
@@ -91,7 +94,7 @@ export function ItemForm({
             ))}
           </Select>
         </SettingsRow>
-        {byPage && <TargetPicker key={type} workspaceId={workspaceId} type={type} value={target} onPick={setTarget} />}
+        {byPage && <TargetPicker key={type} endpoint={endpoint} workspaceId={workspaceId} type={type} value={target} onPick={setTarget} />}
         {type === "roomPlan" && (
           <SettingsBlock className="display-choices">
             {rooms.map((r) => (
@@ -159,7 +162,7 @@ export function ItemForm({
 }
 
 // A page of the display's workspace by name, and one of its views.
-function TargetPicker({ workspaceId, type, value, onPick }: { workspaceId: string; type: DisplayItemType; value: { page: DisplayTarget; viewId: string } | null; onPick: (value: { page: DisplayTarget; viewId: string }) => void }) {
+function TargetPicker({ endpoint, workspaceId, type, value, onPick }: { endpoint: string; workspaceId: string; type: DisplayItemType; value: { page: DisplayTarget; viewId: string } | null; onPick: (value: { page: DisplayTarget; viewId: string }) => void }) {
   const t = useT();
   const id = useId();
   const [query, setQuery] = useState("");
@@ -169,7 +172,7 @@ function TargetPicker({ workspaceId, type, value, onPick }: { workspaceId: strin
     let current = true;
     const timer = setTimeout(
       () =>
-        api<{ targets: DisplayTarget[] }>("/api/admin/displays", { action: "targets", workspaceId, type, query })
+        api<{ targets: DisplayTarget[] }>(endpoint, { action: "targets", workspaceId, type, query })
           .then((answer) => {
             if (!current) return;
             setFound(answer.targets);
@@ -182,7 +185,7 @@ function TargetPicker({ workspaceId, type, value, onPick }: { workspaceId: strin
       current = false;
       clearTimeout(timer);
     };
-  }, [workspaceId, type, query]);
+  }, [endpoint, workspaceId, type, query]);
   return (
     <>
       <SettingsBlock>

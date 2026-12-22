@@ -44,7 +44,11 @@ export const displaysOff = () => new DisplayError(403, "displays_off", ct("Displ
 export const tooMany = (retryAfter: number) =>
   new DisplayError(429, "rate_limited", ct("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.", "Too many requests in a short time. Please try again later."), retryAfter);
 
-export type DisplayMessage = { id: string; text: string; level: "info" | "urgent"; until: number };
+export type DisplayMessage = { id: string; text: string; level: "info" | "urgent"; until: number;
+  // The member who sent it to a display of their own (#1516): it goes with
+  // their membership, as their content does. The administration's has none.
+  by?: string;
+};
 export type DisplayRow = {
   id: string;
   workspace_id: string | null;
@@ -80,6 +84,21 @@ export type DisplayRow = {
 export type DisplayItem = { id: string; displayId: string; slot: string; type: DisplayItemType; config: ItemConfig; seconds: number | null; sharedBy: string | null };
 
 export const displaysOn = async () => (await instanceSettings()).displays;
+// Members pair displays of their own (#1516), only while displays are on.
+export const memberDisplaysOn = async () => {
+  const settings = await instanceSettings();
+  return settings.displays && settings.memberDisplays;
+};
+// The displays a person (the parameter) manages as their own: in no room, next
+// to no door. One the administration put into a room is the administration's.
+export const OWN = "created_by=? AND kind='wall' AND room_id IS NULL";
+// Whether Settings → Offline & devices has the person's own displays: they
+// may pair some, or have one left to remove.
+export const ownDisplays = async (user: Identity) =>
+  !user.apiScope &&
+  !user.demo &&
+  (((await memberDisplaysOn()) && !!(await one("SELECT 1 FROM members m WHERE m.user_id=? AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=m.workspace_id AND g.user_id=m.user_id) LIMIT 1", user.id))) ||
+    !!(await one(`SELECT 1 FROM displays WHERE ${OWN} LIMIT 1`, user.id)));
 
 // Whether a workspace has a display its members may present on (#1479).
 export const presentDisplays = async (user: Identity, workspaceId: string) =>
@@ -121,7 +140,7 @@ export async function displayItems(displayId: string): Promise<DisplayItem[]> {
   });
 }
 // The token ends (removed, signed out, 90 days without contact); the entry
-// with its playlist stays, so the administration can pair a screen with it again.
+// with its playlist stays, so a screen can be paired with it again.
 export async function endDisplayToken(id: string) {
   await run("UPDATE displays SET token_hash=NULL WHERE id=?", id);
   await run("DELETE FROM display_pairs WHERE display_id=?", id);

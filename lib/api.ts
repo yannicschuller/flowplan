@@ -279,7 +279,7 @@ import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
 import { detachOccurrence } from "./recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
-import { presentDisplays } from "./displays/store";
+import { ownDisplays, presentDisplays } from "./displays/store";
 import { mailClientBoot } from "./mail-client-config";
 import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "./branding";
 import { starterSettingsInput } from "./starter-content";
@@ -731,6 +731,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       googleEmbeds: (await instanceSettings()).googleEmbeds,
       // "Show on a display" (#1479): only for members, in the browser.
       ...((await presentDisplays(user, workspace.id)) ? { presentDisplays: true } : {}),
+      // Settings → Offline & devices: displays of one's own (#1516).
+      ...((await ownDisplays(user)) ? { ownDisplays: true } : {}),
       // The Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),
