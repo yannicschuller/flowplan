@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
-import { AT as DISPLAY_AT, booking as displayBooking, room as displayRoom, routeDisplay, state as displayState } from "./display-seed";
+import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, booking as displayBooking, room as displayRoom, routeDisplay, state as displayState } from "./display-seed";
+import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
@@ -1622,7 +1623,7 @@ const pages: Scene[] = [
       const choice = dialog.getByRole("combobox", { name: "Room", exact: true });
       await choice.locator("option").nth(2).waitFor({ state: "attached" });
       await choice.selectOption(GALLERY_ROOMS[1].id);
-      await dialog.locator(".room-show").scrollIntoViewIfNeeded();
+      await dialog.locator(".room-show").last().scrollIntoViewIfNeeded();
     },
   },
   {
@@ -1645,7 +1646,7 @@ const pages: Scene[] = [
       await page.locator(".room-state-name").waitFor();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await page.getByRole("dialog").locator(".room-taken").waitFor();
-      await page.getByRole("dialog").locator(".room-show").scrollIntoViewIfNeeded();
+      await page.getByRole("dialog").locator(".room-show").last().scrollIntoViewIfNeeded();
     },
   },
   {
@@ -1707,7 +1708,7 @@ const pages: Scene[] = [
       await ctx.open(`#page=${db}&row=${row.id}`);
       await waitDialog(page, "Record");
       await page.locator(".record-room").getByRole("button").first().click();
-      await page.locator(".room-show").waitFor();
+      await page.locator(".room-show").last().waitFor();
     },
   },
   {
@@ -6389,7 +6390,7 @@ async function pairedDisplays(page: Page, ctx: SceneContext) {
   const always = { power: [], slots: [] };
   const base = {
     workspace, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
-    showing: "", error: "", lang: null, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, message: null, items: [], schedule: always,
+    showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, message: null, items: [], schedule: always,
   };
   const days = [1, 2, 3, 4, 5];
   const view = {
@@ -6495,6 +6496,19 @@ const appUnlockScenes: Scene[] = [
     },
   },
   {
+    id: "admin-display-general",
+    group: "Settings",
+    title: "Instance: a display's room and presenting on it",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByLabel("Open for presenting").waitFor();
+    },
+  },
+  {
     id: "admin-display-add",
     group: "Settings",
     title: "Instance: adding content to a display",
@@ -6520,6 +6534,54 @@ const appUnlockScenes: Scene[] = [
       await button(page, "Edit Reception").click();
       await page.getByRole("tab", { name: "Times" }).click();
       await page.getByRole("group", { name: "Time window 1" }).waitFor();
+    },
+  },
+];
+
+// Presenting a page on a display (#1479, components/displays/), with a
+// display that only exists for the scene.
+const PRESENTED =
+  '<h1>Quarterly review</h1><p>Where we stand, and what comes next.</p><aside data-callout="note"><p>Welcome everyone, thank Ben for the numbers.</p></aside>' +
+  '<h1>Numbers</h1><ul><li><p>12 new customers</p></li><li><p>€62,000 in open offers</p></li></ul><aside data-callout="note"><p>Pause here for questions.</p></aside>' +
+  "<h1>Outlook</h1><p>Two hires in spring.</p>";
+async function onDisplay(page: Page, ctx: SceneContext) {
+  const display = await fakeDisplay(ctx.api, ctx.origin, ctx.ids.workspaceId, "Meeting room Alster");
+  // Not those of the scenes beside this one.
+  await page.route("**/api/displays/present?page=*", async (route) => {
+    const answer = await route.fetch();
+    const { displays } = (await answer.json()) as { displays: { id: string }[] };
+    await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
+  });
+  const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
+  await ctx.open(`#page=${pageId}`);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
+  await page.getByRole("dialog").getByText(display.name).first().waitFor();
+  return display;
+}
+const presentScenes: Scene[] = [
+  {
+    id: "present-choose-display",
+    group: "Dialogs",
+    title: "Show on a display: choosing it",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-dialog.tsx", "components/displays/present-host.tsx", "components/displays/show-on-display.ts", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      await (await onDisplay(page, ctx)).remove().catch(() => {});
+    },
+  },
+  {
+    id: "present-remote",
+    group: "Pages",
+    title: "The remote of a presentation on a display",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-remote.tsx", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.locator(".present-remote-current").getByText("Where we stand").waitFor();
+      await page.locator(".present-remote-forward").click();
+      await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
+      await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
     },
   },
 ];
@@ -7939,7 +8001,7 @@ const mailScenes: Scene[] = [
 // scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
 const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store"].map((name) => `lib/displays/web/client/${name}.ts`);
 const DISPLAY_FILES = [...DISPLAY_CLIENT, "lib/displays/web/client/display.css", "lib/displays/web/page.ts", "lib/displays/web/texts.ts", "app/display/route.ts"];
-function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false): Scene {
+function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null): Scene {
   return {
     id: `display-${id}`,
     group: "Public",
@@ -7950,7 +8012,8 @@ function displayScene(id: string, title: string, seen: string, make: () => Displ
     covers: [...DISPLAY_FILES, ...covers.map((name) => `lib/displays/web/client/${name}.ts`)],
     steps: async (page, ctx) => {
       const state = make();
-      await routeDisplay(page, state && { ...state, appearance: "auto" });
+      const server = await routeDisplay(page, state && { ...state, appearance: "auto" });
+      server.notes = notes;
       await ctx.open("/display");
       await page.locator(".scene:last-child").getByText(seen).first().waitFor();
     },
@@ -7967,6 +8030,8 @@ const displayScenes: Scene[] = [
   displayScene("news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
   displayScene("welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
   displayScene("page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
+  displayScene("present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
+  displayScene("notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
 ];
 
 export const SCENES: Scene[] = [
@@ -7986,4 +8051,5 @@ export const SCENES: Scene[] = [
   ...designSystemScenes,
   ...mailScenes,
   ...displayScenes,
+  ...presentScenes,
 ];

@@ -9,8 +9,9 @@ import { contentView } from "./content";
 import { clear, h } from "./dom";
 import { Events } from "./events";
 import { forgetPictures, picture } from "./media";
-import type { Content, PlaylistItem, State, View } from "./model";
+import type { Content, Notes, PlaylistItem, State, View } from "./model";
 import { deviceNames, Pairing } from "./pair";
+import { Slides, type Move } from "./present";
 import { roomKey, roomView, type RoomMode } from "./room";
 import { nextChange, sceneOf, type Scene } from "./scene";
 import { forget, keep, restore } from "./store";
@@ -23,6 +24,7 @@ const POLL_MS = 60_000,
   LOST_ROOM_MS = 15 * 60_000,
   ASKED_MS = 60_000,
   PAGE_MS = 8000,
+  NOTES_PAGE_MS = 15_000,
   SHIFT_MS = 3 * 60_000,
   FADE_MS = 500;
 
@@ -38,11 +40,13 @@ const stage = h("div", "stage"),
   banner = h("div", "banner"),
   toast = h("div", "toast"),
   mark = h("div", "lost-mark"),
-  name = h("div", "identify");
-banner.hidden = toast.hidden = mark.hidden = name.hidden = true;
+  name = h("div", "identify"),
+  transcribed = h("div", "transcribed");
+banner.hidden = toast.hidden = mark.hidden = name.hidden = transcribed.hidden = true;
+transcribed.setAttribute("role", "status");
 toast.setAttribute("role", "status");
 mount.appendChild(stage);
-for (const el of [banner, toast, mark, name]) mount.appendChild(el);
+for (const el of [banner, toast, mark, name, transcribed]) mount.appendChild(el);
 
 let state: State | null = null;
 let textsLang = data.lang;
@@ -186,6 +190,61 @@ function rotate() {
   turn(Math.min(standing.pages - 1, Math.floor(elapsed / each)));
 }
 
+/* ---------- Presenting and live notes ---------- */
+
+const slides = new Slides(
+  () => paint(),
+  (failure) => {
+    // Over, or not reachable: the state says which.
+    if (failure.status === 410 || failure.status === 404) void read();
+    else trouble(failure);
+  },
+);
+function moved(move: Move) {
+  const present = state && state.present;
+  if (!present || move.id !== present.id) return void read();
+  slides.move = move;
+  if (move.index !== present.index) {
+    present.index = move.index;
+    slides.want(present);
+    paint();
+  } else slides.place();
+}
+// The remote control of the screen moves on as well.
+async function step(by: 1 | -1) {
+  const present = state && state.present;
+  if (!present) return;
+  const index = Math.max(0, Math.min(present.count - 1, present.index + by));
+  if (index === present.index) return;
+  try {
+    reached(await request("POST", `present/${encodeURIComponent(present.id)}`, { body: { index } }));
+    moved({ id: present.id, index });
+  } catch (error) {
+    if ((error as Failure).status === 410) void read();
+    else trouble(error as Failure);
+  }
+}
+let notes: Notes | null = null,
+  notesTag: string | null = null;
+async function readNotes() {
+  if (!state || !state.features.notes) {
+    notes = notesTag = null;
+    return paint();
+  }
+  try {
+    const answer = await request("GET", "notes", { etag: notesTag });
+    if (answer.status !== 304) {
+      notes = answer.data;
+      notesTag = answer.etag;
+    }
+  } catch (error) {
+    // Kept while the server cannot be reached: a recording may go on.
+    if ((error as Failure).status === 404) notes = notesTag = null;
+    else trouble(error as Failure);
+  }
+  paint();
+}
+
 /* ---------- Scenes ---------- */
 
 const mode: RoomMode = { busy: false, sure: false, lost: false };
@@ -213,12 +272,22 @@ function paint() {
         show(`message ${scene.message.id}`, { el });
       }
       break;
+    case "present": {
+      const next = slides.key(scene.present);
+      if (next && key() !== next) show(next, slides.view(scene.present), !key().startsWith("present "));
+      // Until the first slide is there: what comes, and from whom.
+      else if (!next && !key().startsWith("present ")) show("present", { el: h("div", "idle", h("div", "head-title", scene.present.title), h("div", "date", scene.present.by)) });
+      break;
+    }
     case "off":
       if (key() !== "off") show("off", { el: h("div", "black") }, false);
       break;
     case "room": {
-      const next = `room ${roomKey(state, mode, at)}`;
-      if (key() !== next) show(next, roomView(state, mode, at, press, askEnd), !key().startsWith("room "), h("div", "head", brand(), h("div", "head-clock", time(at))));
+      const next = `room ${notes ? notes.rev : ""} ${roomKey(state, mode, at)}`;
+      if (key() !== next) show(next, roomView(state, mode, at, press, askEnd, notes), !key().startsWith("room "), h("div", "head", brand(), h("div", "head-clock", time(at))));
+      // Long notes turn their pages by the clock, so a new line does not
+      // start them over.
+      if (standing && standing.pages > 1) turn(Math.floor(clock / NOTES_PAGE_MS) % standing.pages);
       break;
     }
     case "playlist":
@@ -234,7 +303,16 @@ function paint() {
     // It takes its room from the stage: what stands there is laid out anew.
     banner.hidden = !visible;
     mount.classList.toggle("with-banner", visible);
-    if (standing && scene.kind === "playlist") standing = null;
+    standing = null;
+  }
+  // Whatever is on the screen, also none: the people in the room know.
+  const heard = !!(notes && notes.transcribing);
+  if (heard) transcribed.textContent = say("transcribing");
+  if (transcribed.hidden === heard) {
+    // Room of its own as well, so that it covers nothing.
+    transcribed.hidden = !heard;
+    mount.classList.toggle("with-notice", heard);
+    standing = null;
   }
   mark.hidden = clock - contact <= LOST_MARK_MS || scene.kind === "off";
   if (!mark.hidden) mark.textContent = contact < 0 ? say("noConnection") : say("noConnectionSince", time(at - (clock - contact)));
@@ -337,8 +415,9 @@ async function read() {
     if (answer.status === 304) {
       const date = Date.parse(answer.headers.get("Date") || "");
       if (date && Math.abs(date - now()) > 3000) sync(date);
-      // What could not be loaded before.
+      // What could not be loaded before; the notes have no revision in it.
       loadAll();
+      if (state && state.features.notes) void readNotes();
     } else {
       stateTag = answer.etag;
       apply(answer.data);
@@ -367,6 +446,11 @@ function apply(next: State) {
   for (const id of Array.from(contents.keys())) if (!ids.has(id)) contents.delete(id);
   if (dead.size > 100) dead.clear();
   loadAll();
+  if (next.present) {
+    if (slides.move && (slides.move.id !== next.present.id || slides.move.index !== next.present.index)) slides.move = null;
+    slides.want(next.present);
+  } else slides.forget();
+  if (next.features.notes || notes) void readNotes();
   keep(next, Array.from(contents.values()));
   paint();
 }
@@ -433,7 +517,9 @@ const events = new Events(
       forget();
       setTimeout(() => location.reload(), 500);
     }
-    // `present`, `notes` and `call` (§7 to §9) come with their views.
+    else if (event === "present") moved(value);
+    else if (event === "notes") void readNotes();
+    // `call` (§8) comes with its view.
   },
   () => void read(),
 );
@@ -478,9 +564,12 @@ function leave() {
   item = null;
   asked = 0;
   contents.clear();
+  slides.forget();
+  notes = notesTag = null;
+  transcribed.hidden = true;
   forgetPictures();
   events.stop();
-  mount.classList.remove("off", "with-banner");
+  mount.classList.remove("off", "with-banner", "with-notice");
   banner.hidden = mark.hidden = true;
 }
 const pairedOnce = () => paired || !!state;
@@ -526,7 +615,7 @@ let checking = false;
 async function renew() {
   if (checking || !state || mode.busy) return;
   const up = performance.now() - startedAt;
-  const quiet = key() === "off" || (!asked && !(state.room && state.room.current));
+  const quiet = !state.present && (key() === "off" || (!asked && !(state.room && state.room.current)));
   const night = up > 20 * 3_600_000 && hour() >= 2 && hour() < 5;
   if (!quiet || !(night || (outdated && up > 60_000))) return;
   checking = true;
@@ -614,6 +703,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (arrow) {
     event.preventDefault();
+    if (key().startsWith("present")) return void step(arrow[0] > 0 || arrow[1] > 0 ? 1 : -1);
     if (move(arrow[0], arrow[1])) {
       if (asked) asked = performance.now() + ASKED_MS;
       return;
@@ -621,6 +711,7 @@ document.addEventListener("keydown", (event) => {
     if (key().startsWith("item ") && arrow[0]) onward(arrow[0] as 1 | -1);
     return;
   }
+  if (event.key === "Enter" && key().startsWith("present")) return void step(1);
   if (event.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) askRoom();
 });
 document.addEventListener("click", (event) => {

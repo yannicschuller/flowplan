@@ -22,6 +22,7 @@ sw.addEventListener("fetch", (event) => {
   const request: Request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.searchParams.has("live")) return;
   if (url.pathname.startsWith("/api/display/media/")) event.respondWith(media(request));
   else if (url.pathname === "/display" || url.pathname.startsWith("/display/")) event.respondWith(fresh(request, url));
 });

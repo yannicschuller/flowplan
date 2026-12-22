@@ -1,5 +1,5 @@
 // Written by scripts/display-page.mjs: the versions of public/display/*.
 export const DISPLAY_ASSETS = {
-  js: "ea65afe68bdd",
-  css: "23e65b1a03a7"
+  js: "c2fe70e8f997",
+  css: "7f7f209c5f86"
 };

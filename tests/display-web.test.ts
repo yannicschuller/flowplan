@@ -11,7 +11,7 @@ import { displayTexts } from "../lib/displays/web/texts";
 import { nextChange, sceneOf } from "../lib/displays/web/client/scene";
 import { ensureCatalog } from "../lib/i18n-catalogs-server";
 import { LOCALES, type Locale } from "../lib/i18n";
-import { AT, booking, room, state } from "../scripts/gallery/display-seed";
+import { AT, PRESENT, booking, room, state } from "../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 const kind = (more: Parameters<typeof state>[0], playable = true, asked = false) => sceneOf(state(more, ["page"]), AT, playable, asked).kind;
@@ -31,8 +31,11 @@ test("the order of §3: urgent message, power, booking, playlist, room or welcom
   assert.equal(kind({ room: room(null) }, false), "room");
   assert.equal(kind({}, false), "welcome");
   assert.equal(kind({ display: { id: "d", name: "Foyer", kind: "wall" }, room: room(null) }, false), "welcome");
+  // Somebody presents: above a booking and a black screen, below a warning.
+  assert.equal(kind({ ...off, present: PRESENT, room: room(booking()) }), "present");
+  assert.equal(kind({ present: PRESENT, message: urgent }), "message");
   // What this page does not show yet changes nothing.
-  assert.equal(kind({ present: { id: "p" }, call: { callId: "c" }, share: { code: "1" } }), "playlist");
+  assert.equal(kind({ call: { callId: "c" }, share: { code: "1" } }), "playlist");
 });
 test("the state is read again when it says that something changes", () => {
   assert.equal(nextChange(state()), Infinity);

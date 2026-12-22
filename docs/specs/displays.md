@@ -330,6 +330,11 @@ Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true,
 - Moves arrive as `present` events (pointer and zoom in 0…1 of the slide,
   `pointer` missing: hide it). The state is the truth after a reconnect.
 - The phone and the laptop control it through their own session, not here.
+- Pointer and zoom count in 0…1 of the picture for `type: "picture"`, else of
+  the whole area the slide is shown in. `zoom.x`/`y` is the point in the
+  middle; no `zoom` in an event: not zoomed.
+- 410 `ended`: the presentation is over (stopped, taken over, or the presenter
+  signed out, lost the page or was not heard of for 2 minutes). Read the state.
 - The remote may move as well: `POST /api/display/present/{id}` `{ "index": 4 }`.
 
 ## 8. Calls and the screen (#1475, #1476, #1477)
@@ -402,7 +407,10 @@ every share and every 15 minutes.
 
 Only when the organizer shows the notes in the room. `transcribing: true`:
 "This meeting is being transcribed" stays visible, also outside this view.
-The display changes nothing in the notes.
+A recording is announced even when the notes are not shown: the answer then has
+`transcribing: true` and everything else empty. `features.notes` is true
+whenever this endpoint has an answer. `title` is empty when the organizer does
+not show it. The display changes nothing in the notes.
 
 ## 10. Limits and offline
 

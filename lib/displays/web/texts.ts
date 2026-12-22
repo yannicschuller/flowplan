@@ -36,6 +36,12 @@ export function displayTexts(locale: Locale) {
     nothingNext: t("Heute keine weiteren Termine", "No more events today"),
     seats: t("{0} Plätze", "{0} seats"),
     elsewhere: t("Dieses Meeting findet woanders statt, nicht auf diesem Display.", "This meeting takes place elsewhere, not on this display."),
+    // Live notes
+    tasks: t("Aufgaben", "Tasks"),
+    decisions: t("Entscheidungen", "Decisions"),
+    notes: t("Notizen", "Notes"),
+    summary: t("Zusammenfassung", "Summary"),
+    transcribing: t("Dieses Meeting wird transkribiert", "This meeting is being transcribed"),
     // Everywhere
     noConnection: t("Keine Verbindung", "No connection"),
     noConnectionSince: t("Keine Verbindung seit {0}", "No connection since {0}"),

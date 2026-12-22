@@ -6082,6 +6082,18 @@ class FlowplanClient:
         """Book, check in, extend or end — Needs an `Idempotency-Key`. 409 carries the fresh `state`. (POST /api/display/room/{action})"""
         return self._json("POST", "/api/display/room/" + _p(action), json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
+    def display_slide(self, id: str, index: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """A slide of the running presentation — Since 0.16.0. `ETag`/304; 410 `ended`. (GET /api/display/present/{id}/slides/{index})"""
+        return self._json("GET", "/api/display/present/" + _p(id) + "/slides/" + _p(index), headers=headers)
+
+    def display_present_move(self, id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Go to a slide from the display's remote (POST /api/display/present/{id})"""
+        return self._json("POST", "/api/display/present/" + _p(id), json_body=body, headers=headers)
+
+    def display_notes(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Live notes of the running booking — Since 0.16.0. `ETag`/304; 404 `no_notes`. Never the transcript. (GET /api/display/notes)"""
+        return self._json("GET", "/api/display/notes", headers=headers)
+
     def device_calendar_sync(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync)"""
         return self._json("POST", "/api/device-calendars/sync", json_body=body, headers=headers)

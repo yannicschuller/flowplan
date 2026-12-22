@@ -4,7 +4,7 @@
 // server's side has its own tests; here scripts/gallery/display-seed.ts
 // answers. No spec depends on today: the page's time is the state's `at`.
 import { expect, test, type Page } from "@playwright/test";
-import { AT, booking, room, routeDisplay, state } from "../../scripts/gallery/display-seed";
+import { AT, NOTES, PRESENT, booking, room, routeDisplay, state } from "../../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 test.use({ viewport: { width: 1280, height: 720 }, locale: "en-GB" });
@@ -325,4 +325,52 @@ test("the page is its own: a strict policy, none of the app's files", async ({ r
   expect((await request.get("/display/display.js")).status()).toBe(200);
   // Its service worker looks after /display, above its own folder.
   expect((await request.get("/display/sw.js")).headers()["service-worker-allowed"]).toBe("/display");
+});
+
+test("somebody presents: slides, steps and the pointer, the remote control's arrows, and the end", async ({ page }) => {
+  const server = await routeDisplay(page, state({ room: room(booking()), present: { ...PRESENT } }));
+  server.events = [{ event: "present", data: { id: PRESENT.id, index: 0, pointer: { x: 0.5, y: 0.25 } } }];
+  await open(page);
+  await pass(page, 2000);
+  await expect(scene(page).getByText("Where we stand")).toBeVisible();
+  await expect(page.locator(".pointer:visible")).toHaveCount(1);
+  await expect(page.getByText("Sprint planning")).toHaveCount(0);
+  server.answer = (path, body) => {
+    if (path !== `present/${PRESENT.id}`) return null;
+    server.state = state({ room: room(booking()), present: { ...PRESENT, index: body.index } });
+    return { status: 200, json: { ok: true, index: body.index } };
+  };
+  await page.keyboard.press("ArrowRight");
+  await expect(scene(page).getByText("12 new customers")).toBeVisible();
+  await expect(page.locator(".pointer:visible")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(scene(page).locator(".slide-area img")).toBeVisible();
+  expect(server.requests.filter((r) => r.path === `present/${PRESENT.id}`).map((r) => r.body)).toEqual([{ index: 1 }, { index: 2 }]);
+  // Nothing of it stays on the device.
+  expect(await page.evaluate(() => localStorage.getItem("flowplan-display") ?? "")).not.toContain("Quarterly");
+  server.state = state({ room: room(booking()) });
+  server.events = [{ event: "state" }];
+  await pass(page, 70_000);
+  await expect(scene(page).getByText("Sprint planning")).toBeVisible();
+});
+test("live notes beside the room; a recording is named also without them and on a black screen", async ({ page }) => {
+  const features = { book: true, checkin: true, notes: true };
+  const server = await routeDisplay(page, state({ room: room(booking()), features }));
+  server.notes = NOTES;
+  await open(page);
+  await expect(scene(page).getByText("Send the offer to ACME")).toBeVisible();
+  await expect(scene(page).getByText("Release 2.4 on Monday")).toBeVisible();
+  const notice = page.getByText("This meeting is being transcribed");
+  await expect(notice).toBeVisible();
+  server.notes = { ...NOTES, rev: "2", title: "", agenda: [], tasks: [], decisions: [] };
+  server.state = state({ room: room(booking()), features, power: { on: false, until: null } });
+  await pass(page, 65_000, 5000);
+  await expect(page.locator("#display.off")).toBeVisible();
+  await expect(notice).toBeVisible();
+  await expect(page.getByText("Send the offer to ACME")).toHaveCount(0);
+  server.notes = null;
+  server.state = state({ room: room(booking()) });
+  await pass(page, 65_000, 5000);
+  await expect(notice).toBeHidden();
+  await expect(scene(page).getByText("Later today")).toBeVisible();
 });

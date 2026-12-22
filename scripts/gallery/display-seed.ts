@@ -5,7 +5,7 @@
 // the state's `at`.
 import type { Page, Route } from "@playwright/test";
 import type { Block, Booking, DisplayBodies, DisplayItemType, Room } from "../../lib/displays/types";
-import type { State } from "../../lib/displays/web/client/model";
+import type { Notes, Present, Slide, State } from "../../lib/displays/web/client/model";
 import { diagramPng } from "../../tests/helpers/png";
 
 // A Tuesday, 10:20 in Berlin.
@@ -132,6 +132,23 @@ export function state(more: Partial<State> = {}, items: DisplayItemType[] = []):
   };
 }
 
+// Somebody presents (§7), and the notes of the meeting that runs (§9).
+export const PRESENT: Present = { id: "present", kind: "slides", title: "Quarterly review", by: "Anna", count: 3, index: 0 };
+export const SLIDES: Slide[] = [
+  { type: "slide", blocks: [{ type: "heading", level: 1, spans: [{ text: "Quarterly review" }] }, p("Where we stand, and what comes next.")] },
+  { type: "slide", blocks: [{ type: "heading", level: 1, spans: [{ text: "Numbers" }] }, { type: "list", ordered: false, items: ["12 new customers", "€62,000 in open offers", "4.6 of 5 stars"].map((text) => ({ spans: [{ text }], depth: 0 })) }] },
+  { type: "picture", imageUrl: "/api/display/media/photo", width: 640, height: 400 },
+];
+export const NOTES: Notes = {
+  rev: "1",
+  title: "Sprint planning",
+  agenda: [{ type: "list", ordered: true, items: [{ spans: [{ text: "Offers of the week" }], depth: 0 }, { spans: [{ text: "Release 2.4" }], depth: 0 }] }, p("The trade fair needs two people on Thursday.")],
+  tasks: [{ text: "Send the offer to ACME", person: "Ben", due: "2027-03-11", done: false }, { text: "Book the stand", person: "Anna", done: true }],
+  decisions: [{ text: "Release 2.4 on Monday" }],
+  transcribing: true,
+  summary: [],
+};
+
 export type DisplayServer = {
   // null: not paired (401).
   state: State | null;
@@ -140,12 +157,14 @@ export type DisplayServer = {
   answer: (path: string, body: any, route: Route) => { status: number; json: unknown } | "offline" | null;
   // Sent with the next event stream, once.
   events: { event: string; data?: unknown }[];
+  slides: Slide[];
+  notes: Notes | null;
   requests: { method: string; path: string; body: any; headers: Record<string, string> }[];
 };
 // The page must answer to the test alone: its service worker would fetch
 // past the routes.
 export async function routeDisplay(page: Page, first: State | null): Promise<DisplayServer> {
-  const server: DisplayServer = { state: first, bodies: { ...BODIES }, answer: () => null, events: [], requests: [] };
+  const server: DisplayServer = { state: first, bodies: { ...BODIES }, answer: () => null, events: [], slides: SLIDES, notes: null, requests: [] };
   await page.addInitScript(`Object.defineProperty(Navigator.prototype, "serviceWorker", { configurable: true, get: () => undefined });`);
   await page.route(
     (url) => url.pathname.startsWith("/api/display/"),
@@ -166,6 +185,9 @@ export async function routeDisplay(page: Page, first: State | null): Promise<Dis
         const text = server.events.splice(0).map((e) => `event: ${e.event}\ndata: ${JSON.stringify(e.data ?? {})}\n\n`);
         return await route.fulfill({ contentType: "text/event-stream", body: `: connected\n\n${text.join("")}` });
       }
+      if (path === "notes") return await route.fulfill(server.notes ? { json: server.notes, headers: { ETag: `"${server.notes.rev}"` } } : { status: 404, json: { error: "No notes.", code: "no_notes" } });
+      const slide = /^present\/[^/]+\/slides\/(\d+)$/.exec(path);
+      if (slide) return await route.fulfill(server.state.present && server.slides[Number(slide[1])] ? { json: { index: Number(slide[1]), ...server.slides[Number(slide[1])] }, headers: { ETag: `"s${slide[1]}"` } } : { status: 410, json: { error: "Over.", code: "ended" } });
       if (path.startsWith("content/")) {
         const id = path.slice("content/".length);
         const found = server.bodies[id];

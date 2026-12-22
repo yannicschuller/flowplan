@@ -5,7 +5,8 @@ import type { Booking, Room } from "../../types";
 import { say, time } from "./clock";
 import { qrCard } from "./content";
 import { h } from "./dom";
-import type { State, View } from "./model";
+import type { Notes, State, View } from "./model";
+import { hasNotes, notesView } from "./notes";
 
 export type Press = (action: "book" | "checkin" | "extend" | "end", body: Record<string, unknown>) => void;
 // `sure`: "End" was pressed once; `busy`: a request is on its way.
@@ -13,7 +14,7 @@ export type RoomMode = { busy: boolean; sure: boolean; lost: boolean };
 
 export const roomKey = (state: State, mode: RoomMode, now: number) => JSON.stringify([state.room, state.features, state.lang, state.hour12, state.display.kind, mode, Math.floor(now / 60_000)]);
 
-export function roomView(state: State, mode: RoomMode, now: number, press: Press, askEnd: () => void): View {
+export function roomView(state: State, mode: RoomMode, now: number, press: Press, askEnd: () => void, notes: Notes | null = null): View {
   const room = state.room!;
   const door = state.display.kind === "door";
   // Without a connection for long nothing here is certain any more (§10).
@@ -36,6 +37,8 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
     if (current.canEnd) buttons.push(button("end", mode.sure ? say("endSure") : say("end"), mode.sure ? () => press("end", { booking: current.id }) : askEnd, mode.sure ? "danger" : ""));
   } else if (room.status === "free" && state.features.book) for (const minutes of room.book.minutes.slice(0, 4)) buttons.push(button(`book${minutes}`, say("minutes", minutes), () => press("book", { minutes }), "primary"));
   const status = current && waiting ? "checkin" : room.status;
+  // The notes of the meeting that runs, in place of what comes later.
+  const written = current && !door && hasNotes(notes) ? notesView(notes) : null;
   const el = h(
     "div",
     `room ${status}${door ? " door" : ""}`,
@@ -48,7 +51,8 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
       current && h("div", "booking", !current.private && current.title && h("div", "title", current.title), !current.private && current.organizer && h("div", "organizer", current.organizer), current.join && current.join.kind === "external" && h("div", "note", say("elsewhere"))),
       buttons.length > 0 && h("div", "actions", !current && h("div", "label", say("bookNow")), h("div", "buttons", ...buttons)),
     ),
-    h(
+    written && h("div", "later written", written.el),
+    !written && h(
       "div",
       "later",
       h("div", "label", next.length ? say("next") : say("nothingNext")),
@@ -57,7 +61,7 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
       !door && room.guestQr.length > 0 && h("div", "guest-codes", ...room.guestQr.slice(0, 2).map((item) => qrCard(item))),
     ),
   );
-  return { el };
+  return written ? { el, layout: written.layout, page: written.page } : { el };
 }
 const heading = (b: Booking) => (!b.private && b.title) || say("busy");
 function line(room: Room, current: Booking | null, waiting: boolean) {

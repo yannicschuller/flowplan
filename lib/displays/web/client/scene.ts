@@ -1,10 +1,11 @@
 // What is on the screen, highest first (docs/specs/displays.md §3).
-import type { Message, State } from "./model";
+import type { Message, Present, State } from "./model";
 
 export type Scene =
   | { kind: "message"; message: Message }
-  // §7 to §9 come later: a call, a presentation and a shared screen get
-  // their scenes here and their views in main.ts.
+  | { kind: "present"; present: Present }
+  // §8 comes later: a call and a shared screen get their scenes here and
+  // their views in main.ts.
   | { kind: "off" }
   | { kind: "room" }
   | { kind: "playlist" }
@@ -17,6 +18,7 @@ const BEFORE_MS = 10 * 60_000;
 export function sceneOf(state: State, now: number, playable: boolean, asked = false): Scene {
   const { message, power, room, display } = state;
   if (message && message.level === "urgent" && (!message.until || message.until > now)) return { kind: "message", message };
+  if (state.present) return { kind: "present", present: state.present };
   if (!power.on) return { kind: "off" };
   const next = room && room.next[0];
   if (room && (asked || (room.current && room.current.end > now) || (next && next.start - now <= BEFORE_MS && next.end > now))) return { kind: "room" };

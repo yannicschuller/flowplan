@@ -45,7 +45,7 @@ async function ask(route: unknown, base: string, path: string, c: Call) {
   const req = new Request(`${ORIGIN}${base}/${path}`, { method, headers: { "Accept-Language": "en", ...c.headers }, ...(c.body !== undefined ? { body: JSON.stringify(c.body) } : {}) });
   const res = await (route as Record<string, (r: Request, ctx: unknown) => Promise<Response>>)[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
   const type = res.headers.get("content-type") ?? "";
-  const bytes = Buffer.from(type.startsWith("text/event-stream") ? "" : await res.arrayBuffer());
+  const bytes = type.startsWith("text/event-stream") ? Buffer.alloc(0) : Buffer.from(await res.arrayBuffer());
   return { status: res.status, headers: res.headers, res, bytes, body: (type.includes("json") && bytes.length ? JSON.parse(bytes.toString()) : null) as Json };
 }
 const tv = async (d: { token?: string }, path: string, c: Call = {}) =>
