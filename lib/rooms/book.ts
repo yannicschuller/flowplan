@@ -183,7 +183,7 @@ async function eventRoom(user: Identity, booking: BookingRow | undefined, now: n
   const room = booking && (await roomRow(booking.room_id));
   if (!booking || !room) return null;
   const slots = await all<SlotRow>("SELECT * FROM room_slots WHERE booking_id=? AND planned_end>? ORDER BY start_ms LIMIT 1000", booking.id, now);
-  const open = slots.find((s) => s.state === "booked" && s.checkin_by !== null && s.checkin_at === null && Number(s.checkin_by) > now && Number(s.start_ms) <= now + 10 * MINUTE);
+  const open = slots.find((s) => s.state === "booked" && s.checkin_until !== null && s.checkin_at === null && Number(s.checkin_until) > now && Number(s.start_ms) <= now + 10 * MINUTE);
   return {
     id: room.id,
     name: room.name,
@@ -191,7 +191,7 @@ async function eventRoom(user: Identity, booking: BookingRow | undefined, now: n
     notes: !!booking.show_notes,
     mayShow: booking.organizer_id === user.id,
     without: slots.filter((s) => s.state === "taken").slice(0, 5).map((s) => Number(s.occurrence_ms)),
-    checkin: open ? { id: open.id, by: Number(open.checkin_by) } : null,
+    checkin: open ? { id: open.id, by: Number(open.checkin_until) } : null,
   };
 }
 export const meetingRoom = async (user: Identity, meetingId: string, now: number) => await eventRoom(user, await bookingOf({ meeting_id: meetingId }), now);

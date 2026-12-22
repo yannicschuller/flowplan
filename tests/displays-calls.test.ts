@@ -224,7 +224,7 @@ test("the room in the call: its own token, a mark for everybody, nobody's name",
 
 test("a shown title, and joining counts as the check-in", async () => {
   const s = await setting("Elbe", { show: 1 });
-  await run("UPDATE room_slots SET checkin_by=? WHERE id=?", Date.now() + 5 * MIN, s.slot);
+  await run("UPDATE room_slots SET checkin_until=? WHERE id=?", Date.now() + 5 * MIN, s.slot);
   await started(s.meeting);
   assert.equal((await api(s.tv.token, "call/join", { booking: s.slot })).body.title, "Sprint planning");
   assert.ok((await one<{ checkin_at: number | null }>("SELECT checkin_at FROM room_slots WHERE id=?", s.slot))!.checkin_at);

@@ -114,7 +114,7 @@ export async function changeRooms(user: Identity, body: unknown, now = Date.now(
       await run("UPDATE rooms SET name=?,capacity=?,equipment=?,building=?,floor=?,all_workspaces=?,time_zone=?,checkin=?,checkin_min=?,spontaneous_max=?,guest_qr=?,updated_at=? WHERE id=?", ...values, id);
       // The new rule holds for what has not begun; a running booking keeps its own.
       if (!!before.checkin !== r.checkin || before.checkin_min !== r.checkinMin)
-        await run("UPDATE room_slots SET checkin_by=CASE WHEN ?=1 THEN start_ms+? ELSE NULL END WHERE room_id=? AND start_ms>?", r.checkin ? 1 : 0, r.checkinMin * MINUTE, id, now);
+        await run("UPDATE room_slots SET checkin_until=CASE WHEN ?=1 THEN start_ms+? ELSE NULL END WHERE room_id=? AND start_ms>?", r.checkin ? 1 : 0, r.checkinMin * MINUTE, id, now);
       await run("DELETE FROM room_workspaces WHERE room_id=?", id);
     }
     if (!r.allWorkspaces)

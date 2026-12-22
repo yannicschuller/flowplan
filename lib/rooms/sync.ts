@@ -136,16 +136,16 @@ export async function syncBooking(booking: BookingRow, now: number, options: Syn
     if (slot) {
       if (slot.state === state && Number(slot.planned_end) === t.end) continue;
       await run(
-        "UPDATE room_slots SET planned_end=?,end_ms=?,state=?,checkin_by=? WHERE id=?",
+        "UPDATE room_slots SET planned_end=?,end_ms=?,state=?,checkin_until=? WHERE id=?",
         t.end,
         t.end,
         state,
-        slot.state === state ? slot.checkin_by : checkinBy(room, t.start, now),
+        slot.state === state ? slot.checkin_until : checkinBy(room, t.start, now),
         slot.id,
       );
     } else
       await run(
-        "INSERT INTO room_slots(id,booking_id,room_id,occurrence_ms,planned_end,start_ms,end_ms,state,checkin_by) VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO room_slots(id,booking_id,room_id,occurrence_ms,planned_end,start_ms,end_ms,state,checkin_until) VALUES(?,?,?,?,?,?,?,?,?)",
         newId(),
         booking.id,
         room.id,
@@ -186,10 +186,10 @@ export async function syncStale(ids: readonly string[], now: number) {
 
 // Nobody checked in in time: the room is free, the event itself stays.
 export async function releaseDue(now: number) {
-  const due = await all<SlotRow>("SELECT * FROM room_slots WHERE state='booked' AND checkin_at IS NULL AND checkin_by<=? ORDER BY checkin_by LIMIT 200", now);
+  const due = await all<SlotRow>("SELECT * FROM room_slots WHERE state='booked' AND checkin_at IS NULL AND checkin_until<=? ORDER BY checkin_until LIMIT 200", now);
   for (const slot of due)
     await transaction(async () => {
-      if (!(await run("UPDATE room_slots SET state='released' WHERE id=? AND state='booked' AND checkin_at IS NULL AND checkin_by<=?", slot.id, now)).changes) return;
+      if (!(await run("UPDATE room_slots SET state='released' WHERE id=? AND state='booked' AND checkin_at IS NULL AND checkin_until<=?", slot.id, now)).changes) return;
       roomChanged(slot.room_id);
       // The server was down meanwhile: too late to be of use.
       if (Number(slot.end_ms) <= now) return;

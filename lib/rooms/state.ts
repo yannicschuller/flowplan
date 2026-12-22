@@ -25,12 +25,12 @@ import { EXTEND_MINUTES, SPONTANEOUS_MINUTES, type Room, type RoomBooking, type 
 export const CHECKIN_EARLY_MS = 10 * MINUTE;
 const NEXT_MAX = 8;
 
-const times = (s: SlotRow): SlotRow => ({ ...s, start_ms: Number(s.start_ms), end_ms: Number(s.end_ms), checkin_by: s.checkin_by === null ? null : Number(s.checkin_by) });
+const times = (s: SlotRow): SlotRow => ({ ...s, start_ms: Number(s.start_ms), end_ms: Number(s.end_ms), checkin_until: s.checkin_until === null ? null : Number(s.checkin_until) });
 // What the room is held for from now on, in order.
 async function upcoming(roomId: string, now: number) {
   return (await heldSlots(roomId, now, now + 366 * 86_400_000, now)).map(times);
 }
-const waiting = (s: SlotRow) => s.checkin_by !== null && s.checkin_at === null;
+const waiting = (s: SlotRow) => s.checkin_until !== null && s.checkin_at === null;
 function endOfDay(now: number, zone: string) {
   return Temporal.Instant.fromEpochMilliseconds(now)
     .toZonedDateTimeISO(validZone(zone) ? zone : "UTC")
@@ -41,7 +41,7 @@ function status(held: SlotRow[], now: number, zone: string): { status: RoomStatu
   const current = held.find((s) => s.start_ms <= now) ?? null;
   const next = held.find((s) => s.start_ms > now) ?? null;
   if (!current) return { status: "free", until: next && next.start_ms < endOfDay(now, zone) ? next.start_ms : null, current, next };
-  if (waiting(current)) return { status: "checkin", until: Math.min(current.checkin_by!, current.end_ms), current, next };
+  if (waiting(current)) return { status: "checkin", until: Math.min(current.checkin_until!, current.end_ms), current, next };
   return { status: "busy", until: current.end_ms, current, next };
 }
 
@@ -79,7 +79,7 @@ async function view(room: RoomRow, s: SlotRow, now: number, next: SlotRow | null
     end: s.end_ms,
     private: !shown,
     ...(shown ?? {}),
-    checkin: s.checkin_by === null ? null : { required: true, done: s.checkin_at !== null, by: s.checkin_by },
+    checkin: s.checkin_until === null ? null : { required: true, done: s.checkin_at !== null, by: s.checkin_until },
     join: b ? await joinOf(b) : null,
     canEnd: running,
     canExtend: running && b ? EXTEND_MINUTES.filter((m) => (!next || s.end_ms + m * MINUTE <= next.start_ms) && spontaneousTotal(room, b, s, m)) : [],
@@ -156,7 +156,7 @@ export async function roomAction(roomId: string, action: RoomAction, body: unkno
       await run("INSERT INTO room_bookings(id,room_id,time_zone,display_id,created_at,updated_at) VALUES(?,?,?,?,?,?)", booking, roomId, room.time_zone, by.displayId, now, now);
       // Whoever books at the door is there.
       await run(
-        "INSERT INTO room_slots(id,booking_id,room_id,occurrence_ms,planned_end,start_ms,end_ms,state,checkin_by,checkin_at) VALUES(?,?,?,?,?,?,?,'booked',?,?)",
+        "INSERT INTO room_slots(id,booking_id,room_id,occurrence_ms,planned_end,start_ms,end_ms,state,checkin_until,checkin_at) VALUES(?,?,?,?,?,?,?,'booked',?,?)",
         newId(),
         booking,
         roomId,
