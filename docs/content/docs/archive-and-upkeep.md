@@ -1,5 +1,5 @@
 ---
-keywords: Archiv, archivieren, Inhaltspflege, Content-Manager, veraltete Seiten, ohne Besitzer, überfällige Prüfungen, geprüft, verifiziert, Geprüft bis, Wissensbasis, Wiki aufräumen
+keywords: Archiv, archivieren, Inhaltspflege, Content-Manager, veraltete Seiten, ohne Besitzer, überfällige Prüfungen, geprüft, verifiziert, Geprüft bis, Wissensbasis, Wiki aufräumen, tote Links, defekte Links, Links prüfen, Lesezeichen
 ---
 
 # Archiv und Inhaltspflege
@@ -49,3 +49,21 @@ Es erscheinen nur Seiten, die du lesen darfst.
 Ist der [Besitzer](/page-tags#besitzer-und-pruefdatum) einer Seite mit einem Prüfdatum zufrieden, wählt er **Als geprüft markieren** – im Hinweis der fälligen Seite oder jederzeit unter **… → Besitzer und Prüfung …**. Das Prüfdatum rückt wie bei **Geprüft** um den Rhythmus weiter, und alle, die die Seite lesen, sehen oben „Geprüft bis …“ mit dem nächsten Prüfdatum. Ist das Datum erreicht, wird daraus „Überprüfung fällig“ und der Besitzer wird wie bisher erinnert. Ohne weiteres Prüfdatum steht dort „Geprüft am …“.
 
 Markiert jemand anderes die Prüfung, ändert jemand das Datum von Hand oder bekommt die Seite einen anderen Besitzer, verschwindet das Abzeichen bis zur nächsten Bestätigung durch den Besitzer.
+
+## Links prüfen {since=0.16.0}
+
+Sammlungen mit Links veralten, etwa importierte [Lesezeichen](/offline-and-apps#lesezeichen). In jeder Datenbank mit einer URL-Eigenschaft prüft **⋯ → Links prüfen …**, welche Adressen noch funktionieren. Geprüft wird die aktuelle Ansicht mit ihren Filtern und der Suche, bis zu 2.000 Links auf einmal. Du brauchst Bearbeitungsrechte; **Anhalten** beendet die Prüfung und behält, was schon da ist.
+
+| Ergebnis | Bedeutung |
+| --- | --- |
+| Erreichbar | Die Seite antwortet. Vorübergehende Weiterleitungen zählen dazu. |
+| Umgeleitet | Die Adresse ist dauerhaft umgezogen, die neue steht daneben. |
+| Defekt | Die Seite ist weg (404 oder 410), oder es gibt die Website nicht mehr. |
+| Unklar | Alles andere: Anmeldung nötig, keine Antwort in der Zeit, die Website weist Prüfungen ab, ein Fehler. Öffne den Link selbst. |
+
+Ein Klick auf ein Ergebnis über der Liste zeigt nur diese Einträge. Bei umgeleiteten Links setzt **Übernehmen** die neue Adresse ein, **Alle übernehmen** alle auf einmal. Links, die nur noch zur Startseite führen, bleiben dabei außen vor: Dort ist der Inhalt meist weg.
+
+Unter **Ergebnis in Eigenschaften schreiben** trägt Flowplan das Ergebnis in eine Auswahl und das Datum in eine Datumseigenschaft ein, in vorhandene oder in neue. So kannst du danach filtern oder die defekten Links gesammelt bearbeiten. Vor größeren Änderungen entsteht eine Version der Datenbank.
+
+> [!NOTE]
+> Der Server ruft die Adressen auf, nicht dein Browser. Er meldet sich nirgends an, sendet weder Cookies noch den Namen oder die Adresse der Instanz und lädt die Seiten nicht herunter. Adressen in privaten Netzen (der Router, ein NAS) werden nie aufgerufen und stehen unter „Unklar“. Pro Person sind es höchstens 150 Anfragen mit je 20 Links in der Stunde. Automatisch im Hintergrund wird nichts geprüft.

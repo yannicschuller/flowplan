@@ -3290,6 +3290,49 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // "Check links" of a database (#1176): the results of a finished check.
+  // The sites' answers are made up here; the gallery asks no website.
+  {
+    id: "database-link-check",
+    group: "Databases",
+    title: "Check links: results",
+    covers: ["components/link-check.tsx", "components/database-tools.tsx", "app/link-check.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Bookmarks" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Title", type: "text" },
+          { id: "url", name: "Link", type: "url" },
+        ],
+        views: database.views,
+      });
+      const results: Record<string, unknown>[] = [];
+      for (const [title, value, result] of [
+        ["Sourdough for beginners", "https://bread.example.com/recipes/sourdough", { state: "ok", status: 200 }],
+        ["Trail map of the Harz", "http://trails.example.org/harz", { state: "redirected", status: 200, address: "https://trails.example.org/maps/harz" }],
+        ["Bike repair basics", "http://bikes.example.net/repair", { state: "redirected", status: 200, address: "https://bikes.example.net/workshop/repair" }],
+        ["Festival line-up", "https://festival.example.com/line-up", { state: "broken", reason: "gone", status: 404 }],
+        ["Old photo blog", "https://photos.example.net/", { state: "broken", reason: "name" }],
+        ["Course material", "https://campus.example.edu/course", { state: "unclear", reason: "login", status: 401 }],
+        ["Router", "http://192.168.0.1/", { state: "unclear", reason: "internal" }],
+      ] as const) {
+        const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title, url: value } })) as { id: string };
+        results.push({ rowId: row.id, value, ...result });
+      }
+      await page.route(`**/api/pages/${db}/link-check`, (route) => route.fulfill({ json: { results, later: [] } }));
+      await ctx.open(`#page=${db}`);
+      await page.getByRole("button", { name: /^(More tools|Weitere Werkzeuge)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Check links|Links prüfen) …$/ }).click();
+      const dialog = page.locator(".link-check-dialog");
+      await dialog.getByRole("button", { name: /^(Check links|Links prüfen)$/ }).click();
+      await dialog.locator(".link-check-list > li").nth(6).waitFor();
+      await ctx.settle();
+    },
+  },
   // "No border": the header, tabs and toolbar stay, only the frame goes.
   {
     id: "linked-database-borderless",
