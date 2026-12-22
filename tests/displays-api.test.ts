@@ -467,7 +467,7 @@ test("room actions: with a key, once, with the fresh state; conflicts carry it t
 
 test("later steps answer 404 not_available, unknown addresses not_found", async () => {
   const d = await paired();
-  for (const [path, body] of [["notes"], ["present/x/slides/1"], ["call/join", {}], ["share/stop", {}], ["present/x", {}]] as [string, object?][]) {
+  for (const [path, body] of [["notes"], ["present/x/slides/1"], ["present/x", {}]] as [string, object?][]) {
     const answer = await call(path, { token: d.token, body });
     assert.deepEqual([answer.status, answer.body.code], [404, "not_available"], path);
   }

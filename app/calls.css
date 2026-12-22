@@ -1121,6 +1121,16 @@
 .call-roster-row.hand {
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
+/* A meeting room among the people (#1475). */
+.call-roster-room {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--secondary);
+}
 .call-roster-who {
   display: flex;
   flex-direction: column;

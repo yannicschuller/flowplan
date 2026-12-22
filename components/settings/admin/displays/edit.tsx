@@ -20,12 +20,12 @@ import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
 
 type Post = (body: Record<string, unknown>) => Promise<unknown>;
 type Tab = "general" | "content" | "times" | "actions";
-type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string };
+type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; screenShare: boolean };
 // `assign`: "show as me"; `fresh`: not stored yet.
 type Item = AdminDisplayItem & { assign?: boolean; fresh?: boolean };
 type Content = { rotateSeconds: number; items: Item[]; schedule: AdminDisplay["schedule"] };
 
-const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone });
+const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone, screenShare: d.screenShare });
 const contentOf = (d: AdminDisplay): Content => ({ rotateSeconds: d.rotateSeconds, items: d.items, schedule: d.schedule });
 const WORKDAYS = [1, 2, 3, 4, 5];
 
@@ -134,6 +134,21 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
           </SettingsRow>
         )}
       </SettingsGroup>
+      {value.kind === "room" && (
+        <SettingsGroup title={t("Bildschirm teilen", "Share screen")}>
+          <SettingsToggle
+            label={t("Laptops dürfen auf dieses Display teilen", "Laptops may share to this display")}
+            hint={
+              view.mediaServer
+                ? t("Wer im Raum den Code auf dem Display eingibt, teilt seinen Bildschirm, auch ohne Konto. Der Code gilt einmal und höchstens 15 Minuten.", "Whoever enters the code on the display shares their screen, also without an account. The code works once and for 15 minutes at most.")
+                : t("Dafür braucht die Instanz einen Medienserver (LiveKit).", "The instance needs a media server (LiveKit) for this.")
+            }
+            checked={value.screenShare}
+            disabled={!view.mediaServer && !value.screenShare}
+            onChange={(screenShare) => onChange({ screenShare })}
+          />
+        </SettingsGroup>
+      )}
       <SettingsGroup title={t("Darstellung", "Appearance")}>
         <SettingsRow label={t("Farbschema", "Colour scheme")}>
           <Segmented

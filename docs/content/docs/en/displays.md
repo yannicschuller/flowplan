@@ -36,6 +36,25 @@ Under **Times** you set for each weekday when the display is **on**; outside the
 
 **Playlists by time of day** show other content at certain times, such as announcements in the morning and a dashboard otherwise. The first playlist that fits and has content applies. All times are in the display's time zone (**General**).
 
+## In the meeting: call and laptop screen {since=0.16.0}
+
+Both need a [media server](/media-server) and a display of the kind **In a meeting room** with a [room](/rooms) assigned.
+
+**Call:** when a booking with a Flowplan meeting is running in the room, the room joins its call at the display. Everybody sees it as a participant of its own, with the room's name and the mark **Room**.
+
+- The room speaks, shows its camera and listens. It can't moderate, write, ring or record.
+- Whoever moderates mutes or removes it. The microphone can only be switched on in the room.
+- A recording starts only once somebody at the display agreed as well.
+- The room leaves the call when the booking ends. If the meeting runs over, it stays for up to ten minutes while nobody has the room next.
+- Rooms don't join calls in end-to-end encrypted spaces.
+
+**Laptop screen:** switch on **Laptops may share to this display** under **Edit → General** (off by default). The display then shows a code:
+
+1. On the laptop, open the address on the display (`…/share-screen`) and enter the code. No account is needed.
+2. Enter your name and choose **Choose screen**. Keep the page open while you share.
+
+The display names who shares and ends it with the remote. If the room is in a call, everybody there sees the screen too. Only the picture is transmitted, no sound. The code works once, for 15 minutes at most, and only while the display is on.
+
 ## Message, identify, remove {since=0.16.0}
 
 Under **Actions**:

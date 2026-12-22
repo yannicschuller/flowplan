@@ -18,9 +18,12 @@ import { ensureCatalog } from "../i18n-catalogs-server";
 import { isLocale, localeTag, pickLocale, type Locale } from "../i18n";
 import { FLOWPLAN_THEME } from "../mobile-widget-theme";
 import { roomState } from "../rooms";
+import { mediaServerConfigured } from "../calls/media-config";
 import { sharpModule } from "../sharp-module";
 import { runnerIdentity } from "../workflows/runner";
 import type { Identity } from "../types";
+import { callTitle, roomCall } from "./call-rooms";
+import { shareAllowed, shareState, type ShareState } from "./share";
 import { checkContent, mediaHosts, renderContent, renderMedia } from "./render";
 import { powerAt, slotAt } from "./schedule";
 import { DisplayError, displayItems, messageOf, scheduleOf, type DisplayItem, type DisplayRow, type ItemConfig } from "./store";
@@ -99,9 +102,10 @@ export type DisplayState = {
   room: Room | null;
   playlist: { rotateSeconds: number; items: { id: string; type: DisplayItemType; title: string; rev: string; seconds: number | null }[]; until: number | null };
   present: null;
-  call: null;
-  share: null;
-  features: { book: boolean; checkin: boolean; calls: false; screenShare: false; notes: false };
+  // The call the room is in, on every display of the room.
+  call: { callId: string; title: string; since: number } | null;
+  share: ShareState | null;
+  features: { book: boolean; checkin: boolean; calls: boolean; screenShare: boolean; notes: false };
 };
 
 async function roomOf(display: DisplayRow, now: number, lang: Locale): Promise<Room | null> {
@@ -131,6 +135,8 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
     }
     const room = await roomOf(display, now, lang);
     const brand = await brandFor(null);
+    const inCall = room && display.room_id ? await roomCall(display.room_id, now) : undefined;
+    const { share, tag } = await shareState(display, now);
     const state: DisplayState = {
       version: 1,
       at: now,
@@ -144,14 +150,15 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
       message: messageOf(display, now),
       room,
       playlist: { rotateSeconds: Number(display.rotate_seconds), items: playlist, until: due.until },
-      // Later steps of the contract (§7 to §9).
+      call: inCall && display.room_id ? { callId: inCall.call_id, title: await callTitle(inCall.slot_id, display.room_id, lang), since: Number(inCall.joined_at) } : null,
+      share,
+      // Later steps of the contract (§7, §9).
       present: null,
-      call: null,
-      share: null,
-      features: { book: !!room, checkin: !!room, calls: false, screenShare: false, notes: false },
+      features: { book: !!room, checkin: !!room, calls: !!room && mediaServerConfigured(), screenShare: shareAllowed(display), notes: false },
     };
-    // `at` changes with every read; everything else is the state.
-    return { state, etag: etagOf({ ...state, at: 0 }) };
+    // `at` and the token to watch a laptop with change with every read;
+    // everything else is the state.
+    return { state, etag: etagOf({ ...state, at: 0, share: tag }) };
   });
 }
 export const etagOf = (value: unknown) => `"${createHash("sha256").update(JSON.stringify(value)).digest("base64url").slice(0, 27)}"`;

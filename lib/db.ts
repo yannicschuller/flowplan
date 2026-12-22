@@ -2529,6 +2529,20 @@ export function migrateDisplays(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS display_items(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,position INTEGER NOT NULL,slot TEXT NOT NULL DEFAULT '',type TEXT NOT NULL,config TEXT NOT NULL,seconds INTEGER,shared_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS display_items_display ON display_items(display_id,position);
     CREATE INDEX IF NOT EXISTS display_items_shared_by ON display_items(shared_by);`);
+  // Rooms in calls and laptop screens (#1475, #1477, lib/displays/call-rooms.ts,
+  // lib/displays/share.ts): displays.screen_share – whether laptops may share
+  // to it; call_rooms – a room in a call, through one of its displays;
+  // call_room_consents – its answers to recordings; display_share_codes – the
+  // code a display shows now; display_shares – the laptops that used one.
+  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "screen_share")) d.exec("ALTER TABLE displays ADD COLUMN screen_share INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS call_rooms(call_id TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,room_id TEXT NOT NULL,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,name TEXT NOT NULL,speaker INTEGER NOT NULL DEFAULT 1,media TEXT,joined_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,PRIMARY KEY(call_id,room_id));
+    CREATE INDEX IF NOT EXISTS call_rooms_display ON call_rooms(display_id);
+    CREATE INDEX IF NOT EXISTS call_rooms_room ON call_rooms(room_id);
+    CREATE TABLE IF NOT EXISTS call_room_consents(recording_id TEXT NOT NULL REFERENCES call_recordings(id) ON DELETE CASCADE,room_id TEXT NOT NULL,agreed INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(recording_id,room_id));
+    CREATE TABLE IF NOT EXISTS display_share_codes(display_id TEXT PRIMARY KEY REFERENCES displays(id) ON DELETE CASCADE,code TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS display_shares(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,ticket_hash TEXT NOT NULL UNIQUE,name TEXT NOT NULL DEFAULT '',call_id TEXT,created_at INTEGER NOT NULL,started_at INTEGER,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_shares_display ON display_shares(display_id);
+    CREATE INDEX IF NOT EXISTS display_shares_seen ON display_shares(seen_at);`);
 }
 // rooms.source: 'flowplan' (kept here); external calendars come later.
 // room_bookings: one per meeting (meeting_id) or record (row_id – without a

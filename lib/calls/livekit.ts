@@ -36,7 +36,18 @@ export function parseRoomName(room: string): { callId: string; breakout: number 
 // What a participant may do in a room. Pure (tests/calls-media.test.ts):
 //   speaker   sends microphone, camera and screen (with its sound)
 //   listener  receives only – subscribe-only, nothing to publish
-export function livekitGrant(input: { room: string; speaker: boolean }): VideoGrant {
+//   room      a meeting room (#1475, lib/displays/call-rooms.ts): microphone
+//             and camera, no screen
+//   screen    a laptop shared to a room's display (#1477, lib/displays/
+//             share.ts): its screen only, and it receives nothing
+export type MediaRole = "speaker" | "room" | "screen";
+const SOURCES: Record<MediaRole, TrackSource[]> = {
+  speaker: [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
+  room: [TrackSource.MICROPHONE, TrackSource.CAMERA],
+  screen: [TrackSource.SCREEN_SHARE],
+};
+export function livekitGrant(input: { room: string; speaker: boolean; role?: MediaRole }): VideoGrant {
+  const role = input.role ?? "speaker";
   return {
     room: input.room,
     roomJoin: true,
@@ -44,9 +55,9 @@ export function livekitGrant(input: { room: string; speaker: boolean }): VideoGr
     roomList: false,
     roomAdmin: false,
     roomRecord: false,
-    canSubscribe: true,
+    canSubscribe: role !== "screen",
     canPublish: input.speaker,
-    canPublishSources: input.speaker ? [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] : [],
+    canPublishSources: input.speaker ? SOURCES[role] : [],
     canPublishData: false,
     canUpdateOwnMetadata: false,
     hidden: false,
@@ -58,14 +69,14 @@ export function livekitGrant(input: { room: string; speaker: boolean }): VideoGr
 export { deviceIdentity, identityMetadata, identityOwner } from "./identity";
 
 export async function livekitToken(
-  input: { room: string; speaker: boolean; identity: string; name: string; metadata?: string },
+  input: { room: string; speaker: boolean; identity: string; name: string; metadata?: string; role?: MediaRole; ttl?: number },
   config: MediaServerConfig | null = mediaServerConfig(),
 ): Promise<string> {
   if (!config) throw new Error("No media server configured");
   const token = new AccessToken(config.apiKey, config.apiSecret, {
     identity: input.identity,
     name: input.name.slice(0, 200),
-    ttl: TOKEN_TTL_SECONDS,
+    ttl: input.ttl ?? TOKEN_TTL_SECONDS,
     ...(input.metadata ? { metadata: input.metadata } : {}),
   });
   token.addGrant(livekitGrant(input));
@@ -77,9 +88,11 @@ export async function livekitToken(
 export type EgressStarted = { egressId: string };
 export type MediaServerApi = {
   // Speaking granted or taken back while connected.
-  setPublish(room: string, identity: string, speaker: boolean): Promise<void>;
+  setPublish(room: string, identity: string, speaker: boolean, role?: MediaRole): Promise<void>;
   // Out of the room at once (removed by a moderator, rights lost).
   remove(room: string, identity: string): Promise<void>;
+  // One participant's microphone muted (a meeting room, by a moderator).
+  mute?(room: string, identity: string): Promise<void>;
   // Every microphone of the room muted (the participants may unmute).
   muteAll(room: string, except: string): Promise<void>;
   // A room composite recording into the shared folder: MP4 (video and
@@ -94,18 +107,22 @@ function realApi(config: MediaServerConfig): MediaServerApi {
   const rooms = new RoomServiceClient(config.apiUrl, config.apiKey, config.apiSecret);
   const egress = new EgressClient(config.apiUrl, config.apiKey, config.apiSecret);
   return {
-    async setPublish(room, identity, speaker) {
+    async setPublish(room, identity, speaker, role = "speaker") {
       await rooms.updateParticipant(room, identity, {
         permission: {
           canSubscribe: true,
           canPublish: speaker,
           canPublishData: false,
-          canPublishSources: speaker ? [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] : [],
+          canPublishSources: speaker ? SOURCES[role] : [],
         },
       });
     },
     async remove(room, identity) {
       await rooms.removeParticipant(room, identity);
+    },
+    async mute(room, identity) {
+      const p = await rooms.getParticipant(room, identity);
+      for (const track of p.tracks) if (track.type === TrackType.AUDIO && !track.muted) await rooms.mutePublishedTrack(room, identity, track.sid, true);
     },
     async muteAll(room, except) {
       for (const p of await rooms.listParticipants(room)) {

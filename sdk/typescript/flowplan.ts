@@ -9664,6 +9664,16 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/display/room/${encodeURIComponent(action)}`, { json: body, idempotent: true }, options);
   }
 
+  /** The room in its booking's call — `join` answers with a media token (428 `consent` while the call is recorded), `token` with a new one; `alive` every 15 s (410 `ended`: leave). (POST /api/display/call/{action}) */
+  async displayCall(action: string, body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/call/${encodeURIComponent(action)}`, { json: body }, options);
+  }
+
+  /** End the laptop screen on the display (POST /api/display/share/stop) */
+  async displayShareStop(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/share/stop`, { json: body }, options);
+  }
+
   /** Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
   async deviceCalendarSync(body: {
     workspaceId: string;

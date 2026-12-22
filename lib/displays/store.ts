@@ -68,6 +68,8 @@ export type DisplayRow = {
   showing: string;
   error: string;
   uptime: number | null;
+  // 1: laptops may share their screen to it (lib/displays/share.ts).
+  screen_share: number;
 };
 export type DisplayItem = { id: string; displayId: string; slot: string; type: DisplayItemType; config: ItemConfig; seconds: number | null; sharedBy: string | null };
 

@@ -77,7 +77,7 @@ export async function localCaptioner() {
   return transcriber?.kind === "local" ? transcriber : null;
 }
 // Whether the context is in an end-to-end encrypted space.
-async function encryptedContext(row: CallRow) {
+export async function encryptedContext(row: CallRow) {
   const { isEncryptedPage, encryptedSpace } = await import("../e2ee-server");
   const context = contextOf(row);
   if (context.kind === "page") return await isEncryptedPage(await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", context.id));

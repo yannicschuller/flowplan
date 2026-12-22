@@ -17,6 +17,7 @@ import { all, audit, id, lockFor, one, run, transaction } from "../db";
 import { HttpError } from "../auth";
 import { requireOpsAdmin } from "../admin-ops";
 import { allow } from "../action-limits";
+import { mediaServerConfigured } from "../calls/media-config";
 import { ct } from "../content-locale";
 import { validZone } from "../date-values";
 import { isEncryptedPage } from "../e2ee-server";
@@ -25,7 +26,9 @@ import { memberRole, pageRole } from "../permissions";
 import { securityEvent } from "../security-events";
 import { behindJournalPin } from "../workflows/runner";
 import type { Identity, Page } from "../types";
+import { leaveAllCalls } from "./call-rooms";
 import { signalDisplay } from "./events";
+import { endShares } from "./share";
 import { acceptPairing, declinePairing, pendingDisplay } from "./pairing";
 import { checkContent } from "./render";
 import { displaySchedule, EMPTY_SCHEDULE, type DisplaySchedule } from "./schedule";
@@ -87,6 +90,8 @@ export type AdminDisplay = {
   zone: string;
   appearance: DisplayRow["appearance"];
   rotateSeconds: number;
+  // Laptops may share their screen to it (a TV in a room).
+  screenShare: boolean;
   schedule: DisplaySchedule;
   message: DisplayMessage | null;
   items: AdminDisplayItem[];
@@ -96,6 +101,8 @@ export type AdminDisplays = {
   displays: AdminDisplay[];
   workspaces: { id: string; name: string }[];
   // workspaces: null for a room of every workspace.
+  // Calls over the media server: without it no room joins and no laptop shares.
+  mediaServer: boolean;
   rooms: { id: string; name: string; workspaces: string[] | null }[];
 };
 
@@ -163,12 +170,13 @@ export async function adminDisplays(actor: Identity, now = Date.now()): Promise<
       zone: row.zone,
       appearance: row.appearance,
       rotateSeconds: Number(row.rotate_seconds),
+      screenShare: !!Number(row.screen_share),
       schedule: scheduleOf(row),
       message: messageOf(row, now),
       items,
     });
   }
-  return { enabled: await displaysOn(), displays, workspaces: own, rooms: roomList };
+  return { enabled: await displaysOn(), displays, workspaces: own, mediaServer: mediaServerConfigured(), rooms: roomList };
 }
 
 /* ---------- Actions ---------- */
@@ -188,6 +196,7 @@ const saveAction = z
     appearance: z.enum(DISPLAY_APPEARANCES),
     lang: z.string().refine(isLocale).nullable(),
     zone,
+    screenShare: z.boolean().optional(),
   })
   .strict();
 const uuid = z.uuid();
@@ -250,6 +259,12 @@ async function checkRoom(workspaceId: string | null, wanted: string | null) {
   if (wanted && !(await rooms()).some((r) => r.id === wanted && opensTo(r, workspaceId))) throw new HttpError(404, ct("Diesen Raum gibt es in dem Arbeitsbereich nicht.", "This room doesn't exist in the workspace."));
 }
 
+// Its room leaves the call it is in through this display, a laptop on it stops.
+async function endPresence(displayId: string) {
+  await leaveAllCalls(displayId);
+  await endShares(displayId);
+}
+
 async function pair(user: Identity, headers: Headers | null, b: z.infer<typeof pairAction>, now: number) {
   if (!(await displaysOn())) throw new HttpError(409, ct("Displays sind ausgeschaltet. Schalte sie zuerst ein.", "Displays are switched off. Switch them on first."));
   if (!(await memberRole(user, b.workspaceId))) throw new HttpError(403, ct("Wähle einen Arbeitsbereich, in dem du Mitglied bist.", "Choose a workspace you are a member of."));
@@ -305,7 +320,10 @@ async function pair(user: Identity, headers: Headers | null, b: z.infer<typeof p
     now,
   );
   // The device's earlier token is no token any more.
-  if (replaced) signalDisplay(replaced, "end");
+  if (replaced) {
+    signalDisplay(replaced, "end");
+    await endPresence(replaced);
+  }
   await audit(user.id, "display.pair", display.id, b.name);
   return display.id;
 }
@@ -424,7 +442,12 @@ export async function displayAdminAction(actor: Identity, headers: Headers | nul
     case "save": {
       const row = await requireDisplay(b.id);
       if (b.roomId !== row.room_id) await checkRoom(row.workspace_id, b.roomId);
-      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, row.id);
+      const share = b.screenShare ?? !!Number(row.screen_share);
+      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,screen_share=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, share ? 1 : 0, row.id);
+      if (share !== !!Number(row.screen_share)) await audit(user.id, "display.screenShare", row.id, share ? "on" : "off");
+      // Another room, or no sharing any more: what runs through it ends.
+      if (b.roomId !== row.room_id) await leaveAllCalls(row.id);
+      if (b.roomId !== row.room_id || !share || b.kind !== "room") await endShares(row.id);
       await audit(user.id, "display.update", row.id, b.name);
       signalDisplay(row.id, "state");
       return await adminDisplays(user, now);
@@ -453,6 +476,7 @@ export async function displayAdminAction(actor: Identity, headers: Headers | nul
       return { ok: true };
     case "remove": {
       const row = await requireDisplay(b.id);
+      await endPresence(row.id);
       await transaction(async () => {
         await endDisplayToken(row.id);
         await run("DELETE FROM displays WHERE id=?", row.id);
@@ -466,6 +490,7 @@ export async function displayAdminAction(actor: Identity, headers: Headers | nul
 
 // The display signs itself out (DELETE /api/display/token).
 export async function signOutDisplay(display: DisplayRow) {
+  await endPresence(display.id);
   await endDisplayToken(display.id);
   securityEvent("display.revoked", { detail: `signed out ${display.id}` });
   signalDisplay(display.id, "end");

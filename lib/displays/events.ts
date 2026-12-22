@@ -7,8 +7,9 @@ import { all } from "../db";
 import { onBus, publish } from "../cluster/bus";
 import { onRoomChange } from "../rooms";
 
-export type DisplayEvent = "state" | "content" | "identify" | "reload";
-type Stream = { send: (chunk: string) => void; stop: () => void };
+export type DisplayEvent = "state" | "content" | "call" | "identify" | "reload";
+// `onState`: the stream also follows the call its room may be in now.
+type Stream = { send: (chunk: string) => void; stop: () => void; onState?: () => void };
 // `end`: the display's token ended; its streams close, and the reconnect
 // gets the 401 that sends the display to its pairing screen.
 type Signal = { id: string; event: DisplayEvent | "end"; data?: unknown };
@@ -24,7 +25,10 @@ function here({ id, event, data }: Signal) {
   for (const stream of [...(streams.get(id) ?? [])])
     try {
       if (event === "end") stream.stop();
-      else stream.send(eventText(event, data));
+      else {
+        stream.send(eventText(event, data));
+        if (event === "state") stream.onState?.();
+      }
     } catch {
       stream.stop();
     }

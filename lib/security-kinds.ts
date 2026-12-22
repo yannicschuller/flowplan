@@ -53,6 +53,7 @@ export const securityKinds = {
   // Displays (#1473, lib/displays).
   "display.paired": { severity: "warn", de: "Display gekoppelt", en: "Display paired" },
   "display.pair_refused": { severity: "warn", de: "Zu viele Display-Codes probiert", en: "Too many display codes tried" },
+  "display.share_refused": { severity: "warn", de: "Zu viele Codes zum Bildschirmteilen probiert", en: "Too many screen sharing codes tried" },
   "display.declined": { severity: "info", de: "Display abgelehnt", en: "Display declined" },
   "display.assigned": { severity: "info", de: "Inhalt einem Display zugewiesen", en: "Content assigned to a display" },
   "display.revoked": { severity: "info", de: "Display abgemeldet oder entfernt", en: "Display signed out or removed" },
