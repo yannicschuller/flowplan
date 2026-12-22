@@ -138,3 +138,5 @@ Good to know:
 ## With a media server {since=0.14.0}
 
 With a [media server](/media-server#in-the-call) calls grow larger and get moderation, recording, breakout rooms and a webinar mode; the details are there.
+
+**More → Send to a display** brings in a free meeting room, or lets you watch on your own TV: [Sending a call to a display](/displays#sending-a-call-to-a-display). {since=0.16.0}

@@ -524,6 +524,7 @@ export async function manageDisplays(scope: DisplayScope, headers: Headers | nul
       const receive = b.receiveCalls ?? !!Number(row.receive_calls);
       await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,screen_share=?,receive_calls=?,present=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, share ? 1 : 0, receive ? 1 : 0, (b.present ?? !!row.present) ? 1 : 0, row.id);
       if (share !== !!Number(row.screen_share)) await audit(user.id, "display.screenShare", row.id, share ? "on" : "off");
+      if (receive !== !!Number(row.receive_calls)) await audit(user.id, "display.receiveCalls", row.id, receive ? "on" : "off");
       // Another room, or no sharing any more: what runs through it ends.
       if (b.roomId !== row.room_id) await leaveAllCalls(row.id);
       else if (b.kind !== row.kind || !receive) await endSentCall(row.id);

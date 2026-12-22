@@ -89,6 +89,22 @@ Both need a [media server](/media-server) and a display of the kind **In a meeti
 
 The display names who shares and ends it with the remote. If the room is in a call, everybody there sees the screen too. Only the picture is transmitted, no sound. The code works once, for 15 minutes at most, and only while the display is on.
 
+## Sending a call to a display {since=0.16.0}
+
+When a meeting is already running and you need a room for it, bring one in from the call: **More → Send to a display**. You can choose
+
+- **free rooms** with a display that is on right now and that you may book. One click books the room until the meeting ends, at most until the next booking, and the room joins by itself. If the meeting has no planned end, you hold the room for an hour; that goes on while the call runs and nobody else has booked it.
+- **your own displays**, such as the TV at home. They only watch and listen, without a microphone or camera.
+
+Nobody can listen into a room from afar: the microphone and the camera stay off until somebody at the display switches them on, and before that the server accepts nothing from the room. The display shows who sent the call and ends it with **End it here**. You and everybody who moderates take it out again under **Send to a display** or in the list of people. The room is free again at once.
+
+- If somebody else takes the room at the same moment, one of you gets it and the other is told that it is taken.
+- If the display does not join within three minutes, the room becomes free again.
+- Guests can't send. Calls in end-to-end encrypted spaces and calls without a [media server](/media-server) can't be sent.
+- A running recording needs the room's consent first.
+
+**For administrators:** under **Edit → General**, switch **Calls may be sent to this display** off for a room's display (on by default).
+
 ## Message, identify, remove {since=0.16.0}
 
 Under **Actions**:

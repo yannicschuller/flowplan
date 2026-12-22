@@ -214,7 +214,7 @@ test("the token opens nothing but the displays' routes, and no other token opens
 test("the state: the contract's shape, an ETag, and only what an administrator assigned", async () => {
   const d = await paired();
   const empty = await call("state", { token: d.token });
-  assert.deepEqual(Object.keys(empty.body).sort(), ["appearance", "at", "brand", "call", "display", "features", "hour12", "lang", "message", "playlist", "power", "present", "room", "share", "version", "zone"]);
+  assert.deepEqual(Object.keys(empty.body).sort(), ["appearance", "at", "brand", "call", "display", "features", "hour12", "lang", "message", "playlist", "power", "present", "room", "sent", "share", "version", "zone"]);
   assert.equal(empty.body.version, 1);
   assert.equal(empty.body.lang, "de", "the device's language");
   assert.equal(empty.body.hour12, false);

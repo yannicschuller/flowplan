@@ -21,12 +21,12 @@ import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
 
 type Post = (body: Record<string, unknown>) => Promise<unknown>;
 type Tab = "general" | "content" | "times" | "actions";
-type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; screenShare: boolean; present: boolean };
+type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; screenShare: boolean; present: boolean; receiveCalls: boolean };
 // `assign`: "show as me"; `fresh`: not stored yet.
 type Item = AdminDisplayItem & { assign?: boolean; fresh?: boolean };
 type Content = { rotateSeconds: number; items: Item[]; schedule: AdminDisplay["schedule"] };
 
-const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone, screenShare: d.screenShare, present: d.present });
+const generalOf = (d: AdminDisplay): General => ({ name: d.name, kind: d.kind, roomId: d.room?.id ?? "", appearance: d.appearance, lang: d.lang ?? "", zone: d.zone, screenShare: d.screenShare, present: d.present, receiveCalls: d.receiveCalls });
 const contentOf = (d: AdminDisplay): Content => ({ rotateSeconds: d.rotateSeconds, items: d.items, schedule: d.schedule });
 const WORKDAYS = [1, 2, 3, 4, 5];
 
@@ -149,6 +149,21 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
             checked={value.screenShare}
             disabled={!view.mediaServer && !value.screenShare}
             onChange={(screenShare) => onChange({ screenShare })}
+          />
+        </SettingsGroup>
+      )}
+      {value.kind === "room" && !view.own && (
+        <SettingsGroup title={t("Anrufe", "Calls")}>
+          <SettingsToggle
+            label={t("Anrufe dürfen an dieses Display gesendet werden", "Calls may be sent to this display")}
+            hint={
+              view.mediaServer
+                ? t("Wer in einem Anruf ist und den Raum buchen darf, holt ihn mit einem Klick dazu, wenn er frei ist. Mikrofon und Kamera schaltet nur jemand im Raum ein.", "Whoever is in a call and may book the room brings it in with one click when it is free. Only somebody in the room switches the microphone and the camera on.")
+                : t("Dafür braucht die Instanz einen Medienserver (LiveKit).", "The instance needs a media server (LiveKit) for this.")
+            }
+            checked={value.receiveCalls}
+            disabled={!view.mediaServer}
+            onChange={(receiveCalls) => onChange({ receiveCalls })}
           />
         </SettingsGroup>
       )}

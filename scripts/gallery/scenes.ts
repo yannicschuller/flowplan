@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
-import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, room as displayRoom, routeDisplay, routeLive, share as displayShare, state as displayState } from "./display-seed";
+import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { diagramPng } from "../../tests/helpers/png";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
@@ -1557,6 +1557,37 @@ const pages: Scene[] = [
       await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).click();
       await panel.locator(".call-captions-bar").waitFor();
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
+    },
+  },
+  // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
+  {
+    id: "call-send-display",
+    group: "Dialogs",
+    title: "Call – send it to a display",
+    covers: ["components/calls/send-display.tsx", "components/calls/call-panel.tsx", "app/present-remote.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const list = sendList();
+      list.sent.push({ id: "sent", displayId: "bille", name: "Bille", own: false, by: "Anna Berg", joined: true, mayEnd: true });
+      await routeSend(page, list);
+      await openSentCall(page, ctx);
+      await page.locator(".side-panel-call").getByRole("button", { name: /^(More|Mehr)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Send to a display|An Display senden)$/ }).click();
+      await page.getByRole("dialog").getByText("Living room").waitFor();
+    },
+  },
+  {
+    id: "call-people-displays",
+    group: "Pages",
+    title: "Call – a room and somebody's own display in the list of people",
+    covers: ["components/calls/call-people.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const there = (id: string, name: string, kind: string) => ({ id, name, media: { mic: false, cam: false, screen: false }, joinedAt: 1, room: 0, moderator: false, speaker: false, admitted: false, hand: null, guest: true, kind, sent: { id: "sent", by: "a" } });
+      await routeSend(page, sendList(), [there("bille", "Bille", "room"), there("living", "Anna Berg · Living room", "display")]);
+      await openSentCall(page, ctx);
+      await page.locator(".side-panel-call").getByRole("tab", { name: /^(People|Personen)/ }).click();
+      await page.locator(".call-roster").getByText("Living room").waitFor();
     },
   },
   // An incoming call (components/calls/call-host.tsx): the card at the
@@ -6594,6 +6625,15 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-connections": ["components/settings/user/connections.tsx"],
 };
 
+// A page's call of its own, joined.
+async function openSentCall(page: Page, ctx: SceneContext) {
+  const pageId = await ctx.fixture({ title: "Weekly meeting" });
+  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+  await ctx.open(`#page=${pageId}`);
+  // Phones do not show the button (they join from a meeting or a chat).
+  await page.locator(".call-start").first().dispatchEvent("click");
+  await page.locator(".side-panel-call").getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+}
 // Paired displays (#1473): one online with a playlist and a schedule, one
 // offline, one signed out – stand-ins with times that never change.
 // `own`: those a member paired (#1516), with pairing switched on or off.
@@ -6603,7 +6643,7 @@ async function pairedDisplays(page: Page, ctx: SceneContext, own: "" | "on" | "o
   const always = { power: [], slots: [] };
   const base = {
     workspace, owner: { id: "a", name: "Anna Berg" }, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
-    showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, message: null, items: [], schedule: always,
+    showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, receiveCalls: true, message: null, items: [], schedule: always,
   };
   const days = [1, 2, 3, 4, 5];
   const view = {
@@ -8555,7 +8595,19 @@ const displayScenes: Scene[] = [
   ...withVideo(displayScene("display-laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
   ...inCall("display-call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
   ...inCall("display-call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
+  ...sentHere("display-sent-room", "Display in a browser: a call somebody sent to the room, nothing switched on yet", false),
+  ...sentHere("display-sent-own", "Display in a browser: a call sent to one's own display, with a shared screen", true),
 ];
+// A call somebody sent here (#1518): it began by itself.
+function sentHere(id: string, title: string, listens: boolean): Scene[] {
+  const make = () => displayState({ sent: displaySent({ listens }), features: CALL_FEATURES, ...(listens ? { display: { id: "d", name: "Living room", kind: "wall" as const } } : { room: displayRoom(displayBooking({ private: true, title: undefined, organizer: undefined, checkin: null })) }) });
+  return withVideo(
+    displayScene(id, title, "Sent by Ben Short", make, ["call", "live"], false, null, async (page, server) => {
+      await routeLive(page, { me: listens ? "Living room" : "Alster", quiet: true, people: ["Ben Short", "Cem Yilmaz", "Dora Lind"], cameras: ["Ben Short", "Cem Yilmaz"], speaking: "Ben Short", screens: listens ? [{ name: "Ben Short" }] : [] });
+      server.answer = (path) => (path === "call/join" ? { status: 200, json: joinedSent(!listens, { me: "me" }) } : null);
+    }),
+  );
+}
 // Taken when the picture is there.
 function withVideo([scene]: Scene[]): Scene[] {
   const shown: Scene = {

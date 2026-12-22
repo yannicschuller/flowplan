@@ -398,6 +398,12 @@ test("one's own display watches and listens, and can never send", async () => {
   assert.equal((await web(mara, "send", { ...next, display: screen.id })).status, 200);
   assert.deepEqual((await inCall(at.call)).map((p) => p.name), ["Mara"]);
   assert.equal((await tv(screen.token, "state")).body.sent.callId, next.call);
+  // Its moderator takes it out as anybody else, also for good: it may be sent again.
+  await tv(screen.token, "call/join", { callId: next.call });
+  await media.removeParticipant(mara, next.call, next.client, screen.id);
+  assert.equal((await tv(screen.token, "state")).body.sent, null);
+  assert.ok(!(await inCall(next.call)).some((p) => p.id === screen.id));
+  assert.equal((await web(mara, "send", { ...next, display: screen.id })).status, 200);
 });
 
 test("a recording needs the room's consent; one's own display asks nobody", async () => {

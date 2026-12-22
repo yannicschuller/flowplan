@@ -89,6 +89,22 @@ Beides braucht einen [Medienserver](/media-server) und ein Display der Art **Im 
 
 Das Display nennt, wer teilt, und beendet es mit der Fernbedienung. Ist der Raum in einem Anruf, sehen auch alle dort den Bildschirm. Übertragen wird nur das Bild, kein Ton. Der Code gilt einmal und höchstens 15 Minuten, und nur, solange das Display an ist.
 
+## Einen Anruf an ein Display senden {since=0.16.0}
+
+Läuft ein Meeting schon und du brauchst einen Raum dazu, hol ihn direkt aus dem Anruf: **Mehr → An Display senden**. Zur Wahl stehen
+
+- **freie Räume** mit einem Display, das gerade an ist und das du buchen darfst. Ein Klick bucht den Raum bis zum Ende des Meetings, höchstens bis zur nächsten Buchung, und der Raum tritt von selbst bei. Hat das Meeting kein geplantes Ende, hältst du den Raum eine Stunde; solange der Anruf läuft und niemand anderes ihn gebucht hat, verlängert sich das.
+- **deine eigenen Displays**, etwa der Fernseher zu Hause. Sie schauen und hören nur zu, ohne Mikrofon und Kamera.
+
+Niemand hört aus der Ferne in einen Raum hinein: Mikrofon und Kamera bleiben aus, bis sie jemand am Display einschaltet; vorher nimmt der Server nichts aus dem Raum an. Das Display zeigt, wer den Anruf gesendet hat, und beendet ihn mit **Hier beenden**. Du und alle, die moderieren, nehmen es über **An Display senden** oder die Personenliste wieder heraus. Der Raum ist danach sofort frei.
+
+- Nimmt im selben Moment jemand anderes den Raum, bekommt ihn einer von beiden; der andere sieht, dass er vergeben ist.
+- Kommt das Display nicht innerhalb von drei Minuten dazu, wird der Raum wieder frei.
+- Gäste können nicht senden. Anrufe in Ende-zu-Ende-verschlüsselten Bereichen und Anrufe ohne [Medienserver](/media-server) lassen sich nicht senden.
+- Eine laufende Aufzeichnung braucht zuerst die Zustimmung im Raum.
+
+**Für Admins:** Unter **Bearbeiten → Allgemein** schaltest du für ein Raum-Display **Anrufe dürfen an dieses Display gesendet werden** aus (Standard: an).
+
 ## Nachricht, Identifizieren, Entfernen {since=0.16.0}
 
 Unter **Aktionen**:

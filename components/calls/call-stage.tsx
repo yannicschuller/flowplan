@@ -66,7 +66,8 @@ function pointersAllowed(view: SessionView, share: ScreenShare) {
 export function CallView({ view, session, self }: { view: SessionView; session: CallSession; self: Self }) {
   const t = useT();
   const prefs = useCallViewState();
-  const all = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room);
+  // Somebody's own display (#1518) only watches: in the list, no tile.
+  const all = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room && p.kind !== "display");
   const webinar = !!view.call?.webinar;
   const people = webinar ? all.filter((p) => p.speaker || p.id === self.id) : all;
   const audience = webinar ? all.filter((p) => !p.speaker).length : 0;
