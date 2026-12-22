@@ -19,6 +19,12 @@ async function open(page: Page) {
 async function pass(page: Page, ms: number, step = 1000) {
   for (let done = 0; done < ms; done += step) await page.clock.runFor(Math.min(step, ms - done));
 }
+// The clock moves on in steps until the text is there: the answers come in
+// real time, whatever the page's clock says.
+const appears = async (page: Page, text: string) =>
+  await expect
+    .poll(async () => (await page.clock.runFor(500), await page.getByText(text).first().isVisible()), { intervals: [150], message: text })
+    .toBe(true);
 
 test("pairs with a code, stays paired, and forgets everything when it is removed", async ({ page }) => {
   const errors: string[] = [];
@@ -423,8 +429,7 @@ test("a laptop's screen: the code in the room view, then the screen, stopped fro
   await expect(page.getByText("flowplan.example/share-screen", { exact: false })).toBeVisible();
   server.state = shared("Laptop of Ben");
   server.events.push({ event: "state" });
-  await pass(page, 4000, 500);
-  await expect(page.getByText("Laptop of Ben")).toBeVisible();
+  await appears(page, "Laptop of Ben");
   await expect(page.locator(".watch video")).toBeVisible();
   // Read again with a new token for the same share: the picture stays.
   server.state = shared("Laptop of Ben");
@@ -434,15 +439,14 @@ test("a laptop's screen: the code in the room view, then the screen, stopped fro
   // The next laptop.
   server.state = shared("Laptop of Cem", "share.2");
   server.events.push({ event: "state" });
-  await pass(page, 10_000, 500);
-  await expect(page.getByText("Laptop of Cem")).toBeVisible();
+  await appears(page, "Laptop of Cem");
+  await expect.poll(async () => await live(page, (it) => it.connects.length)).toBe(2);
   expect(await live(page, (it) => [it.connects.length, it.closed])).toEqual([2, 1]);
   await scene(page).getByRole("button", { name: "Stop sharing" }).click();
   await expect.poll(() => server.requests.filter((r) => r.path === "share/stop").length).toBe(1);
   server.state = shared(null);
   server.events.push({ event: "state" });
-  await pass(page, 20_000, 500);
-  await expect(page.getByText("482 193")).toBeVisible();
+  await appears(page, "482 193");
   expect(await live(page, (it) => it.closed)).toBe(2);
 });
 test("the media server's client loads under the page's policy and names what it can do", async ({ page }) => {
