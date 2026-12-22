@@ -13,7 +13,7 @@
   padding: 48px 20px;
 }
 .meetings-empty h3 {
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 .meetings-empty p {
   line-height: 1.5;
@@ -194,7 +194,7 @@
 }
 .mv-top h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--display-sm);
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -347,7 +347,7 @@
     padding: 16px;
   }
   .mv-top h1 {
-    font-size: 21px;
+    font-size: var(--text-xl);
   }
   .mv-top-actions {
     flex: 1 1 100%;
@@ -366,10 +366,10 @@
   /* 16 px: iOS zooms into smaller fields on focus. */
   .mv input,
   .mv select {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
   .mv-link-field.input {
-    font-size: 14px;
+    font-size: var(--text-base);
   }
 }
 /* The invitation page (components/scheduling/invitation-answer.tsx). */
@@ -407,7 +407,7 @@
 }
 .mp-title.input {
   width: 100%;
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 .mp-line {
@@ -640,7 +640,7 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   .mp-plan input,
   .mp-plan select,
   .mp-plan textarea {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
 }
 .meeting-slots {
@@ -673,13 +673,13 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   min-width: 0;
   padding: 28px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
 }
 .meet-card h1 {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--display-md);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -748,7 +748,7 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
 .meet-name .input {
   width: 100%;
   min-height: 44px;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 400;
 }
 .meet-hint {
@@ -782,7 +782,7 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
 .meet-state h1,
 .meet-state h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--text-xl);
 }
 .meet-state p {
   max-width: 42ch;
@@ -872,7 +872,7 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
   min-height: 70vh;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: #fff;
+  background: var(--white);
 }
 .meet-dock {
   position: relative;
@@ -901,6 +901,6 @@ html.hide-keyboard-fab-shown .mp-plan-actions {
     box-shadow: none;
   }
   .meet-card h1 {
-    font-size: 22px;
+    font-size: var(--text-xl);
   }
 }

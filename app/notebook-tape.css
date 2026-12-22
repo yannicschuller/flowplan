@@ -31,7 +31,7 @@
   border: 0;
   border-radius: 2px;
   background: repeating-linear-gradient(135deg, var(--tape-fill) 0 10px, var(--tape-stripe) 10px 20px);
-  box-shadow: 0 1px 2px #0002;
+  box-shadow: 0 1px 2px var(--shade-14);
   cursor: default;
   pointer-events: none;
   transition: opacity var(--motion-base) var(--ease-out);
@@ -85,10 +85,10 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 11px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 3px #0003;
+  box-shadow: 0 1px 3px var(--shade-20);
   pointer-events: auto;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -107,7 +107,7 @@
   border-bottom: 1px solid var(--border);
   background: var(--blue-light);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .notebook-tape-hint {
   flex: 1 1 220px;

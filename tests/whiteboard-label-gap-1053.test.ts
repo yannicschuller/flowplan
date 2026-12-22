@@ -120,7 +120,7 @@ test("board, dark canvas and PNG/SVG/PDF exports give the label its pill", () =>
     board = readFileSync("app/whiteboard-board.css", "utf8");
   const rule = (css: string, selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.*]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
   assert.match(rule(globals, ".wb-connector-label"), /align-items: center/);
-  assert.match(rule(globals, ".wb-connector-pill"), /background: #fafbfc/);
+  assert.match(rule(globals, ".wb-connector-pill"), /background: var\(--board\)/);
   assert.match(rule(board, ".wb-dark-canvas .wb-connector-pill"), /background: var\(--bg\)/);
   assert.match(EXPORT_CSS, /\.wb-connector-pill\{[^}]*background:#ffffff/);
   // The board and the editing field use the same box.

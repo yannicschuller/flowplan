@@ -45,7 +45,7 @@ const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.Image
 
 type Shown = { pos: number; src: string; alt: string };
 // From this width of the image on, "Markieren" is spelled out in its bar.
-const MARKUP_LABEL_MIN = 340;
+const MARKUP_LABEL_MIN = 350;
 
 // The image node a DOM element belongs to, with its position.
 function imageAtDom(editor: Editor, element: Element): Shown | null {
@@ -287,7 +287,7 @@ export function ImageTools({
   );
   // Below this width crop and rotate sit in "…" (#804), so the bar fits
   // on the picture as before.
-  const narrow = !!box && box.width < MARKUP_LABEL_MIN + 120;
+  const narrow = !!box && box.width < MARKUP_LABEL_MIN + 110;
   const shownImg = element ? (element.matches("img") ? (element as HTMLImageElement) : element.querySelector("img")) : null;
   const expandable = !!shownImg && expandableImage(shownImg);
   narrowMenu.current = narrow;

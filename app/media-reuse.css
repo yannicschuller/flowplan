@@ -9,7 +9,7 @@
 }
 .media-picker-intro {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .media-picker-search {
   display: flex;
@@ -27,7 +27,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   padding: 3px 10px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 .media-picker-search .chip.active {
@@ -105,7 +105,7 @@
   object-fit: cover;
 }
 .media-picker-name {
-  font-size: 13px;
+  font-size: var(--text-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -127,7 +127,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .media-duplicates {
   display: grid;
@@ -136,11 +136,11 @@
 }
 .media-duplicates h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-base);
 }
 .media-duplicates > section > p {
   margin: 2px 0 8px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .media-duplicate-group {
   border: 1px solid var(--border);
@@ -170,7 +170,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .media-duplicate-annotated {
   display: inline-flex;
@@ -180,7 +180,7 @@
 }
 .media-duplicate-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .media-duplicate-file .media-thumb {
   aspect-ratio: 4 / 3;
@@ -194,7 +194,7 @@
 .media-duplicate-blockers {
   margin: 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--secondary);
 }
 

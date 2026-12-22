@@ -371,7 +371,7 @@
      added" as a line of its own below. */
   .ai-results-meta > .ai-results-source {
     margin-left: auto;
-    font-size: 12px; /* keeps its size on phones */
+    font-size: var(--text-sm); /* keeps its size on phones */
   }
   .ai-results-row .ai-results-textbox {
     display: contents;

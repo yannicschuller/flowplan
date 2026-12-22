@@ -6,7 +6,7 @@
   border-radius: var(--radius-md);
   background: var(--bg);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.45;
 }
 .query-block-loading {
@@ -33,7 +33,7 @@
 }
 .query-block-count {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 .query-block-refresh {
@@ -79,12 +79,12 @@
 .query-block-note {
   margin: 4px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .query-block-error {
   margin: 6px 0;
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .query-block-more {
   margin-top: 6px;
@@ -97,7 +97,7 @@
 .query-group-title {
   margin: 6px 0 2px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -144,7 +144,7 @@
 }
 .query-item-meta {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
@@ -156,7 +156,7 @@
 .query-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .query-table th,
 .query-table td {
@@ -167,7 +167,7 @@
 }
 .query-table th {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -193,7 +193,7 @@
 }
 .query-card-field {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .query-card-label {
@@ -229,7 +229,7 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .query-task-where {
   color: inherit;
@@ -247,7 +247,7 @@
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--secondary);
 }
 .query-settings-row {
@@ -267,7 +267,7 @@
   min-width: 0;
 }
 .query-settings-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--secondary);
 }

@@ -41,7 +41,7 @@
 .library-title-icon {
   display: inline-flex;
   margin-bottom: 12px;
-  font-size: 30px;
+  font-size: var(--display-md);
 }
 .library-title-icon svg {
   width: 32px;
@@ -214,7 +214,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  font-size: 24px;
+  font-size: var(--display-sm);
 }
 .library-book-title {
   margin: 10px 14px 4px;
@@ -906,7 +906,7 @@ span.book-nav-step {
     width: 100%;
   }
   .library-create-field input {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
 }
 

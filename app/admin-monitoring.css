@@ -30,7 +30,7 @@
   background: none;
   color: var(--secondary);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
@@ -135,7 +135,7 @@
   gap: 6px;
   min-width: 0;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .mon-kpi-label svg {
@@ -146,7 +146,7 @@
   color: var(--danger);
 }
 .mon-kpi-value {
-  font-size: 24px;
+  font-size: var(--display-sm);
   font-weight: 620;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -156,7 +156,7 @@
   text-overflow: ellipsis;
 }
 .mon-kpi-value small {
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 500;
   letter-spacing: 0;
   color: var(--muted);
@@ -176,7 +176,7 @@
 }
 .mon-kpi-note {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 .mon-kpi-trend {
@@ -188,7 +188,7 @@
   margin-bottom: 4px;
 }
 .mon-kpi-meter.bad .mon-share-fill {
-  fill: #d1544f;
+  fill: var(--paint-red-60);
 }
 /* A narrow tile: the trend or meter across the tile below the text, never
    beside a line that runs under it. */
@@ -210,7 +210,7 @@
 .mon-delta {
   display: block;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
@@ -227,7 +227,7 @@
   color: var(--danger);
 }
 [data-theme="dark"] .mon-kpi-meter.bad .mon-share-fill {
-  fill: #eb6e6e;
+  fill: var(--paint-red-70);
 }
 /* An arrow up reads backwards in right-to-left text: mirror it. */
 [dir="rtl"] .mon-delta svg {
@@ -244,7 +244,7 @@
   align-items: center;
   gap: 8px 14px;
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .mon-errors-slot {
   display: inline-flex;
@@ -297,26 +297,26 @@
 }
 .mon-error-where {
   overflow: hidden;
-  font: 12px/1.4 var(--font-mono);
+  font: var(--text-sm)/1.4 var(--font-mono);
   color: var(--secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .mon-error-what {
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .mon-error-what strong {
   font-weight: 600;
-  color: #b23b37;
+  color: var(--danger);
 }
 [data-theme="dark"] .mon-error-what strong {
-  color: #f19a96;
+  color: var(--danger);
 }
 .mon-error-main small {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .mon-error-count {
   display: grid;
@@ -325,7 +325,7 @@
   width: 92px;
 }
 .mon-error-count strong {
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -351,13 +351,13 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--text) 4%, var(--bg));
-  font: 12px/1.55 var(--font-mono);
+  font: var(--text-sm)/1.55 var(--font-mono);
   white-space: pre;
   user-select: text;
 }
 .mon-error-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .mon-error-actions {
   display: flex;
@@ -365,7 +365,7 @@
   gap: 8px;
 }
 .mon-error-body code {
-  font: 12px var(--font-mono);
+  font: var(--text-sm) var(--font-mono);
   user-select: all;
 }
 /* Restarts (monitoring-restarts.tsx): the date is no error, the log scrolls. */
@@ -402,7 +402,7 @@
   min-height: 34px;
   padding: 4px 0;
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .mon-queues li:first-child {
   border-top: 0;
@@ -411,16 +411,16 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #3f9d63;
+  background: var(--paint-green-60);
 }
 .mon-queues li.info i {
   background: var(--chart-1);
 }
 .mon-queues li.warn i {
-  background: #d9a32c;
+  background: var(--warn);
 }
 .mon-queues li.error i {
-  background: #d1544f;
+  background: var(--danger-solid);
 }
 .mon-queues li.off i {
   background: color-mix(in srgb, var(--muted) 55%, transparent);
@@ -434,10 +434,10 @@
   font-variant-numeric: tabular-nums;
 }
 .mon-queues li.warn strong {
-  color: #6f5b22;
+  color: var(--warn-text);
 }
 [data-theme="dark"] .mon-queues li.warn strong {
-  color: #f2c27a;
+  color: var(--warn-text);
 }
 
 /* ---------- Chat & calls (monitoring-comms.tsx) ---------- */
@@ -472,7 +472,7 @@
 }
 .mon-comms-chart h4 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .mon-comms-chart > .mon-small {
@@ -538,7 +538,7 @@
     grid-column: 1 / -1;
   }
   .mon-kpi-value {
-    font-size: 21px;
+    font-size: var(--text-xl);
   }
 }
 @container main (max-width: 340px) {

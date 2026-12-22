@@ -45,7 +45,7 @@
   transform: scale(1.2);
 }
 .assistant-dots li.assistant-dot-proposal {
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .assistant-count {
   color: var(--secondary);
@@ -73,7 +73,7 @@
 }
 .assistant-question h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 650;
 }
 .assistant-question h3:focus {

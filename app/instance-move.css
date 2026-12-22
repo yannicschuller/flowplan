@@ -125,16 +125,16 @@
   overflow-wrap: anywhere;
 }
 .move-check.error {
-  border-color: #e3b4b5;
+  border-color: var(--danger-border);
 }
 .move-check.warn {
-  border-color: #ead7a8;
+  border-color: var(--warn-border);
 }
 [data-theme="dark"] .move-check.error {
-  border-color: #6b3436;
+  border-color: var(--danger-border);
 }
 [data-theme="dark"] .move-check.warn {
-  border-color: #5a4720;
+  border-color: var(--warn-border);
 }
 /* The banner of a read-only or moved instance: not to be hidden. */
 .move-banner {
@@ -150,10 +150,10 @@
   width: max-content;
   max-width: min(680px, calc(100vw - 32px));
   padding: 8px 14px;
-  border: 1px solid #ead7a8;
+  border: 1px solid var(--paint-yellow-90-4);
   border-radius: var(--radius-md);
-  background: #fbf1dc;
-  color: #4d3f17;
+  background: var(--paint-yellow-95);
+  color: var(--paint-yellow-35);
   box-shadow: var(--shadow);
   font-size: var(--text-md);
 }
@@ -163,9 +163,9 @@
   overflow-wrap: anywhere;
 }
 [data-theme="dark"] .move-banner {
-  border-color: #5a4720;
-  background: #3a2c14;
-  color: #f2d9a8;
+  border-color: var(--paint-yellow-40);
+  background: var(--paint-yellow-30);
+  color: var(--paint-yellow-90-4);
 }
 @media (max-width: 640px) {
   .move-check {

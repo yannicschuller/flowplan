@@ -95,13 +95,17 @@ nehmen die Stufen aus `app/globals.css`, keine festen px-Werte:
 | Ecken | `--radius-xs` 4 · `--radius-sm` 6 · `--radius-md` 8 · `--radius-lg` 12 px · `--radius-full` |
 | Höhen von Bedienelementen | `--control-sm` 28 · `--control-md` 32 · `--control-lg` 36 px, Touch `--control-touch` 44 px |
 | Abstände | `--space-1` … `--space-8` (4 … 32 px in 4er-Schritten) |
-| Farben | nur Tokens (siehe oben) |
+| Große Zahlen und Titel | `--display-sm` 24 · `--display-md` 28 · `--display-lg` 34 · `--display-xl` 42 px (überall gleich) |
+| Zahlen in Zählern | `--badge-text` 10 px (wächst auf dem Telefon nicht mit) |
+| Farben | nur Tokens (siehe oben); Zustände `--danger*`, `--warn*`, `--ok*`; Farben, die in Hell und Dunkel gleich bleiben (Papier, Zeichnungen, Code, dunkle Bühnen, Schatten), aus `app/palette.css` |
 
 `tests/css-scale.test.ts` zählt feste px-Ecken, px-Schriftgrößen und
 Hex-Farben pro Datei; bestehende Stellen stehen in
 `tests/fixtures/css-scale-allowlist.json`, und diese Liste darf nur
-kleiner werden. Feste Schriftgrößen werden bereichsweise auf die Tokens
-umgestellt, weil die kleinen Stufen auf dem Telefon wachsen.
+kleiner werden. Dort bleiben nur Größen, die nicht mitwachsen dürfen:
+Inhalte auf dem Whiteboard (Maße des Boards), Überschriften im Dokument
+(eigene Skala mit `--text-scale`), Miniaturen und der Druck, dazu die
+Standardwerte in `var(--accent, #…)`.
 
 ## Logo
 

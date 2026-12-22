@@ -48,12 +48,12 @@
   color: var(--secondary);
 }
 .sftp-hostkey.changed {
-  border-color: #e3b4b5;
-  background: #fcf1f1;
+  border-color: var(--paint-red-80);
+  background: var(--paint-red-95-2);
 }
 [data-theme="dark"] .sftp-hostkey.changed {
-  border-color: #6b3436;
-  background: #2c1a1b;
+  border-color: var(--paint-red-40);
+  background: var(--paint-red-25);
 }
 
 /* The setup screen. */
@@ -101,7 +101,7 @@
 .setup-restore-tabs button.active {
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 3px #1d1a1414;
+  box-shadow: 0 1px 3px var(--shade-8);
 }
 .setup-restore-key {
   display: grid;

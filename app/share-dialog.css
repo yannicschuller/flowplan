@@ -99,7 +99,7 @@
 .sh-tabs [role="tab"][aria-selected="true"] {
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 1px 3px #1d1a1426;
+  box-shadow: 0 1px 3px var(--shade-14);
 }
 .sh-tabs [role="tab"]:focus-visible {
   outline: 2px solid var(--blue);

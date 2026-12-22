@@ -41,7 +41,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.45;
 }
 .comment-margin-card[data-placed]:not([data-hidden]) {
@@ -49,12 +49,12 @@
   transition: translate var(--motion-base, 0.2s) var(--ease-standard, ease);
 }
 .comment-margin-card:not(.active):hover {
-  border-color: var(--comment-line, #dab234);
+  border-color: var(--comment-line, var(--paint-yellow-80));
 }
 .comment-margin-card.active {
   z-index: 2;
   padding: 10px 12px 12px;
-  border-color: var(--comment-line, #dab234);
+  border-color: var(--comment-line, var(--paint-yellow-80));
   box-shadow: var(--shadow);
 }
 .comment-margin-summary {
@@ -75,7 +75,7 @@
 }
 .comment-margin-author strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,7 +91,7 @@
 }
 .comment-margin-replies {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .comment-margin-collapse {
   position: absolute;
@@ -116,7 +116,7 @@
   margin: 4px 0;
 }
 :is(.comment-margin-card, .comment-popover-body) .inline-comment-actions .button.compact {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 :is(.comment-margin-card, .comment-popover-body) .comment-composer {
   margin: 8px 0;
@@ -135,12 +135,12 @@
 /* The passage of the open card or popover, more strongly than the others. */
 .editor-wrapper.with-comment-margin .inline-comment-active,
 .editor-wrapper[data-comment-popover] .inline-comment-active {
-  background: var(--comment-active, #f8d664cc);
-  border-bottom-color: var(--comment-active-line, #c3961c);
+  background: var(--comment-active, var(--paint-yellow-90-a80));
+  border-bottom-color: var(--comment-active-line, var(--paint-yellow-70));
 }
 .editor-wrapper.with-comment-margin img.inline-comment-active,
 .editor-wrapper[data-comment-popover] img.inline-comment-active {
-  outline-color: var(--comment-active-line, #c3961c);
+  outline-color: var(--comment-active-line, var(--paint-yellow-70));
 }
 
 /* ===== Colours of text comment threads (#450, lib/comment-colors.ts).
@@ -266,11 +266,11 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border: 1px solid var(--comment-line, #dab234);
+  border: 1px solid var(--comment-line, var(--paint-yellow-80));
   border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--comment-count, var(--secondary));
-  font: 700 11px/16px var(--font-ui);
+  font: 700 var(--text-xs)/16px var(--font-ui);
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;
@@ -303,9 +303,9 @@
   display: inline-block;
   width: 14px;
   height: 14px;
-  border: 1px solid var(--comment-line, #dab234);
+  border: 1px solid var(--comment-line, var(--paint-yellow-80));
   border-radius: 50%;
-  background: var(--comment-swatch, #f8d664);
+  background: var(--comment-swatch, var(--paint-yellow-90));
 }
 .comment-color-choices {
   display: inline-flex;
@@ -343,12 +343,12 @@
   max-height: var(--popover-max-height, 70vh);
   overflow: hidden;
   padding: 10px 2px 2px 12px;
-  border: 1px solid var(--comment-line, #dab234);
+  border: 1px solid var(--comment-line, var(--paint-yellow-80));
   border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.45;
   text-align: left;
 }
@@ -383,7 +383,7 @@
   border-width: 1px 0 0;
   border-color: var(--border);
   border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-  font-size: 14px;
+  font-size: var(--text-base);
   animation: sheet-in var(--motion-slow, 0.25s) var(--ease-standard, ease) backwards;
 }
 /* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at
@@ -436,12 +436,12 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
   width: min(280px, calc(100vw - 16px));
   padding: 9px 12px 10px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--comment-line, #dab234);
+  border-left: 3px solid var(--comment-line, var(--paint-yellow-80));
   border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.45;
   text-align: left;
   cursor: pointer;
@@ -457,7 +457,7 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
   }
 }
 .comment-preview:hover {
-  border-color: var(--comment-line, #dab234);
+  border-color: var(--comment-line, var(--paint-yellow-80));
 }
 .comment-preview-author {
   display: flex;
@@ -467,7 +467,7 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
 }
 .comment-preview-author strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -481,7 +481,7 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
   border-radius: var(--radius-full);
   background: var(--hover);
   color: var(--secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 .comment-preview-text {
@@ -495,7 +495,7 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
 }
 .comment-preview-replies {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 /* A thread opened from a highlight below the document scrolls into view
    with some room above it (the toolbar, the window's top). */

@@ -6,7 +6,7 @@
   min-width: 0;
 }
 .move-page-label {
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 500;
 }
 .move-target-picker {
@@ -68,7 +68,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 8px 2px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--muted);
 }
@@ -117,7 +117,7 @@
 }
 .move-target-hint,
 .move-target-path {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--muted);
 }

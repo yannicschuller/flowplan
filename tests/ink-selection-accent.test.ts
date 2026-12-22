@@ -40,6 +40,6 @@ test("the ink selection chrome uses the accent token, not a fixed blue", () => {
 });
 
 test("the selection bar stays dark in both themes, documented as the exception", () => {
-  assert.match(blocks(".ink-selection-bar").join(""), /background: #1d1c23/);
+  assert.match(blocks(".ink-selection-bar").join(""), /background: var\(--bar-dark\)/);
   assert.match(readFileSync("DESIGN.md", "utf8"), /\.ink-selection-bar/);
 });

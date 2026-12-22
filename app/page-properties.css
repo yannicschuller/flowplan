@@ -986,7 +986,7 @@ button.page-tag:focus-visible,
 /* Phones: 16px like every field in a dialog, so iOS does not zoom in. */
 @media (max-width: 767.98px) {
   .search-filters .search-tag-filter > input {
-    font-size: 16px;
+    font-size: var(--text-lg);
     width: 150px;
   }
 }

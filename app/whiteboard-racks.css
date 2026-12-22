@@ -8,16 +8,16 @@
   transition: stroke 0.12s;
 }
 .wb-item.wb-device .wb-rack-port:hover rect:first-child {
-  stroke: #ffd43b;
+  stroke: var(--paint-yellow-90-2);
   stroke-width: 1.4px;
 }
 .wb-item.wb-device.selected .wb-device-body {
-  stroke: #4dabf7;
+  stroke: var(--paint-blue-70-4);
   stroke-opacity: 1;
   stroke-width: 1.5px;
 }
 .wb-item.wb-rack.selected .wb-rack-body {
-  stroke: #4dabf7;
+  stroke: var(--paint-blue-70-4);
   stroke-width: 2px;
 }
 .wb-item.wb-cable .wb-cable-line {
@@ -41,7 +41,7 @@
 .wb-item.wb-cable:hover .wb-cable-end,
 .wb-item.wb-cable.selected .wb-cable-end {
   r: 6px;
-  stroke: #ffd43b;
+  stroke: var(--paint-yellow-90-2);
   stroke-width: 2.5px;
 }
 .wb-cables-hidden .wb-item.wb-cable:not(.selected) {
@@ -54,14 +54,14 @@
 .wb-cable-label span {
   padding: 0 4px;
   border-radius: var(--radius-xs);
-  background: #ffffff;
-  color: #1f2328;
+  background: var(--white);
+  color: var(--paint-grey-25);
   font-weight: 600;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 .wb-rack-focus {
   fill: none;
-  stroke: #fab005;
+  stroke: var(--paint-yellow-80-2);
   pointer-events: none;
 }
 
@@ -81,7 +81,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.2;
   text-align: center;
   cursor: grab;
@@ -129,17 +129,17 @@
 .wb-rack-preview {
   width: 100%;
   height: 26px;
-  border-radius: 3px;
-  background: #16191d;
+  border-radius: var(--radius-xs);
+  background: var(--paint-grey-25-2);
 }
 .wb-rack-lib-name {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.25;
 }
 .wb-rack-lib-device small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .wb-rack-lib-delete {
   position: absolute;
@@ -164,7 +164,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   padding: 5px 9px;
 }
 
@@ -211,7 +211,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 /* Text fields: spaced like the fields that are labels (globals.css). */
 .wb-rack-field.text {
@@ -234,11 +234,11 @@
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .wb-rack-form textarea {
   resize: vertical;
@@ -296,7 +296,7 @@
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-toggle button.active {
   background: var(--bg);
@@ -317,7 +317,7 @@
   border: 1px solid var(--border);
 }
 .wb-rack-totals dt {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .wb-rack-totals dd {
@@ -328,11 +328,11 @@
 .wb-rack-totals .over,
 .wb-rack-load.over,
 .wb-rack-port-link .over {
-  color: #c92a2a;
+  color: var(--paint-red-55-2);
 }
 .wb-rack-totals .over {
-  border-color: #ffa8a8;
-  background: #fff5f5;
+  border-color: var(--paint-red-80-3);
+  background: var(--paint-red-95-2);
 }
 [data-theme="dark"] .wb-rack-totals .over {
   background: rgba(250, 82, 82, 0.12);
@@ -342,19 +342,19 @@
 [data-theme="dark"] .wb-rack-load.over,
 [data-theme="dark"] .wb-rack-port-link .over,
 [data-theme="dark"] .wb-rack-warnings p {
-  color: #ff8787;
+  color: var(--paint-red-75);
 }
 .wb-rack-load {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-warnings p {
   display: flex;
   gap: 6px;
   align-items: flex-start;
   margin: 0 0 4px;
-  font-size: 12.5px;
-  color: #c92a2a;
+  font-size: var(--text-md);
+  color: var(--paint-red-55-2);
 }
 .wb-rack-warnings svg {
   flex: none;
@@ -380,7 +380,7 @@
   padding: 6px 8px;
   text-align: left;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-devices button:hover {
   background: var(--hover);
@@ -399,12 +399,12 @@
 }
 .wb-rack-devices .clash .name::after {
   content: " !";
-  color: #e03131;
+  color: var(--paint-red-60-2);
   font-weight: 700;
 }
 .wb-rack-where {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-form .link {
   padding: 0;
@@ -446,7 +446,7 @@
 }
 .wb-rack-port-main select,
 .wb-rack-connect select {
-  font-size: 12px;
+  font-size: var(--text-sm);
   min-width: 0;
 }
 .wb-rack-port-extra {
@@ -457,11 +457,11 @@
 }
 .wb-rack-ports input {
   padding: 4px 6px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .wb-rack-port-link {
   padding-left: 14px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .wb-rack-port-main .icon {
   display: inline-flex;
@@ -478,14 +478,14 @@
   width: 9px;
   height: 9px;
   border-radius: 2px;
-  background: #343a40;
+  background: var(--paint-violet-35);
   vertical-align: baseline;
 }
 .wb-rack-port-dot.fibre {
-  background: #15aabf;
+  background: var(--paint-teal-70-2);
 }
 .wb-rack-port-dot.power {
-  background: #f08c00;
+  background: var(--paint-orange-75-3);
   border-radius: 50%;
 }
 .wb-rack-connect {
@@ -501,7 +501,7 @@
 }
 .wb-rack-add-ports summary {
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 .wb-rack-add-ports[open] {
@@ -514,7 +514,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-ends {
   display: grid;
@@ -530,7 +530,7 @@
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-ends dt {
   font-weight: 700;
@@ -581,7 +581,7 @@
   max-height: min(60vh, 560px);
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .wb-rack-table-wrap > p {
   margin: 0;
@@ -590,7 +590,7 @@
 .wb-rack-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-rack-table th {
   position: sticky;
@@ -678,7 +678,7 @@
     grid-column: 1 / -1;
   }
   .wb-rack-table {
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .wb-rack-table th button,
   .wb-rack-table th:not(:has(button)),
@@ -690,7 +690,7 @@
   }
   .wb-rack-sheet .wb-rack-form input,
   .wb-rack-sheet .wb-rack-form textarea {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
   .wb-rack-port-main {
     grid-template-columns: 10px minmax(0, 1fr) 76px 70px auto;
@@ -700,7 +700,7 @@
 /* ---- network fields and roles (#187) ---- */
 .wb-field-error {
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 .wb-rack-form [aria-invalid="true"],
@@ -714,7 +714,7 @@
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 .wb-rack-roles:focus-within {
@@ -737,17 +737,17 @@
   gap: 2px;
   max-width: 100%;
   padding: 1px 4px 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-light);
   color: var(--accent-strong, var(--blue));
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
 .wb-rack-role button {
   display: inline-flex;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: inherit;
 }
 .wb-rack-role button:hover {
@@ -764,9 +764,9 @@
   gap: 3px;
   padding: 2px 8px;
   border: 1px dashed var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--secondary, var(--muted));
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .wb-rack-role-suggestions button:hover {
   border-style: solid;
@@ -782,7 +782,7 @@
   min-width: 0;
 }
 .wb-rack-port-extra.net .wb-field-error {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 /* ---- the device card on the board (#187) ---- */
@@ -801,7 +801,7 @@
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   line-height: 1.4;
   text-align: start;
 }
@@ -830,7 +830,7 @@
 }
 .wb-device-card-head strong {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-base);
   overflow-wrap: anywhere;
 }
 .wb-device-card-head small {
@@ -840,8 +840,8 @@
   width: 10px;
   height: 30px;
   margin-top: 2px;
-  border-radius: 3px;
-  background: #3b5bdb;
+  border-radius: var(--radius-xs);
+  background: var(--paint-blue-55-2);
 }
 .wb-device-card-close,
 .wb-device-card-copy {
@@ -896,7 +896,7 @@
   justify-content: space-between;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .wb-device-card-notes {
   margin: 0;
@@ -905,15 +905,15 @@
   color: var(--secondary, var(--muted));
 }
 [data-theme="dark"] .wb-field-error {
-  color: #ff8787;
+  color: var(--paint-red-75);
 }
 [data-theme="dark"] .wb-rack-form [aria-invalid="true"],
 [data-theme="dark"] .wb-rack-ports [aria-invalid="true"] {
-  border-color: #ff8787;
+  border-color: var(--paint-red-75);
 }
 .wb-rack-table-net {
   display: block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--muted);
 }

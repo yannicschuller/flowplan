@@ -52,7 +52,7 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
       {!displays ? (
         <p role="status">{t("Lädt …", "Loading …")}</p>
       ) : !displays.length ? (
-        <p>{t("Gerade ist kein Bildschirm an, der zum Präsentieren freigegeben ist.", "No display that is opened for presenting is on right now.")}</p>
+        <p>{t("Gerade ist kein Display an, auf dem du präsentieren darfst. Schalte deines ein und versuch es noch einmal.", "No display you may present on is on right now. Switch yours on and try again.")}</p>
       ) : (
         <ul className="present-dialog-list">
           {displays.map((display) => (

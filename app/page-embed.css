@@ -20,7 +20,7 @@
   gap: 6px;
   min-height: 28px;
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 .page-embed-source {
@@ -117,13 +117,13 @@ a.page-embed-source:hover .page-embed-title {
   margin: 4px 0;
   color: var(--muted);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .page-embed-hint {
   margin: 6px 0 0;
   color: var(--muted);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--text-sm);
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
@@ -141,7 +141,7 @@ a.page-embed-source:hover .page-embed-title {
   border-radius: var(--radius-md);
   background: var(--surface);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 .page-embed-field {
   display: grid;
@@ -150,7 +150,7 @@ a.page-embed-source:hover .page-embed-title {
 }
 .page-embed-label {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 .page-embed-hits {

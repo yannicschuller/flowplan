@@ -63,7 +63,10 @@ and state, always `kind: "wall"` and `room: null`. The rules:
   is no longer the member's.
 - Pairing and changing need a membership (not as a guest) in the display's
   workspace. Refused with 403: rooms, doors, the room overview, opening for
-  presenting, laptop screens. Removing always works.
+  everybody's presentations, laptop screens. Removing always works.
+- The owner presents on it without that switch (`presentable()` in
+  `lib/displays/store.ts`), pages of the workspace it is paired in, while
+  members may have displays of their own. Nobody else is offered it.
 - 10 displays per person; members together leave the last 100 of the
   instance's 500 to the administration.
 - A message sent by a member ends with their membership, as their content does.
@@ -523,6 +526,10 @@ own title on a display of one's own. `listens: true`: a display of one's own
 - **Show who sent it** all the time, and a button that ends it:
   `POST /api/display/call/leave { "callId" }`, also before it has joined. This
   ends the sending and frees the room.
+- **Standby ends it too.** When the display goes to standby or its app leaves
+  the screen, it sends `call/leave`: no call goes on where nobody sees it, and
+  the room is free. It does not come back when the display wakes up; whoever
+  sent it sends it again.
 - **The end**: `sent` is null, or has another `id`; the event `ended` and 410
   come as well. Do not join the same `id` again after ending it here. After a
   temporary failure try again every 10 seconds while the state still has it.

@@ -59,7 +59,7 @@
   color: var(--secondary);
 }
 .study-count strong {
-  font-size: 28px;
+  font-size: var(--display-md);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -313,7 +313,7 @@
   z-index: 2;
   transform: translate(-50%, -50%);
   font-weight: 650;
-  font-size: 30px;
+  font-size: var(--display-md);
   line-height: 1.2;
   padding: 6px 22px;
   border-radius: var(--radius-lg);
@@ -351,11 +351,11 @@
   border-radius: var(--radius-md);
 }
 .study-front .study-text {
-  font-size: 26px;
+  font-size: var(--display-md);
   line-height: 1.35;
 }
 .study-back .study-text {
-  font-size: 21px;
+  font-size: var(--text-xl);
   line-height: 1.45;
 }
 .study-text {
@@ -364,7 +364,7 @@
 }
 /* A revealed cloze card: its text in the question's size, so it stays. */
 .study-front.study-back .study-text {
-  font-size: 26px;
+  font-size: var(--display-md);
   line-height: 1.35;
 }
 .study-back hr {
@@ -417,7 +417,7 @@
 }
 .study-reveal kbd,
 .study-rate kbd {
-  font-size: 11px;
+  font-size: var(--text-xs);
   opacity: 0.75;
 }
 .study-ratings {
@@ -472,7 +472,7 @@
 .study-summary h2 {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: 34px;
+  font-size: var(--display-lg);
   margin: 0;
 }
 .study-summary p {
@@ -516,7 +516,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 24px;
+  font-size: var(--display-sm);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -562,7 +562,7 @@
   background: color-mix(in srgb, var(--rating) 10%, transparent);
 }
 .study-spread-legend strong {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text);
 }
@@ -626,13 +626,13 @@
     padding: 22px 18px 24px;
   }
   .study-front .study-text {
-    font-size: 22px;
+    font-size: var(--text-xl);
   }
   .study-back .study-text {
-    font-size: 18px;
+    font-size: var(--text-lg);
   }
   .study-front.study-back .study-text {
-    font-size: 22px;
+    font-size: var(--text-xl);
   }
   .study-rate kbd,
   .study-reveal kbd {
@@ -663,7 +663,7 @@
     gap: 8px 18px;
   }
   .study-count strong {
-    font-size: 24px;
+    font-size: var(--display-sm);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -725,7 +725,7 @@
   cursor: text;
   background: color-mix(in srgb, var(--study-new) 14%, transparent);
   border-bottom: 1.5px dashed var(--study-new);
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
 }
 [contenteditable="true"] [data-cloze] * {
   color: inherit !important;
@@ -772,7 +772,7 @@
   margin: 0 auto;
 }
 .study-typed-input {
-  font-size: 18px;
+  font-size: var(--text-lg);
   padding: 10px 12px;
   text-align: center;
   border-radius: var(--radius-md);
@@ -799,7 +799,7 @@
 }
 .study-diff {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 17px;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 .study-diff del {
@@ -830,7 +830,7 @@
   min-height: 44px;
 }
 .study-choice kbd {
-  font-size: 11px;
+  font-size: var(--text-xs);
   opacity: 0.7;
 }
 .study-choice:disabled {
@@ -1206,7 +1206,7 @@
   margin-bottom: 8px;
 }
 .study-stat strong {
-  font-size: 24px;
+  font-size: var(--display-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
@@ -1294,7 +1294,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: 32px;
+  font-size: var(--display-lg);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1318,7 +1318,7 @@
 }
 .study-today .study-screen-total h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 .study-screen-total .study-deck-counts {
@@ -1432,7 +1432,7 @@
   color: var(--secondary);
 }
 .home-study-total strong {
-  font-size: 26px;
+  font-size: var(--display-md);
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -1457,7 +1457,7 @@
     flex-wrap: wrap;
   }
   .study-screen-head h1 {
-    font-size: 26px;
+    font-size: var(--display-md);
   }
   .study-heatmap > :nth-child(-n + 182) {
     display: none;
@@ -1539,8 +1539,8 @@
 /* Texts on the picture (Anki's text shapes): shown, never asked – dark on a
    light halo, readable on any picture, above the masks. */
 .occlusion-text {
-  fill: #1d1b20;
-  stroke: #ffffffe6;
+  fill: var(--paint-grey-25-2);
+  stroke: var(--light-90);
   stroke-width: 0.22em;
   stroke-linejoin: round;
   paint-order: stroke;
@@ -1627,7 +1627,7 @@
   user-select: none;
 }
 .occlusion-edit-mask.selected .occlusion-number {
-  fill: #ffffff;
+  fill: var(--white);
 }
 .occlusion-draft {
   fill: var(--occlusion-asked);
@@ -1641,7 +1641,7 @@ polyline.occlusion-draft {
   fill: none;
 }
 .occlusion-vertex {
-  fill: #ffffff;
+  fill: var(--white);
   stroke: var(--occlusion-asked-line);
   stroke-width: 2px;
   pointer-events: none;
@@ -1650,7 +1650,7 @@ polyline.occlusion-draft {
   fill: var(--occlusion-asked);
 }
 .occlusion-handle {
-  fill: #ffffff;
+  fill: var(--white);
   stroke: var(--blue);
   stroke-width: 2px;
 }
@@ -1753,13 +1753,13 @@ polyline.occlusion-draft {
   padding: 0 6px;
   border-radius: var(--radius-full);
   background: var(--occlusion-other);
-  color: #3a2c05;
+  color: var(--paint-yellow-30);
   font-weight: 700;
   font-size: var(--text-md);
 }
 .occlusion-list li.selected .occlusion-badge {
   background: var(--occlusion-asked);
-  color: #ffffff;
+  color: var(--white);
 }
 .occlusion-alt {
   display: grid;
@@ -2058,7 +2058,7 @@ polyline.occlusion-draft {
     flex: 1 1 100%;
     justify-content: center;
     min-height: 48px;
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
 }
 
@@ -2095,7 +2095,7 @@ body:has(.modal.study-over) .modal-overlay {
   position: absolute;
   top: 10px;
   right: 12px;
-  font-size: 18px;
+  font-size: var(--text-lg);
   line-height: 1;
 }
 .study-focus-note {
@@ -2118,7 +2118,7 @@ body:has(.modal.study-over) .modal-overlay {
   padding: 1px 7px;
   border-radius: var(--radius-full);
   border: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .study-badge.leech {
@@ -2147,7 +2147,7 @@ body:has(.modal.study-over) .modal-overlay {
 }
 .study-info-grid dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .study-info-grid dd {
   margin: 2px 0 0;
@@ -2243,7 +2243,7 @@ body:has(.modal.study-over) .modal-overlay {
 }
 .study-list-back {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .study-list-table tr.is-suspended .study-list-front {
@@ -2327,7 +2327,7 @@ body:has(.modal.study-over) .modal-overlay {
   .study-list-table td[data-label] {
     display: flex;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .study-list-table td[data-label]::before {
     content: attr(data-label) ":";
@@ -2417,7 +2417,7 @@ body:has(.modal.study-over) .modal-overlay {
 /* The search's terms, folded away under the field. */
 .study-search-help {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .study-search-help summary {
   cursor: pointer;
@@ -2488,7 +2488,7 @@ body:has(.modal.study-over) .modal-overlay {
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .study-custom-note svg {
   flex: none;

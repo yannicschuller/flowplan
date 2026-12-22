@@ -118,7 +118,7 @@ a.wb-mention:hover {
 }
 .wb-tag {
   flex: none;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 1px 7px;
   font-size: 11px;
   font-weight: 600;
@@ -140,7 +140,7 @@ a.wb-mention:hover {
   border-radius: 50%;
   background: var(--blue);
   color: var(--on-accent);
-  box-shadow: 0 1px 3px #0003;
+  box-shadow: 0 1px 3px var(--shade-20);
   cursor: pointer;
 }
 .wb-link-badge:hover {
@@ -153,7 +153,7 @@ a.wb-mention:hover {
   overflow: hidden;
   font-size: 12px;
   line-height: 1.4;
-  color: #495057;
+  color: var(--paint-grey-45);
   margin-top: 4px;
 }
 
@@ -182,7 +182,7 @@ a.wb-mention:hover {
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: none;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--paint-grey-95-2);
   padding: 8px 8px 12px 0;
   scrollbar-width: thin;
 }
@@ -213,7 +213,7 @@ a.wb-mention:hover {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #868e96;
+  color: var(--paint-grey-65);
 }
 /* The card stays white on the light canvas in dark mode: its document
    keeps the light colours. */
@@ -225,7 +225,7 @@ a.wb-mention:hover {
   --text: #1d1c22;
   --muted: #6f6b78;
   --secondary: #5e5a66;
-  color: #212529;
+  color: var(--paint-grey-25);
   color-scheme: light;
 }
 .wb-dark-canvas .wb-pagecard-scroll {
@@ -241,9 +241,9 @@ a.wb-mention:hover {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  color: #ffffff;
+  color: var(--white);
   font-size: 13px;
 }
 .wb-embed-preview {
@@ -252,10 +252,10 @@ a.wb-mention:hover {
   gap: 8px;
   padding: 14px;
   text-align: center;
-  background: radial-gradient(circle at 50% 35%, #374151, #1f2937 70%);
+  background: radial-gradient(circle at 50% 35%, var(--paint-blue-35-2), var(--paint-grey-30) 70%);
 }
 .wb-embed-preview small {
-  color: #ced4da;
+  color: var(--paint-grey-90);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-size: 11px;
@@ -272,20 +272,20 @@ a.wb-mention:hover {
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1f2937;
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--paint-grey-30);
   font-weight: 600;
   cursor: pointer;
 }
 .wb-embed-load:hover {
-  background: #e7f5ff;
+  background: var(--paint-grey-95-3);
 }
 .wb-embed-open {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #dbe4ff;
+  color: var(--paint-blue-90);
   font-size: 12px;
   text-decoration: none;
 }
@@ -294,7 +294,7 @@ a.wb-mention:hover {
 }
 .wb-embed-note {
   font-size: 11px;
-  color: #adb5bd;
+  color: var(--paint-blue-80);
   max-width: 320px;
 }
 .wb-embed-bar {
@@ -304,7 +304,7 @@ a.wb-mention:hover {
   height: 28px;
   flex: none;
   padding: 0 6px 0 10px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: move;
 }
 .wb-embed-bar span {
@@ -315,7 +315,7 @@ a.wb-mention:hover {
   white-space: nowrap;
 }
 .wb-embed-live .wb-embed-bar {
-  background: #111827;
+  background: var(--paint-blue-20);
 }
 .wb-embed-bar button {
   display: inline-flex;
@@ -325,29 +325,29 @@ a.wb-mention:hover {
   cursor: pointer;
 }
 .wb-embed-bar button:hover:not(:disabled) {
-  background: #ffffff22;
+  background: var(--light-14);
 }
 .wb-embed iframe {
   flex: 1;
   width: 100%;
   border: 0;
-  background: #000000;
+  background: var(--black);
 }
 .wb-pdf {
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
-  color: #1f2937;
+  color: var(--paint-grey-30);
   overflow: hidden;
   border-radius: var(--radius-md);
 }
 .wb-pdf .wb-embed-bar {
-  background: #f1f3f5;
-  border-bottom: 1px solid #dee2e6;
+  background: var(--paint-grey-95);
+  border-bottom: 1px solid var(--paint-grey-90-2);
 }
 .wb-pdf .wb-embed-bar button:hover:not(:disabled) {
-  background: #dee2e6;
+  background: var(--paint-grey-90-2);
 }
 .wb-pdf-nav {
   display: inline-flex;
@@ -361,14 +361,14 @@ a.wb-mention:hover {
   width: 100%;
   min-height: 0;
   object-fit: contain;
-  background: #ffffff;
+  background: var(--white);
 }
 .wb-pdf .wb-embed-bar .wb-pdf-ink[aria-pressed="true"] {
-  color: #e67700;
+  color: var(--paint-orange-70-2);
 }
 .wb-pdf-failed {
   margin: auto;
-  color: #868e96;
+  color: var(--paint-grey-65);
 }
 
 /* ---------- Groups, search, presenting ---------- */
@@ -390,12 +390,12 @@ a.wb-mention:hover {
 }
 .wb-search-hit {
   fill: none;
-  stroke: #f59f00;
+  stroke: var(--paint-orange-80);
   pointer-events: none;
 }
 .wb-search-hit.current {
-  stroke: #e8590c;
-  fill: #ffd43b22;
+  stroke: var(--paint-orange-65);
+  fill: var(--paint-yellow-90-a13);
 }
 .wb-item.wb-dim {
   opacity: 0.16;
@@ -446,8 +446,8 @@ a.wb-mention:hover {
   bottom: calc(12px + var(--wb-inset-bottom, 0px));
   z-index: 3;
   padding: 4px;
-  border-radius: 10px;
-  background: #f8f9fa;
+  border-radius: var(--radius-md);
+  background: var(--paint-grey-95);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   touch-action: none;
@@ -490,7 +490,7 @@ a.wb-mention:hover {
   color: var(--text);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: var(--text-md);
   animation: menu-in 0.14s var(--ease-out) both;
   overflow: hidden;
 }
@@ -507,7 +507,7 @@ a.wb-mention:hover {
 }
 .wb-side-panel header strong {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 /* The count gets a line of its own under the title. */
 .wb-side-panel header small {
@@ -534,7 +534,7 @@ a.wb-mention:hover {
   gap: 4px;
 }
 .wb-frame-row {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   padding: 4px;
 }
@@ -578,9 +578,9 @@ a.wb-mention:hover {
   width: 96px;
   height: 64px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: #ffffff;
+  background: var(--white);
   overflow: hidden;
   cursor: pointer;
 }
@@ -601,8 +601,8 @@ a.wb-mention:hover {
   min-width: 18px;
   padding: 0 4px;
   border-radius: var(--radius-sm);
-  background: #1f2937cc;
-  color: #ffffff;
+  background: var(--paint-blue-30-a80);
+  color: var(--white);
   font-size: 11px;
   font-weight: 600;
   line-height: 17px;
@@ -687,7 +687,7 @@ p.wb-frame-notes {
   color: var(--text);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: var(--text-md);
   animation: menu-in 0.14s var(--ease-out) both;
 }
 .wb-search-row {
@@ -710,7 +710,7 @@ p.wb-frame-notes {
 .wb-search-row button {
   display: inline-flex;
   padding: 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .wb-search-row button:hover:not(:disabled) {
@@ -722,21 +722,21 @@ p.wb-frame-notes {
 .wb-search-count {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .wb-search-snippet {
   margin: 0;
   padding: 0 8px 2px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .wb-search-snippet mark {
-  background: #ffe066;
-  color: #1f2937;
-  border-radius: 3px;
+  background: var(--paint-yellow-90-5);
+  color: var(--paint-grey-30);
+  border-radius: var(--radius-xs);
 }
 .wb-search-tag {
   display: flex;
@@ -746,11 +746,11 @@ p.wb-frame-notes {
   padding: 4px 8px 2px;
   border-top: 1px solid var(--border);
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .wb-search-tag .fp-select {
   padding: 3px 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 /* ---------- Presenting ---------- */
@@ -773,7 +773,7 @@ p.wb-frame-notes {
   color: var(--text);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 .wb-present-notes p {
   margin: 4px 0 0;
@@ -783,7 +783,7 @@ p.wb-frame-notes {
 .wb-presenter-slide svg {
   display: block;
   max-width: none;
-  background: #ffffff;
+  background: var(--white);
   border-radius: var(--radius-md);
 }
 
@@ -807,7 +807,7 @@ p.wb-frame-notes {
 }
 .wb-link-menu > button {
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   text-align: left;
 }
 .wb-link-menu > button:hover {
@@ -823,7 +823,7 @@ p.wb-frame-notes {
   cursor: pointer;
   border: 0;
   padding: 2px 8px !important;
-  border-radius: 9px !important;
+  border-radius: var(--radius-md) !important;
 }
 .wb-tag.suggestion {
   background: var(--hover);
@@ -850,7 +850,7 @@ p.wb-frame-notes {
 }
 .wb-pdf-pick p {
   margin: 6px 0 10px;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-pdf-pick-grid {
   display: grid;
@@ -876,14 +876,14 @@ p.wb-frame-notes {
 .wb-pdf-pick-page canvas {
   width: 110px;
   min-height: 60px;
-  background: #ffffff;
+  background: var(--white);
   box-shadow: 0 0 0 1px var(--border);
 }
 .wb-pdf-pick-page span {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .wb-pdf-pick-mode {
@@ -951,14 +951,14 @@ p.wb-frame-notes {
 .wb-crop-shade {
   position: absolute;
   inset: 0;
-  background: #000a;
+  background: var(--shade-70);
   pointer-events: none;
 }
 .wb-crop-box {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px #0006;
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px var(--shade-40);
   cursor: move;
 }
 .wb-crop-box:focus-visible {
@@ -968,9 +968,9 @@ p.wb-frame-notes {
   position: absolute;
   width: 16px;
   height: 16px;
-  background: #ffffff;
-  border: 1px solid #1f2937;
-  border-radius: 3px;
+  background: var(--white);
+  border: 1px solid var(--paint-grey-30);
+  border-radius: var(--radius-xs);
 }
 .wb-crop-handle.nw {
   left: -9px;
@@ -1032,11 +1032,11 @@ p.wb-frame-notes {
 }
 .wb-template-categories button {
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 .wb-template-categories button.active {
   border-color: var(--blue);
@@ -1058,7 +1058,7 @@ p.wb-frame-notes {
   gap: 4px;
   align-content: start;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -1076,16 +1076,16 @@ p.wb-frame-notes {
 }
 .wb-template-card .wb-static {
   width: 100%;
-  background: #fafbfc;
+  background: var(--board);
   border-radius: var(--radius-sm);
   pointer-events: none;
 }
 .wb-template-card strong {
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .wb-template-card small {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 .wb-template-delete {
@@ -1134,7 +1134,7 @@ p.wb-frame-notes {
   bottom: calc(6px + var(--wb-inset-bottom, 0px));
   width: auto;
   max-height: 62%;
-  border-radius: 16px 16px 12px 12px;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-lg);
   z-index: 7;
 }
 .whiteboard.wb-layout-dock .wb-side-panel > .sheet-handle {
@@ -1172,7 +1172,7 @@ p.wb-frame-notes {
    these rules give the canvas, its grid and the parts styled here the
    theme's colours. Exports draw a light copy. */
 .wb-connector-label {
-  color: #1f2937;
+  color: var(--paint-grey-30);
 }
 .whiteboard.wb-dark-canvas,
 .wb-static.wb-dark-canvas,
@@ -1293,7 +1293,7 @@ p.wb-frame-notes {
   height: 2.2em;
   border-radius: var(--radius-xs);
   overflow: hidden;
-  background: #1f2937;
+  background: var(--paint-grey-30);
 }
 .wb-cell-card > .wb-cell-thumb {
   background: transparent;
@@ -1310,13 +1310,13 @@ p.wb-frame-notes {
   position: relative;
   display: inline-flex;
   padding: 4px;
-  border-radius: 999px;
-  background: #ffffffe6;
-  color: #1f2937;
+  border-radius: var(--radius-full);
+  background: var(--light-90);
+  color: var(--paint-grey-30);
   cursor: pointer;
 }
 .wb-cell-play:hover {
-  background: #ffffff;
+  background: var(--white);
 }
 
 /* ---------- Link cards (#455) ---------- */
@@ -1325,9 +1325,9 @@ p.wb-frame-notes {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  color: #1f2937;
+  color: var(--paint-grey-30);
   font: 13px system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .wb-linkcard-image {
@@ -1335,7 +1335,7 @@ p.wb-frame-notes {
   min-height: 0;
   width: 100%;
   object-fit: cover;
-  background: #f1f3f5;
+  background: var(--paint-grey-95);
 }
 .wb-linkcard-body {
   display: grid;
@@ -1354,7 +1354,7 @@ p.wb-frame-notes {
   gap: 6px;
   min-width: 0;
   font-size: 11.5px;
-  color: #868e96;
+  color: var(--paint-grey-65);
 }
 .wb-linkcard-site span {
   overflow: hidden;
@@ -1365,7 +1365,7 @@ p.wb-frame-notes {
   width: 14px;
   height: 14px;
   flex: none;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .wb-linkcard-title {
   color: inherit;
@@ -1382,7 +1382,7 @@ p.wb-frame-notes {
 }
 .wb-linkcard-text {
   font-size: 12px;
-  color: #495057;
+  color: var(--paint-grey-45);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1402,9 +1402,9 @@ p.wb-frame-notes {
 .wb-player {
   aspect-ratio: 16 / 9;
   width: 100%;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  background: #000000;
+  background: var(--black);
 }
 .wb-player iframe {
   width: 100%;
@@ -1454,11 +1454,11 @@ p.wb-frame-notes {
   pointer-events: none;
 }
 .wb-text-overflow rect {
-  fill: #e03131;
+  fill: var(--paint-red-60-2);
 }
 .wb-text-overflow path {
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--white);
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1471,7 +1471,7 @@ p.wb-frame-notes {
 }
 .wb-more-menu .wb-arrange-row button {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-align: center;
 }
 .wb-more-menu .wb-arrange-row button.active {
@@ -1479,24 +1479,24 @@ p.wb-frame-notes {
   font-weight: 650;
 }
 .wb-more-menu .wb-size-choice-s {
-  font-size: 10.5px;
+  font-size: var(--text-xs);
 }
 .wb-more-menu .wb-size-choice-l {
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 .wb-more-menu .wb-size-choice-xl {
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 .wb-more-menu .wb-font-serif {
   font-family: "Instrument Serif", Georgia, serif;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 .wb-more-menu .wb-font-mono {
   font-family: "JetBrains Mono", Menlo, monospace;
 }
 .wb-more-menu .wb-font-patrick {
   font-family: "Patrick Hand", "Comic Sans MS", cursive;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 /* ---------- Mind maps (components/whiteboard/mindmap.tsx) ---------- */
@@ -1564,7 +1564,7 @@ p.wb-frame-notes {
   max-width: 420px;
   margin-inline: auto;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -1578,9 +1578,9 @@ p.wb-frame-notes {
   min-width: 0;
   min-height: 48px;
   padding: 4px 2px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.2;
 }
 .wb-mind-dock span {
@@ -1626,7 +1626,7 @@ p.wb-frame-notes {
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 .wb-style-bar :is(.wb-mind-text, .wb-mind-center):disabled {
@@ -1661,18 +1661,18 @@ p.wb-frame-notes {
   transform: translateX(-50%);
   z-index: 3;
   padding: 6px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: nowrap;
   pointer-events: none;
 }
 .wb-mind-hint kbd,
 .wb-mind-keys kbd {
-  font: 11.5px var(--font-mono);
+  font: var(--text-sm) var(--font-mono);
   padding: 1px 5px;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border);
@@ -1691,12 +1691,12 @@ p.wb-frame-notes {
   align-items: center;
   gap: 6px;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .whiteboard:has(> .wb-minimap) .wb-mind-help-toggle {
   bottom: auto;

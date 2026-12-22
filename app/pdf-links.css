@@ -19,7 +19,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: transparent;
   cursor: pointer;
   pointer-events: none;
@@ -60,10 +60,10 @@
   border-right: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  box-shadow: 4px 0 18px #0003;
+  box-shadow: 4px 0 18px var(--shade-20);
 }
 .pdf-viewer-contents-toggle.is-active {
-  background: #ffffff24;
+  background: var(--light-14);
 }
 .pdf-outline ul {
   margin: 0;
@@ -80,7 +80,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
@@ -99,7 +99,7 @@
 }
 .pdf-outline-page {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .pdf-outline-item.level-0 > button {

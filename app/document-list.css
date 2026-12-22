@@ -304,6 +304,6 @@ button.doclist-place:hover {
   }
   .doclist-screen .doclist-filter input {
     /* No zoom into the field on iOS. */
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
 }

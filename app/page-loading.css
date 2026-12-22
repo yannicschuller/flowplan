@@ -108,7 +108,7 @@
   display: block;
   flex: none;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-bottom: 2px solid transparent;
 }
 .sk-view-tab-current {
@@ -329,7 +329,7 @@
 }
 .sk.sk-utility-title {
   width: min(240px, 60%);
-  font-size: 28px;
+  font-size: var(--display-md);
   line-height: 1.2;
 }
 .sk.sk-utility-line {
@@ -385,7 +385,7 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
 }
 .meetings-header h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--display-md);
   line-height: 1.2;
 }
 .meetings-header p {
@@ -398,7 +398,7 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
     padding: 20px 16px 64px;
   }
   .meetings-header h1 {
-    font-size: 24px;
+    font-size: var(--display-sm);
   }
 }
 

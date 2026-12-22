@@ -10,7 +10,7 @@
 .tag.tag-choice {
   min-height: 20px;
   padding: 0 7px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 20px;
   font-weight: 500;
 }
@@ -45,7 +45,7 @@
 .card-properties .tag.tag-choice,
 .tag.tag-choice.page-tag-small {
   min-height: 18px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 18px;
 }
 
@@ -76,7 +76,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .option-colors-list {
   display: flex;
@@ -303,7 +303,7 @@
    before each chip; the option dragged follows the pointer through
    --option-drag-x/--option-drag-y (set from script), a line marks where it lands. */
 .option-order-hint {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .option-colors-list > li {
   position: relative;

@@ -105,7 +105,7 @@ test("the stylesheet: document and comment text use the factor, falling back to 
   for (const [heading, px] of [["h1", 30], ["h2", 24], ["h3", 19], ["h4", 16]] as const)
     assert.match(rule(`.document-editor ${heading}`), new RegExp(`font-size: calc\\(${px}px \\* var\\(--text-scale, 1\\)\\);`), heading);
   assert.match(rule(".document-editor pre"), /font-size: calc\(13px \* var\(--text-scale, 1\)\);/);
-  assert.match(rule(".comment p"), /font-size: calc\(13px \* var\(--text-scale, 1\)\);/);
+  assert.match(rule(".comment p"), /font-size: calc\(var\(--text-md\) \* var\(--text-scale, 1\)\);/);
   assert.match(rule(".comment-rich-body"), /font-size: calc\(1em \* var\(--text-scale, 1\)\);/);
   // Every use falls back to 1, so without a choice nothing changes.
   const uses = css.match(/var\(--text-scale[^)]*\)/g) || [];

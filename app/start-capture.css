@@ -13,7 +13,7 @@
 }
 .start-splash p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 .start-capture {
   box-sizing: border-box;
@@ -34,7 +34,7 @@
 }
 .start-capture-head h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--text-xl);
   line-height: 1.2;
 }
 .start-capture-head .muted {
@@ -50,7 +50,7 @@
 .start-capture-form input,
 .start-capture-form textarea,
 .start-capture-form :is(select, .fp-select) {
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 .start-capture .modal-actions .button {
   min-height: 44px;
