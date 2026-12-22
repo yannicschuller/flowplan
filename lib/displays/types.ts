@@ -29,11 +29,13 @@ export type RenderContext = { sharer: Identity; workspaceId: string; lang: Local
 export type PaletteColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
 
 export type Span = { text: string; bold?: true; italic?: true; strike?: true; code?: true; color?: PaletteColor };
-export type ListItem = { spans: Span[]; depth: number; checked?: boolean };
+// `ordered`: only of a nested list that differs from the list it lies in.
+export type ListItem = { spans: Span[]; depth: number; ordered?: boolean; checked?: boolean };
 export type Block =
   | { type: "heading"; level: 1 | 2 | 3; spans: Span[] }
   | { type: "paragraph"; spans: Span[] }
-  | { type: "list"; ordered: boolean; items: ListItem[] }
+  // `start`: the number an ordered list begins with, when it is not 1.
+  | { type: "list"; ordered: boolean; start?: number; items: ListItem[] }
   | { type: "quote"; blocks: Block[] }
   | { type: "callout"; color: PaletteColor; icon?: string; blocks: Block[] }
   | { type: "code"; text: string; language?: string }
