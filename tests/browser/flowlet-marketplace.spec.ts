@@ -141,8 +141,10 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   await card.getByRole("button", { name: "Im Marketplace veröffentlichen …" }).click();
   const publish = page.getByRole("dialog", { name: "Im Marketplace veröffentlichen" });
   await expect(publish.getByText(/Alle 5 Dateien des Flowlets werden öffentlich/)).toBeVisible({ timeout: 30_000 });
+  // The English title and a summary are required.
+  await publish.getByLabel("Titel (Englisch)").fill("Task list");
+  await publish.getByLabel("Kurzbeschreibung (Englisch)").fill("Tasks of a database.");
   await expect(publish.getByRole("button", { name: "Als Datei herunterladen" })).toBeEnabled();
-  await page.keyboard.press("Escape");
 
   // As if both versions had come from the Marketplace.
   const second = await upload(page, workspaceId, "1.1.0", first.id);
@@ -155,7 +157,8 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   } finally {
     db.close();
   }
-  await page.reload();
+  await page.goto("about:blank");
+  await page.goto("/#settings/extensions");
   await expect(card.getByText("Marketplace, von mara", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(card.getByRole("link", { name: "Nach Updates sehen" })).toHaveAttribute("href", /^https:\/\/marketplace\.flowplan\.org\/t\/task-list(#|$)/);
   await expect(card.getByRole("button", { name: "Im Marketplace veröffentlichen …" })).toHaveCount(0);
