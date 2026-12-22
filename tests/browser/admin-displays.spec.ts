@@ -161,7 +161,7 @@ test("times: windows and playlists by time of day are saved", async ({ page, pla
   await screen.dispose();
 });
 
-test("a member pairs the TV at home from its QR code, fills it and removes it", async ({ page, playwright }) => {
+test("a member pairs the TV at home from its QR code, fills it and removes it", async ({ page, playwright }, info) => {
   setDisplays(true);
   const screen = await playwright.request.newContext({ baseURL: origin() });
   await signIn(page, "Mia Member");
@@ -176,6 +176,7 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
   await expect(group.getByLabel("Art", { exact: true })).toHaveCount(0);
   await expect(group.getByLabel("Raum", { exact: true })).toHaveCount(0);
   await group.getByLabel("Name").fill("Wohnzimmer");
+  await page.screenshot({ path: info.outputPath("pair.png") });
   await group.getByRole("button", { name: "Koppeln" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Wohnzimmer" });
@@ -196,6 +197,7 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
   const renamed = page.getByRole("dialog", { name: "Küche" });
   await expect(renamed).toBeVisible();
   await saved(renamed);
+  await page.screenshot({ path: info.outputPath("general.png") });
 
   const polled = await (await screen.post("/api/display/pair/poll", { data: { pairId: pairing.pairId, secret: pairing.secret } })).json();
   const headers = { Authorization: `Bearer ${polled.token}` };
@@ -205,12 +207,15 @@ test("a member pairs the TV at home from its QR code, fills it and removes it", 
 
   // Switched off for members: it keeps running and can only go.
   await page.getByRole("dialog", { name: "Küche" }).getByRole("button", { name: "Schließen" }).first().click();
+  await group.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("list.png") });
   setDisplays(true, false);
   await page.goto("/#settings/devices/displays");
   await page.reload();
   const row = page.locator(".display-list li", { hasText: "Küche" });
   await expect(row).toBeVisible({ timeout: 30_000 });
   await expect(group).toContainText("Deine Displays laufen weiter");
+  await page.screenshot({ path: info.outputPath("switched-off.png") });
   await expect(page.locator("#pair")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   expect((await screen.get("/api/display/state", { headers })).status()).toBe(200);
