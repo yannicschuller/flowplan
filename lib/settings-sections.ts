@@ -206,6 +206,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
+        title: { de: "Themes", en: "Themes" },
+        keywords: {
+          de: "theme themes design aussehen farben schriften seitenleiste anpassen eigenes theme marketplace importieren exportieren klar lagune atelier notion",
+          en: "theme themes design look colours colors typefaces sidebar customise customize own theme marketplace import export clear lagoon atelier notion",
+        },
+        anchor: "themes",
+      },
+      {
         title: { de: "Ecken", en: "Corners" },
         keywords: { de: "ecken rund eckig abgerundet radius kanten form stil", en: "corners round rounded sharp square radius edges shape style" },
         anchor: "corners",

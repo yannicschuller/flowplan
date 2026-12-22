@@ -1564,13 +1564,13 @@ export async function messageToPage(user: Identity, input: unknown) {
   const { command } = await import("./api");
   const created = (await command(user, { action: "page.create", workspaceId: channel.workspace_id, spaceId, ...(b.parentId ? { parentId: b.parentId } : {}), title, kind: "document" }, true)) as { id: string };
   const { markdownToHtml } = await import("./markdown-import");
-  const { htmlState } = await import("./document-server");
-  const html = `${markdownToHtml(text)}${backLink(channel.id, message.id)}`;
+  const { storedDocument } = await import("./document-server");
+  const stored = storedDocument(`${markdownToHtml(text)}${backLink(channel.id, message.id)}`);
   await run(
     "INSERT INTO documents(page_id,state,html) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET state=excluded.state,html=excluded.html",
     created.id,
-    htmlState(html),
-    html,
+    stored.state,
+    stored.html,
   );
   await run("INSERT INTO chat_links(message_id,page_id,row_id,created_by,created_at) VALUES(?,?,NULL,?,?) ON CONFLICT DO NOTHING", message.id, created.id, user.id, Date.now());
   chatsChanged([channel.id]);

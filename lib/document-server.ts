@@ -645,6 +645,24 @@ export function cleanHtmlState(clean: string) {
   doc.destroy();
   return state;
 }
+// Someone else's HTML (an import, a template, a clip) as a new document: its
+// state and the HTML that state gives, so the stored HTML is what the first
+// save writes. The state keeps marks on text only, not on line breaks or
+// mentions: one <mark> across a <br> becomes two (#1106), and with the
+// importer's own HTML stored, the first save would look like a change.
+export type StoredHtml = { html: string; state: Uint8Array };
+export function storedDocument(html: string): StoredHtml {
+  return storedCleanDocument(cleanHtml(html));
+}
+// The same for HTML that has been through cleanHtml already.
+export function storedCleanDocument(clean: string): StoredHtml {
+  const doc = prosemirrorJSONToYDoc(serverDom().schema, htmlJson(clean || "<p></p>"), "default");
+  try {
+    return { html: clean && stateHtml(doc), state: Y.encodeStateAsUpdate(doc) };
+  } finally {
+    doc.destroy();
+  }
+}
 // Merges a saved update into the stored document. A new page starts as a
 // single empty paragraph (htmlState("") when it is first opened). Content
 // written from scratch for it – "Umwandeln in → Seite", scripts and tests

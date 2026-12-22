@@ -1,5 +1,5 @@
 ---
-keywords: archive, archiving, content upkeep, content manager, stale pages, no owner, overdue reviews, verified, verified until, knowledge base, wiki clean-up
+keywords: archive, archiving, content upkeep, content manager, stale pages, no owner, overdue reviews, verified, verified until, knowledge base, wiki clean-up, broken links, dead links, check links, bookmarks
 ---
 
 # Archive and content upkeep
@@ -49,3 +49,21 @@ Only pages you may read appear.
 When the [owner](/page-tags#owner-and-review-date) of a page with a review date is happy with it, they choose **Mark as verified** – in the hint of the due page or at any time under **… → Owner and review …**. The review date moves on by the rhythm as with **Reviewed**, and everyone reading the page sees “Verified until …” with the next review date at the top. Once that date has come it turns into “Review due”, and the owner is reminded as before. Without a further review date it says “Verified on …”.
 
 If someone else marks the review, someone changes the date by hand or the page gets another owner, the badge goes until the owner confirms again.
+
+## Check links {since=0.16.0}
+
+Collections of links go stale, for example imported [bookmarks](/offline-and-apps#bookmarks). In every database with a URL property, **⋯ → Check links …** finds out which addresses still work. It checks the current view with its filters and search, up to 2,000 links at once. You need edit rights; **Stop** ends the check and keeps what is there already.
+
+| Result | Meaning |
+| --- | --- |
+| Reachable | The page answers. Temporary redirects count as reachable. |
+| Redirected | The address moved for good; the new one is shown next to it. |
+| Broken | The page is gone (404 or 410), or the website no longer exists. |
+| Unclear | Everything else: a sign-in is needed, no answer in time, the site turns checks away, an error. Open the link yourself. |
+
+A click on a result above the list shows only those records. For redirected links, **Take over** puts in the new address, **Take over all** does so for all of them at once. Links that only lead to a start page now are left out of that: their content is usually gone.
+
+Under **Write the result into properties**, Flowplan puts the result into a select property and the date into a date property, existing ones or new ones. Then you can filter by it or edit the broken links together. Before larger changes a version of the database is kept.
+
+> [!NOTE]
+> The server asks for the addresses, not your browser. It signs in nowhere, sends neither cookies nor the name or address of the instance, and does not download the pages. Addresses in private networks (the router, a NAS) are never asked for and are listed as “Unclear”. Each person has at most 150 requests with 20 links each per hour. Nothing is checked automatically in the background.

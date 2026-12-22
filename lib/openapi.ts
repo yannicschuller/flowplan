@@ -142,7 +142,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 // therefore not listed.
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
-  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
+  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels", "workspace.uiTheme", "theme.list", "theme.save", "theme.delete", "theme.choose",
   "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.discoveryFold", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.corners", "profile.installHint", "profile.fullWidthPages", "profile.commentMargin", "profile.subpageList", "profile.pageComments", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto", "profile.nextcloudEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
@@ -158,7 +158,7 @@ export const commandActionNames = [
   "row.create", "row.update", "row.delete", "row.move", "row.schedule", "row.access", "row.appearance",
   "row.recurrence", "row.repeat", "row.detachOccurrence", "row.document.sync", "row.document.rescue", "row.snapshot", "row.snapshot.restore",
   "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge",
-  "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
+  "rows.import", "rows.import.match", "rows.import.relations", "rows.bulk", "rows.linkCheck", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
   "notebook.pictures", "notebook.stickers", "notebook.sticker.save", "notebook.sticker.rename", "notebook.sticker.delete", "notebook.sticker.insert", "notebook.templates", "notebook.template.update", "notebook.template.delete",
@@ -4144,6 +4144,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
 // they are not for API tokens. tests/openapi.test.ts checks that every
 // other handler has at least one path here.
 export const routesOutsideSpec: Record<string, string> = {
+  "app/api/pages/[id]/link-check/handler.ts": "“Check links” of a database (#1176): the server asks foreign addresses, a few at a time for the dialog that shows them; internal to the browser app",
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
   "app/api/issue-sync/hook/[token]/handler.ts": "GitHub/GitLab/Forgejo issue webhooks, verified by their own token and signature",

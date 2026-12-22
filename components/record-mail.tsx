@@ -113,7 +113,7 @@ export function RecordMail({ pageId, rowId, refreshKey, addresses, editable }: {
                   </button>
                   {editable && !attachedKeys.has(`${e.account}:${e.uid}:${e.subject}`) && (
                     <Button size="sm" variant="ghost" icon={<Paperclip aria-hidden />} onClick={() => setAttach(e)}>
-                      {t("Anhängen", "Attach")}
+                      {t("Anhängen", "Attach||mail")}
                     </Button>
                   )}
                 </li>
@@ -248,7 +248,7 @@ function AttachMailDialog({ envelope, pageId, rowId, onClose }: { envelope: List
         <div className="modal-actions">
           <Button onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
           <Button type="submit" variant="primary" loading={busy}>
-            {t("Anhängen", "Attach")}
+            {t("Anhängen", "Attach||mail")}
           </Button>
         </div>
       </form>

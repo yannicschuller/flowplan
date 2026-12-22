@@ -81,6 +81,10 @@ import type { Bootstrap } from "@/lib/types";
 import type { LookChoice, PersonalLook } from "@/lib/workspace-theme";
 import { pendingPatch, type PendingPatch } from "@/lib/pending-patch";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
+import dynamic from "next/dynamic";
+
+// Themes (docs/specs/themes.md): loaded when its tab opens.
+const ThemesSection = dynamic(() => import("./themes"), { ssr: false });
 import { clockPref, formatTimeOfDay, setClockPrefLocal } from "@/lib/clock";
 import { useClockPref, useClockVersion } from "@/lib/use-clock";
 import type { ClockPref } from "@/lib/clock-pref";
@@ -413,10 +417,12 @@ export default function AppearanceSection() {
     <SettingsTabs
       def={SECTION_TABS.appearance}
       label={t("Bereiche von Darstellung & Sprache", "Parts of appearance & language")}
-      names={{ display: t("Darstellung", "Appearance"), navigation: t("Seitenleiste & Öffnen", "Sidebar & opening"), editing: t("Editor", "Editor") }}
+      names={{ display: t("Darstellung", "Appearance"), navigation: t("Seitenleiste & Öffnen", "Sidebar & opening"), "theme-gallery": t("Themes", "Themes"), editing: t("Editor", "Editor") }}
     >
       {(tab) =>
-        tab === "navigation" ? (
+        tab === "theme-gallery" ? (
+          <ThemesSection />
+        ) : tab === "navigation" ? (
           <>
             <SidebarToolsSettings />
             <SettingGroup id="start" title={t("Beim Öffnen", "On opening")}>

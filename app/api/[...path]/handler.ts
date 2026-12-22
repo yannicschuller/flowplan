@@ -70,6 +70,7 @@ import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
 import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
+import { documentCatchUp, vectorParam } from "@/lib/document-catch-up";
 import { watchWorkspace } from "@/lib/workspace-live";
 import { calendarFeed, hasCalendarFeed } from "@/lib/calendar-feed";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -1584,6 +1585,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         : null;
       const generation = z.string().min(1).max(100).parse(url.searchParams.get("generation"));
       const clientId = z.uuid().parse(url.searchParams.get("client"));
+      // The editor's state vector: "ready" carries what it lacks (lib/document-catch-up.ts).
+      const vector = vectorParam(url.searchParams.get("vector"));
       const check = async () => {
         if (rowId) await requireRow(user, pageId, rowId);
         else {
@@ -1625,7 +1628,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
               },
             });
           const send = guard ? guard.send : raw;
-          const unwatch = watchDocument(documentKey(pageId, rowId, generation), clientId, send);
+          const unwatch = watchDocument(
+            documentKey(pageId, rowId, generation),
+            clientId,
+            send,
+            vector ? () => documentCatchUp(pageId, rowId, generation, vector) : undefined,
+          );
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
           // Every keepalive checks session and read access again: whoever

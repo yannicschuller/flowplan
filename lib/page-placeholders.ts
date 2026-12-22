@@ -8,7 +8,7 @@
 // unknown placeholders stay as written, empty properties become empty.
 import { withLookups } from "./resolve-ahead";
 import { one, run, id } from "./db";
-import { htmlState } from "./document-server";
+import { storedDocument } from "./document-server";
 import { isEncryptedPage } from "./e2ee-server";
 import { contextProperties, pageMeta, setPageValue } from "./page-properties-server";
 import { MAX_TEXT_VALUE, type PageInfo, type PagePropertyDef } from "./page-properties";
@@ -89,8 +89,10 @@ export async function fillPagePlaceholders(actor: Identity, pageId: string, zone
     },
   );
   if (filled.title !== page.title) await run("UPDATE pages SET title=? WHERE id=?", filled.title.slice(0, 500), pageId);
-  if (doc && filled.html !== undefined && filled.html !== doc.html)
-    await run("UPDATE documents SET html=?,state=?,generation=? WHERE page_id=?", filled.html, htmlState(filled.html), id(), pageId);
+  if (doc && filled.html !== undefined && filled.html !== doc.html) {
+    const stored = storedDocument(filled.html);
+    await run("UPDATE documents SET html=?,state=?,generation=? WHERE page_id=?", stored.html, stored.state, id(), pageId);
+  }
   for (const [propertyId, value] of filled.texts)
     if (value !== meta.values[propertyId]) await setPageValue(pageId, propertyId, value.trim() ? value : null);
 }
