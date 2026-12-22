@@ -21,6 +21,8 @@ export type IcsInput = MeetingTime & {
   title: string;
   description?: string;
   url?: string;
+  // The meeting room; without one the meeting's link stands there.
+  location?: string;
   organizer: IcsPerson;
   attendees: IcsAttendee[];
   // DTSTAMP (ms): when this message was made.
@@ -158,7 +160,9 @@ export function buildIcs(input: IcsInput): string {
   lines.push(`SUMMARY:${icsText(input.title.slice(0, 300))}`);
   const description = [input.description?.trim(), input.url].filter(Boolean).join("\n\n");
   if (description) lines.push(`DESCRIPTION:${icsText(description.slice(0, 8000))}`);
-  if (input.url) lines.push(`URL:${input.url.replace(/[\r\n]/g, "")}`, `LOCATION:${icsText(input.url)}`);
+  if (input.url) lines.push(`URL:${input.url.replace(/[\r\n]/g, "")}`);
+  const place = input.location ?? input.url;
+  if (place) lines.push(`LOCATION:${icsText(place)}`);
   lines.push(`ORGANIZER;CN=${paramText(input.organizer.name)}:${mailto(input.organizer.email)}`);
   for (const a of input.attendees)
     lines.push(`ATTENDEE;CN=${paramText(a.name || a.email)};ROLE=REQ-PARTICIPANT;PARTSTAT=${partstat(a)};RSVP=${input.method === "REQUEST" ? "TRUE" : "FALSE"}:${mailto(a.email)}`);

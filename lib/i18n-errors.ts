@@ -272,6 +272,19 @@ const exact: Record<string, string> = {
   "Du bist zu diesem Meeting nicht eingeladen.": "You are not invited to this meeting.",
   "Nur Termine einer Serie lassen sich einzeln absagen.": "Only meetings of a series can be cancelled one by one.",
   "Zu dieser Zeit findet kein Termin der Serie statt.": "No meeting of the series takes place at this time.",
+  // Meeting rooms (#1472, lib/rooms/).
+  "Diesen Raum gibt es nicht (mehr).": "This room does not exist (any more).",
+  "Der Raum ist zu dieser Zeit schon belegt. Wähle eine andere Zeit oder einen anderen Raum.": "The room is already taken at this time. Choose another time or another room.",
+  "Der Raum ist zu einigen Zeiten der Serie schon belegt. Buche ihn nur für die freien Termine oder wähle einen anderen Raum.": "The room is already taken at some times of the series. Book it only for the free ones, or choose another room.",
+  "Das geht gerade nicht.": "That is not possible right now.",
+  "Das ist in diesem Raum nicht erlaubt.": "That is not allowed in this room.",
+  "Dieser Raum lässt sich in diesem Arbeitsbereich nicht buchen.": "This room cannot be booked in this workspace.",
+  "Gib dem Termin zuerst eine Uhrzeit. Ganztägige Termine haben keinen Raum.": "Give the event a time first. All-day events have no room.",
+  "Der Termin liegt in der Vergangenheit.": "The event is in the past.",
+  "Für Termine in verschlüsselten Bereichen lässt sich kein Raum buchen.": "No room can be booked for events in encrypted spaces.",
+  "Dieser Eintrag gehört zu einem Meeting. Den Raum buchst du dort.": "This record belongs to a meeting. Book the room there.",
+  "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organizer can show title and name in the room.",
+  "Höchstens 500 Räume.": "At most 500 rooms.",
   "Für dieses Meeting läuft keine Terminabstimmung.": "There is no poll running for this meeting.",
   "Diese Zeit steht nicht zur Wahl.": "This time is not one of the choices.",
   "Wähle einen Bereich, in dem du Seiten erstellen darfst.": "Choose a space where you may create pages.",
@@ -2438,6 +2451,10 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // Meeting rooms (#1472, lib/rooms/notify.ts): the notification's text.
+  [/^Raum (.+): wieder freigegeben$/s, "Room $1: released again"],
+  [/^Raum (.+): schon belegt$/s, "Room $1: already taken"],
+  [/^Raum (.+): gibt es nicht mehr$/s, "Room $1: no longer exists"],
   // Serial mail (#1441, lib/serial-mail.ts).
   [/^Die Ansicht zeigt (\d+) Einträge\. Filtere sie auf höchstens (\d+) Empfänger\.$/s, "The view shows $1 records. Filter it to at most $2 recipients."],
   [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],

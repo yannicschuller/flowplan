@@ -965,6 +965,44 @@ async function routeHomeMonth(page: Page) {
   });
 }
 
+// Meeting rooms (#1472): the instance's rooms belong to every scene, so
+// they are answered here – one free, one taken now and then, one taken.
+const GALLERY_ROOMS = [
+  { id: "00000000-0000-4000-8000-0000000000c1", name: "Alster", capacity: 8, equipment: ["screen", "camera", "whiteboard"], building: "Harbour house", floor: "3rd floor", checkinMin: 10 },
+  { id: "00000000-0000-4000-8000-0000000000c2", name: "Elbe", capacity: 4, equipment: ["screen"], building: "Harbour house", floor: "Ground floor", checkinMin: null },
+  { id: "00000000-0000-4000-8000-0000000000c3", name: "Town hall", capacity: 60, equipment: ["screen", "microphone", "accessible"], building: "", floor: "", checkinMin: null },
+];
+async function routeRooms(page: Page) {
+  const at = (hour: number, minute = 0) => Date.UTC(2026, 9, 15, hour - 2, minute);
+  const busy = [
+    [[at(9), at(10)], [at(13), at(14, 30)]],
+    [],
+    [[at(8), at(18)]],
+  ];
+  await page.route("**/api/rooms?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS } }));
+  await page.route("**/api/rooms/day?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, timeZone: "Europe/Berlin", busy: busy[i].map(([start, end]) => ({ start, end })) })) } }));
+  await page.route("**/api/rooms/available", (route) =>
+    route.fulfill({
+      json: {
+        times: 1,
+        rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, times: i === 1 ? 10 : 1, taken: [0, 2, 1][i], conflicts: i ? [{ start: at(9), end: at(10) }] : [] })),
+      },
+    }),
+  );
+  await page.route("**/api/rooms/admin", (route) =>
+    route.fulfill({
+      json: {
+        rooms: GALLERY_ROOMS.map(({ checkinMin, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, source: "flowplan", upcoming: 3 })),
+        workspaces: [
+          { id: "00000000-0000-4000-8000-0000000000e1", name: "Sales" },
+          { id: "00000000-0000-4000-8000-0000000000e2", name: "Studio" },
+        ],
+        equipment: ["screen", "camera", "whiteboard", "phone", "microphone", "accessible"],
+      },
+    }),
+  );
+}
+
 // The meetings page through the sidebar (or, on a phone, its address).
 async function openMeetings(page: Page, ctx: SceneContext) {
   await ctx.open("#home");
@@ -1561,6 +1599,136 @@ const pages: Scene[] = [
       await dialog.getByRole("button", { name: "Find a time" }).click();
       await dialog.getByRole("grid").waitFor();
       await dialog.getByRole("slider", { name: "Meeting time" }).scrollIntoViewIfNeeded();
+    },
+  },
+  // Meeting rooms (#1472): the choice in the planning steps with a taken
+  // and a partly taken room, the rooms' day, the room of a record.
+  {
+    id: "meetings-plan-room",
+    group: "Dialogs",
+    title: "Meetings – plan a meeting: choosing a room",
+    covers: ["components/rooms/room-picker.tsx", "components/rooms/room-data.ts", "components/scheduling/meeting-wizard.tsx", "app/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeRooms(page);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      const choice = dialog.getByRole("combobox", { name: "Room", exact: true });
+      await choice.locator("option").nth(2).waitFor({ state: "attached" });
+      await choice.selectOption(GALLERY_ROOMS[1].id);
+      await dialog.locator(".room-show").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meetings-edit-room-taken",
+    group: "Dialogs",
+    title: "Meetings – edit a meeting, its room is taken then",
+    covers: ["components/rooms/room-picker.tsx", "components/scheduling/meeting-dialog.tsx", "components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await routeRooms(page);
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        m.room = { id: GALLERY_ROOMS[2].id, name: GALLERY_ROOMS[2].name, show: true, mayShow: true, without: [], checkin: null };
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".room-state-name").waitFor();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("dialog").locator(".room-taken").waitFor();
+      await page.getByRole("dialog").locator(".room-show").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meetings-detail-room",
+    group: "Pages",
+    title: "Meetings – a meeting with its room, waiting for the check-in",
+    covers: ["components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx", "app/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await routeRooms(page);
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        m.room = { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: { id: "00000000-0000-4000-8000-0000000000d1", by: Date.UTC(2026, 9, 15, 8, 10) } };
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".room-state-name").waitFor();
+    },
+  },
+  {
+    id: "meetings-rooms-day",
+    group: "Dialogs",
+    title: "Meetings – when the rooms are taken",
+    covers: ["components/rooms/rooms-day.tsx", "components/scheduling/meeting-view.tsx", "app/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeRooms(page);
+      await openMeetings(page, ctx);
+      await page.getByRole("button", { name: "Rooms", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Rooms" });
+      await dialog.getByLabel("Day", { exact: true }).fill("2026-10-15");
+      await dialog.locator(".rooms-day-track span").first().waitFor({ state: "attached" });
+    },
+  },
+  {
+    id: "record-room",
+    group: "Databases",
+    title: "Record – booking a room for a calendar's event",
+    covers: ["components/rooms/record-room.tsx", "components/rooms/room-picker.tsx", "components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await page.route("**/api/rooms/booking?*", (route) =>
+        route.fulfill({ json: { room: { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: null }, meetingId: null, canBook: true } }),
+      );
+      const db = await ctx.fixture({ kind: "database", title: "Workshops" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: database.fields,
+        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "date", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], sorts: [] }],
+      });
+      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
+      await ctx.open(`#page=${db}&row=${row.id}`);
+      await waitDialog(page, "Record");
+      await page.locator(".record-room").getByRole("button").first().click();
+      await page.locator(".room-show").waitFor();
+    },
+  },
+  {
+    id: "admin-rooms-list",
+    group: "Admin",
+    title: "Rooms – a few rooms",
+    covers: ["components/settings/admin/rooms.tsx", "lib/settings-sections.ts", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await page.getByText(GALLERY_ROOMS[0].name).first().waitFor();
+    },
+  },
+  {
+    id: "admin-room-edit",
+    group: "Admin",
+    title: "Rooms – edit a room",
+    covers: ["components/settings/admin/rooms.tsx", "app/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `Edit ${GALLERY_ROOMS[1].name}`).first().click();
+      await waitDialog(page, "Edit room");
     },
   },
   // Similar notifications collapsed into one row, opened.

@@ -22,6 +22,7 @@ Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung),
 | --- | --- |
 | **Titel**, **Beginn**, **Dauer**, **Zeitzone** | Wann das Meeting stattfindet. Die Zeit gilt in der gewählten Zeitzone; jede Person sieht sie in ihrer eigenen. |
 | **Wiederholen** | Täglich, wöchentlich, monatlich oder jährlich, mit Intervall, bis zu einem Datum oder eine Anzahl lang. Eine Serie bleibt bei ihrer Uhrzeit, auch über die Zeitumstellung. |
+| **Raum** | Ein Besprechungsraum für diese Zeit, sobald die Administration Räume angelegt hat ([Räume buchen](/rooms)). {since=0.16.0} |
 | **Eingeladen** | Mitglieder des Arbeitsbereichs. **Weitere Personen per E-Mail** lädt Adressen ohne Konto ein (eine pro Zeile, `Name <adresse@example.org>` geht auch) – nur wenn die Instanz E-Mails verschicken kann. |
 | **Agenda- und Protokollseite in** | Ein Bereich, in dem du Seiten erstellen darfst. Dort entsteht die Protokollseite ([unten](#agenda-und-protokoll)). |
 | **Agenda** | Ein Punkt pro Zeile; er erscheint in der Einladung und auf der Protokollseite. |

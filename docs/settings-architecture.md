@@ -106,7 +106,7 @@ Instance (`#settings/instance/…`, admins only, under the heading "Instanz" in 
 |---|---|
 | Personen | `users` Benutzer · `signin` Anmeldung & SSO · `workspaces` Arbeitsbereiche |
 | Daten | `storage` Speicher & Sicherung · `limits` Grenzen & Aufbewahrung · `export` Markdown- & Git-Export |
-| Dienste | `mail` E-Mail · `push` Push-Benachrichtigungen · `messengers` Chat-Apps · `displays` Displays · `ai` KI · `extensions` Erweiterungen & Domains |
+| Dienste | `mail` E-Mail · `push` Push-Benachrichtigungen · `messengers` Chat-Apps · `displays` Displays · `rooms` Räume · `ai` KI · `extensions` Erweiterungen & Domains |
 | Sicherheit | `security` Verschlüsselung · `audit` Aktivitätsprotokoll |
 | Betrieb | `monitoring` Überwachung · `maintenance` Wartung & Hinweise · `general` Instanz |
 
@@ -215,6 +215,10 @@ Planned: `settings/webhooks` (Webhooks out of `api`).
   person's side is the card `#settings/notifications/messengers`
   (`components/messenger-settings.tsx`, `/api/messengers`) plus the
   "Chat-Apps" column of the kinds matrix.
+- `#settings/instance/rooms` (`components/settings/admin/rooms.tsx`,
+  `/api/rooms/admin`, `lib/rooms/admin.ts`): the instance's meeting rooms
+  (#1472) – seats, equipment, place, which workspaces book them, check-in
+  and booking at the display.
 - Charts: `components/charts.tsx` (line/area with crosshair, stacked columns,
   donut, legend, `ChartTable`) and `components/sparkline.tsx` – plain SVG,
   colours `--chart-1…5`/`--chart-other`, axis text `--chart-text` (light and
