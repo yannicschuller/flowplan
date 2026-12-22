@@ -22,7 +22,7 @@ import { useAiQuota } from "./ai-quota";
 import { SettingsDetail, useSettingsRoute, type TileSummary } from "./settings/shell";
 import { groupsOf, preloadSection, sectionDefs, type SectionDef } from "./settings/registry";
 import { UserSettingsProvider, type UserSettingsProps } from "./settings/user-context";
-import { AdminProvider, useAdmin, useAdminOrNull } from "./settings/admin-context";
+import { AdminProvider, useAdmin, useAdminOrNull, type AdminView } from "./settings/admin-context";
 import { userTiles } from "./settings/user/tiles";
 import { adminTiles } from "./settings/admin/tiles";
 import { SettingsNav } from "./settings/nav";
@@ -39,6 +39,9 @@ const OWN_REFRESH = new Set(["monitoring", "storage", "push"]);
 // Instance sections that do not read /api/admin (they load their own
 // data): no early request for them.
 const OWN_DATA = new Set(["monitoring", "push", "messengers", "threats", "ai"]);
+// The parts of /api/admin a section shows besides the base (its
+// useAdminData), asked together with the address.
+const SECTION_VIEWS: Record<string, AdminView[]> = { users: ["base", "people"], signin: ["base", "people"], storage: ["base", "people"], audit: ["base", "audit"] };
 
 // Memoised: a render of the app (presence, notifications, toasts) renders
 // the settings again only when one of their props changed.
@@ -47,10 +50,13 @@ export default memo(function Settings(props: UserSettingsProps) {
   const { mutate: parentMutate } = props;
   // Every change made in the settings makes the instance's summary stale
   // (the tiles of the start page load it again when they show next).
-  const mutate = useCallback((b: Record<string, unknown>) => {
-    summaryKept = null;
-    return parentMutate(b);
-  }, [parentMutate]);
+  const mutate = useCallback(
+    (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+      summaryKept = null;
+      return parentMutate(b, options);
+    },
+    [parentMutate],
+  );
   const own = { ...props, mutate };
   return (
     <UserSettingsProvider {...own}>
@@ -153,7 +159,7 @@ function SettingsScreen(props: UserSettingsProps) {
   const ensureAdmin = adminCtx?.ensure;
   const needsAdmin = !!found && found.area === "admin" && !OWN_DATA.has(found.id);
   useEffect(() => {
-    if (needsAdmin) ensureAdmin?.();
+    if (needsAdmin && found) ensureAdmin?.(...(SECTION_VIEWS[found.id] ?? ["base"]));
   }, [needsAdmin, ensureAdmin, found?.id]);
   // The instance's addresses are for admins: everyone else gets the start page.
   const refused = route.area === "admin" && !admin;
