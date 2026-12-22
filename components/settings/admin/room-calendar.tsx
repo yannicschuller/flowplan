@@ -200,6 +200,8 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
     });
   return (
     <form
+      method="post"
+      action="/api/auth/no-script"
       onSubmit={(e) => {
         e.preventDefault();
         if (valid && !saving) submit();
