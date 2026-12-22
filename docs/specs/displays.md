@@ -265,7 +265,7 @@ Grid: 4 columns; small 1, medium 2, large 3, full 4 wide; in order, wrapping.
 Block =
   { "type": "heading", "level": 1 | 2 | 3, "spans": [Span] }
   { "type": "paragraph", "spans": [Span] }
-  { "type": "list", "ordered": false, "items": [ { "spans": [Span], "depth": 0, "checked"?: true } ] }
+  { "type": "list", "ordered": false, "start"?: 4, "items": [ { "spans": [Span], "depth": 0, "ordered"?: true, "checked"?: true } ] }
   { "type": "quote", "blocks": [Block] }
   { "type": "callout", "color", "icon"?: "💡", "blocks": [Block] }
   { "type": "code", "text", "language"? }
@@ -277,7 +277,19 @@ Block =
 Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true, "color"?: "red" }
 ```
 
-Formulas, diagrams and drawings arrive as `image`.
+- `start`: the number an ordered list goes on with (after a picture or code
+  block); missing: 1. An item's `ordered` differs from the list's only for
+  nested lists; missing: as the list.
+- Drawings (whiteboards, draw.io, flow diagrams) arrive as `image`. Formulas
+  arrive as `code`, Mermaid diagrams and function graphs as `unsupported`:
+  the server cannot draw them without a browser. Emoji are missing in drawn
+  pictures.
+- Linked databases become a heading and a `table`.
+- A calendar covers today and the next 6 days (`from`, `days`).
+- Ids of cards, rows, columns and events are stable but say nothing about the
+  records behind them.
+- At most 400 blocks and 40 pictures in a document, 20 board columns, 200
+  events. What is cut off is not announced; `more` exists only for tables.
 
 ## 7. Presenting (#1479)
 
