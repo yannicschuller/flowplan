@@ -7,6 +7,7 @@ import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import sanitize from "sanitize-html";
 import { Parser as HtmlTokenizer } from "htmlparser2";
+import { shallowHtml } from "./html-nesting";
 import { documentSchema } from "./document-schema";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { BLOCK_COLOR_VALUES } from "./block-colors";
@@ -129,7 +130,7 @@ function consentEmbedCards(html: string) {
   return out + html.slice(last);
 }
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
-  return sanitize(consentEmbedCards(html), {
+  return sanitize(consentEmbedCards(shallowHtml(html)), {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
       "img",
