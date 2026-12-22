@@ -5,6 +5,7 @@ import { useT } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   mergeChange,
+  recreatedCells,
   queueKey,
   queueableActions,
   retryLater,
@@ -75,13 +76,29 @@ async function post(body: Record<string, unknown>, key?: string, url = "/api/com
   });
   return await answer(response, url);
 }
-async function currentRows(pageId: string): Promise<Row[]> {
+async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: Field[]; readOnlyFields: string[] }> {
   const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
   if (retryLater(response.status)) throw new NotYet();
   const body = await response.json().catch(() => null);
   if (body === null && !response.ok) throw new NotYet(); // a proxy's page (#284)
   if (!response.ok) throw new HttpFailure(tr("Seite fehlt.", "Page missing."), response.status);
-  return body?.rows || [];
+  return { rows: body?.rows || [], fields: body?.database?.fields, readOnlyFields: body?.readOnlyFields || [] };
+}
+async function currentRows(pageId: string): Promise<Row[]> {
+  return (await currentDatabase(pageId)).rows;
+}
+// A record as the device's offline copy of its database still has it
+// (public/sw.js keeps the full answer as `?rows=slim`); null without one.
+async function offlineCopyCells(pageId: string, rowId: string): Promise<Record<string, unknown> | null> {
+  if (typeof caches === "undefined") return null;
+  for (const key of [`/api/pages/${pageId}?rows=slim`, `/api/pages/${pageId}`])
+    try {
+      const response = await caches.match(key);
+      const body = response ? ((await response.json()) as { rows?: Row[] }) : null;
+      const row = body?.rows?.find((r) => r.id === rowId);
+      if (row?.cells) return row.cells;
+    } catch {}
+  return null;
 }
 // The content an editor or a board kept in IndexedDB (y-indexeddb), as one
 // update; null when it holds nothing.
@@ -252,6 +269,8 @@ export function useOfflineQueue({
           base: Object.fromEntries(
             Object.keys(cells).map((f) => [f, row?.cells[f] ?? null]),
           ),
+          // The whole record, to bring it back if it is deleted elsewhere (#1412).
+          ...(row ? { snapshot: { ...row.cells } } : {}),
           at,
         };
       }
@@ -600,9 +619,8 @@ export function useOfflineQueue({
     async (conflict: Conflict, keepMine: boolean) => {
       if (keepMine) {
         const { change } = conflict;
-        const current = (await currentRows(change.pageId)).find(
-          (r) => r.id === change.rowId,
-        );
+        const database = await currentDatabase(change.pageId);
+        const current = database.rows.find((r) => r.id === change.rowId);
         if (current)
           await post({
             action: "row.update",
@@ -611,14 +629,26 @@ export function useOfflineQueue({
             version: current.version,
             cells: change.cells,
           }, newIdempotencyKey());
-        // Deleted elsewhere: the own version comes back as a new record.
-        else
-          await post({
-            action: "row.create",
-            pageId: change.pageId,
-            cells: { ...change.base, ...change.cells },
-            templateId: null,
-          }, newIdempotencyKey());
+        // Deleted elsewhere: the own version comes back as a new record –
+        // whole, as it was on this device (#1412).
+        else {
+          const copy = change.snapshot ? null : await offlineCopyCells(change.pageId, change.rowId);
+          const create = (plain: boolean) =>
+            post({
+              action: "row.create",
+              pageId: change.pageId,
+              cells: recreatedCells(change, copy, database.fields, database.readOnlyFields, plain),
+              templateId: null,
+            }, newIdempotencyKey());
+          try {
+            await create(false);
+          } catch (error) {
+            // A link to a record or file that is gone as well: the values
+            // that stand on their own still come back.
+            if (!(error instanceof HttpFailure) || error.status !== 400) throw error;
+            await create(true);
+          }
+        }
       }
       // From the list as it is now: a flush may have added conflicts.
       storeConflicts((current) => withoutConflict(current, conflict));
@@ -650,7 +680,7 @@ export function OfflineConflicts({
   const name = (id: string) => names.find((f) => f.id === id)?.name || id;
   const title =
     cellText(
-      conflict.change.cells[names[0]?.id] ?? conflict.change.base[names[0]?.id],
+      conflict.change.cells[names[0]?.id] ?? conflict.change.base[names[0]?.id] ?? conflict.change.snapshot?.[names[0]?.id],
     ) || t("Eintrag", "Record");
   const act = async (keepMine: boolean) => {
     setBusy(true);

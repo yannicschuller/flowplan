@@ -718,6 +718,10 @@ a.icon-button {
   border-radius: var(--radius-md);
   flex-shrink: 0;
   min-width: 0;
+  /* A tab's side padding and least width: on the row, so the measuring
+     (components/sidebar-tabs.tsx) reads the same whatever the row shows. */
+  --sidebar-tab-pad: 9px;
+  --sidebar-tab-min: 34px;
 }
 .sidebar-tab {
   position: relative;
@@ -726,9 +730,9 @@ a.icon-button {
   justify-content: center;
   gap: 6px;
   flex: 0 0 auto;
-  min-width: 34px;
+  min-width: var(--sidebar-tab-min);
   height: 28px;
-  padding: 0 9px;
+  padding: 0 var(--sidebar-tab-pad);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -737,6 +741,9 @@ a.icon-button {
   font-size: var(--text-md);
   cursor: pointer;
 }
+.sidebar-tab > svg {
+  flex-shrink: 0;
+}
 @media (hover: hover) {
   .sidebar-tab:hover {
     background: var(--hover);
@@ -744,16 +751,74 @@ a.icon-button {
   }
 }
 .sidebar-tab.active {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 0 auto;
   background: var(--blue-light);
   color: var(--blue);
   font-weight: 600;
 }
-.sidebar-tab-label {
+/* A tab's name: read out always, shown as the row's data-labels says
+   (measured by components/sidebar-tabs.tsx: "all", "active", "icons"; none
+   yet counts as "active"). Here the chosen tab's name, whole – the row
+   falls back to icons only rather than cut it; the phone's drawer shows
+   every name while they all fit (app/mobile-ux.css). */
+.sidebar-tab-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip-path: inset(50%);
   white-space: nowrap;
+}
+.sidebar-tabs:not([data-labels="icons"]) .sidebar-tab.active > .sidebar-tab-name {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+/* Icons only: the tabs share the row evenly, narrower than their least
+   width where the sidebar is that narrow (phones keep 40 px, mobile-ux.css). */
+.sidebar-tabs[data-labels="icons"] > .sidebar-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+/* The chosen tab's name comes in softly (not where every tab is named). */
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-tabs:not([data-labels="all"]) .sidebar-tab.active > .sidebar-tab-name {
+    animation: sidebar-tab-name-in var(--motion-slow) var(--ease-out);
+  }
+}
+@keyframes sidebar-tab-name-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-4px * var(--motion-move)));
+  }
+}
+/* An icon-only tab's name on keyboard focus (the mouse has the title);
+   not read out a second time ("/ ''"). */
+@media (hover: hover) {
+  .sidebar-tab:focus-visible::after {
+    content: attr(data-tip) / "";
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 50%;
+    z-index: 5;
+    transform: translateX(-50%);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .sidebar-tabs:not([data-labels="icons"]) .sidebar-tab.active:focus-visible::after {
+    content: none;
+  }
 }
 .sidebar-tab:focus-visible {
   outline: 2px solid var(--blue);
@@ -6251,6 +6316,13 @@ kbd.shortcut-badge {
 .publication-copy p {
   font-size: 12px;
   margin: 0;
+}
+/* Copied with pages left out (#1414): the note, then "Open the copy". */
+.publication-copy-done {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 360px;
 }
 .admin-page meter {
   display: block;
@@ -14091,6 +14163,18 @@ tr.order-drop-after > td {
 .document-block-handle.rtl {
   margin-left: 14px;
 }
+/* The dots (#226): one element masked with the eight dots, in the
+   handle's colour – not eight SVG circles per handle (#1416). */
+.document-block-handle-dots {
+  flex: none;
+  width: 8px;
+  height: 14px;
+  background: currentColor;
+  /* High contrast: the dots stay in the handle's (forced) text colour. */
+  forced-color-adjust: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Ccircle cx='1.45' cy='1.45' r='1.35'/%3E%3Ccircle cx='6.55' cy='1.45' r='1.35'/%3E%3Ccircle cx='1.45' cy='5.15' r='1.35'/%3E%3Ccircle cx='6.55' cy='5.15' r='1.35'/%3E%3Ccircle cx='1.45' cy='8.85' r='1.35'/%3E%3Ccircle cx='6.55' cy='8.85' r='1.35'/%3E%3Ccircle cx='1.45' cy='12.55' r='1.35'/%3E%3Ccircle cx='6.55' cy='12.55' r='1.35'/%3E%3C/svg%3E") center / 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Ccircle cx='1.45' cy='1.45' r='1.35'/%3E%3Ccircle cx='6.55' cy='1.45' r='1.35'/%3E%3Ccircle cx='1.45' cy='5.15' r='1.35'/%3E%3Ccircle cx='6.55' cy='5.15' r='1.35'/%3E%3Ccircle cx='1.45' cy='8.85' r='1.35'/%3E%3Ccircle cx='6.55' cy='8.85' r='1.35'/%3E%3Ccircle cx='1.45' cy='12.55' r='1.35'/%3E%3Ccircle cx='6.55' cy='12.55' r='1.35'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
 /* Inside a callout or quote: in the box's padding, next to its text. */
 .document-block-handle.boxed {
   margin-left: -25px;
@@ -17127,6 +17211,27 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard:focus-visible {
   box-shadow: 0 0 0 3px var(--blue-light);
 }
+/* The field for the system's undo gestures on iPhone and iPad (#1465,
+   components/whiteboard/system-undo.tsx): focused, never seen or touched.
+   16 px text (--text-lg) keeps iOS from zooming in when it takes the focus. */
+.wb-undo-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  resize: none;
+  font-size: var(--text-lg);
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  pointer-events: none;
+}
 .wb-canvas {
   position: absolute;
   inset: 0;
@@ -19136,6 +19241,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border-radius: var(--radius-lg);
   color: var(--secondary);
 }
+/* Straight inside a card (no padded body around it): it keeps the card's
+   side padding instead of touching the card's edge. */
+.setting-group > .settings-empty {
+  margin: 0 22px 16px;
+}
 .settings-empty-icon {
   display: grid;
   place-items: center;
@@ -20471,6 +20581,21 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: 13px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* A long value (an address, the queues) wraps instead of pushing the label
+   column to nothing: the label keeps its own width, the value takes the rest. */
+.setting-row:has(> .setting-control > .mon-value) {
+  grid-template-columns: minmax(min(40%, 11rem), max-content) minmax(0, 1fr);
+}
+.setting-row:has(> .setting-control > .mon-value) > .setting-control {
+  justify-self: end;
+  min-width: 0;
+}
+/* Two columns on phones too, so the value stays right-aligned there
+   (the single-column phone layout sets it left). */
+.setting-row:has(> .setting-control > .mon-value) .mon-value {
+  text-align: right;
 }
 @container main (max-width: 767.98px) {
   .kpi strong {
@@ -22004,47 +22129,172 @@ th[data-field-drop] {
   flex-wrap: wrap;
   gap: 6px;
 }
-/* PIN lock screen. */
+/* The lock screens of a journal with a PIN (components/journal-parts.tsx)
+   and of protected pages (components/protected-lock.tsx, on top of this
+   with .protected-lock): a phone's lock screen inside the page – a centred
+   column, the icon, the PIN's boxes (components/lock-screen.tsx), the main
+   way in as a full-width button and the reset as a quiet link. */
 .journal-lock {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  max-width: 340px;
-  margin: 48px auto;
-  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 360px;
+  margin: clamp(32px, 10vh, 96px) auto var(--space-8);
+  padding: 0 var(--space-4);
   text-align: center;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-}
-.journal-lock svg {
-  color: var(--blue);
 }
 .journal-lock h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-xl);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .journal-lock p {
   margin: 0;
   color: var(--secondary);
-}
-.journal-lock input {
-  width: 160px;
-  text-align: center;
-  font-size: 22px;
-  letter-spacing: 0.4em;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg);
+  font-size: var(--text-base);
 }
 .journal-lock .journal-lock-error {
-  color: #c2410c;
-  font-size: 13px;
+  color: var(--danger);
+  font-size: var(--text-md);
+}
+.journal-lock .button {
+  width: 100%;
+  min-height: var(--control-lg);
+}
+.lock-screen-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+/* The journal's own emoji or icon, the lock as a badge on it. */
+.lock-screen-icon.own {
+  background: var(--surface);
+  color: var(--text);
+}
+.lock-screen-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--bg);
+  border-radius: var(--radius-full);
+  background: var(--blue);
+  color: var(--on-accent);
+}
+/* One real input over the boxes: it takes the typing, pasting and
+   Backspace, the boxes only show how far the PIN is. */
+.pin-field {
+  position: relative;
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+.pin-field input {
+  position: absolute;
+  /* Above the boxes (positioned too): a tap anywhere on them focuses it. */
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: var(--text-lg);
+  cursor: text;
+}
+.pin-boxes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 44px);
+  justify-content: center;
+  gap: var(--space-2);
+}
+.pin-box {
+  position: relative;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.pin-box.filled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  border-radius: var(--radius-full);
+  background: var(--text);
+}
+.pin-field.focused .pin-box.current {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.pin-field.shaking .pin-box {
+  border-color: var(--danger);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pin-box {
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .pin-field.shaking .pin-boxes {
+    animation: pin-shake 0.4s ease-in-out;
+  }
+}
+@keyframes pin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(8px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+/* "PIN vergessen?", "Schutzpasswort zurücksetzen": quiet, at the bottom. */
+.lock-screen-link {
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+  font-size: var(--text-md);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lock-screen-link:disabled {
+  opacity: var(--disabled-opacity);
+}
+@media (hover: hover) {
+  .lock-screen-link:hover:not(:disabled) {
+    color: var(--text);
+  }
 }
 /* "In dieser App künftig mit Face ID entsperren" on the lock screens of
-   journals and protected pages (components/app-unlock.tsx): a row, not the
-   global label's column, and the checkbox without the PIN field's look. */
+   journals and protected pages (components/app-unlock.tsx): a quiet row
+   under the PIN or password, not the global label's column. */
 .journal-lock .app-unlock-offer {
   flex-direction: row;
   align-items: center;
@@ -22057,9 +22307,7 @@ th[data-field-drop] {
 }
 .journal-lock .app-unlock-offer input {
   width: auto;
-  padding: 0;
-  font-size: inherit;
-  letter-spacing: normal;
+  margin: 0;
 }
 @container main (max-width: 700px) {
   .journal-stats {
@@ -49894,4 +50142,13 @@ td > span > .required-missing:only-child {
   .open-in-app .open-in-app-always {
     margin-left: 0;
   }
+}
+/* A number that cannot be read (#1411, components/number-text-input.tsx):
+   marked, never saved. */
+input[inputmode="decimal"][aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.number-input-error {
+  display: block;
 }

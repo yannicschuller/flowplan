@@ -1,5 +1,5 @@
 ---
-keywords: contacts, crm, address book, vcard, carddav, ldap
+keywords: contacts, crm, address book, vcard, carddav, ldap, csv, duplicates, merge
 ---
 
 # Contacts
@@ -43,16 +43,38 @@ Type **@** in text to find contacts like any other record. Hovering (or tapping)
 
 The address book icon in the database toolbar opens the **Contacts** menu:
 
-- **Import vCard (.vcf)**: files from Apple Contacts, Google Contacts, Outlook or Thunderbird, vCard 2.1, 3.0 and 4.0, any number of contacts per file (up to 5 MB). Name, company, position, first e-mail, phone and mobile, the (work) address, birthday, categories as tags, the note as the record's text and embedded photos (JPEG/PNG up to 256 KB) are imported. Flowplan never fetches photos from a link. A card exported from this database updates its record instead of creating a new one.
+- **Import vCard (.vcf)**: files from Apple Contacts, Google Contacts, Outlook or Thunderbird, vCard 2.1, 3.0 and 4.0, any number of contacts per file (up to 5 MB). Name, company, position, first e-mail, phone and mobile, the (work) address, birthday, categories as tags, the note as the record's text and embedded photos (JPEG/PNG up to 256 KB) are imported. Flowplan never fetches photos from a link. A card exported from this database updates its record instead of creating a new one. {since=0.16.0} When the company is a relation to a companies database (as in the [CRM template](/crm)), the import links the company record of the same name and adds missing companies there if you may add records to it; export and CardDAV give the linked company's name as the company.
 - **Export all as vCard**, or – with records selected – **Export selection as vCard**: one `.vcf` file (vCard 3.0) with note and photo. Single contacts via ⤓ on the contact card. Exports only contain records and properties you may read, and appear in the security log.
+
+## Import CSV {since=0.16.0}
+
+Contacts from Google Contacts, Outlook, Thunderbird or a spreadsheet come in as CSV through **Import → CSV, Excel, Numbers or Markdown** in the database toolbar. In the [Match the columns](/import-export-versions#import) step Flowplan proposes the contact property for the usual columns of address books – “Given Name” and “Vorname” for first name, “E-mail 1 - Value” and “E-mail Address” for e-mail, “Mobile Phone” for mobile, “Organization 1 - Name” and “Company” for company and so on, “Notes” as the record's text. You can change every column; a second e-mail or phone column becomes a new property or stays out.
+
+As when typing, the title follows the imported names, a full name in the title fills first and last name, and birthdays repeat yearly. When the company is a relation, the import finds the companies by their name; companies that do not exist yet stay empty – import them into the companies database first, or use the vCard import.
+
+## Find and merge duplicates {since=0.16.0}
+
+**Contacts → Find duplicates** shows contacts that are probably the same person: the same e-mail address (letter case aside), the same phone number (the last nine digits, “+49 170 …” and “0170 …” are the same) or a similar name (the same words in another order, or from eight letters on one letter apart, like “Meier” and “Maier”). Each group is shown side by side, property by property. At most 5,000 contacts are checked, and only what you may read.
+
+::: steps
+
+1. **Keep** picks the record that stays (preselected: one from the LDAP directory, else the one with the most details).
+2. Where the values differ, you pick the value to keep per property. Empty values of the kept record are filled from the others. Relations, tags and files are combined.
+3. **Merge**: the others' comments, activity (history) and time entries move to the kept record, their text is added below its own, their photo is taken if it has none. Relations of other records – in other databases too, such as a deal – point to the kept record afterwards.
+
+:::
+
+The merged records go to the trash and can be restored for 30 days (without the comments that moved). Links to them in the text of other pages keep pointing to the record in the trash. Merging needs the right to edit the database. A contact from the LDAP directory can only be the one that stays. **Skip** hides a group until the next time you open the dialog.
 
 ## Subscribe as an address book (CardDAV)
 
 **Contacts → Subscribe as address book (CardDAV)** turns the database into an address book in Apple Contacts, Thunderbird or DAVx⁵ (Android) – **read-only**: you make changes in Flowplan.
 
 - **Set up access** shows the server, user name and a password that is shown only once, plus the address book's address. **Create new password** or **End access** ends the old access.
+- {since=0.16.0} **What the address book shows**: the name always, and only what you tick – company, position, e-mail, phone, mobile, address, birthday, tags, notes and photo. The choice applies to the password and profile you create afterwards; to change it, create a new password.
 - **Set up on iPhone, iPad or Mac** downloads a configuration profile with the CardDAV account (in the app through Safari; on a computer as a QR code). The link works once and for ten minutes.
 - By hand in Apple: **Settings → Contacts → Accounts → Add account → Other → CardDAV account** with server, user name and password. Discovery works through `/.well-known/carddav`.
+- {since=0.16.0} **Read-only** means: the address book only answers queries (PROPFIND, REPORT, GET); changing, adding and deleting are answered with “not allowed” (405).
 - **Permissions**: every request checks your permissions again. You only see records and properties you may read in Flowplan; if you lose access to the database, the address book returns nothing.
 
 ## Contacts from the LDAP directory

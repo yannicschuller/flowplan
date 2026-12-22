@@ -1,5 +1,5 @@
 "use client";
-import { setMailAvailable } from "@/lib/mail-known";
+import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
@@ -463,6 +463,7 @@ import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
+import { isUndoSink } from "@/lib/system-undo";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
 const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
@@ -651,7 +652,7 @@ type PageData = DatabaseData & {
   };
   // Behind a journal PIN that was not entered yet – or a protected page
   // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; title?: string; icon?: string; digits?: number | null; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
   // An unlocked protected page (#950): its space, the protected page above
   // (or itself) and until when the space stays open.
   protection?: { spaceId: string; rootId: string; until: number | null };
@@ -728,8 +729,10 @@ function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; activ
   );
 }
 // Typing there: "?" is a character, not the shortcut overlay.
+// (The whiteboard's field for the system undo gestures is no text, #1465.)
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
+  !isUndoSink(el) &&
   (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 // Menus and lists take letters for themselves (type to find an entry):
 // bare keys there are no shortcut either (the "G" of "G, then T", #967).
@@ -2383,6 +2386,17 @@ export default function WorkspaceApp({
     },
     [mutate, notifyError],
   );
+  // The page title, saved while one types (#1408, components/title-save.ts).
+  const saveTitle = useCallback((title: string, id: string) => act({ action: "page.update", pageId: id, patch: { title } }), [act]);
+  // "Speichern …" while a title change waits; back to saved only from there,
+  // so the editor's own state of the text is not covered.
+  const titleState = useCallback(
+    (state: "saving" | "saved" | "failed") => {
+      if (state !== "saved") setStatus(state);
+      else if (saveStatus.get() === "saving") setStatus("saved");
+    },
+    [setStatus, saveStatus],
+  );
   // "Jetzt sperren" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
@@ -2844,7 +2858,7 @@ export default function WorkspaceApp({
     go("library");
   }
   // The browser's bars in the background of the workspace's look (#691),
-  // or Flowplan's, or the person's own (#796).
+  // or Flowplan's, or the person's own (#796); a theme's: components/ui-theme-style.tsx.
   const shownLook = useMemo(
     () => lookShown({ look: boot.look, plainLook: boot.plainLook, lookChoice: boot.lookChoice, personalLook: boot.personalLook }),
     [boot.look, boot.plainLook, boot.lookChoice, boot.personalLook],
@@ -3890,7 +3904,10 @@ export default function WorkspaceApp({
   const mailBoot = boot.instance?.mailClient ?? null;
   const mailShown = !!mailBoot && !boot.workspace.guest;
   // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
-  useEffect(() => setMailAvailable(mailShown), [mailShown]);
+  useEffect(() => {
+    setMailAvailable(mailShown);
+    setMailClient(mailShown && mailBoot ? { boot: mailBoot, userId: boot.user.id } : null);
+  }, [mailShown, mailBoot, boot.user.id]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
@@ -6142,8 +6159,13 @@ export default function WorkspaceApp({
               run: () => void act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following }),
             },
             ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) }] : []),
-            { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
-            { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+            // Not for an end-to-end encrypted page, as in the page menu and Ctrl/⌘+P.
+            ...(!openPageData.encrypted
+              ? [
+                  { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
+                  { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+                ]
+              : []),
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
             ...(openPageData.page.kind === "document" && !openPageData.locked
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
@@ -6844,7 +6866,7 @@ export default function WorkspaceApp({
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
     <StepDescribeProvider value={describePlace}>
-    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
+    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={boot.uiTheme?.theme ? boot.uiTheme.theme.tokens.colors.light.accent : shownLook?.theme?.accent} />}
     <div
       ref={shellRef}
       data-motion={motionAttribute(motion)}
@@ -8530,7 +8552,8 @@ export default function WorkspaceApp({
                         ? () => setCommentsCompose((n) => n + 1)
                         : undefined
                     }
-                    onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                    onTitle={saveTitle}
+                    onTitleState={titleState}
                     aiTitle={
                       data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
                         ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
@@ -8626,6 +8649,9 @@ export default function WorkspaceApp({
                   ) : data.locked ? (
                     <JournalLockScreen
                       journalId={data.locked.journalId}
+                      title={data.locked.title}
+                      icon={data.locked.icon}
+                      digits={data.locked.digits}
                       canReset={!!data.locked.canReset}
                       passkey={!!data.locked.passkey}
                       appUnlock={data.locked.appUnlock}
@@ -8674,7 +8700,8 @@ export default function WorkspaceApp({
                               page={data.page}
                               readOnly={!editable}
                               kindOff={kindOff}
-                              onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                              onTitle={saveTitle}
+                    onTitleState={titleState}
                               title={
                                 data.encrypted?.encryptTitles ? (
                                   <EncryptedTitleInput
@@ -8825,7 +8852,8 @@ export default function WorkspaceApp({
                           readOnly={!editable}
                           kindOff={kindOff}
                           onIcon={editable ? () => setIconPicker(true) : undefined}
-                          onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                          onTitle={saveTitle}
+                    onTitleState={titleState}
                         />
                       }
                       more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}

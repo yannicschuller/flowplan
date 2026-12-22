@@ -42,14 +42,32 @@ function namesRead(source: string) {
 }
 // The types computedCells works out (the others are the stored value).
 const RESOLVED_TYPES = new Set<string>(["created_at", "updated_at", "created_by", "updated_by", "id", "progress", "rollup", "formula"]);
+// The records of a related database by id, built once per list: a rollup
+// filtered all of them for every record (50,000 records over 2,000
+// related ones: 1.3 s instead of 0.24 s). The lists computedCells() gets
+// are not changed in place, so the list is the key.
+const recordIndexes = new WeakMap<readonly Row[], Map<string, { row: Row; at: number }>>();
+function recordIndex(rows: readonly Row[]) {
+  let index = recordIndexes.get(rows);
+  if (!index) {
+    index = new Map();
+    rows.forEach((row, at) => index!.has(row.id) || index!.set(row.id, { row, at }));
+    recordIndexes.set(rows, index);
+  }
+  return index;
+}
 export function computedCells(
   row: Row,
   fields: Field[],
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
   now: Date = new Date(),
+  // Only these computed properties (the others keep their stored cell):
+  // the footer's calculations (lib/row-window.ts). What they read is still
+  // worked out through every property.
+  only?: ReadonlySet<string>,
 ): Record<string, unknown> {
-  return computedCellsDetailed(row, fields, related, schemas, now).cells;
+  return computedCellsDetailed(row, fields, related, schemas, now, only).cells;
 }
 export function computedCellsDetailed(
   row: Row,
@@ -57,6 +75,7 @@ export function computedCellsDetailed(
   related: Record<string, Row[]> = {},
   schemas: Record<string, Field[]> = {},
   now: Date = new Date(),
+  only?: ReadonlySet<string>,
 ): {
   cells: Record<string, unknown>;
   diagnostics: Record<string, FormulaDiagnostic>;
@@ -98,10 +117,13 @@ export function computedCellsDetailed(
         const ids = Array.isArray(record.cells[relation.id])
           ? (record.cells[relation.id] as string[])
           : [];
-        const selectedIds = new Set(ids);
-        const linked = related[relation.relationPage].filter((r) =>
-          selectedIds.has(r.id),
-        );
+        // In the related database's order, each record once (as a filter
+        // over all of them gave).
+        const index = recordIndex(related[relation.relationPage]);
+        const linked = [...new Set(ids)]
+          .flatMap((id) => index.get(id) ?? [])
+          .sort((a, b) => a.at - b.at)
+          .map((e) => e.row);
         const targetFields = schemas[relation.relationPage];
         const target = targetFields?.find((f) => f.id === field.rollupField);
         if (
@@ -171,7 +193,7 @@ export function computedCellsDetailed(
     // allocated a trail and a cache entry per cell – for 70,000 records half
     // of a view's filter, sort and search time.
     let value: unknown;
-    if (RESOLVED_TYPES.has(f.type)) value = resolve(row, fields, f, new Set());
+    if (RESOLVED_TYPES.has(f.type) && (!only || only.has(f.id))) value = resolve(row, fields, f, new Set());
     else {
       value = Object.hasOwn(row.cells, f.id) ? row.cells[f.id] : undefined;
       if (typeof value === "number" && !Number.isFinite(value)) value = "#ERROR";
@@ -433,7 +455,21 @@ export function queryRows<T extends Row>(
   if (cache) {
     // Left out (a new {} on every call) counts as the same.
     const empty = (o: object) => (Object.keys(o).length ? o : null);
-    const deps = [fields, empty(related), empty(schemas), now.getTime(), labels.members, labels.sprints];
+    // The related databases one by one (the view builds a new object for
+    // them with every change of its own records). The records themselves,
+    // passed again as related[this database], count only where something
+    // reads other records of this database: a relation to it (a rollup, a
+    // title), a progress property. Otherwise a record's computed cells
+    // depend on its own cells only, which `computed` below checks per
+    // record – an edit in a database of 5,000 records with a formula no
+    // longer computes all of them anew (163 → 5 ms).
+    const readsOwn = (pageId: string) =>
+      fields.some((f) => f.type === "progress" || (f.type === "relation" && f.relationPage === pageId)) ||
+      Object.values(schemas).some((list) => list.some((f) => f.type === "relation" && f.relationPage === pageId));
+    const relatedDeps = Object.keys(related)
+      .sort()
+      .flatMap((pageId) => (related[pageId] === rows && !readsOwn(pageId) ? [pageId] : [pageId, related[pageId]]));
+    const deps = [fields, ...relatedDeps, empty(schemas), now.getTime(), labels.members, labels.sprints];
     if (deps.length !== cache.deps.length || deps.some((d, i) => d !== cache.deps[i])) Object.assign(cache, createQueryCache(), { deps });
   }
   const computed = (r: T) => {

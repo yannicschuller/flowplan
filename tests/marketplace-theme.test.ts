@@ -47,14 +47,14 @@ test("publish: who may edit it; a built-in theme never; uploaded faces stay here
   const draft = await pkgs.packageDraft(editor, { kind: "theme", workspaceId: wid, id: own.id });
   assert.equal(draft.kind, "theme");
   assert.equal(draft.title, "Clear");
-  assert.equal(draft.minVersion, "0.15.1");
+  assert.equal(draft.minVersion, "0.16.0");
 
   const built = await pkgs.buildPackage(editor, { kind: "theme", workspaceId: wid, id: own.id }, meta, [PNG, PNG, PNG, PNG]);
   const entries = await readZip(built.bytes, { foreign: true });
   const manifest = JSON.parse(entries.get("template.json")!.toString());
   assert.equal(manifest.kind, "theme");
   assert.equal(manifest.payload, "payload/theme.json");
-  assert.equal(manifest.minVersion, "0.15.1");
+  assert.equal(manifest.minVersion, "0.16.0");
   assert.deepEqual([...entries.keys()].sort(), ["payload/theme.json", "preview/1.png", "preview/2.png", "preview/3.png", "preview/4.png", "template.json"]);
   const payload = JSON.parse(entries.get("payload/theme.json")!.toString());
   assert.equal(payload.format, "flowplan.theme");

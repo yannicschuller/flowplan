@@ -60,4 +60,4 @@ export function packageMinVersion(version: string = buildInfo().version, first: 
   return first;
 }
 // The first version that knows the package kind "theme" (docs/specs/themes.md).
-export const THEME_SINCE = "0.15.1";
+export const THEME_SINCE = "0.16.0";

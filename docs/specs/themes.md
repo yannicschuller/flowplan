@@ -1,6 +1,6 @@
 # Themes
 
-Status: implemented in the server (0.15.1). The marketplace side is open
+Status: implemented in the server (0.16.0). The marketplace side is open
 (see [Marketplace hand-over](#marketplace-hand-over)).
 
 A theme sets the **design tokens** of the whole interface and a **fixed list
@@ -56,7 +56,9 @@ applies, where it comes from, both choices, `background {light, dark}`).
 ## Rendering
 
 The tokens become CSS custom properties in a `<style>` element rendered with
-the page on the server (no flash): the light values on `html:root`, the dark
+the page on the server (no flash). The colours are inside `@media screen`,
+so print keeps Flowplan's print palette (dark text on white paper, also from
+the dark mode): the light values on `html:root`, the dark
 ones on `html:root[data-theme="dark"]`, the corners on
 `html:root:not([data-corners])` (so the person's own corners win), and on
 phones (`pointer: coarse` and below 768 px) the type scale never below 14 /
@@ -130,7 +132,10 @@ marketplace package and when a stored theme is read):
   `spacing` 0.75–1.25 (a factor on the 4 px grid).
 - **Contrast**: `text`, `secondary` and `muted` must reach 4.5:1 on `bg`,
   `surface` and `sidebar` in both modes; a theme that doesn't is refused
-  ("unreadable"). The accent is never refused: its palette (tint, strong,
+  ("unreadable"). `text` and `secondary` must reach it on `hover` too, where
+  the theme sets one. Light is dark text on light surfaces, dark the other
+  way round: swapped modes are refused, because everything a theme does not
+  set (warnings, tags, native fields) is made for that. The accent is never refused: its palette (tint, strong,
   text on it, focus) is derived as for the workspace look and its lightness
   moved until buttons and links reach 4.5:1 (`derivePalette`).
 
@@ -140,11 +145,11 @@ What each token sets:
 | --- | --- |
 | `colors.*` | `--bg`, `--surface`, `--sidebar`, `--hover`, `--border`, `--text`, `--secondary`, `--muted`, `--row-stripe`; from the accent `--blue`, `--blue-light`, `--accent-strong`, `--on-accent`, `--focus-*`, `--cell-selection`, `--primary-hover`, `--accent*`, `--avatar-*`, `--logo-*` |
 | `fonts` | `--font-ui`, `--font-display`, `--font-mono` (and `--font-page-serif`); a sans `display` face also sets `--font-display-weight: 700` (Flowplan's serif: 400), so the greeting and the other display headings are bold |
-| `type.base` | the six steps `--text-xs` … `--text-xl` (base −3, −2, −1, 0, +2, +6) |
+| `type.base` | the six steps `--text-xs` … `--text-xl` (base −3, −2, −1, 0, +2, +6), `--body-text-size` |
 | `type.sidebar` | `--sidebar-text-size` |
 | `type.section` | `--section-title-size` |
 | `type.doc`, `docLeading` | `--doc-text-size`, `--doc-leading` |
-| `type.title`, `titleWeight`, `titleTracking` | `--page-title-base`, `--page-title-weight`, `--page-title-tracking` |
+| `type.title`, `titleWeight`, `titleTracking` | `--page-title-base`, `--page-title-narrow` (82 %, windows up to 1200 px), `--page-title-weight`, `--page-title-tracking` |
 | `density` | `--sidebar-row`; `--control-sm`, `--control-md`, `--control-lg` |
 | `radius` | `--radius-xs`, `--radius-sm` (control), `--radius-md`, `--radius-lg` (panel) |
 | `spacing` | `--space-1` … `--space-8` |
@@ -236,7 +241,7 @@ marketplace's README "Package format" and "Browser hand-overs").
 
 ```
 template.json     format, kind: "theme", title, titles {de?, en}, summary {de, en},
-                  description?, category ("other"), tags, minVersion ("0.15.1"),
+                  description?, category ("other"), tags, minVersion ("0.16.0"),
                   language, payload: "payload/theme.json"
 payload/theme.json   the theme file (flowplan.theme v1, above), never with uploaded faces
 preview/1.png        the components (buttons, fields, chips, menu, dialog, table, card, calendar cell)
@@ -288,7 +293,8 @@ refused with "Das Theme ist ungültig." / "… nicht gut lesbar."
    16 KB of UTF-8 JSON and passes the validation above (only known keys,
    colours `#rrggbb` / `oklch()`, bundled font ids only – no `custom:`,
    numbers in range, the 4.5:1 contrast of text, secondary and muted on bg,
-   surface and sidebar in both modes); no other files under `payload/`.
+   surface and sidebar in both modes, of text and secondary on hover, and
+   dark text on light surfaces in light, light on dark in dark); no other files under `payload/`.
 3. Security scan: nothing that looks like CSS, markup or a URL in any string
    (`url(`, `<`, `{`, `expression(`, `@import`); an unknown key is a block
    finding.

@@ -15,9 +15,9 @@ Under **Captions** → **Live captions for everyone** anyone in the call switche
 - **On your own server only:** speech recognition runs through your instance's Whisper service (`CALLS_WHISPER_URL`, or its own `WHISPER_URL` without a key). If an external service is chosen for calls, or none is set up, there are no captions – they never go to an outside service.
 - **Nothing is stored:** your browser sends short pieces of your microphone to the server, only while you are saying something and your microphone is on. Neither the sound nor the text is stored; the captions are gone with the call.
 - **Not everywhere:** there are no captions in encrypted spaces, where the AI is switched off for the workspace, or when the administrators switched off live transcription. They count towards your transcription minutes (a guest's towards those of whoever switched them on).
-- **How fast:** your browser cuts at pauses, after about 1.5 seconds of speech, after about 3 seconds at most. The text usually appears one to three seconds after it was said. When the server cannot keep up, it skips old pieces instead of showing them late. {since=0.15.1}
+- **How fast:** your browser cuts at pauses, after about 1.5 seconds of speech, after about 3 seconds at most. The text usually appears one to three seconds after it was said. When the server cannot keep up, it skips old pieces instead of showing them late. {since=0.16.0}
 
-## Keeping captions fast {since=0.15.1}
+## Keeping captions fast {since=0.16.0}
 
 > [!ADMIN]
 > Captions have their own queue: they never wait behind recordings, meeting transcripts or voice notes. Per person only the newest waiting piece counts; one that waited too long is dropped and does not count towards the minutes.

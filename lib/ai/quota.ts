@@ -418,14 +418,16 @@ const free: QuotaGrant = { release: () => {}, model: null };
 // Refuses the request when it would cross a limit; else reserves its
 // estimate until `release`.
 export async function requireQuota(
-  user: Pick<Identity, "id" | "isAdmin">,
+  user: Pick<Identity, "id" | "isAdmin" | "workflowRun">,
   input: { feature: string; model: string; tokensIn: number; tokensOut: number },
   now = Date.now(),
 ): Promise<QuotaGrant> {
   const settings = await quotaSettings();
   const rules = await quotaRules(settings.unit);
   if (!rules.length) return free;
-  const workflow = input.feature === "workflows";
+  // A workflow run only when the server runs one (lib/workflows/runner.ts),
+  // never by the feature name a request carries.
+  const workflow = !!user.workflowRun;
   const instance = instanceLimits(rules);
   const checkInstance = hasLimit(instance) && (!workflow || settings.workflowsCountInstance);
   const ai = await instanceAiSettings();

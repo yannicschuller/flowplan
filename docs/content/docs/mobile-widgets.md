@@ -24,7 +24,7 @@ Die Auswahllisten (Datenbanken, Ansichten, Eigenschaften, Kalender, Formulare �
 | Widget | Was es zeigt | Einstellungen |
 | --- | --- | --- |
 | **Mein Tag** (mittel und groß) | Die Termine von heute, was heute fällig oder überfällig ist, und die Gewohnheiten von heute – Aufgaben und Gewohnheiten **direkt abhaken** | Kalender, Gewohnheiten-Datenbank |
-| **Aufgaben** | Offene Aufgaben – **direkt im Widget abhaken**; groß: etwa zehn, gruppiert nach *Überfällig*, *Heute*, *Später* | Meine Aufgaben, Einträge einer Datenbank (mit Ansicht) oder To-dos einer Seite; alle offenen, heute fällig (samt Überfälligem, oben {since=0.15.1}) oder überfällig |
+| **Aufgaben** | Offene Aufgaben – **direkt im Widget abhaken**; groß: etwa zehn, gruppiert nach *Überfällig*, *Heute*, *Später* | Meine Aufgaben, Einträge einer Datenbank (mit Ansicht) oder To-dos einer Seite; alle offenen, heute fällig (samt Überfälligem, oben {since=0.16.0}) oder überfällig |
 | **Heute** | Termine und fällige Aufgaben; klein: der **nächste Termin** mit Countdown und **Beitreten**; oben die ungelesenen Erwähnungen | Kalender, Zeitraum (heute, 3 Tage, Woche), fällige Aufgaben ein/aus |
 | **Seiten** | Deine Favoriten, **zuletzt geöffnete** Seiten und Bücher (Weiterlesen, mit Lesefortschritt) oder eine Seite / Datenbank-Ansicht | Zeigen, Seite, Ansicht, bis zu zwei Eigenschaften |
 | **Kennzahl** | Eine Zahl mit ihrem Trend – aus einer **Datenbank** (Anzahl, Summe, Durchschnitt, Verlauf der letzten 14 Tage) oder einer Kachel eines [Dashboards](/dashboards) | Quelle; Datenbank, Ansicht, Wert, Gruppe bzw. Dashboard und Kachel |
@@ -136,6 +136,8 @@ Eine Mitteilung lange drücken (oder herunterziehen) zeigt ihre Knöpfe. Sie erl
 - **Erledigt**, **Morgen** und **Antworten** erscheinen nur, wenn die Mitteilung ihren Text mitbringt – ohne ihn wüsste niemand, auf welche Aufgabe ein Knopf wirkt. Über das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung) ist das der Standard, weil der Text Ende-zu-Ende-verschlüsselt ist (Betreiber können es mit `MOBILE_PUSH_CONTENT=off` abschalten); ältere App-Versionen über Expo bekommen ihn nur mit `MOBILE_PUSH_CONTENT=on`. Sonst gibt es nur **Als gelesen markieren**.
 
 **Erinnerungen ohne Push:** Schickt deine Instanz keine Mitteilungen an die App (von den Betreibern abgeschaltet oder eine Testversion ohne Push), erinnert die App selbst an deine Aufgaben – um 9:00 Uhr am Tag, an dem eine Aufgabe fällig ist, sofern Mitteilungen für Flowplan erlaubt sind. Sie nimmt die Aufgaben, die die App aus ihrer Übersicht kennt (die nächsten acht).
+
+Apple Watch und Wear OS: [Uhren](/watches).
 
 ## Live-Aktivitäten und laufende Mitteilungen
 

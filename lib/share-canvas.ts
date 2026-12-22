@@ -34,8 +34,8 @@ import { isEncryptedPage } from "./e2ee-server";
 import { liveKey, loadLive, saveLive } from "./shared-live";
 import { limitLiveChanges, limitShareRequests } from "./shared-content";
 import { GUEST_LIVE_MB, takeAnonymousBudget } from "./anonymous-budget";
-import { boardChanged, missingFor, whiteboardData, whiteboardItems, whiteboardSummary } from "./whiteboard";
-import { mapLinkPictures as mapLinks, mapPreviewPictures as mapPictures, previewPictures, sharedArray, whiteboardItemTypes } from "./whiteboard-model";
+import { boardChanged, missingFor, whiteboardData, whiteboardItems, whiteboardSnapshotItems, whiteboardSummary } from "./whiteboard";
+import { mapLinkPictures as mapLinks, mapPreviewPictures as mapPictures, previewPictures, sharedArray, whiteboardItemTypes, type WhiteboardItem } from "./whiteboard-model";
 import { ITEM_ID, parseElementLink, safeHref } from "./whiteboard-links";
 import { parseTimeline } from "./whiteboard-diagram-model";
 import { moveCursor, watchBoard } from "./whiteboard-presence";
@@ -85,11 +85,11 @@ const KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const UNCOVERED_TYPES = new Set(["frame", "connector", "comment"]);
 const OUTLINE = ["type", "x", "y", "w", "h", "z", "rotation", "covered", "locked", "groups", "rackId", "u"];
 const OUTLINE_KEYS = new Set(OUTLINE);
-// Never shown to guests.
-const HIDDEN = new Set(["rowId", "author", "votes"]);
+// Never shown to guests (a relation graph names records of the workspace).
+const HIDDEN = new Set(["rowId", "author", "votes", "relationGraph"]);
 // Shown, but guests do not change them: what an element is and what it
 // points to inside the workspace, votes, stamps, covering (facilitation).
-const READ_ONLY = new Set(["type", "pageId", "rowId", "author", "votes", "stamps", "covered"]);
+const READ_ONLY = new Set(["type", "pageId", "rowId", "author", "votes", "stamps", "covered", "relationGraph"]);
 // What guests may add: everything but cards (pages and records of the
 // workspace are picked from lists guests do not have).
 const GUEST_TYPES = new Set<string>(whiteboardItemTypes.filter((t) => t !== "card"));
@@ -206,6 +206,30 @@ export function projectItem(raw: Props, ctx: BoardContext): Props {
     } else out[key] = value;
   }
   return out;
+}
+// A shared or published board as the still picture visitors get
+// (components/public-page.tsx): every element as the link's live
+// projection shows it – covered notes as their outline, no authors, votes
+// or records, pages only of the link, pictures only through the link.
+export async function publicBoardItems(token: string, page: Page, shared: Set<string>): Promise<WhiteboardItem[]> {
+  const items = await whiteboardSnapshotItems(page);
+  const ctx = await boardContext(token, page, shared, new Map(items.map((item) => [item.id, item as unknown as Props])));
+  return items.map((item) => ({ ...projectItem(item as unknown as Props, ctx), id: item.id }) as unknown as WhiteboardItem);
+}
+
+// A board's elements as the visitors of a link or publication see them
+// (copying a publication, #1414, lib/publication-copy.ts): `shared` are the
+// pages of the link. Reads only; a board never opened has none.
+export async function guestBoardItems(token: string, page: Page, shared: Set<string>) {
+  const row = await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", page.id);
+  if (!row) return new Map<string, Props>();
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, row.state);
+    return projectAll(doc, await boardContext(token, page, shared, plainItems(doc)));
+  } finally {
+    doc.destroy();
+  }
 }
 function projectAll(real: Y.Doc, ctx: BoardContext) {
   const out = new Map<string, Props>();

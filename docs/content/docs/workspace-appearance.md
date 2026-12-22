@@ -26,7 +26,7 @@ Hell oder dunkel wählt weiterhin jede Person selbst. Unter **Einstellungen → 
 
 **Textgröße:** Unter **Einstellungen → Darstellung & Sprache → Textgröße** wählst du, wie groß du den Text von Seiten, Einträgen und Kommentaren liest: **Klein**, **Normal** (Standard), **Groß** oder **Sehr groß**. Überschriften, Code und Bildunterschriften wachsen mit, der Zeilenabstand passt sich an; Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Die Wahl gilt nur für dich, auf allen Geräten und in den Apps – Seiten, die du teilst oder veröffentlichst, sehen andere unverändert, und gedruckt wird in normaler Größe. {since=0.13.2}
 
-**Ecken:** Unter **Einstellungen → Darstellung & Sprache → Ecken** legst du fest, wie rund die Ecken in ganz Flowplan sind – Knöpfe, Felder, Karten, Menüs, Dialoge und die Einstellungen gleichermaßen. Drei Kacheln zeigen je eine Ecke: **Eckig** (kantig wie der Fensterrahmen), **Mittel** (Standard) und **Rund**. Die Wahl wirkt sofort; Pillen und Profilbilder bleiben rund. Sie gilt für dein Konto auf allen Geräten. {since=0.15.1}
+**Ecken:** Unter **Einstellungen → Darstellung & Sprache → Ecken** legst du fest, wie rund die Ecken in ganz Flowplan sind – Knöpfe, Felder, Karten, Menüs, Dialoge und die Einstellungen gleichermaßen. Drei Kacheln zeigen je eine Ecke: **Eckig** (kantig wie der Fensterrahmen), **Mittel** (Standard) und **Rund**. Die Wahl wirkt sofort; Pillen und Profilbilder bleiben rund. Sie gilt für dein Konto auf allen Geräten. {since=0.16.0}
 
 Eigenes CSS ist bewusst nicht möglich: Mit CSS ließen sich Inhalte unbemerkt nach außen schicken, und es würde bei Updates der App brechen.
 
@@ -34,7 +34,7 @@ Das Aussehen und die hochgeladenen Schriften stecken im [Inhaltsarchiv](/import-
 
 Fertige Erscheinungsbilder, auch mit Schriften, findest du im [Flowplan Marketplace](https://marketplace.flowplan.org).
 
-## Themes {since=0.15.1}
+## Themes {since=0.16.0}
 
 Ein **Theme** legt das Aussehen der ganzen Oberfläche fest: Farben für Hell und Dunkel, die drei Schriften, Schriftgrößen, Dichte, Ecken und Abstände – und einige feste **Aufbau-Schalter**, etwa wie die Seitenleiste aussieht. Eigenes CSS oder Code enthält ein Theme nie. Du findest die Themes unter **Einstellungen → Darstellung & Sprache → Themes**.
 
@@ -51,7 +51,7 @@ Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übern
 
 **Wer welches Theme sieht:** Eigentümer wählen unter **Standard des Arbeitsbereichs** das Theme für alle, die kein eigenes gewählt haben. Unter **Dein Theme** wählst du eines für dich, in allen Arbeitsbereichen und auf allen Geräten; **Wie der Arbeitsbereich** folgt wieder dem Standard. Hell oder dunkel, deine Schriftart, deine Textgröße und deine Ecken bleiben deine Wahl. Admins können Themes für die ganze Instanz installieren.
 
-**Eigene Themes:** **Duplizieren und bearbeiten** macht aus jedem Theme eine Kopie, die du anpasst. Links stehen die Regler – Farben je für Hell und Dunkel, Schriften, Größen, Dichte, Ecken, Abstände und Schalter –, rechts zeigt eine Vorschau Seitenleiste, Dokument, Tabelle, Karte, Kalender, Menü, Dialog, Knöpfe und Felder in Hell und Dunkel. Die App ändert sich erst mit **Speichern und anwenden**. Ist ein Text zu blass (unter 4,5 : 1), nennt der Editor die Stelle und speichert nicht; den Akzent macht Flowplan selbst lesbar. Ein eigenes Theme gehört dir, dem Arbeitsbereich (Eigentümer) oder der Instanz (Admins).
+**Eigene Themes:** **Duplizieren und bearbeiten** macht aus jedem Theme eine Kopie, die du anpasst. Links stehen die Regler – Farben je für Hell und Dunkel, Schriften, Größen, Dichte, Ecken, Abstände und Schalter –, rechts zeigt eine Vorschau Seitenleiste, Dokument, Tabelle, Karte, Kalender, Menü, Dialog, Knöpfe und Felder in Hell und Dunkel. Die App ändert sich erst mit **Speichern und anwenden**. Ist ein Text zu blass (unter 4,5 : 1) oder sind Hell und Dunkel vertauscht, nennt der Editor die Stelle und speichert nicht; den Akzent macht Flowplan selbst lesbar. Ein eigenes Theme gehört dir, dem Arbeitsbereich (Eigentümer) oder der Instanz (Admins).
 
 **Schalter:** Seitenleiste schlicht (eine Kopfzeile mit Posteingang und neuer Seite, Startseite und Meetings als Tabs), Arbeitsbereich unten in der Seitenleiste, aktive Zeile grau und fett, Formatierungsleiste nur bei Bedarf (deine eigene Einstellung geht vor), „+ Tag / + Eigenschaft“ erst beim Zeigen auf den Kopf der Seite, Werkzeuge der Datenbank-Ansichten als Symbole neben den Tabs, eine ruhige obere Leiste mit „Bearbeitet vor …“ und „Link kopieren“ und **Loslegen mit** auf leeren Seiten. Kein Schalter entfernt eine Funktion; was er verschiebt, bleibt erreichbar.
 

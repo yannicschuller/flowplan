@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { GENERATORS } from "./regen.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const TRAILERS = ["Co-Authored-By: Yannic Schuller <76843349+yannicschuller@users.noreply.github.com>", "Co-Authored-By: Claude <noreply@anthropic.com>"];
+export const TRAILERS = ["Co-Authored-By: Yannic Schuller <76843349+yannicschuller@users.noreply.github.com>", "Co-Authored-By: Claude <noreply@anthropic.com>"];
 
 // What `npm run regen` writes on a branch (not the README's table, which
 // only the bot on main regenerates); locales/ is handled on its own.
@@ -62,7 +62,9 @@ export function unionCatalogues(ours, theirs, differing = [], prefix = "") {
 function git(args, options = {}) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options }).trim();
 }
-const tryGit = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+// The catalogues in locales/ are larger than the default 1 MB output buffer:
+// without a larger one, `git show` of a side is cut off and read as missing.
+const tryGit = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 function stop(message) {
   console.error(`\n✗ ${message}`);
   process.exit(1);
@@ -85,6 +87,7 @@ function pullRequest(repo, number) {
 // One side of a conflicting file (stage 2 ours, 3 theirs), or null.
 function stage(n, path) {
   const r = tryGit(["show", `:${n}:${path}`]);
+  if (r.error) stop(`Could not read ${path} (${n === 2 ? "ours" : "theirs"}): ${r.error.message}`);
   return r.status === 0 ? r.stdout : null;
 }
 

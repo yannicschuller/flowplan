@@ -624,10 +624,11 @@ async function handlePOST(
     }
     if (action === "passkey") {
       const input = await body();
-      const { userId, groups } = await passkeyLogin(await takeChallengeCookie(), input, clientAddress(req.headers), locale);
+      const { userId, groups, userVerified } = await passkeyLogin(await takeChallengeCookie(), input, clientAddress(req.headers), locale);
       await refuseSsoOnly(userId, locale);
-      // A code from the app follows only if the person asked for it.
-      const next = await afterPasskey(userId, wantsRemember(input));
+      // A code from the app follows if the person asked for it, or when the
+      // passkey did not verify them (a first factor only).
+      const next = await afterPasskey(userId, wantsRemember(input), userVerified, locale);
       if ("pending" in next) {
         await rememberPending(next.pending);
         return NextResponse.json({ ok: true, twoFactor: true });
@@ -685,7 +686,7 @@ async function handlePOST(
     // ---- Sign-in methods of the signed-in person (#101): SSO identities,
     // removing or setting the password; sensitive steps are confirmed
     // again (lib/step-up.ts) ----
-    if (["sign-in-methods", "confirm-passkey-options", "sso-link-start", "sso-unlink", "password-remove", "password-set", "journal-pin-reset", "protection-reset", "protection-passkey-options", "protection-passkey", "unlock-passkey-options", "journal-passkey", "app-unlock-register", "journal-app-unlock", "protection-app-unlock", "app-unlocks", "app-unlock-remove", "email-change-status", "email-change", "email-change-cancel"].includes(action)) {
+    if (["sign-in-methods", "confirm-passkey-options", "sso-link-start", "sso-unlink", "password-remove", "password-set", "journal-pin-reset", "protection-reset", "e2ee-identity-update", "e2ee-identity-reset", "protection-passkey-options", "protection-passkey", "unlock-passkey-options", "journal-passkey", "app-unlock-register", "journal-app-unlock", "protection-app-unlock", "app-unlocks", "app-unlock-remove", "email-change-status", "email-change", "email-change-cancel"].includes(action)) {
       const user = await currentUser();
       if (!user || user.demo || user.twoFactorSetup) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
       if (user.apiScope) throw new HttpError(403, translate(locale)("Mit einem API-Token nicht möglich.", "Not possible with an API token."));
@@ -840,6 +841,14 @@ async function handlePOST(
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "journal.lock", pageId, pin: null });
         after(dispatchPush);
+        return NextResponse.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
+      }
+      // New wraps of one's end-to-end key pair (passphrase, recovery key) or
+      // deleting it (lib/e2ee-server.ts): only after confirming once more.
+      if (action === "e2ee-identity-update" || action === "e2ee-identity-reset") {
+        const { confirm: _confirm, ...fields } = z.object({ confirm: z.unknown().optional() }).passthrough().parse(input);
+        await confirm();
+        const result = await command({ ...user, stepUp: true }, { ...fields, action: action === "e2ee-identity-reset" ? "e2ee.identity.reset" : "e2ee.identity.update" });
         return NextResponse.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
       }
       // A workspace owner removes a space's protection password nobody

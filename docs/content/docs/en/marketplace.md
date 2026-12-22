@@ -18,7 +18,7 @@ Browsing and taking over need no marketplace account. To publish, you sign in th
 | Whiteboard templates | Whiteboard → **Templates → Own templates** | whoever created the template, owners | an own whiteboard template of the workspace |
 | Appearance | Settings → **Appearance** | owners | replaces the workspace's appearance (with its typefaces) |
 | Automatic links | Settings → **Automatic links** | owners | the rules are added to the existing ones |
-| Themes {since=0.15.1} | Settings → Appearance & language → **Themes** | whoever may edit the theme (your own: you, the workspace's: owners, the instance's: admins) | a theme for you (**Only for me**) or the workspace (owners) – applied only once someone chooses it |
+| Themes {since=0.16.0} | Settings → Appearance & language → **Themes** | whoever may edit the theme (your own: you, the workspace's: owners, the instance's: admins) | a theme for you (**Only for me**) or the workspace (owners) – applied only once someone chooses it |
 
 Guests never publish anything.
 

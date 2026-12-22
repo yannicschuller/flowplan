@@ -13,7 +13,7 @@ import { linkTargets } from "@/lib/link-targets";
 import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { notePresence } from "@/lib/page-presence";
-import { listPlugins, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
+import { listPlugins, pluginsForHome, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
 import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/lib/flowlets";
 import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomain } from "@/lib/custom-domains";
 import { aiAllowedUsers, instanceAiSettings } from "@/lib/ai/settings";
@@ -379,12 +379,15 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         await homeOptions(user, { workspaceId: url.searchParams.get("workspace"), kind: url.searchParams.get("kind"), pageId: url.searchParams.get("page"), q: url.searchParams.get("q") }),
         { headers: { "Cache-Control": "no-store" } },
       );
-    // Block extensions of a workspace (settings) or of a page's workspace (editor).
+    // Block extensions of a workspace (settings), of a page's workspace
+    // (editor) or the Flowlets of the start page (`home`, #1496).
     if (path.length === 1 && path[0] === "plugins")
       return NextResponse.json(
         url.searchParams.get("page")
           ? (await pluginsForPage(user, z.uuid().parse(url.searchParams.get("page"))))
-          : (await listPlugins(user, z.uuid().parse(url.searchParams.get("workspace")))),
+          : url.searchParams.get("home")
+            ? (await pluginsForHome(user, z.uuid().parse(url.searchParams.get("home"))))
+            : (await listPlugins(user, z.uuid().parse(url.searchParams.get("workspace")))),
         { headers: { "Cache-Control": "no-store" } },
       );
     // Flowlets (#1318, lib/flowlets.ts): a Flowlet's versions (settings), the
@@ -393,11 +396,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "versions")
       return NextResponse.json(await flowletVersions(user, z.uuid().parse(url.searchParams.get("plugin"))), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "bindings")
-      return NextResponse.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), database: url.searchParams.get("database") || undefined }), {
+      return NextResponse.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), workspaceId: url.searchParams.get("workspace"), database: url.searchParams.get("database") || undefined }), {
         headers: { "Cache-Control": "no-store" },
       });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "context")
-      return NextResponse.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") }), {
+      return NextResponse.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") || undefined, workspaceId: url.searchParams.get("workspace") || undefined }), {
         headers: { "Cache-Control": "no-store" },
       });
     // Every Flowlet of the instance, for the administrators' kill switch.
@@ -1170,6 +1173,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           all: params.get("all") === "1",
           ids: params.get("select") === "ids",
           row: params.get("row") ? z.uuid().parse(params.get("row")) : undefined,
+          summaries: params.get("summaries") === "1",
         }),
         { headers: { "Cache-Control": "no-store" } },
       );

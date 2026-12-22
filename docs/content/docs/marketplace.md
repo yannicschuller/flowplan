@@ -18,7 +18,7 @@ Zum Stöbern und Übernehmen brauchst du kein Konto beim Marketplace. Zum Veröf
 | Whiteboard-Vorlagen | Whiteboard → **Vorlagen → Eigene Vorlagen** | wer die Vorlage angelegt hat, Eigentümer | eine eigene Whiteboard-Vorlage des Arbeitsbereichs |
 | Erscheinungsbild | Einstellungen → **Erscheinungsbild** | Eigentümer | ersetzt das Erscheinungsbild des Arbeitsbereichs (mit den Schriften) |
 | Automatische Links | Einstellungen → **Automatische Links** | Eigentümer | die Regeln kommen zu den vorhandenen dazu |
-| Themes {since=0.15.1} | Einstellungen → Darstellung & Sprache → **Themes** | wer das Theme bearbeiten darf (eigene: du, des Arbeitsbereichs: Eigentümer, der Instanz: Admins) | ein Theme für dich (**Nur für mich**) oder den Arbeitsbereich (Eigentümer) – angewendet erst, wenn es jemand wählt |
+| Themes {since=0.16.0} | Einstellungen → Darstellung & Sprache → **Themes** | wer das Theme bearbeiten darf (eigene: du, des Arbeitsbereichs: Eigentümer, der Instanz: Admins) | ein Theme für dich (**Nur für mich**) oder den Arbeitsbereich (Eigentümer) – angewendet erst, wenn es jemand wählt |
 
 Gäste veröffentlichen nie etwas.
 

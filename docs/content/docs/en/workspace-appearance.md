@@ -26,7 +26,7 @@ Light or dark stays each person's own choice. Under **Settings → Appearance & 
 
 **Text size:** Under **Settings → Appearance & language → Text size** you choose how large you read the text of pages, records and comments: **Small**, **Normal** (the default), **Large** or **Extra large**. Headings, code and captions grow with it and the line spacing follows; menus, the sidebar and toolbars stay as they are. The choice applies only to you, on all devices and in the apps – pages you share or publish look unchanged to others, and printing uses the normal size. {since=0.13.2}
 
-**Corners:** under **Settings → Appearance & language → Corners** you set how round the corners are in all of Flowplan – buttons, fields, cards, menus, dialogs and the settings alike. Three tiles each show one corner: **Sharp** (square like the window frame), **Medium** (the default) and **Round**. The choice applies at once; pills and profile pictures stay round. It belongs to your account and applies on all devices. {since=0.15.1}
+**Corners:** under **Settings → Appearance & language → Corners** you set how round the corners are in all of Flowplan – buttons, fields, cards, menus, dialogs and the settings alike. Three tiles each show one corner: **Sharp** (square like the window frame), **Medium** (the default) and **Round**. The choice applies at once; pills and profile pictures stay round. It belongs to your account and applies on all devices. {since=0.16.0}
 
 Custom CSS is deliberately not possible: CSS could quietly send content elsewhere, and it would break with updates of the app.
 
@@ -34,7 +34,7 @@ The look and the uploaded fonts are part of the workspace's [content archive](/i
 
 You'll find ready-made appearances, fonts included, in the [Flowplan Marketplace](https://marketplace.flowplan.org).
 
-## Themes {since=0.15.1}
+## Themes {since=0.16.0}
 
 A **theme** sets the look of the whole interface: colours for light and dark, the three typefaces, type sizes, density, corners and spacing – and a few fixed **layout switches**, such as how the sidebar looks. A theme never contains its own CSS or code. You find the themes under **Settings → Appearance & language → Themes**.
 
@@ -51,7 +51,7 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 
 **Who sees which theme:** owners choose under **The workspace's default** the theme for everyone who hasn't chosen one of their own. Under **Your theme** you choose one for yourself, in every workspace and on every device; **As the workspace** follows the default again. Light or dark, your font, your text size and your corners stay your choice. Admins can install themes for the whole instance.
 
-**Your own themes:** **Duplicate and edit** turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and switches – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with **Save and apply**. If a text is too faint (below 4.5:1), the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).
+**Your own themes:** **Duplicate and edit** turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and switches – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with **Save and apply**. If a text is too faint (below 4.5:1) or light and dark are swapped, the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).
 
 **Switches:** a plain sidebar (one head row with the inbox and a new page, Home and Meetings as tabs), the workspace at the bottom of the sidebar, the active row grey and bold, the formatting toolbar only on demand (your own setting wins), “+ Tag / + Property” only when pointing at the page's head, the tools of database views as icons beside the tabs, a quiet top bar with “Edited … ago” and “Copy link”, and **Get started with** on empty pages. No switch removes a function; what it moves stays reachable.
 
