@@ -48,8 +48,11 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   await record.getByRole("button", { name: "Aktivität", exact: true }).click();
   const feed = record.locator(".record-feed");
   await expect(feed.locator(".record-feed-day h4").first()).toHaveText("Heute");
-  await expect(feed.locator(".activity-change").first()).toContainText("Geplant");
-  await expect(feed.locator(".activity-change").first()).toContainText("Läuft");
+  // Oldest first, also within one second (lib/record-feed.ts): the notes, then the state.
+  await expect(feed.locator(".activity-change").first()).toContainText("Zitate der Testenden");
+  await expect(feed.locator(".activity-change").last()).toContainText("Geplant");
+  await expect(feed.locator(".activity-change").last()).toContainText("Läuft");
+  await expect(feed.locator(".activity-entry").first()).toContainText("hat den Eintrag erstellt");
   await expect(feed.getByText("hat den Eintrag erstellt")).toBeVisible();
   // One row each: the icon, the text wrapping beside it, the time at the right edge.
   const rows = await feed.locator(".activity-entry").evaluateAll((entries) =>
