@@ -94,6 +94,18 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Unlocking with biometrics in the app (lib/app-unlock.ts): bound to a
   // session, which the merge ends anyway.
   "app_unlock_keys.user_id": "drop",
+  // The Apple Watch (#1471, lib/watch-tokens.ts): its token is bound to a
+  // session of the source (gone with it), its pins name the source's
+  // choices, the action log and audio are short-lived.
+  "watch_tokens.user_id": "drop",
+  // Displays (#1473): who paired one, and whose rights its content has.
+  "displays.created_by": "move",
+  "display_items.shared_by": "move",
+  // A running presentation is bound to a session of the source (#1479).
+  "display_presentations.user_id": "drop",
+  "watch_pins.user_id": "drop",
+  "watch_action_log.user_id": "drop",
+  "watch_audio.user_id": "drop",
   // Emergency access (#281): designations of and for the source end; the
   // target names its own trusted contacts again.
   "emergency_contacts.holder_id": "drop",
@@ -149,6 +161,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // lib/workspace-modules.ts): members see the target's name then.
   "workspaces.modules_off_by": "move",
   "pdf_templates.created_by": "move", // PDF templates (#1206)
+  "ui_themes.user_id": "move", // a person's own themes (docs/specs/themes.md)
+  "ui_themes.created_by": "move",
   "pdf_templates.updated_by": "move",
   "mail_queue.acked_by": "move", // who marked a given-up e-mail as resolved (#1208)
   // Who started a running call (#952).
@@ -196,6 +210,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "row_status_log.user_id": "move",
   // Who changed a record (#1091, lib/row-activity.ts).
   "row_activity.user_id": "move",
+  // Who noted a call, meeting or note, or attached a mail (CRM, lib/record-entries.ts).
+  "record_entries.user_id": "move",
   // Who sent a reply to a requester (#1093, lib/requester-mail.ts).
   "requester_mails.user_id": "move",
   "row_favorites.user_id": "move",
@@ -259,6 +275,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sched_meetings.organizer_id": "move",
   "sched_attendees.user_id": "move",
   "sched_actions.created_by": "move",
+  // Meeting rooms (#1472, lib/rooms/): who booked one.
+  "room_bookings.organizer_id": "move",
   "notifications.user_id": "move",
   // Who caused a notification: the merged account from now on.
   "notifications.actor_id": "move",
@@ -286,6 +304,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mail_shares.owner_id": "move",
   "mail_share_people.user_id": "move",
   "mail_share_keys.user_id": "move",
+  // Serial mail sent (#1441, lib/serial-mail.ts): the history of a record.
+  "serial_mail_sends.user_id": "move",
   // Device calendars (lib/device-calendars.ts): the links move along; where
   // both synced the same calendar of the same device, the target's stays.
   "device_calendar_links.user_id": "move",
@@ -633,6 +653,8 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
   await mergeMemberships(from, to);
   await mergeSingles(from, to);
   const publish = await mergeContent(from, to);
+  // The source's waiting watch voice notes are files (#1471): they go with their rows.
+  await (await import("./watch-audio")).removeWatchAudioOf(from);
   for (const [key, strategy] of Object.entries(USER_REFERENCES)) {
     const [table, column] = split(key);
     if (!(await columnsOf(table)).has(column)) continue;

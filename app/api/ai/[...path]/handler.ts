@@ -15,7 +15,7 @@ import { readTextLimited } from "@/lib/request-body";
 import { limitAiLookup, limitAiSetup } from "@/lib/action-limits";
 import { requireAdmin, requireMember, requirePage } from "@/lib/permissions";
 import type { Identity } from "@/lib/types";
-import { AI_FEATURE_IDS, AI_REASON_TEXT } from "@/lib/ai/features";
+import { AI_FEATURE_IDS, AI_REASON_TEXT, AI_RUN_FEATURE_IDS } from "@/lib/ai/features";
 import { aiBlockInfo, aiPageAccess, aiRules } from "@/lib/ai/access";
 import { aiProviderSource, aiStatus, draftProviderConfig, instanceProviderConfig, userProviderConfig } from "@/lib/ai/resolve";
 import { adminQuotas, quotaStatus } from "@/lib/ai/quota";
@@ -120,6 +120,8 @@ async function settingsView(user: Identity, workspaceId: string | null) {
       provider: !!instance.provider,
       features: Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, instance.features[id] !== false])),
       device: instance.device,
+      // Whether the administration's instructions go along (#1457) – not their text.
+      instructions: !!instance.instructions,
     },
   };
 }
@@ -178,7 +180,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ path: str
 }
 
 const runInput = z.object({
-  feature: z.enum(AI_FEATURE_IDS as [string, ...string[]]),
+  feature: z.enum(AI_RUN_FEATURE_IDS as [string, ...string[]]),
   workspaceId: z.uuid(),
   pageId: z.uuid().optional(),
   rowId: z.uuid().optional(),

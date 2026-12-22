@@ -69,6 +69,7 @@ test("no hard-coded brand blue in the style sheets outside the palette and the l
 // images without a workspace, the brand itself.
 const CODE_ALLOWED: Record<string, string> = {
   "lib/workspace-theme.ts": "the palette and the mark",
+  "lib/ui-theme.ts": "Flowplan's own look as a theme (\"Duplizieren und bearbeiten\", docs/specs/themes.md)",
   "components/brand-mark.tsx": "the mark's default colours (CSS variables override them)",
   "components/settings/user/workspace-look.tsx": "Flowplan's own accent as a choice and in the preview",
   "components/settings/user/look-pickers.tsx": "Flowplan's own accent as a choice (workspace and personal look)",

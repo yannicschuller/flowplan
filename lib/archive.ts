@@ -25,6 +25,7 @@ import { hiddenFileIds } from "./row-files";
 import { lockedPageIds } from "./journal-extras";
 import { parseRecurrence, parseRepeat } from "./recurrence";
 import { quotaCheckpoint } from "./instance-ops";
+import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { instanceSettings } from "./instance-settings";
 import { mapFileCell } from "./file-cells";
 import { spaceColorSchema } from "./space-appearance";
@@ -103,7 +104,7 @@ import { applyPortableMeta, canManageTaxonomy, importTaxonomy, portableMeta, por
 import { PAGE_PROPERTY_TYPES } from "./page-properties";
 import { HttpError } from "./auth";
 import { field, view } from "./database-schema";
-import { cleanHtml, htmlState } from "./document-server";
+import { cleanHtml, htmlState, storedDocument } from "./document-server";
 import { packVersion, versionHtml } from "./version-payload";
 import type { Identity, Page, Field, Space } from "./types";
 import { MANIFEST_LIMIT, MANIFEST_TOO_LARGE, MAX_ARCHIVE_ROWS } from "./archive-limits";
@@ -1420,10 +1421,21 @@ async function importEntries(
   }
   const data = validateArchive(raw, entries),
     written: string[] = [];
+  // The importer's limits, as for an upload (lib/upload-request.ts): no
+  // file larger than they may upload (administrators restore backups
+  // under the instance's own limits), and the files and faces count
+  // against their storage.
+  if (!user.isAdmin) {
+    const maxMb = await maxUploadMbFor(user);
+    if (data.files.some((f) => f.size > maxMb * 1024 * 1024)) throw (await import("./upload-request")).uploadTooLarge(maxMb, user);
+  }
+  const importedBytes =
+    data.files.reduce((sum, f) => sum + f.size, 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
   try {
     return await transaction(async () => {
       await requireMember(user, wid, "editor");
       const quota = await quotaCheckpoint(wid);
+      await enforceUserStorage(user, importedBytes);
       const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
         rowMap = new Map(
           data.pages.flatMap(
@@ -1688,14 +1700,16 @@ async function importEntries(
               r.repeat,
               r.access,
             );
-            if (threadRows.has(r.id))
+            if (threadRows.has(r.id)) {
+              const document = storedDocument(content);
               await run(
                 "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)",
                 rid,
-                htmlState(content),
-                content,
+                document.state,
+                document.html,
                 id(),
               );
+            }
             for (const [block, entry] of Object.entries(r.inkBlocks || {})) {
               const items = Object.values(parseInk(entry.ink).pages)[0] || [];
               if (items.length) await writeSurface(pid, block, { ...emptyInk(), pages: { [block]: items } }, entry.recognized || "", user.id, Date.now(), rid);
@@ -1742,16 +1756,16 @@ async function importEntries(
             rowMap,
           );
         } else {
-          const html = rewriteHtml(p.html!);
+          const stored = storedDocument(rewriteHtml(p.html!));
           await run(
             "INSERT INTO documents(page_id,state,html,generation) VALUES(?,?,?,?)",
             pid,
-            htmlState(html),
-            html,
+            stored.state,
+            stored.html,
             id(),
           );
           // Tasks in the text show up in "My tasks" right away.
-          if ((p.kind === "document" || p.kind === "journal") && !p.deleted_at && html.includes('data-type="taskItem"')) await indexPageTasks(pid, false);
+          if ((p.kind === "document" || p.kind === "journal") && !p.deleted_at && stored.html.includes('data-type="taskItem"')) await indexPageTasks(pid, false);
           if (p.kind === "dashboard")
             await copyDashboard(parseTiles(JSON.stringify(p.dashboard || [])), pid, pageMap);
           if (p.kind === "notebook") await importNotebook(pid, p.notebook!, fileMap, user.id);

@@ -7,7 +7,7 @@
    print (app/globals.css). ===== */
 .sk-head.icon-inline,
 .document-header.icon-inline {
-  --page-title-size: 38px;
+  --page-title-size: var(--page-title-base);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;

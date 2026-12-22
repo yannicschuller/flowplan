@@ -189,7 +189,13 @@ export type FieldType =
   | "aliases"
   // The state of a record's SLA (#1264, lib/sla.ts): filled by the server,
   // never typed – "ok", "risk", "missed", "paused" or "met".
-  | "sla";
+  | "sla"
+  // CRM (#1440, lib/record-contact.ts): filled by the server, never typed –
+  // the newest contact with the record (a call, meeting, attached
+  // mail or past appointment) and the earliest open task or coming
+  // appointment linked to it, each a date value.
+  | "last_contact"
+  | "next_step";
 export type Field = {
   id: string;
   name: string;
@@ -461,6 +467,10 @@ export type Bootstrap = {
   // person sees (shownLook in lib/workspace-theme.ts); personalLook: their
   // own accent and tint (kept while another choice is active).
   look?: import("./workspace-theme").WorkspaceLook;
+  // The theme that applies (docs/specs/themes.md, lib/ui-themes-server.ts
+  // bootTheme): its file (null: Flowplan's own look), where the choice
+  // comes from, both choices, the page background for the apps.
+  uiTheme?: import("./ui-themes-server").BootTheme;
   // The workspace's own logo and icon (#1127, lib/branding.ts); null: none.
   branding?: import("./branding").WorkspaceBrand | null;
   plainLook?: boolean;
@@ -666,6 +676,8 @@ export type Bootstrap = {
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).
     googleEmbeds?: boolean;
+    // This workspace has a display opened for presenting (#1479).
+    presentDisplays?: boolean;
     // Nextcloud servers whose share links become embeds (#1274); [] = off.
     nextcloudServers?: string[];
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).

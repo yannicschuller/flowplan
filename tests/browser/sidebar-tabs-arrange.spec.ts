@@ -19,7 +19,7 @@ test.afterEach(async ({ page }) => {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
   await page.request.post("/api/command", {
     headers: { origin },
-    data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
+    data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "chat", "calendar", "mail", "tasks", "favorites"], hidden: ["tasks", "favorites"] } },
   });
 });
 
@@ -323,4 +323,118 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   await expect(sidebar.locator(".sidebar-top")).toBeHidden();
   await expect(sidebar.locator(".main-nav.drawer-chips").getByRole("button", { name: /^Meine Aufgaben/ })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// All six tabs on (Mail needs a person of their own with the mail client
+// on for the instance; not for demo accounts): no name is cut short
+// ("Sei…", "Kal…"). Where not every full name fits, the other tabs show
+// their icon – still named for screen readers, at least 40 px wide on a
+// phone – and the chosen tab its whole name; choosing another moves it.
+test("sidebar tabs: with all six on, icons and the chosen tab's whole name, nothing cut short", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "A person of their own and the mail client are made in the test server's database.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { DatabaseSync } = await import("node:sqlite");
+  const { join } = await import("node:path");
+  const { randomUUID, randomBytes, createHash } = await import("node:crypto");
+  const database = () => {
+    const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+    db.exec("PRAGMA busy_timeout=5000;");
+    return db;
+  };
+  // The demo's workspace with chat and meetings on (its owner, the demo,
+  // switches them on and, in afterEach, off again); the person a member of it.
+  const boot = await setUp(page, ["chat", "scheduling"]);
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  const db = database();
+  try {
+    db.prepare("INSERT INTO instance_settings(key,value) VALUES('mailClient','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
+    db.prepare("INSERT INTO users(id,subject,name,email,email_verified,onboarded_at) VALUES(?,?,?,?,1,?)").run(uid, `local:${uid}`, "Tara Tabs", `${uid.slice(0, 8)}@example.test`, Date.now());
+    db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
+    db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
+  } finally {
+    db.close();
+  }
+  try {
+    await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+    expect((await (await page.request.get("/api/bootstrap")).json()).workspace.id).toBe(boot.workspace.id);
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
+    const all = ["pages", "chat", "calendar", "tasks", "favorites", "mail"];
+    const layout = await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: all, hidden: [] } } });
+    expect(layout.ok(), await layout.text()).toBe(true);
+    await page.goto("/#home");
+    const mobile = info.project.name === "mobile";
+    if (mobile) await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+    const tablist = page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" });
+    await expect(tablist.getByRole("tab")).toHaveCount(6);
+    expect(await tabNames(page)).toEqual(all);
+    const names = { pages: "Seiten", chat: "Chat", calendar: "Kalender", tasks: "Aufgaben", favorites: "Favoriten", mail: "Mail" } as Record<string, string>;
+    // Every tab keeps its name for screen readers.
+    for (const [tab, name] of Object.entries(names)) await expect(tablist.locator(`[data-sidebar-tab=${tab}]`)).toHaveAccessibleName(new RegExp(`^${name}`));
+
+    const look = () =>
+      tablist.evaluate((row) => ({
+        labels: (row as HTMLElement).dataset.labels ?? null,
+        rowOverflows: row.scrollWidth > row.clientWidth + 1,
+        tabs: [...row.querySelectorAll<HTMLElement>("[data-sidebar-tab]")].map((tab) => {
+          const name = tab.querySelector<HTMLElement>(".sidebar-tab-name")!;
+          const box = tab.getBoundingClientRect(),
+            text = name.getBoundingClientRect();
+          return {
+            tab: tab.dataset.sidebarTab!,
+            active: tab.getAttribute("aria-selected") === "true",
+            shown: text.width > 2,
+            // Shown whole: the name inside its tab, the tab not overflowing.
+            whole: name.scrollWidth <= name.clientWidth + 1 && text.left >= box.left - 0.5 && text.right <= box.right + 0.5 && tab.scrollWidth <= tab.clientWidth + 1,
+            width: box.width,
+            height: box.height,
+          };
+        }),
+      }));
+    const check = async (active: string) => {
+      await expect.poll(async () => (await look()).labels).not.toBeNull();
+      const state = await look();
+      expect(state.rowOverflows).toBe(false);
+      for (const tab of state.tabs) {
+        if (tab.shown) expect(tab.whole, `${tab.tab} cut short`).toBe(true);
+        if (mobile) {
+          expect(tab.width, `${tab.tab} wide enough to tap`).toBeGreaterThanOrEqual(40);
+          expect(tab.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      if (mobile) {
+        // A 390 px phone: not every name fits, the chosen one does.
+        expect(state.labels).toBe("active");
+        expect(state.tabs.filter((tab) => tab.shown).map((tab) => tab.tab)).toEqual([active]);
+      } else if (state.labels !== "icons") {
+        // The desktop names only the chosen tab, where it fits.
+        expect(state.tabs.filter((tab) => tab.shown).map((tab) => tab.tab)).toEqual([active]);
+      }
+    };
+    await check("pages");
+    const calendar = tablist.locator("[data-sidebar-tab=calendar]");
+    if (mobile) await calendar.tap();
+    else await calendar.click();
+    await expect(calendar).toHaveAttribute("aria-selected", "true");
+    await check("calendar");
+    if (mobile) await expect(tablist.locator("[data-sidebar-tab=calendar] .sidebar-tab-name")).toBeVisible();
+    // The keys as before: Alt + 6 is Mail.
+    if (!mobile) {
+      await page.keyboard.press("Alt+Digit6");
+      await expect(tablist.locator("[data-sidebar-tab=mail]")).toHaveAttribute("aria-selected", "true");
+      await check("mail");
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    const off = database();
+    try {
+      off.prepare("DELETE FROM instance_settings WHERE key='mailClient'").run();
+    } finally {
+      off.close();
+    }
+    // The demo again, for afterEach (switching the modules off is its).
+    await page.request.post("/api/auth/demo", { headers: { origin } });
+  }
 });

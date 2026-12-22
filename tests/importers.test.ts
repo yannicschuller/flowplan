@@ -75,7 +75,7 @@ test("Evernote: notes with ENML, tasks, resources by hash, tags and dates", asyn
   assert.equal((html.match(/data-type="taskItem"/g) || []).length, 2, "both checkboxes form one list");
   assert.match(html, /data-checked="true"/);
   assert.match(html, /<img src="\/api\/files\/[0-9a-f-]{36}"/);
-  assert.match(html, /<a href="\/api\/files\/[0-9a-f-]{36}"[^>]*>rechnung\.pdf<\/a>/);
+  assert.match(html, /<a [^>]*href="\/api\/files\/[0-9a-f-]{36}"[^>]*>rechnung\.pdf<\/a>/);
   assert.doesNotMatch(html, /javascript:|<script/);
   assert.equal(await fileCount(), files + 2);
   const pdf = (await one<{ mime: string; name: string }>("SELECT mime,name FROM files WHERE page_id=? AND name='rechnung.pdf'", page.id))!;
@@ -112,14 +112,14 @@ test("Confluence HTML export: page tree, callouts, code, tasks, attachments", as
   assert.equal(details.parent_id, guide.id);
   const html = await pageHtml(home.id);
   assert.match(html, new RegExp(`href="/#page=${guide.id}"`));
-  assert.match(html, /<aside data-callout="caution">/);
-  assert.match(html, /<pre><code>npm install<\/code><\/pre>/);
+  assert.match(html, /<aside data-callout="caution"[^>]*>/);
+  assert.match(html, /<pre><code[^>]*>npm install<\/code><\/pre>/);
   assert.match(html, /data-checked="true"/);
   assert.doesNotMatch(html, /javascript:|onclick|<script/);
   assert.match(await pageHtml(guide.id), /<img src="\/api\/files\//);
   assert.match(await pageHtml(guide.id), /<table>/);
   // Toggles get a block id on import (#230).
-  assert.match(await pageHtml(details.id), /<details data-block-id="[a-z0-9]{8}"><summary>Mehr anzeigen<\/summary>/);
+  assert.match(await pageHtml(details.id), /<details data-block-id="[a-z0-9]{8}"[^>]*><summary>Mehr anzeigen<\/summary>/);
 });
 
 test("Confluence XML export: current versions, storage format, page links and attachments", async () => {
@@ -132,11 +132,11 @@ test("Confluence XML export: current versions, storage format, page links and at
     sub = await pageByTitle("Unterseite");
   assert.equal(sub.parent_id, start.id);
   const html = await pageHtml(start.id);
-  assert.match(html, new RegExp(`<a href="/#page=${sub.id}"[^>]*>hier</a>`));
-  assert.match(html, /<aside data-callout="note"><p><strong>Hinweis<\/strong><\/p><p>Info-Text<\/p><\/aside>/);
+  assert.match(html, new RegExp(`<a [^>]*href="/#page=${sub.id}"[^>]*>hier</a>`));
+  assert.match(html, /<aside data-callout="note"[^>]*><p><strong>Hinweis<\/strong><\/p><p>Info-Text<\/p><\/aside>/);
   assert.match(html, /let a = 1 &lt; 2;/);
   assert.match(html, /data-checked="true"/);
-  assert.match(html, /<div data-toc-block="3"[^>]*><\/div>/);
+  assert.match(html, /<div[^>]* data-toc-block="3"[^>]*><\/div>/);
   assert.match(await pageHtml(sub.id), /<img src="\/api\/files\/[0-9a-f-]{36}" alt="diagramm\.png"/);
 });
 
@@ -159,7 +159,7 @@ test("Google Docs: Takeout HTML with classes, nested lists, images and a DOCX", 
   assert.match(report, /<h1>Bericht<\/h1>/);
   assert.match(report, /<ol><li><p>Erstens<\/p><ol><li><p>Unterpunkt<\/p><\/li><\/ol><\/li><li><p>Aufzählung<\/p><\/li><\/ol>/);
   assert.match(report, /<td colspan="2"/);
-  assert.match(report, /<a href="https:\/\/example\.net\/"[^>]*>Webseite<\/a>/);
+  assert.match(report, /<a [^>]*href="https:\/\/example\.net\/"[^>]*>Webseite<\/a>/);
   assert.match(report, /<img src="\/api\/files\//);
   assert.equal(unwrapGoogleLink("https://www.google.com/url?q=https://a.example/x&sa=D"), "https://a.example/x");
   assert.equal(docxEntriesToHtml(new Map(), "x").html, "");
@@ -179,13 +179,13 @@ test("Obsidian: wikilinks, embeds, callouts, tags, aliases and folders as page t
   assert.deepEqual(JSON.parse(start.aliases!), ["Startseite"]);
   // The import report names the embedded note kept as a link, at its page.
   const overview = await pageByTitle("Übersicht");
-  assert.match(await pageHtml(result.report!.pageId), new RegExp(`<a href="/#page=${overview.id}"[^>]*>Übersicht</a>: Eingebettete Notiz als Link übernommen`));
+  assert.match(await pageHtml(result.report!.pageId), new RegExp(`<a [^>]*href="/#page=${overview.id}"[^>]*>Übersicht</a>: Eingebettete Notiz als Link übernommen`));
   const html = await pageHtml(start.id);
-  assert.match(html, new RegExp(`<a href="/#page=${alpha.id}"[^>]*>Alpha</a>`));
-  assert.match(html, new RegExp(`<a href="/#page=${notes.id}"[^>]*>die Notizen</a>`));
+  assert.match(html, new RegExp(`<a [^>]*href="/#page=${alpha.id}"[^>]*>Alpha</a>`));
+  assert.match(html, new RegExp(`<a [^>]*href="/#page=${notes.id}"[^>]*>die Notizen</a>`));
   assert.match(html, /sowie Fehlt\./);
   assert.match(html, /<img src="\/api\/files\/[0-9a-f-]{36}"/);
-  assert.match(html, /<aside data-callout="warning">/);
+  assert.match(html, /<aside data-callout="warning"/);
   assert.deepEqual(await tagsOf(start.id), ["projekt", "wichtig", "idee"]);
   assert.match(await pageHtml(notes.id), /data-type="taskList"/);
   // The same picture, referenced twice, is stored once.

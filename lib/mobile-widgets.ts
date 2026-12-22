@@ -23,7 +23,7 @@ import { allow } from "./action-limits";
 import { cellText } from "./cell-text";
 import { contentLocale, ct } from "./content-locale";
 import { calendarRange } from "./database-calendar";
-import { queryRows } from "./database";
+import { calendarWindow } from "./calendar-window";
 import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSettings } from "./database-settings-schema";
 import { scheduleFields } from "./database-timeline";
 import { validZone } from "./date-values";
@@ -40,8 +40,8 @@ import { hasOwnEntry } from "./journal";
 import { pageLocationHash } from "./page-location";
 import { pageRole } from "./permissions";
 import { occurrenceDates, parseRecurrence } from "./recurrence";
-import { relatedData } from "./related-data";
 import { hiddenRowIds, visibleRows } from "./row-access";
+import { queryDatabaseRows } from "./database-query";
 import { fixedLanguage } from "./user-locale";
 import { ensureCatalog } from "./i18n-catalogs-server";
 import { personJobs } from "./background-jobs";
@@ -186,7 +186,13 @@ export const listedPage = (p: Listed & { pinLocked: boolean }) => ({
 
 // A database with the rows of one view as the person sees them.
 type Loaded = { page: Page; fields: Field[]; shown: Field[]; views: View[]; view: View; rows: Row[]; settings: unknown };
-async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date()): Promise<Loaded> {
+// The records come through lib/database-query.ts: filtered, sorted and
+// computed exactly as queryRows() over every visible record (no longer cut
+// at 5,000 unordered records), the related databases read only where a
+// rollup, progress or a relation sort needs them. `days`: a calendar's
+// first and last day – only records whose start or end may lie near them,
+// or that repeat, are read.
+export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date(), days?: { first: string; last: string }): Promise<Loaded> {
   if (page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
   const raw = await one<{ fields: string; views: string; settings: string | null }>("SELECT fields,views,settings FROM databases WHERE page_id=?", page.id);
   if (!raw) throw new HttpError(404, ct("Datenbank nicht gefunden.", "Database not found."));
@@ -196,22 +202,12 @@ async function loadView(user: Identity, page: Page, viewKey?: string, now = new 
     (viewKey ? views.find((v) => v.id === viewKey) : views.find((v) => v.default) || views.find((v) => v.type !== "form")) ||
     ({ id: "", name: "", type: "table", filters: [], sorts: [] } as View);
   if (viewKey && view.id !== viewKey) throw new HttpError(404, ct("Ansicht nicht gefunden.", "View not found."));
-  const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? LIMIT 5000", page.id)).map(
-    (r) => ({ ...r, cells: parse<Record<string, unknown>>(r.cells as unknown as string, {}) }) as Row,
-  );
-  const { related, relatedSchemas } = await relatedData(user, page);
   const shown = await visibleFields(user, page, fields);
-  return {
-    page,
-    fields,
-    shown,
-    views,
-    view,
-    rows: queryRows(await visibleRows(user, page, rows), fields, view, "", related, relatedSchemas, now, { me: user.id }),
-    settings: parse(raw.settings, undefined),
-  };
+  const within = days ? calendarWindow(shown, view, days) : undefined;
+  const { rows } = await queryDatabaseRows(user, page, fields, view, { now, ...(within ? { within } : {}) });
+  return { page, fields, shown, views, view, rows, settings: parse(raw.settings, undefined) };
 }
-
+export { calendarWindow };
 // A property value as a short text.
 const names = new Map<string, string>();
 async function personName(id: string) {
@@ -422,7 +418,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
   return out;
 }
 
-async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
+export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   const { user, today } = ctx;
   const keep = dueFilter(config.filter, today);
   // With what puts them in order (lib/task-order.ts), dropped before sending.
@@ -595,7 +591,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
   if (!access || access.locked || access.encrypted || access.page.kind !== "database") return [];
   let loaded: Loaded;
   try {
-    loaded = await loadView(user, access.page, src.viewId);
+    loaded = await loadView(user, access.page, src.viewId, undefined, days.length ? { first: days[0], last: days[days.length - 1] } : undefined);
   } catch {
     return [];
   }
@@ -949,7 +945,7 @@ const writtenOn = async (dayPage: Page, date: string) => {
     });
   return own || await hasEntryData(dayPage.id);
 };
-async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
+export async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
   const { user, today } = ctx;
   const journals = await readablePages(user, ["journal"], 100);
   const chosen = config.journalId

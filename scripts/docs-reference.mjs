@@ -5,7 +5,7 @@
 //   slash      every entry of the "/" block menu (components/editor.tsx,
 //              lib/callout-types.ts, components/slash-menu.tsx)
 //   shortcuts  the default keyboard shortcuts (lib/keymap.ts, names from
-//              components/keyboard-shortcuts.tsx)
+//              components/shortcut-labels.ts, keyboard-shortcuts.tsx)
 //   nodes      every workflow node type (lib/workflows/catalog.ts)
 //   env        every environment variable the server, its scripts and the
 //              image read (process.env.X, env.X, env: "X", $X in shell,
@@ -163,7 +163,7 @@ function shortcuts() {
   const combos = Object.fromEntries(
     [...defaults.slice(0, defaults.indexOf("\n};")).matchAll(/^\s*(\w+): \[(.*)\],/gm)].map((m) => [m[1], strings(m[2])]),
   );
-  const labelOf = Object.fromEntries([...component.matchAll(/case "(\w+)":\s*return (t\(.*\));/g)].map((m) => [m[1], pair(m[2])]));
+  const labelOf = Object.fromEntries([...read("components/shortcut-labels.ts").matchAll(/case "(\w+)":\s*return (t\(.*\));/g)].map((m) => [m[1], pair(m[2])]));
   const global = actions.map((id) => {
     if (!combos[id] || !labelOf[id]) fail(`shortcut "${id}" has no default or no name`);
     return { id, name: labelOf[id], combos: combos[id] };
@@ -232,6 +232,8 @@ function environment() {
     "FLOWPLAN_PROCESSES_TOTAL", "FLOWPLAN_PROCESS_INDEX", "FLOWPLAN_PROCESS_RESPAWN", "FLOWPLAN_PROCESS_ROLE",
     // Set by the platform, read only to detect it (Copy for bug report).
     "KUBERNETES_SERVICE_HOST",
+    // fontconfig's own, set by the app for its fonts (lib/svg-fonts.ts).
+    "FONTCONFIG_FILE", "FONTCONFIG_PATH",
     // Knobs of the app's browser specs, not settings.
     "FLOWPLAN_UNCONFIRMED_CHECK_MS",
   ]);

@@ -62,7 +62,7 @@ What a chip takes over disappears from the title. The **×** on a chip keeps the
 | Days | `heute`, `morgen`, `übermorgen` · `today`, `tomorrow`, `day after tomorrow` · `aujourd'hui`, `demain`, `après-demain` | due date |
 | Weekdays | `Freitag`, `nächsten Montag` · `friday`, `next monday` · `vendredi`, `lundi prochain` | the next such day |
 | Spans | `in 3 Tagen`, `nächste Woche` · `in two weeks`, `next week` · `dans une semaine`, `la semaine prochaine` | a day (next week: its Monday) |
-| From now | `in 30 min`, `in 2 Stunden` · `in an hour`, `in 1h30` · `dans 2 heures` | date and time from now (`for 30 min`: a duration) {since=0.15.1} |
+| From now | `in 30 min`, `in 2 Stunden` · `in an hour`, `in 1h30` · `dans 2 heures` | date and time from now (`for 30 min`: a duration) {since=0.16.0} |
 | Dates | `24.12.`, `24.12.2026`, `2026-12-24`, `24. Dezember` · `12/24`, `Dec 24th` · `24/12`, `le 5 novembre` | that day (without a year: the next one) |
 | Times | `15 Uhr`, `um 15:30` · `3pm`, `at 3:30 pm` · `15h`, `à 9h30` | time of the date (alone: today) |
 | End, duration | `15:00-15:30`, `von 15 bis 16 Uhr`, `für 2 Std.` · `3-4pm`, `for 30m`, `for 1h30` · `de 15h à 16h`, `pendant 1h` | the end – into the end date of the calendar view on that date, else the one property like “End”; otherwise text {since=0.13.0} |

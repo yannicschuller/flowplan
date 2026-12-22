@@ -1764,6 +1764,9 @@ export async function studyAnkiExport(user: Identity, raw: unknown) {
         // One Image Occlusion note per picture: its masks as Anki's
         // "Occlusion" field, a card per mask or group (cloze N → N-1).
         const { toAnkiOcclusion, occlusionTargets } = await import("./study-occlusion");
+        // The header and Back Extra as Anki writes them: text without a
+        // paragraph around it.
+        const onlyParagraph = (text: string) => /^<p>((?:(?!<\/?p\b)[\s\S])*)<\/p>$/.exec(text)?.[1] ?? text;
         for (const src of [...new Set(list.map((c) => c.occlusion!.src))]) {
           const cardsOfImage = list.filter((c) => c.occlusion!.src === src);
           const { mode, masks, texts, alt } = cardsOfImage[0].occlusion!;
@@ -1771,7 +1774,7 @@ export async function studyAnkiExport(user: Identity, raw: unknown) {
           const keys = occlusionTargets(occlusion).map((t) => t.key);
           notes.push({
             kind: "occlusion",
-            fields: [toAnkiOcclusion(occlusion), ankiFieldHtml(`<img src="${escaped(src)}" alt="${escaped(alt)}">`, fileName), html(first.front), html(first.back), extra],
+            fields: [toAnkiOcclusion(occlusion), ankiFieldHtml(`<img src="${escaped(src)}" alt="${escaped(alt)}">`, fileName), onlyParagraph(html(first.front)), onlyParagraph(html(first.back)), extra],
             ords: cardsOfImage.map((c) => keys.indexOf(c.sub)).filter((i) => i >= 0),
             tags,
             subdeck,

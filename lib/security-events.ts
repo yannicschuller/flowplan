@@ -103,6 +103,17 @@ export const ipKey = async (purpose: string, address: string) => {
   const ip = normalAddress(address);
   return ip ? (await keyed(purpose, ip)) : "";
 };
+// The same for limits: an IPv6 network of a customer (/64) counts as one
+// address, as one device has any number of addresses in it.
+export const limitKey = async (purpose: string, address: string) => {
+  const ip = normalAddress(address);
+  if (isIP(ip) !== 6) return ip ? (await keyed(purpose, ip)) : "";
+  const [head, tail = ""] = ip.split("::");
+  const left = head ? head.split(":") : [],
+    right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return await keyed(purpose, `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`);
+};
 // "maria@example.com" → "ma***@example.com"; names keep two letters.
 export function maskSubject(subject: string) {
   const value = subject.trim().slice(0, 200);
@@ -332,8 +343,10 @@ async function flushOtlp(endpoint: string) {
 }
 
 // HTML someone sends that carries scripts, event handlers or script URLs:
-// the cleaning removes them; repeated attempts open an incident.
-const DANGEROUS_HTML = /<script\b|<[^>]+\son[a-z]+\s*=|(?:href|src|action)\s*=\s*["']?\s*(?:javascript|vbscript):|srcdoc\s*=|data:text\/html/i;
+// the cleaning removes them; repeated attempts open an incident. Every part
+// scans in linear time: a tag's attributes end at the next "<" or ">", and
+// the space around an optional quote is matched one way only.
+const DANGEROUS_HTML = /<script\b|<[^<>]*\son[a-z]+\s*=|(?:href|src|action)\s*=\s*(?:["']\s*)?(?:javascript|vbscript):|srcdoc\s*=|data:text\/html/i;
 export function dangerousHtml(html: string) {
   return DANGEROUS_HTML.test(html.slice(0, 2_000_000));
 }
@@ -441,6 +454,12 @@ export function auditToSecurity(actor: string, action: string, resource: string,
   // Marking a page protected did the same (#950); a workspace owner reset
   // a space's protection password nobody knew.
   if (action === "protection.revoke") return ["share.revoked", { actorId: actor, detail: `protected ${resource} ${detail}`.trim() }];
+  // Displays (#1473, lib/displays/admin.ts); the ids, no page titles.
+  if (action === "display.pair") return ["display.paired", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
+  if (action === "display.assign") return ["display.assigned", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
+  if (action === "display.decline") return ["display.declined", { actorId: actor }];
+  if (action === "display.screenShare") return ["admin.settings", { actorId: actor, detail: `${resource} screen share ${detail}` }];
+  if (action === "display.remove") return ["display.revoked", { actorId: actor, detail: `removed ${resource}` }];
   if (action === "protection.reset") return ["protection.reset", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   if (action === "share.create") return ["share.created", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   // Emergency access (lib/emergency-access.ts): every step, before the

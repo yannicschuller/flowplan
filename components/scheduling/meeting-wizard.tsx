@@ -5,7 +5,7 @@
 // a reminder ten minutes before); "Weiter einrichten" goes through
 //
 //   1 Was     the title and the kind: a fixed time or a poll
-//   2 Wann    day, start – end, time zone and repeat; for a poll the
+//   2 Wann    day, start – end, time zone, repeat and a meeting room; for a poll the
 //             proposed times (three working days pre-filled) and the length
 //   3 Wer     members and addresses by e-mail (where the instance sends
 //             mail), "Zeit finden" (free/busy: the scheduling grid,
@@ -34,6 +34,7 @@ import {
   Hourglass,
   LinkSimple,
   MagnifyingGlass,
+  MapPin,
   Plus,
   Record as RecordIcon,
   Trash,
@@ -65,6 +66,8 @@ import {
 import { browserZone, formatWhen, localOf, nextHalfHour, timeZones, zonedMs } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { SchedulingGrid } from "./scheduling-grid";
+import { useRooms } from "../rooms/room-data";
+import { RoomPicker } from "../rooms/room-picker";
 import "@/app/scheduling.css";
 import "@/app/scheduling-wizards.css";
 
@@ -155,7 +158,7 @@ export function MeetingWizard({
 
   const steps: StepDialogStep[] = [
     { id: "what", label: t("Was", "What"), canContinue: !!draft.title.trim(), content: <WhatStep draft={draft} change={change} field={titleField} missing={missing} busy={busy} /> },
-    { id: "when", label: t("Wann", "When"), content: <WhenStep draft={draft} change={change} missing={missing} /> },
+    { id: "when", label: t("Wann", "When"), content: <WhenStep ctx={ctx} draft={draft} change={change} missing={missing} /> },
     { id: "who", label: t("Wer", "Who"), skippable: true, content: <WhoStep ctx={ctx} draft={draft} change={change} /> },
     { id: "extras", label: t("Extras", "Extras"), skippable: true, content: <ExtrasStep ctx={ctx} draft={draft} change={change} /> },
     { id: "summary", label: t("Übersicht", "Summary"), content: <Summary ctx={ctx} draft={draft} calendar={!!calendar} full /> },
@@ -289,8 +292,9 @@ function Line({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
-function WhenStep({ draft, change, missing }: StepProps & { missing: MeetingProblem[] }) {
+function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDialogContext; missing: MeetingProblem[] }) {
   const t = useT();
+  const rooms = useRooms(ctx.workspaceId);
   const day = draft.start.slice(0, 10);
   const from = draft.start.slice(11, 16);
   const { end, nextDay } = endOf(draft);
@@ -432,6 +436,17 @@ function WhenStep({ draft, change, missing }: StepProps & { missing: MeetingProb
           )}
         </div>
       </Line>
+      {rooms.length > 0 && (
+        <Line icon={<MapPin size={18} />} label={t("Raum", "Room")}>
+          <RoomPicker
+            query={{ workspaceId: ctx.workspaceId, start: draft.start, timeZone: draft.zone, duration: Math.min(1440, Math.max(5, draft.duration)), rule: meetingRule(draft) }}
+            zone={draft.zone}
+            value={draft.room}
+            onChange={(room) => change({ room })}
+            mayShow
+          />
+        </Line>
+      )}
     </div>
   );
 }
@@ -616,6 +631,7 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
   const rows: { key: string; icon: ReactNode; label: string; value: string }[] = [
     { key: "when", icon: poll ? <Hourglass size={15} /> : <CalendarBlank size={15} />, label: t("Wann", "When"), value: `${when}${poll ? "" : ` (${draft.zone})`}` },
     ...(poll ? [] : [{ key: "repeat", icon: <ArrowsClockwise size={15} />, label: t("Wiederholen", "Repeat"), value: repeatText(t, meetingRule(draft)) }]),
+    ...(draft.room && !poll ? [{ key: "room", icon: <MapPin size={15} />, label: t("Raum", "Room"), value: draft.room.name }] : []),
     { key: "who", icon: <UsersThree size={15} />, label: t("Eingeladen", "Invited"), value: invited ? t(`${invited} Personen und du`, `${invited} people and you`) : t("Nur du – einladen kannst du auch später", "Only you – you can invite people later too") },
     ...(ctx.guestLinks ? [{ key: "guest", icon: <LinkSimple size={15} />, label: t("Gastlink", "Guest link"), value: draft.guestLink ? t("Ja", "Yes") : t("Nein", "No") }] : []),
     { key: "page", icon: <FileText size={15} />, label: t("Agenda und Protokoll", "Agenda and minutes"), value: space ? t(`Seite in „${space}“`, `Page in “${space}”`) : t("Keine Seite", "No page") },

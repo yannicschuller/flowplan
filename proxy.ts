@@ -153,9 +153,11 @@ async function customHostState(host: string): Promise<HostState> {
 }
 // Requests that get no policy: API answers, build files, icons and fonts;
 // prefetches keep the nonce of the page that loads them. The shipped
-// draw.io (/drawio/, #454) brings its own (lib/drawio-bundle.ts).
+// draw.io (/drawio/, #454) brings its own (lib/drawio-bundle.ts), and so
+// does the display in a browser (/display, lib/displays/web/page.ts), whose
+// script old television browsers load without a nonce.
 const POLICY_EXCLUDED =
-  /^\/(api\/|drawio\/|ext\/|_next\/static|_next\/image|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
+  /^\/(api\/|drawio\/|display$|display\/|ext\/|_next\/static|_next\/image|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
 const servedOverHttps = (request: NextRequest) =>
   upgradeInsecureRequests({ forwardedProto: request.headers.get("x-forwarded-proto"), requestProtocol: request.nextUrl.protocol });
 // Only the router's prefetches (RSC payloads, never a document): a browser

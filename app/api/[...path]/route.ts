@@ -26,6 +26,7 @@ import { isBrandingAssetRead, isPublicApiPath, publicPagesHost, requestHost } fr
 import * as general from "./handler";
 import * as adminBackups from "../admin/backups/handler";
 import * as adminDirectory from "../admin/directory/handler";
+import * as adminDisplays from "../admin/displays/handler";
 import * as adminInstanceBackup from "../admin/instance-backup/handler";
 import * as adminInstanceMove from "../admin/instance-move/handler";
 import * as adminMessengers from "../admin/messengers/handler";
@@ -50,6 +51,8 @@ import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as contacts from "../contacts/handler";
 import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
+import * as displayPath from "../display/[...path]/handler";
+import * as displaysPath from "../displays/[[...path]]/handler";
 import * as exportConfluence from "../export/confluence/handler";
 import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
@@ -65,6 +68,8 @@ import * as mailAi from "../mail/ai/handler";
 import * as mailVault from "../mail/vault/handler";
 import * as mailShares from "../mail/shares/handler";
 import * as mailCard from "../mail/card/handler";
+import * as mailSerial from "../mail/serial/handler";
+import * as mailUnsubscribe from "../mail/unsubscribe/handler";
 import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
@@ -96,20 +101,25 @@ import * as mobileIntentsAction from "../mobile/intents/[action]/handler";
 import * as mobileNotifications from "../mobile/notifications/handler";
 import * as mobileShareAction from "../mobile/share/[action]/handler";
 import * as mobileWidgetsAction from "../mobile/widgets/[action]/handler";
+import * as watchAction from "../watch/[action]/handler";
 import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
+import * as pagesIdLinkCheck from "../pages/[id]/link-check/handler";
 import * as pagesIdRecordings from "../pages/[id]/recordings/handler";
 import * as pdfTemplatesPreview from "../pdf-templates/preview/handler";
 import * as pdfFiles from "../pdf-files/handler";
 import * as printToken from "../print/[token]/handler";
 import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
+import * as recordHistory from "../record-history/handler";
 import * as related from "../related/handler";
 import * as report from "../report/handler";
+import * as roomsPath from "../rooms/[[...path]]/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
 import * as setupRestore from "../setup/restore/handler";
+import * as shareScreenAction from "../share-screen/[action]/handler";
 import * as shareTokenBoard from "../share/[token]/board/handler";
 import * as shareTokenFilesFileIdHtml from "../share/[token]/files/[fileId]/html/handler";
 import * as shareTokenFilesFileIdInk from "../share/[token]/files/[fileId]/ink/handler";
@@ -146,6 +156,7 @@ export const dynamic = "force-dynamic";
 const routes = apiRoutes([
   ["admin/backups", adminBackups],
   ["admin/directory", adminDirectory],
+  ["admin/displays", adminDisplays],
   ["admin/instance-backup", adminInstanceBackup],
   ["admin/instance-move", adminInstanceMove],
   ["admin/messengers", adminMessengers],
@@ -170,6 +181,8 @@ const routes = apiRoutes([
   ["clips/[...path]", clipsPath],
   ["contacts", contacts],
   ["device-calendars/[[...path]]", deviceCalendarsPath],
+  ["display/[...path]", displayPath],
+  ["displays/[[...path]]", displaysPath],
   ["export/confluence", exportConfluence],
   ["export/docx", exportDocx],
   ["export/epub", exportEpub],
@@ -200,6 +213,8 @@ const routes = apiRoutes([
   ["mail/vault", mailVault],
   ["mail/shares", mailShares],
   ["mail/card", mailCard],
+  ["mail/serial", mailSerial],
+  ["mail/unsubscribe", mailUnsubscribe],
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
   ["mcp", mcp],
@@ -218,17 +233,21 @@ const routes = apiRoutes([
   ["nextcloud/[[...path]]", nextcloudPath],
   ["openapi.json", openapiJson],
   ["pages/[id]/ink", pagesIdInk],
+  ["pages/[id]/link-check", pagesIdLinkCheck],
   ["pages/[id]/recordings", pagesIdRecordings],
   ["pdf-templates/preview", pdfTemplatesPreview],
   ["pdf-files", pdfFiles],
   ["print/[token]", printToken],
   ["print", print],
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
+  ["record-history", recordHistory],
   ["related", related],
   ["report", report],
+  ["rooms/[[...path]]", roomsPath],
   ["scheduling/[...path]", schedulingPath],
   ["scim/v2/[...path]", scimV2Path],
   ["setup/restore", setupRestore],
+  ["share-screen/[action]", shareScreenAction],
   ["share/[token]/board", shareTokenBoard],
   ["share/[token]/files/[fileId]/html", shareTokenFilesFileIdHtml],
   ["share/[token]/files/[fileId]/ink", shareTokenFilesFileIdInk],
@@ -250,6 +269,7 @@ const routes = apiRoutes([
   ["time-reports", timeReports],
   ["transcribe/[...path]", transcribePath],
   ["uploads/[[...path]]", uploadsPath],
+  ["watch/[action]", watchAction],
   ["webhooks/livekit", webhooksLivekit],
   ["webhooks/slack/[id]", webhooksSlackId],
   ["whiteboards/[id]/comments", whiteboardsIdComments],

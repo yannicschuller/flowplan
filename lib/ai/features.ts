@@ -118,6 +118,10 @@ export const AI_FEATURES = [
 
 export type AiFeature = (typeof AI_FEATURES)[number]["id"];
 export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id) as AiFeature[];
+// What a client may name at POST /api/ai/run: the features a person uses
+// themselves. "workflows" belongs to runs started on the server
+// (lib/workflows/runner.ts), whose AI is counted and chosen differently.
+export const AI_RUN_FEATURE_IDS = AI_FEATURE_IDS.filter((f) => f !== "workflows");
 // Features newer than a stored choice: while not set themselves, they take
 // the switch of an older one – who turned the writing assistant off has
 // title suggestions off too.
@@ -176,6 +180,10 @@ export const reasoningEffortValue = (raw: unknown) => {
   const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   return value.length <= REASONING_EFFORT_MAX && REASONING_EFFORT_PATTERN.test(value) ? value : "";
 };
+
+// Custom instructions (#1457, lib/ai/instructions.ts): the administration's
+// and each person's, in characters.
+export const AI_INSTRUCTIONS_MAX = 4000;
 
 // Why AI is not available (resolveAi → { ok: false, reason }).
 export type AiReason =

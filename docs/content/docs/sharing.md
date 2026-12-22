@@ -48,7 +48,7 @@ Für Menschen ohne Konto – Besucher, Kunden, die Familie außerhalb des Arbeit
 
 - **Links:** **+ Neuer Link**, ein Name, die **Linkberechtigung** **Lesen**, **Lesen und kommentieren** oder **Lesen, kommentieren und bearbeiten**, auf Wunsch **Unterseiten einbeziehen**, **Passwort (optional)** und **Läuft ab am (optional)**, dann **Link erstellen**. Jeder Link hat eine eigene Berechtigung und lässt sich einzeln widerrufen ([Einzelheiten unten](#links-mit-eigenen-berechtigungen)).
 - **Web:** **Im Web veröffentlichen** macht die Seite für alle mit dem öffentlichen Link lesbar, auf Wunsch mit **Passwort** und **Läuft ab** ([Im Web veröffentlichen](/publishing)).
-- **Ein ganzer Bereich:** `⋯` neben dem Bereich → **Im Web veröffentlichen …** macht alle seine Seiten zu einer Website ([Einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)). {since=0.15.1}
+- **Ein ganzer Bereich:** `⋯` neben dem Bereich → **Im Web veröffentlichen …** macht alle seine Seiten zu einer Website ([Einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)). {since=0.16.0}
 
 Auf Instanzen, die öffentliches Teilen begrenzen, dürfen neue Konten solche Links und Veröffentlichungen erst später anlegen – der Dialog sagt, ab wann ([Wer öffentlich teilen darf](/publishing#wer-auf-dieser-instanz-oeffentlich-teilen-darf)). {since=0.13.0}
 
@@ -61,7 +61,7 @@ Im Reiter **Links** entstehen mit **+ Neuer Link** beliebig viele benannte Links
 | Linkberechtigung | Besucher dürfen |
 | --- | --- |
 | **Lesen** | die Seite ansehen |
-| **Lesen und kommentieren** | zusätzlich kommentieren; Kommentare tragen einen Gastvermerk |
+| **Lesen und kommentieren** | zusätzlich kommentieren; Kommentare tragen einen Gastvermerk und erscheinen nur auf diesem Link und bei Mitgliedern {since=0.16.0} |
 | **Lesen, kommentieren und bearbeiten** | zusätzlich Titel, Text und sichtbare Eigenschaften bestehender Einträge ändern |
 
 - Links funktionieren ohne Konto und lassen sich einzeln widerrufen (**⋯ → Widerrufen**).

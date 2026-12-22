@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "E-Mail ist ein eigener Baustein: Admins schalten ihn für die Instanz aus, Eigentümer blenden ihn für ihren Arbeitsbereich aus, jede Person für sich. Der Funktionsassistent fragt danach.",
+  "en": "Email is a building block of its own: admins switch it off for the instance, owners hide it for their workspace, everyone for themselves. The feature assistant asks about it.",
+  "issues": []
+}

@@ -471,7 +471,7 @@
 }
 .study-summary h2 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   font-size: 34px;
   margin: 0;
 }
@@ -1293,7 +1293,7 @@
 .study-screen-head h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--font-display-weight);
   font-size: 32px;
   display: flex;
   align-items: center;

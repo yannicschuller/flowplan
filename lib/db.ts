@@ -2079,6 +2079,11 @@ function migrate(d: DatabaseSync) {
   // person). An older version ignores the columns and tables (and shows
   // no shared mailboxes), so no new number.
   migrateMailShares(d);
+  // The team inbox of shared mailboxes (#1442, lib/mail-share-inbox.ts):
+  // mail_share_inbox, one encrypted document per shared mailbox
+  // (assignments, statuses and internal notes, encrypted with the mailbox
+  // key). An older version ignores the table, so no new number.
+  migrateMailShareInbox(d);
   // Device calendars (lib/device-calendars.ts): device_calendar_links (a
   // calendar of a person's phone or Mac → its database) and
   // device_calendar_items (an event → its record). An older version ignores
@@ -2089,6 +2094,12 @@ function migrate(d: DatabaseSync) {
   // 'free' (transparent) or 'oof' (out of office). An older version ignores
   // the column (every event counts as busy, as before), so no new number.
   migrateCalendarSyncShow(d);
+  // Themes (docs/specs/themes.md, lib/ui-themes-server.ts): ui_themes (the
+  // instance's, a workspace's and a person's own themes as their
+  // flowplan.theme JSON), workspaces.ui_theme (the workspace's default) and
+  // users.ui_theme (a person's own choice; NULL: the workspace's). An older
+  // version ignores them and shows Flowplan's own look, so no new number.
+  migrateUiThemes(d);
   // Publishing a whole space and the side bar of published pages
   // (docs/content/docs/publishing.md, lib/publication.ts):
   // publications.space_id – the space a publication shows (its start page
@@ -2097,6 +2108,23 @@ function migrate(d: DatabaseSync) {
   // page with the sub-pages joining by themselves (less is public, not
   // more) and shows no side bar, so no new number.
   migratePublicationSite(d);
+  // Guest comments per link (lib/shared-content.ts): shared_comments.token,
+  // the share link (or record link) a comment was written through; its
+  // visitors see only those. Older comments (NULL) stay with the members.
+  // An older version ignores the column (and shows every guest comment on
+  // every link, as before), so no new number.
+  migrateSharedCommentTokens(d);
+  // Publications switched off by their owner (#1413, lib/publication.ts
+  // parkPublication): publication_parked keeps the address, password, end
+  // date and settings aside, so switching on again brings back the same
+  // publication. No reader of publications sees it. An older version
+  // ignores the table (and publishes anew, as before), so no new number.
+  migratePublicationParked(d);
+  // Whether a passkey verifies the person (lib/two-factor-policy.ts):
+  // passkeys.user_verified – NULL unknown (added before), 0 not seen,
+  // 1 seen at registration or sign-in. An older version ignores the
+  // column (and counts every passkey as before), so no new number.
+  migratePasskeyVerification(d);
   // Unlocking a journal's PIN with a passkey (docs/content/docs/journal.md,
   // lib/journal-extras.ts): journal_settings.lock_set_by – who set the PIN;
   // only they may unlock with their passkey. NULL for PINs set earlier (the
@@ -2111,6 +2139,52 @@ function migrate(d: DatabaseSync) {
   // older version ignores both (the PIN, the password and the passphrase
   // still open everything), so no new number.
   migrateAppUnlock(d);
+  // Indexes for what opening a page, the sidebar and the administration
+  // read by page or person (migrateLookupIndexes). An older version keeps
+  // them unused, so no new number.
+  migrateLookupIndexes(d);
+  // Serial mail (#1441, docs/specs/mail.md "Serial mail", lib/serial-mail.ts):
+  // serial_mail_sends, one row per mail of a run – the record, who sent it,
+  // the subject once sent, the hash of its unsubscribe link and the
+  // checkbox an unsubscribe ticks. The record's timeline reads it. An older
+  // version ignores the table (its unsubscribe links then lead nowhere), so
+  // no new number.
+  migrateSerialMail(d);
+  // The properties a CardDAV address book carries (#1444, lib/carddav.ts):
+  // carddav_accesses.fields and carddav_profile_links.fields – a JSON list,
+  // NULL for all. An older version ignores the columns (and serves every
+  // property, as before), so no new number.
+  migrateCardDavFields(d);
+  // The Apple Watch (#1471, lib/watch-tokens.ts, docs/specs/watch.md):
+  // watch_tokens (a watch's own narrow token, bound to the phone app's
+  // session it was issued from), watch_pins (the database fields a person
+  // pinned for quick actions on the watch), watch_action_log (the results
+  // of the watch's actions by their client id, so a retry acts once) and
+  // watch_audio (a voice note uploaded before its capture). An older
+  // version ignores the tables (and offers no watch), so no new number.
+  migrateWatch(d);
+  // Displays (#1473, lib/displays/store.ts, docs/specs/displays.md):
+  // displays (a paired TV or tablet with a token of its own, no person),
+  // display_pairs (codes waiting for an administrator, ten minutes) and
+  // display_items (what a display shows and whose rights that has). An
+  // older version ignores the tables, so no new number.
+  migrateDisplays(d);
+  // Meeting rooms (#1472, lib/rooms/, docs/specs/displays.md §4): rooms,
+  // room_workspaces (which workspaces may book one), room_bookings (the link
+  // to a scheduled meeting or a calendar's record, which it follows) and
+  // room_slots (the times the room is held, one per occurrence). An older
+  // version ignores the tables (and offers no rooms), so no new number.
+  migrateRooms(d);
+  // Presenting on a display and live notes in a room (#1479, #1478):
+  // displays.present (opened for presenting), room_bookings.show_notes (the
+  // organizer shows the notes in the room) and display_presentations (who
+  // presents what on which display now). An older version ignores them.
+  migrateDisplayPresent(d);
+  // A record's own history (CRM, #1439/#1440, lib/record-entries.ts):
+  // record_entries – calls, meetings and notes typed on the record and
+  // mails attached to it on purpose (what a mail card shows). An older
+  // version ignores the table, so no new number.
+  migrateRecordEntries(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2427,20 +2501,151 @@ export function migrateAiResults(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_result_sets(source TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,payload TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(source,user_id));
     CREATE INDEX IF NOT EXISTS ai_result_sets_workspace ON ai_result_sets(workspace_id);`);
 }
+// Lookups that scanned the whole table: the comments, guest comments and
+// versions of a page (every page opened, lib/api.ts pageContent), who
+// follows a page and its share links (each change and each opening), a
+// database's deleted records, the page side of favorites (a page's
+// deletion cascades through it) and a person's newest session
+// (lib/auth.ts adminUserIds(), per user on the administration's pages).
+// With 100,000 comments in an instance an empty page opened in 8 ms
+// instead of 1.2 ms, 30,000 versions cost 3.8 ms instead of 0.1 ms.
+export function migrateLookupIndexes(d: DatabaseSync) {
+  d.exec(`CREATE INDEX IF NOT EXISTS comments_page_row ON comments(page_id,row_id);
+    CREATE INDEX IF NOT EXISTS shared_comments_page ON shared_comments(page_id);
+    CREATE INDEX IF NOT EXISTS snapshots_page ON snapshots(page_id,created_at);
+    CREATE INDEX IF NOT EXISTS page_follows_page ON page_follows(page_id);
+    CREATE INDEX IF NOT EXISTS share_link_pages_page ON share_link_pages(page_id);
+    CREATE INDEX IF NOT EXISTS row_trash_page ON row_trash(page_id);
+    CREATE INDEX IF NOT EXISTS favorites_page ON favorites(page_id);
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id,created_at);`);
+}
 export function migrateAppUnlock(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS app_unlock_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_key TEXT NOT NULL,secret_hash TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',targets TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,last_used_at INTEGER,UNIQUE(user_id,session_key));`);
   if ((d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_vault'").get()) && !(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "wrapped_key_devices"))
     d.exec("ALTER TABLE mail_vault ADD COLUMN wrapped_key_devices TEXT");
 }
+export function migrateWatch(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS watch_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,watch_id TEXT NOT NULL,platform TEXT NOT NULL DEFAULT 'watchos',name TEXT NOT NULL DEFAULT '',model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',token_hash TEXT NOT NULL UNIQUE,approval_key TEXT,created_at INTEGER NOT NULL,last_used_at INTEGER NOT NULL,UNIQUE(user_id,watch_id));
+    CREATE INDEX IF NOT EXISTS watch_tokens_session ON watch_tokens(session_token);
+    CREATE TABLE IF NOT EXISTS watch_pins(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('field','view','habits')),page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,view_id TEXT,field_id TEXT,label TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS watch_pins_user ON watch_pins(user_id,created_at);
+    CREATE TABLE IF NOT EXISTS watch_action_log(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,client_id TEXT NOT NULL,fingerprint TEXT NOT NULL,result TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,client_id));
+    CREATE INDEX IF NOT EXISTS watch_action_log_age ON watch_action_log(created_at);
+    CREATE TABLE IF NOT EXISTS watch_audio(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS watch_audio_age ON watch_audio(created_at);`);
+}
+export function migrateDisplays(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS displays(id TEXT PRIMARY KEY,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,room_id TEXT,name TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'wall' CHECK(kind IN ('room','door','wall')),platform TEXT NOT NULL DEFAULT 'tvos',model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',os_version TEXT NOT NULL DEFAULT '',device_id TEXT NOT NULL DEFAULT '',device_lang TEXT NOT NULL DEFAULT '',lang TEXT,zone TEXT NOT NULL DEFAULT 'UTC',appearance TEXT NOT NULL DEFAULT 'dark' CHECK(appearance IN ('dark','light','auto')),rotate_seconds INTEGER NOT NULL DEFAULT 30,schedule TEXT NOT NULL DEFAULT '{}',message TEXT,token_hash TEXT UNIQUE,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,paired_at INTEGER NOT NULL,first_used_at INTEGER,last_seen_at INTEGER,showing TEXT NOT NULL DEFAULT '',error TEXT NOT NULL DEFAULT '',uptime INTEGER);
+    CREATE INDEX IF NOT EXISTS displays_room ON displays(room_id);
+    CREATE INDEX IF NOT EXISTS displays_workspace ON displays(workspace_id);
+    CREATE TABLE IF NOT EXISTS display_pairs(id TEXT PRIMARY KEY,secret_hash TEXT NOT NULL,code_hash TEXT NOT NULL UNIQUE,device_id TEXT NOT NULL,platform TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',os_version TEXT NOT NULL DEFAULT '',lang TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT 'waiting' CHECK(state IN ('waiting','paired','declined')),display_id TEXT REFERENCES displays(id) ON DELETE CASCADE,token_sealed TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_pairs_device ON display_pairs(device_id);
+    CREATE INDEX IF NOT EXISTS display_pairs_display ON display_pairs(display_id);
+    CREATE INDEX IF NOT EXISTS display_pairs_expires ON display_pairs(expires_at);
+    CREATE TABLE IF NOT EXISTS display_items(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,position INTEGER NOT NULL,slot TEXT NOT NULL DEFAULT '',type TEXT NOT NULL,config TEXT NOT NULL,seconds INTEGER,shared_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_items_display ON display_items(display_id,position);
+    CREATE INDEX IF NOT EXISTS display_items_shared_by ON display_items(shared_by);`);
+  // Rooms in calls and laptop screens (#1475, #1477, lib/displays/call-rooms.ts,
+  // lib/displays/share.ts): displays.screen_share – whether laptops may share
+  // to it; call_rooms – a room in a call, through one of its displays;
+  // call_room_consents – its answers to recordings; display_share_codes – the
+  // code a display shows now; display_shares – the laptops that used one.
+  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "screen_share")) d.exec("ALTER TABLE displays ADD COLUMN screen_share INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS call_rooms(call_id TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,room_id TEXT NOT NULL,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,name TEXT NOT NULL,speaker INTEGER NOT NULL DEFAULT 1,media TEXT,joined_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,PRIMARY KEY(call_id,room_id));
+    CREATE INDEX IF NOT EXISTS call_rooms_display ON call_rooms(display_id);
+    CREATE INDEX IF NOT EXISTS call_rooms_room ON call_rooms(room_id);
+    CREATE TABLE IF NOT EXISTS call_room_consents(recording_id TEXT NOT NULL REFERENCES call_recordings(id) ON DELETE CASCADE,room_id TEXT NOT NULL,agreed INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(recording_id,room_id));
+    CREATE TABLE IF NOT EXISTS display_share_codes(display_id TEXT PRIMARY KEY REFERENCES displays(id) ON DELETE CASCADE,code TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS display_shares(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,ticket_hash TEXT NOT NULL UNIQUE,name TEXT NOT NULL DEFAULT '',call_id TEXT,created_at INTEGER NOT NULL,started_at INTEGER,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_shares_display ON display_shares(display_id);
+    CREATE INDEX IF NOT EXISTS display_shares_seen ON display_shares(seen_at);`);
+}
+// rooms.source: 'flowplan' (kept here); external calendars come later.
+// rooms.guest_qr: a list of { id, title, text, qr } for its displays.
+// room_bookings: one per meeting (meeting_id) or record (row_id – without a
+//   foreign key, so a record that comes back from the trash gets its room
+//   again), or made at the room's display (display_id). `stale`: what it
+//   follows has changed, its times are worked out again (lib/rooms/sync.ts);
+//   the triggers set it, because records are written in many places.
+// room_slots: occurrence_ms and planned_end are the event's own times,
+//   start_ms/end_ms what the room is held for (extended or ended at the
+//   display); state 'booked', 'taken' (somebody else had the room), 'released'
+//   (nobody checked in until checkin_until) or 'ended'.
+export function migrateRooms(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,capacity INTEGER NOT NULL DEFAULT 1,equipment TEXT NOT NULL DEFAULT '[]',building TEXT NOT NULL DEFAULT '',floor TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,all_workspaces INTEGER NOT NULL DEFAULT 1,time_zone TEXT NOT NULL DEFAULT 'UTC',checkin INTEGER NOT NULL DEFAULT 0,checkin_min INTEGER NOT NULL DEFAULT 10,spontaneous_max INTEGER NOT NULL DEFAULT 60,guest_qr TEXT NOT NULL DEFAULT '[]',source TEXT NOT NULL DEFAULT 'flowplan',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS room_workspaces(room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,PRIMARY KEY(room_id,workspace_id));
+    CREATE INDEX IF NOT EXISTS room_workspaces_workspace ON room_workspaces(workspace_id);
+    CREATE TABLE IF NOT EXISTS room_bookings(id TEXT PRIMARY KEY,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,meeting_id TEXT UNIQUE REFERENCES sched_meetings(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT UNIQUE,view_id TEXT,time_zone TEXT NOT NULL DEFAULT 'UTC',display_id TEXT,organizer_id TEXT REFERENCES users(id) ON DELETE SET NULL,show_details INTEGER NOT NULL DEFAULT 0,stale INTEGER NOT NULL DEFAULT 0,synced_until INTEGER,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS room_bookings_room ON room_bookings(room_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_workspace ON room_bookings(workspace_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_page ON room_bookings(page_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_organizer ON room_bookings(organizer_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_stale ON room_bookings(room_id) WHERE stale=1;
+    CREATE TABLE IF NOT EXISTS room_slots(id TEXT PRIMARY KEY,booking_id TEXT NOT NULL REFERENCES room_bookings(id) ON DELETE CASCADE,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,occurrence_ms INTEGER NOT NULL,planned_end INTEGER NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'booked',checkin_until INTEGER,checkin_at INTEGER,UNIQUE(booking_id,occurrence_ms));
+    CREATE INDEX IF NOT EXISTS room_slots_room ON room_slots(room_id,end_ms);
+    CREATE INDEX IF NOT EXISTS room_slots_checkin ON room_slots(checkin_until) WHERE state='booked' AND checkin_at IS NULL AND checkin_until IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS room_slots_end ON room_slots(end_ms);
+    CREATE TRIGGER IF NOT EXISTS room_rows_update AFTER UPDATE OF cells,recurrence,page_id ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_rows_insert AFTER INSERT ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_rows_delete AFTER DELETE ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_pages_trash AFTER UPDATE OF deleted_at ON pages BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_views_update AFTER UPDATE OF fields,views ON databases BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.page_id; END;`);
+  // External calendars of rooms (lib/rooms/external.ts): the connection (its
+  // address and credentials sealed), what of Flowplan's bookings it wrote
+  // there, and the times read from it as slots of one booking per room.
+  // room_calendars has no foreign key: a connection that ends (closing) still
+  // takes its own events out of the other calendar, also after the room.
+  const has = (table: string, name: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === name);
+  if (!has("room_bookings", "external")) d.exec("ALTER TABLE room_bookings ADD COLUMN external INTEGER NOT NULL DEFAULT 0");
+  if (!has("room_slots", "title")) d.exec("ALTER TABLE room_slots ADD COLUMN title TEXT");
+  if (!has("room_slots", "organizer")) d.exec("ALTER TABLE room_slots ADD COLUMN organizer TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS room_calendars(id TEXT PRIMARY KEY,room_id TEXT NOT NULL,kind TEXT NOT NULL,secret TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',host TEXT NOT NULL DEFAULT '',show_details INTEGER NOT NULL DEFAULT 0,writes INTEGER NOT NULL DEFAULT 0,closing INTEGER NOT NULL DEFAULT 0,ctag TEXT NOT NULL DEFAULT '',skipped INTEGER NOT NULL DEFAULT 0,read_at INTEGER,synced_at INTEGER,next_at INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,lease INTEGER NOT NULL DEFAULT 0,error TEXT,created_at INTEGER NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS room_calendars_room ON room_calendars(room_id) WHERE closing=0;
+    CREATE UNIQUE INDEX IF NOT EXISTS room_bookings_external ON room_bookings(room_id) WHERE external=1;
+    CREATE TABLE IF NOT EXISTS room_exports(calendar_id TEXT NOT NULL REFERENCES room_calendars(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,href TEXT NOT NULL DEFAULT '',etag TEXT NOT NULL DEFAULT '',start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,title TEXT NOT NULL DEFAULT '',rewrites INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(calendar_id,slot_id));`);
+}
+// display_presentations: one per display. Bound to the session it was
+// started from: signing out ends it (ON DELETE CASCADE). `slide`: the slide
+// shown now; pointer and zoom are events only, never stored. `seen_at`: the
+// presenter's last sign of life (lib/displays/present.ts).
+export function migrateDisplayPresent(d: DatabaseSync) {
+  for (const [table, column] of [["displays", "present"], ["room_bookings", "show_notes"]])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  d.exec(`CREATE TABLE IF NOT EXISTS display_presentations(id TEXT PRIMARY KEY,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,slide INTEGER NOT NULL DEFAULT 0,started_at INTEGER NOT NULL,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_presentations_page ON display_presentations(page_id);
+    CREATE INDEX IF NOT EXISTS display_presentations_user ON display_presentations(user_id);
+    CREATE INDEX IF NOT EXISTS display_presentations_session ON display_presentations(session_token);
+    CREATE INDEX IF NOT EXISTS display_presentations_seen ON display_presentations(seen_at);`);
+}
+export function migrateCardDavFields(d: DatabaseSync) {
+  for (const table of ["carddav_accesses", "carddav_profile_links"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
+}
 export function migrateJournalLockSetter(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(journal_settings)").all() as { name: string }[]).some((c) => c.name === "lock_set_by"))
     d.exec("ALTER TABLE journal_settings ADD COLUMN lock_set_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+}
+export function migrateSerialMail(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS serial_mail_sends(id TEXT PRIMARY KEY,run_id TEXT NOT NULL,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,address TEXT NOT NULL,subject TEXT,token_hash TEXT NOT NULL,unsubscribe_field TEXT NOT NULL,created_at INTEGER NOT NULL,sent_at INTEGER,unsubscribed_at INTEGER);
+    CREATE UNIQUE INDEX IF NOT EXISTS serial_mail_sends_token ON serial_mail_sends(token_hash);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_row ON serial_mail_sends(row_id);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_page ON serial_mail_sends(page_id,unsubscribed_at);
+    CREATE INDEX IF NOT EXISTS serial_mail_sends_user ON serial_mail_sends(user_id,created_at);`);
 }
 export function migratePublicationSite(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(publications)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("space_id")) d.exec("ALTER TABLE publications ADD COLUMN space_id TEXT");
   if (!columns.includes("sidebar")) d.exec("ALTER TABLE publications ADD COLUMN sidebar INTEGER NOT NULL DEFAULT 1");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS publications_space ON publications(space_id) WHERE space_id IS NOT NULL");
+}
+export function migrateSharedCommentTokens(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(shared_comments)").all() as { name: string }[]).some((c) => c.name === "token"))
+    d.exec("ALTER TABLE shared_comments ADD COLUMN token TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS shared_comments_token ON shared_comments(token,page_id) WHERE token IS NOT NULL");
+}
+export function migratePublicationParked(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS publication_parked(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,token TEXT NOT NULL,space_id TEXT,include_children INTEGER NOT NULL DEFAULT 0,auto_children INTEGER NOT NULL DEFAULT 0,allow_copy INTEGER NOT NULL DEFAULT 1,external_link_icon INTEGER NOT NULL DEFAULT 1,appearance TEXT,password_hash TEXT,expires_at INTEGER,sidebar INTEGER NOT NULL DEFAULT 1,parked_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS publication_parked_space ON publication_parked(space_id) WHERE space_id IS NOT NULL;`);
 }
 export function migrateCalendarSyncShow(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calendar_sync_items)").all() as { name: string }[]).some((c) => c.name === "free_busy"))
@@ -2460,6 +2665,26 @@ export function migrateMailShares(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS mail_share_people_user ON mail_share_people(user_id);
     CREATE TABLE IF NOT EXISTS mail_share_keys(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,sealed TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
     CREATE INDEX IF NOT EXISTS mail_share_keys_user ON mail_share_keys(user_id);`);
+}
+export function migrateUiThemes(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS ui_themes(id TEXT PRIMARY KEY,scope TEXT NOT NULL CHECK(scope IN ('instance','workspace','user')),workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,data TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ui_themes_workspace ON ui_themes(workspace_id);
+    CREATE INDEX IF NOT EXISTS ui_themes_user ON ui_themes(user_id);`);
+  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "ui_theme")) d.exec("ALTER TABLE workspaces ADD COLUMN ui_theme TEXT");
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "ui_theme")) d.exec("ALTER TABLE users ADD COLUMN ui_theme TEXT");
+}
+export function migrateMailShareInbox(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_share_inbox(share_id TEXT PRIMARY KEY REFERENCES mail_shares(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)`);
+}
+// record_entries: kind 'call' | 'meeting' | 'note' | 'mail'; `at` the
+// time it happened (ms), `mail` the attached mail card's attributes as JSON
+// (lib/mail-card.ts). No foreign key on the record: a deleted record takes
+// its entries to the trash and brings them back (lib/record-entries-trash.ts),
+// like its activity; the database's deletion removes them.
+export function migrateRecordEntries(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS record_entries(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL,kind TEXT NOT NULL,at INTEGER NOT NULL,text TEXT NOT NULL DEFAULT '',mail TEXT,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS record_entries_row ON record_entries(row_id,at);
+    CREATE INDEX IF NOT EXISTS record_entries_page ON record_entries(page_id);`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
@@ -4221,6 +4446,10 @@ export function migrateCallFeatures(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_attendance_person ON call_attendance(person_id);
     CREATE TABLE IF NOT EXISTS call_history_rings(call_id TEXT NOT NULL REFERENCES call_history(call_id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,by_id TEXT,at INTEGER NOT NULL,declined INTEGER NOT NULL DEFAULT 0,notified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(call_id,user_id));
     CREATE INDEX IF NOT EXISTS call_history_rings_user ON call_history_rings(user_id);`);
+}
+export function migratePasskeyVerification(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(passkeys)").all() as { name: string }[]).some((c) => c.name === "user_verified"))
+    d.exec("ALTER TABLE passkeys ADD COLUMN user_verified INTEGER");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

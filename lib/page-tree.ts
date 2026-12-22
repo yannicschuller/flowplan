@@ -17,7 +17,7 @@ import { keepProtection } from "./protected-pages";
 import { hiddenFileIds } from "./row-files";
 import { createPage } from "./seed";
 import { hiddenRecordPageIds } from "./record-pages";
-import { htmlState, cleanHtml } from "./document-server";
+import { cleanHtml, storedDocument } from "./document-server";
 import { relationPairs, insertRelationPair } from "./relation-sync";
 import { copyDashboard, dashboardTiles } from "./dashboard";
 import { copyNotebook } from "./notebook";
@@ -271,11 +271,11 @@ export async function duplicatePages(
           "SELECT html FROM documents WHERE page_id=?",
           p.id,
         );
-        const html = rewriteHtml(source?.html || "");
+        const stored = storedDocument(rewriteHtml(source?.html || ""));
         await run(
           "UPDATE documents SET html=?,state=? WHERE page_id=?",
-          html,
-          htmlState(html),
+          stored.html,
+          stored.state,
           target,
         );
         // Drawing blocks keep their ids: the copy gets their ink.

@@ -72,7 +72,7 @@ Jedes Release erscheint unter mehreren Tags in der GitHub Container Registry, f�
 | `:0.12.3` | genau diese Version, sie ändert sich nie | volle Kontrolle; jedes Update änderst du von Hand |
 | `:0.12` | die neueste 0.12.x – Fehlerbehebungen, aber keine neue Nebenversion | **empfohlen** für den Betrieb |
 | `:0` | das neueste 0.x-Release | solange Flowplan bei 0.x steht, praktisch dasselbe wie `:latest` |
-| `:beta` | den letzten von Hand gestarteten Entwicklungsstand oder ein neueres Release | Testen neuer Funktionen, **nicht für den Betrieb** |
+| `:beta` | den aktuellen geprüften Entwicklungsstand (bis zu dreimal am Tag neu gebaut) oder ein neueres Release | Testen neuer Funktionen, **nicht für den Betrieb** |
 | `:sha-1a2b3c4` | genau einen Build (die ersten sieben Zeichen des Commits) | Fehlersuche, Vergleich zweier Builds |
 
 Solange die Hauptversion 0 ist, können auch Nebenversionen (0.11 → 0.12) Breaking Changes enthalten. Deshalb ist `:0.12` die beste Wahl: Fehlerbehebungen kommen mit jedem `pull`, den Sprung auf 0.13 machst du bewusst, nachdem du die Versionshinweise gelesen hast.

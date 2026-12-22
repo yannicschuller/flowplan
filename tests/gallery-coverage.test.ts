@@ -52,3 +52,10 @@ test("gallery scenes have unique ids and cover files that exist", () => {
   const gone = [...covered].filter((file) => !existsSync(join(root, file)));
   assert.deepEqual(gone, [], "Scenes cover files that do not exist");
 });
+
+// Started before the click that causes it and awaited after: when the click
+// fails, its own timeout rejects unhandled, which ended the nightly run twice.
+test("gallery scenes wait for an event together with what causes it", () => {
+  const source = readFileSync("scripts/gallery/scenes.ts", "utf8");
+  assert.deepEqual(source.match(/const \w+ = page\.waitFor(?:Event|Response|Request)\(.*/g) ?? [], [], "Use Promise.all([page.waitForEvent(…), <the click>])");
+});

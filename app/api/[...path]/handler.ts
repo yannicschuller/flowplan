@@ -13,7 +13,7 @@ import { linkTargets } from "@/lib/link-targets";
 import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { notePresence } from "@/lib/page-presence";
-import { listPlugins, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
+import { listPlugins, pluginsForHome, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
 import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/lib/flowlets";
 import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomain } from "@/lib/custom-domains";
 import { aiAllowedUsers, instanceAiSettings } from "@/lib/ai/settings";
@@ -70,6 +70,7 @@ import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
 import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
+import { documentCatchUp, vectorParam } from "@/lib/document-catch-up";
 import { watchWorkspace } from "@/lib/workspace-live";
 import { calendarFeed, hasCalendarFeed } from "@/lib/calendar-feed";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -379,12 +380,15 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         await homeOptions(user, { workspaceId: url.searchParams.get("workspace"), kind: url.searchParams.get("kind"), pageId: url.searchParams.get("page"), q: url.searchParams.get("q") }),
         { headers: { "Cache-Control": "no-store" } },
       );
-    // Block extensions of a workspace (settings) or of a page's workspace (editor).
+    // Block extensions of a workspace (settings), of a page's workspace
+    // (editor) or the Flowlets of the start page (`home`, #1496).
     if (path.length === 1 && path[0] === "plugins")
       return NextResponse.json(
         url.searchParams.get("page")
           ? (await pluginsForPage(user, z.uuid().parse(url.searchParams.get("page"))))
-          : (await listPlugins(user, z.uuid().parse(url.searchParams.get("workspace")))),
+          : url.searchParams.get("home")
+            ? (await pluginsForHome(user, z.uuid().parse(url.searchParams.get("home"))))
+            : (await listPlugins(user, z.uuid().parse(url.searchParams.get("workspace")))),
         { headers: { "Cache-Control": "no-store" } },
       );
     // Flowlets (#1318, lib/flowlets.ts): a Flowlet's versions (settings), the
@@ -393,11 +397,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "versions")
       return NextResponse.json(await flowletVersions(user, z.uuid().parse(url.searchParams.get("plugin"))), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "bindings")
-      return NextResponse.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), database: url.searchParams.get("database") || undefined }), {
+      return NextResponse.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), workspaceId: url.searchParams.get("workspace"), database: url.searchParams.get("database") || undefined }), {
         headers: { "Cache-Control": "no-store" },
       });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "context")
-      return NextResponse.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") }), {
+      return NextResponse.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") || undefined, workspaceId: url.searchParams.get("workspace") || undefined }), {
         headers: { "Cache-Control": "no-store" },
       });
     // Every Flowlet of the instance, for the administrators' kill switch.
@@ -1170,6 +1174,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           all: params.get("all") === "1",
           ids: params.get("select") === "ids",
           row: params.get("row") ? z.uuid().parse(params.get("row")) : undefined,
+          summaries: params.get("summaries") === "1",
         }),
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -1580,6 +1585,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         : null;
       const generation = z.string().min(1).max(100).parse(url.searchParams.get("generation"));
       const clientId = z.uuid().parse(url.searchParams.get("client"));
+      // The editor's state vector: "ready" carries what it lacks (lib/document-catch-up.ts).
+      const vector = vectorParam(url.searchParams.get("vector"));
       const check = async () => {
         if (rowId) await requireRow(user, pageId, rowId);
         else {
@@ -1621,7 +1628,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
               },
             });
           const send = guard ? guard.send : raw;
-          const unwatch = watchDocument(documentKey(pageId, rowId, generation), clientId, send);
+          const unwatch = watchDocument(
+            documentKey(pageId, rowId, generation),
+            clientId,
+            send,
+            vector ? () => documentCatchUp(pageId, rowId, generation, vector) : undefined,
+          );
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
           // Every keepalive checks session and read access again: whoever
@@ -1736,88 +1748,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "admin") {
       requireAdmin(user);
-      return NextResponse.json({
-        build: buildInfo(),
-        // A newer release (lib/update-check.ts), with this administrator's "Später".
-        update: await updateHintFor(user.id, await updateStatus()),
-        updateCheckForcedOff: updateCheckForcedOff(),
-        // When GitHub was last asked ("Zuletzt geprüft"), and how this
-        // instance is installed (the update hint's command, lib/update-howto.ts).
-        updateCheckedAt: await lastUpdateCheck(),
-        installMethod: installMethod().method,
-        plainHttp: plainHttpInstance(),
-        // Calls reach Google's STUN server: the calls settings say so.
-        callsGoogleStun: googleStunUsed(!!mediaServerConfig()),
-        userUsage: await usersUsage(),
-        groupLimits: await groupLimitsView(),
-        users: await all(
-          "SELECT id,name,email,disabled,disabled_reason,created_at,last_login_at,deletion_due_at,last_open_at,update_notes,settings_level,modules,COALESCE(last_active_at,(SELECT max(s.last_seen) FROM sessions s WHERE s.user_id=users.id)) last_active_at FROM users WHERE demo_until IS NULL AND subject NOT LIKE 'deleted:%' ORDER BY created_at DESC",
-        ),
-        // With the given-up e-mails, open and resolved (#1208, lib/mail-failures.ts).
-        mail: { ...(await mailStatus()), failures: await mailFailures() },
-        backup: await scheduledBackupStatus(),
-        markdownExport: await markdownExportStatus(),
-        spaceGitExport: await spaceGitOverview(),
-        encryption: await encryptionOverview(),
-        // With the people who own each workspace (owner role; usually one).
-        workspaces: (await all<{ id: string; name: string; members: number; pages: number; owners: string }>(
-          `SELECT w.id,w.name,(SELECT count(*) FROM members WHERE workspace_id=w.id) members,(SELECT count(*) FROM pages WHERE workspace_id=w.id AND deleted_at IS NULL AND journal_date IS NULL) pages,(SELECT count(*) FROM pages WHERE workspace_id=w.id AND deleted_at IS NULL AND journal_date IS NOT NULL) days,(SELECT ${sql.jsonGroupArray(sql.jsonObject("'id'", "u.id", "'name'", "u.name", "'email'", "u.email"))} FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=w.id AND m.role='owner') owners FROM workspaces w ORDER BY lower(w.name)`,
-        )).map((w) => ({ ...w, owners: JSON.parse(w.owners || "[]") as { id: string; name: string; email: string | null }[] })),
-        sessions: (await one(
-          "SELECT count(*) count FROM sessions WHERE expires>?",
-          Date.now(),
-        ))?.count,
-        userSessions: Object.fromEntries(
-          (await all<{ id: string; n: number }>("SELECT user_id id, count(*) n FROM sessions WHERE expires>? GROUP BY user_id", Date.now())).map((r) => [r.id, Number(r.n)]),
-        ),
-        audit: await all(
-          "SELECT a.*,u.name FROM audit a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 100",
-        ),
-        adminGroup: adminGroup(),
-        oidcConfigured: !!process.env.OIDC_ISSUER,
-        // SSO group mappings of every workspace, with the groups to pick from.
-        ssoMappings: await listSsoMappings(),
-        workspaceGroups: await all("SELECT id,workspace_id,name FROM groups ORDER BY name"),
-        metrics: await instanceMetrics(),
-        usage: await workspaceUsage(),
-        settings: await instanceSettings(),
-        // Starter content for new accounts (#381): the spaces this
-        // administrator may choose, and how the chosen one stands.
-        starterSpaces: await starterSpaceChoices(user),
-        starter: await starterSpaceStatus(),
-        // "Feedback geht an" (#846): the forms to choose and how the chosen one stands.
-        feedbackForms: await feedbackFormChoices(user),
-        feedback: await feedbackStatus(),
-        // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
-        marketplaceOrigin: marketplaceOrigin(),
-        // The image library (#831, #1128): provider and where its keys come from, never a key.
-        imageLibrary: await imageLibraryAdminView(),
-        // How long sessions last, and what the environment would give (#133).
-        sessionPolicy: await sessionSettings(),
-        localAccounts: await localAccountInfo(),
-        // Unconfirmed addresses and accounts marked for deletion (#436).
-        unconfirmed: await unconfirmedOverview(user),
-        // Connected SSO identities of every account (#101).
-        identities: await all<{ user_id: string; id: string; issuer: string; email: string; created_at: number; last_used_at: number | null }>(
-          "SELECT user_id,id,issuer,email,created_at,last_used_at FROM user_identities ORDER BY created_at",
-        ),
-        ldapAccounts: (await all<{ user_id: string }>("SELECT user_id FROM ldap_accounts")).map((r) => r.user_id),
-        // Accounts whose name comes from SCIM, LDAP or the SSO provider (#975):
-        // "Namen ändern …" is locked for them.
-        managedNames: await managedNames(),
-        // Groups the SSO provider sent at each account's latest sign-in (#289).
-        ssoGroups: await ssoGroupReports(user),
-        // Administrators of every kind of sign-in (SSO groups included).
-        adminIds: await adminUserIds(),
-        localLogin: localLoginEnabled(),
-        emergencyForcedOff: emergencyForcedOff(),
-        // FLOWPLAN_INVITE_LINKS=off (#320): the switch cannot turn them on.
-        inviteLinksForcedOff: inviteLinksForcedOff(),
-        deadManForcedOff: deadmanForcedOff(),
-        restorePending: pendingRestore(),
-        // Who may use AI when the administration chose "selected people".
-        aiPolicy: { access: (await instanceAiSettings()).access, enabled: (await instanceAiSettings()).enabled, allowed: await aiAllowedUsers() },
-      });
+      const asked = url.searchParams.get("view");
+      const views = asked ? asked.split(",").filter((v): v is AdminView => (ADMIN_VIEWS as readonly string[]).includes(v)) : ADMIN_VIEWS;
+      if (asked && !views.length) throw new HttpError(400, "Ungültige Angaben.");
+      return NextResponse.json(await adminAnswer(user, views), { headers: { "Cache-Control": "no-store" } });
     }
     // End-to-end encrypted spaces (lib/e2ee-server.ts): my wrapped key
     // pair, a space's sealed keys, a document's encrypted log and the
@@ -2881,4 +2815,114 @@ function pageRowsOptions(url: URL): PageRowsOptions {
 // offline use (public/sw.js).
 function rowsHeader(kind: RowsKind | null): Record<string, string> {
   return kind ? { "X-Flowplan-Rows": kind } : {};
+}
+
+// Administration (GET /api/admin): what the sections of the instance read,
+// in parts – one function per field, run together. `?view=` picks a part
+// (components/settings/admin-context.tsx): "base" what every section
+// needs (settings, mail, backups, workspaces …, a few KB), "people" the
+// accounts with their usage, sessions, sign-in methods and SSO groups (the
+// list of people: about 1 KB per account, MB on a large instance), "audit"
+// the last 100 changes. Without `view` all of them, as before (scripts,
+// specs and the feature assistant read it so).
+type AdminPart = Record<string, () => Promise<unknown>>;
+const ADMIN_VIEWS = ["base", "people", "audit"] as const;
+type AdminView = (typeof ADMIN_VIEWS)[number];
+function adminParts(user: Identity): Record<AdminView, AdminPart> {
+  return {
+    base: {
+      build: async () => buildInfo(),
+      // A newer release (lib/update-check.ts), with this administrator's "Später".
+      update: async () => await updateHintFor(user.id, await updateStatus()),
+      updateCheckForcedOff: async () => updateCheckForcedOff(),
+      // When GitHub was last asked ("Zuletzt geprüft"), and how this
+      // instance is installed (the update hint's command, lib/update-howto.ts).
+      updateCheckedAt: async () => await lastUpdateCheck(),
+      installMethod: async () => installMethod().method,
+      plainHttp: async () => plainHttpInstance(),
+      // Calls reach Google's STUN server: the calls settings say so.
+      callsGoogleStun: async () => googleStunUsed(!!mediaServerConfig()),
+      groupLimits: async () => await groupLimitsView(),
+      // With the given-up e-mails, open and resolved (#1208, lib/mail-failures.ts).
+      mail: async () => ({ ...(await mailStatus()), failures: await mailFailures() }),
+      backup: async () => await scheduledBackupStatus(),
+      markdownExport: async () => await markdownExportStatus(),
+      spaceGitExport: async () => await spaceGitOverview(),
+      encryption: async () => await encryptionOverview(),
+      // With the people who own each workspace (owner role; usually one).
+      workspaces: async () => (await all<{ id: string; name: string; members: number; pages: number; owners: string }>(
+            `SELECT w.id,w.name,(SELECT count(*) FROM members WHERE workspace_id=w.id) members,(SELECT count(*) FROM pages WHERE workspace_id=w.id AND deleted_at IS NULL AND journal_date IS NULL) pages,(SELECT count(*) FROM pages WHERE workspace_id=w.id AND deleted_at IS NULL AND journal_date IS NOT NULL) days,(SELECT ${sql.jsonGroupArray(sql.jsonObject("'id'", "u.id", "'name'", "u.name", "'email'", "u.email"))} FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=w.id AND m.role='owner') owners FROM workspaces w ORDER BY lower(w.name)`,
+          )).map((w) => ({ ...w, owners: JSON.parse(w.owners || "[]") as { id: string; name: string; email: string | null }[] })),
+      adminGroup: async () => adminGroup(),
+      oidcConfigured: async () => !!process.env.OIDC_ISSUER,
+      // SSO group mappings of every workspace, with the groups to pick from.
+      ssoMappings: async () => await listSsoMappings(),
+      workspaceGroups: async () => await all("SELECT id,workspace_id,name FROM groups ORDER BY name"),
+      metrics: async () => await instanceMetrics(),
+      usage: async () => await workspaceUsage(),
+      settings: async () => await instanceSettings(),
+      // Starter content for new accounts (#381): the spaces this
+      // administrator may choose, and how the chosen one stands.
+      starterSpaces: async () => await starterSpaceChoices(user),
+      starter: async () => await starterSpaceStatus(),
+      // "Feedback geht an" (#846): the forms to choose and how the chosen one stands.
+      feedbackForms: async () => await feedbackFormChoices(user),
+      feedback: async () => await feedbackStatus(),
+      // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
+      marketplaceOrigin: async () => marketplaceOrigin(),
+      // The image library (#831, #1128): provider and where its keys come from, never a key.
+      imageLibrary: async () => await imageLibraryAdminView(),
+      // How long sessions last, and what the environment would give (#133).
+      sessionPolicy: async () => await sessionSettings(),
+      localLogin: async () => localLoginEnabled(),
+      emergencyForcedOff: async () => emergencyForcedOff(),
+      // FLOWPLAN_INVITE_LINKS=off (#320): the switch cannot turn them on.
+      inviteLinksForcedOff: async () => inviteLinksForcedOff(),
+      deadManForcedOff: async () => deadmanForcedOff(),
+      restorePending: async () => pendingRestore(),
+      // Who may use AI when the administration chose "selected people".
+      aiPolicy: async () => {
+        const ai = await instanceAiSettings();
+        return { access: ai.access, enabled: ai.enabled, allowed: await aiAllowedUsers() };
+      },
+    },
+    people: {
+      userUsage: async () => await usersUsage(),
+      users: async () => await all(
+            "SELECT id,name,email,disabled,disabled_reason,created_at,last_login_at,deletion_due_at,last_open_at,update_notes,settings_level,modules,COALESCE(last_active_at,(SELECT max(s.last_seen) FROM sessions s WHERE s.user_id=users.id)) last_active_at FROM users WHERE demo_until IS NULL AND subject NOT LIKE 'deleted:%' ORDER BY created_at DESC",
+          ),
+      sessions: async () => (await one(
+            "SELECT count(*) count FROM sessions WHERE expires>?",
+            Date.now(),
+          ))?.count,
+      userSessions: async () => Object.fromEntries(
+            (await all<{ id: string; n: number }>("SELECT user_id id, count(*) n FROM sessions WHERE expires>? GROUP BY user_id", Date.now())).map((r) => [r.id, Number(r.n)]),
+          ),
+      localAccounts: async () => await localAccountInfo(),
+      // Unconfirmed addresses and accounts marked for deletion (#436).
+      unconfirmed: async () => await unconfirmedOverview(user),
+      // Connected SSO identities of every account (#101).
+      identities: async () => await all<{ user_id: string; id: string; issuer: string; email: string; created_at: number; last_used_at: number | null }>(
+            "SELECT user_id,id,issuer,email,created_at,last_used_at FROM user_identities ORDER BY created_at",
+          ),
+      ldapAccounts: async () => (await all<{ user_id: string }>("SELECT user_id FROM ldap_accounts")).map((r) => r.user_id),
+      // Accounts whose name comes from SCIM, LDAP or the SSO provider (#975):
+      // "Namen ändern …" is locked for them.
+      managedNames: async () => await managedNames(),
+      // Groups the SSO provider sent at each account's latest sign-in (#289).
+      ssoGroups: async () => await ssoGroupReports(user),
+      // Administrators of every kind of sign-in (SSO groups included).
+      adminIds: async () => await adminUserIds(),
+    },
+    audit: {
+      audit: async () => await all(
+            "SELECT a.*,u.name FROM audit a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 100",
+          ),
+    },
+  };
+}
+async function adminAnswer(user: Identity, views: readonly AdminView[] = ADMIN_VIEWS) {
+  const parts = adminParts(user);
+  const entries = views.flatMap((v) => Object.entries(parts[v]));
+  return Object.fromEntries(await Promise.all(entries.map(async ([key, part]) => [key, await part()] as const)));
 }

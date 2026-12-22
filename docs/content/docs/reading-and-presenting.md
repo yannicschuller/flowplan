@@ -1,5 +1,5 @@
 ---
-keywords: Inhaltsverzeichnis, einklappen, Lesemodus, Fokusmodus, Präsentation, Folien, Autoren
+keywords: Inhaltsverzeichnis, einklappen, Lesemodus, Fokusmodus, Präsentation, Folien, Autoren, Fernseher, Bildschirm, Fernbedienung, Zeiger
 ---
 
 # Lesen, Präsentieren und Überblick
@@ -25,9 +25,9 @@ Jede Überschrift lässt sich **einklappen**: Der kleine Pfeil links neben der �
 
 Das Buch-Symbol oben in der Leiste (auf dem Telefon **Lesemodus** im Menü `⋯`, oder ++⌘ ⌥ E++, Schnellsuche → `> lesemodus`) öffnet ein Dokument **nur zum Lesen**: Nichts lässt sich versehentlich ändern, Griffe und Blockmenü verschwinden – praktisch auf dem Handy und beim Vorlesen oder Präsentieren. Der Stift wechselt zurück zum Bearbeiten. Aufgaben lassen sich im Lesemodus nicht abhaken – das Kästchen zeigt beim Darüberfahren „Im Lesemodus nicht änderbar“. {since=0.9.6} Das Gerät merkt sich den Modus pro Seite; die Rechte ändern sich dadurch nicht, und andere sehen weiter ihren eigenen Modus. Datenbank-Einträge haben dasselbe Buch-Symbol oben im Eintrag (siehe [Datenbanken](/databases)).
 
-Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In **verknüpften Datenbanken** bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.15.1} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt.
+Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In **verknüpften Datenbanken** bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.16.0} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt.
 
-### Eigene Filter {since=0.15.1}
+### Eigene Filter {since=0.16.0}
 
 Im Lesemodus – und für alle, die eine Ansicht nicht ändern dürfen – stehen **Filter**, **Sortierung** und **Suchen** als schlichte Symbole rechts neben den Ansichten; **Gruppieren**, **Eigenschaften** und **Ansicht und Eigenschaften** fehlen. Die gespeicherten Filter der Ansicht bleiben die Grundlage. Darauf legst du eigene Filter: Ein Klick auf das Filter-Symbol zeigt sie als Chips unter den Ansichten; ein Klick auf einen Chip ändert ihn, ✕ entfernt ihn. **Filter hinzufügen** öffnet gleich die Liste der Eigenschaften, ganz unten **Erweiterter Filter** für Bedingungen mit UND/ODER-Gruppen – er erscheint als ein Chip. Das Filter-Symbol ist hervorgehoben, solange eigene Filter wirken.
 
@@ -73,6 +73,21 @@ Ein Klick ins rechte Zwei-Drittel der Folie blättert weiter, ins linke Drittel 
 ### Sprechernotizen und Referentenansicht
 
 Ein **Hinweis** (`/hinweis`, Art „Hinweis“) als letzter Block einer Folie enthält die **Sprechernotizen**: Auf der Folie erscheint er nicht. **Referentenansicht** (Notizblock-Symbol in der Leiste) öffnet ein zweites Fenster mit der aktuellen und der nächsten Folie, den Notizen und der verstrichenen Zeit – praktisch auf dem Laptop, während der Beamer die Folien zeigt. Beide Fenster bleiben im Gleichschritt: Blättern geht in jedem von beiden.
+
+### Auf Bildschirm zeigen {since=0.16.0}
+
+Hat die Administration einen [Fernseher im Büro](/displays#auf-einem-display-praesentieren) zum Präsentieren freigegeben, zeigst du Dokumente und Whiteboards dort statt im eigenen Vollbild: **Auf Bildschirm zeigen …** im Menü `…` oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die freigegebenen Bildschirme des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest.
+
+Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:
+
+- **Weiter** und **Zurück**, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.
+- **Zeiger:** Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.
+- **Vergrößern** zoomt an die Stelle, auf die du zeigst.
+- **Mit dem Handy steuern** zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.
+
+Der Bildschirm zeigt die Seite mit deinen Leserechten, **Sprechernotizen nie**. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.
+
+Die Präsentation endet mit **Beenden**, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist.
 
 ### Folien als PDF
 

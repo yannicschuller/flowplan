@@ -22,6 +22,7 @@ import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
 import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "./user-nextcloud-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
+import { bootTheme, chooseTheme, deleteTheme, saveTheme, setWorkspaceTheme, themeToolbarDefault, themesView } from "./ui-themes-server";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
 import { setUserMotion, userMotion } from "./user-motion";
 import { setUserCorners, userCorners } from "./user-corners";
@@ -60,6 +61,7 @@ import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, us
 import { deletePdfTemplate, listPdfTemplates, savePdfTemplate, starterSource, usablePdfTemplate } from "./pdf-templates";
 import { requireDocumentSize } from "./document-size";
 import { patchStillApplies } from "./row-patch";
+import { writeLinkResults } from "./link-check-write";
 import { bannersFor } from "./instance-banners";
 import type { TransactionHook } from "./idempotency";
 import { teamReply } from "./service-desk";
@@ -172,6 +174,7 @@ import {
   mayResetJournalLock,
   journalLockPasskey,
   journalAppUnlock,
+  journalPinDigits,
   journalOf,
   journalSettings,
   journalSidebarModes,
@@ -205,7 +208,7 @@ import { isLdapAccount } from "./ldap-auth";
 import { validWorkspaceIcon } from "./workspace-icon";
 import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
 import { cleanRecordLayout, parseRecordLayout, recordLayoutSchema } from "./record-layout";
-import { afterContactWrite, contactCellsFor, contactsPageData } from "./contacts";
+import { afterContactWrite, contactCellsFor, contactsPageData, deriveContactCells, isContactsDatabase } from "./contacts";
 import { deviceCalendarPageData } from "./device-calendar-records";
 import {
   assertRowAccess,
@@ -276,6 +279,7 @@ import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
 import { detachOccurrence } from "./recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
+import { presentDisplays } from "./displays/store";
 import { mailClientBoot } from "./mail-client-config";
 import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "./branding";
 import { starterSettingsInput } from "./starter-content";
@@ -369,6 +373,7 @@ import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "./today-favorites";
 import { all, one, run, id, transaction, transactionKeepingRefusals, audit, db, nowText, sql, lockMembership } from "./db";
 import { convertFormattedValues } from "./formatted-text";
+import { applyOptionConversions, prepareOptionConversions } from "./select-conversion-server";
 import { applyOptionRenames } from "./option-renames-server";
 import { optionRenamesSchema } from "./option-renames";
 import { colorOptions, fillOptionColors, withOptionColors } from "./option-colors";
@@ -385,6 +390,7 @@ import {
   applyDocumentUpdate,
   cleanHtml,
   htmlState,
+  storedDocument,
   stateHtml,
   markdownHtml,
   escaped,
@@ -402,6 +408,7 @@ import {
   canJoinGroup,
   writableSpaceIds,
   callShareOnly,
+  assertSharingRight,
 } from "./permissions";
 import {
   createPage,
@@ -528,6 +535,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
   const { members, tag: membersTag } = await workspaceMembers(user, workspace.id, guestHere);
   // The workspace as a library and its hidden places (#564).
   const navigation = await workspaceNavigation(workspace.id);
+  const shownTheme = await bootTheme(user.id, workspace.id);
   return withKeptParts({
     // The session's unlock key stays on the server (#950).
     user: { ...user, unlockKey: undefined },
@@ -544,6 +552,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // person chose Flowplan's own look or their own colours instead (#796:
     // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
+    // The theme that applies here (docs/specs/themes.md, lib/ui-theme.ts):
+    // this person's choice over the workspace's default over Flowplan's.
+    uiTheme: shownTheme,
     // The workspace's own logo and icon (#1127, lib/branding.ts): the
     // sidebar's mark and the browser tab while it is open.
     branding: await workspaceBrand(workspace.id),
@@ -581,7 +592,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
-    formattingToolbar: await userFormattingToolbar(user.id),
+    // Never chosen: the theme's default (switch formattingToolbar).
+    formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
     // built-in one) and whether it is the person's own.
@@ -717,6 +729,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, lib/embed-providers.ts).
       googleEmbeds: (await instanceSettings()).googleEmbeds,
+      // "Show on a display" (#1479): only for members, in the browser.
+      ...((await presentDisplays(user, workspace.id)) ? { presentDisplays: true } : {}),
       // The Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),
@@ -851,7 +865,16 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
 async function journalLockInfo(user: Identity, journal: Page) {
-  return { journalId: journal.id, canReset: await mayResetJournalLock(user, journal), passkey: await journalLockPasskey(user, journal), appUnlock: await journalAppUnlock(user, journal) };
+  return {
+    journalId: journal.id,
+    // The lock screen's heading and icon, and how many boxes the PIN has.
+    title: journal.title,
+    icon: journal.icon,
+    digits: await journalPinDigits(journal.id),
+    canReset: await mayResetJournalLock(user, journal),
+    passkey: await journalLockPasskey(user, journal),
+    appUnlock: await journalAppUnlock(user, journal),
+  };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } & PageRowsOptions = {}) {
   const p = await requirePage(user, pid);
@@ -1714,6 +1737,24 @@ async function runCommand(
       case "workspace.theme":
         result = await saveWorkspaceTheme(user, wid(), b.theme);
         break;
+      // Themes (docs/specs/themes.md, lib/ui-themes-server.ts): the list,
+      // saving and deleting (the instance's: administrators, a workspace's:
+      // owners, one's own), a person's choice and the workspace's default.
+      case "theme.list":
+        result = await themesView(user, wid());
+        break;
+      case "theme.save":
+        result = await saveTheme(user, { id: b.id, scope: b.scope, workspaceId: wid(), theme: b.theme });
+        break;
+      case "theme.delete":
+        result = await deleteTheme(user, b.id);
+        break;
+      case "theme.choose":
+        result = await chooseTheme(user, b.themeId, wid());
+        break;
+      case "workspace.uiTheme":
+        result = await setWorkspaceTheme(user, wid(), b.themeId);
+        break;
       // The workspace's own logo and icon (#1127, lib/branding.ts): members
       // read them, owners remove them (uploads: POST /api/branding/upload).
       case "workspace.branding":
@@ -2062,11 +2103,11 @@ async function runCommand(
               .object({ html: z.string().max(2_000_000) })
               .parse(p.data);
             assertDocumentFits(doc.html);
-            const html = rewriteHtml(doc.html);
+            const stored = storedDocument(rewriteHtml(doc.html));
             await run(
               "UPDATE documents SET html=?,state=? WHERE page_id=?",
-              html,
-              htmlState(html),
+              stored.html,
+              stored.state,
               np,
             );
           } else {
@@ -2774,13 +2815,10 @@ async function runCommand(
           host.journal_date ? host.parent_id : host.id,
         );
         await run("UPDATE pages SET synced=1 WHERE id=?", sid);
-        if (html)
-          await run(
-            "UPDATE documents SET html=?,state=? WHERE page_id=?",
-            cleanHtml(html),
-            htmlState(html),
-            sid,
-          );
+        if (html) {
+          const stored = storedDocument(html);
+          await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, sid);
+        }
         result = { id: sid };
         break;
       }
@@ -3690,6 +3728,9 @@ async function runCommand(
         prepareSubtaskFields(await write(), fields, await databaseSettings(pid()));
         // Multi-selects with the workspace's tags as options (#79).
         await prepareTagFields(user, await write(), fields, d.fields);
+        // A text property that becomes a select or multi-select (#1410):
+        // its values become the options (before they get their colours).
+        const optionConversions = await prepareOptionConversions(user, await write(), d.fields, fields);
         // Option colours (#242): new options get the next colour, renamed
         // ones keep theirs.
         colorOptions(fields, d.fields, optionRenamesSchema.parse(b.optionRenames ?? []));
@@ -3748,6 +3789,8 @@ async function runCommand(
         await convertFormattedValues(pid(), d.fields, fields);
         // "Mehrere Personen" switched on or off (#535): lists or the first person.
         await convertPersonValues(pid(), d.fields, fields);
+        // …and the records' values take the options' spelling (#1410).
+        await applyOptionConversions(pid(), optionConversions, fields);
         // "Vorhandene Nummern übernehmen" (#1087): a text or number property
         // that becomes the ticket number gives the records its values as
         // their numbers; `copyName` keeps the old values in a new text
@@ -3786,6 +3829,9 @@ async function runCommand(
         if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields);
         await forgetAiFields(pid(), aiChanges.removed);
         await configureRelation(user, pid(), d.version, b.relation);
+        // A new "Letzter Kontakt" / "Nächster Schritt" (#1440): filled at once.
+        if (fields.some((f) => (f.type === "last_contact" || f.type === "next_step") && !d.fields.some((o) => o.id === f.id && o.type === f.type)))
+          await (await import("./record-contact-server")).refreshRecordContacts(pid());
         break;
       }
       case "row.schedule":
@@ -3823,6 +3869,15 @@ async function runCommand(
       case "rows.bulk":
         result = await bulkRows(user, pid(), b);
         break;
+      case "rows.linkCheck": {
+        // "Links prüfen" (#1176): results written into the records.
+        const p = await write();
+        // Several records at once: a version to go back to, as rows.bulk.
+        if (Array.isArray(b.rows) && b.rows.length > 1) await databaseSnapshot(user, p);
+        else await autoDatabaseSnapshot(user, p);
+        result = await writeLinkResults(user, p, (await database(p.id)).fields, b);
+        break;
+      }
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
         const selectedTemplate = await selectedRowTemplate(pid(), b.templateId);
@@ -4220,11 +4275,15 @@ async function runCommand(
         // when the batches of one file follow each other within seconds.
         const last = (await one<{ p: number | null }>("SELECT MAX(position) AS p FROM rows WHERE page_id=?", pid()))?.p;
         const start = Math.max(Date.now(), Number(last ?? 0) + 1);
+        // A contacts database (#1444): the title follows the imported names
+        // and birthdays repeat, as for records typed in.
+        const contactsImport = await isContactsDatabase(pid());
         // One "imported" entry per record in its activity (#1091).
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
-          const cells = imported[i];
+          const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
-          const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]!) : "";
+          const html = documents?.[i] || (contents?.[i] ? importContentHtml(contents[i]!) : "");
+          const document = html ? storedDocument(html) : null;
           const created = createdTimes[i];
           await run(
             `INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,number${created != null ? ",created_at" : ""}) VALUES(?,?,?,?,?,?,?,?${created != null ? ",?" : ""})`,
@@ -4244,12 +4303,13 @@ async function runCommand(
             start + at,
             user.id,
             user.id,
-            html,
+            document?.html ?? "",
             // A number of the file, or the next one (the insert trigger).
             ticketNumbers?.[i] ?? kept?.numbers.get(i) ?? null,
             ...(created != null ? [nowText(created)] : []),
           );
-          if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
+          if (document?.html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, document.state, document.html, id());
+          if (contactsImport) await afterContactWrite(pid(), rid);
         }));
         // The notes (#1285): on each added or updated (or unchanged) record;
         // with `report`, how many each row got and skipped.
@@ -4909,9 +4969,12 @@ async function runCommand(
       case "record.publication.protect":
         result = await recordShareCommand(user, action, b);
         break;
-      case "publication.protect":
-        await protectPublication(await write(), protectionChanges(b));
+      case "publication.protect": {
+        const p = await write();
+        await assertSharingRight(user, p);
+        await protectPublication(p, protectionChanges(b));
         break;
+      }
       case "page.publish": {
         const p = await write();
         const enabled = z.boolean().parse(b.enabled);
@@ -4919,9 +4982,11 @@ async function runCommand(
           user,
           p,
           enabled,
-          z.boolean().optional().parse(b.includeChildren) ?? false,
-          z.boolean().optional().parse(b.allowCopy) ?? true,
-          z.boolean().optional().parse(b.autoChildren) ?? false,
+          // Not given: what the publication had when it was switched off
+          // (#1413, lib/publication.ts), else the defaults.
+          z.boolean().optional().parse(b.includeChildren),
+          z.boolean().optional().parse(b.allowCopy),
+          z.boolean().optional().parse(b.autoChildren),
           z.boolean().optional().parse(b.externalLinkIcon),
           // Page icon, font and done tasks for visitors (#526).
           b.appearance === undefined ? undefined : publicAppearanceSchema.parse(b.appearance),
@@ -4985,6 +5050,8 @@ async function runCommand(
           internal = b.internal === undefined ? (previous?.internal ?? 1) : b.internal ? 1 : 0;
         // No public form in a journal with a PIN (lib/journal-extras.ts).
         if (enabled && !internal && await inPinJournal({ id: pid() })) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+        // A public form is a link that outlives a call: not on a call's right alone.
+        if (enabled && !internal) await assertSharingRight(user, formPage);
         // A form that becomes public counts against who may share publicly
         // (#819, lib/public-sharing.ts); one that stays public does not.
         if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user, formPage.workspace_id);
@@ -5651,7 +5718,8 @@ async function runCommand(
           break;
         }
         const created = await createPage(wid(), sid, user.id, title.slice(0, 200), "document");
-        await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, htmlState(body), created);
+        const stored = storedDocument(body);
+        await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, created);
         result = { id: created };
         break;
       }
@@ -6135,6 +6203,7 @@ const recordEditActions = new Set([
   "row.move",
   "row.schedule",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "rows.import",
 ]);
@@ -6151,6 +6220,7 @@ export const editActions = new Set([
   "timeline.restore",
   "row.move",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "row.create",
   "row.document.sync",

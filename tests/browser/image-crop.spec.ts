@@ -192,8 +192,10 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
   await rotateBy("Zurücksetzen");
   await expect(editor.locator("img[data-crop], img[data-rotate], img[data-flip]")).toHaveCount(0);
   await expect(editor.locator(".fp-view")).toHaveCount(0);
-  expect(await colourAt(image, 0.25, 0.25)).toBe("red");
-  expect(await colourAt(image, 0.75, 0.25)).toBe("green");
+  // Below the image's bar: on a phone it lies over the picture's top edge
+  // (its background is opaque).
+  expect(await colourAt(image, 0.25, 0.4)).toBe("red");
+  expect(await colourAt(image, 0.75, 0.4)).toBe("green");
   expect(errors).toEqual([]);
 });
 

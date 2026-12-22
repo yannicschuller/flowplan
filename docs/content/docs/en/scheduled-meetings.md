@@ -14,7 +14,7 @@ Meetings are for members of the workspace; workspace guests cannot be invited. P
 
 ## Planning a meeting {since=0.14.0}
 
-The next meetings also show in the sidebar's **Calendar** tab ([tabs](/pages-and-spaces#tabs-in-the-sidebar)), a running one with **Join now** {since=0.14.3}. They show there with your calendars' events in one agenda for today, tomorrow and the next days; the week is at the top, and tapping the month's name shows the whole month. {since=0.15.1} Open **Meetings** in the sidebar and click **Plan** – or **Plan a meeting** in the toolbar of a calendar view. Then the meeting also gets a record there that moves with the meeting.
+The next meetings also show in the sidebar's **Calendar** tab ([tabs](/pages-and-spaces#tabs-in-the-sidebar)), a running one with **Join now** {since=0.14.3}. They show there with your calendars' events in one agenda for today, tomorrow and the next days; the week is at the top, and tapping the month's name shows the whole month. {since=0.16.0} Open **Meetings** in the sidebar and click **Plan** – or **Plan a meeting** in the toolbar of a calendar view. Then the meeting also gets a record there that moves with the meeting.
 
 Planning goes in steps: **What** (title, a fixed time or a poll), **When**, **Who**, **Extras** and **Summary**, on wide screens with a preview beside them. A title is enough: **Plan** creates the meeting right away at the next half hour, 30 minutes long; for a poll, **Start the poll** proposes three times on the next working days. **Continue setting up** goes through the other steps; **Who** and **Extras** can be skipped. **Plan now** creates everything in one go – if something fails, none of it is saved. {since=0.14.1}
 
@@ -22,6 +22,7 @@ Planning goes in steps: **What** (title, a fixed time or a poll), **When**, **Wh
 | --- | --- |
 | **Title**, **Start**, **Length**, **Time zone** | When the meeting takes place. The time is in the chosen time zone; everyone sees it in their own. |
 | **Repeat** | Daily, weekly, monthly or yearly, with an interval, until a date or for a number of times. A series keeps its time of day, also across the clock change. |
+| **Room** | A meeting room for this time, once the administrators have added rooms ([Booking rooms](/rooms)). {since=0.16.0} |
 | **Invited** | Members of the workspace. **More people by e-mail** invites addresses without an account (one per line, `Name <address@example.org>` works too) – only when the instance can send e-mail. |
 | **Agenda and minutes page in** | A space where you may create pages. The minutes page is made there ([below](#agenda-and-minutes)). |
 | **Agenda** | One item per line; it shows in the invitation and on the minutes page. |
@@ -48,7 +49,7 @@ An opened meeting shows a card at the top with the title, the time, the time zon
 - **Longer than planned:** when the call runs past the planned end, the meeting stays under **Meetings** and in the **Calendar** tab with **Live** and **Join** until the call ends. {since=0.15.0}
 - **On another device:** when you are already in the call on one device, your other devices show **You are in a call on another device** at the top with **Join here** – then you choose as usual whether the device joins as well or takes over ([On more than one device](/calls#on-more-than-one-device)). {since=0.15.0}
 
-While a meeting you accepted (or organise) runs, Flowplan shows you as **in a meeting** ([presence](/chat#presence-and-status)) – only that, never which meeting. With your busy times shared, it says until when, and busy times of your connected calendars count too. {since=0.15.1}
+While a meeting you accepted (or organise) runs, Flowplan shows you as **in a meeting** ([presence](/chat#presence-and-status)) – only that, never which meeting. With your busy times shared, it says until when, and busy times of your connected calendars count too. {since=0.16.0}
 
 ## Agenda and minutes {since=0.14.0}
 
@@ -66,9 +67,9 @@ With a space, planning makes a page from a template: a link to the meeting, the 
 - events of calendars someone connected (Google, Microsoft 365, CalDAV – through [calendar sync](/views#calendar)),
 - timed records in calendar views of the workspace whose person property names them.
 
-Only **busy times** are visible – never titles, contents, calendars or databases. All-day records do not count as busy. Events marked **free** in a connected calendar do not count; **out-of-office** events do, all-day ones too. {since=0.15.1} Whoever does not want this switches off **Show when I'm busy in finding a time** under **Settings → Notifications → Channels → Meetings** {since=0.14.1}; then nobody sees anything, not even whether the person is free.
+Only **busy times** are visible – never titles, contents, calendars or databases. All-day records do not count as busy. Events marked **free** in a connected calendar do not count; **out-of-office** events do, all-day ones too. {since=0.16.0} Whoever does not want this switches off **Show when I'm busy in finding a time** under **Settings → Notifications → Channels → Meetings** {since=0.14.1}; then nobody sees anything, not even whether the person is free.
 
-### The scheduling grid {since=0.15.1}
+### The scheduling grid {since=0.16.0}
 
 With **Find a time** the dialog shows a grid for the meeting's day, as in Outlook: one row per person and **All** for everyone together, the hours from 7:00 to 20:00 (scroll for the rest), busy times as grey blocks without titles. Whoever does not share their times shows striped with **No information**.
 

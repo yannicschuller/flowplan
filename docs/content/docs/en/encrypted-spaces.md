@@ -32,11 +32,13 @@ With your first encrypted space – or under **Settings → Account & security �
 > [!WARNING]
 > whoever loses the passphrase **and** the recovery key loses access to their encrypted data. Neither the administrators nor the operator can restore it – the server never saw the keys.
 
-Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key (the old one stops working). Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again.
+Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key (the old one stops working). Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again. You confirm a new passphrase, a new recovery key and the reset once more for security – with your password, a code from the authenticator app, a passkey or a fresh sign-in. {since=0.16.0}
 
 ## Unlock and automatic locking
 
 Encrypted pages first show **Unlock**. With the passphrase (or the recovery key plus a new passphrase) you decrypt your keys – only in this browser tab and only in memory. Reloading, **Lock now** or a period without activity (15 minutes by default, adjustable to 5, 15, 30 or 60) locks again. No readable copy stays on the device; that is why encrypted pages cannot be edited offline.
+
+During a call in an encrypted space nothing locks by itself, so the captions keep running; afterwards the time starts again. {since=0.16.0}
 
 ## Create a space
 
@@ -50,6 +52,7 @@ The lock next to the space name (or **Members** on a page) opens **Members and k
 
 - **Add**: owners of the space or of the workspace give a member the key (**Give key**). This works only while unlocked, and only for people who have already set up their own keys. New members also read all older content.
 - **Remove** or **Leave space**: the space gets a new key right away; the removed person cannot read new content. **What they could decrypt before, they may have kept** – old content is not re-encrypted. Whoever is removed from the workspace loses the keys as well.
+- **New key**: a space's key is renewed by its owners and the workspace's; while a new key is still due after a removal or a member leaving, also by members who may write – never by members who only read. When someone else renews the key, the space's owner gets a notification. {since=0.16.0}
 
 ## What does not work in encrypted spaces
 
@@ -62,6 +65,7 @@ Everything that would need the server to read the content is switched off here a
 - [Tags and page properties](/page-tags#tags-and-properties)
 - Export as PDF, DOCX, EPUB, server-side Markdown, Git export
 - Webhooks only receive the page ID, MCP clients only metadata
+- Captions through the server: in calls they come here only from devices that [recognise speech themselves](/call-features#captions-from-your-own-device) {since=0.16.0}
 
 ## Export and backup
 
@@ -95,7 +99,7 @@ A protected page first shows **This page is protected**. With the protection pas
 
 The passkey has to recognise you: Face ID, Touch ID, Windows Hello, a fingerprint or the device PIN. A security key that only checks for a touch does not do. You add a passkey under **Settings → Account & security → Passkeys**. In the app for iPhone, iPad and Android, whose window offers no passkeys, you unlock with Face ID, Touch ID or the fingerprint instead (see below); the desktop app offers the passkey where its window can use passkeys (Windows Hello, Touch ID in newer versions for the Mac), otherwise only the password as well.
 
-{since=0.15.1} **Face ID, Touch ID or fingerprint in the app:** when unlocking with the protection password, tick **Unlock with Face ID in this app from now on** (on Android it says fingerprint or face unlock). From then on **Unlock with Face ID** opens the space in this app. The app keeps a random key behind the device's biometrics, the server knows only its checksum. It holds only for this app's sign-in and for the spaces you unlocked there once with the password. A new protection password, new fingerprints or faces, signing the app out or **Settings → Account & security → Unlocking in the app → Remove** end it.
+{since=0.16.0} **Face ID, Touch ID or fingerprint in the app:** when unlocking with the protection password, tick **Unlock with Face ID in this app from now on** (on Android it says fingerprint or face unlock). From then on **Unlock with Face ID** opens the space in this app. The app keeps a random key behind the device's biometrics, the server knows only its checksum. It holds only for this app's sign-in and for the spaces you unlocked there once with the password. A new protection password, new fingerprints or faces, signing the app out or **Settings → Account & security → Unlocking in the app → Remove** end it.
 
 After five wrong passwords there is a five-minute pause, after twenty in a day it stops until the next day. When someone enters a wrong password five times, the space's owner and the person who set the password are notified.
 

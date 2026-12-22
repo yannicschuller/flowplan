@@ -31,7 +31,7 @@ jobs:
     # The nightly run only in this repository, not in forks.
     if: github.event_name != 'schedule' || github.repository == 'yannicschuller/flowplan'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,6 +65,7 @@ jobs:
       # The ordinary production build (CI checks the types). The gallery
       # signs up the first account of an empty data directory itself, so
       # it needs no demo sign-in and no e2e switch.
+      - uses: ./.github/actions/build-memory
       - run: npm run build
         env:
           FLOWPLAN_BUILD_CACHE: "off"
@@ -73,8 +74,9 @@ jobs:
       # robots.txt. Failed scenes do not fail the run: they show as red
       # cards on the site.
       - name: Gallery
-        # Normally ~20 min; a lost runner then fails here clearly.
-        timeout-minutes: 40
+        # About 40 min with more than 1700 pictures; a lost runner then fails
+        # here clearly.
+        timeout-minutes: 65
         run: npm run gallery -- --out "$RUNNER_TEMP/site" --webp --compare https://gallery.flowplan.org --cname gallery.flowplan.org
       - name: Summary
         run: |

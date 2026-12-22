@@ -1,14 +1,14 @@
 ---
-keywords: mail, email, mail client, privacy, encryption, relay, mail vault, passphrase, recovery key, AI for mail, Microsoft 365, OAuth, PKCE, Gmail app password, open proxy, WebSocket, reverse proxy
+keywords: mail, email, mail client, privacy, encryption, relay, mail vault, passphrase, recovery key, AI for mail, Microsoft 365, OAuth, PKCE, Gmail app password, Outlook, iCloud, GMX, WEB.DE, Yahoo, Fastmail, Posteo, mailbox.org, Telekom, open proxy, WebSocket, reverse proxy
 ---
 
 # Mail: privacy and the relay
 
-What the server sees of the [mail client](/mail-client) and what not, how admins set up AI for mail and the sign-in with Microsoft, and the limits that keep the relay from becoming an open proxy.
+What the server sees of the [mail client](/mail-client) and what not, how admins set up AI for mail and the sign-in with Microsoft, how you sign in at common providers, and the limits that keep the relay from becoming an open proxy.
 
 **Related:** [Mail client](/mail-client) · [Encrypted spaces](/encrypted-spaces) · [Features of the instance](/instance-features) · [AI](/ai) · [Running the instance](/administration)
 
-## What the server sees – and what not {since=0.15.1}
+## What the server sees – and what not {since=0.16.0}
 
 Browsers cannot talk to a mail server themselves. Flowplan therefore passes the connection through its own server (a **relay**) – but encrypted: the browser sets up the TLS connection to the mail server itself, and the server only hands the encrypted bytes on.
 
@@ -26,11 +26,11 @@ A person's mail accounts are kept in their **mail vault**: encrypted in the brow
 > [!IMPORTANT]
 > As with [encrypted spaces](/encrypted-spaces): a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there.
 
-## AI for mail {since=0.15.1}
+## AI for mail {since=0.16.0}
 
 With **AI for mail** (default: off) a person can turn a mail into a summary, tasks or a reply draft. That happens only on a click and after a notice: then the text of that one mail goes through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption. Without the switch the mail client offers no AI.
 
-## Signing in with Microsoft, Gmail with an app password {since=0.15.1}
+## Signing in with Microsoft, Gmail with an app password {since=0.16.0}
 
 Without further setup, people connect their accounts with IMAP and SMTP and a password (an app password for Gmail). For **Sign in with Microsoft**, admins enter the **application ID** of an app registration of their own – the GUID, as a public client (platform “single-page application”, redirect URI `https://<your instance>/mail/oauth`).
 
@@ -38,7 +38,23 @@ The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is n
 
 There is deliberately no sign-in with Google: Google wants a client secret for web apps, so the exchange for the token would have to go through the server – and the server would see the token. Gmail therefore connects with an app password, which is kept only encrypted in the vault.
 
-## Limits of the relay {since=0.15.1}
+## Common providers {since=0.16.0}
+
+Flowplan knows these providers and fills in the servers itself.
+
+| Provider | Sign-in |
+| --- | --- |
+| **Gmail**, Google Workspace | App password (2-Step Verification on, then `myaccount.google.com/apppasswords`); IMAP on in the Gmail settings. Workspace: **Set up manually**. |
+| **Outlook.com**, Hotmail, Live, **Microsoft 365** | **Sign in with Microsoft** (Microsoft mostly refuses plain passwords), once the admins have entered an application ID. |
+| **iCloud** | App password from `account.apple.com` (Sign-In and Security). |
+| **Yahoo**, **Fastmail** | App password. |
+| **GMX**, **WEB.DE** | Your password; first switch on POP3/IMAP in the web mail settings. |
+| **Posteo**, **mailbox.org**, **Telekom** | Your password (Telekom: the e-mail password). |
+| **Your own server** | **Set up manually** (see [Limits](/mail-client#limits)). |
+
+A server reachable only from a company network or VPN can't be connected.
+
+## Limits of the relay {since=0.16.0}
 
 So that the relay does not become an open proxy, it only connects to the mail ports **993** (IMAP), **465** and **587** (SMTP) and only to public addresses: internal networks, loopback, link-local (also `169.254.169.254`), CGNAT, multicast and reserved ranges – also as IPv4 in IPv6 – are always blocked. The server resolves the host name itself and connects to exactly the address it checked.
 

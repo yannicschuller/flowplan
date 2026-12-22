@@ -140,16 +140,16 @@ test("workspace file: folders, links, tags, collections, database, files, whiteb
   assert.match(planHtml, /<hr/);
   assert.match(planHtml, /data-callout="caution"/);
   // Its emoji is the callout's own symbol (issue #72).
-  assert.match(planHtml, /data-callout="caution" data-callout-icon="💡"/);
+  assert.match(planHtml, /<aside(?=[^>]* data-callout="caution")[^>]* data-callout-icon="💡"/);
   assert.match(planHtml, /<table/);
-  assert.match(planHtml, /<img src="\/api\/files\/[0-9a-f-]{36}"/);
-  assert.match(planHtml, /<a href="\/api\/files\/[0-9a-f-]{36}"[^>]*>Bericht\.pdf<\/a>/);
+  assert.match(planHtml, /<img\b[^>]* src="\/api\/files\/[0-9a-f-]{36}"/);
+  assert.match(planHtml, /<a [^>]*href="\/api\/files\/[0-9a-f-]{36}"[^>]*>Bericht\.pdf<\/a>/);
   // Attachments are the blocks an upload in the editor creates (#82): the
   // PDF with its preview, audio and video with a player, others a link.
   assert.match(planHtml, /<div data-pdf="\/api\/files\/[0-9a-f-]{36}" data-title="Bericht\.pdf"/);
   assert.match(planHtml, /<audio src="\/api\/files\/[0-9a-f-]{36}" controls/);
   assert.match(planHtml, /<video src="\/api\/files\/[0-9a-f-]{36}" controls/);
-  assert.match(planHtml, /<p><a href="\/api\/files\/[0-9a-f-]{36}"[^>]*>Daten\.zip<\/a><\/p>/);
+  assert.match(planHtml, /<p><a [^>]*href="\/api\/files\/[0-9a-f-]{36}"[^>]*>Daten\.zip<\/a><\/p>/);
   assert.match(planHtml, /<p>Fehlt\.pdf<\/p>/, "a missing file stays its name");
   assert.doesNotMatch(planHtml, /data-import-file|fp-import:/);
   {
@@ -370,7 +370,7 @@ test("snapshot ZIP: documents, links, tags from info.json and assets", async () 
   assert.equal(result.folders, 0);
   assert.equal(result.wrapper, undefined);
   assert.deepEqual(new Set(result.rootIds), new Set([eins.id, zwei.id]));
-  assert.match(await html(zwei.id), /<img src="\/api\/files\//);
+  assert.match(await html(zwei.id), /<img\b[^>]* src="\/api\/files\//);
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
 
@@ -670,7 +670,7 @@ test("snapshot ZIP: attachments as blocks, nested assets, tag colours; what only
   assert.ok(preview.warnings.some((w) => /^Ordner, Sammlungen, Journale, Eigenschaften und Symbole von Dokumenten enthält nur die Arbeitsbereichsdatei/.test(w)));
   await importFromSource(owner, wid, space, { name: "alt.zip", bytes: old });
   const doc = await pageByTitle("Alter Snapshot");
-  assert.match(await html(doc.id), /<img src="\/api\/files\//);
+  assert.match(await html(doc.id), /<img\b[^>]* src="\/api\/files\//);
   assert.match(await html(doc.id), /<div data-pdf="\/api\/files\/[0-9a-f-]{36}" data-title="Vertrag\.pdf"/);
   assert.deepEqual(await tagsOf(doc.id), ["WebClips"]);
   assert.equal((await one<{ color: string }>("SELECT color FROM page_tags WHERE workspace_id=? AND name='WebClips'", wid))!.color, "purple", "the tag keeps its colour");
@@ -905,7 +905,7 @@ test("documents made from database rows become the record's content (#82)", asyn
   // The first row: the document's content, title, icon, tags, properties.
   assert.equal(cells[0].title, "Angebot ACME");
   assert.match(a.content, /Inhalt von A/);
-  assert.match(a.content, /<img src="\/api\/files\//);
+  assert.match(a.content, /<img\b[^>]* src="\/api\/files\//);
   assert.match(a.content, /data-linked-source="[0-9a-f-]{36}"/, "the document's own database stays embedded");
   assert.match(a.content, new RegExp(`/#page=${db.id}&amp;row=${c.id}`), "a link to another row's document leads to that record");
   assert.equal(a.icon, "💼");
@@ -1245,7 +1245,7 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
   assert.match(protocols, /<p[^>]*>Besprechung<\/p>/);
   assert.match(protocols, /<p[^>]*>Vorlage<\/p>/);
   assert.doesNotMatch(protocols, /affine\.pro/);
-  assert.match(await html((await pageByTitle("Sitzungen")).id), /<li>Besprechung<\/li>/);
+  assert.match(await html((await pageByTitle("Sitzungen")).id), /<li><p>Besprechung<\/p><\/li>/);
   // Listed and used like any saved template: the icon comes along.
   const listed = (await listPageTemplates(owner, wid)).find((t) => t.id === meeting.id)!;
   assert.equal((listed as { icon?: string }).icon, "🗓️");
@@ -1256,7 +1256,7 @@ test("AFFiNE templates become templates of the workspace, not pages (#116)", asy
   await transaction(async () => await applyPageTemplate(owner, await requirePage(owner, used, true), tpl, false), owner);
   assert.equal((await one<{ icon: string }>("SELECT icon FROM pages WHERE id=?", used))!.icon, "🗓️");
   assert.match(await html(used), /Agenda/);
-  assert.match(await html(used), /<img src="\/api\/files\/[0-9a-f-]{36}"/);
+  assert.match(await html(used), /<img\b[^>]* src="\/api\/files\/[0-9a-f-]{36}"/);
   assert.deepEqual(await tagsOf(used), ["Team"]);
 
   // A snapshot does not say which documents are templates.

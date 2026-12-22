@@ -19,6 +19,8 @@ When the maintainer decides something lasting, add it here in the same commit as
 - Tokens, passwords and secrets are never written in chat, code, tests or commits; Yannic enters
   them himself (Coolify, GitHub secrets, environment settings).
 - Never `pkill -f`; stop processes only by exact PID. Never `git stash` (also not in agents).
+- Claude cleans up its own container without asking (old builds, caches, merged worktrees), but never
+  deletes work that is not pushed (Yannic's standing permission of 2026-12-22).
 - No model identifiers in repository files.
 
 ## Branches, PRs, releases
@@ -36,6 +38,7 @@ When the maintainer decides something lasting, add it here in the same commit as
   Pull requests behind main still run the browser and visual specs, on their merge ref (the
   branch with main of when the event fired), so a failure from the combination shows early.
   Several PRs that keep falling behind each other: `node scripts/combine-prs.mjs <numbers>`.
+  Main into one PR whose merge conflicts: `node scripts/bring-main.mjs <branch>`.
 - Auto-merge waits for the commit status `screenshots-posted` (pending until the PR's screenshot
   comment for its head is posted, or no interface file changed). Cancelled checks of a replaced
   run are not failures; look only at the newest run.
@@ -75,6 +78,11 @@ The misses that came back in review and CI again and again:
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
+- The next server release is **0.16.0** (a minor release, Yannic's decision of 2026-12-21): new
+  sections carry `{since=0.16.0}`, the release runs `release.yml` with `bump: minor`. Branches that
+  still say `{since=0.15.1}` switch to 0.16.0 when main is merged into them.
+- flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
+  straight to their `main` (Yannic's OK of 2026-12-21).
 - Legal pages (terms, privacy, imprint) change only with Yannic's OK.
 
 ## Issues

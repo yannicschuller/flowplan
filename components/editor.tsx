@@ -61,6 +61,7 @@ import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { transcribeRecording } from "@/lib/transcribe-client";
 import { transcriptHtml, transcriptText } from "@/lib/transcript";
+import { insertBelow } from "@/lib/insert-below";
 import { canRecordInApp, recordInApp } from "@/lib/native-voice";
 import type { Transcript } from "@/lib/transcribe";
 import { aiTargetPlugin } from "@/lib/ai/target";
@@ -112,6 +113,7 @@ import { DEFAULT_DIAGRAM } from "@/lib/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "./drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/lib/drawio-prefs";
 import { DocumentBlockControls } from "./document-block-controls";
+import { DocumentPreviewText, previewable, rememberTextOffset } from "./document-preview";
 import { renameFileAt } from "./file-rename";
 import {
   BlockShortcuts,
@@ -146,6 +148,7 @@ import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
 import type { CursorPeer } from "@/lib/cursor-protocol";
 import { AUDIENCE_EVENT, audienceOthers, CURSOR_EVENT, setAudience, setLiveState, THREADS_EVENT, threadsKey, type LiveCursor, type LiveState } from "@/lib/live-state";
 import { sameAsServer } from "@/lib/yjs-compare";
+import { MAX_VECTOR_CHARS } from "@/lib/live-vector";
 import { RemoteSelection } from "@/lib/remote-selection";
 import {
   commentMarkedNodeView,
@@ -305,7 +308,7 @@ import { PageBreak } from "@/lib/page-break-node";
 import { compressImage } from "@/lib/image-compress";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
-import { viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
+import { LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
 import { boardFileName } from "@/lib/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/lib/authorship-plugin";
 import { authorColor } from "@/lib/authorship";
@@ -471,6 +474,9 @@ function DocumentEditor({
   // anyway. Focus in the toolbar's own menus counts (React's focus events
   // come through portals).
   const [focusInside, setFocusInside] = useState(false);
+  // For the live channel's "ready" (its effect does not restart for it).
+  const onStatusRef = useRef(onStatus);
+  onStatusRef.current = onStatus;
   // The text the page came with shows at once (also a kept copy, see
   // lib/swr-cache.ts); the device's stored changes and the server's newer
   // ones merge into it as they arrive (applying a state twice is harmless).
@@ -517,6 +523,8 @@ function DocumentEditor({
     outdated = useRef(false),
     live = useRef(false),
     lastPoll = useRef(0),
+    // The live channel's "ready" brought what the server had (lib/document-catch-up.ts).
+    caughtUp = useRef(false),
     saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     lastHtml = useRef(html),
     initial = useRef({ state, html }),
@@ -1150,6 +1158,9 @@ function DocumentEditor({
           },
         }).configure({
           allowBase64: false,
+          // Loaded when they come near the screen, decoded off the main
+          // thread (components/image-view-node.ts LAZY_IMAGE).
+          HTMLAttributes: LAZY_IMAGE,
           resize: editable
             ? {
                 enabled: true,
@@ -1554,6 +1565,18 @@ function DocumentEditor({
   useEffect(() => {
     if (!commentsShown && editor) setCommentHighlights(editor, [], null);
   }, [commentsShown, editor]);
+  // Where the text starts below the editor's frame, for the stored text
+  // shown while the editor loads next time (components/document-preview.tsx).
+  useEffect(() => {
+    if (!editor || embedded || rowId) return;
+    const frame = requestAnimationFrame(() => {
+      if (editor.isDestroyed) return;
+      const writing = editor.view.dom.closest(".document-writing-surface"),
+        surface = editor.view.dom.closest(".block-editor-surface");
+      if (writing && surface) rememberTextOffset(editable, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, embedded, rowId, editable]);
   // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
   // node views as it unmounts, while the editor is still alive (it is
   // destroyed a tick later) – ProseMirror then draws the whole old document
@@ -1893,10 +1916,21 @@ function DocumentEditor({
     if (typeof EventSource === "undefined" || !liveOn) return;
     const params = new URLSearchParams({ page: pageId, generation, client: liveId });
     if (rowId) params.set("row", rowId);
+    // What this editor has: "ready" brings what it lacks of the stored
+    // document (lib/document-catch-up.ts) instead of a full check of the
+    // page right after it opened. Too long an address: the check as before.
+    // Only for a document that opened from the server's state: one written
+    // before it existed there (a draft, a page or record made offline) has
+    // its own first paragraph, and the server's blank one must not merge
+    // into it ahead of the first save – that save replaces the blank page
+    // (lib/document-server.ts), the catch-up would have kept both.
+    caughtUp.current = false;
+    const vector = initial.current.state && created.current && !draftRef.current ? bytesTo64(Y.encodeStateVector(doc)) : "";
+    if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
     const source = new EventSource(`/api/documents/live?${params}`);
     const key = `${pageId}:${rowId || ""}:${generation}`;
     source.onmessage = (event) => {
-      let message: { type: string; update?: string; others?: boolean; peer?: LiveCursor["peer"] };
+      let message: { type: string; update?: string; generation?: string; others?: boolean; peer?: LiveCursor["peer"] };
       try {
         message = JSON.parse(event.data);
       } catch {
@@ -1914,8 +1948,26 @@ function DocumentEditor({
       } else if (message.type === "ready") {
         live.current = true;
         setLiveState(key, true);
-        // Anything missed while the channel was down comes with a full check.
-        lastPoll.current = 0;
+        if (message.update && message.generation === generation) {
+          // Caught up by the channel itself: what the editor lacked (also
+          // what it missed while the channel was down) is in the message.
+          applyRemote(message.update);
+          lastPoll.current = Date.now();
+          caughtUp.current = true;
+          // Before the device's store was read: it is part of what the
+          // server has (the editor's start compares against that).
+          if (!ready.current && initial.current.state)
+            try {
+              initial.current = { ...initial.current, state: bytesTo64(Y.mergeUpdates([from64(initial.current.state), from64(message.update)])) };
+            } catch {}
+          if (checkPending.current && !dirty.current) {
+            checkPending.current = false;
+            onStatusRef.current("saved");
+          }
+        }
+        // Without it, anything missed while the channel was down comes
+        // with a full check. Changes kept on this device go out either way.
+        else lastPoll.current = 0;
         void sync();
       } else if (message.type === "update" && message.update)
         applyRemote(message.update);
@@ -2022,7 +2074,8 @@ function DocumentEditor({
         marked.current = true;
         markUnsent(persistence, true);
       }
-      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable ? "syncing" : "saved") : "saved-offline";
+      // Caught up by the live channel already (its "ready"): nothing to check.
+      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable && !(caughtUp.current && !dirty.current) ? "syncing" : "saved") : "saved-offline";
       checkPending.current = status === "syncing";
       onStatus(status);
       // Changes this device kept under an older generation (#943).
@@ -2343,7 +2396,7 @@ function DocumentEditor({
       // service separated them) instead of plain paragraphs.
       const block = transcriptHtml(data, { title: t("Transkript", "Transcript"), speaker });
       if (block && editor && !editor.isDestroyed) {
-        editor.chain().focus().insertContent(block).run();
+        insertBelow(editor, block);
         const at = editor.state.selection.from;
         if (summarize) setAiRequest({ kind: "transcript", from: at, to: at, text: transcriptText(data, speaker) });
         if (actions && aiWorkspace)
@@ -2355,11 +2408,7 @@ function DocumentEditor({
         .map((p) => p.trim())
         .filter(Boolean);
       if (paragraphs.length) {
-        editor
-          ?.chain()
-          .focus()
-          .insertContent(paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })))
-          .run();
+        if (editor && !editor.isDestroyed) insertBelow(editor, paragraphs.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })));
         // The summary goes below the transcript, through the preview.
         if (summarize && editor && !editor.isDestroyed) {
           const at = editor.state.selection.from;
@@ -4350,8 +4399,11 @@ function DocumentEditor({
                   : undefined
               }
               comments={commentsShown}
+              editableHint={editable}
             >
-              <EditorContent editor={editor} />
+              {/* Until the editor's view exists (a moment after its code
+                  ran): the stored text in its place (components/document-preview.tsx). */}
+              {!editor && !rowId && previewable(initial.current.html) ? <DocumentPreviewText html={initial.current.html} /> : <EditorContent editor={editor} />}
             </DocumentBlockControls>
           )}
         </div>
@@ -4504,9 +4556,9 @@ function DocumentEditor({
         summarizeHint={aiBlockedHint}
         actions={embedded || rowId ? "hidden" : aiActions}
         onClose={() => setVoice(false)}
-        onInsert={(file, toText, summarize, actions, seconds) => {
+        onInsert={(file, toText, summarize, actions, seconds, transcript) => {
           setVoice(false);
-          void insertVoice(file, toText, summarize, actions, null, seconds);
+          void insertVoice(file, toText, summarize, actions, transcript, seconds);
         }}
       />
       {aiWorkspace && <AiResultsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}

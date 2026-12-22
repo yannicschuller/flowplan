@@ -48,9 +48,11 @@ test("published pages show metadata and can be copied into a workspace", async (
   await page
     .getByRole("button", { name: "In meinen Arbeitsbereich kopieren" })
     .click();
-  await expect(
-    page.getByRole("combobox", { name: "Bereich", exact: true }),
-  ).toBeVisible();
+  // This spec's space: the suggested private one can be another spec's
+  // book, where the copy opens as a book cover without the title's field.
+  await page
+    .getByRole("combobox", { name: "Bereich", exact: true })
+    .selectOption(boot.spaces[0].id);
   await page.screenshot({
     path: `test-results/publication-copy-verification/${testInfo.project.name}-copy.png`,
   });

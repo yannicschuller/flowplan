@@ -136,8 +136,9 @@ test("the command is documented in the API; the setting is found and the app ren
   const appearance = SETTINGS_SECTIONS.find((s) => s.id === "appearance");
   assert.ok(appearance?.entries?.some((e) => e.anchor === "workspace-look"));
   const app = readFileSync(new URL("../components/workspace-app.tsx", import.meta.url), "utf8");
-  assert.match(app, /<WorkspaceThemeStyle look=\{shownLook\} \/>/);
-  // The tab follows the shown look; a workspace's own icon (#1127) goes first.
-  assert.match(app, /<WorkspaceFavicon theme=\{shownLook\?\.theme\} icon=\{boot\.branding\?\.icons\} \/>/);
-  assert.match(readFileSync(new URL("../components/start-capture.tsx", import.meta.url), "utf8"), /<WorkspaceThemeStyle look=\{shownLook\(initial\)\} \/>/);
+  // A theme other than Flowplan (docs/specs/themes.md) brings its own colours instead.
+  assert.match(app, /<WorkspaceThemeStyle look=\{boot\.uiTheme\?\.theme \? null : shownLook\} \/>/);
+  // The tab follows the shown look (or the theme's accent); a workspace's own icon (#1127) goes first.
+  assert.match(app, /<WorkspaceFavicon theme=\{boot\.uiTheme\?\.theme \? \{ accent: boot\.uiTheme\.theme\.tokens\.colors\.light\.accent \} : shownLook\?\.theme\} icon=\{boot\.branding\?\.icons\} \/>/);
+  assert.match(readFileSync(new URL("../components/start-capture.tsx", import.meta.url), "utf8"), /<WorkspaceThemeStyle look=\{initial\.uiTheme\?\.theme \? null : shownLook\(initial\)\} \/>/);
 });

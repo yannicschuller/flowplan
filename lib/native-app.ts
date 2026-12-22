@@ -230,6 +230,9 @@ type FlowplanDesktop = {
   // do-not-disturb on – the profile's tile and its dots. Nothing about
   // anyone else.
   identity?: import("./desktop-identity").DesktopIdentityBridge;
+  // Touch ID for the mail vault (Mac app newer than 1.5.1; its touch-id.js,
+  // contract version 1; lib/app-biometric.ts).
+  touchId?: import("./app-biometric").DesktopTouchId;
   // The app's own settings window at one of its sections (flowplan#1191,
   // desktop newer than 1.5.0; lib/desktop-settings.ts).
   openAppSettings?: (section?: import("./desktop-settings").DesktopSettingsSection) => void;

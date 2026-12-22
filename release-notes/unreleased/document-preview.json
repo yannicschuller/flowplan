@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Dokumente zeigen ihren Text sofort: Solange der Editor noch lädt, steht der gespeicherte Text schon da, und der Editor übernimmt ihn an derselben Stelle.",
+  "en": "Documents show their text at once: while the editor is still loading, the stored text is already there, and the editor takes over in the same place.",
+  "issues": []
+}

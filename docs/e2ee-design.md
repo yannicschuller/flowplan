@@ -70,6 +70,7 @@ current browser and in Node 22+ (tests run the very same code).
 | Private key wrap (passphrase) | PBKDF2-SHA256, 600 000 iterations, 16-byte salt → AES-256-GCM |
 | Private key wrap (recovery key) | 256-bit random recovery key → HKDF-SHA256 → AES-256-GCM |
 | Space key sealed for a member | ephemeral X25519 ECDH with the member's public key → HKDF-SHA256 (random salt, info = context) → AES-256-GCM |
+| Live captions of a call (#1481) | AES-256-GCM with the space key like a chat message, purpose `caption`, associated data = call, speaker, a fresh id per line and key version; relayed, never stored (docs/specs/device-captions.md) |
 | Content (updates, snapshots, titles) | AES-256-GCM with the space key, random 96-bit IV, associated data = purpose, page id and key version |
 | Files | AES-256-GCM with a random per-file key; the file key is encrypted with the space key |
 

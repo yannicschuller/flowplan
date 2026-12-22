@@ -7,7 +7,7 @@ import { requirePage } from "./permissions";
 import { assertRowAccess } from "./row-access";
 import { hiddenFieldsFor, stripCells, unwritableFieldIds } from "./field-access";
 import { requireUnlocked } from "./journal-extras";
-import { applyDocumentUpdate, cleanHtml, escaped, htmlState, stateHtml } from "./document-server";
+import { applyDocumentUpdate, cleanHtml, escaped, stateHtml, storedCleanDocument } from "./document-server";
 import type { Identity, Page, Row, Field } from "./types";
 import { documentChanged } from "./document-live";
 import { recordDocumentAuthors } from "./document-authors";
@@ -60,7 +60,7 @@ export async function ensureRowDocument(row: Row, forUpdate = false): Promise<St
     const html = source.startsWith("<")
       ? cleanHtml(source)
       : `<p>${escaped(source).replaceAll("\n", "</p><p>")}</p>`;
-    d = { state: htmlState(html), html, generation: id() };
+    d = { ...storedCleanDocument(html), generation: id() };
     await run(
       "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
       row.id,
@@ -216,7 +216,7 @@ export async function replaceRowDocument(
   // A new generation that keeps the lineage: what a device has not sent
   // yet still merges (#943, lib/document-lineage.ts).
   const current = await one<{ state: Uint8Array }>(`SELECT state FROM row_documents WHERE row_id=?${sql.forUpdate()}`, rowId);
-  const replaced = current ? replacedState(current.state, safe) : { state: htmlState(safe), html: safe };
+  const replaced = current ? replacedState(current.state, safe) : storedCleanDocument(safe);
   await run(
     "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT(row_id) DO UPDATE SET state=excluded.state,html=excluded.html,generation=excluded.generation,updated_at=?",
     rowId,
@@ -292,6 +292,8 @@ export async function saveRowTemplate(
         "progress",
         "time",
         "sla",
+        "last_contact",
+        "next_step",
       ].includes(f.type)
     )
       delete cells[f.id];

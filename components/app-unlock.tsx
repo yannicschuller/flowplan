@@ -12,7 +12,8 @@
 //   password goes along once more as the proof.
 import { useEffect, useState } from "react";
 import { Fingerprint, ScanSmiley } from "@phosphor-icons/react";
-import { appBiometric, appBiometricStatus, biometricCode, biometricName, biometricVerifier, newBiometricSecret, type AppBiometricKind } from "@/lib/app-biometric";
+import { appBiometric, appBiometricStatus, biometricCode, biometricName, biometricVerifier, newBiometricSecret, type AppBiometricKind, type AppBiometricSlot } from "@/lib/app-biometric";
+import { desktopApp } from "@/lib/native-app";
 import { serverMessage } from "@/lib/server-message";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
@@ -35,29 +36,30 @@ async function authPost(path: string, body: unknown) {
 
 // The device's biometrics in the app (null elsewhere): its kind, the slots
 // holding a secret, the name the buttons use. `version` asks again.
-export function useBiometricDevice(enabled: boolean, version = 0) {
+export function useBiometricDevice(slot: AppBiometricSlot, enabled: boolean, version = 0) {
   const t = useT();
   const [device, setDevice] = useState<{ kind: AppBiometricKind | null; slots: string[]; platform: string } | null>(null);
   useEffect(() => {
     if (!enabled) return setDevice(null);
     let live = true;
-    void appBiometricStatus().then((status) => live && setDevice(status));
+    void appBiometricStatus(slot).then((status) => live && setDevice(status));
     return () => {
       live = false;
     };
-  }, [enabled, version]);
+  }, [slot, enabled, version]);
   return device ? { ...device, name: biometricName(device.kind, device.platform, t), face: device.kind === "face" } : null;
 }
 
 // A name for this app in lists ("Flowplan app · iPhone").
 export function appDeviceLabel() {
   const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  if (desktopApp()) return "Flowplan app · Mac";
   const system = /iPad/.test(agent) ? "iPad" : /iPhone/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "";
   return ["Flowplan app", system].filter(Boolean).join(" · ");
 }
 
 export function useAppUnlock(info: AppUnlockInfo | undefined) {
-  const device = useBiometricDevice(!!info?.allowed);
+  const device = useBiometricDevice("unlock", !!info?.allowed);
   const stored = !!device?.slots.includes("unlock");
   return {
     name: device?.name ?? "",
@@ -70,7 +72,7 @@ export function useAppUnlock(info: AppUnlockInfo | undefined) {
 
 // The system's prompt, then the instance checks the secret.
 export async function unlockWithApp(target: AppUnlockTarget) {
-  const bridge = appBiometric();
+  const bridge = appBiometric("unlock");
   if (!bridge) throw new Error(tr("Das geht nur in der App.", "This only works in the app."));
   let secret: string;
   try {
@@ -98,7 +100,7 @@ export async function unlockWithApp(target: AppUnlockTarget) {
 // now on. A session without a key (or a device without the secret) makes a
 // new one – the app keeps it (Android asks for the fingerprint here).
 export async function setUpAppUnlock(target: AppUnlockTarget, proof: { pin: string } | { password: string }, info: AppUnlockInfo, stored: boolean) {
-  const bridge = appBiometric();
+  const bridge = appBiometric("unlock");
   if (!bridge) return;
   const send = async (verifier?: string) => await authPost("app-unlock-register", { kind: target.kind, id: target.id, ...proof, ...(verifier ? { verifier } : {}) });
   if (info.key && stored) {
@@ -129,10 +131,11 @@ export async function acceptAppUnlockOffer(target: AppUnlockTarget, proof: { pin
   }
 }
 
-export function AppUnlockButton({ name, face, disabled, onClick }: { name: string; face: boolean; disabled: boolean; onClick: () => void }) {
+// `primary`: the lock screens' main way in, above the quieter ones.
+export function AppUnlockButton({ name, face, primary = false, disabled, onClick }: { name: string; face: boolean; primary?: boolean; disabled: boolean; onClick: () => void }) {
   const t = useT();
   return (
-    <button type="button" className="button" disabled={disabled} onClick={onClick}>
+    <button type="button" className={primary ? "button primary" : "button"} disabled={disabled} onClick={onClick}>
       {face ? <ScanSmiley size={16} aria-hidden /> : <Fingerprint size={16} aria-hidden />} {t(`Mit ${name} entsperren`, `Unlock with ${name}`)}
     </button>
   );

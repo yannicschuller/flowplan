@@ -40,7 +40,11 @@ Woran du es im Betrieb merkst: Unter **Einstellungen → Instanz → Überwachun
 
 Ab 10.000 Einträgen (denen, die eine Person sehen darf) laden Tabellen und Listen die Einträge nicht mehr mit der Seite: Beim Scrollen kommen je 200, gefiltert, sortiert und durchsucht auf dem Server. Anzahl, Spaltenberechnungen, **Alle auswählen** und der CSV-Export gelten trotzdem für alle Einträge der Ansicht. Boards, Kalender, Zeitleisten, Galerien, Diagramme, Feeds und gruppierte Ansichten laden alle Einträge einmal und danach nur, was sich geändert hat; Datenbanken mit einer Relation auf sich selbst laden immer alle Einträge.
 
+Die Einträge erscheinen zuerst, die Spaltenberechnungen unter der Tabelle kommen kurz danach: Über alle Einträge gerechnet brauchen sie länger, und die Tabelle wartet nicht mehr auf sie. {since=0.16.0}
+
 Ändert jemand Einträge, holen andere offene Tabs nur die geänderten, neuen und entfernten Einträge statt der ganzen Datenbank – auch unter 10.000 Einträgen. Die Grenze von 10.000 ändert `FLOWPLAN_ROWS_PAGE_THRESHOLD`.
+
+Tabellen ab 1.000 Einträgen zeichnen nur die Zeilen im sichtbaren Bereich und knapp darüber und darunter; die Bildlaufleiste reicht trotzdem über alle Einträge, und das Ende ist mit <kbd>Ende</kbd> oder der Bildlaufleiste sofort erreichbar. Lädt die Tabelle ihre Einträge vom Server, kommen die fehlenden beim Scrollen dorthin nach. Beim Drucken der Seite kommen bis zu 1.000 Zeilen aufs Papier; darunter steht, wie viele fehlen. {since=0.16.0}
 
 Gemessen mit 70.000 Einträgen mit 12 Eigenschaften (SQLite): Das Öffnen einer Tabelle überträgt etwa 14 KB (komprimiert) statt etwa 4 MB, jede weiteren 200 Einträge brauchen auf dem Server etwa 30 ms, und eine Änderung erreicht die anderen Tabs mit etwa 1,5 KB statt der ganzen Datenbank.
 

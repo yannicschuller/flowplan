@@ -106,7 +106,7 @@ Instance (`#settings/instance/…`, admins only, under the heading "Instanz" in 
 |---|---|
 | Personen | `users` Benutzer · `signin` Anmeldung & SSO · `workspaces` Arbeitsbereiche |
 | Daten | `storage` Speicher & Sicherung · `limits` Grenzen & Aufbewahrung · `export` Markdown- & Git-Export |
-| Dienste | `mail` E-Mail · `push` Push-Benachrichtigungen · `messengers` Chat-Apps · `ai` KI · `extensions` Erweiterungen & Domains |
+| Dienste | `mail` E-Mail · `push` Push-Benachrichtigungen · `messengers` Chat-Apps · `displays` Displays · `rooms` Räume · `ai` KI · `extensions` Erweiterungen & Domains |
 | Sicherheit | `security` Verschlüsselung · `audit` Aktivitätsprotokoll |
 | Betrieb | `monitoring` Überwachung · `maintenance` Wartung & Hinweise · `general` Instanz |
 
@@ -201,6 +201,11 @@ Planned: `settings/webhooks` (Webhooks out of `api`).
   `lib/metrics.ts`). The landing page's tile and the monitoring's health
   tile show the last check without making one (`pushSummary`); the summary
   route warms it for at most 1.5 s.
+- `#settings/instance/displays` (`components/settings/admin/displays.tsx`,
+  `/api/admin/displays`, `lib/displays/admin.ts`, #1473): the switch, pairing
+  with a screen's code, the paired displays and what they show. The QR code
+  of a screen names `#settings/displays/pair/<code>` (without `instance`,
+  docs/specs/displays.md); `parseSettingsHash` leads it here.
 - `#settings/instance/messengers` (`components/settings/admin/messengers.tsx`,
   `/api/admin/messengers`, `lib/messengers.ts`): which chat apps people may
   connect (Telegram, Gotify, ntfy, Matrix; default `FLOWPLAN_MESSENGERS`),
@@ -210,6 +215,10 @@ Planned: `settings/webhooks` (Webhooks out of `api`).
   person's side is the card `#settings/notifications/messengers`
   (`components/messenger-settings.tsx`, `/api/messengers`) plus the
   "Chat-Apps" column of the kinds matrix.
+- `#settings/instance/rooms` (`components/settings/admin/rooms.tsx`,
+  `/api/rooms/admin`, `lib/rooms/admin.ts`): the instance's meeting rooms
+  (#1472) – seats, equipment, place, which workspaces book them, check-in
+  and booking at the display.
 - Charts: `components/charts.tsx` (line/area with crosshair, stacked columns,
   donut, legend, `ChartTable`) and `components/sparkline.tsx` – plain SVG,
   colours `--chart-1…5`/`--chart-other`, axis text `--chart-text` (light and

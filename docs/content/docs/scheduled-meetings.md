@@ -14,7 +14,7 @@ Meetings sind für Mitglieder des Arbeitsbereichs; Gäste des Arbeitsbereichs k�
 
 ## Ein Meeting planen {since=0.14.0}
 
-Die nächsten Meetings stehen auch im Tab **Kalender** der [Seitenleiste](/pages-and-spaces#tabs-in-der-seitenleiste), ein laufendes mit **Jetzt beitreten** {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.15.1} Öffne **Meetings** in der Seitenleiste und klicke **Planen** – oder **Meeting planen** in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.
+Die nächsten Meetings stehen auch im Tab **Kalender** der [Seitenleiste](/pages-and-spaces#tabs-in-der-seitenleiste), ein laufendes mit **Jetzt beitreten** {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.16.0} Öffne **Meetings** in der Seitenleiste und klicke **Planen** – oder **Meeting planen** in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.
 
 Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung), **Wann**, **Wer**, **Extras** und **Übersicht**, auf breiten Bildschirmen mit einer Vorschau daneben. Ein Titel genügt: **Planen** legt das Meeting gleich zur nächsten halben Stunde an, 30 Minuten lang; bei einer Terminabstimmung schlägt **Abstimmung starten** drei Zeiten an den nächsten Werktagen vor. **Weiter einrichten** führt durch die übrigen Schritte, **Wer** und **Extras** lassen sich überspringen. **Jetzt planen** legt alles in einem Zug an – schlägt etwas fehl, bleibt nichts davon gespeichert. {since=0.14.1}
 
@@ -22,6 +22,7 @@ Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung),
 | --- | --- |
 | **Titel**, **Beginn**, **Dauer**, **Zeitzone** | Wann das Meeting stattfindet. Die Zeit gilt in der gewählten Zeitzone; jede Person sieht sie in ihrer eigenen. |
 | **Wiederholen** | Täglich, wöchentlich, monatlich oder jährlich, mit Intervall, bis zu einem Datum oder eine Anzahl lang. Eine Serie bleibt bei ihrer Uhrzeit, auch über die Zeitumstellung. |
+| **Raum** | Ein Besprechungsraum für diese Zeit, sobald die Administration Räume angelegt hat ([Räume buchen](/rooms)). {since=0.16.0} |
 | **Eingeladen** | Mitglieder des Arbeitsbereichs. **Weitere Personen per E-Mail** lädt Adressen ohne Konto ein (eine pro Zeile, `Name <adresse@example.org>` geht auch) – nur wenn die Instanz E-Mails verschicken kann. |
 | **Agenda- und Protokollseite in** | Ein Bereich, in dem du Seiten erstellen darfst. Dort entsteht die Protokollseite ([unten](#agenda-und-protokoll)). |
 | **Agenda** | Ein Punkt pro Zeile; er erscheint in der Einladung und auf der Protokollseite. |
@@ -48,7 +49,7 @@ Ein geöffnetes Meeting zeigt oben eine Karte mit Titel, Zeit, Zeitzone und Stan
 - **Länger als geplant:** Läuft der Anruf über das geplante Ende hinaus, bleibt das Meeting unter **Meetings** und im Tab **Kalender** mit **Läuft** und **Beitreten** stehen, bis der Anruf endet. {since=0.15.0}
 - **Auf einem anderen Gerät:** Bist du schon auf einem Gerät im Anruf, zeigen deine anderen Geräte oben **Du bist in einem Anruf auf einem anderen Gerät** mit **Hier beitreten** – dann wählst du wie gewohnt, ob das Gerät dazukommt oder übernimmt ([Auf mehreren Geräten](/calls#auf-mehreren-geraeten)). {since=0.15.0}
 
-Läuft ein Meeting, dem du zugesagt hast (oder das du organisierst), zeigt Flowplan dich als **im Meeting** ([Anwesenheit](/chat#anwesenheit-und-status)) – nur das, nie welches Meeting. Teilst du deine belegten Zeiten, steht dabei, bis wann, und belegte Zeiten deiner verbundenen Kalender zählen mit. {since=0.15.1}
+Läuft ein Meeting, dem du zugesagt hast (oder das du organisierst), zeigt Flowplan dich als **im Meeting** ([Anwesenheit](/chat#anwesenheit-und-status)) – nur das, nie welches Meeting. Teilst du deine belegten Zeiten, steht dabei, bis wann, und belegte Zeiten deiner verbundenen Kalender zählen mit. {since=0.16.0}
 
 ## Agenda und Protokoll {since=0.14.0}
 
@@ -66,9 +67,9 @@ Mit einem Bereich entsteht beim Planen eine Seite aus einer Vorlage: ein Link zu
 - Einträge der Kalender, die jemand verbunden hat (Google, Microsoft 365, CalDAV – über den [Kalender-Abgleich](/views#kalender)),
 - Einträge mit Uhrzeit in Kalenderansichten des Arbeitsbereichs, deren Personen-Eigenschaft die Person nennt.
 
-Sichtbar sind nur **belegte Zeiten** – nie Titel, Inhalte, Kalender oder Datenbanken. Ganztägige Einträge zählen nicht als belegt. Termine, die in einem verbundenen Kalender als **frei** markiert sind, zählen nicht; Termine als **abwesend** zählen, auch ganztägige. {since=0.15.1} Wer das nicht möchte, schaltet unter **Einstellungen → Benachrichtigungen → Kanäle → Meetings** {since=0.14.1} den Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** aus; dann sieht niemand etwas, nicht einmal, ob die Person frei ist.
+Sichtbar sind nur **belegte Zeiten** – nie Titel, Inhalte, Kalender oder Datenbanken. Ganztägige Einträge zählen nicht als belegt. Termine, die in einem verbundenen Kalender als **frei** markiert sind, zählen nicht; Termine als **abwesend** zählen, auch ganztägige. {since=0.16.0} Wer das nicht möchte, schaltet unter **Einstellungen → Benachrichtigungen → Kanäle → Meetings** {since=0.14.1} den Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** aus; dann sieht niemand etwas, nicht einmal, ob die Person frei ist.
 
-### Das Terminplanungs-Raster {since=0.15.1}
+### Das Terminplanungs-Raster {since=0.16.0}
 
 Mit **Zeit finden** zeigt der Dialog ein Raster für den Tag des Meetings, wie in Outlook: eine Zeile pro Person und **Alle** für alle zusammen, die Stunden von 7 bis 20 Uhr (der Rest per Scrollen), belegte Zeiten als graue Blöcke ohne Titel. Wer seine Zeiten nicht teilt, erscheint gestreift mit **Keine Angabe**.
 

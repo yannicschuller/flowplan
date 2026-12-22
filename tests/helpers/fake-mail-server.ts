@@ -2,7 +2,7 @@
 // spec (tests/browser/mail.spec.ts) and the gallery's mail scenes
 // (scripts/gallery/mail-seed.ts): one account, folders with special use,
 // messages kept in memory, enough of IMAP4rev1 for the client (LIST,
-// STATUS, SELECT, UID SEARCH/FETCH/STORE/MOVE/EXPUNGE, APPEND, IDLE) and of
+// STATUS, SELECT, UID SEARCH (also HEADER)/FETCH/STORE/MOVE/EXPUNGE, CREATE, APPEND, IDLE) and of
 // SMTP for sending (EHLO, AUTH PLAIN/LOGIN, MAIL, RCPT, DATA). The
 // certificate comes from a throwaway test CA (tests/helpers/mail-net.ts,
 // openssl at runtime); the browser trusts it only in the e2e build
@@ -112,6 +112,15 @@ function section(message: FakeMessage, spec: string): Buffer {
   const mime = parseMime(message.raw);
   if (spec.toUpperCase() === "TEXT") return mime.body;
   if (spec.toUpperCase() === "HEADER") return Buffer.from(`${mime.headerText}\r\n\r\n`, "utf8");
+  // HEADER.FIELDS (REFERENCES …): only those header lines (with their folded continuations).
+  const fields = /^HEADER\.FIELDS \(([^)]*)\)$/i.exec(spec);
+  if (fields) {
+    const names = fields[1].split(/\s+/).map((n) => n.toLowerCase());
+    const kept = mime.headerText
+      .split(/\r\n(?![ \t])/)
+      .filter((line) => names.includes(line.split(":")[0].trim().toLowerCase()));
+    return Buffer.from(`${kept.map((l) => `${l}\r\n`).join("")}\r\n`, "utf8");
+  }
   // A part's own MIME header ("1.MIME", "2.1.MIME").
   const header = /^(.+)\.MIME$/i.exec(spec);
   let node = mime;
@@ -433,22 +442,49 @@ export class FakeMailServer {
     const bySet = (set: string) => box.messages.filter((m) => (uidMode ? inSet(m.uid, set, max) : inSet(seqOf(m), set, box.messages.length)));
     switch (name) {
       case "SEARCH": {
-        let hits = [...box.messages];
-        for (let i = 0; i < args.length; i++) {
-          const key = String(args[i]).toUpperCase();
-          if (key === "CHARSET") i++;
-          else if (key === "UNSEEN") hits = hits.filter((m) => !m.flags.includes("\\Seen"));
-          else if (key === "SEEN") hits = hits.filter((m) => m.flags.includes("\\Seen"));
-          else if (key === "FLAGGED") hits = hits.filter((m) => m.flags.includes("\\Flagged"));
-          else if (key === "UNDELETED") hits = hits.filter((m) => !m.flags.includes("\\Deleted"));
-          else if (key === "UID") {
-            const set = String(args[++i]);
-            hits = hits.filter((m) => inSet(m.uid, set, max));
-          } else if (key === "TEXT" || key === "BODY" || key === "SUBJECT" || key === "FROM") {
-            const needle = String(args[++i]).toLowerCase();
-            hits = hits.filter((m) => m.raw.toString("utf8").toLowerCase().includes(needle));
+        // One search key at `list[i]`: its test and the index after it.
+        // OR takes the next two keys; a parenthesised list is all of its keys.
+        type Test = (m: FakeMessage) => boolean;
+        const keyAt = (list: unknown[], i: number): [Test, number] => {
+          const item = list[i];
+          if (Array.isArray(item)) return [allOf(item), i + 1];
+          const key = String(item).toUpperCase();
+          if (key === "OR") {
+            const [a, j] = keyAt(list, i + 1);
+            const [b, k] = keyAt(list, j);
+            return [(m) => a(m) || b(m), k];
           }
-        }
+          if (key === "CHARSET") return [() => true, i + 2];
+          if (key === "UNSEEN") return [(m) => !m.flags.includes("\\Seen"), i + 1];
+          if (key === "SEEN") return [(m) => m.flags.includes("\\Seen"), i + 1];
+          if (key === "FLAGGED") return [(m) => m.flags.includes("\\Flagged"), i + 1];
+          if (key === "UNDELETED") return [(m) => !m.flags.includes("\\Deleted"), i + 1];
+          if (key === "UID") {
+            const set = String(list[i + 1]);
+            return [(m) => inSet(m.uid, set, max), i + 2];
+          }
+          if (["TEXT", "BODY", "SUBJECT", "FROM", "TO", "CC"].includes(key)) {
+            const needle = String(list[i + 1]).toLowerCase();
+            return [(m) => m.raw.toString("utf8").toLowerCase().includes(needle), i + 2];
+          }
+          if (key === "HEADER") {
+            // HEADER <field> <value>: the field (unfolded) contains the value.
+            const field = String(list[i + 1]).toLowerCase();
+            const needle = String(list[i + 2]).toLowerCase();
+            return [(m) => (parseMime(m.raw).headers.get(field) ?? "").toLowerCase().includes(needle), i + 3];
+          }
+          return [() => true, i + 1];
+        };
+        const allOf = (list: unknown[]): Test => {
+          const tests: Test[] = [];
+          for (let i = 0; i < list.length; ) {
+            const [t, next] = keyAt(list, i);
+            tests.push(t);
+            i = next;
+          }
+          return (m) => tests.every((t) => t(m));
+        };
+        const hits = box.messages.filter(allOf(args));
         s.write(`* SEARCH${hits.map((m) => ` ${uidMode ? m.uid : seqOf(m)}`).join("")}${CRLF}`);
         return ok();
       }
@@ -594,7 +630,8 @@ export class FakeMailServer {
 }
 
 // Example mail for the spec and the gallery: plain and HTML, a reply in a
-// conversation, an attachment, a remote picture (blocked until allowed).
+// conversation, an attachment and an invitation, a remote picture (blocked
+// until allowed), a newsletter with List-Unsubscribe.
 export function sampleMessages(options: { to: string; lang: "de" | "en"; now: Date }): { path: string; raw: string; flags?: string[]; date: Date }[] {
   const at = (minutesAgo: number) => new Date(options.now.getTime() - minutesAgo * 60_000);
   const header = (o: { from: string; subject: string; date: Date; id: string; extra?: string }) =>
@@ -610,12 +647,12 @@ export function sampleMessages(options: { to: string; lang: "de" | "en"; now: Da
     {
       path: "INBOX",
       date: at(240),
-      raw: `${header({ from: "Lena Hoffmann <lena@partner.test>", subject: de ? "Re: Angebot Website-Relaunch" : "Re: Website relaunch proposal", date: at(240), id: "offer-2", extra: "In-Reply-To: <offer-1@fake.test>\nReferences: <offer-1@fake.test>\n" })}Content-Type: multipart/mixed; boundary="mix"\n\n--mix\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Hier noch der Zeitplan als PDF. Passt Dienstag für ein kurzes Gespräch?" : "Here is the schedule as a PDF. Does Tuesday work for a short call?"}\n--mix\nContent-Type: application/pdf; name="plan.pdf"\nContent-Disposition: attachment; filename="plan.pdf"\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQKJcTl8uXrCg==\n--mix--\n`,
+      raw: `${header({ from: "Lena Hoffmann <lena@partner.test>", subject: de ? "Re: Angebot Website-Relaunch" : "Re: Website relaunch proposal", date: at(240), id: "offer-2", extra: "In-Reply-To: <offer-1@fake.test>\nReferences: <offer-1@fake.test>\n" })}Content-Type: multipart/mixed; boundary="mix"\n\n--mix\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Hier noch der Zeitplan als PDF. Passt Dienstag für ein kurzes Gespräch?" : "Here is the schedule as a PDF. Does Tuesday work for a short call?"}\n--mix\nContent-Type: application/pdf; name="plan.pdf"\nContent-Disposition: attachment; filename="plan.pdf"\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQKJcTl8uXrCg==\n--mix\nContent-Type: text/calendar; charset=utf-8; method=REQUEST; name="invite.ics"\nContent-Disposition: attachment; filename="invite.ics"\n\nBEGIN:VCALENDAR\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:relaunch-call@partner.test\nSUMMARY:${de ? "Relaunch: kurzes Gespräch" : "Relaunch: short call"}\nLOCATION:${de ? "Videokonferenz" : "Video call"}\nORGANIZER;CN=Lena Hoffmann:mailto:lena@partner.test\nATTENDEE;CN=Tom Berger:mailto:tom@partner.test\nATTENDEE:mailto:${options.to}\nDTSTART:20270112T090000Z\nDTEND:20270112T093000Z\nEND:VEVENT\nEND:VCALENDAR\n--mix--\n`,
     },
     {
       path: "INBOX",
       date: at(90),
-      raw: `${header({ from: "Flowplan Newsletter <news@newsletter.test>", subject: de ? "Neu im Dezember: Mail in Flowplan" : "New in December: mail in Flowplan", date: at(90), id: "news-1" })}Content-Type: multipart/alternative; boundary="alt"\n\n--alt\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Mail ist da." : "Mail is here."}\n--alt\nContent-Type: text/html; charset=utf-8\n\n<h1 style="color:#1f6feb">${de ? "Mail ist da" : "Mail is here"}</h1><p>${de ? "Lies deine Mails direkt in Flowplan – verschlüsselt im Browser." : "Read your mail right in Flowplan – encrypted in the browser."}</p><p><img src="https://tracker.newsletter.test/pixel.gif" width="1" height="1" alt=""><a href="https://flowplan.org">flowplan.org</a></p><script>alert(1)</script>\n--alt--\n`,
+      raw: `${header({ from: "Flowplan Newsletter <news@newsletter.test>", subject: de ? "Neu im Dezember: Mail in Flowplan" : "New in December: mail in Flowplan", date: at(90), id: "news-1", extra: "List-Id: \"Flowplan News\" <news.newsletter.test>\nList-Unsubscribe: <mailto:leave@newsletter.test?subject=unsubscribe>, <https://newsletter.test/u/1>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n" })}Content-Type: multipart/alternative; boundary="alt"\n\n--alt\nContent-Type: text/plain; charset=utf-8\n\n${de ? "Mail ist da." : "Mail is here."}\n--alt\nContent-Type: text/html; charset=utf-8\n\n<h1 style="color:#1f6feb">${de ? "Mail ist da" : "Mail is here"}</h1><p>${de ? "Lies deine Mails direkt in Flowplan – verschlüsselt im Browser." : "Read your mail right in Flowplan – encrypted in the browser."}</p><p><img src="https://tracker.newsletter.test/pixel.gif" width="1" height="1" alt=""><a href="https://flowplan.org">flowplan.org</a></p><script>alert(1)</script>\n--alt--\n`,
     },
     {
       path: "INBOX",

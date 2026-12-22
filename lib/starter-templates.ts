@@ -4,7 +4,7 @@
 import { id, one, run } from "./db";
 import { createPage } from "./seed";
 import { insertRelationPair } from "./relation-sync";
-import { htmlState } from "./document-server";
+import { storedDocument } from "./document-server";
 import { resolveCatalogDates, templateCatalog, type CatalogTemplate, type TemplateKey } from "./template-catalog";
 import { catalogFor } from "./template-catalogs";
 import { contentLocale } from "./content-locale";
@@ -14,6 +14,9 @@ import { catalogRows } from "./template-rows";
 import { formConfigSchema } from "./form-settings";
 import { createWorkflowRecord } from "./workflows/store";
 import { workflowLimits } from "./workflows/limits";
+import { saveDashboard } from "./dashboard";
+import { moduleOffIn } from "./workspace-modules";
+import type { Page } from "./types";
 
 export const starterTemplates = templateCatalog;
 export type StarterTemplateKey = TemplateKey;
@@ -27,11 +30,15 @@ export async function applyStarterTemplate(pageId: string, userId: string, key: 
   if (template.kind === "document") {
     const pages = template.pages ? await applyTemplatePages(pageId, userId, template) : new Map<string, string>();
     // Links to the template's own pages ("/#page=@scenes") lead to the new ones.
-    // A page left out (a workflow where workflows are off) stays as its name.
+    // A page left out (a workflow or dashboard where those are off) stays as
+    // its name.
     const html = (template.html || "")
-      .replace(/<a href="\/#page=@([\w-]+)">([^<]*)<\/a>/g, (link, key: string, text: string) => (pages.has(key) || !template.workflows?.some((w) => w.key === key) ? link : text))
+      .replace(/<a href="\/#page=@([\w-]+)">([^<]*)<\/a>/g, (link, key: string, text: string) =>
+        pages.has(key) || ![...(template.workflows || []), ...(template.dashboards || [])].some((w) => w.key === key) ? link : text,
+      )
       .replace(/\/#page=@([\w-]+)/g, (link, key: string) => (pages.has(key) ? `/#page=${pages.get(key)}` : link));
-    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
+    const stored = storedDocument(html);
+    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", stored.html, stored.state, pageId);
     return;
   }
   await run(
@@ -143,6 +150,16 @@ async function applyTemplatePages(parentId: string, userId: string, template: Ca
         nodes: spec.graph.nodes.map((n) => (typeof n.config.database === "string" && n.config.database.startsWith("@") ? { ...n, config: { ...n.config, database: target(n.config.database) } } : n)),
       };
       await createWorkflowRecord(pid, parent.workspace_id, userId, graph);
+      pages.set(spec.key, pid);
+    }
+  // Dashboard pages (#1443) over the template's databases, where dashboards
+  // are on: tiles saved as an editor saves them (checked, title and text in
+  // the page's document for search).
+  if (template.dashboards?.length && !(await moduleOffIn("dashboards", parent.workspace_id)))
+    for (const spec of template.dashboards) {
+      const pid = await createPage(parent.workspace_id, parent.space_id, userId, spec.name, "dashboard", parentId);
+      const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
+      await saveDashboard(page, spec.tiles.map((t) => ("source" in t && typeof t.source === "string" ? { ...t, source: target(t.source) } : t)));
       pages.set(spec.key, pid);
     }
   return pages;

@@ -201,6 +201,10 @@ async function settlePage(page: Page, idle = 2500) {
     .catch(() => {});
 }
 
+// A promise a scene left behind (it failed before awaiting it) must not end
+// the run: the scene is a red card already, the others go on.
+process.on("unhandledRejection", (error) => console.warn(`Gallery: a scene left a failed promise behind – ${shortError(error)}`));
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const unknown = options.scenes.filter((id) => !SCENES.some((s) => s.id === id));
@@ -390,8 +394,15 @@ async function main() {
         result.givenUp = true;
         result.error ??= shortError(e);
       }
-      // Closing also stops what a timed-out scene still had running.
-      if (result.context) await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
+      // Closing also stops what a timed-out scene still had running. Route
+      // handlers still waiting on route.fetch() would otherwise throw
+      // "Request context disposed" outside any await and end the whole run
+      // (the scenes after it never rendered); unrouting first lets them go.
+      if (result.context) {
+        for (const p of result.context.pages()) await p.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+        await result.context.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+        await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
+      }
       const shot: Shot = {
         scene: scene.id,
         group: scene.group,

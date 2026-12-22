@@ -8,19 +8,21 @@ Flowplan has many features, and hardly anyone needs all of them. They come as bu
 
 ## The building blocks {since=0.13.0}
 
-Under **Settings → Features** the features show as 24 cards in five groups, each with a picture, one sentence and its switch. Hover over a card, or move the focus to it, and a short silent animation shows what the feature does; on phones and tablets, tap the picture ([Building blocks as cards](/settings#building-blocks-as-cards)).
+Under **Settings → Features** the features show as 25 cards in five groups, each with a picture, one sentence and its switch. Hover over a card, or move the focus to it, and a short silent animation shows what the feature does; on phones and tablets, tap the picture ([Building blocks as cards](/settings#building-blocks-as-cards)).
 
 | Group | Building blocks |
 | --- | --- |
 | **Writing** | **Documents** (always on), **Notebooks & handwriting**, **PDF annotation**, **Whiteboards**, **draw.io diagrams** |
 | **Organising** | **Databases** (always on), **More views** (board, calendar, timeline, gallery, chart, feed and sprints), **Forms & surveys**, **Dashboards**, **Journal** |
-| **Planning & team** | **Tasks & reminders** (always on), **Meetings & transcription**, **Comments**, **Calendar sync**, **Time tracking**, **Chat**, **Calls**, **Scheduled meetings** and **Guest links** ([Chat](/chat), [Calls](/calls), [Scheduled meetings](/scheduled-meetings)) {since=0.14.0} |
+| **Planning & team** | **Tasks & reminders** (always on), **Meetings & transcription**, **Comments**, **Calendar sync**, **Time tracking**, **Chat**, **Calls**, **Scheduled meetings** and **Guest links** ([Chat](/chat), [Calls](/calls), [Scheduled meetings](/scheduled-meetings)) {since=0.14.0}, **Email** ([Mail client](/mail-client)) {since=0.16.0} |
 | **Learning** | **Flashcards** |
 | **Sharing & extending** | **Publishing & public links**, **Workflows**, **Marketplace & plugins**, **AI** |
 
 **Documents**, **Databases** and **Tasks & reminders** are what Flowplan is: they have no switch. Some blocks need others: **Calendar sync** needs **More views**, **Guest links** need **Scheduled meetings** and **Calls**. {since=0.14.0} Switching a block off takes along what needs it (**This also takes: “Calendar sync”**); switching one on brings what it needs.
 
 **Chat**, **Calls**, **Scheduled meetings** and **Guest links** start switched off in every workspace until its owners switch them on under **Settings → Workspace → Features** ([Workspace features](/workspace-appearance#workspace-features)). {since=0.14.0}
+
+**Email** is off on an instance until its admins switch on the mail client under **Mail** ([Mail client](/mail-client#switching-it-on)); until then the card can be on, but nobody has a **Mail** tab. {since=0.16.0}
 
 ## Three levels {since=0.13.0}
 
@@ -37,7 +39,7 @@ Admins also set which features **new accounts** start with ([Features for new ac
 ## Where the assistant shows {since=0.13.0}
 
 - **In a new account's introduction** as the step **What do you need?**, after **What would you like to start with?** ([The introduction](/settings#the-introduction)). The answer there already answers the first question, for example **Study & writing** → **Learning**. Accounts that went through the introduction do not see the step – not even when they open the introduction again.
-- **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.15.1}
+- **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.16.0}
 - **For admins** as the step **What does your instance need?** – see [For the whole instance](#for-the-whole-instance).
 
 **Skip step** (in the introduction) or **Cancel** changes nothing.
@@ -55,14 +57,15 @@ One question after the other, as large tiles; the dots at the top show where you
 5. **Do you invite people from outside to meetings?** Yes (**Guest links**, with **Calls** and **Scheduled meetings**) or No (**Guest links** off). {since=0.14.0}
 6. **How do you write?** Typing, with a pen, diagrams & sketches, reading and marking up PDFs (several possible).
 7. **What do you plan?** Not much, tasks, projects, dates and events, working hours (several possible).
-8. **Should Flowplan run routines for you?** No, a few or as many as possible.
-9. **Do you want to use AI?** Yes or No.
+8. **Do you want to read your email in Flowplan?** Yes, my mailboxes here (**Email**) or No (**Email** off). {since=0.16.0}
+9. **Should Flowplan run routines for you?** No, a few or as many as possible.
+10. **Do you want to use AI?** Yes or No.
 
 :::
 
 If you choose **On my own**, questions 3 to 5 are skipped, and answers to them no longer count. A no there weighs like a no to AI: the block stays off even when **As a team** would propose it. {since=0.14.0}
 
-With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Next question** {since=0.15.1} and **Back** change the question. After the last one, **Show proposal** shows the result.
+With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Next question** {since=0.16.0} and **Back** change the question. After the last one, **Show proposal** shows the result.
 
 ## The proposal {since=0.13.0}
 
@@ -74,7 +77,7 @@ What the administration switched off for the instance or the owners for the work
 
 ## AI suggestion from your description {since=0.13.0}
 
-If the instance has [AI](/ai) and the AI feature **Feature assistant** is on for you, under **AI suggestion from your description** {since=0.15.1} a field **Describe briefly what you use Flowplan for** sits next to the questions. **Suggest with AI** sends the text (up to 1,000 characters) with the list of building blocks to the instance's AI in one request – nothing else about you or your pages. The AI only picks from that list; its reasons show on the cards with **Suggested by AI**, and your answers to the questions count as well. Here too, nothing changes without **Apply**. The request counts towards your [AI quota](/ai-quotas).
+If the instance has [AI](/ai) and the AI feature **Feature assistant** is on for you, under **AI suggestion from your description** {since=0.16.0} a field **Describe briefly what you use Flowplan for** sits next to the questions. **Suggest with AI** sends the text (up to 1,000 characters) with the list of building blocks to the instance's AI in one request – nothing else about you or your pages. The AI only picks from that list; its reasons show on the cards with **Suggested by AI**, and your answers to the questions count as well. Here too, nothing changes without **Apply**. The request counts towards your [AI quota](/ai-quotas).
 
 Admins switch the feature off under **Settings → Instance → AI**, you yourself under **Settings → AI**. Without AI, if **AI** is off in the workspace or you hid it, the field is missing – the questions always work, also when the AI cannot come up with a usable proposal.
 

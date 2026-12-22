@@ -206,6 +206,12 @@ export const instanceSettingsSchema = z.object({
   // people or a workspace. Off: nothing new is shared; existing shared
   // mailboxes keep working until their owners end them.
   mailClientShare: z.boolean().default(true),
+  // "Serienmails erlauben" (#1441, docs/specs/mail.md "Serial mail"):
+  // "An diese Ansicht senden …" on a database view – one mail per record,
+  // sent from the person's browser over their own SMTP. Off: the entry
+  // is gone and the server refuses to start a run; unsubscribe links of
+  // mails already sent keep working.
+  mailClientSerial: z.boolean().default(true),
   // The public OAuth client id of a Microsoft app (its GUID; PKCE in the
   // browser, no client secret ever). '' = no sign-in with Microsoft. Gmail
   // works with an app password only: Google's token endpoint wants a client
@@ -233,6 +239,10 @@ export const instanceSettingsSchema = z.object({
     .array(z.string().trim().toLowerCase().max(260).refine(mailRelayHostEntry, "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben."))
     .max(500)
     .default([]),
+  // Displays (#1473, docs/specs/displays.md): TVs and tablets paired as
+  // devices. Off (the default), nothing can be paired and paired displays
+  // get no answer; their entries stay.
+  displays: z.boolean().default(false),
   feedback: z.enum(["github", "form", "off"]).default("github"),
   feedbackForm: z
     .object({ pageId: z.string().uuid(), viewId: z.string().regex(/^[\w-]{1,64}$/) })
@@ -295,11 +305,13 @@ const defaults: InstanceSettings = {
   mailClient: false,
   mailClientAi: false,
   mailClientShare: true,
+  mailClientSerial: true,
   mailClientMicrosoftId: "",
   mailRelayConnections: 4,
   mailRelayDailyMb: 2048,
   mailRelayDenyHosts: [],
   mailRelayAllowHosts: [],
+  displays: false,
   feedback: "github",
   feedbackForm: null,
   callRecordingDays: 30,

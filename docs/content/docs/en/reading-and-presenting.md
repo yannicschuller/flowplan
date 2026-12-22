@@ -1,5 +1,5 @@
 ---
-keywords: table of contents, collapse, reading mode, focus mode, presentation, slides, authors
+keywords: table of contents, collapse, reading mode, focus mode, presentation, slides, authors, TV, display, remote, pointer
 ---
 
 # Reading, presenting and overview
@@ -25,9 +25,9 @@ Every heading can be **collapsed**: the small arrow to the left of a heading (it
 
 The book icon in the top bar (on a phone **Reading mode** in the `⋯` menu, or ++⌘ ⌥ E++, quick search → `> reading`) opens a document **for reading only**: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows "Cannot be changed in reading mode". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see [Databases](/databases)).
 
-Reading mode also covers everything embedded in the page. In **linked databases** the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.15.1} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode.
+Reading mode also covers everything embedded in the page. In **linked databases** the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.16.0} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode.
 
-### Your own filters {since=0.15.1}
+### Your own filters {since=0.16.0}
 
 In reading mode – and for everyone who may not change a view – **Filter**, **Sorting** and **Search** are plain icons to the right of the views; **Group**, **Properties** and **View and properties** are left out. The view's saved filters stay the baseline. On top of them you add your own: a click on the filter icon shows them as chips below the views; a click on a chip changes it, ✕ removes it. **Add filter** opens the list of properties right away, with **Advanced filter** at the bottom for conditions in AND/OR groups – it shows as one chip. The filter icon is highlighted while your own filters apply.
 
@@ -73,6 +73,21 @@ A click into the right two thirds of the slide moves on, into the left third bac
 ### Speaker notes and presenter view
 
 A **callout** (`/callout`, kind “Note”) as the last block of a slide holds the **speaker notes**: it does not appear on the slide. **Presenter view** (notepad icon in the bar) opens a second window with the current and the next slide, the notes and the elapsed time – handy on the laptop while the projector shows the slides. Both windows stay in step: you can move on in either of them.
+
+### Show on a display {since=0.16.0}
+
+If the administration has opened a [TV in the office](/displays#presenting-on-a-display) for presenting, you can show documents and whiteboards there instead of in your own full screen: **Show on a display …** in the `…` menu, or the screen icon in the presentation's bar. You can choose among the workspace's displays that are opened for it and on right now. If somebody presents there already, Flowplan asks whether you want to take over.
+
+On your device the **remote** opens, with the current and the next slide, the speaker notes and the time:
+
+- **Next** and **Back**, also with the arrow keys or the TV's own remote control.
+- **Pointer:** move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.
+- **Zoom in** enlarges the place you point at.
+- **Control with a phone** shows a QR code that opens the same remote on your phone. It obeys only you.
+
+The display shows the page with your read rights, and **never the speaker notes**. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.
+
+The presentation ends with **Stop**, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes.
 
 ### Slides as PDF
 

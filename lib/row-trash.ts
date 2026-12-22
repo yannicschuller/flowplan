@@ -14,6 +14,7 @@ import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
 import { returnRowActivity, takeRowActivity, type TrashedActivity } from "./row-activity";
 import { withRowActivity } from "./row-activity-context";
+import { returnRecordEntries, takeRecordEntries, type TrashedEntries } from "./record-entries-trash";
 import { purgeRecordSubPages, restoreRecordSubPages, trashRecordSubPages, type TrashedSubPages } from "./record-pages";
 
 // Deleted records keep their content, document and comments in the trash so
@@ -34,6 +35,8 @@ type Payload = {
   subPages?: TrashedSubPages;
   // Its activity (#1091, lib/row-activity.ts); none before schema 201.
   activity?: TrashedActivity;
+  // Its calls, meetings, notes and attached mails (#1440).
+  entries?: TrashedEntries;
 };
 export const trashedRole = async (user: Identity, page: Page, payload: Payload) =>
   await roleWithGrants(
@@ -87,7 +90,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
       rowId,
     )).map((s) => ({ ...s, state: Buffer.from(s.state).toString("base64") })),
     sharedComments: await all(
-      "SELECT id,name,body,resolved,created_at FROM shared_comments WHERE page_id=? AND row_id=?",
+      "SELECT id,name,body,resolved,created_at,token FROM shared_comments WHERE page_id=? AND row_id=?",
       page.id,
       rowId,
     ),
@@ -97,6 +100,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
       rowId,
     ),
     activity: await takeRowActivity(rowId),
+    entries: await takeRecordEntries(rowId),
   };
   await run(
     "INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET page_id=excluded.page_id,workspace_id=excluded.workspace_id,title=excluded.title,payload=excluded.payload,deleted_by=excluded.deleted_by,deleted_at=excluded.deleted_at",
@@ -219,6 +223,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     number,
     String(r.repeat || ""),
   ), user.id);
+  await returnRecordEntries(page.id, trashId, payload.entries);
   for (const g of payload.grants || [])
     await run(
       "INSERT INTO row_grants(row_id,user_id,group_id,role) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
@@ -278,7 +283,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
     );
   for (const c of payload.sharedComments || [])
     await run(
-      "INSERT INTO shared_comments(id,page_id,row_id,name,body,resolved,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      "INSERT INTO shared_comments(id,page_id,row_id,name,body,resolved,created_at,token) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
       String(c.id),
       page.id,
       trashId,
@@ -286,6 +291,7 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
       String(c.body),
       Number(c.resolved) || 0,
       String(c.created_at || ""),
+      typeof c.token === "string" ? c.token : null,
     );
   for (const s of payload.snapshots || [])
     await run(

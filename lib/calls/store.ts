@@ -62,7 +62,7 @@ import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
 import { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board";
-import { extraParticipants } from "./extras";
+import { extraDevices, extraParticipants, extraScreens, loadExtras } from "./extras";
 import { silencedPeople } from "../chat-presence";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
 import { revokeCallTokens } from "./app-tokens";
@@ -75,7 +75,7 @@ export const STALE_MS = 70_000;
 // `screenAudio`: the shared screen sends its sound too.
 // `pointers`: the sharer lets the others point and draw on the shared
 // screen ("Andere dürfen zeigen", off unless switched on).
-export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; camStream?: string; screenStream?: string };
+export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; speech?: boolean; camStream?: string; screenStream?: string };
 // A device a person added beside their main one: `peer` is the id the
 // others' browsers address it by (signalling, LiveKit "<account>:<peer>").
 export type DeviceView = { peer: string; media: CallMedia; hand: number | null; joinedAt: number };
@@ -94,6 +94,8 @@ export type Participant = {
   moderator: boolean;
   // A guest without an account (#953, lib/calls/extras.ts).
   guest?: boolean;
+  // A meeting room (#1475): `guest` as well – no account, never moderates.
+  kind?: "room";
   // The devices they added beside the main one (absent: just the one).
   devices?: DeviceView[];
 };
@@ -135,6 +137,8 @@ export const mediaSchema = z.object({
   screenAudio: z.boolean().optional(),
   blur: z.boolean().optional(),
   pointers: z.boolean().optional(),
+  // This device recognises its person's speech for captions (#1481).
+  speech: z.boolean().optional(),
   camStream: streamId.optional(),
   screenStream: streamId.optional(),
 });
@@ -234,7 +238,7 @@ export async function peerTarget(callId: string, peer: string): Promise<{ user: 
 // Every device in the call: people, their added devices, guests.
 async function deviceCount(callId: string) {
   const n = await one<{ n: number }>("SELECT (SELECT COUNT(*) FROM call_members WHERE call_id=?)+(SELECT COUNT(*) FROM call_devices WHERE call_id=?) n", callId, callId);
-  return Number(n?.n) + (await extraParticipants(callId)).length;
+  return Number(n?.n) + extraDevices(await extraParticipants(callId));
 }
 const members = async (callId: string) =>
   await all<MemberRow>(
@@ -252,6 +256,7 @@ async function recordingView(callId: string): Promise<RecordingView | null> {
   const by = r.requested_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", r.requested_by) : undefined;
   // Members' and a meeting's guests' (#953) agreements.
   const agreed = [
+    ...(await all<{ room_id: string }>("SELECT room_id FROM call_room_consents WHERE recording_id=? AND agreed=1", r.id)).map((c) => c.room_id),
     ...(await all<{ user_id: string }>("SELECT user_id FROM call_consents WHERE recording_id=? AND agreed=1", r.id)).map((c) => c.user_id),
     ...(await all<{ guest_id: string }>("SELECT guest_id FROM call_guest_consents WHERE recording_id=? AND agreed=1", r.id)).map((c) => c.guest_id),
   ];
@@ -286,7 +291,7 @@ export async function view(row: CallRow): Promise<CallView> {
   }));
   // Guests of a meeting's guest link (#953): they speak, never moderate.
   for (const g of await extraParticipants(row.id))
-    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: true, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true });
+    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: g.speaker !== false, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true, ...(g.kind ? { kind: g.kind } : {}), ...(g.devices?.length ? { devices: g.devices } : {}) });
   const starter = row.started_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.started_by) : undefined;
   const features = await callFeaturesOf(row);
   return {
@@ -733,6 +738,7 @@ export function registerCallTick(hook: CallTick) {
   tickHooks.add(hook);
 }
 async function ticks(row: CallRow, now: number, ended: boolean) {
+  await loadExtras();
   for (const hook of tickHooks)
     try {
       await hook(row, now, ended);
@@ -886,7 +892,7 @@ export async function setMedia(user: Identity, callId: string, clientId: string,
     const sharing =
       inRoom.filter((other) => (device || other.user_id !== user.id) && mediaOf(other.media).screen).length +
       others.filter((d) => roomPeople.has(d.user_id) && mediaOf(d.media).screen).length +
-      guests.filter((g) => g.media.screen).length;
+      extraScreens(guests);
     if (screensFull(sharing)) throw new HttpError(409, SCREENS_FULL);
   }
   if (device) await run("UPDATE call_devices SET media=? WHERE call_id=? AND client_id=?", JSON.stringify(media), callId, clientId);

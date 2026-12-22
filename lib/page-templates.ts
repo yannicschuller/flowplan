@@ -35,7 +35,7 @@ import { z } from "zod";
 import { all, one, run, id, nowText, sql } from "./db";
 import { HttpError } from "./auth";
 import { isGuest, requireMember, requirePage, spaceRole } from "./permissions";
-import { cleanHtml, htmlState } from "./document-server";
+import { cleanHtml, storedDocument } from "./document-server";
 import { field, view } from "./database-schema";
 import { databaseSnapshot } from "./database-operations";
 import { readableTemplateCells, replaceRowDocument } from "./row-documents";
@@ -218,7 +218,7 @@ export async function applyPageTemplate(
     const source = z
       .object({ html: z.string().max(2_000_000) })
       .parse(JSON.parse(payload));
-    const html = cleanHtml(source.html);
+    const stored = storedDocument(source.html);
     if (backup) {
       snapshotId = id();
       await run(
@@ -231,8 +231,8 @@ export async function applyPageTemplate(
     }
     await run(
       "UPDATE documents SET html=?,state=?,generation=? WHERE page_id=?",
-      html,
-      htmlState(html),
+      stored.html,
+      stored.state,
       id(),
       page.id,
     );
@@ -305,6 +305,8 @@ export async function applyPageTemplate(
                 "progress",
                 "time",
                 "sla",
+                "last_contact",
+                "next_step",
               ].includes(f.type) && Object.hasOwn(values, f.id),
           ), async (f) => {
             let value = values[f.id];

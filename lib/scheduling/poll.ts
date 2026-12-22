@@ -9,6 +9,7 @@ import { all, audit, one, run } from "../db";
 import type { Identity } from "../types";
 import { announceMeeting, meetingRow, meetingView, requireMeeting, TEXTS, type AttendeeRow, type MeetingRow } from "./meetings";
 import { localToMs, seriesEndMs } from "./time";
+import { setMeetingRoom } from "../rooms/book";
 
 export const VOTES = ["yes", "maybe", "no"] as const;
 export type Vote = (typeof VOTES)[number];
@@ -57,6 +58,8 @@ export async function decideMeeting(user: Identity, input: unknown, now = Date.n
   await run("DELETE FROM sched_poll_slots WHERE meeting_id=?", m.id);
   await run("UPDATE sched_attendees SET response='needs',responded_at=NULL WHERE meeting_id=?", m.id);
   const next = (await meetingRow(m.id))!;
+  // A room chosen with the poll is booked for the time it settled on.
+  await setMeetingRoom(user, next, undefined, now);
   await announceMeeting(next, { kind: "invite", by: user });
   await audit(user.id, "scheduling.decide", m.id, slot.start_local);
   return await meetingView(user, next, now);

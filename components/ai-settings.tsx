@@ -18,6 +18,7 @@ import { serverMessage } from "@/lib/server-message";
 import {
   AI_DEFAULTS,
   AI_FEATURES,
+  AI_INSTRUCTIONS_MAX,
   AI_PROVIDER_KINDS,
   AI_PROVIDER_NAMES,
   AI_PROVIDER_NAMES_EN,
@@ -29,7 +30,7 @@ import {
   type AiStatus,
 } from "@/lib/ai/features";
 import { aiReasonText } from "@/lib/ai/client";
-import { DEVICE_REASON_TEXT, deviceReason } from "@/lib/ai/device";
+import { DEVICE_MODEL_NAME, deviceModel, deviceReason, deviceReasonText } from "@/lib/ai/device";
 import type { DeviceAiMode } from "@/lib/ai/features";
 import { useDeviceAi } from "./ai-context";
 import { AiModelSelect } from "./ai-model-choice";
@@ -53,6 +54,8 @@ type InstanceAi = {
   // Prices per million tokens for the estimated costs (lib/ai/settings.ts).
   prices?: AiPriceRow[];
   currency?: AiCurrency;
+  // Custom instructions with the instance's provider (#1457).
+  instructions?: string;
 };
 type AiPriceRow = { model: string; input: number; output: number };
 type AiCurrency = "EUR" | "USD" | "CHF" | "GBP";
@@ -110,7 +113,7 @@ function PriceRows({ prices, currency, model, onChange }: { prices: AiPriceRow[]
 type AdminView = {
   settings: InstanceAi;
   key: KeyInfo;
-  env: { provider: { kind: AiProviderKind; baseUrl: string } | null; key: boolean };
+  env: { provider: { kind: AiProviderKind; baseUrl: string } | null; key: boolean; instructions?: boolean };
   secretsKey: "encryption-key" | "secrets-key" | "file";
   allowedUsers: string[];
   // Semantic search (lib/ai/semantic.ts): what is stored.
@@ -639,8 +642,8 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
             id="ai-switch"
             title={t("Künstliche Intelligenz", "Artificial intelligence")}
             description={t(
-              "Ausgeschaltet gibt es keine KI über den Server (die KI auf Apple-Geräten hat ihren eigenen Schalter, unten). Eingeschaltet gehen Texte, mit denen jemand eine KI-Funktion nutzt, an den gewählten Anbieter. Mit Ollama bleibt alles auf deinem Server.",
-              "When off, there is no AI through the server (AI on Apple devices has its own switch, below). When on, text someone uses an AI feature with goes to the chosen provider. With Ollama everything stays on your server.",
+              "Ausgeschaltet gibt es keine KI über den Server (die KI auf dem Gerät hat ihren eigenen Schalter, unten). Eingeschaltet gehen Texte, mit denen jemand eine KI-Funktion nutzt, an den gewählten Anbieter. Mit Ollama bleibt alles auf deinem Server.",
+              "When off, there is no AI through the server (on-device AI has its own switch, below). When on, text someone uses an AI feature with goes to the chosen provider. With Ollama everything stays on your server.",
             )}
           >
             <SwitchRow label={t("KI einschalten", "Turn on AI")} checked={draft.enabled} onChange={(enabled) => set({ enabled })} />
@@ -648,13 +651,13 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
 
           <SettingGroup
             id="ai-device"
-            title={t("KI auf dem Gerät (Apple)", "On-device AI (Apple)")}
+            title={t("KI auf dem Gerät (Apple, Android)", "On-device AI (Apple, Android)")}
             description={t(
-              "Optional und standardmäßig erlaubt: In den Flowplan-Apps für iPhone, iPad und Mac mit Apple Intelligence laufen der Schreibassistent und Zusammenfassungen offener Seiten auf dem Gerät – ohne Anbieter, der Text verlässt das Gerät nicht. Jede Person kann es für sich ausschalten; für die KI gesperrte Seiten und Bereiche bleiben gesperrt, die Schalter der Funktionen und „Wer darf KI nutzen“ gelten auch hier. Ausgeschaltet fragt Flowplan die Geräte nie.",
-              "Optional and allowed by default: in the Flowplan apps for iPhone, iPad and Mac with Apple Intelligence the writing assistant and summaries of open pages run on the device – no provider, the text does not leave the device. Everyone can switch it off for themselves; pages and spaces closed to the AI stay closed, the feature switches and “Who may use AI” apply here too. When off, Flowplan never asks the devices.",
+              "Optional und standardmäßig erlaubt: In den Flowplan-Apps für iPhone, iPad und Mac mit Apple Intelligence und in der Android-App auf Geräten mit Gemini Nano laufen der Schreibassistent und Zusammenfassungen offener Seiten auf dem Gerät – ohne Anbieter, der Text verlässt das Gerät nicht. Jede Person kann es für sich ausschalten; für die KI gesperrte Seiten und Bereiche bleiben gesperrt, die Schalter der Funktionen und „Wer darf KI nutzen“ gelten auch hier. Ausgeschaltet fragt Flowplan die Geräte nie.",
+              "Optional and allowed by default: in the Flowplan apps for iPhone, iPad and Mac with Apple Intelligence and in the Android app on devices with Gemini Nano the writing assistant and summaries of open pages run on the device – no provider, the text does not leave the device. Everyone can switch it off for themselves; pages and spaces closed to the AI stay closed, the feature switches and “Who may use AI” apply here too. When off, Flowplan never asks the devices.",
             )}
           >
-            <SwitchRow label={t("KI auf Apple-Geräten erlauben", "Allow AI on Apple devices")} checked={draft.device !== false} onChange={(device) => set({ device })} />
+            <SwitchRow label={t("KI auf Geräten erlauben (Apple, Android)", "Allow AI on devices (Apple, Android)")} checked={draft.device !== false} onChange={(device) => set({ device })} />
           </SettingGroup>
 
           <SettingGroup
@@ -710,6 +713,38 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
                 </span>
               </SettingRow>
             )}
+          </SettingGroup>
+
+          <SettingGroup
+            id="ai-instructions"
+            title={t("Eigene Anweisungen", "Custom instructions")}
+            description={t(
+              "Klartext, den Flowplan bei jeder KI-Anfrage mit dem Anbieter der Instanz nach seinen eigenen Anweisungen mitschickt – etwa Sprache, Schreibweise oder Ton („Schreibe immer europäisches Portugiesisch“). Er passt Stil und Sprache an, hebt aber Flowplans Regeln nicht auf. Gilt nicht für eigene Anbieter der Personen und nicht für die KI auf dem Gerät.",
+              "Plain text Flowplan sends with every AI request to the instance provider, after its own instructions – e.g. language, spelling or tone (“Always write European Portuguese”). It adjusts style and language but does not lift Flowplan's rules. Not used with people's own providers or with on-device AI.",
+            )}
+          >
+            <SettingRow
+              wide
+              id="ai-instructions-text"
+              label={t("Anweisungen für alle", "Instructions for everyone")}
+              description={
+                view.env.instructions
+                  ? t(
+                      `${(draft.instructions || "").length} von ${AI_INSTRUCTIONS_MAX} Zeichen. FLOWPLAN_AI_INSTRUCTIONS bzw. FLOWPLAN_AI_INSTRUCTIONS_FILE gibt die Voreinstellung vor; gespeicherte Werte haben Vorrang.`,
+                      `${(draft.instructions || "").length} of ${AI_INSTRUCTIONS_MAX} characters. FLOWPLAN_AI_INSTRUCTIONS or FLOWPLAN_AI_INSTRUCTIONS_FILE sets the default; saved values take precedence.`,
+                    )
+                  : t(`${(draft.instructions || "").length} von ${AI_INSTRUCTIONS_MAX} Zeichen. Leer: keine.`, `${(draft.instructions || "").length} of ${AI_INSTRUCTIONS_MAX} characters. Empty: none.`)
+              }
+            >
+              <textarea
+                id="ai-instructions-text"
+                rows={5}
+                maxLength={AI_INSTRUCTIONS_MAX}
+                value={draft.instructions || ""}
+                placeholder={t("z. B. Antworte immer auf europäischem Portugiesisch („ficheiro“, nicht „arquivo“).", "e.g. Always answer in European Portuguese (“ficheiro”, not “arquivo”).")}
+                onChange={(e) => set({ instructions: e.target.value })}
+              />
+            </SettingRow>
           </SettingGroup>
 
           <SettingGroup id="ai-who" title={t("Wer KI nutzen darf", "Who may use AI")}>
@@ -864,11 +899,11 @@ export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: stri
 // ---- Settings → KI ----
 
 type UserView = {
-  settings: { enabled: boolean; features: Partial<Record<AiFeature, boolean>>; source: "instance" | "user"; scope: "all" | "selected"; provider: Provider | null; device: DeviceAiMode };
+  settings: { enabled: boolean; features: Partial<Record<AiFeature, boolean>>; source: "instance" | "user"; scope: "all" | "selected"; provider: Provider | null; device: DeviceAiMode; instructions?: string };
   key: KeyInfo;
   rules: { targetId: string; kind: "workspace" | "space" | "page"; mode: "include" | "exclude"; title: string }[];
   status: AiStatus;
-  instance: { enabled: boolean; userProviders: boolean; provider: boolean; features: Record<AiFeature, boolean>; device: boolean };
+  instance: { enabled: boolean; userProviders: boolean; provider: boolean; features: Record<AiFeature, boolean>; device: boolean; instructions?: boolean };
 };
 
 export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; onError: (message: string) => void; onRefresh: () => Promise<unknown> }) {
@@ -987,6 +1022,15 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
             />
           ))}
       </SettingGroup>
+      {settings.enabled && (
+        <MyInstructions
+          view={view}
+          onSaved={async () => {
+            await load();
+            void onRefresh().catch(() => {});
+          }}
+        />
+      )}
       <DeviceAiSettings view={view} command={command} saving={saving} />
       {(instance.userProviders || settings.provider) && <OwnProvider key={`${JSON.stringify(settings.provider)}:${view.key.stored}:${view.key.hint}`} view={view} command={command} onError={onError} />}
       <AiAccessRules boot={boot} view={view} command={command} saving={saving} />
@@ -994,8 +1038,8 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
   );
 }
 
-// "Auf diesem Gerät (Apple)": whether Apple Intelligence runs here (asked
-// from the app's bridge) and how the person wants it – optional, "when
+// "Auf diesem Gerät": whether the device's model (Apple Intelligence, Gemini
+// Nano on Android) runs here (asked from the app's bridge) and how the person wants it – optional, "when
 // possible" by default, off means the page never asks the device.
 function DeviceAiSettings({
   view,
@@ -1012,17 +1056,19 @@ function DeviceAiSettings({
   const locale = aiLocale(useLocale());
   const state = useDeviceAi(view.instance.device);
   const reason = view.instance.device ? deviceReason(state, locale) : null;
-  const [lineDe, lineEn] = DEVICE_REASON_TEXT[reason || "available"];
+  // Known once the bridge answered (the server's render has none).
+  const model = state.bridge ? deviceModel() : "apple";
+  const [lineDe, lineEn] = deviceReasonText(reason || "available", model);
   const off = !view.settings.enabled;
   const mode: DeviceAiMode = off ? "off" : view.settings.device;
   return (
     <SettingGroup
       id="ai-device"
-      title={t("Auf diesem Gerät (Apple)", "On this device (Apple)")}
+      title={t("Auf diesem Gerät", "On this device")}
       actions={readOnly ? undefined : <SaveState status={saving} />}
       description={t(
-        "Optional: In den Flowplan-Apps für iPhone, iPad und Mac kann Apple Intelligence den Schreibassistenten und Zusammenfassungen offener Seiten direkt auf dem Gerät ausführen – der Text verlässt das Gerät nicht, auch nicht in verschlüsselten Bereichen. Fragen an den Arbeitsbereich, KI in Datenbanken und KI-Aktionen laufen weiter auf dem Server.",
-        "Optional: in the Flowplan apps for iPhone, iPad and Mac, Apple Intelligence can run the writing assistant and summaries of open pages right on the device – the text does not leave the device, also in encrypted spaces. Asking the workspace, AI in databases and AI actions keep running on the server.",
+        "Optional: In den Flowplan-Apps für iPhone, iPad und Mac kann Apple Intelligence, in der Android-App Gemini Nano den Schreibassistenten und Zusammenfassungen offener Seiten direkt auf dem Gerät ausführen – der Text verlässt das Gerät nicht, auch nicht in verschlüsselten Bereichen. Fragen an den Arbeitsbereich, KI in Datenbanken und KI-Aktionen laufen weiter auf dem Server.",
+        "Optional: in the Flowplan apps for iPhone, iPad and Mac, Apple Intelligence – in the Android app Gemini Nano – can run the writing assistant and summaries of open pages right on the device – the text does not leave the device, also in encrypted spaces. Asking the workspace, AI in databases and AI actions keep running on the server.",
       )}
     >
       {!view.instance.device ? (
@@ -1031,7 +1077,7 @@ function DeviceAiSettings({
         </SettingRow>
       ) : (
         <>
-          <SettingRow label={t("Apple Intelligence auf diesem Gerät", "Apple Intelligence on this device")}>
+          <SettingRow label={t(`${DEVICE_MODEL_NAME[model]} auf diesem Gerät`, `${DEVICE_MODEL_NAME[model]} on this device`)}>
             <span className="setting-value" data-device-ai={reason || "available"}>
               {t(lineDe, lineEn)}
             </span>
@@ -1134,6 +1180,78 @@ function OwnProvider({ view, command, onError }: { view: UserView; command: (b: 
         message={t("Ungespeicherte Änderungen", "Unsaved changes")}
       />
     </form>
+  );
+}
+
+// "Meine Anweisungen" (#1457): the person's own plain text, sent after
+// Flowplan's instructions (and the administration's) with every AI request
+// through the server – with the instance's provider and their own alike.
+function MyInstructions({ view, onSaved }: { view: UserView; onSaved: () => Promise<void> }) {
+  const t = useT();
+  const stored = view.settings.instructions || "";
+  const [draft, setDraft] = useState(stored);
+  const [status, run] = useSaveState();
+  useEffect(() => setDraft(stored), [stored]);
+  const dirty = draft.trim() !== stored;
+  return (
+    <SettingGroup
+      id="ai-my-instructions"
+      title={t("Meine Anweisungen", "My instructions")}
+      description={
+        view.instance.instructions
+          ? t(
+              "Klartext, den Flowplan bei jeder deiner KI-Anfragen nach seinen eigenen Anweisungen und denen der Administration mitschickt – etwa Sprache, Schreibweise oder Ton. Er passt Stil und Sprache an, hebt aber Flowplans Regeln nicht auf. Gilt mit jedem Anbieter, nicht für die KI auf dem Gerät.",
+              "Plain text Flowplan sends with each of your AI requests, after its own instructions and the administration's – e.g. language, spelling or tone. It adjusts style and language but does not lift Flowplan's rules. Applies with every provider, not to on-device AI.",
+            )
+          : t(
+              "Klartext, den Flowplan bei jeder deiner KI-Anfragen nach seinen eigenen Anweisungen mitschickt – etwa Sprache, Schreibweise oder Ton. Er passt Stil und Sprache an, hebt aber Flowplans Regeln nicht auf. Gilt mit jedem Anbieter, nicht für die KI auf dem Gerät.",
+              "Plain text Flowplan sends with each of your AI requests, after its own instructions – e.g. language, spelling or tone. It adjusts style and language but does not lift Flowplan's rules. Applies with every provider, not to on-device AI.",
+            )
+      }
+    >
+      <SettingRow
+        wide
+        id="ai-my-instructions-text"
+        label={t("Anweisungen", "Instructions")}
+        description={t(`${draft.length} von ${AI_INSTRUCTIONS_MAX} Zeichen. Leer: keine.`, `${draft.length} of ${AI_INSTRUCTIONS_MAX} characters. Empty: none.`)}
+      >
+        <div className="admin-text-setting multiline">
+          <textarea
+            id="ai-my-instructions-text"
+            rows={4}
+            maxLength={AI_INSTRUCTIONS_MAX}
+            value={draft}
+            placeholder={t("z. B. Duze mich und schreibe kurze Sätze.", "e.g. Use British spelling and keep sentences short.")}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          {(dirty || status.state !== "idle") && (
+            <span className="admin-text-actions">
+              {dirty && (
+                <>
+                  <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
+                    {t("Verwerfen", "Discard")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() =>
+                      void run(async () => {
+                        await api("/api/command", { action: "ai.settings", instructions: draft.trim() });
+                        await onSaved();
+                      })
+                    }
+                    disabled={status.state === "saving"}
+                  >
+                    {t("Speichern", "Save")}
+                  </button>
+                </>
+              )}
+              <SaveState status={status} />
+            </span>
+          )}
+        </div>
+      </SettingRow>
+    </SettingGroup>
   );
 }
 

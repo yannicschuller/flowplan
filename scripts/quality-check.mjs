@@ -145,6 +145,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-15: the shared date picker (#1137: components/calendar-grid.tsx, date-picker.tsx, lib/date-grid.ts, about 3 KB on every signed-in page) – no library slipped in; the workflow page was already within 1 KB of its budget on main (1199.3 at 505479f9): measured workflow 1202.2 KB.
 // 2026-12-15: renaming uploaded files (#1138: lib/file-rename.ts, the rename prompt and inline field) and the shared date picker (#1137) together on main – no library slipped in: measured document 1477.5, settings section 1064.5 KB.
 // 2026-12-16: Spanish (#1244: the language list), chat webhooks (#1234: the channel settings' Webhooks section and the webhook message look), the desktop notification test (#1241) and the sharing overview (#1232: its settings entry; the overview itself loads when it opens) – no library slipped in, the growth is spread over these features: measured document 1486.0, database 1163.3, workflow 1214.8, home 954.6, settings 989.2, settings section 1072.2, instance 988.6, monitoring 1006.8, push status 997.7 KB.
+// 2026-12-21: main had grown to 1516.0 of 1516 KB on a document. The journal views (overview, day bar, PIN lock with its passkey code), the inbox screen, the shortcut overlay and the command palette left the workspace shell; each loads when it opens (components/workspace-app.tsx), the palette with its first opening, keeping a wish to open until its handle attaches. Measured: document 1460.3, database 1122.2, workflow 1172.4, home 907.1, settings 943.3, settings section 1035.7 KB (main: 1516.0, 1177.9, 1227.8, 963.8, 998.8, 1082.0 KB). The measured values stay, so the shell has room again.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -164,6 +165,9 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // measured document 1355.1, database 1008.7, settings 890.3, settings
 // section 978.2, instance 890.3, monitoring 925.3 KB; each raised to about
 // 3 KB above.
+// The mark the app sets when it loads code ahead while idle (components/
+// workspace-app.tsx EDITOR_IDLE_MARK).
+const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
   { path: "/login", measuredKb: 267.9 },
   { path: "/register", measuredKb: 267.9 },
@@ -274,7 +278,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
   });
   const sizes = [];
   page.on("requestfinished", (request) => {
-    if (request.resourceType() === "script") sizes.push(request.sizes().then((s) => s.responseBodySize).catch(() => 0));
+    if (request.resourceType() === "script") sizes.push(request.sizes().then((s) => ({ url: request.url(), size: s.responseBodySize })).catch(() => ({ url: request.url(), size: 0 })));
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -282,7 +286,19 @@ async function checkPage(browser, base, path, vp, options = {}) {
   // Paint once more before reading LCP.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const lcp = await page.evaluate(() => window.__qualityLcp);
-  const jsBytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+  // Code loaded ahead while the page is idle (the editor on the start page,
+  // components/workspace-app.tsx EDITOR_IDLE_MARK) is not the page's own.
+  const ahead = new Set(
+    await page.evaluate((mark) => {
+      const at = performance.getEntriesByName(mark)[0]?.startTime;
+      if (at === undefined) return [];
+      return performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.startTime >= at)
+        .map((entry) => entry.name);
+    }, IDLE_PRELOAD_MARK),
+  );
+  const jsBytes = (await Promise.all(sizes)).filter((s) => !ahead.has(s.url)).reduce((a, b) => a + b.size, 0);
 
   const overflow = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;

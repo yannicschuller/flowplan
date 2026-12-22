@@ -131,6 +131,13 @@ export default async function ApiDocs() {
   const doc = openApiDocument({ exactVersion: !!user && !user.twoFactorSetup });
   const info = doc.info as Json;
   const schemas = (doc.components as { schemas: Schemas }).schemas;
+  // Shared error answers and parameters are references into the components.
+  const resolve = <T,>(node: T): T => {
+    const target = (node as Json)?.$ref;
+    if (typeof target !== "string") return node;
+    const [, , group, name] = target.split("/");
+    return ((doc.components as Record<string, Record<string, unknown>>)[group]?.[name] ?? node) as T;
+  };
   const tags = doc.tags as { name: string; description?: string }[];
   const paths = doc.paths as Record<string, Record<string, Json>>;
   const operations = Object.entries(paths).flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ path, method, op })));
@@ -172,9 +179,9 @@ export default async function ApiDocs() {
             <h2>{tag.name}</h2>
             {tag.description && <Text text={tag.description} />}
             {ops.map(({ path, method, op }) => {
-              const params = (op.parameters as Json[]) || [];
+              const params = ((op.parameters as Json[]) || []).map(resolve);
               const body = op.requestBody as { required?: boolean; content: Record<string, { schema?: Json }> } | undefined;
-              const responses = op.responses as Record<string, { description: string; content?: Record<string, { schema?: Json }> }>;
+              const responses = Object.fromEntries(Object.entries(op.responses as Record<string, Json>).map(([status, response]) => [status, resolve(response)])) as Record<string, { description: string; content?: Record<string, { schema?: Json }> }>;
               const security = (op.security as Json[]) || [];
               return (
                 <article key={String(op.operationId)} id={String(op.operationId)} className="api-op">

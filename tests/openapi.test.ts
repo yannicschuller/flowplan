@@ -52,9 +52,16 @@ test("every operation has a unique operationId, a known tag, responses and resol
     }
   };
   collect(doc);
+  const components = doc.components as Record<string, Record<string, Json>>;
   for (const ref of refs) {
-    const match = ref.match(/^#\/components\/schemas\/([A-Za-z0-9_.-]+)$/);
-    assert.ok(match && schemas[match[1]], `unresolved ${ref}`);
+    const match = ref.match(/^#\/components\/(schemas|responses|parameters|headers)\/([A-Za-z0-9_.-]+)$/);
+    assert.ok(match && components[match[1]][match[2]], `unresolved ${ref}`);
+  }
+  // Every shared error answer is used and points at ErrorResponse.
+  const used = new Set(refs);
+  for (const [name, response] of Object.entries(components.responses)) {
+    assert.ok(used.has(`#/components/responses/${name}`), `unused response ${name}`);
+    assert.deepEqual((response.content as Json)["application/json"], { schema: { $ref: "#/components/schemas/ErrorResponse" } }, name);
   }
   for (const [name, schema] of Object.entries(schemas)) assert.ok(!("$schema" in schema), `${name}: JSON Schema header left in`);
 });

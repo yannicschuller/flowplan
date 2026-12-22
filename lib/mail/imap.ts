@@ -108,8 +108,12 @@ export interface SearchQuery {
   answered?: boolean;
   deleted?: boolean;
   uid?: string;
+  /** HEADER <name> <value>: the header field contains the value (Message-ID, List-Id). */
+  header?: { name: string; value: string };
   /** CONDSTORE: only messages changed after this mod-sequence. */
   modseq?: bigint;
+  /** Matches any of these (nested OR), e.g. the mails from, to or cc an address. */
+  anyOf?: { from?: string; to?: string; cc?: string }[];
 }
 
 export interface ImapOptions {
@@ -643,9 +647,11 @@ export class ImapClient {
   }
 
   /** The common list view data for a range of UIDs. */
-  fetchEnvelopes(uids: string, options: { changedSince?: bigint; bodyStructure?: boolean } = {}): Promise<FetchedMessage[]> {
+  fetchEnvelopes(uids: string, options: { changedSince?: bigint; bodyStructure?: boolean; references?: boolean } = {}): Promise<FetchedMessage[]> {
     const items = ["UID", "FLAGS", "INTERNALDATE", "RFC822.SIZE", "ENVELOPE"];
     if (options.bodyStructure) items.push("BODYSTRUCTURE");
+    // The References header for conversations (ENVELOPE has In-Reply-To only).
+    if (options.references) items.push(REFERENCES_ITEM);
     if (options.changedSince !== undefined && this.has("CONDSTORE")) items.push("MODSEQ");
     return this.fetch(uids, items, options);
   }
@@ -677,6 +683,11 @@ export class ImapClient {
     if (query.to !== undefined) add("TO", query.to);
     if (query.cc !== undefined) add("CC", query.cc);
     if (query.subject !== undefined) add("SUBJECT", query.subject);
+    if (query.header) {
+      // A field name is an atom of printable characters without a colon.
+      if (!/^[A-Za-z0-9-]{1,76}$/.test(query.header.name)) throw new ImapError("PROTOCOL", "Not a header name");
+      add(`HEADER ${query.header.name}`, query.header.value);
+    }
     if (query.since) add(`SINCE ${imapDate(query.since)}`);
     if (query.before) add(`BEFORE ${imapDate(query.before)}`);
     if (query.seen !== undefined) add(query.seen ? "SEEN" : "UNSEEN");
@@ -684,6 +695,22 @@ export class ImapClient {
     if (query.answered !== undefined) add(query.answered ? "ANSWERED" : "UNANSWERED");
     if (query.deleted !== undefined) add(query.deleted ? "DELETED" : "UNDELETED");
     if (query.modseq !== undefined && this.has("CONDSTORE")) add(`MODSEQ ${query.modseq}`);
+    // OR takes two keys: n alternatives are n-1 ORs in front of them, each
+    // one in parentheses ("OR OR (FROM a) (TO a) (CC a)").
+    const alternatives = (query.anyOf ?? []).filter((a) => a.from !== undefined || a.to !== undefined || a.cc !== undefined);
+    if (alternatives.length) {
+      for (let i = 1; i < alternatives.length; i++) pieces.push(" OR");
+      for (const a of alternatives) {
+        pieces.push(" (");
+        const start = pieces.length;
+        if (a.from !== undefined) add("FROM", a.from);
+        if (a.to !== undefined) add("TO", a.to);
+        if (a.cc !== undefined) add("CC", a.cc);
+        // The first key of the group without its leading space.
+        pieces[start] = (pieces[start] as string).trimStart();
+        pieces.push(")");
+      }
+    }
     if (!pieces.length || query.all) add("ALL");
     const charset = needsCharset && !this.utf8Accept ? " CHARSET UTF-8" : "";
     const { untagged } = await this.run("SEARCH", [`UID SEARCH${charset}`, ...pieces]);
@@ -696,6 +723,25 @@ export class ImapClient {
       }
     }
     return uids;
+  }
+
+  /**
+   * UID THREAD (RFC 5256) with REFERENCES where the server offers it:
+   * the conversations among `uids` as lists of UIDs, each in the server's
+   * order (parents before replies). Null without THREAD=REFERENCES.
+   */
+  async thread(uids: string): Promise<number[][] | null> {
+    if (!this.has("THREAD=REFERENCES")) return null;
+    const { untagged } = await this.run("THREAD", [`UID THREAD REFERENCES UTF-8 UID ${assertSet(uids)}`]);
+    const out: number[][] = [];
+    for (const response of untagged) {
+      if (response.kind !== "data" || response.name !== "THREAD") continue;
+      for (const token of response.tokens) {
+        const group = threadUids(token);
+        if (group.length) out.push(group);
+      }
+    }
+    return out;
   }
 
   /** UID STORE: "+" adds, "-" removes, "" replaces the flags. */
@@ -844,4 +890,16 @@ function base64(text: string): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
+}
+
+/** The fetch item of the References header (fetchEnvelopes with `references`). */
+export const REFERENCES_ITEM = "BODY.PEEK[HEADER.FIELDS (REFERENCES)]";
+
+// All UIDs of one THREAD tree "(3 6 (4 23)(44 7 96))", depth first.
+function threadUids(token: ImapToken): number[] {
+  if (token.type !== "list") {
+    const value = num(token);
+    return value === null ? [] : [value];
+  }
+  return token.items.flatMap(threadUids);
 }

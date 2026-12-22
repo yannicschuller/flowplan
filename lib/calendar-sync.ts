@@ -527,7 +527,7 @@ export const googleShow = (item: Pick<GoogleEvent, "transparency" | "eventType">
 // Google descriptions are HTML when edited in its web UI; our pushes are plain
 // text that may contain "<u8>" or "<anna@example.org>". Only the tags Google
 // writes mark a description as HTML.
-const HTML_TAG = /<\/?(?:br|p|div|a|b|i|u|strong|em|ul|ol|li|span|h[1-6])(?:\s[^>]*)?\/?>/i;
+const HTML_TAG = /<\/?(?:br|p|div|a|b|i|u|strong|em|ul|ol|li|span|h[1-6])(?:\s[^<>]*)?\/?>/i;
 export function fromGoogle(item: GoogleEvent): RemoteEvent {
   const base = { id: String(item.id), updated: item.updated || new Date(0).toISOString() };
   if (item.status === "cancelled" || !item.start)
@@ -777,7 +777,7 @@ export const caldavAllowedHosts = () =>
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
-async function checkDavUrl(url: URL) {
+export async function checkDavUrl(url: URL) {
   if (url.username || url.password || url.hash) throw new HttpError(400, "Zugangsdaten gehören nicht in die Server-Adresse.");
   // Checked for every request, also the targets of discovery's redirects.
   const allowed = caldavAllowedHosts();
@@ -792,7 +792,7 @@ async function checkDavUrl(url: URL) {
 }
 // The requests of one connection: Basic auth, only to `origins` (null while
 // discovering), 429 and 5xx retried like the APIs, answers at most 8 MB.
-function davSend(credentials: { username: string; password: string }, origins: string[] | null) {
+export function davSend(credentials: { username: string; password: string }, origins: string[] | null) {
   const authorization = `Basic ${Buffer.from(`${credentials.username}:${credentials.password}`, "utf8").toString("base64")}`;
   return async (r: DavRequest) => {
     const url = new URL(r.url);
@@ -846,7 +846,7 @@ async function withDav<T>(conn: ConnectionRow, fn: (client: CalDavClient, secret
     throw await davError(error, conn.id);
   }
 }
-async function davError(error: unknown, connectionId: string | null) {
+export async function davError(error: unknown, connectionId: string | null) {
   if (error instanceof DavAuthError) {
     if (connectionId) await run("UPDATE calendar_connections SET last_error=? WHERE id=?", CALDAV_REJECTED, connectionId);
     return new HttpError(409, CALDAV_REJECTED);

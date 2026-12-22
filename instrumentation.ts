@@ -105,6 +105,9 @@ export async function register() {
     // SLA tracking (#1264): records crossing "at risk" or "missed", every minute.
     const { startSlaWorker } = await import("./lib/sla-server");
     startSlaWorker(() => void dispatchPush());
+    // CRM (#1440): "Letzter Kontakt" / "Nächster Schritt", every few minutes.
+    const { startRecordContactWorker } = await import("./lib/record-contact-server");
+    startRecordContactWorker();
     // Workflows (#168): the queue of steps, the event dispatcher, schedules.
     const { startWorkflowWorker } = await import("./lib/workflows/queue");
     startWorkflowWorker();
@@ -179,6 +182,9 @@ export async function register() {
     // Google / Microsoft 365 calendar sync (lib/calendar-sync.ts), every ten minutes.
     const { startCalendarSyncWorker } = await import("./lib/calendar-sync");
     startCalendarSyncWorker();
+    // External calendars of meeting rooms (lib/rooms/external.ts), every 15 seconds.
+    const { startRoomCalendarWorker } = await import("./lib/rooms/external");
+    startRoomCalendarWorker();
     // Operations dashboard: refusal counters, daily sweep and health alerts.
     const { startOpsWorker } = await import("./lib/admin-ops");
     startOpsWorker();

@@ -210,7 +210,7 @@ export function MailUnlock() {
     [offer, setOffer] = useState(false);
   // In the app: Face ID where this app's entry is in the vault, else the
   // offer to set it up with the next passphrase unlock.
-  const device = useBiometricDevice(true);
+  const device = useBiometricDevice("mail", true);
   const appReady = !!device && device.slots.includes("mail") && snapshot.devices.length > 0;
   const unlockWithPassphrase = async () => {
     await runtime.unlock(passphrase);

@@ -343,6 +343,8 @@ export async function pageReminderRound(onFired: () => void = () => {}, now = Da
     if (await (await import("./chat-extras")).chatDueRound(now)) onFired();
     // Scheduled meetings (#953): reminders, minutes pages of a series.
     if (await (await import("./scheduling/reminders")).schedulingDueRound(now)) onFired();
+    // Meeting rooms (#1472): released without a check-in, following their events.
+    if (await (await import("./rooms/round")).roomsRound(now)) onFired();
   } catch (error) {
     console.error("Page reminders failed", error);
   } finally {

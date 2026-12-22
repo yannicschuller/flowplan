@@ -17,6 +17,8 @@ export type SpaceInfo = {
   keyVersion: number;
   encryptTitles: boolean;
   rotatePending: boolean;
+  // Whether I may renew the key (lib/e2ee-server.ts mayRotate).
+  mayRotate: boolean;
   manage: boolean;
   ownerId: string;
   myKeys: { version: number; sealed: e2ee.SealedKey }[];
@@ -67,6 +69,19 @@ export function setAutoLockMinutes(minutes: number) {
   changed();
 }
 let lastActivity = Date.now();
+// Running calls in encrypted spaces: listening is activity too, and a lock
+// would end their captions. The time counts anew once the call is over.
+let holders = 0;
+export function stayUnlocked() {
+  holders++;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    holders--;
+    lastActivity = Date.now();
+  };
+}
 let watching = false;
 function watchActivity() {
   if (watching || typeof window === "undefined") return;
@@ -74,7 +89,7 @@ function watchActivity() {
   const seen = () => (lastActivity = Date.now());
   for (const type of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(type, seen, { passive: true, capture: true });
   setInterval(() => {
-    if (privateKey && Date.now() - lastActivity > autoLockMinutes() * 60_000) void lockSoon();
+    if (privateKey && !holders && Date.now() - lastActivity > autoLockMinutes() * 60_000) void lockSoon();
   }, 15_000);
 }
 
@@ -131,8 +146,11 @@ export async function unlock(passphrase: string) {
     throw error;
   }
 }
+// Changes to the key pair on the server (new wraps, or deleting it): the
+// interface confirms them once more first (lib/step-up.ts) and sends them.
+export type IdentityChange = (fields: Record<string, unknown>, reset?: boolean) => Promise<unknown>;
 // The recovery key opens the private key; a new passphrase replaces the old one.
-export async function recover(recoveryKey: string, newPassphrase: string) {
+export async function recover(recoveryKey: string, newPassphrase: string, change: IdentityChange) {
   if (!identity) throw new Error(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   const recovery = e2ee.parseRecoveryKey(recoveryKey);
   if (!recovery) throw new Error(t("Der Wiederherstellungsschlüssel hat nicht das richtige Format.", "The recovery key does not have the right format."));
@@ -142,11 +160,11 @@ export async function recover(recoveryKey: string, newPassphrase: string) {
   } catch {
     throw new Error(t("Der Wiederherstellungsschlüssel stimmt nicht.", "The recovery key is wrong."));
   }
-  await api("/api/command", { action: "e2ee.identity.update", version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, newPassphrase) });
+  await change({ version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, newPassphrase) });
   await loadIdentity(userId, true);
   unlocked(await e2ee.importPrivateKey(pkcs8));
 }
-export async function changePassphrase(current: string, next: string) {
+export async function changePassphrase(current: string, next: string, change: IdentityChange) {
   if (!identity) return;
   let pkcs8: Uint8Array;
   try {
@@ -154,11 +172,11 @@ export async function changePassphrase(current: string, next: string) {
   } catch {
     throw new Error(t("Die bisherige Passphrase stimmt nicht.", "The current passphrase is wrong."));
   }
-  await api("/api/command", { action: "e2ee.identity.update", version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, next) });
+  await change({ version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, next) });
   await loadIdentity(userId, true);
 }
 // A new recovery key; the old one stops working.
-export async function newRecoveryKey(passphrase: string) {
+export async function newRecoveryKey(passphrase: string, change: IdentityChange) {
   if (!identity) return "";
   let pkcs8: Uint8Array;
   try {
@@ -167,7 +185,7 @@ export async function newRecoveryKey(passphrase: string) {
     throw new Error(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
   }
   const recovery = e2ee.randomBytes(e2ee.RECOVERY_BYTES);
-  await api("/api/command", { action: "e2ee.identity.update", version: identity.version, recoveryWrapped: await e2ee.wrapWithRecovery(pkcs8, recovery) });
+  await change({ version: identity.version, recoveryWrapped: await e2ee.wrapWithRecovery(pkcs8, recovery) });
   await loadIdentity(userId, true);
   return e2ee.formatRecoveryKey(recovery);
 }
@@ -185,8 +203,8 @@ export async function prepareIdentity(passphrase: string) {
     },
   };
 }
-export async function resetIdentity() {
-  await api("/api/command", { action: "e2ee.identity.reset" });
+export async function resetIdentity(change: IdentityChange) {
+  await change({}, true);
   lock();
   await loadIdentity(userId, true);
 }
@@ -226,7 +244,7 @@ export function openSpace(spaceId: string, force = false): Promise<OpenSpace | n
     }
     const open = { info, keys };
     spaces.set(spaceId, open);
-    if (info.rotatePending) return (await rotateSpace(spaceId)) || open;
+    if (info.rotatePending && info.mayRotate) return (await rotateSpace(spaceId)) || open;
     changed();
     return open;
   })().finally(() => opening.delete(spaceId));
@@ -344,6 +362,25 @@ export async function encryptChat(spaceId: string, channelId: string, messageId:
   const cipher = await e2ee.encryptChat(key, channelId, messageId, text);
   chats.set(`${messageId}:${cipher}`, text);
   return cipher;
+}
+
+// ---- Live captions of a call (#1481) ----
+
+// Kept nowhere, not even in this tab: the call screen shows a line for a
+// few seconds. `fresh`: the server refused the key's version (renewed
+// meanwhile) – the space is asked for its current one first.
+export async function encryptCaption(spaceId: string, callId: string, captionId: string, text: string, fresh = false) {
+  const open = await openSpace(spaceId, fresh);
+  const key = open?.keys.get(open.info.keyVersion);
+  if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+  return await e2ee.encryptCaption(key, callId, userId, captionId, text);
+}
+export async function decryptCaption(spaceId: string, callId: string, speakerId: string, captionId: string, cipher: string) {
+  const version = Number((JSON.parse(cipher) as { v?: unknown }).v);
+  // A key made after this tab opened the space (someone left it).
+  const newer = version > (spaces.get(spaceId)?.info.keyVersion ?? version);
+  const open = await openSpace(spaceId, newer);
+  return await e2ee.decryptCaption((v) => open?.keys.get(v), callId, speakerId, captionId, cipher);
 }
 
 // ---- Emergency access (#281, lib/emergency-access.ts) ----

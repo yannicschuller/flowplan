@@ -9,6 +9,7 @@
 // the icon generator (sharp, librsvg) from reaching any file or address.
 // Pure: tests/branding.test.ts.
 import sanitize from "sanitize-html";
+import { cssUrlAddress, MAX_INLINE_CSS, replaceCssCalls } from "./css-calls";
 
 // The largest SVG accepted, before and after cleaning.
 export const MAX_BRAND_SVG = 512 * 1024;
@@ -32,16 +33,21 @@ const DATA_RASTER = /^data:image\/(png|jpe?g|webp)[;,]/i;
 // (#id) or to an embedded raster image, no @import, no expression() or
 // bindings.
 export function inertBrandCss(css: string) {
-  return css
+  const cleaned = css
     .replace(/@import[^;]*;?/gi, "")
-    .replace(/@font-face\s*\{[^}]*\}/gi, "")
+    // An unclosed rule is cut to the end (a single scan, no search for
+    // a "}" again from every "@font-face").
+    .replace(/@font-face\s*\{[^}]*\}?/gi, "")
     .replace(/expression\s*\(/gi, "none(")
-    .replace(/(-moz-binding|behavior)\s*:[^;]*;?/gi, "")
-    .replace(/(?:-webkit-)?image-set\s*\([^)]*\)/gi, "none")
-    .replace(/url\s*\(\s*(["']?)([^)]*?)\1\s*\)/gi, (whole, _quote, address: string) =>
-      address.trim().startsWith("#") || DATA_RASTER.test(address.trim()) ? whole : "none",
-    );
+    .replace(/(-moz-binding|behavior)\s*:[^;]*;?/gi, "");
+  // The calls are cut out by lib/css-calls.ts, which scans each stretch once.
+  return replaceCssCalls(replaceCssCalls(cleaned, IMAGE_SET, () => "none"), URL_CALL, (inner, whole) => {
+    const address = cssUrlAddress(inner).trim();
+    return address.startsWith("#") || DATA_RASTER.test(address) ? whole : "none";
+  });
 }
+const IMAGE_SET = /(?:-webkit-)?image-set\s*\(/gi;
+const URL_CALL = /url\s*\(/gi;
 
 function attributes(tag: string, input: Record<string, string>) {
   const out: Record<string, string> = {};
@@ -56,7 +62,7 @@ function attributes(tag: string, input: Record<string, string>) {
       continue;
     }
     if (lower === "style" || (PAINT.test(lower) && /url\s*\(/i.test(value))) {
-      out[name] = inertBrandCss(value);
+      if (value.length <= MAX_INLINE_CSS) out[name] = inertBrandCss(value);
       continue;
     }
     if (/javascript:|vbscript:|data:/i.test(value)) continue;

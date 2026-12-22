@@ -3,8 +3,9 @@ import { tr } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { applyPrintOptions, printOptionsCss, type PrintOptions } from "@/lib/print-options";
 import { nativeApp } from "@/lib/native-app";
-import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printWay, styleText, type AppPrintRequest } from "@/lib/print-way";
+import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printUploadsContent, printWay, styleText, type AppPrintRequest } from "@/lib/print-way";
 import { showToast } from "./toast";
+import { withAllRows } from "./virtual-rows";
 // Printing (and "Save as PDF"): the page content alone, as a lean copy –
 // Safari lays out the whole app before showing its print dialog, which takes
 // long. Started after the menu has closed – Safari ignores print() while a
@@ -28,7 +29,13 @@ export function printPage(root?: HTMLElement, options?: PrintOptions) {
         return `<!doctype html><html lang="${escapeHtml(document.documentElement.lang)}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${escapeHtml(location.origin)}/"><title>${escapeHtml(document.title)}</title>${await inlinedStyles()}${optionsStyle(options)}</head><body class="print-view">${copy.outerHTML}</body></html>`;
       }, options?.paper);
     // Apps on the iPhone and iPad home screen cannot print at all: the view
-    // opens in the browser instead.
+    // opens in the browser instead. That way stores the copy on the server,
+    // so never for end-to-end encrypted content.
+    if (printUploadsContent(way, source))
+      return void showToast({
+        tone: "error",
+        text: tr("Verschlüsselte Seiten können nicht aus der Home-Bildschirm-App gedruckt werden.", "Encrypted pages cannot be printed from the home screen app."),
+      });
     if (way === "browser")
       return void printInBrowser(async () => {
         const copy = leanCopy(source, document, options);
@@ -259,7 +266,11 @@ async function inlineImages(root: HTMLElement, budget = 30 * 1024 * 1024) {
 const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 // A copy of the page content that prints like the original.
+// A long table draws only its visible rows (#1417): the copy has all of them.
 function leanCopy(source: HTMLElement, doc: Document, options?: PrintOptions) {
+  return withAllRows(source, () => copyOf(source, doc, options));
+}
+function copyOf(source: HTMLElement, doc: Document, options?: PrintOptions) {
   const copy = source.cloneNode(true) as HTMLElement;
   // Drawings on a canvas do not survive copying: as pictures instead.
   const canvases = source.querySelectorAll("canvas");

@@ -206,6 +206,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
+        title: { de: "Themes", en: "Themes" },
+        keywords: {
+          de: "theme themes design aussehen farben schriften seitenleiste anpassen eigenes theme marketplace importieren exportieren klar lagune atelier notion",
+          en: "theme themes design look colours colors typefaces sidebar customise customize own theme marketplace import export clear lagoon atelier notion",
+        },
+        anchor: "themes",
+      },
+      {
         title: { de: "Ecken", en: "Corners" },
         keywords: { de: "ecken rund eckig abgerundet radius kanten form stil", en: "corners round rounded sharp square radius edges shape style" },
         anchor: "corners",
@@ -417,6 +425,13 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "KI", en: "AI" },
     description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, an own provider and what the AI may access." },
     keywords: { de: "ki künstliche intelligenz anbieter ollama openai schlüssel zugriff", en: "ai artificial intelligence provider ollama openai key access" },
+    entries: [
+      {
+        title: { de: "Meine Anweisungen", en: "My instructions" },
+        keywords: { de: "anweisungen systemprompt sprache stil ton schreibweise", en: "instructions system prompt language style tone spelling" },
+        anchor: "ai-my-instructions",
+      },
+    ],
   },
   {
     id: "devices",
@@ -974,6 +989,35 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    id: "displays",
+    area: "admin",
+    group: "services",
+    icon: "Monitor",
+    title: { de: "Displays", en: "Displays" },
+    description: { de: "Fernseher und Tablets koppeln, ihre Inhalte und Zeiten festlegen.", en: "Pair TVs and tablets, set what they show and when." },
+    keywords: {
+      de: "displays bildschirm fernseher tv apple tv tablet raumdisplay türschild signage koppeln code qr playlist zeitplan nachricht büro",
+      en: "displays screen television tv apple tv tablet room display door sign signage pair code qr playlist schedule message office",
+    },
+    entries: [
+      { title: { de: "Display koppeln", en: "Pair a display" }, keywords: { de: "code qr fernseher", en: "code qr tv" }, anchor: "pair" },
+      { title: { de: "Gekoppelte Displays", en: "Paired displays" }, keywords: { de: "online offline playlist zeitplan nachricht", en: "online offline playlist schedule message" }, anchor: "display-list" },
+    ],
+  },
+  {
+    id: "rooms",
+    area: "admin",
+    group: "services",
+    icon: "MapPin",
+    title: { de: "Räume", en: "Rooms" },
+    description: { de: "Besprechungsräume mit Ausstattung, wer sie bucht, externe Kalender, Einchecken und spontane Buchungen am Display.", en: "Meeting rooms with their equipment, who books them, external calendars, check-in and booking on the spot at the display." },
+    keywords: {
+      de: "räume raum besprechungsraum meetingraum konferenzraum buchen buchung ausstattung plätze einchecken check-in display belegt frei externer raumkalender caldav ical ics",
+      en: "rooms room meeting room conference room book booking equipment seats check in check-in display taken free external room calendar caldav ical ics",
+    },
+    entries: [{ title: { de: "Räume", en: "Rooms" }, anchor: "list" }],
+  },
+  {
     id: "ai",
     area: "admin",
     group: "services",
@@ -982,6 +1026,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Anbieter, wer KI nutzen darf und welche Funktionen es gibt.", en: "Provider, who may use AI and which features exist." },
     keywords: { de: "ki anbieter ollama openai funktionen zugriff semantische suche", en: "ai provider ollama openai features access semantic search" },
     entries: [
+      {
+        title: { de: "Eigene Anweisungen", en: "Custom instructions" },
+        keywords: { de: "anweisungen systemprompt sprache stil ton schreibweise alle", en: "instructions system prompt language style tone spelling everyone" },
+        anchor: "ai-instructions",
+      },
       {
         title: { de: "Kontingente", en: "Quotas" },
         keywords: { de: "kontingent limit grenze tokens kosten zeitzone woche hinweis workflows", en: "quota limit tokens cost time zone week warning workflows" },
@@ -1310,6 +1359,12 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
   const moved = anchor ? LEGACY_ANCHORS[area][`${raw}/${anchor}`] : undefined;
   if (moved && findSection(area, moved.section)) return route(moved.section, moved.anchor, true);
   if (findSection(area, raw)) return route(raw, anchor, false);
+  // The address in a display's QR code (docs/specs/displays.md §2) names no
+  // "instance": screens in use carry it, so it leads there.
+  if (area === "settings" && raw === "displays") {
+    area = "admin";
+    return route(raw, anchor, true);
+  }
   const legacy = LEGACY_SECTIONS[area][raw];
   if (legacy && findSection(area, legacy)) return route(legacy, anchor, true);
   return route(null, null, true);

@@ -71,6 +71,7 @@ As soon as there are frames, **Present** appears in the bar at the bottom left; 
 
 - **Speaker notes** shows the notes of the frame.
 - **Presenter view** opens the same second window as for [documents](/reading-and-presenting#speaker-notes-and-presenter-view): the current and the next slide, the notes and the elapsed time. Both windows stay in step – you can move on in either of them.
+- **Show on a display** brings the frames as pictures to a [TV in the office](/reading-and-presenting#show-on-a-display). A board without frames appears as a whole. {since=0.16.0}
 
 ## Templates
 

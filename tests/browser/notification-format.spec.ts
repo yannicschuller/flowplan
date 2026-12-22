@@ -181,7 +181,10 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
   // The picker inserts a chip at the cursor.
   await message.focus();
   await page.keyboard.press("ControlOrMeta+End");
+  // The editor hears of the new place a moment later (selectionchange).
+  await page.waitForTimeout(300);
   await page.keyboard.type(" von ");
+  await expect(message.locator("strong")).toHaveText("Hallo");
   await panel.getByRole("button", { name: "Platzhalter einfügen in „Nachricht“" }).click();
   await page.getByRole("dialog", { name: "Platzhalter wählen" }).getByRole("option", { name: /^\$Heute/ }).click();
   await expect(message.locator(".rich-text-placeholder")).toHaveCount(2);

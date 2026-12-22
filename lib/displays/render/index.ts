@@ -1,0 +1,178 @@
+// What a display shows (docs/specs/displays.md §5, #1474): the items of its
+// playlist as render models and pictures. The display itself has no
+// rights: everything is read as the person who assigned it, narrowed as
+// access.ts describes, and checked again on every read – content that may
+// not be shown any more is `unavailable`, never an error.
+//
+//   checkContent    before an item is saved: may it be shown at all?
+//   renderContent   the item's model; `rev` is a hash of what it shows
+//   renderMedia     a picture a model named
+//   documentBlocks  a stored document as blocks (also slides, live notes)
+import { openRooms } from "../../rooms/store";
+import { createHash } from "node:crypto";
+import { HttpError } from "../../auth";
+import { ensureCatalog } from "../../i18n-catalogs-server";
+import { withContentLocale } from "../../content-locale";
+import { withReadMemo } from "../../read-memo";
+import { one } from "../../db";
+import { PLAIN_VIEW } from "../../image-view";
+import { markdownToHtml } from "../../markdown-import";
+import { dashboardTiles } from "../../dashboard";
+import { roomPlan } from "../../rooms";
+import { DISPLAY_PERSONAL, DISPLAY_UNSUITABLE, Reader } from "./access";
+import { announcements, board, boardGroup, calendar, calendarPlace, databaseChanged, databaseViews, openDatabase } from "./records";
+import { dashboard, showsOnDisplay } from "./dashboard";
+import { documentBlocks } from "./documents";
+import { blankBoard, boardPicture, filePicture, mediaOf, type RenderedMedia } from "./picture";
+import { line, millis, opaqueId } from "./format";
+import type { Page } from "../../types";
+import type { DisplayBodies, DisplayItemConfig, DisplayItemType, MediaWidth, RenderContext, RenderedContent } from "../types";
+
+export { documentBlocks, nodeBlocks, type DocumentOptions } from "./documents";
+export { slideDeck, type SlideDeck } from "./slides";
+export { Reader } from "./access";
+export { MEDIA_WIDTHS, type RenderedMedia } from "./picture";
+
+const KINDS: Partial<Record<DisplayItemType, Page["kind"]>> = {
+  dashboard: "dashboard",
+  board: "database",
+  calendar: "database",
+  announcements: "database",
+  page: "document",
+  picture: "whiteboard",
+};
+const LINE = 300;
+
+// In the display's language, with the lookups of one pass remembered.
+export async function within<T>(ctx: RenderContext, work: () => Promise<T>): Promise<T> {
+  await ensureCatalog(ctx.lang);
+  return await withContentLocale(ctx.lang, () => withReadMemo(work));
+}
+const config = <T extends DisplayItemType>(raw: unknown) => (raw && typeof raw === "object" ? raw : {}) as DisplayItemConfig[T];
+const strings = (value: unknown, max: number) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && !!v.trim()).slice(0, max) : []);
+
+// The hosts of the pictures an item's model may name: renderMedia()'s
+// `allowed` answers whether one of the display's items has the host.
+export function mediaHosts(type: DisplayItemType, raw: unknown): string[] {
+  if (type === "welcome") {
+    const { imageFileId } = config<"welcome">(raw);
+    return imageFileId ? [`file:${imageFileId}`] : [];
+  }
+  return KINDS[type] ? [config<"page">(raw).pageId] : [];
+}
+
+// The title of what would be shown; throws (404, 409) when the person
+// may not or the display cannot show it.
+export async function checkContent(type: DisplayItemType, raw: unknown, ctx: RenderContext): Promise<{ title: string }> {
+  return await within(ctx, async () => {
+    const reader = new Reader(ctx);
+    const unsuitable = () => new HttpError(409, DISPLAY_UNSUITABLE);
+    const kind = KINDS[type];
+    if (kind) {
+      const { pageId } = config<"page">(raw);
+      reader.host = pageId;
+      const page = await reader.require(pageId);
+      if (page.kind !== kind) throw unsuitable();
+      if (type === "dashboard" && !(await dashboardTiles(page.id)).some(showsOnDisplay)) throw new HttpError(409, DISPLAY_PERSONAL);
+      if (kind !== "database") return { title: page.title };
+      const { viewId } = config<"board">(raw);
+      const view = (await databaseViews(page))?.find((v) => v.id === viewId);
+      const source = view && (await openDatabase(reader, page, view));
+      if (!source) throw new HttpError(404, "Ansicht nicht gefunden.");
+      if (view.type === "form" || (type === "board" && !boardGroup(source)) || (type === "calendar" && !calendarPlace(source))) throw unsuitable();
+      return { title: view.name ? `${page.title} · ${view.name}` : page.title };
+    }
+    if (type === "roomPlan") {
+      const rooms = await roomPlan(await openRooms(strings(config<"roomPlan">(raw).roomIds, 100), ctx.workspaceId), ctx.now);
+      if (!rooms.length) throw new HttpError(404, DISPLAY_UNSUITABLE);
+      return { title: rooms.map((room) => room.name).join(", ").slice(0, LINE) };
+    }
+    if (type === "welcome") {
+      const { headline, imageFileId } = config<"welcome">(raw);
+      if (!String(headline ?? "").trim()) throw unsuitable();
+      if (imageFileId && !(await welcomePicture(reader, imageFileId))) throw new HttpError(404, "Datei nicht gefunden.");
+      return { title: line(String(headline)) };
+    }
+    if (type === "qr") {
+      const items = qrItems(raw);
+      if (!items.length) throw unsuitable();
+      return { title: items[0].title };
+    }
+    throw unsuitable();
+  });
+}
+
+export async function renderContent(type: DisplayItemType, raw: unknown, ctx: RenderContext): Promise<RenderedContent | { type: "unavailable" }> {
+  return await within(ctx, async () => {
+    try {
+      const shown = await render(type, raw, ctx);
+      if (!shown) return { type: "unavailable" };
+      const rev = createHash("sha256").update(JSON.stringify([type, shown.title, shown.body])).digest("hex").slice(0, 16);
+      return { type, title: shown.title, rev, updatedAt: shown.updatedAt, body: shown.body } as RenderedContent;
+    } catch (error) {
+      if (error instanceof HttpError) return { type: "unavailable" };
+      throw error;
+    }
+  });
+}
+type Shown = { title: string; updatedAt: number; body: DisplayBodies[DisplayItemType] };
+async function render(type: DisplayItemType, raw: unknown, ctx: RenderContext): Promise<Shown | null> {
+  // Nothing of a disabled person stays up, also not a greeting.
+  if (ctx.sharer.disabled) return null;
+  if (type === "roomPlan") return { title: "", updatedAt: 0, body: { rooms: await roomPlan(await openRooms(strings(config<"roomPlan">(raw).roomIds, 100), ctx.workspaceId), ctx.now, ctx.lang) } };
+  if (type === "qr") {
+    const items = qrItems(raw);
+    return { title: items[0]?.title ?? "", updatedAt: 0, body: { items } };
+  }
+  if (type === "welcome") {
+    const { headline, guests, text, imageFileId } = config<"welcome">(raw);
+    const reader = new Reader(ctx);
+    const picture = imageFileId ? await welcomePicture(reader, imageFileId) : null;
+    const title = line(String(headline ?? ""), LINE);
+    return {
+      title,
+      updatedAt: 0,
+      body: {
+        headline: title,
+        guests: strings(guests, 50).map((guest) => line(guest, LINE)),
+        text: text ? await documentBlocks(markdownToHtml(String(text).slice(0, 20_000)), reader, { maxBlocks: 60, maxText: 5000 }) : [],
+        ...(picture ? { imageUrl: picture.imageUrl } : {}),
+      },
+    };
+  }
+  const kind = KINDS[type];
+  if (!kind) return null;
+  const { pageId, viewId } = config<"board">(raw);
+  const reader = new Reader(ctx, pageId);
+  const page = await reader.require(pageId);
+  if (page.kind !== kind) return null;
+  const title = line(page.title, LINE);
+  if (kind === "database") {
+    // Only through its view: without it nothing tells which records.
+    const source = viewId ? await openDatabase(reader, page, viewId) : null;
+    if (!source || source.view.type === "form") return null;
+    const body = type === "board" ? await board(source) : type === "calendar" ? await calendar(source) : await announcements(source);
+    return body && { title, updatedAt: await databaseChanged(page), body };
+  }
+  const updatedAt = millis(page.updated_at);
+  if (type === "dashboard") return { title, updatedAt, body: await dashboard(reader, page) };
+  if (type === "picture") return { title, updatedAt, body: (await boardPicture(reader, page)) ?? blankBoard(reader, page) };
+  const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html ?? "";
+  return { title, updatedAt, body: { blocks: await documentBlocks(html, reader, { source: { pageId: page.id } }) } };
+}
+
+async function welcomePicture(reader: Reader, fileId: string) {
+  reader.host = `file:${fileId}`;
+  return await filePicture(reader, `/api/files/${fileId}`, PLAIN_VIEW, "");
+}
+const qrItems = (raw: unknown) => {
+  const { items } = config<"qr">(raw);
+  return (Array.isArray(items) ? items : []).slice(0, 12).flatMap((item, i) => {
+    const qr = String(item?.qr ?? "").slice(0, 2000);
+    return qr ? [{ id: opaqueId("qr", i, qr), title: line(String(item.title ?? ""), LINE), text: line(String(item.text ?? ""), LINE), qr }] : [];
+  });
+};
+
+export async function renderMedia(mediaId: string, width: MediaWidth, allowed: (host: string) => boolean, ctx: RenderContext): Promise<RenderedMedia | null> {
+  return await within(ctx, () => mediaOf(mediaId, width, allowed, ctx));
+}

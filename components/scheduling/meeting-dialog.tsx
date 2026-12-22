@@ -9,7 +9,7 @@
 // "Mehr Optionen", the reminder and the agenda. Planning a new meeting is
 // the step dialog of components/scheduling/meeting-wizard.tsx.
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowsClockwise, CalendarBlank, CaretRight, Globe, MagnifyingGlass, UsersThree } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CaretRight, Globe, MagnifyingGlass, MapPin, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, api, reportError } from "../ui";
 import { Select } from "../select";
@@ -19,6 +19,8 @@ import type { Recurrence } from "@/lib/recurrence";
 import { MEETING_LIMITS, REMIND_CHOICES, clock, durationTo, minutesOf } from "@/lib/meeting-wizard";
 import { formatWhen, localOf, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
+import { useRooms, type RoomPick } from "../rooms/room-data";
+import { RoomPicker } from "../rooms/room-picker";
 import "@/app/scheduling.css";
 
 export type MeetingDialogContext = {
@@ -75,6 +77,8 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
     meeting.attendees.filter((a) => a.external && a.email).map((a) => (a.name && a.name !== a.email ? { email: a.email!, name: a.name } : { email: a.email! })),
   );
   const [remind, setRemind] = useState(meeting.remindMin);
+  const rooms = useRooms(meeting.workspaceId);
+  const [room, setRoom] = useState<RoomPick | null>(meeting.room ? { id: meeting.room.id, name: meeting.room.name, show: meeting.room.show, notes: meeting.room.notes, partly: false } : null);
   const [more, setMore] = useState(false);
   const [free, setFree] = useState<FreeBusy | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,6 +139,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         emails,
         remindMin: remind,
         ...(poll ? {} : { start, rule: rule() }),
+        ...(!poll && (room || meeting.room) ? { room: room && { id: room.id, show: room.show, notes: room.notes, ...(room.partly ? { skipTaken: true } : {}) } } : {}),
       });
       onSaved(meeting.id);
     } catch (e) {
@@ -255,6 +260,18 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                 </>
               )}
             </div>
+          </Line>
+        )}
+
+        {!poll && (rooms.length > 0 || room) && (
+          <Line icon={<MapPin size={18} />} label={t("Raum", "Room")}>
+            <RoomPicker
+              query={{ workspaceId: meeting.workspaceId, meetingId: meeting.id, start, timeZone: zone, duration: Math.min(DAY_MIN, Math.max(5, duration)), rule: rule() }}
+              zone={zone}
+              value={room}
+              onChange={setRoom}
+              mayShow={meeting.room ? meeting.room.mayShow : meeting.me.organizer}
+            />
           </Line>
         )}
 

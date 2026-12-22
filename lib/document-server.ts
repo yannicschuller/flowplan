@@ -100,16 +100,33 @@ function embedAttributesOf(result: { tagName: string; attribs: Record<string, st
 // A click-to-load provider's frame (#1095, pasted or imported HTML) becomes
 // its card with the original's link, as the editor stores it. The address
 // is one of the provider's exact player shapes (no quotes or markup).
-const IFRAME = /<iframe\b[^>]*?\bsrc\s*=\s*(["'])([^"'<>]*)\1[^>]*>\s*(?:<\/iframe\s*>)?/gi;
+// Each tag is cut out once (up to its ">") and only its own text searched
+// for the address, so the scan stays linear for any input.
+const IFRAME_START = /<iframe\b/gi;
+const IFRAME_SRC = /\bsrc\s*=\s*(["'])([^"'<>]*)\1/i;
+const IFRAME_END = /\s*<\/iframe\s*>/iy;
 function consentEmbedCards(html: string) {
   if (!/<iframe/i.test(html)) return html;
-  return html.replace(IFRAME, (frame, _quote, raw: string) => {
-    const src = raw.replace(/&amp;/g, "&");
-    const provider = embedProvider(src);
-    return provider?.consent
-      ? `<div class="consent-embed" data-consent-embed="${src}"><a href="${embedOpenUrl(src)}">${provider.name}</a></div>`
-      : frame;
-  });
+  let out = "",
+    last = 0;
+  IFRAME_START.lastIndex = 0;
+  for (let match = IFRAME_START.exec(html); match; match = IFRAME_START.exec(html)) {
+    const close = html.indexOf(">", match.index);
+    if (close === -1) break;
+    let end = close + 1;
+    const raw = IFRAME_SRC.exec(html.slice(match.index, close))?.[2];
+    const src = raw?.replace(/&amp;/g, "&");
+    const provider = src ? embedProvider(src) : null;
+    if (src && provider?.consent) {
+      IFRAME_END.lastIndex = end;
+      if (IFRAME_END.test(html)) end = IFRAME_END.lastIndex;
+      out += html.slice(last, match.index) + `<div class="consent-embed" data-consent-embed="${escaped(src)}"><a href="${escaped(embedOpenUrl(src))}">${escaped(provider.name)}</a></div>`;
+      last = end;
+    }
+    IFRAME_START.lastIndex = end;
+  }
+  IFRAME_START.lastIndex = 0;
+  return out + html.slice(last);
 }
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
   return sanitize(consentEmbedCards(html), {
@@ -628,6 +645,24 @@ export function cleanHtmlState(clean: string) {
   doc.destroy();
   return state;
 }
+// Someone else's HTML (an import, a template, a clip) as a new document: its
+// state and the HTML that state gives, so the stored HTML is what the first
+// save writes. The state keeps marks on text only, not on line breaks or
+// mentions: one <mark> across a <br> becomes two (#1106), and with the
+// importer's own HTML stored, the first save would look like a change.
+export type StoredHtml = { html: string; state: Uint8Array };
+export function storedDocument(html: string): StoredHtml {
+  return storedCleanDocument(cleanHtml(html));
+}
+// The same for HTML that has been through cleanHtml already.
+export function storedCleanDocument(clean: string): StoredHtml {
+  const doc = prosemirrorJSONToYDoc(serverDom().schema, htmlJson(clean || "<p></p>"), "default");
+  try {
+    return { html: clean && stateHtml(doc), state: Y.encodeStateAsUpdate(doc) };
+  } finally {
+    doc.destroy();
+  }
+}
 // Merges a saved update into the stored document. A new page starts as a
 // single empty paragraph (htmlState("") when it is first opened). Content
 // written from scratch for it – "Umwandeln in → Seite", scripts and tests
@@ -813,7 +848,8 @@ export function markdownHtml(text: string) {
     let content = escaped(line)
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2">$1</a>');
+      // Text and address end at the next bracket: one scan per link.
+      .replace(/\[([^[\]]+)\]\((https?:\/\/[^()]+)\)/g, '<a href="$2">$1</a>');
     const heading = /^(#{1,3}) (.*)$/.exec(content);
     if (heading) {
       html += `<h${heading[1].length}>${heading[2]}</h${heading[1].length}>`;

@@ -6,6 +6,17 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Content of displays (lib/displays/render/access.ts).
+  "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht auf Displays zeigen.": "A journal with a PIN or a protected page can't be shown on displays.",
+  "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
+  "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
+    "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
+  // A record's history entries (CRM, lib/record-entries.ts).
+  "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
+  // "Links prüfen" (#1176, lib/link-check.ts).
+  "In verschlüsselten Bereichen kann der Server keine Links prüfen.": "The server cannot check links in encrypted spaces.",
+  "Links lassen sich nur in einer URL-Eigenschaft prüfen.": "Links can only be checked in a URL property.",
+  "Zu viele Links in kurzer Zeit geprüft. Bitte später erneut versuchen.": "Too many links checked in a short time. Please try again later.",
   // Device calendars (lib/device-calendars.ts).
   "Ungültiger Zeitraum.": "Invalid range.",
   "Keine Berechtigung für diese Datenbank.": "No permission for this database.",
@@ -38,6 +49,17 @@ const exact: Record<string, string> = {
   "Postfächer zu teilen ist auf dieser Instanz ausgeschaltet.": "Sharing mailboxes is switched off on this instance.",
   "Entsperre zuerst deinen Mail-Tresor.": "Unlock your mail vault first.",
   "Das Postfach ist zu groß.": "The mailbox is too large.",
+  // The team inbox of shared mailboxes (lib/mail-share-inbox.ts).
+  "Die Zuweisungen und Notizen dieses Postfachs sind zu groß.": "The assignments and notes of this mailbox are too large.",
+  "Die Zuweisungen und Notizen wurden inzwischen geändert.": "The assignments and notes were changed in the meantime.",
+  // Serial mail (#1441, lib/serial-mail.ts).
+  "Serienmails sind auf dieser Instanz ausgeschaltet.": "Serial mail is switched off on this instance.",
+  "Verschlüsselte Datenbanken können keine Serienmails senden.": "Encrypted databases can't send serial mail.",
+  "Diese Datenbank hat keine E-Mail-Eigenschaft.": "This database has no e-mail property.",
+  "Die Eigenschaft für Abmeldungen muss ein Kontrollkästchen der Datenbank sein.": "The property for unsubscribes must be a checkbox of the database.",
+  "Die Ansicht hat sich geändert. Bitte die Empfänger neu laden.": "The view has changed. Please load the recipients again.",
+  "Zu viele Serienmails in kurzer Zeit. Bitte später erneut versuchen.": "Too many serial mails in a short time. Please try again later.",
+  "Dieser Abmeldelink gilt nicht.": "This unsubscribe link is not valid.",
   "Höchstens 20 geteilte Postfächer je Person.": "At most 20 shared mailboxes per person.",
   "Höchstens 500 Personen je Postfach.": "At most 500 people per mailbox.",
   "Diese Person hat noch keinen Mail-Tresor.": "This person has no mail vault yet.",
@@ -230,7 +252,11 @@ const exact: Record<string, string> = {
   "In diesem Anruf gibt es schon viele Umfragen.": "This call already has many polls.",
   "Beende zuerst eine der laufenden Umfragen.": "End one of the running polls first.",
   "Wähle eine der Antworten.": "Choose one of the answers.",
-  "Untertitel gibt es hier nicht: Sie brauchen die eigene Spracherkennung des Servers, eingeschaltete KI und keinen verschlüsselten Bereich.": "Captions aren't available here: they need the server's own speech recognition, AI switched on and no encrypted space.",
+  "Untertitel gibt es hier gerade nicht: Sie brauchen eingeschaltete KI und die eigene Spracherkennung des Servers oder ein Gerät im Anruf, das Sprache selbst erkennt.":
+    "Captions aren't available here right now: they need AI switched on and the server's own speech recognition, or a device in the call that recognises speech itself.",
+  "In verschlüsselten Bereichen sind Untertitel verschlüsselt.": "In encrypted spaces captions are encrypted.",
+  "Hier sind Untertitel nicht verschlüsselt.": "Captions are not encrypted here.",
+  "Der Schlüssel des Bereichs hat sich geändert.": "The key of the space has changed.",
   "Die Untertitel sind aus.": "Captions are off.",
   "Live-Transkription ist für dich nicht freigeschaltet.": "Live transcription isn't enabled for you.",
   "Zu viele Untertitel in kurzer Zeit.": "Too many captions in a short time.",
@@ -249,6 +275,8 @@ const exact: Record<string, string> = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  "Der Mail-Client ist auf dieser Instanz ausgeschaltet.": "The mail client is switched off on this instance.",
+  "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.": "The mail client is switched off in this workspace.",
   "Meeting nicht gefunden.": "Meeting not found.",
   "Eingeladen werden können nur Mitglieder dieses Arbeitsbereichs.": "Only members of this workspace can be invited.",
   "Das können nur die Organisatorin, der Organisator und wer den Bereich bearbeiten darf.": "Only the organiser and those who may edit the space can do that.",
@@ -256,6 +284,31 @@ const exact: Record<string, string> = {
   "Du bist zu diesem Meeting nicht eingeladen.": "You are not invited to this meeting.",
   "Nur Termine einer Serie lassen sich einzeln absagen.": "Only meetings of a series can be cancelled one by one.",
   "Zu dieser Zeit findet kein Termin der Serie statt.": "No meeting of the series takes place at this time.",
+  // Meeting rooms (#1472, lib/rooms/).
+  "Diesen Raum gibt es nicht (mehr).": "This room does not exist (any more).",
+  // External calendars of rooms (lib/rooms/external.ts).
+  "Dieser Raum hat keinen externen Kalender.": "This room has no external calendar.",
+  "In diesen Kalender darf Flowplan nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.": "Flowplan may not write to this calendar. Choose another one or switch writing off.",
+  "In diesen Kalender darf Flowplan nicht schreiben.": "Flowplan may not write to this calendar.",
+  "Dieses Konto hat keine Kalender.": "This account has no calendars.",
+  "Mit einem Demokonto lassen sich keine Kalender verbinden.": "A demo account can't connect calendars.",
+  "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt.": "The CalDAV server refused the username or app password.",
+  "Der Kalender ist zu groß.": "The calendar is too large.",
+  "Diese Adresse ist nicht erlaubt.": "This address is not allowed.",
+  "Unter dieser Adresse gibt es keinen Kalender.": "There is no calendar at this address.",
+  "Der Kalenderserver erlaubt den Zugriff nicht.": "The calendar server doesn't allow access.",
+  "Der Raum ist zu dieser Zeit schon belegt. Wähle eine andere Zeit oder einen anderen Raum.": "The room is already taken at this time. Choose another time or another room.",
+  "Der Raum ist zu einigen Zeiten der Serie schon belegt. Buche ihn nur für die freien Termine oder wähle einen anderen Raum.": "The room is already taken at some times of the series. Book it only for the free ones, or choose another room.",
+  "Das geht gerade nicht.": "That is not possible right now.",
+  "Das ist in diesem Raum nicht erlaubt.": "That is not allowed in this room.",
+  "Dieser Raum lässt sich in diesem Arbeitsbereich nicht buchen.": "This room cannot be booked in this workspace.",
+  "Gib dem Termin zuerst eine Uhrzeit. Ganztägige Termine haben keinen Raum.": "Give the event a time first. All-day events have no room.",
+  "Der Termin liegt in der Vergangenheit.": "The event is in the past.",
+  "Für Termine in verschlüsselten Bereichen lässt sich kein Raum buchen.": "No room can be booked for events in encrypted spaces.",
+  "Dieser Eintrag gehört zu einem Meeting. Den Raum buchst du dort.": "This record belongs to a meeting. Book the room there.",
+  "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organizer can show title and name in the room.",
+  "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.": "Only the event's organizer can show the notes in the room.",
+  "Höchstens 500 Räume.": "At most 500 rooms.",
   "Für dieses Meeting läuft keine Terminabstimmung.": "There is no poll running for this meeting.",
   "Diese Zeit steht nicht zur Wahl.": "This time is not one of the choices.",
   "Wähle einen Bereich, in dem du Seiten erstellen darfst.": "Choose a space where you may create pages.",
@@ -480,6 +533,8 @@ const exact: Record<string, string> = {
   "Für diese Arbeit reicht der Arbeitsspeicher des Servers nicht. Bitte wähle weniger auf einmal aus.": "The server does not have enough memory for this work. Please choose less at once.",
   "Der Server wird gerade neu gestartet. Bitte versuche es gleich noch einmal.": "The server is restarting. Please try again in a moment.",
   "Der Worker-Thread wurde beendet.": "The worker thread ended.",
+  // PDFs one after the other per person (lib/typst-pdf.ts).
+  "Es wird schon ein PDF für dich erstellt. Bitte warte, bis es fertig ist.": "A PDF is already being made for you. Please wait until it is done.",
   "Bei dir laufen schon mehrere Exporte oder Importe. Bitte warte, bis einer fertig ist.": "You already have several exports or imports running. Please wait until one has finished.",
   // Error signatures of the monitoring (lib/error-digest.ts).
   "Diese Fehlerart gibt es nicht mehr.": "This kind of error no longer exists.",
@@ -621,6 +676,13 @@ const exact: Record<string, string> = {
   "Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).": "The content is not a Flowplan template (flowplan-template-1).",
   "Der Workflow ist größer als 2 MB.": "The workflow is larger than 2 MB.",
   "Die Art der Vorlage passt nicht zum Paket.": "The kind of template does not match the package.",
+  // Themes in the marketplace (docs/specs/themes.md, lib/marketplace-package.ts).
+  "Nur wer das Theme bearbeiten darf, kann es veröffentlichen.": "Only who may edit the theme can publish it.",
+  "Das Theme ist ungültig.": "The theme is invalid.",
+  "Keine Theme-Datei (flowplan.theme).": "Not a theme file (flowplan.theme).",
+  "Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).": "The text would be hard to read (contrast below 4.5:1).",
+  "Der Text des Themes wäre nicht gut lesbar.": "The theme's text would be hard to read.",
+  "Das Theme ist größer als 16 KB.": "The theme is larger than 16 KB.",
   "Die Beschreibung ist zu lang.": "The description is too long.",
   "Die Beschreibung der Vorlage (template.json) ist ungültig.": "The template's description (template.json) is invalid.",
   "Die Schriftenliste ist ungültig.": "The list of typefaces is invalid.",
@@ -933,6 +995,10 @@ const exact: Record<string, string> = {
   "Dieser Datenbankstand ist nicht mehr vorhanden – bitte die Übertragung neu starten.": "This database snapshot no longer exists – please restart the transfer.",
   // Contacts databases, LDAP import, vCard, CardDAV (lib/contacts*.ts, lib/carddav.ts).
   "Das ist keine Kontakte-Datenbank.": "This is not a contacts database.",
+  // Duplicates of a contacts database (#1444, lib/contact-duplicates.ts).
+  "Wähle mindestens zwei Kontakte zum Zusammenführen.": "Choose at least two contacts to merge.",
+  "Höchstens 20 Kontakte auf einmal zusammenführen.": "Merge at most 20 contacts at once.",
+  "Ein Kontakt aus dem LDAP-Verzeichnis kann nur der bleibende sein.": "A contact from the LDAP directory can only be the one that stays.",
   "Diese Eigenschaft kommt aus dem LDAP-Verzeichnis und kann nur dort geändert werden.": "This property comes from the LDAP directory and can only be changed there.",
   "Bitte einen gültigen Basis-DN angeben.": "Please enter a valid base DN.",
   "Der LDAP-Filter ist ungültig.": "The LDAP filter is invalid.",
@@ -1491,6 +1557,7 @@ const exact: Record<string, string> = {
   "Vorlage nicht gefunden.": "Template not found.",
   "Datei nicht gefunden.": "File not found.",
   "Diese Veröffentlichung darf nicht kopiert werden.": "This publication may not be copied.",
+  "Diese Veröffentlichung enthält keine Seite, die sich kopieren lässt.": "This publication holds no page that can be copied.",
   "Veröffentlichung nicht gefunden.": "Publication not found.",
   "Seite nicht veröffentlicht.": "Page not published.",
   "Keine Lernkarten in dieser Freigabe.": "No flashcards in this share.",
@@ -1769,6 +1836,7 @@ const exact: Record<string, string> = {
   "Ungültiger API-Schlüssel.": "Invalid API key.",
   "Ungültiger Modellname.": "Invalid model name.",
   "Ungültiger Wert für reasoning_effort.": "Invalid value for reasoning_effort.",
+  "Die Anweisungen sind zu lang (höchstens 4000 Zeichen).": "The instructions are too long (at most 4000 characters).",
   "Herunterladen fehlgeschlagen.": "Download failed.",
   "Unbekannte KI-Funktion.": "Unknown AI feature.",
   "KI ist in der Demo nicht verfügbar.": "AI is not available in the demo.",
@@ -2165,6 +2233,8 @@ const exact: Record<string, string> = {
   "Die Schlüssel wurden inzwischen geändert. Bitte neu laden.": "The keys have changed in the meantime. Please reload.",
   "Nur Bereichs- oder Arbeitsbereichseigentümer dürfen Mitglieder hinzufügen.": "Only space or workspace owners may add members.",
   "Nur Bereichs- oder Arbeitsbereichseigentümer dürfen Mitglieder entfernen.": "Only space or workspace owners may remove members.",
+  "Den Schlüssel des Bereichs erneuern nur Bereichs- oder Arbeitsbereichseigentümer.": "Only space or workspace owners renew the space's key.",
+  "Bitte bestätige die Änderung deiner Schlüssel zur Sicherheit noch einmal.": "For security, please confirm the change to your keys once more.",
   "Diese Person hat die Verschlüsselung noch nicht eingerichtet.": "This person has not set up encryption yet.",
   "Diese Person hat den Schlüssel bereits.": "This person already has the key.",
   "Die Schlüssel des Bereichs wurden inzwischen geändert. Bitte neu laden.": "The keys of the space have changed in the meantime. Please reload.",
@@ -2412,6 +2482,13 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // Meeting rooms (#1472, lib/rooms/notify.ts): the notification's text.
+  [/^Raum (.+): wieder freigegeben$/s, "Room $1: released again"],
+  [/^Raum (.+): schon belegt$/s, "Room $1: already taken"],
+  [/^Raum (.+): gibt es nicht mehr$/s, "Room $1: no longer exists"],
+  // Serial mail (#1441, lib/serial-mail.ts).
+  [/^Die Ansicht zeigt (\d+) Einträge\. Filtere sie auf höchstens (\d+) Empfänger\.$/s, "The view shows $1 records. Filter it to at most $2 recipients."],
+  [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],
   // Flowlets (#1318).
   [/^Unzulässiger Dateiname im Paket: (.+)$/s, "A file name in the bundle is not allowed: $1"],
   [/^Dieser Dateityp ist in Flowlets nicht erlaubt: (.+)$/s, "This file type is not allowed in Flowlets: $1"],
@@ -2726,6 +2803,7 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat „(.+)“ geändert$/, "$1 changed “$2”"],
   [/^(.+) hat mehrmals eine falsche PIN für „(.+)“ eingegeben$/, "$1 entered a wrong PIN for “$2” several times"],
   [/^(.+) hat die PIN von „(.+)“ zurückgesetzt$/, "$1 reset the PIN of “$2”"],
+  [/^(.+) hat den Schlüssel des verschlüsselten Bereichs „(.+)“ erneuert$/, "$1 renewed the key of the encrypted space “$2”"],
   // Inactivity message (#282, lib/dead-man-switch.ts).
   [/^Höchstens (\d+) Empfänger\.$/, "At most $1 recipients."],
   [/^Ungültige E-Mail-Adresse: (.+)$/, "Invalid e-mail address: $1"],
