@@ -564,3 +564,27 @@ test("review fixes: waiting voice notes are capped per person, orphaned files sw
   assert.equal(existsSync(orphan), false);
   assert.equal(existsSync(fresh), true);
 });
+
+test("the agenda's timed events are instants, their day is the watch's", async () => {
+  const eve = await account("eve-agenda");
+  const ws = await createWorkspace(eve.user.id, "Agenda");
+  const page = id(),
+    row = id(),
+    space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? LIMIT 1", ws))!.id;
+  const tomorrow = shiftDay(TODAY, 1);
+  // Half past midnight in Tokyo tomorrow: still today in UTC.
+  const start = new Date(Date.parse(`${tomorrow}T00:30:00+09:00`));
+  await run("INSERT INTO pages(id,workspace_id,space_id,kind,title,position,created_by) VALUES(?,?,?,'database','Dates',0,?)", page, ws, space, eve.user.id);
+  await run(
+    "INSERT INTO databases(page_id,fields,views) VALUES(?,?,?)",
+    page,
+    JSON.stringify([{ id: "title", name: "Title", type: "text" }, { id: "when", name: "When", type: "date" }]),
+    JSON.stringify([{ id: "cal", name: "Cal", type: "calendar", filters: [], sorts: [], dateField: "when" }]),
+  );
+  await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,0)", row, page, JSON.stringify({ title: "Early", when: start.toISOString() }));
+  const { watchSnapshot } = await import("../lib/watch-snapshot");
+  const now = Date.parse(`${TODAY}T03:00:00Z`);
+  const agenda = async (zone: string) => (await watchSnapshot({ user: eve.user } as never, { today: TODAY, zone }, now)).body.agenda;
+  assert.deepEqual((await agenda("Asia/Tokyo")).map((e) => [e.start, e.day]), [[start.toISOString(), "tomorrow"]]);
+  assert.deepEqual((await agenda("UTC")).map((e) => [e.start, e.day]), [[start.toISOString(), "today"]]);
+});

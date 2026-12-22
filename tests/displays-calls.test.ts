@@ -411,6 +411,8 @@ test("sharing: one laptop per code, a screen and nothing else, the display watch
 
   const state = await api(tv.token, "state");
   assert.equal(state.body.share.active.name, "Laptop of Ben <b>");
+  // Tells one laptop from the next, also without a state in between.
+  assert.match(state.body.share.active.id, /^[0-9a-f-]{36}$/);
   assert.notEqual(state.headers.get("etag"), before);
   const watching = await grants(state.body.share.active.media.token);
   assert.deepEqual([watching.video.canPublish, watching.video.canPublishSources, watching.video.canSubscribe, watching.video.room], [false, [], true, started_.body.room]);
