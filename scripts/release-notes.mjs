@@ -6,7 +6,10 @@
 // them;
 //   node scripts/release-notes.mjs 1.2.3 [--changelog]
 // prints the notes; with --changelog it also adds them on top of
-// CHANGELOG.md.
+// CHANGELOG.md;
+//   node scripts/release-notes.mjs 1.2.3 --tagged
+// prints the notes of a version whose tag already exists (a release that
+// stopped after the tag).
 //
 // Every user-facing change adds one fragment, release-notes/unreleased/
 // <short-slug>.json: { "section": "features", "de": "…", "en": "…",
@@ -165,9 +168,27 @@ const NO_CHANGES = "- Maintenance release without code changes.";
 // The commits under the curated notes, folded away.
 const allCommits = (lines) => `<details>\n<summary>All commits</summary>\n\n${(lines.length ? lines : [NO_CHANGES]).join("\n")}\n\n</details>`;
 
-// The body of the GitHub release.
+// GitHub refuses a release body of more than 125000 characters.
+export const BODY_LIMIT = 124_000;
+
+// The body of the GitHub release. When it would be too long, the oldest
+// commits are left out: the link below leads to all of them.
 export function renderNotes({ version, previous, commits, curated, url }) {
-  const lines = commitLines(commits, url);
+  const all = commitLines(commits, url);
+  const full = notesBody({ version, previous, lines: all, curated, url });
+  if (full.length <= BODY_LIMIT) return full;
+  const more = (n) => `- … and ${n} older commits, see the link below.`;
+  let room = BODY_LIMIT - notesBody({ version, previous, lines: [more(all.length)], curated, url }).length;
+  const kept = [];
+  for (const line of all) {
+    room -= line.length + 1;
+    if (room < 0) break;
+    kept.push(line);
+  }
+  return notesBody({ version, previous, lines: [...kept, more(all.length - kept.length)], curated, url });
+}
+
+function notesBody({ version, previous, lines, curated, url }) {
   const body = curated ? `${curatedMarkdown(curated, url)}\n\n${allCommits(lines)}` : ["## Changes", "", ...(lines.length ? lines : [NO_CHANGES])].join("\n");
   const link = previous
     ? `**Full changelog:** [${previous}...v${version}](${url}/compare/${previous}...v${version})`
@@ -214,20 +235,23 @@ export function readCurated(version, dir = "release-notes") {
 function main() {
   const version = process.argv[2];
   if (!/^\d+\.\d+\.\d+$/.test(version || "")) {
-    console.error("Usage: node scripts/release-notes.mjs 1.2.3 [--collect | --changelog]");
+    console.error("Usage: node scripts/release-notes.mjs 1.2.3 [--collect | --changelog | --tagged]");
     process.exit(1);
   }
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
   if (process.argv.includes("--collect")) return collect(version, git);
   const repo = (process.env.GITHUB_REPOSITORY || "yannicschuller/flowplan").replace(/\.git$/, "");
   const url = `https://github.com/${repo}`;
+  // The release's last commit: HEAD, or the tag it already has.
+  const tagged = process.argv.includes("--tagged");
+  const end = tagged ? `v${version}` : "HEAD";
   let previous = "";
   try {
-    previous = git("describe", "--tags", "--abbrev=0", "--match", "v*.*.*", "HEAD");
+    previous = git("describe", "--tags", "--abbrev=0", "--match", "v*.*.*", tagged ? `${end}^` : end);
   } catch {
     // The first release: everything so far.
   }
-  const range = previous ? `${previous}..HEAD` : "HEAD";
+  const range = previous ? `${previous}..${end}` : end;
   const commits = git("log", range, "--no-merges", "--format=%H%x09%s")
     .split("\n")
     .filter(Boolean)
