@@ -37,11 +37,11 @@ The copy holds the whole app – not only the parts you already opened online. T
 
 #### The copy stays current
 
-While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed since the last update – usually two small requests.
+While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.
 
 - **New pages** are added; **changed** pages, records and documents are loaded again.
 - **Deleted pages** and pages you may no longer read (including a journal behind a PIN) leave the copy together with their records and files.
-- During a longer update, **Updating offline copy …** shows briefly in the bottom left corner.
+- Only with too little free storage, or a copy older than 7 days after a failed update, the bottom of the sidebar shows **Offline copy not up to date**. {since=0.16.0}
 - When the sign-in has expired, Flowplan does not update – the existing copy stays as it is.
 
 **Settings → Offline & devices** shows the state, for example “Offline copy updated 2 h ago · 312 pages · 85 MB”. **Update now** loads every page again. During a sync it shows the progress instead (“Creating the offline copy … 2 of 3”) and stays visible at the top; the settings that depend on the copy are greyed out until it is done. {since=0.12.3}
@@ -51,11 +51,11 @@ While Flowplan is open, it keeps the copy up to date on its own: at start, when 
 Without a connection, Flowplan also shows the date of the copy when it is older than 7 days (“Offline copy from Oct 12”).
 
 > [!NOTE]
-> Installed as an app (Chrome, Edge, Android), Flowplan also updates the copy in the background while the app is closed, when the browser allows it (Periodic Background Sync). The browser decides whether and how often – usually only for apps used often. Records and files never opened are loaded only by the open app.
+> Installed as an app (Chrome, Edge, Android), Flowplan also updates the copy in the background while the app is closed, when the browser allows it (Periodic Background Sync). The browser decides whether and how often. Records and files never opened are loaded only by the open app.
 
 ### Database records offline
 
-Changes to records without a connection appear in the views right away and are collected on the device. As soon as the connection is back, they go to the server one after another. If the server is briefly unreachable while they are sent – say, during a restart behind the proxy (answers 502, 503, 504, 429 or 408) –, the changes stay queued and go out on the next attempt instead of being discarded. If someone changed the same record in the meantime, Flowplan merges the changes field by field; if the same field was changed on both sides or the record was deleted, you decide in the conflict dialog.
+Changes to records without a connection appear in the views right away and are collected on the device. As soon as the connection is back, they go to the server one after another. If the server is briefly unreachable while they are sent (say, during a restart), the changes stay queued and go out on the next attempt instead of being discarded. If someone changed the same record in the meantime, Flowplan merges the changes field by field; if the same field was changed on both sides or the record was deleted, you decide in the conflict dialog.
 
 > [!NOTE]
 > A database's schema – properties and views – can only be changed with a connection.

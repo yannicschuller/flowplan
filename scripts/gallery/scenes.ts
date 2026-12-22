@@ -7050,6 +7050,26 @@ const errorScenes: Scene[] = [
     path: "#page=00000000-0000-4000-8000-000000000000",
   },
   {
+    id: "offline-copy-old",
+    group: "Errors",
+    title: "Offline copy not up to date (sidebar)",
+    path: "#home",
+    devices: ["desktop"],
+    // A stored copy from long ago (the gallery's clock stands at 15 October)
+    // whose update fails (#1514).
+    steps: async (page) => {
+      await page.context().route("**/api/offline/changes**", (route) => route.fulfill({ status: 503, body: "" }));
+      await page.evaluate(async () => {
+        const { user, workspace } = await (await fetch("/api/bootstrap")).json();
+        const marker = { user: user.id, workspace: workspace.id, since: Date.UTC(2026, 8, 28), lastRefresh: Date.UTC(2026, 8, 28), pages: 12, bytes: 1 };
+        await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
+      });
+      await page.reload();
+      await page.locator(".offline-copy-warning").waitFor({ timeout: 30_000 });
+    },
+    covers: ["components/offline-refresh.tsx"],
+  },
+  {
     id: "offline-banner",
     group: "Errors",
     title: "Offline banner",

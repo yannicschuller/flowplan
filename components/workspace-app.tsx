@@ -129,7 +129,7 @@ import {
 } from "./offline";
 import { appCopyHolds } from "@/lib/offline-assets";
 import { BUILD_META } from "@/lib/stale-copy";
-import { useOfflineRefresh } from "./offline-refresh";
+import { OfflineCopyWarning, useOfflineRefresh } from "./offline-refresh";
 import { useDesktopOfflineKeep, useOfflineKeep } from "./use-offline-keep";
 import { optInDesktopChrome } from "@/lib/desktop-chrome";
 import type { KeepItem } from "@/lib/offline-keep";
@@ -3256,7 +3256,8 @@ export default function WorkspaceApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useTemplate]);
   // The offline copy follows the workspace while the app is open.
-  const offlineNotice = useOfflineRefresh(boot.user.id, online, !signedOut);
+  const offlineCopy = useOfflineRefresh(boot.user.id, online);
+  const offlineCopyWarning = <OfflineCopyWarning hint={signedOut ? null : offlineCopy.hint} updated={offlineCopy.updated} onOpen={() => closeNav()} />;
   // The iPhone, iPad and Android app offers offline use once and switches it
   // on through the page (lib/app-offline-offer.ts).
   const appOfflineNotice = useAppOfflineOffer(boot.user.id, boot.workspace.id, !!boot.workspace.guest, !!boot.user.demo);
@@ -7603,6 +7604,7 @@ export default function WorkspaceApp({
           {/* On a phone in the hand "Mehr" is an entry of the list, right
               below the spaces – no bar of its own above the tab bar (#629);
               "Erste Schritte" follows it. */}
+          {touchPhone && offlineCopyWarning}
           {touchPhone && sidebarMore}
           {touchPhone && gettingStarted}
           {stackedMenu && (
@@ -7613,6 +7615,7 @@ export default function WorkspaceApp({
             "Erste Schritte" (#629, above); elsewhere they stay below it. */}
         {!touchPhone && (
           <div className="sidebar-bottom">
+            {offlineCopyWarning}
             {/* "App installieren" in the browser (#1374, lib/install-hint.ts). */}
             <InstallHint
               count={boot.installHint}
@@ -7728,7 +7731,7 @@ export default function WorkspaceApp({
         <LimitsNotice boot={boot} />
         {/* Marked for deletion, address unconfirmed (#436). */}
         {boot.pendingDeletion && <UnconfirmedDeletionNotice due={boot.pendingDeletion.due} />}
-        {offlineNotice}
+        {offlineCopy.note}
         {appOfflineNotice}
         {signedOut && (
           <div className="offline-banner signed-out-banner" role="alert">
