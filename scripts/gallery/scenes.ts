@@ -1695,9 +1695,9 @@ const pages: Scene[] = [
     },
   },
   {
-    id: "admin-rooms",
+    id: "admin-rooms-list",
     group: "Admin",
-    title: "Rooms",
+    title: "Rooms – a few rooms",
     covers: ["components/settings/admin/rooms.tsx", "lib/settings-sections.ts", "app/rooms.css"],
     steps: async (page, ctx) => {
       await routeRooms(page);
