@@ -274,6 +274,7 @@ import {
 } from "./row-order-server";
 import { remapViewReferences } from "./view-references";
 import { remapLinkedAttributes } from "./linked-view-references";
+import { remapFlowletBindings, templateFlowlets } from "./flowlet-copy";
 import { transformFilterGroup } from "./database-filters";
 import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
@@ -797,7 +798,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
   // Workflows start from the gallery's templates (lib/workflows/templates.ts)
   // or an export (lib/workflows/portable.ts), not from saved page templates.
   if (p.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.");
-  return (
+  return templateFlowlets(
     p.kind === "database"
       ? JSON.stringify({
           appearance: pageAppearance(p),
@@ -2072,6 +2073,7 @@ async function runCommand(
                 };
               },
             );
+            remapFlowletBindings(attrs, mapped);
             if (attrs.href) {
               // Page links and block links (#88) to copied pages.
               const match = /^\/?#page=([^&]+)((?:&block=[\w-]{1,64})?)$/.exec(attrs.href);

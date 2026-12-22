@@ -276,6 +276,8 @@ export function ReadOnlyDocument({
         editable: false,
         shareToken,
         pageId,
+        rowId,
+        blockId: () => element.dataset.blockId || "",
         title: () => title,
         block: () => element.dataset.blockId,
       }),

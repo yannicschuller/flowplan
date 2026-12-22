@@ -42,18 +42,22 @@ const samePlace = (a: FlowletPlacement | undefined, b: FlowletPlacement) => !!a 
 export function keepStored<T extends FlowletPlacement>(next: T, stored: FlowletPlacement | undefined): T {
   return samePlace(stored, next) ? { ...next, bindings: stored!.bindings, data: stored!.data } : next;
 }
-// Bindings of a copied page: to the databases copied along.
+// Bindings of a copied page follow the databases copied along; every other
+// one is cleared (as in documents, lib/flowlet-copy.ts).
 export function movedBindings(text: string, pageIds: ReadonlyMap<string, string>): string {
-  const bindings = decodeBindings(text);
-  for (const binding of Object.values(bindings)) binding.database = pageIds.get(binding.database) ?? binding.database;
+  const bindings = Object.fromEntries(Object.entries(decodeBindings(text)).flatMap(([source, binding]) => (pageIds.has(binding.database) ? [[source, { ...binding, database: pageIds.get(binding.database)! }]] : [])));
   return Object.keys(bindings).length ? JSON.stringify(bindings) : "";
 }
+// The same for the views of a copied database.
+export const movedViews = <V extends { flowlet?: FlowletPlacement }>(views: V[], pageIds: ReadonlyMap<string, string>): V[] =>
+  views.map((v) => (v.flowlet ? { ...v, flowlet: { ...v.flowlet, bindings: movedBindings(v.flowlet.bindings, pageIds) } } : v));
 // The database view "Flowlet": its first data source is this view, whatever
-// is stored; the properties mapped in it stay.
+// is stored; the properties mapped in it stay (an imported copy has other
+// page ids and the same property ids; the server skips missing ones).
 export function viewBindings(text: string, source: string | undefined, database: string, view: string): string {
   const bindings: Bindings = decodeBindings(text);
   if (!source) return storedBindings(text);
-  bindings[source] = { database, view, properties: bindings[source]?.database === database ? bindings[source].properties : {} };
+  bindings[source] = { database, view, properties: bindings[source]?.properties ?? {} };
   return JSON.stringify(bindings);
 }
 

@@ -27,6 +27,8 @@ import { displayText } from "@/lib/field-format";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { fileIdOf, fileUrls } from "@/lib/file-cells";
 import { publicPluginIds } from "@/lib/plugins";
+import { flowletIdsIn } from "@/lib/flowlet-copy";
+import { withFlowletFigures } from "@/lib/flowlet-snapshots";
 import { cleanHtml } from "@/lib/document-server";
 import { workspaceLook } from "@/lib/workspace-fonts";
 import { one } from "@/lib/db";
@@ -108,6 +110,11 @@ export async function renderPublicRecord(scope: RecordScope) {
           return { tagName, attribs: attrs };
         })
       : value;
+  const recordDocument = async () => {
+    const published = await publishedHtml(html, token, pages);
+    for (const flowlet of await flowletIdsIn(published)) shownPlugins.add(flowlet);
+    return await withFlowletFigures(withPlugins(await withInkPictures(published, page, { row: row.id })), { page, rowId: row.id });
+  };
   const properties = shown.length > 0 && (
     <dl className="public-properties">
       {await mapAsync(shown, async (f) => (
@@ -139,7 +146,7 @@ export async function renderPublicRecord(scope: RecordScope) {
         shareToken={token}
         linkPages={linkPages}
         title={title}
-        html={withPlugins(await withInkPictures(await publishedHtml(html, token, pages), page, { row: row.id }))}
+        html={await recordDocument()}
       />
       {subPagesPlace === "bottom" && subPages}
     </>

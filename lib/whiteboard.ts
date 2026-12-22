@@ -1,3 +1,4 @@
+import { movedBindings } from "./flowlet-surfaces";
 import * as Y from "yjs";
 import { z } from "zod";
 import { all, id, one, run, nowText, sql } from "./db";
@@ -308,6 +309,8 @@ export async function writeWhiteboard(
             key,
             key === "pageId" && typeof value === "string"
               ? pageIds?.get(value) || value
+              : key === "flowletBindings" && typeof value === "string"
+              ? movedBindings(value, pageIds ?? new Map())
               : key === "rowId" && typeof value === "string"
                 ? rowIds?.get(value) || value
                 : key === "src" && typeof value === "string"

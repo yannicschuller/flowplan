@@ -57,7 +57,7 @@ A Flowlet names the places each of its blocks is made for; it is offered only th
 
 - **On a whiteboard** the Flowlet only shows until you press **Use** or double-click it: panning, zooming, selecting and the Pencil stay the board's. **Esc**, a click elsewhere or another tool ends it. Flowlets out of sight are unloaded after a few seconds, and at most 12 run at a time.
 - **State** is at most 16 KB per tile, view or element. Changing it needs edit rights on the page; on a whiteboard it is no undo step of the board.
-- **Without an account** there is no frame: visitors of a link or publication see at most the Flowlet's name. [Displays](/displays) leave Flowlets out. Flowlet views do not exist in linked databases.
+- **Without an account** there is no frame: visitors of a link or publication see at most the Flowlet's name; [still pictures](/flowlet-still-pictures) exist only for blocks in documents and records. [Displays](/displays) leave Flowlets out. Flowlet views do not exist in linked databases.
 - An older app shows a placeholder and keeps the settings.
 
 ## What a Flowlet may do – and what not {since=0.16.0}
@@ -68,6 +68,7 @@ A Flowlet names the places each of its blocks is made for; it is offered only th
 | `records.subscribe` | Hear when these records change. |
 | `records.update` | Change mapped properties of records. |
 | `records.create` | Create records. |
+| `snapshot` | Provide a [still picture](/flowlet-still-pictures) for published pages and exports when someone asks for it. |
 | `page.read` | The title of the page the block is on. |
 | `workflow.trigger` | Start [workflows](/flowlet-development#events) with the events the manifest declares. |
 | `user.self` | The reader's id and name – optional, only when ticked. |
@@ -76,7 +77,7 @@ A Flowlet names the places each of its blocks is made for; it is offered only th
 
 Deleting records is not possible – there is no such permission.
 
-Everything runs with the reader's rights: private records and properties with a read rule are never sent, properties a person may not change stay unchanged, viewers only read. The block's own state (at most 64 KB) is stored in the page and changed only by people with edit rights. Flowlets do not appear on [published pages](/publishing) yet.
+Everything runs with the reader's rights: private records and properties with a read rule are never sent, properties a person may not change stay unchanged, viewers only read. The block's own state (at most 64 KB) is stored in the page and changed only by people with edit rights. A Flowlet does not run on [published pages](/publishing), in links and in exports: its [still picture](/flowlet-still-pictures) stands there.
 
 ### Security model
 
@@ -166,6 +167,7 @@ No inline scripts or styles: the policy only allows files. The stylesheet brings
 | `flowlet.emit(event, values)` | Reports an [event](/flowlet-development#events) to workflows. |
 | `flowlet.live.send(data)`, `.on(fn)` | With permission `live`: a short message to the others who have the same block open; `fn` gets `{ from: { id }, data }`. |
 | `flowlet.context()` | Theme, locale, `surface` (the place), and with permission `page` and `user`. |
+| `flowlet.snapshot.provide(fn)` | The function that provides the [still picture](/flowlet-still-pictures#provide-a-still-picture). |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Opens a page or a record. |
 | `flowlet.openUrl(url)` | Opens an `http(s)` address after the reader confirms. |
 | `flowlet.toast(text, "info" \| "error")` | A short message in Flowplan. |
@@ -174,4 +176,4 @@ Live messages are for what passes – cursors, "is typing", a started timer. The
 
 Filter operators: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Only mapped properties can be filtered and sorted. Resizing happens by itself.
 
-Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `event.emit`, `page.open`, `url.open`, `live.send` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.
+Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `event.emit`, `snapshot.set`, `page.open`, `url.open`, `live.send` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.

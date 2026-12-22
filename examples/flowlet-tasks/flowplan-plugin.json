@@ -18,6 +18,6 @@
       }
     }
   },
-  "grants": ["records.read", "records.subscribe", "records.update", "records.create"],
+  "grants": ["records.read", "records.subscribe", "records.update", "records.create", "snapshot"],
   "size": { "height": 220, "maxHeight": 800 }
 }

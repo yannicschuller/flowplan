@@ -179,7 +179,7 @@ test("database view: state without a new version, a schema save keeps it, not in
   assert.equal(await save(owner, { pageId: doc }), 400);
   // The first source is always the view itself, whatever is stored.
   const forced = JSON.parse(surfaces.viewBindings(JSON.stringify({ tasks: { database: doc, view: "x", properties: { title: "a" } } }), "tasks", db, "flow"));
-  assert.deepEqual(forced.tasks, { database: db, view: "flow", properties: {} });
+  assert.deepEqual(forced.tasks, { database: db, view: "flow", properties: { title: "a" } });
 });
 
 test("switched off: Flowlets cannot be saved, what is stored stays", async () => {
@@ -356,6 +356,26 @@ test("live: at most ten messages a second, and nothing is stored", async () => {
     const rows = await all<Record<string, unknown>>(`SELECT * FROM "${name}"`).catch(() => []);
     assert.ok(!JSON.stringify(rows).includes(marker), name);
   }
+});
+
+test("copies: bindings of tiles, views and board elements follow databases copied along, others are cleared", async () => {
+  const bindings = JSON.stringify({ tasks: binding() });
+  assert.equal(surfaces.movedBindings(bindings, new Map()), "");
+  assert.equal(surfaces.movedViews([{ flowlet: placement({ bindings }) }], new Map([[db, doc]]))[0].flowlet!.bindings, JSON.stringify({ tasks: { ...binding(), database: doc } }));
+  const { writeWhiteboard } = await import("../lib/whiteboard");
+  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Copy", kind: "whiteboard" })).id as string;
+  const from = new Y.Doc();
+  from.getMap("items").set("f", new Y.Map<unknown>(Object.entries({ type: "embed", x: 0, y: 0, w: 300, h: 200, z: 1, flowlet: { pluginId, blockType: "tasks", label: "Task list" }, flowletBindings: bindings, flowletData: '{"n":1}' })));
+  const read = async () => {
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", page))!.state);
+    return (copy.getMap("items").get("f") as Y.Map<unknown>).toJSON();
+  };
+  await writeWhiteboard(page, Y.encodeStateAsUpdate(from), new Map([[db, doc]]));
+  assert.equal((await read()).flowletBindings, JSON.stringify({ tasks: { ...binding(), database: doc } }));
+  assert.equal((await read()).flowletData, '{"n":1}');
+  await writeWhiteboard(page, Y.encodeStateAsUpdate(from));
+  assert.equal((await read()).flowletBindings, "");
 });
 
 test("published databases: a Flowlet view is no layout for visitors", async () => {

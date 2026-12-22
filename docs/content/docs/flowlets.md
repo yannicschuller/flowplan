@@ -57,7 +57,7 @@ Ein Flowlet nennt für jeden seiner Blöcke die Orte, für die er gemacht ist; n
 
 - **Auf einem Whiteboard** zeigt das Flowlet nur an, bis du **Bedienen** drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. **Esc**, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.
 - **Der Zustand** ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.
-- **Ohne Konto** gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen. [Bildschirme](/displays) lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.
+- **Ohne Konto** gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen; [Standbilder](/flowlet-still-pictures) gibt es nur für Blöcke in Dokumenten und Einträgen. [Bildschirme](/displays) lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.
 - Eine ältere App zeigt einen Platzhalter und behält die Einstellungen.
 
 ## Was ein Flowlet darf – und was nicht {since=0.16.0}
@@ -68,6 +68,7 @@ Ein Flowlet nennt für jeden seiner Blöcke die Orte, für die er gemacht ist; n
 | `records.subscribe` | Mitbekommen, wenn sich diese Datensätze ändern. |
 | `records.update` | Zugeordnete Eigenschaften von Datensätzen ändern. |
 | `records.create` | Datensätze anlegen. |
+| `snapshot` | Ein [Standbild](/flowlet-still-pictures) für veröffentlichte Seiten und Exporte liefern, wenn jemand es anfordert. |
 | `page.read` | Der Titel der Seite, auf der der Block steht. |
 | `workflow.trigger` | [Workflows](/flowlet-development#ereignisse) mit den Ereignissen starten, die das Manifest nennt. |
 | `user.self` | Kennung und Name der lesenden Person – freiwillig, nur angehakt. |
@@ -76,7 +77,7 @@ Ein Flowlet nennt für jeden seiner Blöcke die Orte, für die er gemacht ist; n
 
 Datensätze löschen geht nicht – eine solche Berechtigung gibt es nicht.
 
-Alles läuft mit den Rechten der lesenden Person: Private Datensätze und Eigenschaften mit Leseregel werden nie gesendet, Eigenschaften, die jemand nicht ändern darf, bleiben unverändert, wer nur ansieht, liest nur. Der eigene Zustand des Blocks (höchstens 64 KB) liegt in der Seite und ändert sich nur durch Personen mit Bearbeitungsrecht. Auf [veröffentlichten Seiten](/publishing) erscheinen Flowlets noch nicht.
+Alles läuft mit den Rechten der lesenden Person: Private Datensätze und Eigenschaften mit Leseregel werden nie gesendet, Eigenschaften, die jemand nicht ändern darf, bleiben unverändert, wer nur ansieht, liest nur. Der eigene Zustand des Blocks (höchstens 64 KB) liegt in der Seite und ändert sich nur durch Personen mit Bearbeitungsrecht. Auf [veröffentlichten Seiten](/publishing), in Links und Exporten läuft ein Flowlet nicht: Dort steht sein [Standbild](/flowlet-still-pictures).
 
 ### Sicherheitsmodell
 
@@ -166,6 +167,7 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.emit(event, values)` | Meldet ein [Ereignis](/flowlet-development#ereignisse) an Workflows. |
 | `flowlet.live.send(data)`, `.on(fn)` | Mit Berechtigung `live`: eine kurze Nachricht an die anderen, die denselben Block offen haben; `fn` bekommt `{ from: { id }, data }`. |
 | `flowlet.context()` | Thema, Sprache, `surface` (der Ort) und mit Berechtigung `page` und `user`. |
+| `flowlet.snapshot.provide(fn)` | Die Funktion, die das [Standbild](/flowlet-still-pictures#ein-standbild-liefern) liefert. |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. |
 | `flowlet.openUrl(url)` | Öffnet eine `http(s)`-Adresse, nachdem die lesende Person bestätigt. |
 | `flowlet.toast(text, "info" \| "error")` | Eine kurze Meldung in Flowplan. |
@@ -174,4 +176,4 @@ Live-Nachrichten sind für Flüchtiges – Mauszeiger, „schreibt gerade“, ei
 
 Filteroperatoren: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Filtern und sortieren lässt sich nur nach zugeordneten Eigenschaften. Die Höhe passt sich von selbst an.
 
-Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `event.emit`, `page.open`, `url.open`, `live.send` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.
+Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `event.emit`, `snapshot.set`, `page.open`, `url.open`, `live.send` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.

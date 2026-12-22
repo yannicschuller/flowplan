@@ -76,6 +76,7 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
   var parentWindow = window.parent;
   var nonce = null, seq = 0, info = null;
   var pending = {}, listeners = { data: [], context: [], live: [] }, subscriptions = {};
+  var snapshotOf = null;
   var resolveReady;
   var ready = new Promise(function (resolve) { resolveReady = resolve; });
   function send(message) {
@@ -154,6 +155,13 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       emit("context", message.context);
     } else if (message.type === "live.message") {
       emit("live", { from: message.from, data: message.data });
+    } else if (message.type === "snapshot.request") {
+      // The page asks for a still picture: what the Flowlet's function returns, else none.
+      Promise.resolve()
+        .then(function () { return snapshotOf ? snapshotOf() : null; })
+        .catch(function () { return null; })
+        .then(function (snapshot) { return request("snapshot.set", { snapshot: snapshot === undefined ? null : snapshot }); })
+        .catch(function (e) { setTimeout(function () { throw e; }); });
     } else if (message.type === "records") {
       var subscription = subscriptions[message.subscription];
       if (subscription) subscription(message.result);
@@ -194,6 +202,10 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
     live: {
       send: function (data) { return request("live.send", { data: data === undefined ? null : data }); },
       on: function (fn) { return window.flowlet.on("live", fn); }
+    },
+    snapshot: {
+      provide: function (fn) { snapshotOf = typeof fn === "function" ? fn : null; },
+      set: function (snapshot) { return request("snapshot.set", { snapshot: snapshot }); }
     },
     emit: function (event, values) { return request("event.emit", { event: String(event), values: values || {} }); },
     openPage: function (pageId) { return request("page.open", { pageId: pageId }); },

@@ -4825,6 +4825,11 @@ UploadFlowletForm = TypedDict("UploadFlowletForm", {
     "file": Required[FormFile],
 }, total=False)
 
+FlowletSnapshotsQuery = TypedDict("FlowletSnapshotsQuery", {
+    "page": Required[str],  # Page ID (of a record: its database)
+    "row": str,  # Record whose document has the blocks
+}, total=False)
+
 QueryPluginDatabaseQuery = TypedDict("QueryPluginDatabaseQuery", {
     "page": Required[str],  # Page with the plugin block
     "database": Required[str],  # Page ID of the granted database
@@ -5880,6 +5885,14 @@ class FlowplanClient:
     def upload_flowlet(self, form: "UploadFlowletForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Upload a Flowlet bundle (a ZIP) — Workspace owners and members of a group with the permission `flowlets.create`. A ZIP of at most 5 MB with `flowplan-plugin.json` (`manifestVersion: 2`) and the files it serves (at most 200 files, 2 MB each, 10 MB unpacked, known types only). Without `flowletId` a new Flowlet whose version is active at once; with it a new version, activated with `flowlet.activate`. Versions are immutable and named by the SHA-256 of their files. (POST /api/flowlets)"""
         return self._json("POST", "/api/flowlets", form=dict(form), headers=headers)
+
+    def flowlet_snapshots(self, query: "FlowletSnapshotsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Still pictures of a page's Flowlets — What published pages, exports and print show in place of each Flowlet's block: when it was taken and its HTML. For whoever may read the page (with `row`: the record). (GET /api/flowlets/snapshots)"""
+        return self._json("GET", "/api/flowlets/snapshots", query=dict(query) if query else None, headers=headers)
+
+    def save_flowlet_snapshot(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Store or remove the still picture of a Flowlet's block — In the browser only (API tokens are refused), by someone who may edit the page, after the notice that visitors will see it. Needs the approved grant `snapshot`. `snapshot`: `{ parts: [...] }` of at most 100 KB (`text`, `heading`, `list`, `table`, `bars`, `image` as a PNG, JPEG or WebP data URI), or null to remove it. (POST /api/flowlets/snapshot)"""
+        return self._json("POST", "/api/flowlets/snapshot", json_body=body, headers=headers)
 
     def flowlet_records(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. A binding with a `view` applies its filter and sort; `view` in a query is what the reader searches and filters by in that view (`search`, `searchIn`, `filters`). (POST /api/flowlets/records)"""

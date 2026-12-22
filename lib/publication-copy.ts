@@ -1,4 +1,5 @@
 import { ct } from "./content-locale";
+import { withoutFlowletData } from "./flowlet-copy";
 import { embedPageId } from "./page-embed";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { quotaCheckpoint } from "./instance-ops";
@@ -153,8 +154,8 @@ export async function copyPublication(user: Identity, input: unknown) {
     const copied = await copyFile(url);
     return copied ? viewSource(copied, splitViewSource(url).view, "#") : copied;
   };
-  const rewriteHtml = (html: string) =>
-    cleanHtmlAsync(html, async (tagName, attribs) => {
+  const rewriteHtml = async (html: string) =>
+    await cleanHtmlAsync(await withoutFlowletData(cleanHtml(html)), async (tagName, attribs) => {
       const attrs = { ...attribs };
       // Linked database blocks point at sources the visitor cannot read.
       if (attrs["data-linked-database"]) {

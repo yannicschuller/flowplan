@@ -92,6 +92,9 @@ const exact: Record<string, string> = {
   "Flowlets lesen, ändern und erstellen Datensätze – löschen können sie nicht.": "Flowlets read, change and create records – they can't delete them.",
   "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.": "This Flowlet waits for its permissions to be approved.",
   "Für Flowlets nicht verfügbar.": "Not available for Flowlets.",
+  "Standbilder gibt es nur in Dokumenten.": "Still pictures only exist in documents.",
+  "Das Standbild des Flowlets ist ungültig oder größer als 100 KB.": "The Flowlet's still picture is invalid or larger than 100 KB.",
+  "Höchstens 50 Standbilder je Seite.": "At most 50 still pictures per page.",
   "Höchstens 200 Dateien je Flowlet-Paket.": "At most 200 files per Flowlet bundle.",
   // Its actions and events (lib/flowlet-actions.ts, lib/workflows/nodes/flowlet.ts).
   "Diese Aktion gibt es in der aktiven Version des Flowlets nicht.": "The Flowlet's active version does not have this action.",

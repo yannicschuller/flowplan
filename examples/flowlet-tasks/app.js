@@ -87,6 +87,24 @@
     app.replaceChildren(el("p", text, "hint fp-muted"));
   }
 
+  // The still picture for published pages, exports and print: plain parts,
+  // never HTML. Flowplan asks for it when someone presses "Refresh still picture".
+  flowlet.snapshot.provide(function () {
+    var shown = records.filter(function (r) { return showDone || !r.values.done; }).slice(0, 200);
+    if (!shown.length) return { parts: [{ type: "text", text: "No open tasks.", tone: "muted" }] };
+    return {
+      parts: [
+        {
+          type: "list",
+          items: shown.map(function (r) {
+            var due = r.values.due ? " (" + String(r.values.due).slice(0, 10) + ")" : "";
+            return { text: String(r.values.title || "Untitled").slice(0, 400) + due, checked: !!r.values.done };
+          }),
+        },
+      ],
+    };
+  });
+
   flowlet.ready.then(function (init) {
     info = init;
     showDone = !!(init.data && init.data.showDone);
