@@ -97,9 +97,9 @@ test("signing in with e-mail and password; failed attempts are limited", async (
   assert.ok(await auth.passwordLogin({ email: "ana@example.test", password: "ein-langes-passwort" }, "10.0.1.1", "de"));
   // Spread over many addresses, the account's ceiling still applies.
   const now = Date.now();
-  for (let i = 0; i < auth.LIMITS.name; i++) await run("INSERT INTO login_failures(key,at) VALUES(?,?)", "email:ziel@example.test", now);
+  for (let i = 0; i < auth.LIMITS.name; i++) await run("INSERT INTO login_failures(key,at) VALUES(?,?)", await auth.loginKey("email", "ziel@example.test"), now);
   await assert.rejects(auth.passwordLogin({ email: "ziel@example.test", password: "noch-einer" }, "10.0.2.9", "de"), /Zu viele Versuche/);
-  await run("DELETE FROM login_failures WHERE key LIKE 'email:ziel@%'");
+  await run("DELETE FROM login_failures WHERE key LIKE 'email:#%'");
   // Without a proxy address (""), failures count per account only: 30 wrong
   // passwords for one address do not lock everyone else out.
   for (let i = 0; i < 31; i++)

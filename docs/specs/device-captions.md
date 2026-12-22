@@ -75,6 +75,8 @@ type Availability = {
 - `languages`: BCP 47 tags with a hyphen (`de-DE`, `zh-Hant-TW`), at most 200.
   `ready: false`: the model can be downloaded with `download`. With
   `available: true` there is at least one language.
+- On Apple systems the speech recognition permission counts for every engine,
+  SpeechAnalyzer included: who refused it is not recognised.
 - `available` is about the device, not the permission: a denied permission
   keeps `available: true` with `permission: "denied"`.
 - Answers within a second. The page asks once, again after `onChange`, when
@@ -110,7 +112,7 @@ type Request = {
   the shell must take sound **faster than real time**.
 - `purpose`: `captions` wants low latency, `transcript` accuracy. Both want
   punctuation where the recogniser offers it.
-- One id at a time is enough. If the shell cannot do two, the second `start`
+- One id at a time is enough, for the whole app: a second window gets `busy`. If the shell cannot do two, the second `start`
   rejects with `busy`; the running one goes on.
 - A system limit on the length of one recognition (Apple's one minute,
   Android's end at a pause) is the shell's business: it settles what it has as
@@ -132,7 +134,8 @@ type Event =
   never repeated in a later utterance.
 - `start`, `end`: milliseconds of **sound** since this `start` (with
   `audio: "page"`: of the samples received, not the clock). Wanted for
-  `transcript`; without them the page takes its own clock.
+  `transcript`; without them (Android's recogniser gives none) the page takes
+  its own clock.
 - Silence brings no event, and no empty text.
 - `error` ends the recognition of this id; nothing follows. It comes only
   after `start` has resolved (before that, `start` rejects).
@@ -142,7 +145,8 @@ type Event =
 - `stop`: no more sound comes; the shell settles what it has, delivers the
   last `final` **before** the promise resolves, and releases everything. At
   most 15 seconds, then the page goes on without it. An unknown id resolves.
-- `cancel`: at once, without further events. Unknown ids are ignored.
+- `cancel`: at once, without further events. Unknown ids are ignored. A `start`
+  that has not resolved yet rejects with `error`; the page takes no notice of it.
 - **Mute is `stop`, unmute a new `start`** with a new id. There is no paused
   state in which the shell might still listen. The same holds for the pause of
   a recording and for changing the microphone.
@@ -159,7 +163,8 @@ type Event =
 | `interrupted` | a phone call, the app in the background, audio session lost | tries again after a second |
 | `error` | anything else | tries again after a second |
 
-"Tries again" at most twice within a minute. "Gives up": the instance's
+"Tries again" at most twice within a minute, and once more when the page is
+in front again after `interrupted`. "Gives up": the instance's
 Whisper takes over for the rest of the call where it may; in an encrypted
 space, or without Whisper, there are no captions of this person, and the call
 says so with **Try again**.
@@ -257,6 +262,8 @@ microphone track of the call itself:
   action `caption`, and `speech: true` in the media state. The rules for
   lines in section 3 and for mute in 2.5 apply. When recognition fails, it
   drops `speech` and may send sound as before if `captionInfo.server`.
+- Until the page hands a call to the app, calls run in the web view and use the
+  bridge of section 2; the native track needs no recognition before that.
 - **Encrypted spaces: open.** The space's key lives only in the web page
   while it is unlocked, and the app has no copy. Until this is decided, a
   native call in an encrypted space sends no captions and does not set

@@ -115,8 +115,11 @@ export const limitKey = async (purpose: string, address: string) => {
   return await keyed(purpose, `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`);
 };
 // "maria@example.com" → "ma***@example.com"; names keep two letters.
+// "#…" is the hash of something that is no account here (loginKey in
+// lib/local-auth.ts): nothing of it is shown.
 export function maskSubject(subject: string) {
   const value = subject.trim().slice(0, 200);
+  if (value.startsWith("#")) return "***";
   const at = value.indexOf("@");
   if (at > 0) return `${value.slice(0, Math.min(2, at))}***${value.slice(at)}`;
   return value.length > 2 ? `${value.slice(0, 2)}***` : "***";

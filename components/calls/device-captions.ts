@@ -91,13 +91,18 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const failures = useRef(new FailureCount());
+  // Given up because the app was in the background (or a phone call came).
+  const interrupted = useRef(false);
 
   useEffect(() => {
     if (!joined) return;
     void checkSpeech();
     // Back from the system's settings: a permission may have changed.
     const again = () => {
-      if (document.visibilityState === "visible") void checkSpeech(true);
+      if (document.visibilityState !== "visible") return;
+      void checkSpeech(true);
+      // In front again: what ended with that starts anew.
+      if (interrupted.current) retry();
     };
     document.addEventListener("visibilitychange", again);
     return () => document.removeEventListener("visibilitychange", again);
@@ -117,6 +122,7 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
   }, [path, block, key, speech, tag, ready]);
   useEffect(() => {
     retry = () => {
+      interrupted.current = false;
       failures.current.reset();
       setFailed(false);
       setAttempt((n) => n + 1);
@@ -185,7 +191,10 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
           // What it could not do may be known now (permission, language).
           void checkSpeech(true);
           if (failures.current.again(code, Date.now())) resume = Date.now() + 1000;
-          else setFailed(true);
+          else {
+            interrupted.current = code === "interrupted";
+            setFailed(true);
+          }
         },
       });
     };

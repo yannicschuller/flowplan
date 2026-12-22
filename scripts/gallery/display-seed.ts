@@ -276,5 +276,5 @@ export const share = (active: string | null = null, room = "share.1"): NonNullab
   code: "7K4M2QXP",
   url: "https://flowplan.example/share-screen/7K4M2QXP",
   expiresAt: AT + 15 * MINUTE,
-  active: active ? { name: active, media: { url: "wss://livekit.example", token: `x.${Buffer.from(JSON.stringify({ video: { room } })).toString("base64url")}.${Math.random()}`, expiresAt: AT + 240 * MINUTE } } : null,
+  active: active ? { id: room, name: active, media: { url: "wss://livekit.example", token: `x.${Buffer.from(JSON.stringify({ video: { room } })).toString("base64url")}.${Math.random()}`, expiresAt: AT + 240 * MINUTE } } : null,
 });

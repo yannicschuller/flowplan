@@ -24,7 +24,7 @@ import { z } from "zod";
 import { all, audit, id, one, run, transaction } from "./db";
 import { HttpError, adminGroup } from "./auth";
 import { addressKey } from "./client-address";
-import { beginAttempt, clearFailures, localLoginEnabled, passwordLogin, slowDown } from "./local-auth";
+import { beginAttempt, clearFailures, localLoginEnabled, loginKey, passwordLogin, slowDown } from "./local-auth";
 import { reapplySsoUser } from "./sso-mappings";
 import { setUserDisabled } from "./account-deletion";
 import { wakeByProvider } from "./dormant-accounts";
@@ -149,7 +149,8 @@ export async function ldapPasswordLogin(identifier: string, password: string, ad
   const config = ldapConfig();
   if (!config) throw new HttpError(403, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
   const name = identifier.trim();
-  const keys = [...addressKey("ip", address), `ldap:${name.toLowerCase()}`];
+  const key = await loginKey("ldap", name);
+  const keys = [...addressKey("ip", address), key];
   const attempt = await beginAttempt(keys);
   if (!attempt) throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
   const wrong = async () => {
@@ -190,7 +191,7 @@ export async function ldapPasswordLogin(identifier: string, password: string, ad
   if (entryLocked(entry)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
   const groups = groupNames(entry, config.groupAttribute);
   const userId = await transaction(async () => await linkAccount(entry, name, groups, t));
-  await clearFailures(`ldap:${name.toLowerCase()}`);
+  await clearFailures(key);
   return { userId, groups };
 }
 

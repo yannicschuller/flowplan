@@ -14,7 +14,7 @@ import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
-import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
+import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, nativeSignedIn, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
 import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
@@ -1992,6 +1992,7 @@ export default function WorkspaceApp({
   // "Back" in the apps (swipe from the edge, Android's back): closes what is
   // open, then goes up and to the place before (lib/app-back.ts).
   useEffect(() => (nativeApp() ? installAppBack() : undefined), []);
+  useEffect(() => nativeSignedIn(), []);
   // Back and forward (#125, lib/history-nav.ts): the arrows in the top bar
   // follow the tab's history; the desktop app's menu, swipe and mouse
   // buttons come through its bridge. Once per command, also when the key
