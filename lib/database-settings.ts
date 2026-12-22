@@ -1,5 +1,6 @@
 // Stored settings of a database (lib/database-settings-schema.ts).
 import { z } from "zod";
+import { batchFact } from "./batch-facts";
 import { one, run } from "./db";
 import { HttpError } from "./auth";
 import { settingsSchema, type Automation, type DatabaseSettings, type TaskAction } from "./database-settings-schema";
@@ -12,7 +13,7 @@ import type { Field, Identity, Page } from "./types";
 const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
 
 export async function databaseSettings(pageId: string): Promise<DatabaseSettings> {
-  const raw = await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId);
+  const raw = await batchFact(`settings:${pageId}`, () => one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId));
   try {
     return settingsSchema.parse(JSON.parse(raw?.settings || "{}"));
   } catch {
