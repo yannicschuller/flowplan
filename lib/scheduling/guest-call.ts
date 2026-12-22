@@ -33,7 +33,7 @@ const fail = (status: number, message: string): never => {
   throw new HttpError(status, message);
 };
 
-registerCallExtras({
+registerCallExtras("guests", {
   list: async (callId) =>
     (await all<GuestRow>("SELECT * FROM sched_guests WHERE call_id=? AND state='incall' AND seen_at>=? ORDER BY created_at", callId, Date.now() - STALE_MS)).map((g) => {
       let media = { mic: false, cam: false, screen: false };

@@ -78,7 +78,7 @@ export const roomCall = async (roomId: string, now: number) => await one<CallRoo
 const sharesIn = async (row: CallRoomRow) =>
   await all<ShareDevice>("SELECT id,started_at FROM display_shares WHERE display_id=? AND call_id=? AND started_at IS NOT NULL AND seen_at>=? ORDER BY started_at", row.display_id, row.call_id, Date.now() - STALE_MS);
 
-registerCallExtras({
+registerCallExtras("rooms", {
   async changed(call, ended) {
     // The call is gone, and with it every room it was sent to.
     if (ended) for (const send of await sendsOf(call.id)) await finishSend(send);
@@ -196,7 +196,7 @@ export async function sendsRound(now: number) {
 }
 // With the members' keepalives, every 15 seconds: who is no longer there or
 // allowed is out; a webinar switched on or off changes who may speak.
-registerCallTick(async (call, now, ended) => {
+registerCallTick("rooms", async (call, now, ended) => {
   if (ended) return;
   for (const row of await all<CallRoomRow>("SELECT * FROM call_rooms WHERE call_id=?", call.id)) {
     if (!(await stillAllowed(row, call, now))) {

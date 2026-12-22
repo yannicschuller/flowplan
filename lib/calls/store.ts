@@ -734,15 +734,16 @@ export async function participant(user: Identity, callId: string, clientId: stri
 // Hooks of the media features (lib/calls/media.ts): what follows when
 // someone leaves or a keepalive passes – a consent completed by a leaver,
 // a lapsed request, a breakout timer run out, a recording of a call that
-// ended. Registered there, so this module stays free of them.
+// ended. Registered there, so this module stays free of them; by name, as
+// a module the build loads twice registers twice (./extras.ts).
 type CallTick = (row: CallRow, now: number, ended: boolean) => Promise<void>;
-const tickHooks = ((globalThis as { flowplanCallTicks?: Set<CallTick> }).flowplanCallTicks ??= new Set());
-export function registerCallTick(hook: CallTick) {
-  tickHooks.add(hook);
+const tickHooks: Map<string, CallTick> = ((globalThis as { flowplanCallTicks?: Map<string, CallTick> }).flowplanCallTicks ??= new Map());
+export function registerCallTick(name: string, hook: CallTick) {
+  tickHooks.set(name, hook);
 }
 async function ticks(row: CallRow, now: number, ended: boolean) {
   await loadExtras();
-  for (const hook of tickHooks)
+  for (const hook of tickHooks.values())
     try {
       await hook(row, now, ended);
     } catch (error) {
@@ -953,12 +954,12 @@ export type RingHook = (ring: {
   to: string[];
   quiet: string[];
 }) => void | Promise<void>;
-const runtime = globalThis as { flowplanCallRingHooks?: Set<RingHook>; flowplanCallRings?: Map<string, number> };
-const ringHooks = (runtime.flowplanCallRingHooks ??= new Set());
+const runtime = globalThis as { flowplanCallRingHooks?: Map<string, RingHook>; flowplanCallRings?: Map<string, number> };
+const ringHooks: Map<string, RingHook> = (runtime.flowplanCallRingHooks ??= new Map());
 const rung = (runtime.flowplanCallRings ??= new Map());
-export function registerCallRingHook(hook: RingHook) {
-  ringHooks.add(hook);
-  return () => void ringHooks.delete(hook);
+export function registerCallRingHook(name: string, hook: RingHook) {
+  ringHooks.set(name, hook);
+  return () => void ringHooks.delete(name);
 }
 // POST /api/calls/ring: someone in the call rings people. In a channel
 // nobody is rung this way – only the announcement's mentions ring there.
@@ -998,7 +999,7 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
     await noteRings(callId, user.id, to, quiet, now);
     const by = { id: user.id, name: user.name.slice(0, 200) };
     ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) ? { quiet: true } : {}) })));
-    for (const hook of ringHooks)
+    for (const hook of ringHooks.values())
       try {
         await hook({ callId, context, workspaceId: row.workspace_id, by, to, quiet: [...quiet] });
       } catch (error) {

@@ -96,7 +96,7 @@ export async function noteCallChange(row: CallRow, ended: boolean, now = Date.no
 
 // ---- Rings ----
 
-registerCallRingHook(async (ring) => {
+registerCallRingHook("history", async (ring) => {
   if (ring.context.kind !== "channel" && ring.context.kind !== "direct") return;
   const row = await callRow(ring.callId);
   if (!row) return;

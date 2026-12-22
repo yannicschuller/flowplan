@@ -467,7 +467,7 @@ async function stopRunning(callId: string, now: number) {
 
 // Consent that a leaver completed, a request that lapsed; a call that
 // ended stops its recording (LiveKit ends it with the room anyway).
-registerCallTick(async (row: CallRow, now: number, ended: boolean) => {
+registerCallTick("recording", async (row: CallRow, now: number, ended: boolean) => {
   const r = await activeRecording(row.id);
   if (!r) return;
   if (ended) return await stopRunning(row.id, now);

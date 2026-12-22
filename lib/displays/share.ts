@@ -228,7 +228,7 @@ async function screenJoined(room: string, identity: string) {
   await mediaServerApi()?.remove(room, identity).catch(() => {});
   return { handled: true, removed: true };
 }
-registerCallExtras({ list: async () => [], connected: async (room, identity) => (room.startsWith("share.") ? await screenJoined(room, identity) : null) });
+registerCallExtras("shares", { list: async () => [], connected: async (room, identity) => (room.startsWith("share.") ? await screenJoined(room, identity) : null) });
 export { sweepDisplays } from "./store";
 // Laptops gone without a word, unused tickets and old codes (the operations worker).
 export async function sweepShares(now = Date.now()) {
