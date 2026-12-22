@@ -8,6 +8,8 @@
 # publishes the image as :latest, :1.2.3, :1.2 and :1 (docker.yml) and the
 # Helm chart as oci://ghcr.io/yannicschuller/charts/flowplan:1.2.3 (#1235).
 # A version already raised on main but never tagged is released as it is.
+# A run that stopped after the tag is finished with "finish": the GitHub
+# release, the image and the chart of that tag, nothing is raised.
 # Pushing to the protected main and creating the tag needs the deploy key
 # RELEASE_DEPLOY_KEY (environment "production"), which the rulesets let
 # through; GitHub's own token may not bypass them.
@@ -21,6 +23,10 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      finish:
+        description: "Only to finish a release that stopped after its tag: the version, e.g. 1.2.3 (leave empty for a new release)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -51,7 +57,15 @@ jobs:
         with:
           node-version: 26
       - id: version
+        env:
+          FINISH: ${{ inputs.finish }}
         run: |
+          if [ -n "$FINISH" ]; then
+            printf '%s' "$FINISH" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || { echo "::error::finish needs a version like 1.2.3"; exit 1; }
+            git rev-parse -q --verify "refs/tags/v$FINISH" >/dev/null || { echo "::error::There is no tag v$FINISH to finish."; exit 1; }
+            echo "version=$FINISH" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           current="$(node -p 'require("./package.json").version')"
           # Already raised by hand and not released yet: keep it.
           if git rev-parse -q --verify "refs/tags/v$current" >/dev/null; then
@@ -70,6 +84,7 @@ jobs:
       # follow folded away; without any only the commits – a warning, the
       # release still goes out. A broken fragment stops the release here.
       - name: Collect the release-note fragments
+        if: inputs.finish == ''
         run: |
           version="${{ steps.version.outputs.version }}"
           node scripts/release-notes.mjs "$version" --collect
@@ -77,12 +92,15 @@ jobs:
             echo "::warning title=No curated release notes::No fragments in release-notes/unreleased/ and no release-notes/$version.json – the release lists the commits only, and \"Neu in Flowplan\" shows nothing for v$version."
           fi
       - name: Changelog from the curated notes and the commits since the last release
+        if: inputs.finish == ''
         run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" --changelog > "$RUNNER_TEMP/notes.md"
       - name: Contributors in the README (merged pull requests, no bots)
+        if: inputs.finish == ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/contributors.mjs
       - name: Commit, tag and push
+        if: inputs.finish == ''
         run: |
           version="${{ steps.version.outputs.version }}"
           git config user.name "github-actions[bot]"
@@ -93,10 +111,13 @@ jobs:
           git diff --cached --quiet || git commit -m "Release v$version"
           git tag "v$version"
           git push origin main "v$version"
+      - name: Notes of the tag that is finished
+        if: inputs.finish != ''
+        run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" --tagged > "$RUNNER_TEMP/notes.md"
       - name: GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "v${{ steps.version.outputs.version }}" --notes-file "$RUNNER_TEMP/notes.md" --title "v${{ steps.version.outputs.version }}"
+        run: gh release create "v${{ steps.version.outputs.version }}" --verify-tag --notes-file "$RUNNER_TEMP/notes.md" --title "v${{ steps.version.outputs.version }}"
 
   image:
     # Only the repository owner starts this (collaborators can't): it tags
