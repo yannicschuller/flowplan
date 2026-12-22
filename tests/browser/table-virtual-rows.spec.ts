@@ -8,10 +8,10 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const COUNT = 600;
+const COUNT = 1200;
 // The rows drawn never come near the records.
 const BOUND = 200;
-const name = (n: number) => `Zeile ${String(n).padStart(3, "0")}`;
+const name = (n: number) => `Zeile ${String(n).padStart(4, "0")}`;
 
 type Command = (data: Record<string, unknown>) => Promise<{ id: string } & Record<string, unknown>>;
 async function start(page: Page) {
@@ -78,7 +78,7 @@ async function scrollToRow(page: Page, n: number, count = COUNT) {
         const main = document.querySelector<HTMLElement>(".main-scroll")!;
         const middle = main.getBoundingClientRect().top + main.clientHeight / 2;
         const list = [...document.querySelectorAll<HTMLElement>(selector)];
-        const there = list.find((r) => r.textContent!.includes(`Zeile ${String(n).padStart(3, "0")}`));
+        const there = list.find((r) => r.textContent!.includes(`Zeile ${String(n).padStart(4, "0")}`));
         const box = document.querySelector(".data-table tbody")!.getBoundingClientRect();
         main.scrollTop += (there ? there.getBoundingClientRect().top : box.top + (box.height * (n - 1)) / count) - middle;
       },
@@ -92,7 +92,7 @@ async function open(page: Page, id: string) {
   await page.goto(`/#page=${id}`);
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
-const focusedTitle = (page: Page) => page.evaluate(() => document.activeElement?.closest("tr")?.textContent?.match(/Zeile \d{3}/)?.[0] ?? "");
+const focusedTitle = (page: Page) => page.evaluate(() => document.activeElement?.closest("tr")?.textContent?.match(/Zeile \d{4}/)?.[0] ?? "");
 
 test("the keyboard walks through every row, screen readers hear its place", async ({ page }) => {
   test.setTimeout(120_000);
@@ -152,23 +152,23 @@ test("the selection and the copy cover rows that are not drawn", async ({ page, 
   const app = await start(page);
   await open(page, await table(app, "Auswahl"));
   const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge", exact: true });
-  await scrollToRow(page, 580);
-  await page.getByRole("checkbox", { name: `${name(580)} auswählen` }).check();
+  await scrollToRow(page, 1180);
+  await page.getByRole("checkbox", { name: `${name(1180)} auswählen` }).check();
   await scrollToRow(page, 5);
-  // (The row last clicked keeps the focus and stays; its neighbours went.)
-  await expect(row(page, 579)).toHaveCount(0);
+  // (The row last clicked keeps the focus and stays; with the other of its pair; the rest went.)
+  await expect(row(page, 1170)).toHaveCount(0);
   await page.getByRole("checkbox", { name: `${name(5)} auswählen` }).check();
   await expect(bar).toContainText("2 ausgewählt");
   await bar.getByRole("button", { name: "Kopieren", exact: true }).click();
   await expect(page.getByText("2 Einträge kopiert")).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied.split(/\r?\n/).map((l) => l.split("\t")[0])).toEqual(["Name", name(5), name(580)]);
-  await scrollToRow(page, 580);
-  await expect(page.getByRole("checkbox", { name: `${name(580)} auswählen` })).toBeChecked();
+  expect(copied.split(/\r?\n/).map((l) => l.split("\t")[0])).toEqual(["Name", name(5), name(1180)]);
+  await scrollToRow(page, 1180);
+  await expect(page.getByRole("checkbox", { name: `${name(1180)} auswählen` })).toBeChecked();
   // All of them, by the header's box.
   await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).check();
   await expect(bar).toContainText(`${COUNT} ausgewählt`);
-  await expect(page.getByRole("checkbox", { name: `${name(579)} auswählen` })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: `${name(1179)} auswählen` })).toBeChecked();
   expect(app.errors).toEqual([]);
 });
 
@@ -212,11 +212,11 @@ test("a row dragged far beyond the drawn rows lands where it is dropped", async 
   await page.waitForTimeout(300);
   const hint = page.locator(`${ROWS}.order-drop-before, ${ROWS}.order-drop-after`);
   await expect(hint).toHaveCount(1);
-  const target = Number((await hint.textContent())!.match(/Zeile (\d{3})/)![1]);
+  const target = Number((await hint.textContent())!.match(/Zeile (\d{4})/)![1]);
   const before = (await hint.getAttribute("class"))!.includes("order-drop-before");
   expect(target).toBeGreaterThan(40);
   // What lies under the pointer is what is marked.
-  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("tr")?.textContent?.match(/Zeile (\d{3})/)?.[1], middle);
+  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("tr")?.textContent?.match(/Zeile (\d{4})/)?.[1], middle);
   expect(Number(under)).toBe(target);
   if (cdp) await touch("touchEnd");
   else await page.mouse.up();
@@ -224,7 +224,7 @@ test("a row dragged far beyond the drawn rows lands where it is dropped", async 
   // Beside its target in the order on the page.
   await expect
     .poll(() =>
-      page.evaluate((selector) => [...document.querySelectorAll(selector)].map((r) => Number(r.textContent!.match(/Zeile (\d{3})/)![1])), ROWS).then((list) => list.indexOf(3) - list.indexOf(target)),
+      page.evaluate((selector) => [...document.querySelectorAll(selector)].map((r) => Number(r.textContent!.match(/Zeile (\d{4})/)![1])), ROWS).then((list) => list.indexOf(3) - list.indexOf(target)),
     )
     .toBe(before ? -1 : 1);
   await page.reload();
@@ -249,7 +249,7 @@ test("a cell being edited keeps its text while others add and change records", a
   const was = await top();
   // Records come in above, one far away changes.
   for (const n of [-3, -2, -1]) await app.command({ action: "row.create", pageId: id, cells: { title: `Neu ${n}`, n } });
-  await expect(page.locator(".record-count")).toHaveText(`${COUNT + 3} Einträge`, { timeout: 20_000 });
+  await expect(page.locator(".record-count")).toHaveText(/1[.,]?203 Einträge/, { timeout: 20_000 });
   await expect(field).toBeFocused();
   await expect(field).toHaveText("halb fer");
   await page.keyboard.type("tig");
@@ -318,29 +318,29 @@ test("groups and sub-groups draw their own rows, with their totals and the keybo
   // Every header is there, whatever is drawn.
   await expect(heads).toHaveCount(9);
   expect(await rows(page).count()).toBeLessThan(BOUND);
-  await expect(heads.first()).toContainText("200");
+  await expect(heads.first()).toContainText("400");
   const sum = page.locator(".column-calculations");
   await expect(sum).toContainText(((COUNT * (COUNT + 1)) / 2).toLocaleString("de-DE"));
-  // To the end of the first group ("Nord", "Fertig": row 200) and over it.
-  const last = row(page, 200);
+  // To the end of the first group ("Nord", "Fertig": row 400) and over it.
+  const last = row(page, 400);
   await expect(async () => {
     await page.locator('.data-table tbody[aria-label="Gruppe Süd"] .database-group-row').first().evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expect(last).toBeInViewport({ timeout: 300 });
   }).toPass({ timeout: 20_000 });
   await last.locator(".row-title-link").focus();
   await page.keyboard.press("ArrowDown");
-  expect(await focusedTitle(page)).toBe(name(201));
+  expect(await focusedTitle(page)).toBe(name(401));
   await page.keyboard.press("ArrowUp");
-  expect(await focusedTitle(page)).toBe(name(200));
+  expect(await focusedTitle(page)).toBe(name(400));
   // A folded group above moves the rest up: rows there, no empty stretch.
   await page.locator(".main-scroll").evaluate((el) => (el.scrollTop = 0));
   await page.getByRole("button", { name: "Gruppe Nord einklappen" }).click();
-  await expect(row(page, 201)).toBeInViewport();
+  await expect(row(page, 401)).toBeInViewport();
   expect(await rows(page).count()).toBeLessThan(BOUND);
   expect(app.errors).toEqual([]);
 });
 
-test("a long view inside a document: bounded, found by the find bar, printed whole", async ({ page }, info) => {
+test("a long view inside a document: bounded, found by the find bar, printed", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Find bar and print menu of the desktop.");
   test.setTimeout(180_000);
   const app = await start(page);
@@ -372,7 +372,7 @@ test("a long view inside a document: bounded, found by the find bar, printed who
   await page.locator(".page-title").first().click();
   await page.keyboard.press("ControlOrMeta+f");
   const find = page.locator(".find-bar");
-  await find.getByRole("searchbox").fill("Zeile 0");
+  await find.getByRole("searchbox").fill("Zeile 00");
   const current = () =>
     page.evaluate(() => {
       const highlight = (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("find-current");
@@ -392,8 +392,10 @@ test("a long view inside a document: bounded, found by the find bar, printed who
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
   const copy = page.frameLocator("iframe.print-frame");
-  await expect(copy.locator(ROWS)).toHaveCount(COUNT, { timeout: 60_000 });
-  await expect(copy.locator(ROWS).last()).toContainText(name(COUNT));
+  // The first 1,000, and a line for the others.
+  await expect(copy.locator(ROWS)).toHaveCount(1000, { timeout: 60_000 });
+  await expect(copy.locator(ROWS).last()).toContainText(name(1000));
+  await expect(copy.locator("body")).toContainText("200 weitere Einträge sind nicht mitgedruckt.");
   await expect(copy.locator("body")).toContainText("Danach");
   // The page itself is back to its few rows.
   await expect.poll(() => rows(page).count()).toBeLessThan(BOUND);
@@ -419,19 +421,51 @@ test("the stripes keep their rows when a row further up stays drawn", async ({ p
   expect(app.errors).toEqual([]);
 });
 
-for (const count of [100, 500])
-  test(`a table growing past ${count} records stays where it is`, async ({ page }, info) => {
-    test.skip(info.project.name !== "desktop", "The same arithmetic on phones.");
-    test.setTimeout(120_000);
-    const app = await start(page);
-    const id = await table(app, `Wächst ${count}`, { wrapCells: true }, uneven, count);
-    await open(page, id);
-    const target = Math.round(count * 0.8);
-    await scrollToRow(page, target, count);
-    const was = (await row(page, target).boundingBox())!.y;
-    await app.command({ action: "row.create", pageId: id, cells: { title: "Die nächste", n: 9999 } });
-    await expect(page.locator(".record-count")).toHaveText(`${count + 1} Einträge`, { timeout: 20_000 });
-    await frames(page);
-    expect(Math.abs((await row(page, target).boundingBox())!.y - was)).toBeLessThan(3);
-    expect(app.errors).toEqual([]);
-  });
+// Both sides of the limit (VIRTUAL_MIN, 1,000 records).
+test("999 records are drawn in steps as ever, 1,000 only near the visible part", async ({ page }) => {
+  test.setTimeout(120_000);
+  const app = await start(page);
+  const grid = page.locator("table.configurable-table");
+  await open(page, await table(app, "Darunter", {}, undefined, 999));
+  await expect(rows(page)).toHaveCount(100);
+  await expect(page.locator(".virtual-spacer")).toHaveCount(0);
+  await expect(grid).not.toHaveAttribute("aria-rowcount", /./);
+  await expect(page.getByRole("button", { name: "Weitere 100 von 899 anzeigen" })).toBeAttached();
+  await page.locator(".more-rows").scrollIntoViewIfNeeded();
+  await expect(rows(page)).toHaveCount(200);
+  await open(page, await table(app, "Darüber", {}, undefined, 1000));
+  await expect(page.locator(".record-count")).toHaveText(/1[.,]?000 Einträge/);
+  await expect(page.locator(".more-rows")).toHaveCount(0);
+  await expect(grid).toHaveAttribute("aria-rowcount", "1001");
+  expect(await rows(page).count()).toBeLessThan(100);
+  await scrollToRow(page, 1000, 1000);
+  expect(app.errors).toEqual([]);
+});
+
+test("a record coming in over the limit leaves an open editor and the place alone", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same on phones.");
+  test.setTimeout(120_000);
+  const app = await start(page);
+  const id = await table(app, "Wächst", { wrapCells: true }, uneven, 999);
+  await open(page, id);
+  const edited = row(page, 40);
+  await edited.scrollIntoViewIfNeeded();
+  await edited.locator("td").nth(3).click();
+  const field = edited.getByRole("textbox", { name: "Notiz" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("bleibt ");
+  const was = (await edited.boundingBox())!.y;
+  await app.command({ action: "row.create", pageId: id, cells: { title: "Die nächste", n: 9999 } });
+  await expect(page.locator(".record-count")).toHaveText(/1[.,]?000 Einträge/, { timeout: 20_000 });
+  await frames(page);
+  await expect(field).toBeFocused();
+  await expect(field).toContainText("bleibt");
+  expect(Math.abs((await edited.boundingBox())!.y - was)).toBeLessThan(3);
+  // Opened again it draws only the visible rows.
+  await page.keyboard.press("Tab");
+  await expect(field).toBeHidden();
+  await page.reload();
+  await expect(page.locator(".virtual-spacer").first()).toBeAttached({ timeout: 30_000 });
+  await expect(row(page, 1)).toBeVisible();
+  expect(app.errors).toEqual([]);
+});

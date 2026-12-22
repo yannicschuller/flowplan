@@ -44,7 +44,7 @@ The records show first, the column calculations below the table follow shortly a
 
 When someone changes records, other open tabs fetch only the changed, added and removed records instead of the whole database – also below 10,000 records. `FLOWPLAN_ROWS_PAGE_THRESHOLD` changes the limit of 10,000.
 
-Tables with more than 100 records draw only the rows in the visible part and just above and below it; the scrollbar still spans every record, and the end is reached at once with <kbd>End</kbd> or the scrollbar. When the table loads its records from the server, the missing ones follow as you scroll there. Printing the page includes up to 1,000 rows, with a line below that says how many are missing. {since=0.16.0}
+Tables with 1,000 records or more draw only the rows in the visible part and just above and below it; the scrollbar still spans every record, and the end is reached at once with <kbd>End</kbd> or the scrollbar. When the table loads its records from the server, the missing ones follow as you scroll there. Printing the page includes up to 1,000 rows, with a line below that says how many are missing. {since=0.16.0}
 
 Measured with 70,000 records of 12 properties (SQLite): opening a table sends about 14 KB (compressed) instead of about 4 MB, each further 200 records take about 30 ms on the server, and a change reaches the other tabs as about 1.5 KB instead of the whole database.
 

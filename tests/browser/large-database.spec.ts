@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("large databases draw the visible rows and keep search over all records", async ({ page }, info) => {
+test("large databases draw rows in steps and keep search over all records", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Same logic on mobile.");
   test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -19,21 +19,19 @@ test("large databases draw the visible rows and keep search over all records", a
   expect(data.related[db]).toEqual([]);
 
   await page.goto(`/#page=${db}`);
-  // Only the rows near the visible part are drawn (#1417); spacer rows stand
-  // for the others, and scrolling to the end draws the last record.
-  const rows = page.locator(".data-table tbody tr[data-row-id]");
-  await expect(rows.first()).toContainText("Zeile 000");
-  expect(await rows.count()).toBeLessThan(150);
+  const rows = page.locator(".data-table tbody tr:not(.more-rows-row)");
+  await expect(rows).toHaveCount(100);
+  await expect(page.getByRole("button", { name: "Weitere 100 von 130 anzeigen" })).toBeAttached();
+  // Scrolling loads the next step; the rest comes with the button.
+  await page.locator(".more-rows").scrollIntoViewIfNeeded();
+  await expect(rows).toHaveCount(200);
+  // The button itself, where it is: a click() would first scroll it into
+  // view, where it loads the rest on its own (600 px ahead) and goes away
+  // under the pointer – the click then waited for a button that never came
+  // back (CI run 43939413273).
+  await page.getByRole("button", { name: /Weitere 30 von 30/ }).dispatchEvent("click");
+  await expect(rows).toHaveCount(230);
   await expect(page.locator(".more-rows")).toHaveCount(0);
-  await expect(page.locator(".record-count")).toHaveText("230 Einträge");
-  const last = rows.filter({ hasText: "Zeile 229" });
-  await expect
-    .poll(async () => {
-      await page.locator(".data-table tr.virtual-spacer").last().evaluate((el) => el.scrollIntoView({ block: "end" }));
-      return last.isVisible();
-    })
-    .toBe(true);
-  expect(await rows.count()).toBeLessThan(150);
   // Search still covers all records (the "Suchen" chip turns into the field).
   await page.locator("button.toolbar-chip", { hasText: "Suchen" }).click();
   await page.getByLabel("Datenbank durchsuchen").fill("Zeile 229");

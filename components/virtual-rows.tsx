@@ -12,8 +12,7 @@
 // large database (components/row-window.ts) has fewer records loaded than
 // it shows (`total`): `onNeed` asks for more as the window nears them.
 // Printing draws the rows that are not drawn too (withAllRows(),
-// components/print-page.ts), the find bar those of tables that are not very
-// long (drawRowsForFind(), components/find-in-page.tsx).
+// components/print-page.ts).
 //
 // Rows above the visible part that turn out taller or shorter than expected
 // must not move what one reads: the list scrolls by the difference itself
@@ -25,22 +24,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { flushSync } from "react-dom";
 import { rowOffsets, rowRange, rowRuns } from "@/lib/virtual-rows";
 
-// Tables with more rows than this draw only the visible ones.
-export const VIRTUAL_MIN = 100;
+// Tables with at least this many records draw only the visible ones; all
+// others keep drawing their rows in steps (MoreRows, components/database-view.tsx).
+export const VIRTUAL_MIN = 1000;
 // A row's height until one is measured, and the rows drawn before then.
 const ESTIMATE = 45;
 const FIRST = 40;
 /** How many rows of a table are printed at most; the copy says how many are missing. */
 export const PRINT_ROWS_MAX = 1000;
-// Longer lists stay as they are while the find bar is open: it finds the drawn rows.
-const FIND_ROWS_MAX = 500;
 // Drawing and measuring settle after one or two rounds; should they ever
 // not, the next frame goes on instead of React giving up on the page.
 const ROUNDS = 10;
 
-type Reason = "print" | "find";
 type Instance = {
-  all: (reason: Reason, limit: number) => void;
+  /** Draws up to `limit` rows whatever is visible (0: no longer). */
+  all: (limit: number) => void;
   reveal: (key: string) => boolean;
   anchor: () => Element | null;
   keys: () => string[];
@@ -77,19 +75,12 @@ export const virtualDrawn = () => drawn;
 export function withAllRows<T>(root: Element, copy: () => T): T {
   const list = listsIn(root);
   if (!list.length) return copy();
-  flushSync(() => list.forEach((i) => i.all("print", PRINT_ROWS_MAX)));
+  flushSync(() => list.forEach((i) => i.all(PRINT_ROWS_MAX)));
   try {
     return copy();
   } finally {
-    list.forEach((i) => i.all("print", 0));
+    list.forEach((i) => i.all(0));
   }
-}
-
-/** While the find bar is open: every row of the lists that are not very long. Returns the way back. */
-export function drawRowsForFind(root: Element) {
-  const list = listsIn(root).filter((i) => i.keys().length <= FIND_ROWS_MAX);
-  list.forEach((i) => i.all("find", FIND_ROWS_MAX));
-  return () => list.forEach((i) => i.all("find", 0));
 }
 
 /** Draws the row with this key (scrolled to it) when a list inside `root` has it but does not draw it. */
@@ -165,7 +156,6 @@ function restAnchoring(el: HTMLElement) {
 }
 
 // `held`: the keys drawn beside the window (the focused row, a held one).
-const EVERY = Number.MAX_SAFE_INTEGER;
 type Window = { start: number; end: number; held: string };
 
 export function VirtualRows({
@@ -175,7 +165,6 @@ export function VirtualRows({
   colSpan,
   keep = [],
   onNeed,
-  on = true,
   first = FIRST,
   notPrinted,
 }: {
@@ -187,8 +176,6 @@ export function VirtualRows({
   colSpan: number;
   keep?: (string | null | undefined)[];
   onNeed?: (count: number) => void;
-  // Off: every row, as before (short tables).
-  on?: boolean;
   // How many rows to draw before anything is measured (fewer for a group
   // further down).
   first?: number;
@@ -199,11 +186,8 @@ export function VirtualRows({
   const bottom = useRef<HTMLTableRowElement>(null);
   const heights = useRef(new Map<string, number>());
   const [measured, setMeasured] = useState(0);
-  // A short list draws every row: when it grows long, the first drawing is
-  // still of all of them (measured then), so nothing jumps.
-  const [range, setRange] = useState<Window>(() => ({ start: 0, end: on ? Math.min(total, first) : EVERY, held: "" }));
-  const [limits, setLimits] = useState({ print: 0, find: 0 });
-  const all = Math.max(limits.print, limits.find);
+  const [range, setRange] = useState<Window>(() => ({ start: 0, end: Math.min(total, first), held: "" }));
+  const [all, setAll] = useState(0);
   const average = useRef(0);
   const count = Math.max(total, keys.length);
   const index = useMemo(() => new Map(keys.map((k, i) => [k, i])), [keys]);
@@ -272,10 +256,6 @@ export function VirtualRows({
   // Measured after every drawing: the rows' heights, then the window.
   const rounds = useRef(0);
   useLayoutEffect(() => {
-    if (!on) {
-      if (range.end !== EVERY) setRange({ start: 0, end: EVERY, held: "" });
-      return;
-    }
     if (all) return;
     settle();
     if (!rounds.current++) requestAnimationFrame(() => (rounds.current = 0));
@@ -300,10 +280,9 @@ export function VirtualRows({
     } else update.current();
   });
   useEffect(() => {
-    if (on) drawn++;
-  }, [on, range, all, measured]);
+    drawn++;
+  }, [range, all, measured]);
   useEffect(() => {
-    if (!on) return;
     let frame = 0;
     const schedule = () => {
       if (!frame)
@@ -331,7 +310,7 @@ export function VirtualRows({
       return null;
     };
     const instance: Instance = {
-      all: (reason, limit) => setLimits((now) => (now[reason] === limit ? now : { ...now, [reason]: limit })),
+      all: setAll,
       anchor: () => top.current,
       keys: () => live.current.keys,
       update: schedule,
@@ -371,25 +350,24 @@ export function VirtualRows({
       document.removeEventListener("focusin", schedule);
       instances.delete(instance);
     };
-  }, [on]);
+  }, []);
   // A window of a large database: more records as the drawn rows near the loaded end.
   const end = range.end;
   useEffect(() => {
-    if (on && end !== EVERY && onNeed && total > keys.length && end > keys.length - 20) onNeed(Math.min(total, end + 200));
-  }, [on, onNeed, total, keys.length, end]);
+    if (onNeed && total > keys.length && end > keys.length - 20) onNeed(Math.min(total, end + 200));
+  }, [onNeed, total, keys.length, end]);
 
   const spacer = (height: number, key: string, ref?: Ref<HTMLTableRowElement>, loading = false) => (
     <tr key={key} ref={ref} className={`virtual-spacer${loading ? " virtual-spacer-loading" : ""}`} aria-hidden="true">
       <td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
     </tr>
   );
-  if (!on) return <>{keys.map((_, i) => render(i))}</>;
   if (all)
     return (
       <>
         {spacer(0, "virtual-top", top)}
         {keys.slice(0, all).map((_, i) => render(i))}
-        {limits.print > 0 && count > Math.min(all, keys.length) && notPrinted?.(count - Math.min(all, keys.length))}
+        {count > Math.min(all, keys.length) && notPrinted?.(count - Math.min(all, keys.length))}
         {spacer(0, "virtual-bottom", bottom)}
       </>
     );

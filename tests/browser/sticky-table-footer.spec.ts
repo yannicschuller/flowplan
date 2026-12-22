@@ -79,41 +79,43 @@ async function measure(page: Page) {
   });
 }
 
-// Down the page as a reader scrolls (the rows that follow are drawn on the
-// way, #1417), until the page ends with the last row.
+// Down the page as a reader scrolls (the rows that follow load on the way),
+// until every row is there or the page ends.
 async function scrollDown(page: Page) {
   for (let step = 0; step < 80; step++) {
     const done = await page.evaluate(() => {
       const main = document.querySelector<HTMLElement>(".main-scroll")!;
+      const rows = document.querySelectorAll("table.configurable-table tbody tr[data-row-id]").length;
       const end = main.scrollTop + main.clientHeight >= main.scrollHeight - 1;
       main.scrollBy(0, 400);
-      return end;
+      return rows >= 130 || end;
     });
     if (done) break;
     await page.waitForTimeout(100);
   }
-  await expect(page.locator("table.configurable-table tbody tr[data-row-id]").last()).toContainText("Eintrag 130");
+  await expect(page.locator("table.configurable-table tbody tr[data-row-id]")).toHaveCount(130);
 }
 
-test("a long table keeps its count, calculations and sideways scrollbar at the bottom; the rows below are still reached", async ({ page }, info) => {
+test("a long table keeps its count, calculations and sideways scrollbar at the bottom; more rows still load", async ({ page }, info) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // 130 rows: some are drawn, the rest while scrolling.
+  // 130 rows: 100 show, the rest load while scrolling (MoreRows).
   const id = await longTable(page, 130);
   await page.goto(`/#page=${id}`);
   const table = page.locator("table.configurable-table");
-  await expect(table.locator("tbody tr[data-row-id]").first()).toBeVisible({ timeout: 30_000 });
+  await expect(table.locator("tbody tr[data-row-id]")).toHaveCount(100, { timeout: 30_000 });
   await expect(table.locator(".record-count")).toHaveText("130 Einträge");
   const main = page.locator(".main-scroll");
 
   if (info.project.name !== "desktop") {
-    // Phones: nothing sticks, no stand-in scrollbar; the end is reached.
+    // Phones: nothing sticks, no stand-in scrollbar; the rest still loads.
     await main.evaluate((el) => el.scrollBy(0, 1500));
     const m = await measure(page);
     expect(m.stuck).toBe(false);
     expect(m.bar.shown).toBe(false);
     await scrollDown(page);
+    expect((await measure(page)).rows).toBe(130);
     expect(errors).toEqual([]);
     return;
   }
@@ -140,7 +142,6 @@ test("a long table keeps its count, calculations and sideways scrollbar at the b
   m = await measure(page);
   expect(m.stuck).toBe(true);
   expect(Math.abs(m.bar.bottom - m.line)).toBeLessThan(1.5);
-  // Rows are drawn down to the footer and on below it.
   expect(m.lastBottom).toBeGreaterThan(m.line);
 
   // Sideways with the stand-in: the table follows – and the other way round.
@@ -158,9 +159,10 @@ test("a long table keeps its count, calculations and sideways scrollbar at the b
   await expect.poll(async () => (await measure(page)).table.scrollLeft).toBeGreaterThan(200);
   if (shots) await page.screenshot({ path: `${shots}/1099-after-${info.project.name}-sideways.png` });
 
-  // Down to the end: the footer sits after the last
+  // Down to the end: the rest loads, then the footer sits after the last
   // row and the table's own scrollbar is back.
   await scrollDown(page);
+  expect((await measure(page)).rows).toBe(130);
   await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   m = await measure(page);
   expect(m.stuck).toBe(false);

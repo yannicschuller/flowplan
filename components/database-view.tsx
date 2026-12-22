@@ -1542,8 +1542,16 @@ function DatabaseViewBody({
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
   // A long table draws only the rows near the visible part (#1417,
-  // components/virtual-rows.tsx); the other views draw in steps.
-  const virtual = view.type === "table" && !phoneCards && (pageSize ? Math.min(pageSize, shownCount) : shownCount) > VIRTUAL_MIN;
+  // components/virtual-rows.tsx); shorter ones and the other views draw in
+  // steps. Decided when the view, its filters or the search change: a record
+  // coming in meanwhile must not draw the table anew under an open editor.
+  const long = view.type === "table" && !phoneCards && (pageSize ? Math.min(pageSize, shownCount) : shownCount) >= VIRTUAL_MIN;
+  const longFor = JSON.stringify([view.id, view.type, view.groupBy, view.subGroupBy, view.filters, view.pageSize, phoneCards, appliedQuery, personalApplied]);
+  const longNow = useRef({ key: "", long: false });
+  if (longNow.current.key !== longFor) longNow.current = { key: shownCount ? longFor : "", long };
+  // Far more at once (an import, a search cleared whose result arrives later).
+  else if (long && !editingCell && shownCount >= VIRTUAL_MIN + ROW_STEP) longNow.current.long = true;
+  const virtual = longNow.current.long;
   // A window of a large database: the records it has not loaded yet,
   // loaded as the drawn rows near them.
   const unloaded = paging.window && !pageSize ? Math.max(0, shownCount - data.rows.length) : 0;
@@ -4615,10 +4623,10 @@ function DatabaseViewBody({
       </span>
     ));
   }
-  // The rows of a table (a group's, or all of them): drawn near the visible
-  // part only once the table is long (#1417). Kept drawn: the open record
-  // and the row of the edited cell or lifted handle. `more`: a window of a
-  // large database stands for more records than it has loaded.
+  // The rows of a long table (a group's, or all of them), drawn near the
+  // visible part only (#1417). Kept drawn: the open record and the row of
+  // the edited cell or lifted handle. `more`: a window of a large database
+  // stands for more records than it has loaded.
   // Screen readers get each row's place in the whole table (aria-rowindex,
   // counted while the table renders: the header, then the rows and the
   // groups' own rows in their order).
@@ -4630,11 +4638,10 @@ function DatabaseViewBody({
     return (
       <VirtualRows
         key={key}
-        on={virtual}
         first={Math.max(0, 40 - from)}
         keys={rows.map((r) => r.id)}
         total={rows.length + more}
-        render={(i) => render(rows[i], virtual ? from + i : undefined)}
+        render={(i) => render(rows[i], from + i)}
         notPrinted={(n) => (
           <tr key="not-printed">
             <td colSpan={colSpan}>{t(`${n} weitere Einträge sind nicht mitgedruckt.`, `${n} more records are not printed.`)}</td>
@@ -4652,7 +4659,7 @@ function DatabaseViewBody({
     table: boolean,
   ) {
     const list = subgroups.get(group.key);
-    if (!list && table) return virtualRows(group.rows, (r, at) => render(r, group.key, at));
+    if (!list && virtual) return virtualRows(group.rows, (r, at) => render(r, group.key, at));
     if (!list) {
       const limit = groupLimits[group.key] ?? ROW_STEP;
       return (
@@ -4704,7 +4711,7 @@ function DatabaseViewBody({
     key: string,
   ): ReactNode {
     const field = deeperFields[path.length - 2];
-    if (!field) return table ? virtualRows(rows, (r, at) => render(r, key, at), key) : rows.map((r) => render(r, key));
+    if (!field) return virtual ? virtualRows(rows, (r, at) => render(r, key, at), key) : rows.map((r) => render(r, key));
     return databaseGroups(rows, field, related, members)
       .filter((g) => g.rows.length)
       .map((g) => {
@@ -6106,7 +6113,7 @@ function DatabaseViewBody({
             role="grid"
             // Rows are missing from the page (#1417): how many there are
             // (-1: not said, with the groups' rows between them).
-            aria-rowcount={virtual ? (grouped ? -1 : 1 + onPage(shown).length + unloaded) : undefined}
+            aria-rowcount={virtual ? (grouped ? -1 : 1 + (treeParent ? onPage(treeOrder(shown, treeParent, treeCollapsed)) : shown).length + unloaded) : undefined}
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
             className={`data-table configurable-table${editable ? " with-selection" : ""}${wrapCells ? " wrap-cells" : ""}${view.zebra ? " zebra-rows" : ""}${view.tableStyle === "minimal" ? " table-minimal" : ""}`}
             style={{
@@ -6336,18 +6343,30 @@ function DatabaseViewBody({
               ))
             ) : (
               <tbody>
-                {treeParent
+                {virtual
                   ? (() => {
-                      const tree = onPage(treeOrder(shown, treeParent, treeCollapsed));
-                      const depth = new Map(tree.map((x) => [x.row.id, x]));
+                      const tree = new Map((treeParent ? onPage(treeOrder(shown, treeParent, treeCollapsed)) : []).map((x) => [x.row.id, x]));
                       return virtualRows(
-                        tree.map((x) => x.row),
-                        (r, at) => tableRow(r, undefined, { depth: depth.get(r.id)!.depth, children: depth.get(r.id)!.children }, at),
+                        treeParent ? [...tree.values()].map((x) => x.row) : onPage(shown),
+                        (r, at) => tableRow(r, undefined, tree.get(r.id), at),
                         undefined,
                         unloaded,
                       );
                     })()
-                  : virtualRows(onPage(shown), (r, at) => tableRow(r, undefined, undefined, at), undefined, unloaded)}
+                  : treeParent
+                  ? onPage(treeOrder(shown, treeParent, treeCollapsed))
+                      .slice(0, rowLimit)
+                      .map((x) => tableRow(x.row, undefined, { depth: x.depth, children: x.children }))
+                  : onPage(shown).slice(0, rowLimit).map((r) => tableRow(r))}
+                {!virtual && shown.length > rowLimit && (
+                  <MoreRows
+                    table
+                    auto
+                    colSpan={Math.max(1, visibleFields.length + (editable ? 2 : 0))}
+                    remaining={shown.length - rowLimit}
+                    onMore={() => setRowLimit((l) => l + ROW_STEP)}
+                  />
+                )}
                 {!virtual && paging.window && !pageSize && shownCount > data.rows.length && (
                   <MoreRows
                     table
