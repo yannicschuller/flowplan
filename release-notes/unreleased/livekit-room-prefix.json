@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Zwei Instanzen können sich einen Medienserver teilen: Ein eigenes Präfix für die Räume trennt ihre Anrufe, damit keine die Teilnehmenden der anderen entfernt.",
+  "en": "Two instances can share a media server: a prefix for the rooms keeps their calls apart, so neither removes the other's participants."
+}

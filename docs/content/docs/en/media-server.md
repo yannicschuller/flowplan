@@ -48,8 +48,6 @@ With `CALLS_DEFAULT_MEDIA_SERVER=off`, a call uses the media server only when wh
 
 LiveKit reports rooms, people and recordings by webhook to `http://flowplan:3000/api/webhooks/livekit`; Flowplan checks the signature of every report with the secret. Your own LiveKit server (or LiveKit Cloud) connects the same way: the three variables, and its webhook at `https://<your-domain>/api/webhooks/livekit`.
 
-Flowplan allows `LIVEKIT_URL` in the content security policy (`connect-src`) only when the media server is set up.
-
 ## Recordings {since=0.14.0}
 
 > [!ADMIN]
@@ -131,6 +129,7 @@ The [monitoring](/monitoring) shows a **Media server** tile: reachable (LiveKit'
 | `LIVEKIT_API_KEY` | *empty* | A key of LiveKit's `keys`. |
 | `LIVEKIT_API_SECRET` | *empty* | Its secret (at least 32 characters). Environment only, never stored. |
 | `LIVEKIT_API_URL` | from `LIVEKIT_URL` | How Flowplan reaches LiveKit's API, e.g. `http://livekit:7880`. |
+| `LIVEKIT_ROOM_PREFIX` | *empty* | For a second instance on the same LiveKit, e.g. `beta`; otherwise the one with the webhook removes its participants. Only that one records. {since=0.16.0} |
 | `LIVEKIT_NODE_IP` | *empty* | Compose profile `calls` only: LiveKit's public address behind NAT. |
 | `CALLS_MAX_PARTICIPANTS` | `100` | People per call with the media server (2 to 5000). Without one it stays at 12. |
 | `LIVEKIT_EGRESS` | *off* | `on`: recordings with LiveKit Egress. |
@@ -185,7 +184,7 @@ Flowplan never hands out the secret: everyone gets credentials when joining that
 
 ## In the call {since=0.14.0}
 
-When the instance has a [media server](/media-server) (LiveKit), every browser sends its picture only once, to the media server, which passes it on. The call itself stays the same – the same buttons, the same rights – but:
+When the instance has a [media server](/media-server) (LiveKit), every browser sends its picture only once, to the media server, which passes it on. Only this changes in the call:
 
 - **Size:** up to 100 people (the administrators can change that), video at any size. Many people are spread over pages of tiles (**‹** and **›**); whoever is speaking shows large above them.
 - **Tools:** the **Tools** tab holds recording, breakout rooms and webinar, the **People** tab moderating. {since=0.14.1} What needs a media server is greyed out without one, with a hint for the administrators.
@@ -208,7 +207,7 @@ Under **Tools → Record**, whoever moderates the call (started it, organises th
 - **Visible:** while recording, **Recording** shows in the call and in the small bar. Anyone in the call can **Stop recording**.
 - **Where it goes:** the recording becomes a file of the call's page – with its rights, in the instance's storage. In a channel's or direct message's call it is posted as a message in the conversation. After the instance's retention time (30 days by default) it is deleted.
 - **Transcript and summary:** with a transcript, a page **Call – … – date** appears below the page, with the AI's summary, a link to the recording and the transcript with time stamps (in a conversation, as a Markdown file). This needs speech recognition on the instance and the AI switched on in the workspace; the summary runs through the instance's AI with your AI rights.
-- **Not recorded** in end-to-end encrypted spaces – the server would store what it must not read.
+- **Not recorded** in end-to-end encrypted spaces.
 
 ### Breakout rooms
 
