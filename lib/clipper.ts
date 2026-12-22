@@ -17,6 +17,7 @@ import { pageRole, requireMember, requirePage, spaceRole } from "./permissions";
 import { journalLocked, lockedPageIds } from "./journal-extras";
 import { createPage } from "./seed";
 import { cleanHtml, storedDocument } from "./document-server";
+import { shallowHtml } from "./html-nesting";
 import { captureRecord } from "./capture";
 import { unwritableFieldIds } from "./field-access";
 import { addBookmarks, bookmarksDatabase } from "./web-clip";
@@ -110,7 +111,7 @@ export function clipHtml(html: string, baseUrl: string) {
   return clipContent(html, baseUrl).html;
 }
 export function clipContent(html: string, baseUrl: string) {
-  const doc = parseDocument(html.slice(0, MAX_CLIP_SOURCE), { decodeEntities: true });
+  const doc = parseDocument(shallowHtml(html.slice(0, MAX_CLIP_SOURCE)), { decodeEntities: true });
   const absolute = (value: string, schemes: RegExp) => {
     try {
       const url = new URL(value.trim(), baseUrl);

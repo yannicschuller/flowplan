@@ -1,0 +1,6 @@
+{
+  "section": "security",
+  "de": "Extrem tief verschachteltes HTML, z. B. aus einer präparierten Seite im Web-Clipper oder einem Import, bremst den Server nicht mehr aus: Davon bleibt nur der Text.",
+  "en": "Extremely deeply nested HTML, e.g. from a crafted page in the web clipper or an import, no longer slows the server down: only its text is kept.",
+  "issues": []
+}
