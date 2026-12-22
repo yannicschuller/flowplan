@@ -90,6 +90,7 @@ test("a Flowlet's still picture: the notice, the preview, the published page, re
   // Who will see it, and what.
   await expect(dialog.getByText(/auch Datensätze, die andere nicht sehen dürfen/)).toBeVisible();
   await expect(dialog.locator(".flowlet-snapshot")).toContainText("Record <the> video");
+  await info.attach("dialog", { body: await page.screenshot(), contentType: "image/png" });
   // Nothing is stored before the confirmation.
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   const stored = async () => ((await (await page.request.get(`/api/flowlets/snapshots?page=${doc}`)).json()) as { snapshots: unknown[] }).snapshots.length;
@@ -108,6 +109,7 @@ test("a Flowlet's still picture: the notice, the preview, the published page, re
   const guest = await visitor.newPage();
   await guest.goto(`/share/${token}`);
   await expect(guest.locator(".flowlet-snapshot")).toContainText("Record <the> video");
+  await info.attach("published", { body: await guest.screenshot(), contentType: "image/png" });
   await expect(guest.locator("iframe")).toHaveCount(0);
   expect(await guest.content()).not.toContain(db);
   if (info.project.name === "mobile") expect(await guest.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

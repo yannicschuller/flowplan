@@ -62,9 +62,10 @@ export function pluginBlocks(html: string) {
 
 // Which of the document's extension blocks are Flowlets: all but those of a
 // registered block extension on another address (lib/plugins.ts). A block
-// whose extension is gone counts as one, so nothing of it leaves either.
+// whose extension is gone counts as one, so nothing of it leaves either;
+// one that names no extension at all (not an id) never was a Flowlet.
 export async function flowletIdsIn(html: string): Promise<Set<string>> {
-  const ids = [...new Set(pluginBlocks(html).map((b) => b.id))];
+  const ids = [...new Set(pluginBlocks(html).map((b) => b.id))].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const out = new Set(ids);
   for (let i = 0; i < ids.length; i += 500) {
     const part = ids.slice(i, i + 500);

@@ -123,7 +123,7 @@ const cellHtml = (value: string | number) => lines(String(value));
 const box = (checked: boolean | undefined) => (checked === undefined ? "" : checked ? "☑ " : "☐ ");
 function listHtml(part: Extract<SnapshotPart, { type: "list" }>) {
   const tag = part.ordered ? "ol" : "ul";
-  const item = (i: { text: string; checked?: boolean }, inner = "") => `<li><p>${box(i.checked)}${lines(i.text)}</p>${inner}</li>`;
+  const item = (i: { text: string; checked?: boolean }, inner = "") => `<li${i.checked === undefined ? "" : ' class="is-task"'}><p>${box(i.checked)}${lines(i.text)}</p>${inner}</li>`;
   return `<${tag}>${part.items.map((i) => item(i, i.items?.length ? `<ul>${i.items.map((s) => item(s)).join("")}</ul>` : "")).join("")}</${tag}>`;
 }
 const tableHtml = (columns: string[], rows: (string | number)[][]) =>

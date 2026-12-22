@@ -45,6 +45,10 @@
   max-width: 100%;
   height: auto;
 }
+/* The box is its marker. */
+.flowlet-snapshot li.is-task {
+  list-style: none;
+}
 .flowlet-snapshot-table {
   overflow-x: auto;
 }
