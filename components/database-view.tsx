@@ -350,7 +350,7 @@ import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { colorLabel } from "./color-label";
 import { FieldTypeIcon } from "./field-type-icon";
 // The meeting room of a dated record (#1472).
-const RecordRoom = dynamic(() => import("./rooms/record-room").then((m) => ({ default: m.RecordRoom })), { ssr: false });
+const RecordRoom = dynamic(() => loadView(() => import("./rooms/record-room").then((m) => ({ default: m.RecordRoom })), { quiet: true }), { ssr: false });
 // The views besides table, board, gallery and list load when a database
 // shows one; their placeholder has the view's shape.
 const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints").then((m) => ({ default: m.DatabaseSprints }))), {
