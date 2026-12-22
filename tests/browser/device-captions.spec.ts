@@ -127,6 +127,9 @@ test("captions from the device: text to everyone, no sound to the server, mute, 
   try {
     const doc = await command(ada, { action: "page.create", workspaceId: workspace, spaceId: space, title: "Runde" });
     await join_(ada, doc.id, "Anruf starten");
+    // Alone already: nobody's joining later tells her tab that it can.
+    await panelOf(ada).getByRole("tab", { name: "Werkzeuge" }).click();
+    await expect(panelOf(ada).getByRole("checkbox", { name: "Live-Untertitel für alle" })).toBeEnabled({ timeout: 15_000 });
     await join_(ben, doc.id, "Anruf läuft – beitreten");
     await expect(panelOf(ada).locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
     // No Whisper on this server: Ada's device makes captions possible, and

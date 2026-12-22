@@ -1500,7 +1500,8 @@ const pages: Scene[] = [
       const pageId = await ctx.fixture({ title: "Weekly meeting" });
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
       await ctx.open(`#page=${pageId}`);
-      await page.getByRole("button", { name: /^(Start a call|Anruf starten|Call running – join|Anruf läuft – beitreten)$/ }).first().click();
+      // Phones do not show the button (they join from a meeting or a chat).
+      await page.locator(".call-start").first().dispatchEvent("click");
       const panel = page.locator(".side-panel-call");
       await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
