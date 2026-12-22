@@ -213,7 +213,9 @@ jobs:
         run: |
           find test-results -name error-context.md 2>/dev/null | sort | head -n 12 | while read -r file; do
             echo "::group::$file"
-            head -c 12000 "$file"
+            # Without the sidebar's page tree: after hundreds of specs it alone
+            # is longer than everything else on the page.
+            awk '{ match($0, /^ */); depth = RLENGTH } skip && $0 != "" && depth <= at { skip = 0 } /^ *- tree / { skip = 1; at = depth } !skip' "$file" | head -c 20000
             echo
             echo "::endgroup::"
           done
