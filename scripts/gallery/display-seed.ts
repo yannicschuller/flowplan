@@ -1,0 +1,179 @@
+// A display's server for the page /display (#1474): the state, contents and
+// answers of docs/specs/displays.md, given by the test itself. The gallery's
+// scenes and tests/browser/display-web.spec.ts share it, so neither needs a
+// paired display – and nothing depends on today: the page takes the time from
+// the state's `at`.
+import type { Page, Route } from "@playwright/test";
+import type { Block, Booking, DisplayBodies, DisplayItemType, Room } from "../../lib/displays/types";
+import type { State } from "../../lib/displays/web/client/model";
+import { diagramPng } from "../../tests/helpers/png";
+
+// A Tuesday, 10:20 in Berlin.
+export const AT = Date.parse("2027-03-09T09:20:00Z");
+const MINUTE = 60_000;
+const p = (text: string): Block => ({ type: "paragraph", spans: [{ text }] });
+
+export const booking = (more: Partial<Booking> = {}): Booking => ({ id: "now", start: AT - 20 * MINUTE, end: AT + 25 * MINUTE, private: false, title: "Sprint planning", organizer: "Anna Berg", checkin: { required: true, done: true, by: AT - 10 * MINUTE }, join: null, canEnd: true, canExtend: [15, 30], ...more });
+const later: Booking[] = [
+  booking({ id: "b1", start: AT + 70 * MINUTE, end: AT + 100 * MINUTE, title: "Customer call ACME", organizer: "Ben Short", checkin: null }),
+  booking({ id: "b2", start: AT + 160 * MINUTE, end: AT + 220 * MINUTE, private: true, title: undefined, organizer: undefined, checkin: null }),
+];
+export function room(current: Booking | null, more: Partial<Room> = {}): Room {
+  return {
+    id: "room",
+    name: "Alster",
+    capacity: 8,
+    equipment: ["screen"],
+    status: !current ? "free" : current.checkin && !current.checkin.done ? "checkin" : "busy",
+    statusUntil: current ? current.end : later[0].start,
+    current,
+    next: later,
+    book: { minutes: [15, 30, 60], maxMinutes: 60 },
+    guestQr: [{ id: "wifi", title: "Guest Wi-Fi", text: "Network: Guest", qr: "WIFI:T:WPA;S:Guest;P:example;;" }],
+    source: "flowplan",
+    ...more,
+  };
+}
+
+const COLUMNS: DisplayBodies["board"]["columns"] = [
+  {
+    id: "open",
+    name: "Open",
+    color: "gray",
+    count: 12,
+    cards: [
+      { id: "1", title: "Offer for ACME", due: "2027-03-09", people: ["Anna"] },
+      { id: "2", title: "Book the fair stand", due: "2027-03-05", overdue: true },
+      { id: "3", title: "Check the price list", fields: [{ name: "Priority", text: "High", color: "red" }] },
+    ],
+  },
+  { id: "doing", name: "In progress", color: "blue", count: 2, cards: [{ id: "4", title: "Release 2.4", people: ["Ben", "Cem"] }, { id: "5", title: "New start page" }] },
+  { id: "done", name: "Done", color: "green", count: 31, cards: [{ id: "6", title: "Newsletter March" }] },
+];
+const EVENTS: DisplayBodies["calendar"]["events"] = [
+  { id: "e1", day: "2027-03-09", endDay: "2027-03-09", start: AT + 40 * MINUTE, end: AT + 70 * MINUTE, title: "Sprint planning", color: "blue", location: "Alster" },
+  { id: "e2", day: "2027-03-10", endDay: "2027-03-12", start: null, end: null, title: "Trade fair", color: "orange" },
+];
+export const BODIES: { [T in DisplayItemType]: { title: string; body: DisplayBodies[T] } } = {
+  dashboard: {
+    title: "Sales",
+    body: {
+      tiles: [
+        { id: "a", size: "small", title: "Revenue in March", type: "number", text: "€12,400", value: 12400, target: 20000, progress: 0.62, caption: "Target €20,000" },
+        { id: "b", size: "small", title: "Open requests", type: "number", text: "17", value: 17 },
+        { id: "c", size: "medium", title: "Requests per day", type: "chart", kind: "bar", unit: "", points: ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, i) => ({ label, value: [4, 9, 6, 12, 7][i], text: String([4, 9, 6, 12, 7][i]), color: null })) },
+        { id: "d", size: "medium", title: "Sources", type: "chart", kind: "donut", unit: "%", points: [{ label: "Web", value: 52, text: "52%", color: "blue" }, { label: "Referral", value: 31, text: "31%", color: "green" }, { label: "Fair", value: 17, text: "17%", color: "orange" }] },
+        { id: "e", size: "medium", title: "Next deals", type: "table", columns: [{ id: "1", name: "Company", align: "start" }, { id: "2", name: "Stage", align: "start" }, { id: "3", name: "Value", align: "end" }], rows: [["ACME", "Negotiation", "€8,000"], ["Novak Ltd", "Won", "€4,400"]].map(([name, stage, value], i) => ({ id: String(i), cells: [{ text: name }, { text: stage, color: i ? "green" : "yellow" }, { text: value }] })), more: 14 },
+        { id: "f", size: "medium", title: "Visitors", type: "chart", kind: "line", unit: "", points: ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar"].map((label, i) => ({ label, value: [20, 34, 28, 41, 39, 52][i], text: String([20, 34, 28, 41, 39, 52][i]), color: null })) },
+        { id: "g", size: "medium", title: "By country", type: "chart", kind: "horizontal", unit: "", points: [["Germany", 48], ["Austria", 21], ["France", 12]].map(([label, value]) => ({ label: String(label), value: Number(value), text: String(value), color: null })) },
+        { id: "h", size: "full", title: "Note", type: "text", blocks: [p("The warehouse closes at 2 pm on Friday.")] },
+        { id: "i", size: "small", title: "", type: "unavailable" },
+      ],
+    },
+  },
+  board: { title: "Team board", body: { columns: COLUMNS } },
+  calendar: { title: "This week", body: { from: "2027-03-09", days: 7, events: EVENTS } },
+  announcements: {
+    title: "News",
+    body: {
+      items: [
+        { id: "n1", title: "Summer party on Thursday", at: AT - 180 * MINUTE, author: "Anna Berg", imageUrl: "/api/display/media/photo", blocks: [p("We meet at 5 pm in the foyer. Partners are welcome."), { type: "list", ordered: false, items: [{ spans: [{ text: "Buffet from 6 pm" }], depth: 0 }, { spans: [{ text: "Please answer by Wednesday", bold: true }], depth: 0 }] }] },
+        { id: "n2", title: "New parking spaces", at: AT - 2880 * MINUTE, blocks: [p("There are twelve new spaces behind hall 3.")] },
+      ],
+    },
+  },
+  roomPlan: {
+    title: "Rooms",
+    body: {
+      rooms: [
+        { id: "1", name: "Alster", capacity: 8, status: "busy", statusUntil: AT + 25 * MINUTE },
+        { id: "2", name: "Elbe", capacity: 14, status: "free", statusUntil: null },
+        { id: "3", name: "Bille", capacity: 4, status: "checkin", statusUntil: AT + 6 * MINUTE },
+      ],
+    },
+  },
+  welcome: { title: "Welcome", body: { headline: "Welcome", guests: ["Ms. Novak, Novak Ltd", "Mr. Lind, ACME"], text: [p("Please check in at the reception.")], imageUrl: "/api/display/media/photo" } },
+  qr: { title: "For guests", body: { items: [{ id: "1", title: "Guest Wi-Fi", text: "Network: Guest", qr: "WIFI:T:WPA;S:Guest;P:example;;" }, { id: "2", title: "Feedback", text: "How was the meeting?", qr: "https://flowplan.example/forms/feedback" }] } },
+  page: {
+    title: "House rules",
+    body: {
+      blocks: [
+        { type: "heading", level: 1, spans: [{ text: "House rules" }] },
+        p("Short and important."),
+        { type: "callout", color: "yellow", icon: "💡", blocks: [p("The last one turns off the light.")] },
+        { type: "list", ordered: true, start: 3, items: [{ spans: [{ text: "Third rule" }], depth: 0 }, { spans: [{ text: "a detail" }], depth: 1, ordered: false }, { spans: [{ text: "Fourth rule" }], depth: 0 }] },
+        { type: "table", header: true, rows: [[[{ text: "Day" }], [{ text: "On duty" }]], [[{ text: "Monday" }], [{ text: "Anna" }]]] },
+        { type: "unsupported", label: "Video" },
+      ],
+    },
+  },
+  picture: { title: "Whiteboard", body: { imageUrl: "/api/display/media/photo", width: 640, height: 400 } },
+};
+const item = (type: DisplayItemType, rev = "1") => ({ id: type, type, title: BODIES[type].title, rev, seconds: null });
+export function state(more: Partial<State> = {}, items: DisplayItemType[] = []): State {
+  return {
+    version: 1,
+    at: AT,
+    zone: "Europe/Berlin",
+    lang: "en",
+    hour12: false,
+    display: { id: "display", name: "Meeting room Alster", kind: "room" },
+    brand: { name: "Example Ltd", accent: "#4146E6", logoUrl: null },
+    appearance: "dark",
+    power: { on: true, until: null },
+    message: null,
+    room: null,
+    playlist: { rotateSeconds: 30, items: items.map((type) => item(type)), until: null },
+    present: null,
+    call: null,
+    share: null,
+    features: { book: true, checkin: true },
+    ...more,
+  };
+}
+
+export type DisplayServer = {
+  // null: not paired (401).
+  state: State | null;
+  bodies: Record<string, { title: string; body: unknown; type?: string }>;
+  // Answers of a route instead of the usual one ("offline": no answer).
+  answer: (path: string, body: any, route: Route) => { status: number; json: unknown } | "offline" | null;
+  // Sent with the next event stream, once.
+  events: { event: string; data?: unknown }[];
+  requests: { method: string; path: string; body: any; headers: Record<string, string> }[];
+};
+// The page must answer to the test alone: its service worker would fetch
+// past the routes.
+export async function routeDisplay(page: Page, first: State | null): Promise<DisplayServer> {
+  const server: DisplayServer = { state: first, bodies: { ...BODIES }, answer: () => null, events: [], requests: [] };
+  await page.addInitScript(`Object.defineProperty(Navigator.prototype, "serviceWorker", { configurable: true, get: () => undefined });`);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/display/"),
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.slice("/api/display/".length);
+      const body = request.method() === "POST" ? request.postDataJSON() : null;
+      server.requests.push({ method: request.method(), path, body, headers: request.headers() });
+      const own = server.answer(path, body, route);
+      if (own === "offline") return await route.abort("connectionrefused");
+      if (own) return await route.fulfill({ status: own.status, json: own.json });
+      if (path.startsWith("media/")) return await route.fulfill({ contentType: "image/png", body: diagramPng(640, 400) });
+      if (path === "pair") return await route.fulfill({ status: 201, json: { pairId: "pair", secret: "s".repeat(43), code: "K7QM2WPD", url: "https://flowplan.example/#settings/displays/pair/K7QM2WPD", expiresAt: AT + 600_000, pollMs: 3000 } });
+      if (path === "pair/poll") return await route.fulfill({ json: server.state ? { state: "paired", display: { id: "display", name: "Meeting room Alster" } } : { state: "waiting", pollMs: 3000 } });
+      if (!server.state) return await route.fulfill({ status: 401, json: { error: "This display is not paired.", code: "unauthorized" } });
+      if (path === "state") return await route.fulfill({ json: server.state });
+      if (path === "events") {
+        const text = server.events.splice(0).map((e) => `event: ${e.event}\ndata: ${JSON.stringify(e.data ?? {})}\n\n`);
+        return await route.fulfill({ contentType: "text/event-stream", body: `: connected\n\n${text.join("")}` });
+      }
+      if (path.startsWith("content/")) {
+        const id = path.slice("content/".length);
+        const found = server.bodies[id];
+        const rev = server.state.playlist.items.find((i) => i.id === id)?.rev ?? "1";
+        return await route.fulfill(found ? { json: found.type === "unavailable" ? { id, type: "unavailable" } : { id, type: found.type ?? id, title: found.title, rev, updatedAt: 0, body: found.body } } : { status: 403, json: { error: "Not assigned.", code: "not_assigned" } });
+      }
+      return await route.fulfill({ json: { ok: true, ...(path.startsWith("room/") ? { state: server.state } : {}) } });
+    },
+  );
+  return server;
+}

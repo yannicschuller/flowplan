@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { AT as DISPLAY_AT, booking as displayBooking, room as displayRoom, routeDisplay, state as displayState } from "./display-seed";
+import type { State as DisplayState } from "../../lib/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -7933,6 +7935,40 @@ const mailScenes: Scene[] = [
   ),
 ];
 
+// The display in a browser (#1474, /display): the server's answers come from
+// scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
+const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store"].map((name) => `lib/displays/web/client/${name}.ts`);
+const DISPLAY_FILES = [...DISPLAY_CLIENT, "lib/displays/web/client/display.css", "lib/displays/web/page.ts", "lib/displays/web/texts.ts", "app/display/route.ts"];
+function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false): Scene {
+  return {
+    id: `display-${id}`,
+    group: "Public",
+    title,
+    devices: ["desktop"],
+    viewport: upright ? { width: 800, height: 1280 } : { width: 1280, height: 720 },
+    signedOut: true,
+    covers: [...DISPLAY_FILES, ...covers.map((name) => `lib/displays/web/client/${name}.ts`)],
+    steps: async (page, ctx) => {
+      const state = make();
+      await routeDisplay(page, state && { ...state, appearance: "auto" });
+      await ctx.open("/display");
+      await page.locator(".scene:last-child").getByText(seen).first().waitFor();
+    },
+  };
+}
+const displayScenes: Scene[] = [
+  displayScene("pair", "Display in a browser: the pairing code", "K7QM 2WPD", () => null, ["pair"]),
+  displayScene("room", "Display in a browser: a room in use", "Sprint planning", () => displayState({ room: displayRoom(displayBooking()) }), ["room"]),
+  displayScene("door", "Display in a browser: a tablet beside the door", "Free until 11:30", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(null) }), ["room"], true),
+  displayScene("door-checkin", "Display in a browser: check-in beside the door", "Please check in by", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(displayBooking({ checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 } })) }), ["room"], true),
+  displayScene("dashboard", "Display in a browser: a dashboard", "Requests per day", () => displayState({}, ["dashboard"]), ["content", "charts"]),
+  displayScene("board", "Display in a browser: a team board", "Release 2.4", () => displayState({}, ["board"]), ["content"]),
+  displayScene("calendar", "Display in a browser: the next days", "Trade fair", () => displayState({}, ["calendar"]), ["content"]),
+  displayScene("news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
+  displayScene("welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
+  displayScene("page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...editorScenes,
@@ -7949,4 +7985,5 @@ export const SCENES: Scene[] = [
   ...loadingScenes,
   ...designSystemScenes,
   ...mailScenes,
+  ...displayScenes,
 ];
