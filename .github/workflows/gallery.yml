@@ -76,7 +76,7 @@ jobs:
       - name: Gallery
         # Normally ~20 min; a lost runner then fails here clearly.
         timeout-minutes: 40
-        run: npm run gallery -- --scene meetings-plan-room,meetings-edit-room-taken,record-room,admin-rooms-list,admin-room-edit,admin-displays-paired,admin-display-content,admin-display-general,admin-display-room,admin-display-welcome-picture,admin-display-qr,admin-display-add,share-screen-code,share-screen-name,admin-display-times,present-choose-display,present-remote,present-remote-phone,display-pair,display-room,display-door,display-door-checkin,display-dashboard,display-board,display-calendar,display-news,display-welcome,display-page,display-present,display-notes,display-room-call,display-laptop,display-call,display-call-screen --out "$RUNNER_TEMP/site" --webp 
+        run: npm run gallery -- --scene record-room,display-laptop,display-call,display-call-screen,present-remote-phone,present-choose-display --out "$RUNNER_TEMP/site" --webp 
       - name: Summary
         run: |
           node -e '
