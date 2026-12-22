@@ -454,6 +454,7 @@ import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-clien
 import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
+import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
@@ -485,9 +486,11 @@ const loadNotebookView = () => import("./notebook/notebook-view");
 // template was chosen reads it with catalogNow().
 const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
 const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
+// While it loads, the document's stored text shows in its place
+// (components/document-preview.tsx), else the editor's shape.
 const DocumentEditor = dynamic(() => loadView(loadEditor), {
   ssr: false,
-  loading: () => <Loading what="document" />,
+  loading: () => <DocumentLoading shape={(editable) => <PageBodyLoading variant="document" editable={editable} />} />,
 });
 // Databases with their views, toolbar, tools and records: loaded with the
 // first database (started together with the page's data, below, and on
@@ -3737,6 +3740,8 @@ export default function WorkspaceApp({
       return byDatabase;
     }, [boot.recordParents, treeIndex]),
     editable = mayEdit && !reading,
+    // The stored text while the editor's code loads (components/document-preview.tsx).
+    documentPreview: DocumentPreviewInfo = data && data.page.kind === "document" && !data.encrypted && !data.locked ? { html: data.html || "", editable } : null,
     sourceOpen = !!data && data.page.kind === "document" && !data.locked && sourcePage === data.page.id,
     // The page's text is the document editor, with block handles while
     // editable: its head starts where the text starts, the handles' room
@@ -8812,6 +8817,7 @@ export default function WorkspaceApp({
                         onError={(message) => notifyError(new Error(message))}
                       />
                     ) : (
+                    <DocumentPreviewContext.Provider value={documentPreview}>
                     <DocumentEditor
                       key={`${data.page.id}-${data.generation}-${epoch}`}
                       draft={editorDraft}
@@ -8845,6 +8851,7 @@ export default function WorkspaceApp({
                             : undefined
                       }
                     />
+                    </DocumentPreviewContext.Provider>
                     )}
                     {data.journalDay && data.journalDay.options?.completed !== false && (
                       <JournalCompleted key={`completed-${data.page.id}`} pageId={data.page.id} journalId={data.journalDay.journalId} />
