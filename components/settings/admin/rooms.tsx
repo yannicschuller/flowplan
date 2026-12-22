@@ -77,7 +77,7 @@ export default function RoomsSection() {
         {n ? (
           <ul className="ws-list" aria-label={t("Räume", "Rooms")}>
             {data.rooms.map((r, i) => (
-              <li className="ws-item ws-item-inline" key={r.id}>
+              <li className="ws-item" key={r.id}>
                 <span className="ws-item-icon" aria-hidden>
                   <MapPin size={18} />
                 </span>

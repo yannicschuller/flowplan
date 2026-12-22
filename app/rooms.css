@@ -112,6 +112,10 @@
   inset-block: 0;
   background: var(--blue);
 }
+.room-dialog form {
+  display: grid;
+  gap: var(--space-4);
+}
 .room-equipment,
 .room-workspaces {
   display: flex;
