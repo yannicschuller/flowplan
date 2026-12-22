@@ -61,6 +61,23 @@ test("a failure of an older title leaves the newer one as the last sent", async 
   assert.deepEqual(s.sent, ["a:B", "a:C"]);
 });
 
+test("an older failure with the same text as the newest title does not count for it", async () => {
+  const s = saver([false, true, true, true]);
+  for (const title of ["B", "C", "B"]) {
+    s.saver.change(title);
+    s.saver.flush();
+  }
+  // The first B has failed, C and the second B are still on their way.
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  s.saver.change("A");
+  s.saver.flush();
+  await settled();
+  assert.deepEqual(s.sent, ["a:B", "a:C", "a:B", "a:A"]);
+  assert.equal(s.states.at(-1), "saved");
+});
+
 test("a title waiting for one page is never sent for the next", async () => {
   const s = saver([]);
   s.saver.change("A2");
