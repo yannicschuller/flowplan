@@ -11,6 +11,7 @@
 // content – errors are shown, never written to the console with content.
 import type { MailClientBoot } from "@/lib/mail-client-config";
 import { appBiometric, biometricCode, biometricSecretBytes, newBiometricSecret } from "@/lib/app-biometric";
+import { desktopOnMac } from "@/lib/native-app";
 import {
   addPrf,
   addDevice,
@@ -466,7 +467,7 @@ export class MailRuntime {
   // never sees the secret.
   async unlockWithApp() {
     if (!this.body?.devices?.length) throw new DecryptError();
-    const bridge = appBiometric();
+    const bridge = appBiometric("mail");
     if (!bridge) throw new Error("app-unavailable");
     let secret: string;
     try {
@@ -490,7 +491,7 @@ export class MailRuntime {
   // This app unlocks from now on (replacing its earlier entry).
   async addAppDevice(label: string) {
     if (!this.key || !this.body) throw new DecryptError();
-    const bridge = appBiometric();
+    const bridge = appBiometric("mail");
     if (!bridge) throw new Error("app-unavailable");
     const previous = thisAppDevice(this.userId);
     const base = previous ? removeDevice(this.body, previous) : this.body;
@@ -510,7 +511,7 @@ export class MailRuntime {
     await this.storeBody(removeDevice(this.body, id));
     if (id === thisAppDevice(this.userId)) {
       rememberAppDevice(this.userId, null);
-      await appBiometric()?.remove("mail").catch(() => undefined);
+      await appBiometric("mail")?.remove("mail").catch(() => undefined);
     }
   }
   get appDeviceId() {
@@ -1953,8 +1954,10 @@ function base64UrlBytes(text: string) {
 }
 
 // Whether passkeys with the PRF extension can work in this browser at all
-// (the final answer comes from the authenticator).
-export const passkeysPossible = () => typeof window !== "undefined" && !!window.PublicKeyCredential && !!navigator.credentials;
+// (the final answer comes from the authenticator). Not in the desktop app on
+// a Mac: its window's Touch ID passkeys give no PRF output and it can't
+// reach the iCloud Keychain (lib/app-biometric.ts has its own way there).
+export const passkeysPossible = () => typeof window !== "undefined" && !desktopOnMac() && !!window.PublicKeyCredential && !!navigator.credentials;
 
 let instance: MailRuntime | null = null;
 // The one runtime of the signed-in person (a new one after a switch of
