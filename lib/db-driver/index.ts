@@ -8,12 +8,14 @@
 // lib/db.ts keep working next to it during the transition.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { currentTx, dbContext, postgresSchema, postgresUrl, readerThread } from "./context";
+import { poolSize } from "./pool-stats";
 import { createPostgresDb, postgresConnectionOptions, postgresPrepare, postgresTimeouts } from "./postgres";
 import { createSqliteDb } from "./sqlite";
 import type { Db, Param, Row } from "./types";
 
 export type { Db, Param, Row, RunResult, TxOptions, Backend } from "./types";
 export type { Dialect } from "./dialect";
+export { poolSize, poolStats } from "./pool-stats";
 export { foreignKeyViolation, uniqueViolation } from "./dialect";
 
 const holder = globalThis as unknown as { flowplanAsyncDb?: Db; flowplanDbEpoch?: number };
@@ -35,10 +37,6 @@ export function database(): Db {
       : createSqliteDb(),
   ));
 }
-// Connections per process (FLOWPLAN_PG_POOL, default 10). With several
-// instances: instances × pool (+1 each for the leader election in cluster
-// mode) must stay below the server's max_connections.
-export const poolSize = () => Math.max(1, Math.min(500, Number(process.env.FLOWPLAN_PG_POOL) || 10));
 // Shown in pg_stat_activity: which instance holds a connection.
 const applicationName = () => `flowplan${process.env.FLOWPLAN_INSTANCE_ID ? `:${process.env.FLOWPLAN_INSTANCE_ID}` : ""}`;
 
@@ -127,12 +125,3 @@ export const db: Db = {
   columns: (table) => database().columns(table),
   close: () => closeDatabase(),
 };
-
-// The Postgres pool of this process, for the system view and the heartbeat
-// (null on SQLite or before the first use).
-export function poolStats(): { size: number; total: number; idle: number; waiting: number } | null {
-  const current = holder.flowplanAsyncDb as (Db & { pool?: { totalCount: number; idleCount: number; waitingCount: number } }) | undefined;
-  const pool = current?.pool;
-  if (!pool) return null;
-  return { size: poolSize(), total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount };
-}
