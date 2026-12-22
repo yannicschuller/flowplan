@@ -5,7 +5,8 @@
 // answer instead of applying the change a second time.
 //
 // - The key is reserved under the principal: a session's person ("u:"), an
-//   API token ("t:") or a mobile app installation ("d:"); keys of one never
+//   API token ("t:"), a mobile app installation ("d:") or a display
+//   ("display:"); keys of one never
 //   match another's.
 // - The same key with the same request (method, path and a SHA-256 of the
 //   body) answers with the stored status and body plus
@@ -68,21 +69,29 @@ export function containsSecret(value: unknown, depth = 0): boolean {
   return Object.entries(value).some(([name, item]) => (SECRET_NAME.test(name) && item != null && item !== "") || containsSecret(item, depth + 1));
 }
 
-type Principal = { scope: string; userId: string };
+// userId: whose keys go with an account; null for a display (no person).
+type Principal = { scope: string; userId: string | null };
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
+// A paired display (#1473, lib/displays/tokens.ts).
+const DISPLAY_COOKIE = "flowplan-display";
+async function displayPrincipal(tokenHash: string): Promise<Principal | null> {
+  const display = await one<{ id: string }>("SELECT id FROM displays WHERE token_hash=?", tokenHash);
+  return display ? { scope: `display:${display.id}`, userId: null } : null;
+}
 // Who the key belongs to, from the request's own credentials (the handler
 // still authenticates; null means it will refuse, so no key is reserved).
 export async function idempotencyPrincipal(req: Request): Promise<Principal | null> {
   const authorization = req.headers.get("authorization");
   if (authorization?.startsWith("Bearer ")) {
-    const match = authorization.match(/^Bearer\s+(fpd?_[A-Za-z0-9_-]{20,80})$/);
+    const match = authorization.match(/^Bearer\s+(fp[dt]?_[A-Za-z0-9_-]{20,80})$/);
     if (!match) return null;
     const tokenHash = sha256(match[1]);
     if (match[1].startsWith("fpd_")) {
       const device = await one<{ id: string; user_id: string }>("SELECT id,user_id FROM mobile_devices WHERE token_hash=?", tokenHash);
       return device ? { scope: `d:${device.id}`, userId: device.user_id } : null;
     }
+    if (match[1].startsWith("fpt_")) return await displayPrincipal(tokenHash);
     const token = await one<{ id: string; user_id: string }>(
       "SELECT id,user_id FROM api_tokens WHERE token_hash=? AND (expires_at IS NULL OR expires_at>?)",
       tokenHash,
@@ -92,6 +101,8 @@ export async function idempotencyPrincipal(req: Request): Promise<Principal | nu
   }
   for (const part of (req.headers.get("cookie") || "").split(";")) {
     const [name, ...value] = part.trim().split("=");
+    // A display in a browser (its cookie only goes to /api/display).
+    if (name === DISPLAY_COOKIE && new URL(req.url).pathname.startsWith("/api/display/")) return await displayPrincipal(sha256(value.join("=")));
     if (name !== cookieName) continue;
     let token: string;
     try {

@@ -2157,6 +2157,12 @@ function migrate(d: DatabaseSync) {
   // watch_audio (a voice note uploaded before its capture). An older
   // version ignores the tables (and offers no watch), so no new number.
   migrateWatch(d);
+  // Displays (#1473, lib/displays/store.ts, docs/specs/displays.md):
+  // displays (a paired TV or tablet with a token of its own, no person),
+  // display_pairs (codes waiting for an administrator, ten minutes) and
+  // display_items (what a display shows and whose rights that has). An
+  // older version ignores the tables, so no new number.
+  migrateDisplays(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2505,6 +2511,18 @@ export function migrateWatch(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS watch_action_log_age ON watch_action_log(created_at);
     CREATE TABLE IF NOT EXISTS watch_audio(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS watch_audio_age ON watch_audio(created_at);`);
+}
+export function migrateDisplays(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS displays(id TEXT PRIMARY KEY,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,room_id TEXT,name TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'wall' CHECK(kind IN ('room','door','wall')),platform TEXT NOT NULL DEFAULT 'tvos',model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',os_version TEXT NOT NULL DEFAULT '',device_id TEXT NOT NULL DEFAULT '',device_lang TEXT NOT NULL DEFAULT '',lang TEXT,zone TEXT NOT NULL DEFAULT 'UTC',appearance TEXT NOT NULL DEFAULT 'dark' CHECK(appearance IN ('dark','light','auto')),rotate_seconds INTEGER NOT NULL DEFAULT 30,schedule TEXT NOT NULL DEFAULT '{}',message TEXT,token_hash TEXT UNIQUE,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,paired_at INTEGER NOT NULL,first_used_at INTEGER,last_seen_at INTEGER,showing TEXT NOT NULL DEFAULT '',error TEXT NOT NULL DEFAULT '',uptime INTEGER);
+    CREATE INDEX IF NOT EXISTS displays_room ON displays(room_id);
+    CREATE INDEX IF NOT EXISTS displays_workspace ON displays(workspace_id);
+    CREATE TABLE IF NOT EXISTS display_pairs(id TEXT PRIMARY KEY,secret_hash TEXT NOT NULL,code_hash TEXT NOT NULL UNIQUE,device_id TEXT NOT NULL,platform TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',os_version TEXT NOT NULL DEFAULT '',lang TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT 'waiting' CHECK(state IN ('waiting','paired','declined')),display_id TEXT REFERENCES displays(id) ON DELETE CASCADE,token_sealed TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_pairs_device ON display_pairs(device_id);
+    CREATE INDEX IF NOT EXISTS display_pairs_display ON display_pairs(display_id);
+    CREATE INDEX IF NOT EXISTS display_pairs_expires ON display_pairs(expires_at);
+    CREATE TABLE IF NOT EXISTS display_items(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,position INTEGER NOT NULL,slot TEXT NOT NULL DEFAULT '',type TEXT NOT NULL,config TEXT NOT NULL,seconds INTEGER,shared_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_items_display ON display_items(display_id,position);
+    CREATE INDEX IF NOT EXISTS display_items_shared_by ON display_items(shared_by);`);
 }
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])

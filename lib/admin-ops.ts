@@ -549,6 +549,8 @@ export function startOpsWorker() {
         await sweepIdempotencyKeys(now);
         // The watch's action log (7 days) and voice notes never captured (a day, #1471).
         await (await import("./watch-audio")).sweepWatch(now);
+        // Codes and sealed tokens of displays, tokens unused for 90 days (#1473).
+        await (await import("./displays/store")).sweepDisplays(now);
         // Custom domains left unverified for a week (lib/custom-domains.ts).
         await sweepPendingDomains(now);
         // Shared short-lived state: outcomes of background jobs past their

@@ -6025,6 +6025,40 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-connections": ["components/settings/user/connections.tsx"],
 };
 
+// Paired displays (#1473): one online with a playlist and a schedule, one
+// offline, one signed out – stand-ins with times that never change.
+async function pairedDisplays(page: Page, ctx: SceneContext) {
+  const workspace = { id: "00000000-0000-4000-8000-0000000000aa", name: "Example GmbH", member: true };
+  const by = (name: string, mine: boolean) => ({ sharedBy: { id: name, name }, mine, unavailable: false });
+  const always = { power: [], slots: [] };
+  const base = {
+    workspace, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
+    showing: "", error: "", lang: null, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, message: null, items: [], schedule: always,
+  };
+  const days = [1, 2, 3, 4, 5];
+  const view = {
+    enabled: true,
+    workspaces: [{ id: workspace.id, name: workspace.name }],
+    rooms: [{ id: "r1", name: "Alster", workspaces: null }],
+    displays: [
+      {
+        ...base, id: "d1", name: "Reception", kind: "wall", status: "online", showing: "i1",
+        schedule: { power: [{ days, from: "07:00", to: "19:00" }], slots: [{ id: "am", name: "Morning", days, from: "07:00", to: "10:00" }] },
+        items: [
+          { id: "i1", type: "dashboard", config: { pageId: "p1" }, title: "Sales", seconds: 45, slot: "", ...by("Anna Berg", true) },
+          { id: "i2", type: "welcome", config: { headline: "Welcome", guests: ["Ms. Novak, ACME"], text: "" }, title: "Welcome", seconds: null, slot: "", ...by("Anna Berg", true) },
+          { id: "i3", type: "announcements", config: { pageId: "p2", viewId: "v1" }, title: "News", seconds: null, slot: "am", ...by("Ben Okafor", false) },
+        ],
+      },
+      { ...base, id: "d2", name: "Meeting room Alster", kind: "room", room: { id: "r1", name: "Alster" }, status: "offline" },
+      { ...base, id: "d3", name: "Kitchen", kind: "wall", status: "signedOut", model: "", platform: "web" },
+    ],
+  };
+  await page.route("**/api/admin/displays", (route) => route.fulfill({ json: view }));
+  await ctx.open(settingsHash({ area: "admin", section: "displays" }));
+  await page.locator(".display-list li").first().waitFor();
+}
+
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   id: `${s.area}-${s.id}`,
   group: s.area === "admin" ? "Admin" : "Settings",
@@ -6078,6 +6112,58 @@ const appUnlockScenes: Scene[] = [
       );
       await ctx.open(settingsHash({ area: "settings", section: "account" }));
       await page.locator("#watches").scrollIntoViewIfNeeded();
+    },
+  },
+  // Displays (#1473, components/settings/admin/displays.tsx), with stand-ins for paired screens.
+  {
+    id: "admin-displays-paired",
+    group: "Settings",
+    title: "Instance: displays",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays.tsx", "components/settings/admin/displays/names.ts", "app/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+    },
+  },
+  {
+    id: "admin-display-content",
+    group: "Settings",
+    title: "Instance: a display's content",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx", "app/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("group", { name: "Otherwise" }).waitFor();
+    },
+  },
+  {
+    id: "admin-display-add",
+    group: "Settings",
+    title: "Instance: adding content to a display",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("welcome");
+      await page.getByLabel("Heading").waitFor();
+    },
+  },
+  {
+    id: "admin-display-times",
+    group: "Settings",
+    title: "Instance: a display's times",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Times" }).click();
+      await page.getByRole("group", { name: "Time window 1" }).waitFor();
     },
   },
 ];

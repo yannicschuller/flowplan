@@ -974,6 +974,22 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    id: "displays",
+    area: "admin",
+    group: "services",
+    icon: "Monitor",
+    title: { de: "Displays", en: "Displays" },
+    description: { de: "Fernseher und Tablets koppeln, ihre Inhalte und Zeiten festlegen.", en: "Pair TVs and tablets, set what they show and when." },
+    keywords: {
+      de: "displays bildschirm fernseher tv apple tv tablet raumdisplay türschild signage koppeln code qr playlist zeitplan nachricht büro",
+      en: "displays screen television tv apple tv tablet room display door sign signage pair code qr playlist schedule message office",
+    },
+    entries: [
+      { title: { de: "Display koppeln", en: "Pair a display" }, keywords: { de: "code qr fernseher", en: "code qr tv" }, anchor: "pair" },
+      { title: { de: "Gekoppelte Displays", en: "Paired displays" }, keywords: { de: "online offline playlist zeitplan nachricht", en: "online offline playlist schedule message" }, anchor: "display-list" },
+    ],
+  },
+  {
     id: "ai",
     area: "admin",
     group: "services",
@@ -1310,6 +1326,12 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
   const moved = anchor ? LEGACY_ANCHORS[area][`${raw}/${anchor}`] : undefined;
   if (moved && findSection(area, moved.section)) return route(moved.section, moved.anchor, true);
   if (findSection(area, raw)) return route(raw, anchor, false);
+  // The address in a display's QR code (docs/specs/displays.md §2) names no
+  // "instance": screens in use carry it, so it leads there.
+  if (area === "settings" && raw === "displays") {
+    area = "admin";
+    return route(raw, anchor, true);
+  }
   const legacy = LEGACY_SECTIONS[area][raw];
   if (legacy && findSection(area, legacy)) return route(legacy, anchor, true);
   return route(null, null, true);
