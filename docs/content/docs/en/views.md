@@ -14,7 +14,7 @@ A database can have as many views as you like. Every view shows the same records
 
 New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** controls which properties are visible and in which order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (the records are kept; the last view cannot be deleted). With the mouse, tabs can also be **reordered by dragging**, and a double-click renames them. On touch screens, swiping scrolls the tabs; a long press opens the menu with **Move left** and **Move right**.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
 **Default view:** the view that appears first when the database is opened – the board instead of the table, for example. Without it, the first view opens. A small star in the tab marks it; it can also be set in the view settings (handy on a phone).
 
@@ -131,9 +131,11 @@ The [timeline](/timeline) shows records with a date range as bars on a time axis
 
 ## Gallery
 
-Cards with a preview image and filled properties (as on the board), taken from content, cover or a files property, filled or fitted.
+Cards with a preview image and all ticked, filled-in properties (as on the board). The image comes from content, cover or a files property, filling the card or fitted in.
 
-{since=0.14.0} Default: **Cover, else first image**; **Group** creates collapsible groups {since=0.15.1}.
+{since=0.14.0} New galleries start with **Cover, else first image**.
+
+**Group** {since=0.16.0} puts cards into collapsible groups, as in tables.
 
 ## List
 

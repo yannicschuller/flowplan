@@ -3651,6 +3651,25 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // A grouped gallery (#1438): each group a header with its option's chip,
+  // the count and the packed total above its cards; one group is folded.
+  {
+    id: "database-gallery-grouped",
+    group: "Databases",
+    title: "Grouped gallery",
+    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, {
+        type: "gallery",
+        gallery: { cover: "none", fit: "cover", size: "small" },
+        groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Documents"'] },
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".database-gallery-group .record-card").first().waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await ctx.settle();
+    },
+  },
   // "Table style: Minimal" (#1347): no frame, no column lines, no shaded
   // header or group rows, a light line between the rows. On desktop the
   // pointer rests on the view's tabs, so "Collapse all groups" and "Expand all

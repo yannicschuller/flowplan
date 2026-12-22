@@ -149,7 +149,6 @@ export function DatabaseToolbarChips({
           label={group.label}
           name={name(t("Gruppieren", "Group||action"), group)}
           active={group.active}
-          className={view.type === "gallery" && group.active ? "gallery-group-chip" : undefined}
           panelLabel={t("Gruppierung", "Grouping")}
           panelClassName="group-chip-popover"
           open={groupOpen}

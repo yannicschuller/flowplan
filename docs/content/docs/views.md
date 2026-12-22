@@ -14,7 +14,7 @@ Eine Datenbank kann beliebig viele Ansichten haben. Jede Ansicht zeigt dieselben
 
 Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}} Darstellungen wählen. **Ansicht und Eigenschaften** steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.
 
-Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben dabei erhalten; die letzte Ansicht lässt sich nicht löschen). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü mit **Nach links** und **Nach rechts**.
+Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.
 
 **Standardansicht:** Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint – etwa das Board statt der Tabelle. Ohne Einstellung ist es die erste Ansicht. Ein kleiner Stern im Reiter markiert sie; einstellbar auch in den Einstellungen der Ansicht (praktisch auf dem Handy).
 
@@ -131,9 +131,11 @@ Die [Timeline](/timeline) zeigt Einträge mit Zeitraum als Balken auf einer Zeit
 
 ## Galerie
 
-Karten mit Vorschaubild und ausgefüllten Eigenschaften (wie im Board). Das Bild kommt aus Inhalt, Cover oder Dateien-Eigenschaft, füllend oder eingepasst.
+Karten mit Vorschaubild und allen angehakten, ausgefüllten Eigenschaften (wie im Board). Das Bild kommt aus Inhalt, Cover oder einer Dateien-Eigenschaft, füllend oder eingepasst.
 
-{since=0.14.0} Standard: **Cover, sonst erstes Bild**; **Gruppieren** gruppiert Karten einklappbar {since=0.15.1}.
+{since=0.14.0} Neue Galerien starten mit **Cover, sonst erstes Bild**.
+
+**Gruppieren** {since=0.16.0} fasst Karten in einklappbaren Gruppen zusammen, wie in Tabellen.
 
 ## Liste
 

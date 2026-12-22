@@ -1,6 +1,6 @@
 {
   "section": "features",
-  "de": "Datenbank-Galerien lassen sich jetzt nach einer Eigenschaft gruppieren und pro Gruppe mit farbigen Status-Pills ein- oder ausklappen.",
-  "en": "Database galleries can now be grouped by a property, with collapsible group headers and colored status pills.",
-  "zh": "数据库画廊视图现在支持按属性分组显示、折叠展开各分组，并以彩色状态胶囊展示分组标题。"
+  "de": "Galerien lassen sich gruppieren, wie Tabellen und Listen: „Gruppieren“ in der Werkzeugleiste fasst die Karten nach einer Eigenschaft in Gruppen zusammen, die sich einklappen lassen, auf Wunsch mit Untergruppen. Eine Karte in eine andere Gruppe zu ziehen, ändert ihren Wert.",
+  "en": "Galleries can be grouped, like tables and lists: “Group” in the toolbar puts the cards into groups by a property that you can collapse, with sub-groups if you like. Dragging a card into another group changes its value.",
+  "zh": "画廊视图现在可以像表格和列表一样分组：工具栏中的“分组”会按某个属性将卡片归入可折叠的分组，也可以再设子分组。将卡片拖到另一个分组会更改其属性值。"
 }

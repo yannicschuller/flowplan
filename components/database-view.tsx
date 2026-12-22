@@ -3460,7 +3460,7 @@ function DatabaseViewBody({
     if (!viewEditable) return null;
     const siblings =
       groupKey !== undefined
-        ? allGroups.find((g) => g.key === groupKey)?.rows || []
+        ? rowsOfGroup(groupKey) || []
         : shown;
     const index = siblings.findIndex((r) => r.id === row.id);
     return (
@@ -4866,6 +4866,36 @@ function DatabaseViewBody({
         );
       });
   }
+  // A gallery group's cards in the gallery's grid, a step at a time; below a
+  // subgroup the levels 3 to 5 with their headers, as in tables and lists.
+  // `key` is the group (and subgroup) moves address.
+  function galleryCards(rows: Row[], path: DatabaseGroup[], key: string): ReactNode {
+    const field = path.length > 1 ? deeperFields[path.length - 2] : undefined;
+    if (!field) {
+      const limitKey = path.length > 2 ? pathCollapseKey(path.map((p) => p.key)) : key;
+      const limit = groupLimits[limitKey] ?? ROW_STEP;
+      return (
+        <>
+          <div className={`gallery gallery-size-${galleryConfig.size}`}>{rows.slice(0, limit).map((r) => card(r, key))}</div>
+          {rows.length > limit && (
+            <MoreRows remaining={rows.length - limit} onMore={() => setGroupLimits((l) => ({ ...l, [limitKey]: limit + ROW_STEP }))} />
+          )}
+        </>
+      );
+    }
+    return databaseGroups(rows, field, related, members)
+      .filter((g) => g.rows.length)
+      .map((g) => {
+        const below = [...path, g],
+          closed = collapsed(pathCollapseKey(below.map((p) => p.key)));
+        return (
+          <Fragment key={g.key}>
+            {deepHeader(below, closed)}
+            {!closed && galleryCards(g.rows, below, key)}
+          </Fragment>
+        );
+      });
+  }
   function subgroupHeader(group: DatabaseGroup, sub: DatabaseGroup) {
     const closed = subCollapsed(group.key, sub.key),
       target = { ...sub, key: nestedKey(group.key, sub.key) };
@@ -4914,6 +4944,8 @@ function DatabaseViewBody({
     );
   }
   function groupHeader(group: DatabaseGroup) {
+    // A gallery's groups carry their option's chip, as a board's columns do.
+    const chip = view.type === "gallery" && !group.missing && group.value !== null && (groupField?.type === "select" || groupField?.type === "multiselect");
     return (
       <div
         className="database-group-header"
@@ -4968,14 +5000,13 @@ function DatabaseViewBody({
             className={
               group.missing
                 ? "group-missing"
-                : view.type === "gallery" &&
-                    groupField &&
-                    (groupField.type === "select" || groupField.type === "multiselect") &&
-                    group.value !== null
-                  ? choiceChipClass(groupField, group.label, (name) => tagByName(tagOptions.tags, name).color)
+                : chip
+                  ? chipClass(groupField, group.label)
                   : undefined
             }
+            {...(chip ? optionData(groupField, group.label) : {})}
           >
+            {chip && isTagField(groupField!) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
             {group.label}
           </span>
           <span className="muted">{group.rows.length}</span>
@@ -6109,7 +6140,7 @@ function DatabaseViewBody({
       />
       {/* A table's are on the tab row (#1347); on phones, which show no tab
           row, still here. */}
-      {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && view.type !== "gallery" && (
+      {grouped && !compact && !phoneCards && (view.type !== "table" || phoneTableView) && (
         <div className="group-view-toolbar">
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
@@ -6931,48 +6962,17 @@ function DatabaseViewBody({
         (grouped ? (
           <div className="gallery-groups">
             {groups.map((g) => (
-              <section
-                key={g.key}
-                className="database-gallery-group"
-                data-collapsed={collapsed(g.key) || undefined}
-              >
+              <section key={g.key} className="database-gallery-group" aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}>
                 {groupHeader(g)}
                 {!collapsed(g.key) &&
-                  (subField ? (
-                    (subgroups.get(g.key) || []).map((sub) => {
-                      const subKey = nestedKey(g.key, sub.key);
-                      const subLimit = groupLimits[subKey] ?? ROW_STEP;
-                      return (
-                        <div key={sub.key} className="database-gallery-subgroup">
-                          {subgroupHeader(g, sub)}
-                          {!subCollapsed(g.key, sub.key) &&
-                            (deeperFields.length ? (
-                              deepCards(sub.rows, [g, sub], subKey)
-                            ) : (
-                              <div className={`gallery gallery-size-${galleryConfig.size}`}>
-                                {sub.rows.slice(0, subLimit).map((r) => card(r, subKey))}
-                                {sub.rows.length > subLimit && (
-                                  <MoreRows
-                                    remaining={sub.rows.length - subLimit}
-                                    onMore={() => setGroupLimits((l) => ({ ...l, [subKey]: (l[subKey] ?? ROW_STEP) + ROW_STEP }))}
-                                  />
-                                )}
-                              </div>
-                            ))}
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className={`gallery gallery-size-${galleryConfig.size}`}>
-                      {g.rows.slice(0, groupLimits[g.key] ?? ROW_STEP).map((r) => card(r, g.key))}
-                      {g.rows.length > (groupLimits[g.key] ?? ROW_STEP) && (
-                        <MoreRows
-                          remaining={g.rows.length - (groupLimits[g.key] ?? ROW_STEP)}
-                          onMore={() => setGroupLimits((l) => ({ ...l, [g.key]: (l[g.key] ?? ROW_STEP) + ROW_STEP }))}
-                        />
-                      )}
-                    </div>
-                  ))}
+                  (subField
+                    ? (subgroups.get(g.key) || []).map((sg) => (
+                        <Fragment key={sg.key}>
+                          {subgroupHeader(g, sg)}
+                          {!subCollapsed(g.key, sg.key) && galleryCards(sg.rows, [g, sg], nestedKey(g.key, sg.key))}
+                        </Fragment>
+                      ))
+                    : galleryCards(g.rows, [g], g.key))}
               </section>
             ))}
           </div>
