@@ -213,6 +213,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-plugin-data",
         // A Flowlet's bindings (#1318, lib/flowlet-manifest.ts).
         "data-plugin-bindings",
+        // The version it is pinned to.
+        "data-plugin-version",
         "data-workflow-button",
         "data-label",
         "data-code-wrap",

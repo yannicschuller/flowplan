@@ -184,6 +184,45 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
   if (bind) await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: page });
   return page;
 }
+// The Flowlet editor (components/flowlet-editor.tsx) on a draft of the
+// seeded account, with the AI's area as if AI were on – nothing is asked.
+async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list") {
+  const { flowlets } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
+  let pluginId = (flowlets.drafts as { pluginId: string; name: string }[]).find((d) => d.name === name)?.pluginId;
+  if (!pluginId) {
+    const made = await ctx.api.post("/api/flowlets/drafts/new", { headers: { origin: ctx.origin }, data: { workspaceId: ctx.ids.workspaceId, name } });
+    pluginId = ((await made.json()) as { pluginId: string }).pluginId;
+  }
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), {
+    ai: {
+      enabled: true,
+      features: { flowlets: { ok: true } },
+      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
+      userProviders: false,
+      scope: "all",
+      excludedPages: [],
+      device: null,
+    },
+  });
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId: id } })), pluginId);
+  const editor = page.locator(".flowlet-editor");
+  await editor.locator(".flowlet-code").waitFor();
+  return editor;
+}
+// Days of today's run: the same ones in every picture.
+async function fixedFlowletDates(page: Page) {
+  await page.route("**/api/flowlets/versions?*", async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { versions?: object[] };
+    await route.fulfill({ response, json: { ...json, versions: json.versions?.map((v) => ({ ...v, createdAt: Date.UTC(2026, 2, 10, 12) })) } });
+  });
+  await page.route("**/api/plugins?workspace=*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (json.flowlets?.drafts) json.flowlets.drafts = json.flowlets.drafts.map((d: object) => ({ ...d, savedAt: Date.UTC(2026, 2, 11, 12) }));
+    await route.fulfill({ response, json });
+  });
+}
 // A packing list grouped by category (#1347): one calculation (packed
 // items), so the groups show it without the column's name and the footer
 // says "3 Groups · 7 records". `view` adds to the view's settings
@@ -4574,8 +4613,77 @@ const databaseScenes: Scene[] = [
     covers: ["components/flowlet-settings.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
+      await fixedFlowletDates(page);
       await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
       await page.getByText("Task list 1.0.0").first().waitFor();
+    },
+  },
+  // The Flowlet editor (#1318): code beside the live preview with sample
+  // records and the AI, the manifest as a form, publishing – and the choice
+  // of a version below a block.
+  {
+    id: "flowlet-editor",
+    group: "Dialogs",
+    title: "Flowlet editor – code, preview and AI",
+    covers: ["components/flowlet-editor.tsx", "components/flowlet-code-field.tsx", "components/flowlet-preview.ts", "components/flowlet-editor-host.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      if (ctx.phone) await editor.getByRole("button", { name: "Preview", exact: true }).click();
+      await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-editor-code",
+    group: "Dialogs",
+    title: "Flowlet editor on a phone – code",
+    devices: ["phone"],
+    covers: ["components/flowlet-code-field.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-editor-manifest",
+    group: "Dialogs",
+    title: "Flowlet editor – manifest",
+    covers: ["components/flowlet-editor.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      if (ctx.phone) await editor.getByRole("button", { name: "Files", exact: true }).click();
+      await editor.getByRole("button", { name: "Manifest", exact: true }).click();
+      await editor.locator(".flowlet-manifest").waitFor();
+      if (!ctx.phone) await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-publish",
+    group: "Dialogs",
+    title: "Flowlet editor – publish a version",
+    covers: ["components/flowlet-publish.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.getByRole("button", { name: "Publish …", exact: true }).click();
+      await page.locator(".flowlet-publish").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-block-version",
+    group: "Documents & editor",
+    title: "Flowlet – choose the block's version",
+    covers: ["components/flowlet-block.ts", "components/plugin-block.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator(".flowlet-block").getByRole("button", { name: "Version", exact: true }).click();
+      await page.locator(".flowlet-bindings option").nth(1).waitFor({ state: "attached" });
     },
   },
   {

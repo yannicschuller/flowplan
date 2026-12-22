@@ -86,6 +86,14 @@ const exact: Record<string, string> = {
   "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.": "This Flowlet waits for its permissions to be approved.",
   "Für Flowlets nicht verfügbar.": "Not available for Flowlets.",
   "Flowlets sind auf dieser Instanz ausgeschaltet.": "Flowlets are switched off on this instance.",
+  // The Flowlet editor (lib/flowlet-drafts.ts, lib/ai/flowlet-builder.ts).
+  "Ein Flowlet hat höchstens 200 Dateien.": "A Flowlet has at most 200 files.",
+  "Dieses Flowlet ist von der Administration gesperrt.": "This Flowlet is blocked by the administrators.",
+  "Der Entwurf wurde inzwischen an anderer Stelle geändert.": "The draft was changed elsewhere in the meantime.",
+  "Du hast schon 5 Flowlets, die noch nicht veröffentlicht sind. Veröffentliche oder verwirf zuerst eines davon.": "You already have 5 Flowlets that are not published yet. Publish or discard one of them first.",
+  "Diese Version gibt es schon.": "This version exists already.",
+  "Diese Versionsnummer gibt es schon. Wähle eine neue.": "This version number exists already. Choose a new one.",
+  "Das Flowlet ist zu groß für die KI (höchstens 60.000 Zeichen Code).": "The Flowlet is too large for the AI (at most 60,000 characters of code).",
   "Bitte Ursprünge wie https://api.example.org angeben.": "Please give origins like https://api.example.org.",
   // Relations matched by another property in the import (#1268, lib/import-relations.ts).
   "Abgleich nur für Relationen.": "Matching by a property works only for relations.",
@@ -2491,6 +2499,8 @@ const patterns: [RegExp, string][] = [
   [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],
   // Flowlets (#1318).
   [/^Unzulässiger Dateiname im Paket: (.+)$/s, "A file name in the bundle is not allowed: $1"],
+  [/^Die Datei gibt es doppelt: (.+)$/s, "The file is there twice: $1"],
+  [/^Die Datei fehlt: (.+)$/s, "The file is missing: $1"],
   [/^Dieser Dateityp ist in Flowlets nicht erlaubt: (.+)$/s, "This file type is not allowed in Flowlets: $1"],
   [/^Die Datei ist größer als 2 MB: (.+)$/s, "The file is larger than 2 MB: $1"],
   [/^Die Einstiegsseite fehlt im Paket: (.+)$/s, "The entry page is missing from the bundle: $1"],

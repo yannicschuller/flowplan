@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Flowlets im eingebauten Editor schreiben: Dateien, Code und Manifest neben einer Live-Vorschau mit Beispieldaten. Dein Entwurf bleibt bei dir, bis du ihn mit einer Notiz als Version veröffentlichst. Zu älteren Versionen kommst du zurück, und ein Block lässt sich an eine Version heften. Mit eingeschalteter KI schreibt sie nach deiner Beschreibung mit, ohne deine Einträge zu sehen.",
+  "en": "Write Flowlets in the built-in editor: files, code and manifest next to a live preview with sample data. Your draft stays yours until you publish it as a version with a note. You can go back to older versions and pin a block to one. With AI switched on, it writes from your description, without seeing your records.",
+  "issues": [1318]
+}

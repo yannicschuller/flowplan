@@ -175,7 +175,8 @@ export async function flowletEditorState(user: Identity, input: { pluginId: unkn
     workspaceId: row.workspace_id,
     draft: draft ? { hash: draft.hash, source: draft.source, savedAt: draft.created_at } : null,
     base,
-    files: [...files].map(([path, bytes]) => ({ path, size: bytes.length, text: textOf(path, bytes) })).sort((a, b) => a.path.localeCompare(b.path)),
+    // `sum` tells changed files from equal ones.
+    files: [...files].map(([path, bytes]) => ({ path, size: bytes.length, text: textOf(path, bytes), sum: createHash("sha256").update(bytes).digest("hex").slice(0, 16) })).sort((a, b) => a.path.localeCompare(b.path)),
     active: active ? { hash: active.hash, version: manifestOf(active).version, grants: manifestOf(active).grants } : null,
     // Version numbers taken already.
     published: published.map((v) => manifestOf(v).version),

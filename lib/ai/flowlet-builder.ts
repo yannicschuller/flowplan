@@ -90,7 +90,7 @@ export function applyFlowletAnswer(current: Map<string, Buffer>, answer: Flowlet
     removed: string[] = [],
     skipped: string[] = [];
   for (const path of answer.remove)
-    if (path !== MANIFEST_FILE && files.delete(path)) removed.push(path);
+    if (path !== MANIFEST_FILE && AI_FILE.test(path) && files.delete(path)) removed.push(path);
   for (const { path, content } of answer.files) {
     if (!BUNDLE_PATH.test(path) || !AI_FILE.test(path)) {
       skipped.push(clean(path, 120));

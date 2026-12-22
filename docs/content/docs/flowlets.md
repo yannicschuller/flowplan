@@ -8,6 +8,8 @@ Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgab
 
 {since=0.16.0} Flowlets sind die nächste Version der [Block-Erweiterungen](/plugins): Diese laufen unverändert weiter auf ihrer eigenen Adresse, Flowlets brauchen keinen eigenen Server.
 
+Statt ein ZIP hochzuladen, kannst du ein Flowlet auch im [Flowlet-Editor](/flowlet-editor) schreiben, mit Live-Vorschau, Versionen und KI.
+
 ## Ein Flowlet hochladen {since=0.16.0}
 
 ::: steps

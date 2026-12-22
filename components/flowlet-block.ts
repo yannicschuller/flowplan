@@ -20,6 +20,7 @@ import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, i
 import { FLOWLET_TOKENS } from "@/lib/flowlet-sdk";
 import { showToast } from "./toast";
 import { confirmAsk } from "./confirm-dialog";
+import { openFlowletEditor } from "./flowlet-editor-open";
 import type { PluginInfo } from "./plugin-block";
 
 export type FlowletMount = {
@@ -38,7 +39,25 @@ export type FlowletMount = {
   onBindings?: (bindings: string) => void;
   // The page asks for a fresh list of plugins (after an approval).
   reload?: () => void;
+  // The version the block is pinned to and loads (`plugin` is that one);
+  // `notice`: a line above the block, such as a pin that no longer holds.
+  pinned?: string;
+  notice?: string;
+  // Pin the block to a version, or to none (the active one).
+  onVersion?: (hash: string) => void;
+  // The editor's preview of a draft (components/flowlet-preview.ts).
+  preview?: FlowletPreview;
 };
+// Answers a draft's requests instead of the server: records from samples or
+// a database the author bound, and the reader and page as an example.
+export type FlowletPreview = {
+  records: (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: unknown }, binding: Bindings[string] | undefined) => Promise<unknown>;
+  context: () => Record<string, unknown>;
+  opened: () => void;
+};
+// The only messages a preview answers – any other, a later one of the
+// protocol too, is refused and never reaches the server.
+const PREVIEW_MESSAGES = new Set(["ready", "resize", "state.get", "state.set", "state.patch", "context.get", "records.query", "records.subscribe", "records.unsubscribe", "records.update", "records.create", "page.open", "url.open", "toast"]);
 
 const RATE = 60;
 // Labels of the grants, for the approval and the settings.
@@ -119,7 +138,53 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       gear.addEventListener("click", () => showBindings());
       row.append(gear);
     }
+    if (options.preview || !options.editable) return row;
+    if (options.onVersion) {
+      const pick = el("button", "flowlet-bind-button", options.pinned ? tr(`Version ${plugin.version} (angeheftet)`, `Version ${plugin.version} (pinned)`) : tr("Version", "Version"));
+      pick.type = "button";
+      pick.addEventListener("click", () => showVersions());
+      row.append(pick);
+    }
+    if (plugin.canEdit) {
+      const edit = el("button", "flowlet-bind-button", tr("Bearbeiten", "Edit"));
+      edit.type = "button";
+      edit.addEventListener("click", () => openFlowletEditor({ pluginId: plugin.id }));
+      row.append(edit);
+    }
     return row;
+  };
+
+  // ---- The version this block stays on ----
+  const showVersions = () => {
+    const panel = el("div", "flowlet-bindings");
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", tr("Version des Blocks", "Version of the block"));
+    const row = el("label", "flowlet-binding-row");
+    row.append(el("span", undefined, tr("Version", "Version")));
+    const select = el("select");
+    select.append(new Option(tr("Immer die aktive Version", "Always the active version"), ""));
+    row.append(select);
+    const hint = el("p", "flowlet-consent-text", tr("Eine angeheftete Version bleibt, auch wenn eine neue aktiviert wird. Zur Wahl stehen Versionen, deren Berechtigungen schon freigegeben wurden.", "A pinned version stays when a new one is activated. You can choose versions whose permissions were approved already."));
+    const actions = el("div", "flowlet-consent-actions");
+    const save = el("button", "button primary", tr("Übernehmen", "Apply"));
+    save.type = "button";
+    save.addEventListener("click", () => options.onVersion?.(select.value));
+    const cancel = el("button", "button", tr("Abbrechen", "Cancel"));
+    cancel.type = "button";
+    cancel.addEventListener("click", () => start());
+    actions.append(cancel, save);
+    panel.append(row, hint, actions);
+    void fetch(`/api/flowlets/versions?plugin=${encodeURIComponent(plugin.id)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { versions: [] }))
+      .then(({ active, versions }: { active?: string; versions: { hash: string; version: string; note: string; pinnable: boolean }[] }) => {
+        for (const v of versions)
+          if (v.pinnable || v.hash === options.pinned)
+            select.append(new Option([v.version, v.hash === active ? tr("aktiv", "active") : "", v.note.slice(0, 60)].filter(Boolean).join(" · "), v.hash));
+        select.value = options.pinned || "";
+      })
+      .catch(() => {});
+    stop();
+    element.replaceChildren(panel);
   };
 
   // ---- Approval ----
@@ -288,15 +353,22 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
 
   // ---- The frame ----
   const records = async (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: unknown }) => {
+    if (options.preview) {
+      const result = await options.preview.records(op, source, extra, bindings[source]);
+      if (op !== "query") previewChanged();
+      return result;
+    }
     const response = await fetch("/api/flowlets/records", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pluginId: plugin.id, ...host, source, binding: bindings[source], op, ...extra }),
+      body: JSON.stringify({ pluginId: plugin.id, ...host, version: options.pinned, source, binding: bindings[source], op, ...extra }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(body.error) || `http-${response.status}`);
     return body;
   };
+  // A preview's subscriptions hear its own changes, nobody else sends any.
+  let previewChanged = () => {};
   const start = () => {
     stop();
     nonce = createNonce();
@@ -304,7 +376,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const grants = consent.approved;
     const post = (message: Record<string, unknown>) => frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, ...message }, "*");
     const reply = (id: string, result: { ok: true; result: unknown } | { ok: false; error: string }) => post({ type: "response", id, ...result });
-    const bound = sources.filter((s) => !!bindings[s]);
+    const bound = options.preview ? sources : sources.filter((s) => !!bindings[s]);
     frame = document.createElement("iframe");
     // Scripts only: no same origin, no forms, no pop-ups, no top navigation.
     frame.setAttribute("sandbox", "allow-scripts");
@@ -323,7 +395,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         grants,
         settings: plugin.settings,
         context: context(),
-        bindings: Object.fromEntries(sources.map((s) => [s, { bound: !!bindings[s], properties: bindings[s] ? Object.keys(bindings[s].properties) : [] }])),
+        bindings: Object.fromEntries(sources.map((s) => [s, { bound: bound.includes(s), properties: bindings[s] ? Object.keys(bindings[s].properties) : bound.includes(s) ? Object.keys(dataSources[s]?.properties || {}) : [] }])),
         data: decodeBlockData(data),
       }),
     );
@@ -353,6 +425,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     };
     window.addEventListener("flowplan:workspace-changed", refresh);
     cleanups.push(() => window.removeEventListener("flowplan:workspace-changed", refresh));
+    previewChanged = () => refresh(new CustomEvent("changed", { detail: [] }));
     let windowStart = Date.now(),
       count = 0;
     listener = (event: MessageEvent) => {
@@ -367,6 +440,10 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       if (!message) return;
       const denied = flowletPermissionError(message, { readOnly, grants, bound });
       if (denied && "id" in message) return reply(message.id, { ok: false, error: denied });
+      if (options.preview && !PREVIEW_MESSAGES.has(message.type)) {
+        if ("id" in message) reply(message.id, { ok: false, error: "preview" });
+        return;
+      }
       const answer = (id: string, work: Promise<unknown>) =>
         void work.then(
           (result) => reply(id, { ok: true, result }),
@@ -397,9 +474,10 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
           return reply(message.id, { ok: true, result: decodeBlockData(text) });
         }
         case "context.get":
+          if (options.preview) return reply(message.id, { ok: true, result: { ...context(), readOnly, blockType: block.type, ...options.preview.context() } });
           return answer(
             message.id,
-            fetch(`/api/flowlets/context?plugin=${encodeURIComponent(plugin.id)}&${hostQuery}`, { cache: "no-store" })
+            fetch(`/api/flowlets/context?plugin=${encodeURIComponent(plugin.id)}&${hostQuery}${options.pinned ? `&version=${options.pinned}` : ""}`, { cache: "no-store" })
               .then((r) => (r.ok ? r.json() : {}))
               .then((server) => ({ ...context(), readOnly, blockType: block.type, ...server })),
           );
@@ -422,6 +500,10 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         case "records.create":
           return answer(message.id, records("create", message.source, { values: message.values }));
         case "page.open": {
+          if (options.preview) {
+            options.preview.opened();
+            return reply(message.id, { ok: true, result: null });
+          }
           const target = message.pageId ? `page=${message.pageId}` : `page=${bindings[message.source!].database}&row=${message.recordId}`;
           window.location.hash = target;
           return reply(message.id, { ok: true, result: null });
@@ -445,8 +527,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     };
     window.addEventListener("message", listener);
     const wrapper = el("div", "plugin-block-body");
+    if (options.notice) wrapper.append(el("p", "flowlet-notice", options.notice));
     wrapper.append(frame);
-    if (options.editable && sources.some((s) => !bindings[s])) {
+    if (options.editable && !options.preview && sources.some((s) => !bindings[s])) {
       const hint = el("div", "flowlet-unbound");
       hint.append(el("span", undefined, tr("Noch nicht mit einer Datenbank verknüpft.", "Not bound to a database yet.")));
       const bind = el("button", "button", tr("Verknüpfen", "Bind"));
