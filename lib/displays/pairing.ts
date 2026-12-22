@@ -10,7 +10,7 @@
 // Stored are only the SHA-256 of the secret and a keyed hash of the code;
 // the token waits for its display sealed (lib/secret-box.ts, bound to this
 // pairing) for at most ten minutes and is gone with its first use. Neither
-// is ever logged. Limits count addresses by a keyed hash (ipKey).
+// is ever logged. Limits count addresses by a keyed hash (limitKey).
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { id, lockFor, one, run, transaction } from "../db";
@@ -18,21 +18,21 @@ import { appUrl, HttpError } from "../auth";
 import { allow } from "../action-limits";
 import { clientAddress } from "../client-address";
 import { ct } from "../content-locale";
-import { ipKey, securityEvent } from "../security-events";
+import { limitKey, securityEvent } from "../security-events";
 import { openSecret, sealSecret, signValue } from "../secret-box";
 import { DISPLAY_PLATFORMS, DisplayError, PAIR_MS, displaysOff, displaysOn, tooMany, type DisplayPlatform, type DisplayRow } from "./store";
 import { hashDisplayToken, newDisplayToken } from "./tokens";
 
 export const POLL_MS = 3000;
 // Without 0, O, 1, I and L: 31 characters, 8 of them.
-const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const CODE = new RegExp(`^[${ALPHABET}]{8}$`);
+export const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const CODE = new RegExp(`^[${ALPHABET}]{8}$`);
 // Codes waiting at once, for the whole instance: what an address limit
 // cannot hold back (many addresses, or none known behind the proxy).
-const MAX_WAITING = 1000;
+const MAX_WAITING = 10_000;
 const HOUR = 3_600_000;
 
-const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 const hashCode = (code: string) => signValue("display-code", code);
 const hashSecret = (secret: string) => createHash("sha256").update(secret).digest("hex");
 const sealedFor = (pairId: string) => `display-pair:${pairId}`;
@@ -66,7 +66,7 @@ export async function startPairing(headers: Headers, input: unknown, now = Date.
   if (!(await displaysOn())) throw displaysOff();
   const b = pairInput.parse(input);
   const address = clientAddress(headers);
-  if (address && !allow(`display-pair:${await ipKey("display-pair", address)}`, 10, HOUR, now)) throw tooMany(HOUR / 1000);
+  if (address && !allow(`display-pair:${await limitKey("display-pair", address)}`, 10, HOUR, now)) throw tooMany(HOUR / 1000);
   const secret = randomBytes(32).toString("base64url");
   const pairId = id();
   const expiresAt = now + PAIR_MS;
@@ -126,7 +126,7 @@ const deviceOf = (pair: PairRow) => ({ platform: pair.platform, model: pair.mode
 // administrator and per address, so nobody finds a code by trying.
 async function waitingPair(actorId: string, headers: Headers | null, input: unknown, now: number): Promise<PairRow> {
   const address = headers ? clientAddress(headers) : "";
-  if (!allow(`display-code:${actorId}`, 60, PAIR_MS, now) || (address && !allow(`display-code-at:${await ipKey("display-code", address)}`, 120, PAIR_MS, now))) {
+  if (!allow(`display-code:${actorId}`, 60, PAIR_MS, now) || (address && !allow(`display-code-at:${await limitKey("display-code", address)}`, 120, PAIR_MS, now))) {
     securityEvent("display.pair_refused", { actorId, detail: "too many codes" });
     throw tooMany(PAIR_MS / 1000);
   }

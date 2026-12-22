@@ -160,6 +160,15 @@ export function onRoomChange(listener: Listener): () => void {
   live.listeners.add(listener);
   return () => void live.listeners.delete(listener);
 }
+// Of these rooms, those open to the workspace (now: an administrator may
+// close one any time).
+export async function openRooms(roomIds: string[], workspaceId: string | null): Promise<string[]> {
+  if (!workspaceId) return [];
+  const open: string[] = [];
+  for (const id of new Set(roomIds))
+    if (await one("SELECT 1 FROM rooms r WHERE r.id=? AND (r.all_workspaces=1 OR EXISTS(SELECT 1 FROM room_workspaces w WHERE w.room_id=r.id AND w.workspace_id=?))", id, workspaceId)) open.push(id);
+  return open;
+}
 export function roomChanged(roomId: string) {
   afterTransaction(() => {
     tell(roomId);

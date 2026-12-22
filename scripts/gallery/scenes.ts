@@ -6711,7 +6711,7 @@ const appUnlockScenes: Scene[] = [
     id: "share-screen-code",
     group: "Settings",
     title: "Share a screen to a display: the code",
-    path: "/share-screen/482193",
+    path: "/share-screen/7K4M2QXP",
     signedOut: true,
     covers: ["components/displays/share-screen.tsx", "app/share-screen/[[...code]]/page.tsx"],
     steps: async (page) => {
@@ -6722,7 +6722,7 @@ const appUnlockScenes: Scene[] = [
     id: "share-screen-name",
     group: "Settings",
     title: "Share a screen to a display: who shares",
-    path: "/share-screen/482193",
+    path: "/share-screen/7K4M2QXP",
     signedOut: true,
     covers: ["components/displays/share-screen.tsx"],
     steps: async (page) => {
@@ -8380,7 +8380,7 @@ const displayScenes: Scene[] = [
   ...displayScene("display-present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
   ...displayScene("display-notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
   // Calls and laptops (#1475, #1477), with a stand-in for the media server.
-  ...displayScene("display-room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "482 193", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
+  ...displayScene("display-room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "7K4M 2QXP", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
   ...withVideo(displayScene("display-laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
   ...inCall("display-call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
   ...inCall("display-call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
@@ -8435,11 +8435,12 @@ async function withTheme(page: Page, ctx: SceneContext, id: string, theme: Theme
     await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
   });
   await ctx.open("#tasks");
-  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-  await page.evaluate(() => {
-    location.hash = "home";
-  });
-  await reloaded;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
   await page.locator("style[data-ui-theme]").waitFor({ state: "attached" });
   if (hash !== "home")
     await page.evaluate((h) => {

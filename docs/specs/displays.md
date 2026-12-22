@@ -18,7 +18,9 @@ flowplan-app (`tools/display-mock.mjs`) until the server is ready.
   on every read. When that person loses access or is deactivated, the item
   answers `unavailable` until somebody else assigns it. The administration
   shows who that is.
-- **Never shown:** pages of end-to-end encrypted spaces, pages behind a
+- **Never shown:** database properties with a read rule (whatever the
+  assigning person may read), private records and pages below them,
+  pages of end-to-end encrypted spaces, pages behind a
   journal PIN or a page protection, personal dashboard tiles (My tasks,
   recent pages, journal). They are refused when assigned and again when read.
 - **No HTML.** tvOS has no web view. The server sends render models (§6) and
@@ -421,7 +423,7 @@ display that joined.
 With `features.screenShare` the room view shows `state.share`:
 
 ```json
-"share": { "code": "482193", "url": "https://flowplan.example/share-screen/482193", "expiresAt": 0,
+"share": { "code": "7K4M2QXP", "url": "https://flowplan.example/share-screen/7K4M2QXP", "expiresAt": 0,
            "active": null | { "name": "Laptop of Ben", "media": { "url", "token", "expiresAt" } } }
 ```
 
@@ -429,7 +431,7 @@ The laptop opens `url` in its browser, or `/share-screen` and types the code,
 and shares, without an account; the display then gets `active` and subscribes
 (view only). `POST /api/display/share/stop` `{}` ends it from the remote.
 
-- `code`: 6 digits, shown as `482 193`. It works **once** and for 15 minutes;
+- `code`: 8 letters and digits (as the pairing code), shown as `7K4M 2QXP`. It works **once** and for 15 minutes;
   after that the state has a new one. Read the state again at `expiresAt`.
 - `share` is null without `features.screenShare`: an administrator allows it
   per display (off by default), only for kind `room` with a room, with a media

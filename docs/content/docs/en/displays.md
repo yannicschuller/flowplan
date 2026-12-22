@@ -41,7 +41,7 @@ The device stays paired, even after a restart. For permanent use, set up the bro
 
 Under **Edit → Content** you put the playlist together: dashboards, announcements (a database view), calendars, boards, documents, whiteboards as pictures, the room overview, a welcome page with guests and a picture from the media library, and QR codes. Every item can have a duration of its own, otherwise the **Rotation** applies.
 
-- You share content **with your own read rights**. If you lose access or your account is deactivated, the content disappears from the display. The list says with whose rights a display shows things.
+- You share content **with your own read rights**. Properties that only some people may read and private records are never shown, not even if you see them yourself. If you lose access, leave the workspace or your account is deactivated, the content disappears from the display. The list says with whose rights a display shows things.
 - **Show with my rights** takes over content somebody else assigned.
 - Pages of end-to-end encrypted spaces, behind a journal PIN or with page protection can't be shown, not later either.
 - You don't see the titles of pages you may not read, not even in the administration.

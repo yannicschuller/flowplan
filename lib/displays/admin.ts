@@ -61,7 +61,8 @@ export const MAX_DISPLAY_ITEMS = 50;
 export type AdminDisplayItem = {
   id: string;
   type: DisplayItemType;
-  config: ItemConfig;
+  // null: as the title; sent back like that it stays as it is.
+  config: ItemConfig | null;
   // null: this administrator may not read it.
   title: string | null;
   seconds: number | null;
@@ -145,7 +146,7 @@ export async function adminDisplays(actor: Identity, now = Date.now()): Promise<
       items.push({
         id: item.id,
         type: item.type,
-        config: item.config,
+        config: mine || title !== null ? item.config : null,
         title,
         seconds: item.seconds,
         slot: item.slot,
@@ -154,7 +155,7 @@ export async function adminDisplays(actor: Identity, now = Date.now()): Promise<
         unavailable: theirs === null,
       });
     }
-    const room = roomList.find((r) => r.id === row.room_id);
+    const room = roomList.find((r) => r.id === row.room_id && opensTo(r, row.workspace_id));
     displays.push({
       id: row.id,
       name: row.name,
@@ -350,9 +351,10 @@ async function saveContent(user: Identity, b: z.infer<typeof contentAction>, now
   const assigned: DisplayItem[] = [];
   let mine: Awaited<ReturnType<typeof renderContext>> | undefined;
   for (const input of b.items) {
-    const config = itemConfigSchemas[input.type].parse(input.config);
     const stored = input.id ? before.get(input.id) : undefined;
-    if (stored && seen.has(stored.id)) throw new HttpError(400, "Ungültige Eingabe.");
+    const unseen = input.config === null && stored?.type === input.type;
+    if ((stored && seen.has(stored.id)) || (unseen && input.assign)) throw new HttpError(400, "Ungültige Eingabe.");
+    const config = unseen ? stored.config : itemConfigSchemas[input.type].parse(input.config);
     const kept = !!stored && stored.type === input.type && same(stored.config, config) && (!input.assign || stored.sharedBy === user.id);
     const item: DisplayItem = {
       id: stored?.id ?? id(),

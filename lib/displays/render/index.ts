@@ -8,6 +8,7 @@
 //   renderContent   the item's model; `rev` is a hash of what it shows
 //   renderMedia     a picture a model named
 //   documentBlocks  a stored document as blocks (also slides, live notes)
+import { openRooms } from "../../rooms/store";
 import { createHash } from "node:crypto";
 import { HttpError } from "../../auth";
 import { ensureCatalog } from "../../i18n-catalogs-server";
@@ -82,7 +83,7 @@ export async function checkContent(type: DisplayItemType, raw: unknown, ctx: Ren
       return { title: view.name ? `${page.title} · ${view.name}` : page.title };
     }
     if (type === "roomPlan") {
-      const rooms = await roomPlan(strings(config<"roomPlan">(raw).roomIds, 100), ctx.now);
+      const rooms = await roomPlan(await openRooms(strings(config<"roomPlan">(raw).roomIds, 100), ctx.workspaceId), ctx.now);
       if (!rooms.length) throw new HttpError(404, DISPLAY_UNSUITABLE);
       return { title: rooms.map((room) => room.name).join(", ").slice(0, LINE) };
     }
@@ -118,7 +119,7 @@ type Shown = { title: string; updatedAt: number; body: DisplayBodies[DisplayItem
 async function render(type: DisplayItemType, raw: unknown, ctx: RenderContext): Promise<Shown | null> {
   // Nothing of a disabled person stays up, also not a greeting.
   if (ctx.sharer.disabled) return null;
-  if (type === "roomPlan") return { title: "", updatedAt: 0, body: { rooms: await roomPlan(strings(config<"roomPlan">(raw).roomIds, 100), ctx.now, ctx.lang) } };
+  if (type === "roomPlan") return { title: "", updatedAt: 0, body: { rooms: await roomPlan(await openRooms(strings(config<"roomPlan">(raw).roomIds, 100), ctx.workspaceId), ctx.now, ctx.lang) } };
   if (type === "qr") {
     const items = qrItems(raw);
     return { title: items[0]?.title ?? "", updatedAt: 0, body: { items } };

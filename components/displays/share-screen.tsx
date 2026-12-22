@@ -21,7 +21,8 @@ async function ask<T>(action: string, body: Record<string, unknown>): Promise<T>
   if (!r.ok) throw Object.assign(new Error(serverMessage(data.error) || `HTTP ${r.status}`), { status: r.status });
   return data;
 }
-const spaced = (code: string) => code.replace(/\D/g, "").slice(0, 6).replace(/^(\d{3})(\d+)$/, "$1 $2");
+const letters = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+const spaced = (code: string) => letters(code).replace(/^(.{4})(.+)$/, "$1 $2");
 
 export function ShareScreen({ initial }: { initial: string }) {
   const t = useT();
@@ -184,7 +185,7 @@ export function ShareScreen({ initial }: { initial: string }) {
                 <>
                   <label className="meet-name">
                     <span>{t("Code auf dem Display", "Code on the display")}</span>
-                    <input className="input share-screen-code" inputMode="numeric" autoComplete="off" required placeholder="123 456" value={code} onChange={(e) => setCode(spaced(e.target.value))} />
+                    <input className="input share-screen-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" required placeholder="7K4M 2QXP" value={code} onChange={(e) => setCode(spaced(e.target.value))} />
                   </label>
                   <p className="meet-hint">{t("Der Code steht in der Raumansicht und gilt einmal.", "The code is shown in the room view and works once.")}</p>
                 </>
@@ -202,7 +203,7 @@ export function ShareScreen({ initial }: { initial: string }) {
                   {error}
                 </p>
               )}
-              <button type="submit" className="button primary meet-primary" disabled={busy || step === "starting" || (step === "code" ? code.replace(/\D/g, "").length !== 6 : !name.trim())}>
+              <button type="submit" className="button primary meet-primary" disabled={busy || step === "starting" || (step === "code" ? letters(code).length !== 8 : !name.trim())}>
                 {step === "code" ? t("Weiter", "Continue") : step === "starting" ? t("Verbindet …", "Connecting …") : t("Bildschirm auswählen", "Choose screen")}
               </button>
             </form>

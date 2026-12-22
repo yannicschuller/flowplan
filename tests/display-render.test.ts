@@ -22,7 +22,7 @@ const { checkContent, renderContent, renderMedia, mediaHosts, documentBlocks, Re
 const { readMediaId, mediaId } = await import("../lib/displays/render/media-id");
 const { rasterSvg } = await import("../lib/displays/render/svg");
 const { forgetMedia } = await import("../lib/displays/render/picture");
-const { board, chart, openDatabase } = await import("../lib/displays/render/records");
+const { board: renderBoard, chart, openDatabase } = await import("../lib/displays/render/records");
 const sharp = (await sharpModule())!;
 
 async function user(name: string): Promise<Identity> {
@@ -120,7 +120,6 @@ test("a board: the view's groups, sorting and hidden properties, finished texts"
   );
   assert.deepEqual(acme.fields, [
     { name: "Value", text: "€12,400" },
-    { name: "Salary", text: "99" },
     { name: "Paid", text: "✓" },
   ]);
   assert.equal(done.cards[0].overdue, undefined, "done is never overdue");
@@ -235,8 +234,8 @@ test("a dashboard: finished numbers, chart points, tables; personal tiles are un
   assert.equal(months.unit, "€");
   assert.deepEqual(months.points, [{ label: "Dec 2026", value: 18100, text: "€18,100", color: null }]);
   const table = tiles.table as Extract<Tile, { type: "table" }>;
-  assert.deepEqual(table.columns.map((c) => [c.name, c.align]), [["Name", "start"], ["Stage", "start"], ["Due", "start"], ["Owner", "start"], ["Value", "end"], ["Salary", "end"], ["Paid", "start"]]);
-  assert.deepEqual(table.rows[0].cells, [{ text: "ACME" }, { text: "Open", color: "blue" }, { text: "22 Dec 2026" }, { text: "Ben Kurz" }, { text: "€12,400" }, { text: "99" }, { text: "✓", done: true }]);
+  assert.deepEqual(table.columns.map((c) => [c.name, c.align]), [["Name", "start"], ["Stage", "start"], ["Due", "start"], ["Owner", "start"], ["Value", "end"], ["Paid", "start"]]);
+  assert.deepEqual(table.rows[0].cells, [{ text: "ACME" }, { text: "Open", color: "blue" }, { text: "22 Dec 2026" }, { text: "Ben Kurz" }, { text: "€12,400" }, { text: "✓", done: true }]);
   assert.equal(table.rows[1].cells[2].text, "24 Dec 2026, 09:00");
   assert.equal(table.more, 0);
   assert.equal(tiles.board.type, "board");
@@ -466,6 +465,14 @@ test("a whiteboard is one PNG with its texts, in the asked width", async () => {
   const empty = await shown("picture", { pageId: await whiteboard("Empty", []) });
   assert.deepEqual([empty.body.width, empty.body.height], [1600, 900]);
 });
+test("a crafted picture takes no time", () => {
+  const started = performance.now();
+  for (const value of [`url(${" ".repeat(60_000)}`, "url(".repeat(16_000), " url(".repeat(150_000)])
+    assert.doesNotMatch(rasterSvg(`<svg viewBox="0 0 10 10"><rect class="${value}" width="1" height="1"/></svg>`, 10, 10)!, /url\(/);
+  assert.equal(rasterSvg("<svg ".repeat(150_000), 10, 10), null);
+  assert.match(rasterSvg('<svg viewBox="0 0 10 10"><rect fill="url(#a)" stroke="url(https://x.example/a)"/></svg>', 10, 10)!, /fill="url\(#a\)" stroke="none"/);
+  assert.ok(performance.now() - started < 2000);
+});
 test("SVG pictures never load anything and keep no script", () => {
   const svg = `<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" onload="x()"><style>@import url(https://evil.example/a.css); .a{fill:url(https://evil.example/b)}</style><script>alert(1)</script><image href="https://evil.example/c.png"/><image xlink:href="file:///etc/passwd"/><use href="other.svg#a"/><rect fill="url(#ok)" stroke="url('https://evil.example/d')"/><text>&x; 😀 ok</text><foreignObject x="0" y="0" width="200" height="60"><div xmlns="http://www.w3.org/1999/xhtml"><img src="https://evil.example/e.png"/>Label &amp; more</div></foreignObject></svg>`;
   const out = rasterSvg(svg, 100, 100)!;
@@ -507,6 +514,40 @@ test("widths: smaller pictures are not enlarged, other widths refused", async ()
 });
 
 // ---- Access ----
+
+test("a property with a read rule is on no display: not embedded, not calculated, not filtered by", async () => {
+  // Ben may edit the pages, not read Salary; Anna's rights show them.
+  const board = await page("dashboard", "Ben's tiles", {}, ben);
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([...JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", deals))!.fields), { id: "twice", name: "Twice", type: "formula", formula: 'prop("Salary") * 2' }]), deals);
+  await act({ action: "dashboard.save", pageId: board, tiles: [tile({ id: "all", type: "view", view: "open", size: "full" }), tile({ id: "sum", type: "number", aggregate: "sum", field: "salary" })] });
+  const body = JSON.stringify((await shown("dashboard", { pageId: board })).body);
+  assert.match(body, /ACME/);
+  assert.doesNotMatch(body, /Salary|Twice|"99"|198/);
+  const reader = new Reader(ctx, board);
+  const database = (await reader.source(deals))!;
+  const filtered = (await openDatabase(reader, database, { id: "x", name: "", type: "board", groupBy: "stage", filters: [{ field: "salary", op: "eq", value: "99" }], sorts: [] } as unknown as View))!;
+  assert.doesNotMatch(JSON.stringify((await renderBoard(filtered))!.columns.flatMap((c) => c.cards)), /ACME/, "a filter tells nothing about it either");
+});
+test("a page below a private record, and a private space through a page shared for editing", async () => {
+  const under = await page("document", "Under a private record", { parentId: deals });
+  const team_ = await page("document", "Host");
+  const from = async (host: string, target: string) => !!(await new Reader(ctx, host).source(target));
+  assert.equal(await from(team_, under), true);
+  await run("UPDATE pages SET parent_row_id=? WHERE id=?", rowIds.Hidden, under);
+  assert.equal(await from(team_, under), false);
+  const host = await page("document", "Anna's page", { spaceId: annasOwn });
+  const child = await page("document", "Below it", { spaceId: annasOwn, parentId: host });
+  const other = await page("document", "Anna's other page", { spaceId: annasOwn });
+  assert.deepEqual([await from(host, child), await from(host, other), await from(team_, other)], [true, true, false]);
+  await run("INSERT INTO grants(workspace_id,resource_kind,resource_id,user_id,role) VALUES(?,?,?,?,?)", wid, "page", host, ben.id, "editor");
+  assert.deepEqual([await from(host, child), await from(host, other)], [true, false]);
+});
+test("whoever left the workspace shows nothing there, a greeting neither", async () => {
+  const { renderContext } = await import("../lib/displays/context");
+  const display = { workspace_id: wid, zone: "UTC", lang: "en", device_lang: "" };
+  assert.ok(await renderContext(display, ben.id, NOW));
+  assert.equal(await renderContext(display, zoe.id, NOW), null);
+});
 
 test("lost access, disabled people, encrypted spaces, journal PIN and protected pages", async () => {
   const doc = await page("document", "Open");
@@ -614,7 +655,7 @@ test("a huge document and a large database stay quick", async (context) => {
     times[type] = Math.round(performance.now() - start);
   }
   const source = await openDatabase(new Reader(ctx, large), (await reader.page(large))!, "board");
-  assert.equal((await board(source!))!.columns.reduce((sum, c) => sum + c.count, 0), 20_000);
+  assert.equal((await renderBoard(source!))!.columns.reduce((sum, c) => sum + c.count, 0), 20_000);
   context.diagnostic(`document of ${(html.length / 1e6).toFixed(1)} MB: ${Math.round(documentMs)} ms; a list of 25,000 items: ${Math.round(listMs)} ms; 20,000 records: ${JSON.stringify(times)} ms`);
   // Generous: a guard against reading everything, not a benchmark.
   assert.ok(documentMs < 8000, `${documentMs}`);

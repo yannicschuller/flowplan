@@ -152,7 +152,8 @@ const storedFields = async (pageId: string): Promise<Field[]> =>
 // read that page and that property there (nested rollups a few levels deep).
 // Resolved ahead for every rollup of `fields` (readableFieldIds is
 // synchronous): the answer per field.
-async function remoteResolver(user: Identity, fields: Field[], depth = 0): Promise<(field: Field) => boolean> {
+// `as`: with these rules instead of the person's own (openFields).
+async function remoteResolver(user: Identity, fields: Field[], depth = 0, as?: FieldViewer): Promise<(field: Field) => boolean> {
   const cache = new Map<string, Set<string> | null>();
   const answers = new Map<string, boolean>();
   for (const field of fields) {
@@ -172,7 +173,7 @@ async function remoteResolver(user: Identity, fields: Field[], depth = 0): Promi
       const target = page ? await storedFields(pageId) : [];
       cache.set(
         pageId,
-        page && role ? readableFieldIds(await fieldViewer(user, page, role), target, await remoteResolver(user, target, depth + 1)) : null,
+        page && role ? readableFieldIds(as ?? (await fieldViewer(user, page, role)), target, await remoteResolver(user, target, depth + 1, as)) : null,
       );
     }
     answers.set(field.id, !!cache.get(pageId)?.has(field.rollupField));
@@ -203,6 +204,13 @@ export async function hiddenFieldsFor(
 export async function visibleFields(user: Identity, page: Page, fields: Field[]) {
   const hidden = await hiddenFieldsFor(user, page, fields);
   return await guestTagOptions(user, page, hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields);
+}
+// Ids of the properties not everyone with access to the database reads, with
+// what is worked out from them, also in related databases: left out where
+// anyone may look (a display on the wall, lib/displays/render), whatever the
+// person behind it may read.
+export async function restrictedFieldIds(user: Identity, fields: Field[]): Promise<Set<string>> {
+  return needsCheck(fields) ? hiddenFieldIds(publicViewer, fields, await remoteResolver(user, fields, 0, publicViewer)) : new Set();
 }
 export async function readableDatabase<D extends { fields: Field[] }>(user: Identity, page: Page, d: D): Promise<D> {
   return { ...d, fields: await visibleFields(user, page, d.fields) };

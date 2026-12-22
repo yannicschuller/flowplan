@@ -25,7 +25,8 @@ export const typeNames = (t: T): Record<DisplayItemType, string> => ({
   welcome: t("Willkommen", "Welcome"),
   qr: t("QR-Codes", "QR codes"),
 });
-export function itemName(item: { type: DisplayItemType; title: string | null; config: ItemConfig }, names: Record<DisplayItemType, string>, t: T) {
+export function itemName(item: { type: DisplayItemType; title: string | null; config: ItemConfig | null }, names: Record<DisplayItemType, string>, t: T) {
+  if (!item.config) return names[item.type];
   if ("headline" in item.config) return item.config.headline || names[item.type];
   if (!("pageId" in item.config)) return names[item.type];
   return item.title === null ? t(`${names[item.type]} (für dich nicht lesbar)`, `${names[item.type]} (not readable for you)`) : item.title || t("Ohne Titel", "Untitled");

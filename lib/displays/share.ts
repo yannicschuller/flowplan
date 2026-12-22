@@ -19,7 +19,8 @@
 // device of the room (lib/displays/call-rooms.ts); when the room joins or
 // leaves one meanwhile, the laptop's page moves along with its next sign of
 // life.
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { CODE, newCode } from "./pairing";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { all, id as newId, one, run } from "../db";
 import { appUrl } from "../auth";
@@ -31,7 +32,7 @@ import { bestEffort, livekitToken, mediaServerApi, roomName, TOKEN_TTL_SECONDS }
 import { mediaServerConfig, mediaServerConfigured } from "../calls/media-config";
 import { announceCall, callViewOf, STALE_MS } from "../calls/store";
 import { ct } from "../content-locale";
-import { ipKey, securityEvent } from "../security-events";
+import { limitKey, securityEvent } from "../security-events";
 import { readOnlyState } from "../instance-read-only";
 import { roomCall, tellRoom } from "./call-rooms";
 import { powerAt } from "./schedule";
@@ -65,7 +66,7 @@ async function currentCode(display: DisplayRow, now: number) {
   await run("DELETE FROM display_share_codes WHERE expires_at<=?", now);
   const expiresAt = now + SHARE_CODE_MS;
   for (let i = 0; i < 20; i++) {
-    const code = String(randomInt(1_000_000)).padStart(6, "0");
+    const code = newCode();
     // Taken by another display: another one. Two reads of the same display
     // at once: the first one's counts.
     await run("INSERT INTO display_share_codes(display_id,code,expires_at) VALUES(?,?,?) ON CONFLICT DO NOTHING", display.id, code, expiresAt);
@@ -125,18 +126,19 @@ export async function openShare(headers: Headers, input: unknown, now = Date.now
   if (!(await displaysOn())) throw displaysOff();
   const { code } = z.object({ code: z.string().max(40) }).parse(input);
   const address = clientAddress(headers);
-  // Every try counts, right or wrong.
-  if ((address && !allow(`share-code:${await ipKey("share-code", address)}`, 10, TEN_MINUTES, now)) || !allow("share-code", 300, TEN_MINUTES, now)) {
+  // Every try counts, right or wrong. No limit for the whole instance, which
+  // strangers could use up for everybody: the code is too long to guess.
+  if (address && !allow(`share-code:${await limitKey("share-code", address)}`, 10, TEN_MINUTES, now)) {
     securityEvent("display.share_refused", { headers, detail: "too many codes" });
     throw tooMany(TEN_MINUTES / 1000);
   }
-  const digits = code.replace(/\D/g, "");
-  const found = /^\d{6}$/.test(digits) ? await one<{ display_id: string }>("SELECT display_id FROM display_share_codes WHERE code=? AND expires_at>?", digits, now) : undefined;
+  const typed = code.replace(/[\s-]/g, "").toUpperCase();
+  const found = CODE.test(typed) ? await one<{ display_id: string }>("SELECT display_id FROM display_share_codes WHERE code=? AND expires_at>?", typed, now) : undefined;
   const display = found && (await displayRow(found.display_id));
   if (!display || !shareAllowed(display) || !awake(display, now)) throw wrong();
   if (!allow(`share-open:${display.id}`, 10, TEN_MINUTES, now)) throw tooMany(TEN_MINUTES / 1000);
   // Used up: two laptops with the same code, one gets in.
-  if (!(await run("DELETE FROM display_share_codes WHERE display_id=? AND code=?", display.id, digits)).changes) throw wrong();
+  if (!(await run("DELETE FROM display_share_codes WHERE display_id=? AND code=?", display.id, typed)).changes) throw wrong();
   const ticket = randomBytes(32).toString("base64url");
   await run("INSERT INTO display_shares(id,display_id,ticket_hash,created_at,seen_at) VALUES(?,?,?,?,?)", newId(), display.id, hashTicket(ticket), now, now);
   await tellRoom(display.room_id!);

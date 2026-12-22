@@ -139,10 +139,18 @@ test("from the code on the screen to the booking at the door, and its end", asyn
   assert.equal((await send(`display/content/${dashboard.id}`, tv)).body.type, "unavailable");
   assert.equal(without.room.name, "Alster");
 
+  // An administrator closes the room to the workspace: the display has none.
+  await run("UPDATE rooms SET all_workspaces=0 WHERE id=?", roomId);
+  assert.equal((await state()).room, null);
+  assert.equal((await act("book", { minutes: 15 })).status, 403);
+  assert.equal((await anna.ok("admin/displays")).displays[0].room, null);
+  await run("UPDATE rooms SET all_workspaces=1 WHERE id=?", roomId);
+  assert.equal((await state()).room.name, "Alster");
+
   // The room goes, then the display itself.
   await anna.ok("rooms/admin", { action: "delete", id: roomId });
   assert.equal((await state()).room, null);
-  assert.equal((await act("book", { minutes: 15 })).status, 404);
+  assert.equal((await act("book", { minutes: 15 })).status, 403);
   await anna.ok("admin/displays", { action: "remove", id: display });
   for (const answer of [await send("display/state", tv), await act("book", { minutes: 15 })]) assert.deepEqual([answer.status, answer.body.code], [401, "unauthorized"]);
 });

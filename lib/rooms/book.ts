@@ -213,7 +213,10 @@ export async function recordRoom(user: Identity, input: unknown, now = Date.now(
   const booking = await bookingOf(meetingId ? { meeting_id: meetingId } : { row_id: q.rowId });
   if (booking) await freshen([booking.room_id], now);
   const member = !!(await memberRole(user, page.workspace_id)) && !(await isGuest(user, page.workspace_id));
-  return { room: await eventRoom(user, booking && (await bookingOf(booking.meeting_id ? { meeting_id: booking.meeting_id } : { row_id: q.rowId })), now), meetingId, canBook: member && !meetingId && !(await isEncryptedPage(page)) };
+  const room = await eventRoom(user, booking && (await bookingOf(booking.meeting_id ? { meeting_id: booking.meeting_id } : { row_id: q.rowId })), now);
+  // Whoever only reads the record does not check in (check-in.ts).
+  if (room?.checkin && !meetingId && !room.mayShow && !(await requireRow(user, q.pageId, q.rowId, true).catch(() => null))) room.checkin = null;
+  return { room, meetingId, canBook: member && !meetingId && !(await isEncryptedPage(page)) };
 }
 const recordInput = z.object({ pageId: uuid, rowId: uuid, viewId: z.string().max(100).nullable().optional(), timeZone: zone, room: roomInput.nullable() });
 export async function setRecordRoom(user: Identity, input: unknown, now = Date.now()) {

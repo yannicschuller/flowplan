@@ -13,6 +13,7 @@
 //     empty boxes (as in the PDF files, lib/export-typst.ts plainText).
 import { DomUtils, parseDocument } from "htmlparser2";
 import { Element, Text, type ChildNode, type ParentNode } from "domhandler";
+import { cssUrlAddress, MAX_INLINE_CSS, replaceCssCalls } from "../../css-calls";
 
 type Box = { x: number; y: number; width: number; height: number };
 type Look = { size: number; bold: boolean; italic: boolean; underline: boolean; color: string; family: string; align: "left" | "center" | "right"; leading: number };
@@ -30,7 +31,10 @@ const r = (n: number) => Math.round(n * 100) / 100;
 
 // The size a picture says it has, from its viewBox (else width, height).
 export function svgSize(svg: string): { width: number; height: number } | null {
-  const tag = /<svg\b[^>]*>/i.exec(svg)?.[0] ?? "";
+  // Searched once each: people send these texts (no `[^>]*>` over all of it).
+  const open = svg.search(/<svg\b/i),
+    close = open < 0 ? -1 : svg.indexOf(">", open);
+  const tag = close < 0 ? "" : svg.slice(open, close + 1);
   const box = /\bviewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(tag);
   const width = num(box?.[1] ?? /\swidth\s*=\s*["']([\d.]+)(?:px)?["']/i.exec(tag)?.[1]),
     height = num(box?.[2] ?? /\sheight\s*=\s*["']([\d.]+)(?:px)?["']/i.exec(tag)?.[1]);
@@ -50,14 +54,18 @@ export function rasterSvg(svg: string, width: number, height: number): string | 
   return DomUtils.getOuterHTML(root, { xmlMode: true });
 }
 
-const safeCss = (css: string) => css.replace(/@import[^;]*;?/gi, "").replace(/url\(\s*(["']?)(?!#)[^)]*\)/gi, "none");
+// In linear time, whatever the text holds (lib/css-calls.ts).
+const safeCss = (css: string) => replaceCssCalls(css.replace(/@import[^;]*;?/gi, ""), /url\(/gi, (inner, whole) => (cssUrlAddress(inner).startsWith("#") && whole.endsWith(")") ? whole : "none"));
 const DROPPED = new Set(["script", "iframe", "object", "embed", "audio", "video", "set", "animate", "animateTransform", "animateMotion"]);
 function clean(node: Element) {
   for (const [name, value] of Object.entries(node.attribs)) {
     if (/^on/i.test(name) || name === "xml:base") delete node.attribs[name];
     else if (name === "href" || name === "xlink:href" || name === "src") {
       if (!value.startsWith("#") && !RASTER.test(value)) delete node.attribs[name];
-    } else if (/url\(|@import/i.test(value)) node.attribs[name] = safeCss(value);
+    } else if (/url\(|@import/i.test(value)) {
+      if (value.length > MAX_INLINE_CSS) delete node.attribs[name];
+      else node.attribs[name] = safeCss(value);
+    }
   }
   for (const child of [...node.children]) {
     if (child.type === "text") {

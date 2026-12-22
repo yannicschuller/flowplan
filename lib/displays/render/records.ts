@@ -1,14 +1,14 @@
 // Databases on a display (docs/specs/displays.md §5, §6): a view's records
 // as a table, board, calendar, chart, number or announcements – with the
 // view's filter, sorts and groups (lib/database-query.ts), without the
-// properties hidden in it or from the person who assigned it, and without
-// private records (access.ts). Records are read whole only as far as they
+// properties hidden in it, those only some people may read, and private
+// records (access.ts). Records are read whole only as far as they
 // are shown: what groups, sorts or adds up all of them reads just those
 // cells.
 import { one, sql } from "../../db";
 import { translate, localeTag } from "../../i18n";
 import { queryDatabaseRows, type DatabaseQuery } from "../../database-query";
-import { visibleFields } from "../../field-access";
+import { restrictedFieldIds, visibleFields } from "../../field-access";
 import { relatedData } from "../../related-data";
 import { calendarRange } from "../../database-calendar";
 import { calendarWindow } from "../../calendar-window";
@@ -43,9 +43,10 @@ export type Source = {
   page: Page;
   view: View;
   views: View[];
-  // Every property (the query needs them), those the person may read, and
-  // those the view shows, in its order.
+  // Every property (the query needs them), those left out because of a read
+  // rule, those a display may show, and those the view shows, in its order.
   all: Field[];
+  hidden: Set<string>;
   fields: Field[];
   shown: Field[];
   settings: DatabaseSettings;
@@ -73,7 +74,10 @@ export async function openDatabase(reader: Reader, page: Page, view?: View | str
     views = parse<View[]>(raw.views, []);
   const chosen = typeof view === "string" ? views.find((v) => v.id === view) : (view ?? ALL_RECORDS);
   if (!chosen || !all.length) return null;
-  const fields = await visibleFields(reader.user, page, all);
+  // A property only some may read is never on a display: who looks at the
+  // wall is not known, and whoever edits a page chooses what it embeds.
+  const hidden = await restrictedFieldIds(reader.user, all);
+  const fields = (await visibleFields(reader.user, page, all)).filter((f) => !hidden.has(f.id));
   const settings = settingsSchema.safeParse(parse(raw.settings, {}));
   const { lang, zone, hour12 } = reader.ctx;
   const source: Source = {
@@ -82,6 +86,7 @@ export async function openDatabase(reader: Reader, page: Page, view?: View | str
     view: chosen,
     views,
     all,
+    hidden,
     fields,
     shown: viewFields(fields, chosen),
     settings: settings.success ? settings.data : {},
@@ -109,8 +114,15 @@ function viewFields(fields: Field[], view: View): Field[] {
 async function withRelated(source: Source, fields: Field[]) {
   if (source.related || !fields.some((f) => f.type === "relation" || COMPUTED.has(f.type))) return;
   source.related = await relatedData(source.reader.user, source.page);
-  for (const [pageId, rows] of Object.entries(source.related.related))
-    if (await source.reader.source(pageId)) source.cells.related[pageId] = rows.filter((row) => row.access !== "private");
+  const { related, relatedSchemas } = source.related;
+  // Rollups count only what a display may bring along, too.
+  for (const [pageId, rows] of Object.entries(related)) {
+    if (await source.reader.source(pageId)) source.cells.related[pageId] = related[pageId] = rows.filter((row) => row.access !== "private");
+    else {
+      delete related[pageId];
+      delete relatedSchemas[pageId];
+    }
+  }
 }
 async function records(source: Source, options: DatabaseQuery & { ids?: string[] } = {}) {
   const { ids, within, ...rest } = options;
@@ -121,6 +133,7 @@ async function records(source: Source, options: DatabaseQuery & { ids?: string[]
   ];
   return await queryDatabaseRows(source.reader.user, source.page, source.all, ids ? ALL_RECORDS : source.view, {
     now: new Date(source.reader.ctx.now),
+    hidden: source.hidden,
     ...(source.related ? { related: source.related } : {}),
     ...rest,
     within: { sql: conditions.map((c) => `(${c.sql})`).join(" AND "), params: conditions.flatMap((c) => c.params) },

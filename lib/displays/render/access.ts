@@ -9,11 +9,13 @@
 //   - Content of another page that the assigned page brings along (an
 //     embed, a synced block, a database behind a dashboard's tile, a file)
 //     only from the same workspace, and from a private space only when the
-//     assigned page lies in the same space. Whoever edits the assigned page
-//     chooses what it embeds; they must not be able to put the private
-//     pages of the person who assigned it on a wall.
+//     assigned page lies in the same space and is not shared for editing on
+//     its own. Whoever edits the assigned page chooses what it embeds; they
+//     must not be able to put the private pages of the person who assigned
+//     it on a wall.
 //   - Records marked "private" never, as on published pages
-//     (lib/publication.ts).
+//     (lib/publication.ts), nor pages below them; and no property with a
+//     read rule (records.ts).
 import { all, one } from "../../db";
 import { HttpError } from "../../auth";
 import { requirePage } from "../../permissions";
@@ -36,6 +38,7 @@ export class Reader {
   // unlocked for a display.
   readonly user: Identity;
   private pages = new Map<string, Promise<Page | null>>();
+  private sources = new Map<string, Promise<Page | null>>();
   private hidden = new Map<string, Promise<Set<string>>>();
   private files = new Map<string, Promise<MediaFile | null>>();
   private people: Promise<Map<string, string>> | null = null;
@@ -77,10 +80,41 @@ export class Reader {
   }
   // Another page whose content or name `host` brings along (see above).
   async source(pageId: string): Promise<Page | null> {
+    let found = this.sources.get(pageId);
+    if (!found) this.sources.set(pageId, (found = this.bringAlong(pageId)));
+    return found;
+  }
+  private async bringAlong(pageId: string): Promise<Page | null> {
     const page = await this.page(pageId);
     if (!page || page.id === this.host) return page;
+    const above = await this.above(page);
+    for (const p of above) if (p.parent_row_id && (await one<{ access: string }>("SELECT access FROM rows WHERE id=?", p.parent_row_id))?.access === "private") return null;
+    if (!(await this.privateSpace(page.space_id))) return page;
     const host = this.host ? await this.page(this.host) : null;
-    return page.space_id === host?.space_id || !(await this.privateSpace(page.space_id)) ? page : null;
+    if (page.space_id !== host?.space_id) return null;
+    return above.some((p) => p.id === host!.id) || !(await this.editedByOthers(host!)) ? page : null;
+  }
+  // The page and those above it.
+  private async above(page: Page): Promise<Page[]> {
+    const found = [page];
+    for (let id = page.parent_id; id && found.length < 50; ) {
+      const next: Page | undefined = await one<Page>("SELECT * FROM pages WHERE id=?", id);
+      if (!next || found.some((p) => p.id === next.id)) break;
+      found.push(next);
+      id = next.parent_id;
+    }
+    return found;
+  }
+  // Shared for editing by itself (people, groups, a link): those who edit it
+  // do not see the rest of its space.
+  private async editedByOthers(host: Page) {
+    for (const { id } of await this.above(host))
+      if (
+        (await one("SELECT 1 FROM grants WHERE resource_kind='page' AND resource_id=? AND role<>'viewer'", id)) ||
+        (await one("SELECT 1 FROM share_links WHERE root_id=? AND role='editor'", id))
+      )
+        return true;
+    return false;
   }
   private async privateSpace(spaceId: string | null) {
     // A sub-space without access of its own follows the one it sits in.
