@@ -105,6 +105,14 @@ test("check finds what the server refuses, and packs nothing broken", async () =
   for (const hint of [/inline <script>/, /style attributes/, /onclick/, /cdn\.example/, /"unknown" is not in the manifest/, /eval/]) assert.match(warnings.join("\n"), hint);
 });
 
+test("the hints skip comments and know every form of the script end tag", async () => {
+  const dir = await fresh();
+  writeFileSync(join(dir, "extra.html"), '<!-- <script>a()</script> --><p>x</p><!-- <p style="x"> ');
+  assert.deepEqual(check(dir).warnings, []);
+  writeFileSync(join(dir, "extra.html"), "<!-- a --><script>a()</script\t\n x>");
+  assert.match(check(dir).warnings.join(), /inline <script>/);
+});
+
 test("hidden files, packages and links stay out of the bundle", async () => {
   const dir = await fresh();
   writeFileSync(join(dir, ".env"), "SECRET=1");

@@ -6,6 +6,13 @@ import { readFiles } from "./files.mjs";
 const text = (bytes) => bytes.toString("utf8");
 const SDK = `/ext/sdk/${FLOWLET_SDK_VERSION}/`;
 
+// Each part after a "<!--" counts from its "-->"; an open comment takes the rest.
+const withoutComments = (html) =>
+  html
+    .split("<!--")
+    .map((part, i) => (i === 0 ? part : part.includes("-->") ? part.slice(part.indexOf("-->") + 3) : ""))
+    .join(" ");
+
 export function check(dir) {
   const { files, skipped } = readFiles(dir);
   const { problems, manifest, size } = checkBundle(files);
@@ -14,8 +21,8 @@ export function check(dir) {
   const scripts = [];
   for (const [path, bytes] of files) {
     if (/\.html?$/i.test(path)) {
-      const html = text(bytes).replace(/<!--[\s\S]*?-->/g, "");
-      for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) if (!/\bsrc\s*=/i.test(attributes) && body.trim()) warnings.push(`${path}: an inline <script> is blocked. Put it into a .js file.`);
+      const html = withoutComments(text(bytes));
+      for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) if (!/\bsrc\s*=/i.test(attributes) && body.trim()) warnings.push(`${path}: an inline <script> is blocked. Put it into a .js file.`);
       if (/<style\b/i.test(html)) warnings.push(`${path}: an inline <style> is blocked. Put it into a .css file.`);
       if (/<[a-z][^>]*\sstyle\s*=/i.test(html)) warnings.push(`${path}: style attributes are blocked. Use classes, or element.style in a script.`);
       if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(html)) warnings.push(`${path}: event attributes such as onclick are blocked. Use addEventListener.`);
