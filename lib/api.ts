@@ -60,6 +60,7 @@ import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, us
 import { deletePdfTemplate, listPdfTemplates, savePdfTemplate, starterSource, usablePdfTemplate } from "./pdf-templates";
 import { requireDocumentSize } from "./document-size";
 import { patchStillApplies } from "./row-patch";
+import { writeLinkResults } from "./link-check-write";
 import { bannersFor } from "./instance-banners";
 import type { TransactionHook } from "./idempotency";
 import { teamReply } from "./service-desk";
@@ -3840,6 +3841,15 @@ async function runCommand(
       case "rows.bulk":
         result = await bulkRows(user, pid(), b);
         break;
+      case "rows.linkCheck": {
+        // "Links prüfen" (#1176): results written into the records.
+        const p = await write();
+        // Several records at once: a version to go back to, as rows.bulk.
+        if (Array.isArray(b.rows) && b.rows.length > 1) await databaseSnapshot(user, p);
+        else await autoDatabaseSnapshot(user, p);
+        result = await writeLinkResults(user, p, (await database(p.id)).fields, b);
+        break;
+      }
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
         const selectedTemplate = await selectedRowTemplate(pid(), b.templateId);
@@ -6163,6 +6173,7 @@ const recordEditActions = new Set([
   "row.move",
   "row.schedule",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "rows.import",
 ]);
@@ -6179,6 +6190,7 @@ export const editActions = new Set([
   "timeline.restore",
   "row.move",
   "rows.bulk",
+  "rows.linkCheck",
   "rows.transfer",
   "row.create",
   "row.document.sync",

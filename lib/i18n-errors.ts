@@ -6,6 +6,10 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "Links prüfen" (#1176, lib/link-check.ts).
+  "In verschlüsselten Bereichen kann der Server keine Links prüfen.": "The server cannot check links in encrypted spaces.",
+  "Links lassen sich nur in einer URL-Eigenschaft prüfen.": "Links can only be checked in a URL property.",
+  "Zu viele Links in kurzer Zeit geprüft. Bitte später erneut versuchen.": "Too many links checked in a short time. Please try again later.",
   // Device calendars (lib/device-calendars.ts).
   "Ungültiger Zeitraum.": "Invalid range.",
   "Keine Berechtigung für diese Datenbank.": "No permission for this database.",

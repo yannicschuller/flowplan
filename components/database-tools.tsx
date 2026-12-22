@@ -3,7 +3,7 @@ import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent, MenuSubContent } from "./menu-sheet";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, TrafficSignal } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, TrafficSignal, LinkBreak } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
@@ -33,7 +33,10 @@ export function DatabaseTools({
   templates,
   databases,
   onAddProperty,
+  onCheckLinks,
 }: {
+  // "Links prüfen …" (#1176): a database with a URL property.
+  onCheckLinks?: () => void;
   // "Eigenschaft hinzufügen …" (#853): every view, not only a table's
   // column headers – a list, board or gallery has none.
   onAddProperty?: () => void;
@@ -101,6 +104,7 @@ export function DatabaseTools({
           <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
             {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
+            {onCheckLinks && item(<LinkBreak />, t("Links prüfen …", "Check links …"), onCheckLinks)}
             {colorChoices.length > 0 && (
               <Dropdown.Sub>
                 <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">

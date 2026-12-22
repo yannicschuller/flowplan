@@ -369,6 +369,8 @@ const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest")
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
 // "An diese Ansicht senden …" (#1441): serial mail from the mail client.
 const SerialMailDialog = dynamic(() => loadView(() => import("./mail/serial-mail-dialog")), { ssr: false });
+// "Links prüfen …" (#1176): whether the links of a URL property still work.
+const LinkCheckDialog = dynamic(() => loadView(() => import("./link-check")), { ssr: false });
 // The database's PDF templates (#1206), loaded when opened.
 const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
@@ -983,6 +985,7 @@ function DatabaseViewBody({
   const [recordQr, setRecordQr] = useState<{ id: string; title: string } | null>(null);
   const [qrLabels, setQrLabels] = useState<{ rowIds: string[] | null } | null>(null);
   const [serialMail, setSerialMail] = useState(false);
+  const [linkCheck, setLinkCheck] = useState(false);
   const [pdfTemplates, setPdfTemplates] = useState(false);
   // "Vorlage anwenden" on an existing record (components/apply-template.tsx);
   // a template opened for editing (its draft record and the template).
@@ -5469,6 +5472,8 @@ function DatabaseViewBody({
               )}{" "}
               <DatabaseTools
                 onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
+                // Not in an embedded view: the source database has it.
+                onCheckLinks={editable && data.sourceVersion === undefined && fields.some((f) => f.type === "url") ? () => setLinkCheck(true) : undefined}
                 page={page}
                 database={data.database}
                 members={members}
@@ -9923,6 +9928,20 @@ function DatabaseViewBody({
       )}
       {serialMail && (
         <SerialMailDialog pageId={page.id} viewId={view.id} viewName={view.name} query={appliedQuery} onClose={() => setSerialMail(false)} onChanged={() => void onRefresh()} />
+      )}
+      {linkCheck && (
+        <LinkCheckDialog
+          pageId={page.id}
+          view={{ id: view.id, name: view.name }}
+          query={appliedQuery}
+          searchIn={searchField}
+          fields={fields}
+          readOnly={data.readOnlyFields || []}
+          canAddFields={allowFieldChanges}
+          rows={data.rowsPaged ? null : shown}
+          act={act}
+          onClose={() => setLinkCheck(false)}
+        />
       )}
       {qrLabels && (
         <QrLabelsDialog

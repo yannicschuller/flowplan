@@ -620,6 +620,8 @@ export async function api<T = Record<string, unknown>>(
   url: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  // Ends the request, and what the server does for it (the link check).
+  signal?: AbortSignal,
 ): Promise<T> {
   // Every change carries an Idempotency-Key (lib/idempotency-key.ts): the
   // body's own when the action already has one (retries, the offline queue).
@@ -629,8 +631,9 @@ export async function api<T = Record<string, unknown>>(
         method: "POST",
         headers: { "Content-Type": "application/json", ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}), ...headers },
         body: JSON.stringify(body),
+        signal,
       }
-    : { cache: "no-store", headers };
+    : { cache: "no-store", headers, signal };
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
   // A change of one's own: a rule or workflow it sets off makes no sound
   // (#401, lib/notification-sound-client.ts). Noted again with the answer –
