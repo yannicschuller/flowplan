@@ -526,6 +526,10 @@ own title on a display of one's own. `listens: true`: a display of one's own
 - **Show who sent it** all the time, and a button that ends it:
   `POST /api/display/call/leave { "callId" }`, also before it has joined. This
   ends the sending and frees the room.
+- **Standby ends it too.** When the display goes to standby or its app leaves
+  the screen, it sends `call/leave`: no call goes on where nobody sees it, and
+  the room is free. It does not come back when the display wakes up; whoever
+  sent it sends it again.
 - **The end**: `sent` is null, or has another `id`; the event `ended` and 410
   come as well. Do not join the same `id` again after ending it here. After a
   temporary failure try again every 10 seconds while the state still has it.
