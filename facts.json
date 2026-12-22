@@ -1,5 +1,5 @@
 {
-  "views": 12,
+  "views": 13,
   "fieldTypes": 27,
   "questionTypes": 19,
   "languages": 10,
@@ -20,7 +20,8 @@
       "feed",
       "sprint",
       "study",
-      "checklist"
+      "checklist",
+      "flowlet"
     ],
     "fieldTypes": [
       "text",

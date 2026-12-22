@@ -227,7 +227,7 @@ async function renderPublishedPage({
   const activeView: View | undefined =
     publicViews.find((v) => v.id === viewId) ||
     publicViews[0] ||
-    (d?.views[0] && { ...d.views[0], type: "table" });
+    (d?.views[0] && { ...d.views[0], type: "table", flowlet: undefined });
   // The view's state (#393): records opened from the view keep it in their
   // address, and their page links back to it.
   const viewState: ViewState = { ...viewStateOf({ view: viewId, month: monthParam, cards: cardsParam, ...query }), view: activeView?.id };

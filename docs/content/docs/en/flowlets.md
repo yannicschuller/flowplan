@@ -26,7 +26,7 @@ Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound
 
 1. In a page type `/Flowlet` and pick a block.
 2. The block lists what the Flowlet asks for. **Allow** approves it for this version – once for the workspace. Optional permissions (such as seeing your name) only count when ticked. Viewers see a note until someone who may edit the page approves.
-3. **Data sources** in the block's caption: per data source choose a database, optionally a view (its filter applies) and for each property the Flowlet declares a property of the database. Properties of the same name are suggested.
+3. **Data sources** in the block's caption: per data source choose a database, optionally a view (its filter and sort apply) and for each property the Flowlet declares a property of the database. Properties of the same name are suggested.
 
 :::
 
@@ -45,6 +45,21 @@ What differs from a page:
 
 Removed, switched off or blocked, the widget shows a short note instead and keeps its settings until the Flowlet is back.
 
+## On dashboards, in databases and on whiteboards {since=0.16.0}
+
+A Flowlet names the places each of its blocks is made for; it is offered only there. The approval, the frame and your rights are the same everywhere.
+
+| Place | How to add it |
+| --- | --- |
+| [Dashboard](/dashboards) | **Edit → Add tile**, type **Flowlet**. |
+| Database | **Add view → Flowlet**. The view itself is the first data source: its filter and sort, your own filters and the search apply before the Flowlet gets the records. Which property is which is set under **Data sources**. |
+| [Whiteboard](/whiteboards) | **+ → Flowlet** (on phones under **More tools**). |
+
+- **On a whiteboard** the Flowlet only shows until you press **Use** or double-click it: panning, zooming, selecting and the Pencil stay the board's. **Esc**, a click elsewhere or another tool ends it. Flowlets out of sight are unloaded after a few seconds, and at most 12 run at a time.
+- **State** is at most 16 KB per tile, view or element. Changing it needs edit rights on the page; on a whiteboard it is no undo step of the board.
+- **Without an account** there is no frame: visitors of a link or publication see at most the Flowlet's name. [Displays](/displays) leave Flowlets out. Flowlet views do not exist in linked databases.
+- An older app shows a placeholder and keeps the settings.
+
 ## What a Flowlet may do – and what not {since=0.16.0}
 
 | Permission | Meaning |
@@ -55,6 +70,7 @@ Removed, switched off or blocked, the widget shows a short note instead and keep
 | `records.create` | Create records. |
 | `page.read` | The title of the page the block is on. |
 | `user.self` | The reader's id and name – optional, only when ticked. |
+| `live` | Short messages to others who have the same block open. |
 | `network:https://…` | Requests to this origin (see below). |
 
 Deleting records is not possible – there is no such permission.
@@ -83,7 +99,8 @@ Off by default. A Flowlet reaches an origin only when its manifest asks for it, 
 | File types | `html`, `js`, `mjs`, `css`, `json`, `map`, `txt`, `md`, `svg`, `png`, `jpg`, `gif`, `webp`, `avif`, `ico`, `woff`, `woff2`, `wasm` |
 | Versions | 50 per Flowlet; 50 extensions and Flowlets per workspace |
 | Records | 100 per page (50 by default), paged up to 10,000 |
-| Block state | 64 KB (4,000 bytes in a home page widget) |
+| Block state | 64 KB (16 KB on dashboards, in database views and on whiteboards; 4,000 bytes in a home page widget) |
+| Live messages | 2 KB each, 10 per second and block, 100 frames per block |
 
 ## For developers: build a Flowlet {since=0.16.0}
 
@@ -120,6 +137,7 @@ A complete example – a task list that reads, ticks off and creates – is in t
 | `name`, `version`, `description`, `size`, `settings` | As for [block extensions](/plugins#the-manifest). |
 | `entry` | Path of the page in the bundle; a block may have an `entry` of its own. |
 | `blocks[].dataSources` | The data sources the block uses (default: all). |
+| `blocks[].surfaces` | Where the block can be used: `page`, `home` (both by default), `dashboard`, `database`, `whiteboard`. |
 | `dataSources` | Up to 5, each with `name` and 1–30 `properties` of the types `text`, `number`, `checkbox`, `select`, `multiSelect`, `date`, `url`, `person`. |
 | `grants` | The permissions above; record permissions need a data source. |
 
@@ -143,11 +161,14 @@ No inline scripts or styles: the policy only allows files. The stylesheet brings
 | `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
 | `flowlet.records.subscribe(source, query, fn)` | Like `query`, then again on every change. Returns a function to stop. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | The changed or new record. |
-| `flowlet.context()` | Theme, locale, and with permission `page` and `user`. |
+| `flowlet.live.send(data)`, `.on(fn)` | With permission `live`: a short message to the others who have the same block open; `fn` gets `{ from: { id }, data }`. |
+| `flowlet.context()` | Theme, locale, `surface` (the place), and with permission `page` and `user`. |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Opens a page or a record. |
 | `flowlet.openUrl(url)` | Opens an `http(s)` address after the reader confirms. |
 | `flowlet.toast(text, "info" \| "error")` | A short message in Flowplan. |
 
+Live messages are for what passes – cursors, "is typing", a started timer. They are never stored, and `from.id` is a random id per open frame, not a person. What must last belongs in the state or in records.
+
 Filter operators: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Only mapped properties can be filtered and sorted. Resizing happens by itself.
 
-Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.
+Without the SDK the frame speaks `flowplan-plugin/2` directly: after `init` (with the nonce) it answers `ready`; requests are `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open`, `live.send` and `toast`, each with an `id`; answers are `response` messages as in protocol 1.

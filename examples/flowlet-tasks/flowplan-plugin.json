@@ -5,7 +5,7 @@
   "description": "A small task list bound to a database: shows the open tasks, ticks them off and adds new ones.",
   "entry": "index.html",
   "blocks": [
-    { "type": "tasks", "label": "Task list", "icon": "✅", "description": "Open tasks of a database", "dataSources": ["tasks"] }
+    { "type": "tasks", "label": "Task list", "icon": "✅", "description": "Open tasks of a database", "dataSources": ["tasks"], "surfaces": ["page", "home", "dashboard", "database", "whiteboard"] }
   ],
   "dataSources": {
     "tasks": {

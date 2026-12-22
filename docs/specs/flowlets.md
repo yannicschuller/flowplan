@@ -174,11 +174,32 @@ version, not load it: only `plugins.active_version` loads.**
   `dashboard`, `database` (a view type "Flowlet"; the view's filter, sort and
   search are applied by the server, the first data source is bound to the
   view), `whiteboard` (an element with a frame). `context.surface` names it.
-- Bindings to a view apply its sort as well.
+  It decides where a block is offered; one placed already keeps running when
+  a later version drops the place.
+- What a tile, a view (`view.flowlet`) and an element store: `pluginId`,
+  `blockType`, `label`, `bindings`, `data` (`lib/flowlet-surfaces.ts`), the
+  state at most 16 KB because every reader loads it with the page. State and
+  bindings change only through `dashboard.flowlet` and `database.flowlet`
+  (editors; the latter does not raise the database's version):
+  `dashboard.save` and `database.update` keep what is stored.
+- A whiteboard element is `type: "embed"` without `src` and `url`, with
+  `flowlet`, `flowletBindings`, `flowletData`: older clients keep it and draw
+  a placeholder. Its frame gets the pointer only after "Use"; the state is
+  written outside the board's undo.
+- Host is always the page that holds the block (`requireHost`): the
+  dashboard, the database, the board. Records stay limited to the reader.
+  Not in linked databases (their views are not views of the database).
+- Without an account there is no frame: share links get `{ label }` alone.
+  Displays leave Flowlets out. The AI never gets a tile's state or bindings.
+- Bindings to a view apply its sort as well; the Flowlet's own sort wins.
 - `live.send { data }` (at most 2 KB, 10 per second) / `live.message
   { from: { id }, data }` with the grant `live`: to the other people who have
   the same block open, never stored, `id` random per frame. The block's state
-  stays the stored, shared one.
+  stays the stored, shared one. A room is Flowlet, page and block id
+  (`POST /api/flowlets/live`, `lib/flowlet-live.ts`); the server checks the
+  grant and the right to read the page for sender and receivers, at most
+  100 frames per room. Viewers may send. Not with API tokens, in the demo, in
+  encrypted spaces or on the start page (there `live.send` does nothing).
 
 ### Snapshots, templates (part D)
 

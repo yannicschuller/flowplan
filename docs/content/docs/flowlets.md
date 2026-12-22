@@ -26,7 +26,7 @@ Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgab
 
 1. Tippe in einer Seite `/Flowlet` und wähle einen Block.
 2. Der Block zeigt, wonach das Flowlet fragt. **Erlauben** gibt es für diese Version frei – einmal für den Arbeitsbereich. Freiwillige Berechtigungen (etwa deinen Namen zu sehen) gelten nur angehakt. Wer nur ansieht, sieht einen Hinweis, bis jemand freigibt, der die Seite bearbeiten darf.
-3. **Datenquellen** in der Fußzeile des Blocks: Wähle je Datenquelle eine Datenbank, optional eine Ansicht (ihr Filter gilt) und für jede Eigenschaft, die das Flowlet nennt, eine Eigenschaft der Datenbank. Gleichnamige werden vorgeschlagen.
+3. **Datenquellen** in der Fußzeile des Blocks: Wähle je Datenquelle eine Datenbank, optional eine Ansicht (ihr Filter und ihre Sortierung gelten) und für jede Eigenschaft, die das Flowlet nennt, eine Eigenschaft der Datenbank. Gleichnamige werden vorgeschlagen.
 
 :::
 
@@ -45,6 +45,21 @@ Was anders ist als auf einer Seite:
 
 Entfernt, ausgeschaltet oder gesperrt zeigt das Widget stattdessen einen kurzen Hinweis und behält seine Einstellungen, bis das Flowlet zurück ist.
 
+## Auf Dashboards, in Datenbanken und auf Whiteboards {since=0.16.0}
+
+Ein Flowlet nennt für jeden seiner Blöcke die Orte, für die er gemacht ist; nur dort wird er angeboten. Freigabe, Rahmen und deine Rechte sind überall dieselben.
+
+| Ort | So fügst du es hinzu |
+| --- | --- |
+| [Dashboard](/dashboards) | **Bearbeiten → Kachel hinzufügen**, Art **Flowlet**. |
+| Datenbank | **Ansicht hinzufügen → Flowlet**. Die Ansicht selbst ist die erste Datenquelle: Ihr Filter und ihre Sortierung, deine eigenen Filter und die Suche gelten, bevor das Flowlet die Einträge bekommt. Welche Eigenschaft welche ist, stellst du unter **Datenquellen** ein. |
+| [Whiteboard](/whiteboards) | **+ → Flowlet** (am Handy unter **Weitere Werkzeuge**). |
+
+- **Auf einem Whiteboard** zeigt das Flowlet nur an, bis du **Bedienen** drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. **Esc**, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.
+- **Der Zustand** ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.
+- **Ohne Konto** gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen. [Bildschirme](/displays) lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.
+- Eine ältere App zeigt einen Platzhalter und behält die Einstellungen.
+
 ## Was ein Flowlet darf – und was nicht {since=0.16.0}
 
 | Berechtigung | Bedeutung |
@@ -55,6 +70,7 @@ Entfernt, ausgeschaltet oder gesperrt zeigt das Widget stattdessen einen kurzen 
 | `records.create` | Datensätze anlegen. |
 | `page.read` | Der Titel der Seite, auf der der Block steht. |
 | `user.self` | Kennung und Name der lesenden Person – freiwillig, nur angehakt. |
+| `live` | Kurze Nachrichten an andere, die denselben Block offen haben. |
 | `network:https://…` | Anfragen an diesen Ursprung (siehe unten). |
 
 Datensätze löschen geht nicht – eine solche Berechtigung gibt es nicht.
@@ -83,7 +99,8 @@ Standardmäßig aus. Ein Flowlet erreicht einen Ursprung nur, wenn sein Manifest
 | Dateitypen | `html`, `js`, `mjs`, `css`, `json`, `map`, `txt`, `md`, `svg`, `png`, `jpg`, `gif`, `webp`, `avif`, `ico`, `woff`, `woff2`, `wasm` |
 | Versionen | 50 je Flowlet; 50 Erweiterungen und Flowlets je Arbeitsbereich |
 | Datensätze | 100 je Seite (standardmäßig 50), blätterbar bis 10.000 |
-| Zustand des Blocks | 64 KB (4.000 Byte in einem Widget der Startseite) |
+| Zustand des Blocks | 64 KB (16 KB auf Dashboards, in Datenbankansichten und auf Whiteboards; 4.000 Byte in einem Widget der Startseite) |
+| Live-Nachrichten | je 2 KB, 10 pro Sekunde und Block, 100 Rahmen je Block |
 
 ## Für Entwickler: ein Flowlet bauen {since=0.16.0}
 
@@ -120,6 +137,7 @@ Ein vollständiges Beispiel – eine Aufgabenliste, die liest, abhakt und anlegt
 | `name`, `version`, `description`, `size`, `settings` | Wie bei [Block-Erweiterungen](/plugins#das-manifest). |
 | `entry` | Pfad der Seite im Paket; ein Block kann einen eigenen `entry` haben. |
 | `blocks[].dataSources` | Die Datenquellen, die der Block nutzt (Standard: alle). |
+| `blocks[].surfaces` | Wo der Block stehen kann: `page`, `home` (beide als Standard), `dashboard`, `database`, `whiteboard`. |
 | `dataSources` | Bis zu 5, je mit `name` und 1–30 `properties` der Typen `text`, `number`, `checkbox`, `select`, `multiSelect`, `date`, `url`, `person`. |
 | `grants` | Die Berechtigungen oben; Datensatz-Berechtigungen brauchen eine Datenquelle. |
 
@@ -143,11 +161,14 @@ Keine Inline-Skripte oder -Stile: Die Richtlinie erlaubt nur Dateien. Das Styles
 | `flowlet.records.query(source, query)` | `{ records: [{ id, values }], total, cursor }`. `query`: `filter` (`{ join, rules: [{ property, op, value }] }`), `sort` (`[{ property, direction }]`), `limit`, `cursor`. |
 | `flowlet.records.subscribe(source, query, fn)` | Wie `query`, danach bei jeder Änderung erneut. Gibt eine Funktion zum Beenden zurück. |
 | `flowlet.records.update(source, id, values)`, `.create(source, values)` | Der geänderte oder neue Datensatz. |
-| `flowlet.context()` | Thema, Sprache und mit Berechtigung `page` und `user`. |
+| `flowlet.live.send(data)`, `.on(fn)` | Mit Berechtigung `live`: eine kurze Nachricht an die anderen, die denselben Block offen haben; `fn` bekommt `{ from: { id }, data }`. |
+| `flowlet.context()` | Thema, Sprache, `surface` (der Ort) und mit Berechtigung `page` und `user`. |
 | `flowlet.openPage(id)`, `.openRecord(source, id)` | Öffnet eine Seite oder einen Datensatz. |
 | `flowlet.openUrl(url)` | Öffnet eine `http(s)`-Adresse, nachdem die lesende Person bestätigt. |
 | `flowlet.toast(text, "info" \| "error")` | Eine kurze Meldung in Flowplan. |
 
+Live-Nachrichten sind für Flüchtiges – Mauszeiger, „schreibt gerade“, ein gestarteter Timer. Sie werden nie gespeichert, und `from.id` ist eine zufällige Kennung je offenem Rahmen, keine Person. Was bleiben soll, gehört in den Zustand oder in Datensätze.
+
 Filteroperatoren: `eq`, `neq`, `contains`, `not_contains`, `gt`, `gte`, `lt`, `lte`, `empty`, `notempty`, `checked`, `unchecked`, `any_of`, `none_of`, `before`, `after`. Filtern und sortieren lässt sich nur nach zugeordneten Eigenschaften. Die Höhe passt sich von selbst an.
 
-Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.
+Ohne SDK spricht der Rahmen `flowplan-plugin/2` direkt: Nach `init` (mit der Nonce) antwortet er `ready`; Anfragen sind `state.get`, `state.set`, `state.patch`, `context.get`, `records.query`, `records.subscribe`, `records.unsubscribe`, `records.update`, `records.create`, `page.open`, `url.open`, `live.send` und `toast`, jeweils mit einer `id`; Antworten sind `response`-Nachrichten wie in Protokoll 1.
