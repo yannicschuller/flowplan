@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Einstellungen und Administration öffnen schneller: Ein Bereich lädt seinen Code schon unter dem Mauszeiger, erneut geöffnet erscheint das zuletzt Geladene sofort, und die Übersicht der Instanz wartet nicht mehr auf die Prüfung von Push-Relay und GitHub.",
+  "en": "Settings and the administration open faster: a section loads its code while the pointer rests on its link, opened again it shows what was loaded last at once, and the instance's overview no longer waits for the push relay and GitHub checks.",
+  "issues": []
+}

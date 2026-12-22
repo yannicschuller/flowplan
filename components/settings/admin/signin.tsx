@@ -21,7 +21,7 @@ const SsoWizard = dynamic(() => import("../../sso-wizard").then((m) => ({ defaul
 export default function SigninSection() {
   const t = useT();
   const docs = useDocs();
-  const { data, act, onError } = useAdminData();
+  const { data, act, onError } = useAdminData("base", "people");
   const directory = useDirectory(onError);
   // "SSO / Verzeichnis einrichten …" (components/sso-wizard.tsx).
   const [wizard, setWizard] = useState(false);
