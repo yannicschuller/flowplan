@@ -40,7 +40,7 @@ Capturing on the Apple Watch (dictation, Scribble, voice notes): [Watches](/watc
 
 ## Capture right on opening {since=0.9.7}
 
-Under **Settings → Appearance & language → Sidebar & opening → On opening** {since=0.14.1} you choose for **When opening on a phone** between **Home** (the default) and **Quick capture** (from the Normal [level](/settings#settings-levels) on). With **Quick capture**, Flowplan on a phone (app, web app or browser) opens with capturing over the full screen: the title has the cursor, the target is your default capture database, and **Improve text** works as in the [capture window](/offline-and-apps#capture-into-a-database). After saving: **One more** or **To the app**. Links, notifications and shares still open their target; tablets and computers always open the app. Offline the record waits on the device. The choice applies on all your devices.
+Under **Settings → Appearance & language → Sidebar & opening → On opening** {since=0.14.1} you choose for **When opening on a phone** between **Home** (the default) and **Quick capture** (from the Normal [level](/settings#settings-levels) on). With **Quick capture**, Flowplan on a phone opens with capturing over the full screen: the title has the cursor, the target is your default capture database, and **Improve text** works as in the [capture window](/offline-and-apps#capture-into-a-database). After saving: **One more** or **To the app**. Links, notifications and shares still open their target; tablets and computers always open the app. Offline the record waits on the device. The choice applies on all your devices.
 
 ## Share from other apps
 
@@ -58,7 +58,7 @@ In any app that can share (browser, Photos or gallery, Files, mail, scanner …)
 
 **On Android** the window lists under *Not taken* what it cannot take (other file types, more than 10 files). PDFs get a preview of their first page in the record. You can change the title; left empty it is the first line of the text, the link's address or the first file name. After **Save**, **Back to the app** returns to the app you shared from; **Open** shows the result in Flowplan. Not signed in yet? Text and links then go to the instance's preview as in the browser and continue after signing in.
 
-The share sheet on iPhone and iPad as well as photos and PDFs on Android need a Flowplan server 0.7.0 or newer. Up to 0.6.0, Android takes only text and links, through the instance's preview.
+The share sheet on iPhone and iPad as well as photos and PDFs on Android need a Flowplan server 0.7.0 or newer.
 
 ## Scan documents and Spotlight (iPhone and iPad)
 
@@ -67,8 +67,6 @@ The share sheet on iPhone and iPad as well as photos and PDFs on Android need a 
 **On Android** Flowplan scans with the document scanner of Google Play services: it finds the edges, straightens the pages and lets you crop them; Flowplan recognises the text on the device (languages in Latin script) and adds a searchable PDF, just as on the iPhone. The app needs no camera permission for this. On the first scan, Google Play services download the scanner and the text recognition once; until then a scan arrives without text. Without Google Play services, **Scan document** offers to add a PDF or photo as a file instead.
 
 **Spotlight.** The app puts the titles of your most recently changed pages (up to 500, with where they are and a line of their content) and your open tasks – including database records assigned to you, those with a due date first – into the phone's search. A tap on a result opens it in Flowplan. Nothing of end-to-end encrypted spaces, pages behind a journal PIN or journal days goes there; signing out or switching profiles empties it. The index stays on the phone.
-
-The scanner and Spotlight need a Flowplan server 0.7.0 or newer.
 
 ## Sorting the inbox {since=0.13.4}
 
@@ -95,7 +93,7 @@ This needs a Flowplan server 0.7.0 or newer. In the browser, `/voice` records as
 
 ## On-device AI and Writing Tools (iPhone and iPad)
 
-**Optional:** on an iPhone or iPad with **iOS/iPadOS 26** or later that supports Apple Intelligence, with **Apple Intelligence switched on** (Settings → Apple Intelligence & Siri), the writing assistant and the summary of open pages run with Apple's language model **on the device**. The text does not leave the device, also in encrypted spaces; the instance needs no AI provider for it. Results carry the label **On this device**. This needs a Flowplan server newer than 0.7.0 (currently the beta image).
+**Optional:** on an iPhone or iPad with **iOS/iPadOS 26** or later that supports Apple Intelligence, with **Apple Intelligence switched on** (Settings → Apple Intelligence & Siri), the writing assistant and the summary of open pages run with Apple's language model **on the device**. The text does not leave the device, also in encrypted spaces; the instance needs no AI provider for it. Results carry the label **On this device**.
 
 - **Switch it off:** **Settings → AI → On this device → Off** {since=0.16.0} – Flowplan then never asks the device. It also shows whether Apple Intelligence on this device is available, turned off in Settings or not supported. Administrators can switch it off for the whole instance.
 - **Server AI stays:** questions to the workspace, AI in databases and AI actions keep running through the instance when it is set up; it also takes over texts that are too long.

@@ -58,7 +58,7 @@ In jeder App, die etwas teilen kann (Browser, Fotos bzw. Galerie, Dateien, Mail,
 
 **Auf Android** nennt das Fenster unter *Nicht übernommen*, was es nicht übernehmen kann (andere Dateitypen, mehr als 10 Dateien). PDFs bekommen im Eintrag eine Vorschau der ersten Seite. Den Titel kannst du ändern; leer bleibt er die erste Zeile des Texts, die Adresse des Links oder der erste Dateiname. Nach **Sichern** führt **Zurück zur App** in die App, aus der du geteilt hast; **Öffnen** zeigt das Ergebnis in Flowplan. Noch nicht angemeldet? Texte und Links gehen dann wie im Browser zur Vorschau der Instanz und nach dem Anmelden weiter.
 
-Das Teilen-Fenster auf iPhone und iPad sowie Fotos und PDFs auf Android brauchen einen Flowplan-Server ab 0.7.0. Bis 0.6.0 nimmt Android nur Text und Links an, über die Vorschau der Instanz.
+Das Teilen-Fenster auf iPhone und iPad sowie Fotos und PDFs auf Android brauchen einen Flowplan-Server ab 0.7.0.
 
 ## Dokumente scannen und Spotlight (iPhone und iPad)
 
@@ -67,8 +67,6 @@ Das Teilen-Fenster auf iPhone und iPad sowie Fotos und PDFs auf Android brauchen
 **Auf Android** scannt Flowplan mit dem Dokumentenscanner der Google Play-Dienste: Er findet die Ränder, richtet die Seiten gerade aus und lässt dich zuschneiden; den Text erkennt Flowplan auf dem Gerät (Sprachen in lateinischer Schrift) und fügt wie auf dem iPhone ein durchsuchbares PDF ein. Eine Kamera-Berechtigung braucht die App dafür nicht. Beim ersten Scan laden die Play-Dienste Scanner und Texterkennung einmal herunter; bis dahin kommt ein Scan ohne Text an. Ohne Google Play-Dienste bietet **Dokument scannen** an, stattdessen ein PDF oder Foto als Datei hinzuzufügen.
 
 **Spotlight.** Die App legt die Titel deiner zuletzt geänderten Seiten (bis zu 500, mit Ort und einer Zeile Inhalt) und deine offenen Aufgaben – auch Datenbank-Einträge, die dir zugewiesen sind, die mit Fälligkeit zuerst – in die Suche des Telefons. Ein Tipp auf einen Treffer öffnet ihn in Flowplan. Nichts aus Ende-zu-Ende-verschlüsselten Bereichen, hinter einer Journal-PIN oder aus Journaltagen landet dort; Abmelden oder ein Profilwechsel leert die Suche. Der Index bleibt auf dem Telefon.
-
-Scanner und Spotlight brauchen einen Flowplan-Server ab 0.7.0.
 
 ## Den Eingang sortieren {since=0.13.4}
 
@@ -95,7 +93,7 @@ Das braucht einen Flowplan-Server ab 0.7.0. Im Browser nimmt `/sprachnotiz` wie 
 
 ## KI auf dem Gerät und Schreibtools (iPhone und iPad)
 
-**Optional:** Auf einem iPhone oder iPad mit **iOS/iPadOS 26** oder neuer, das Apple Intelligence unterstützt, und mit **eingeschaltetem Apple Intelligence** (Einstellungen → Apple Intelligence & Siri) laufen der Schreibassistent und die Zusammenfassung offener Seiten mit dem Sprachmodell von Apple **auf dem Gerät**. Der Text verlässt das Gerät nicht, auch nicht in verschlüsselten Bereichen; die Instanz braucht dafür keinen KI-Anbieter. Ergebnisse tragen das Kennzeichen **Auf diesem Gerät**. Das braucht einen Flowplan-Server neuer als 0.7.0 (derzeit das Beta-Image).
+**Optional:** Auf einem iPhone oder iPad mit **iOS/iPadOS 26** oder neuer, das Apple Intelligence unterstützt, und mit **eingeschaltetem Apple Intelligence** (Einstellungen → Apple Intelligence & Siri) laufen der Schreibassistent und die Zusammenfassung offener Seiten mit dem Sprachmodell von Apple **auf dem Gerät**. Der Text verlässt das Gerät nicht, auch nicht in verschlüsselten Bereichen; die Instanz braucht dafür keinen KI-Anbieter. Ergebnisse tragen das Kennzeichen **Auf diesem Gerät**.
 
 - **Abschalten:** **Einstellungen → KI → Auf diesem Gerät → Aus** {since=0.16.0} – dann fragt Flowplan das Gerät nie. Dort steht auch, ob Apple Intelligence auf diesem Gerät verfügbar, in den Einstellungen ausgeschaltet oder nicht unterstützt ist. Die Administration kann es für die ganze Instanz abschalten.
 - **Server-KI bleibt:** Fragen an den Arbeitsbereich, KI in Datenbanken und KI-Aktionen laufen weiter über die Instanz, wenn sie eingerichtet ist; zu lange Texte übernimmt sie ebenfalls.
