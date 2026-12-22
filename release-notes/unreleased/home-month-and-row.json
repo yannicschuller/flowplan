@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Startseite: Das Termine-Widget hat die Darstellung „Monat“ – ein Monatsraster mit Punkten an Tagen mit Terminen, Monat vor und zurück, ein Klick auf einen Tag zeigt seine Termine. „Zuletzt bearbeitet“ und „Zuletzt angesehen“ gibt es als „Zeile“: eine Reihe von bis zu 24 Karten, die seitlich scrollt.",
+  "en": "Start page: the Agenda widget has a “Month” display – a month grid with dots on days with events, month forward and back, and a click on a day shows its events. “Recently edited” and “Recently viewed” come as a “Row”: one line of up to 24 cards that scrolls sideways.",
+  "issues": [1495]
+}

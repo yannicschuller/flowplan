@@ -141,32 +141,34 @@ async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<Fl
   if (!flowlet) throw new Error(`flowlet ${name}: not uploaded`);
   return flowlet;
 }
+// A task database for the example (fixed dates, nothing depends on today),
+// with the example's binding to it.
+async function flowletTasks(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Launch tasks" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Title", type: "text" },
+      { id: "done", name: "Done", type: "checkbox" },
+      { id: "due", name: "Due", type: "date" },
+    ],
+    views: database.views,
+  });
+  for (const [title, done, due] of [
+    ["Write the release notes", false, "2026-03-12"],
+    ["Record the demo video", false, "2026-03-13"],
+    ["Update the screenshots", true, "2026-03-10"],
+    ["Tell the beta testers", false, ""],
+  ] as const)
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
+  return { tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } };
+}
 // A page with the example's block, bound to a task database of its own.
 async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolean) {
-  let bindings = "";
-  if (bind) {
-    const db = await ctx.fixture({ kind: "database", title: "Launch tasks" });
-    const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-    await ctx.command({
-      action: "database.update",
-      pageId: db,
-      version: database.version,
-      fields: [
-        { id: "title", name: "Title", type: "text" },
-        { id: "done", name: "Done", type: "checkbox" },
-        { id: "due", name: "Due", type: "date" },
-      ],
-      views: database.views,
-    });
-    for (const [title, done, due] of [
-      ["Write the release notes", false, "2026-03-12"],
-      ["Record the demo video", false, "2026-03-13"],
-      ["Update the screenshots", true, "2026-03-10"],
-      ["Tell the beta testers", false, ""],
-    ] as const)
-      await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
-    bindings = JSON.stringify({ tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } });
-  }
+  const bindings = bind ? JSON.stringify(await flowletTasks(ctx)) : "";
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const html = `<h2>Launch week</h2><p>What is still open before Friday:</p><div data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="Task list" data-plugin-data="null"${bindings ? ` data-plugin-bindings="${attr(bindings)}"` : ""} class="plugin-block">Task list</div><p>Questions go to the launch channel.</p>`;
   const page = await ctx.fixture({ title: "Launch week", html });
@@ -920,6 +922,47 @@ async function routeSidebarAgenda(page: Page) {
     meeting("00000000-0000-4000-8000-0000000000a4", "1:1 with Mara", "2026-10-20T09:00:00Z", 30),
   ];
   await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings } }));
+}
+
+// The Agenda widget's month (#1495): October 2026 with events on a few
+// days, answered for the widget "agenda-month" (the start page's request
+// and the widget's own when it pages). Other months come back empty.
+async function routeHomeMonth(page: Page) {
+  const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+    type: "event",
+    title,
+    day,
+    start: from ? `${day}T${from}:00Z` : day,
+    end: to ? `${day}T${to}:00Z` : day,
+    timed: !!from,
+    calendar,
+    url: "#home",
+  });
+  const items = [
+    event("Team breakfast", "2026-10-02", "07:00", "08:00", "Team calendar"),
+    event("Company holiday planning", "2026-10-15", null, null, "Team calendar"),
+    event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
+    event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
+    event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
+    { type: "task", title: "Send the release notes", day: "2026-10-16", start: "2026-10-16", end: "2026-10-16", timed: false, calendar: "Tasks", url: "#home" },
+    event("Customer workshop", "2026-10-19", "08:00", "11:00", "Team calendar"),
+    event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
+    event("Autumn break", "2026-10-26", null, null, "Private"),
+  ];
+  await page.route("**/api/home/data", async (route) => {
+    const body = route.request().postDataJSON() as { widgets?: { id: string; kind: string; config?: { month?: string; display?: string } }[] } | null;
+    const widget = body?.widgets?.find((w) => w.id === "agenda-month");
+    if (!widget) return route.continue();
+    const month = widget.config?.month ?? "2026-10";
+    const shown = widget.config?.display === "month" ? (month === "2026-10" ? items : []) : [];
+    const counts: Record<string, number> = {};
+    for (const i of shown) counts[i.day] = (counts[i.day] ?? 0) + 1;
+    const others = (body?.widgets ?? []).filter((w) => w !== widget);
+    const rest = others.length ? ((await (await route.fetch({ postData: JSON.stringify({ ...body, widgets: others }) })).json()) as { widgets: unknown[] }).widgets : [];
+    return route.fulfill({
+      json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 3, total: shown.length, items: shown, counts } }, ...rest] },
+    });
+  });
 }
 
 // The meetings page through the sidebar (or, on a phone, its address).
@@ -2145,6 +2188,42 @@ const pages: Scene[] = [
       );
     },
   },
+  // The Agenda widget as a month and "Recently edited" as a row (#1495):
+  // the month's answer is given here around the gallery's fixed day
+  // (FIXED_TIME, 2026-10-15), so nothing depends on today's date; a day
+  // with entries is picked, and the row has more pages than fit. The second
+  // scene shows the two "Display" choices in the Agenda's settings.
+  ...([false, true] as const).map((settings) => ({
+    id: settings ? "home-month-settings" : "home-month-and-row",
+    group: settings ? ("Dialogs" as const) : ("Pages" as const),
+    title: settings ? "Start page: Agenda settings with the Month display" : "Start page: Agenda as a month, Recently edited as a row",
+    covers: ["components/home/widgets.tsx", "components/home/home-editor.tsx", "app/home-month-row.css", "lib/home-month.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      await routeHomeMonth(page);
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "recent-row", kind: "recent", size: "full", config: { mode: "edited", style: "row", max: 24 } },
+          { id: "agenda-month", kind: "calendar", size: "m", config: { display: "month", range: "week", sources: [], tasks: true, max: 8 } },
+          { id: "notes", kind: "notes", size: "m", config: {} },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-month-grid").waitFor();
+          await page.locator(".recent-row-track .recent-card").first().waitFor();
+          if (settings) {
+            await button(page, "Customize").click();
+            await page.getByRole("button", { name: "Settings of Agenda" }).click();
+            await waitDialog(page, "Agenda settings");
+            return;
+          }
+          await page.locator('.home-month-grid [data-date="2026-10-16"]').click();
+          await page.locator(".home-month-list").getByText("Release 2.4").waitFor();
+          await page.locator('.home-month-grid [data-date="2026-10-16"]').blur();
+        },
+      );
+    },
+  })),
   { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx"] },
   {
     id: "document-reading",
@@ -4050,6 +4129,49 @@ const databaseScenes: Scene[] = [
       const id = await flowletPage(ctx, flowlet, false);
       await ctx.open(`#page=${id}`);
       await page.locator(".flowlet-consent").first().waitFor();
+    },
+  },
+  // Flowlets on the start page (#1496): the example as a widget, bound and
+  // approved for the workspace, next to one whose Flowlet is gone; and the
+  // gallery's "Flowlets" group.
+  {
+    id: "home-flowlet-widget",
+    group: "Pages",
+    title: "Start page: a Flowlet widget and one whose Flowlet is gone",
+    covers: ["components/home/widgets.tsx", "components/home/meta.ts", "components/flowlet-block.ts", "components/plugin-block.ts", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const bindings = await flowletTasks(ctx);
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "flowlet", kind: "flowlet", size: "m", config: { pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings: JSON.stringify(bindings) } },
+          { id: "gone", kind: "flowlet", size: "s", config: { pluginId: "00000000-0000-4000-8000-000000000001", blockType: "poll", label: "Team poll" } },
+          { id: "notes", kind: "notes", size: "s", config: {} },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-flowlet-missing").waitFor();
+          await page.frameLocator(".home-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+        },
+      );
+    },
+  },
+  {
+    id: "home-flowlet-gallery",
+    group: "Dialogs",
+    title: "Start page: Flowlets in the widget gallery",
+    path: "#home",
+    covers: ["components/home/home-editor.tsx", "components/home/meta.ts"],
+    steps: async (page, ctx) => {
+      await exampleFlowlet(ctx);
+      await button(page, "Customize").click();
+      await page.getByText("Customize home page").first().waitFor();
+      await button(page, "Add widget").first().click();
+      const gallery = page.locator(".home-gallery-flowlets");
+      await gallery.getByText("Task list").first().waitFor();
+      await gallery.scrollIntoViewIfNeeded();
     },
   },
   {
@@ -6130,6 +6252,22 @@ async function openGuestPage(page: Page, ctx: SceneContext) {
   await page.locator(".meet-join").waitFor();
 }
 const publicScenes: Scene[] = [
+  {
+    // The HTML reference of the OpenAPI document (/api/docs) at an upload:
+    // its Idempotency-Key parameter and error answers are shared
+    // components the page resolves.
+    id: "api-docs",
+    group: "Public",
+    title: "API documentation: an operation with its parameters and answers",
+    devices: ["desktop"],
+    covers: ["app/api/docs/page.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("/api/docs");
+      const upload = page.locator("article#uploadFile");
+      await upload.getByText("Idempotency-Key", { exact: true }).waitFor();
+      await upload.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
   {
     id: "meet-guest-start",
     group: "Public",
