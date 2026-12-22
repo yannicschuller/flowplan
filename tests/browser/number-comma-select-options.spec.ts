@@ -76,6 +76,7 @@ test("text turned into a select offers its values as options", async ({ page }, 
     await page.goto(`/#page=${pageId}`);
     const table = page.locator(".data-table");
     await table.locator("thead").getByRole("button", { name: /^\W*Status$/ }).click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
     await dialog.getByLabel("Eigenschaftstyp").selectOption("select");
     await expect(dialog.getByLabel("Optionen, durch Komma getrennt")).toHaveValue("Bestellt, Geliefert");

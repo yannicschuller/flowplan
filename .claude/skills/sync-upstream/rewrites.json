@@ -94322,27 +94322,27 @@
     {
       "from": "modules/mail/ui/organise.ts",
       "names": [
-        "ruleMarker",
-        "Organiser"
+        "Organiser",
+        "ruleMarker"
       ],
       "to": [
         "modules/mail/ui/organise.ts"
       ],
-      "note": "Sync 2778fd2c: Strict lint: failures of due work are logged with warnFailure instead of dropped, the stored rule marker is parsed with zod."
+      "note": "Sync 2778fd2c: Strict lint: failures of due work are logged with warnFailure instead of dropped, the stored rule marker is parsed with zod. Sync 2778fd2c: one send per scheduled mail in a tab (sending); a full list of waiting mails is refused instead of dropping the new one."
     },
     {
       "from": "modules/mail/ui/serial-mail-dialog.tsx",
       "names": [
-        "useRuntime",
-        "useSerialRun",
-        "messageOf",
+        "SerialMailDialog",
         "Unlock",
-        "SerialMailDialog"
+        "messageOf",
+        "useRuntime",
+        "useSerialRun"
       ],
       "to": [
         "modules/mail/ui/serial-mail-dialog.tsx"
       ],
-      "note": "Sync 2778fd2c: Strict lint: recipients load with useAbortableTask, useSerialRun owns the run's AbortController, mail's background work is installed during render as in mail-view.tsx, form-error carries the fork's utilities."
+      "note": "Sync 2778fd2c: Strict lint: recipients load with useAbortableTask, useSerialRun owns the run's AbortController, mail's background work is installed during render as in mail-view.tsx, form-error carries the fork's utilities. Sync 2778fd2c: one run per press, stopped when the dialog closes before the server answered, refused when an address changed since the preview; opened from the tools menu."
     },
     {
       "from": "modules/mail/ui/serial-unsubscribe.tsx",
@@ -94603,7 +94603,7 @@
       "to": [
         "tests/browser/publish-again.spec.ts"
       ],
-      "note": "Sync 2778fd2c: Strict lint: the command helper takes a typed action input."
+      "note": "Sync 2778fd2c: Strict lint: the command helper takes a typed action input. K-Note's tab is called Publish."
     },
     {
       "from": "tests/contacts-crm-1444.test.ts",
@@ -94700,7 +94700,7 @@
       "to": [
         "modules/documents/ui/title-save.ts"
       ],
-      "note": "Sync 2778fd2c: Strict lint: the refs written during render became a createTitleSaver object that the hook updates in useLayoutSync; the same order and flush rules, a change waiting for another page is saved when the page changes, failures are logged."
+      "note": "Sync 2778fd2c: Strict lint: the refs written during render became a createTitleSaver object that the hook updates in useLayoutSync; the same order and flush rules, a change waiting for another page is saved when the page changes, failures are logged. Sync 2778fd2c: a title whose saving failed is no longer taken for the saved one."
     },
     {
       "from": "tests/archive-limits.test.ts",
@@ -94724,7 +94724,7 @@
       "to": [
         "tests/browser/long-document-handles.spec.ts"
       ],
-      "note": "Sync 2778fd2c: Strict lint: split into three tests instead of a raised timeout; lookups counted through a JSHandle instead of a window global, after the paragraph's handle is drawn."
+      "note": "Sync 2778fd2c: Strict lint: split into three tests instead of a raised timeout; lookups counted through a JSHandle instead of a window global, after the paragraph's handle is drawn. End of line on macOS is Meta+ArrowRight."
     },
     {
       "from": "tests/browser/number-comma-select-options.spec.ts",
@@ -94732,7 +94732,7 @@
       "to": [
         "tests/browser/number-comma-select-options.spec.ts"
       ],
-      "note": "Sync 2778fd2c: Strict lint: command body typed JsonMembers, page id typed instead of cast."
+      "note": "Sync 2778fd2c: Strict lint: command body typed JsonMembers, page id typed instead of cast. The property dialog opens from K-Note's column menu."
     },
     {
       "from": "tests/browser/title-save.spec.ts",

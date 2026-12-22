@@ -3224,6 +3224,7 @@
   "At most {0} issues per import.": "प्रति इंपोर्ट अधिकतम {0} इश्यू।",
   "At most {0} labels at once: the first {1} of {2} are printed. Select fewer records or filter the view.": "एक बार में अधिकतम {0} लेबल: {2} में से पहले {1} प्रिंट होंगे। कम रिकॉर्ड चुनें या व्यू को फ़िल्टर करें।",
   "At most {0} lines at once.": "एक बार में अधिकतम {0} पंक्तियाँ।",
+  "At most {0} mails can wait. Send or remove others first.": "",
   "At most {0} masks per picture.": "प्रति तस्वीर अधिकतम {0} मास्क।",
   "At most {0} MB per file.": "प्रति फ़ाइल अधिकतम {0} MB।",
   "At most {0} MB per template.": "प्रति टेम्पलेट अधिकतम {0} MB।",

@@ -87,7 +87,7 @@ test("typing in a long document measures only what changed", async ({ page }, in
   await last.click();
   // Scrolled there: its handle is drawn before the lookups are counted.
   await expect(page.getByRole("button", { name: "Blockaktionen: Absatz · Paragraph 100.11 with a few words of text to fill a line.", exact: true })).toBeAttached();
-  await page.keyboard.press("End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   const measured = await page.locator(".tiptap").evaluateHandle((dom: HTMLElement & { editor: Editor }) => {
     const view = dom.editor.view;
     const original = view.coordsAtPos.bind(view);

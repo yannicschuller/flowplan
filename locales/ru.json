@@ -3224,6 +3224,7 @@
   "At most {0} issues per import.": "Не более {0} задач за импорт.",
   "At most {0} labels at once: the first {1} of {2} are printed. Select fewer records or filter the view.": "Не более {0} этикеток за раз: печатаются первые {1} из {2}. Выберите меньше записей или отфильтруйте представление.",
   "At most {0} lines at once.": "Не более {0} строк за раз.",
+  "At most {0} mails can wait. Send or remove others first.": "",
   "At most {0} masks per picture.": "Не более {0} масок на изображение.",
   "At most {0} MB per file.": "Не более {0} МБ на файл.",
   "At most {0} MB per template.": "Не более {0} МБ на шаблон.",

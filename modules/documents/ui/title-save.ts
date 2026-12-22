@@ -40,6 +40,9 @@ export function createTitleSaver(first: TitleField) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // The last title sent (or the page's, when it changed elsewhere).
   let sent = first.title;
+  // The last title known to be saved: what a failed one falls back to, so
+  // typing it again sends it again.
+  let kept = first.title;
   let inflight = 0;
   let chain = Promise.resolve();
 
@@ -52,6 +55,10 @@ export function createTitleSaver(first: TitleField) {
       ok = false;
     }
     inflight--;
+    if (next.pageId === field.pageId) {
+      if (ok) kept = next.title;
+      else if (sent === next.title) sent = kept;
+    }
     if (!ok) field.onState?.("failed");
     else if (!inflight && pending === null) field.onState?.("saved");
   };
@@ -84,7 +91,7 @@ export function createTitleSaver(first: TitleField) {
       field = next;
       // Another page: its own title is the saved one. The same page renamed
       // elsewhere: also, unless a change waits or travels.
-      if (other || (renamed && pending === null && !inflight)) sent = next.title;
+      if (other || (renamed && pending === null && !inflight)) sent = kept = next.title;
     },
     change(value: string) {
       // A title still waiting for another page goes first.

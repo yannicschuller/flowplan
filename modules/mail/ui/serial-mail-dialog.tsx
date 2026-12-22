@@ -235,6 +235,8 @@ export default function SerialMailDialog({
     if (!runtime || !account || !list || problems.length || starting.current) return;
     starting.current = true;
     setError("");
+    // Before the request: a dialog closed meanwhile stops the run.
+    const controller = run.begin();
     let started: Started;
     try {
       started = await api<Started>("/api/mail/serial", {
@@ -252,10 +254,15 @@ export default function SerialMailDialog({
     } finally {
       starting.current = false;
     }
+    if (controller.signal.aborted) return;
     if (unsubscribeField === NEW_FIELD) onChanged();
-    const controller = run.begin();
-    const release = runtime.hold();
     const byRow = new Map(recipients.map((r) => [r.rowId, r]));
+    // An address changed since the preview: the text was made for someone else.
+    if (started.sends.some((s) => byRow.get(s.rowId)?.address !== s.address)) {
+      setError(t("Die Ansicht hat sich geändert. Bitte die Empfänger neu laden.", "The view has changed. Please load the recipients again."));
+      return;
+    }
+    const release = runtime.hold();
     const state: Progress = { total: started.sends.length, sent: 0, failed: [], current: "", state: "sending" };
     const show = () => setProgress({ ...state, failed: [...state.failed] });
     let failuresInRow = 0;

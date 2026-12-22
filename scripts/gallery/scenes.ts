@@ -3587,6 +3587,7 @@ const databaseScenes: Scene[] = [
         await ctx.command({ action: "row.create", pageId: db, cells: { title, status } });
       await ctx.open(`#page=${db}`);
       await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+      await page.getByRole("menuitem", { name: "Edit property", exact: true }).click();
       await waitDialog(page, "Edit property");
       await page.getByRole("combobox", { name: "Property type" }).selectOption("select");
       await page.getByText("The records' current values become options").waitFor();
@@ -5352,7 +5353,7 @@ const dialogScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
-      await page.getByRole("tab", { name: /Web/ }).click();
+      await page.getByRole("tab", { name: /Publish/ }).click();
       await page.getByRole("switch", { name: "Publish on the web" }).click();
       await page.getByRole("alertdialog").waitFor();
     },
@@ -7002,8 +7003,9 @@ const mailScenes: Scene[] = [
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
-      await page.getByRole("button", { name: "More tools" }).first().click();
-      await page.getByRole("menuitem", { name: "Send to this view …" }).click();
+      // The tools menu; phones have a button of their own in the tools row.
+      if (!ctx.phone) await page.getByRole("button", { name: "More tools" }).first().click();
+      await page.getByRole(ctx.phone ? "button" : "menuitem", { name: "Send to this view …" }).click();
       await waitDialog(page, "Send to this view");
       const box = dialog(page, "Send to this view");
       await box.getByLabel("Mail passphrase").fill(GALLERY_MAIL.passphrase);

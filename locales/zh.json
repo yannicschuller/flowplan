@@ -3224,6 +3224,7 @@
   "At most {0} issues per import.": "每次导入最多 {0} 个问题。",
   "At most {0} labels at once: the first {1} of {2} are printed. Select fewer records or filter the view.": "一次最多 {0} 个标签：将打印 {2} 条中的前 {1} 条。请少选一些记录或筛选视图。",
   "At most {0} lines at once.": "每次最多 {0} 行。",
+  "At most {0} mails can wait. Send or remove others first.": "",
   "At most {0} masks per picture.": "每张图片最多 {0} 个遮罩。",
   "At most {0} MB per file.": "每个文件最多 {0} MB。",
   "At most {0} MB per template.": "每个模板最多 {0} MB。",

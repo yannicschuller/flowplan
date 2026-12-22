@@ -13,6 +13,8 @@ import { pageOf, toCachedEnvelope, uidSet, type ListedEnvelope } from "@/modules
 import { INBOX, UNIFIED } from "@/modules/shared/mail-app-route";
 import { PAGE_LOCALE, tr } from "@/modules/i18n/locale-tag";
 import {
+  MAX_SCHEDULED,
+  MAX_SNOOZED,
   answers,
   claimSend,
   combineHits,
@@ -35,6 +37,12 @@ import {
 } from "@/modules/mail/mail-app/organise";
 import type { CachedEnvelope } from "@/modules/mail/cache";
 import { warnFailure, type MailRuntime, type SendJob } from "./runtime";
+
+// The vault keeps only so many entries (modules/mail/mail-app/organise.ts):
+// one more would be dropped without a word, so it is refused.
+export function requireRoom<T>(entries: readonly T[], max: number) {
+  if (entries.length >= max) throw new Error(tr(`Es können höchstens ${max} Mails warten. Sende oder entferne zuerst andere.`, `At most ${max} mails can wait. Send or remove others first.`));
+}
 
 const TICK_MS = 30_000;
 const DAY = 86_400_000;
@@ -60,6 +68,9 @@ export class Organiser {
   private lastTick = 0;
   private asked = new Set<string>();
   private busy = false;
+  // Scheduled mails on their way from this tab: the claim in the vault tells
+  // tabs apart, not the timer from "Jetzt senden".
+  private sending = new Set<string>();
   private wasUnlocked = false;
   private view: OrganiseView = { overdue: [] };
   private listeners = new Set<() => void>();
@@ -159,6 +170,7 @@ export class Organiser {
     if (!account) throw new Error("no-account");
     const drafts = runtime.folderOf(account.id, "drafts");
     if (!drafts) throw new Error(tr("Dieses Konto hat keinen Entwürfe-Ordner, in dem die Mail warten kann.", "This account has no Drafts folder for the mail to wait in."));
+    requireRoom(this.state.scheduled, MAX_SCHEDULED);
     const built = buildMessage({ ...job.message, date: new Date(due) });
     if (!built.envelope.to.length) throw new Error(tr("Bitte mindestens einen Empfänger angeben.", "Please add at least one recipient."));
     const appended = await runtime.imapTask(account.id, null, (client) => client.append(drafts.path, built.raw, { flags: ["\\Draft", "\\Seen"] }));
@@ -179,7 +191,10 @@ export class Organiser {
       claim: null,
       error: "",
     };
-    await this.change((s) => ({ ...s, scheduled: [...s.scheduled, entry] }));
+    await this.change((s) => {
+      requireRoom(s.scheduled, MAX_SCHEDULED);
+      return { ...s, scheduled: [...s.scheduled, entry] };
+    });
     if (job.draft) await runtime.discardDraft(account.id, job.draft).catch(warnFailure("Mail: draft not discarded"));
     runtime.reloadList(account.id, drafts.path);
     return entry;
@@ -196,6 +211,15 @@ export class Organiser {
   }
 
   private async sendScheduled(entry: ScheduledSend, throwing = false) {
+    if (this.sending.has(entry.id)) return;
+    this.sending.add(entry.id);
+    try {
+      await this.sendClaimed(entry, throwing);
+    } finally {
+      this.sending.delete(entry.id);
+    }
+  }
+  private async sendClaimed(entry: ScheduledSend, throwing: boolean) {
     const runtime = this.runtime;
     const now = Date.now();
     // Claimed in the vault first: two open tabs never both send it.
@@ -264,7 +288,10 @@ export class Organiser {
     const folder = await this.snoozeFolder(accountId);
     if (folder === from) throw new Error(tr("Diese Mail ist schon zurückgestellt.", "This mail is snoozed already."));
     const entry: SnoozedMail = { id: newEntryId(), accountId, folder, back: from, messageIds: ids, due, subject: (first.subject || "").slice(0, 300) };
-    await this.change((s) => ({ ...s, snoozed: [...s.snoozed, entry] }));
+    await this.change((s) => {
+      requireRoom(s.snoozed, MAX_SNOOZED);
+      return { ...s, snoozed: [...s.snoozed, entry] };
+    });
     try {
       await runtime.move(accountId, from, own.map((m) => m.uid), folder);
     } catch (error) {

@@ -20,7 +20,7 @@ test("unpublishing asks first, publishing again keeps the address (#1413)", asyn
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Teilen" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Seite teilen" });
-  await dialog.getByRole("tab", { name: /Web/ }).click();
+  await dialog.getByRole("tab", { name: /Veröffentlichen/ }).click();
   const link = dialog.getByRole("textbox", { name: "Öffentlicher Link" });
   const address = await link.inputValue();
   expect(address).toContain("/share/");

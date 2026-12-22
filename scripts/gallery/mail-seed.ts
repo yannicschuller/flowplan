@@ -12,7 +12,7 @@ import type { SceneContext } from "./types";
 // fake IMAP/SMTP server (tests/helpers/fake-mail-server.ts) with example
 // mail in English, reached through the relay's e2e route – which only the
 // e2e build honours (modules/mail/mail-relay.ts e2eMailRoutes, modules/mail/tls.ts), so
-// these scenes run only with `--dist .next-e2e` (Scene.e2eBuild), as the
+// these scenes run only with `--dist dist-e2e` (Scene.e2eBuild), as the
 // pull requests' screenshots do; the nightly site of the normal build
 // leaves them out.
 

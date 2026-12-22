@@ -1217,6 +1217,8 @@ label.mail-search-scope {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* A fieldset is as wide as its content otherwise, past a phone's sheet. */
+  min-width: 0;
   margin: 0;
   padding: var(--space-3);
   border: 1px solid var(--border);

@@ -209,7 +209,7 @@ async function main() {
   const unknown = options.scenes.filter((id) => !SCENES.some((s) => s.id === id));
   if (unknown.length) throw new Error(`--scene: no scene ${unknown.join(", ")} (see --list)`);
   // The mail scenes need the e2e build's fake mail server (mail-seed.ts).
-  const e2e = options.dist === ".next-e2e" && !options.url && !options.session;
+  const e2e = options.dist === "dist-e2e" && !options.url && !options.session;
   const scenes = SCENES.filter((s) => matches(s, options.only) && (!options.scenes.length || options.scenes.includes(s.id)) && (!s.e2eBuild || e2e));
   const variants = VARIANTS.filter((v) => options.devices.includes(v.device) && options.themes.includes(v.theme));
   if (options.list) {

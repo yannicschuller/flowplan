@@ -3224,6 +3224,7 @@
   "At most {0} issues per import.": "1回のインポートで課題は最大{0}件です。",
   "At most {0} labels at once: the first {1} of {2} are printed. Select fewer records or filter the view.": "一度に印刷できるラベルは最大{0}枚です。{2}枚のうち最初の{1}枚が印刷されます。レコードの選択を減らすか、ビューをフィルターで絞り込んでください。",
   "At most {0} lines at once.": "一度に最大{0}行です。",
+  "At most {0} mails can wait. Send or remove others first.": "待機できるメールは最大{0}件です。先にほかのメールを送信または削除してください。",
   "At most {0} masks per picture.": "画像ごとにマスクは最大{0}個です。",
   "At most {0} MB per file.": "ファイルごとに最大{0} MBです。",
   "At most {0} MB per template.": "テンプレートごとに最大{0} MBです。",
