@@ -91,6 +91,8 @@ In the Flowplan app for iPhone and iPad the device itself recognises what you wr
 - **Search:** shortly after saving, the handwriting of a sheet, a drawing block or a PDF page is recognised and its text saved along. Search then also finds notebooks, documents and PDFs by what is handwritten.
 - **Convert to text:** select handwriting with the **lasso** and choose **Convert to text** (the *Aa* icon) in the selection's bar. In a notebook and on PDFs, typed text replaces the strokes in their place; in a drawing block the text becomes a paragraph below the block. Undo brings the strokes back.
 
+**Android** {since=0.16.0}: the Flowplan app for Android recognises handwriting on the device as well, with Google's ML Kit. The app downloads the recognition model for your phone's language (about 20 MB) once, the first time; only the model comes to the device, your strokes go nowhere. Until it is there, nothing is recognised.
+
 In the browser and the desktop app there is no recognition; **Convert to text** does not appear there. Text typed on sheets, in drawing blocks and on PDFs is searchable everywhere.
 
 ## Limits
