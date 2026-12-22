@@ -14,8 +14,7 @@ import { showNotice } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatDateTime } from "@/modules/ui/clock";
-import { formatDateValueHere } from "@/modules/ui/clock-date";
-import { browserZone, isTimed } from "@/modules/shared/date-values";
+import { formatDateValue, isTimed } from "@/modules/shared/date-values";
 import { instantOf } from "@/modules/shared/record-contact";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import type { RecordEntry } from "@/modules/databases/record-entries";
@@ -38,7 +37,8 @@ const KIND_ICONS = { call: Phone, meeting: UsersThree, note: Note };
 
 // A date value as an instant on the timeline: a day alone at noon, here.
 const timelineAt = (value: string) => (isTimed(value) ? instantOf(value) : new Date(`${value.slice(0, 10)}T12:00:00`).getTime());
-const dateValueText = (value: string) => formatDateValueHere(value, browserZone());
+// K-Note's date format, as in the record's activity.
+const dateValueText = (value: string) => formatDateValue(value);
 // Now, as the value of <input type="datetime-local">.
 const localNow = (ms = Date.now()) => {
   const d = new Date(ms);

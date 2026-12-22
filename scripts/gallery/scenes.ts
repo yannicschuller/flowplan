@@ -7951,7 +7951,7 @@ const themeScenes: Scene[] = [
     id: "settings-themes",
     group: "Settings",
     title: "Appearance: themes",
-    path: "#settings/appearance/theme-gallery",
+    path: "#settings/appearance/themes",
     covers: ["modules/settings/ui/user/themes.tsx", "modules/settings/ui/themes.css"],
     steps: async (page) => {
       await page.locator(".theme-list .theme-card").first().waitFor();
@@ -7961,7 +7961,7 @@ const themeScenes: Scene[] = [
     id: "settings-theme-editor",
     group: "Settings",
     title: "Appearance: theme editor with live preview",
-    path: "#settings/appearance/theme-gallery",
+    path: "#settings/appearance/themes",
     covers: ["modules/settings/ui/user/theme-editor.tsx", "modules/settings/ui/user/theme-preview.tsx", "modules/settings/ui/themes.css"],
     steps: async (page) => {
       await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Duplicate and edit Clear" }).click();

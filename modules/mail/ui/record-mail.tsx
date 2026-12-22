@@ -11,7 +11,7 @@ import { ArrowDownLeft, ArrowUpRight, EnvelopeSimple, Info, LockSimple, Papercli
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, showNotice } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
-import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { displayDateTime } from "@/modules/shared/display-date";
 import { mailHash } from "@/modules/shared/mail-app-route";
 import { mailAvailable, requestMailCardOpen, requestMailCompose } from "@/modules/mail/mail-known";
 import { mailDirection } from "@/modules/database-model/record-mail";
@@ -25,7 +25,7 @@ import "@/modules/mail/ui/record-crm.css";
 type T = (de: string, en: string) => string;
 const SHOWN = 8;
 
-const dateText = (ms: number | string) => new Date(ms).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+const dateText = (ms: number | string) => displayDateTime(new Date(ms));
 const person = (a: { name?: string; address: string }) => a.name || a.address;
 
 // Opens a mail of my mailboxes in the mail client.
