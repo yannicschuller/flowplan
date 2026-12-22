@@ -2161,7 +2161,7 @@ function DatabaseViewBody({
   }
   const allGroups = databaseGroups(shown, groupField, related, members);
   const groups = configuredGroups(allGroups, view);
-  const grouped = !!groupField && ["table", "list"].includes(view.type);
+  const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
     hideEmpty: view.type !== "board",
     sort: "manual" as const,
@@ -3460,7 +3460,7 @@ function DatabaseViewBody({
     if (!viewEditable) return null;
     const siblings =
       groupKey !== undefined
-        ? allGroups.find((g) => g.key === groupKey)?.rows || []
+        ? rowsOfGroup(groupKey) || []
         : shown;
     const index = siblings.findIndex((r) => r.id === row.id);
     return (
@@ -4866,6 +4866,36 @@ function DatabaseViewBody({
         );
       });
   }
+  // A gallery group's cards in the gallery's grid, a step at a time; below a
+  // subgroup the levels 3 to 5 with their headers, as in tables and lists.
+  // `key` is the group (and subgroup) moves address.
+  function galleryCards(rows: Row[], path: DatabaseGroup[], key: string): ReactNode {
+    const field = path.length > 1 ? deeperFields[path.length - 2] : undefined;
+    if (!field) {
+      const limitKey = path.length > 2 ? pathCollapseKey(path.map((p) => p.key)) : key;
+      const limit = groupLimits[limitKey] ?? ROW_STEP;
+      return (
+        <>
+          <div className={`gallery gallery-size-${galleryConfig.size}`}>{rows.slice(0, limit).map((r) => card(r, key))}</div>
+          {rows.length > limit && (
+            <MoreRows remaining={rows.length - limit} onMore={() => setGroupLimits((l) => ({ ...l, [limitKey]: limit + ROW_STEP }))} />
+          )}
+        </>
+      );
+    }
+    return databaseGroups(rows, field, related, members)
+      .filter((g) => g.rows.length)
+      .map((g) => {
+        const below = [...path, g],
+          closed = collapsed(pathCollapseKey(below.map((p) => p.key)));
+        return (
+          <Fragment key={g.key}>
+            {deepHeader(below, closed)}
+            {!closed && galleryCards(g.rows, below, key)}
+          </Fragment>
+        );
+      });
+  }
   function subgroupHeader(group: DatabaseGroup, sub: DatabaseGroup) {
     const closed = subCollapsed(group.key, sub.key),
       target = { ...sub, key: nestedKey(group.key, sub.key) };
@@ -4914,6 +4944,8 @@ function DatabaseViewBody({
     );
   }
   function groupHeader(group: DatabaseGroup) {
+    // A gallery's groups carry their option's chip, as a board's columns do.
+    const chip = view.type === "gallery" && !group.missing && group.value !== null && (groupField?.type === "select" || groupField?.type === "multiselect");
     return (
       <div
         className="database-group-header"
@@ -4964,7 +4996,19 @@ function DatabaseViewBody({
               transform: collapsed(group.key) ? undefined : "rotate(90deg)",
             }}
           />
-          <span className={group.missing ? "group-missing" : undefined}>{group.label}</span>
+          <span
+            className={
+              group.missing
+                ? "group-missing"
+                : chip
+                  ? chipClass(groupField, group.label)
+                  : undefined
+            }
+            {...(chip ? optionData(groupField, group.label) : {})}
+          >
+            {chip && isTagField(groupField!) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
+            {group.label}
+          </span>
           <span className="muted">{group.rows.length}</span>
         </button>
         <span className="group-summary">{summaries(group.rows)}</span>
@@ -6914,14 +6958,32 @@ function DatabaseViewBody({
           }}
         />
       )}
-      {view.type === "gallery" && (
-        <div className={`gallery gallery-size-${galleryConfig.size}`}>
-          {shown.slice(0, rowLimit).map((r) => card(r))}
-          {shown.length > rowLimit && (
-            <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
-          )}
-        </div>
-      )}
+      {view.type === "gallery" &&
+        (grouped ? (
+          <div className="gallery-groups">
+            {groups.map((g) => (
+              <section key={g.key} className="database-gallery-group" aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}>
+                {groupHeader(g)}
+                {!collapsed(g.key) &&
+                  (subField
+                    ? (subgroups.get(g.key) || []).map((sg) => (
+                        <Fragment key={sg.key}>
+                          {subgroupHeader(g, sg)}
+                          {!subCollapsed(g.key, sg.key) && galleryCards(sg.rows, [g, sg], nestedKey(g.key, sg.key))}
+                        </Fragment>
+                      ))
+                    : galleryCards(g.rows, [g], g.key))}
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className={`gallery gallery-size-${galleryConfig.size}`}>
+            {shown.slice(0, rowLimit).map((r) => card(r))}
+            {shown.length > rowLimit && (
+              <MoreRows auto remaining={shown.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />
+            )}
+          </div>
+        ))}
       {view.type === "list" && (
         <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
           {viewEditable && shown.length > 0 && (
@@ -7702,7 +7764,7 @@ function DatabaseViewBody({
                     )}
                   </SettingsGroup>
                 )}
-                {subField && ["table", "list", "board"].includes(view.type) && (
+                {subField && ["table", "list", "board", "gallery"].includes(view.type) && (
                   <SettingsGroup title={t("Weitere Gruppenebenen", "Further group levels")}>
                     {Array.from({ length: Math.min(3, deeperFields.length + 1) }, (_, i) => {
                       const used = new Set([groupField!.id, subField.id, ...deeperFields.slice(0, i).map((f) => f.id)]);
