@@ -110,6 +110,7 @@ import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
 import * as related from "../related/handler";
 import * as report from "../report/handler";
+import * as roomsPath from "../rooms/[[...path]]/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
 import * as setupRestore from "../setup/restore/handler";
@@ -231,6 +232,7 @@ const routes = apiRoutes([
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
   ["related", related],
   ["report", report],
+  ["rooms/[[...path]]", roomsPath],
   ["scheduling/[...path]", schedulingPath],
   ["scim/v2/[...path]", scimV2Path],
   ["setup/restore", setupRestore],

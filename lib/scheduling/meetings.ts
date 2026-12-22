@@ -35,6 +35,8 @@ import { meetingWhen, meetingWhenParams } from "./when-text";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "../recurrence";
 import { treeChanged } from "../workspace-live";
 import type { Identity, Space } from "../types";
+import { leaveRoom, meetingRoom, meetingRoomName, roomInput, setMeetingRoom } from "../rooms/book";
+import type { EventRoom } from "../rooms/types";
 import { buildIcs, type IcsAttendee } from "./ics";
 import { MAX_DURATION_MIN, isOccurrence, localToMs, msToLocal, nextOccurrence, occurrenceStarts, parseRule, runningAt, seriesEndMs, validLocal, validZone, type MeetingTime } from "./time";
 import { signToken } from "./tokens";
@@ -170,7 +172,7 @@ type Change = { kind: Kind; occurrence?: number; by: Identity | null };
 async function organizerName(m: MeetingRow) {
   return m.organizer_id ? ((await one<{ name: string }>("SELECT name FROM users WHERE id=?", m.organizer_id))?.name ?? "") : "";
 }
-function icsFor(m: MeetingRow, to: IcsAttendee, change: Change, organizer: string) {
+function icsFor(m: MeetingRow, to: IcsAttendee, change: Change, organizer: string, room: string | null) {
   const config = mailConfig();
   return buildIcs({
     ...timeOf(m),
@@ -180,6 +182,7 @@ function icsFor(m: MeetingRow, to: IcsAttendee, change: Change, organizer: strin
     title: m.title,
     description: m.agenda,
     url: meetingLink(m.id),
+    ...(room ? { location: room } : {}),
     organizer: { name: organizer || "Flowplan", email: config ? senderAddress(config) : "flowplan@localhost" },
     attendees: [to],
     stamp: Date.now(),
@@ -191,7 +194,7 @@ const partstat = (r: Response): IcsAttendee["partstat"] => (r === "accepted" ? "
 // The mail of one recipient: in their language, with the calendar file
 // (not for a poll), the meeting's link for members, the answer link and –
 // when the meeting has one – the guest link for invited addresses.
-async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: string, guestUrl: string | null) {
+async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: string, guestUrl: string | null, room: string | null) {
   const email = a.user_id ? (await one<{ email: string | null; disabled: number }>("SELECT email,disabled FROM users WHERE id=?", a.user_id)) : null;
   const address = a.user_id ? (email && !email.disabled ? email.email : null) : a.email;
   if (!address) return false;
@@ -214,6 +217,8 @@ async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: 
   }[change.kind];
   const paragraphs = [mailEscape(lead)];
   if (change.kind !== "poll") paragraphs.push(mailEscape(rule ? `${when} · ${rule}` : when));
+  const place = room && change.kind !== "poll" && change.kind !== "cancel" ? tr(`Raum: ${room}`, `Room: ${room}`) : "";
+  if (place) paragraphs.push(mailEscape(place));
   if (m.agenda.trim() && change.kind !== "cancel") paragraphs.push(mailEscape(m.agenda.trim()).replace(/\n/g, "<br>"));
   const respond = a.user_id ? null : respondUrl(m, a);
   if (respond && change.kind !== "cancel")
@@ -227,10 +232,10 @@ async function mailTo(m: MeetingRow, a: AttendeeRow, change: Change, organizer: 
         ? { label: tr("Meeting öffnen", "Open meeting"), url: meetingLink(m.id) }
         : { label: change.kind === "poll" ? tr("Abstimmen", "Vote") : tr("Antworten", "Respond"), url: respond! };
   const html = await mailLayout(subject, paragraphs, action, locale);
-  const text = [lead, change.kind !== "poll" ? when : "", rule, m.agenda.trim(), action ? `${action.label}: ${action.url}` : "", guestUrl && !a.user_id && change.kind !== "cancel" && change.kind !== "poll" ? guestUrl : ""]
+  const text = [lead, change.kind !== "poll" ? when : "", rule, place, m.agenda.trim(), action ? `${action.label}: ${action.url}` : "", guestUrl && !a.user_id && change.kind !== "cancel" && change.kind !== "poll" ? guestUrl : ""]
     .filter(Boolean)
     .join("\n\n");
-  const ics = change.kind === "poll" ? undefined : icsFor(m, { name: a.name || address, email: address, partstat: partstat(a.response) }, change, organizer);
+  const ics = change.kind === "poll" ? undefined : icsFor(m, { name: a.name || address, email: address, partstat: partstat(a.response) }, change, organizer, room);
   return await queueMail(address, subject, text, html, { ics });
 }
 
@@ -256,10 +261,11 @@ export async function announceMeeting(m: MeetingRow, change: Change, only?: Atte
   const attendees = only ?? (await attendeesOf(m.id));
   const { guestUrl } = await import("./guests");
   const guest = change.kind === "cancel" || change.kind === "poll" ? null : await guestUrl(m);
+  const room = await meetingRoomName(m.id);
   let mailed = 0;
   for (const a of attendees) {
     if (a.user_id && a.user_id !== change.by?.id) await notifyMember(m, a.user_id, change, change.occurrence);
-    if (await mailTo(m, a, change, organizer, guest)) mailed++;
+    if (await mailTo(m, a, change, organizer, guest, room)) mailed++;
   }
   return mailed;
 }
@@ -399,6 +405,8 @@ export const createInput = z.object({
   // Made from a calendar view: a record for it there.
   calendar: z.object({ pageId: uuid, viewId: z.string().min(1).max(100) }).optional(),
   guestLink: z.boolean().optional(),
+  // A meeting room for its times (#1472, lib/rooms/book.ts).
+  room: roomInput.nullable().optional(),
 });
 export const updateInput = z.object({
   meetingId: uuid,
@@ -411,6 +419,8 @@ export const updateInput = z.object({
   members: fields.members.optional(),
   emails: fields.emails.optional(),
   remindMin: fields.remindMin.optional(),
+  // null gives the room back; left out, it follows the meeting's time.
+  room: roomInput.nullable().optional(),
 });
 
 async function checkMembers(workspaceId: string, ids: readonly string[]) {
@@ -487,6 +497,7 @@ export async function createMeeting(user: Identity, input: unknown, now = Date.n
       await run("INSERT INTO sched_poll_slots(id,meeting_id,start_local,starts_at,position) VALUES(?,?,?,?,?)", newId(), id, slot, localToMs(slot, b.timeZone), position++);
   }
   let m = (await meetingRow(id))!;
+  if (b.room) await setMeetingRoom(user, m, b.room, now);
   if (b.spaceId) await createMinutes(user, m);
   if (b.calendar) await calendarRecord(user, m, b.calendar).catch(() => null);
   if (b.guestLink || emails.length) {
@@ -546,7 +557,7 @@ export async function updateMeeting(user: Identity, input: unknown, now = Date.n
   const time: MeetingTime = { start_local: b.start ?? m.start_local, time_zone: b.timeZone ?? m.time_zone, duration_min: b.duration ?? m.duration_min, rrule: rule };
   const timeChanged = time.start_local !== m.start_local || time.time_zone !== m.time_zone || time.duration_min !== m.duration_min || JSON.stringify(rule) !== JSON.stringify(ruleOf(m));
   if (timeChanged) checkTime(time.start_local, time.time_zone, rule, now);
-  const shown = timeChanged || (b.title !== undefined && b.title !== m.title) || (b.agenda !== undefined && b.agenda !== m.agenda);
+  let shown = timeChanged || (b.title !== undefined && b.title !== m.title) || (b.agenda !== undefined && b.agenda !== m.agenda);
   // Who goes and who comes.
   const before = await attendeesOf(m.id);
   let removed: AttendeeRow[] = [];
@@ -564,6 +575,8 @@ export async function updateMeeting(user: Identity, input: unknown, now = Date.n
     added = after.filter((a) => !before.some((x) => x.id === a.id));
   }
   const { starts_at, ends_at } = startsAndEnds(time);
+  // Another room is news to those invited as well.
+  if (b.room !== undefined && (b.room?.id ?? null) !== ((await meetingRoom(user, m.id, now))?.id ?? null)) shown = true;
   await run(
     "UPDATE sched_meetings SET title=?,agenda=?,start_local=?,time_zone=?,duration_min=?,rrule=?,starts_at=?,ends_at=?,remind_min=?,sequence=sequence+?,updated_at=? WHERE id=?",
     b.title ?? m.title,
@@ -582,6 +595,7 @@ export async function updateMeeting(user: Identity, input: unknown, now = Date.n
   // A new time asks everyone again.
   if (timeChanged) await run("UPDATE sched_attendees SET response='needs',responded_at=NULL WHERE meeting_id=?", m.id);
   const next = (await meetingRow(m.id))!;
+  if (b.room !== undefined || timeChanged) await setMeetingRoom(user, next, b.room, now);
   if (removed.length) {
     await announceMeeting(next, { kind: "cancel", by: user }, removed);
     for (const a of removed) await run("DELETE FROM sched_attendees WHERE id=?", a.id);
@@ -612,6 +626,7 @@ export async function cancelMeeting(user: Identity, input: unknown, now = Date.n
     await run("UPDATE sched_meetings SET rrule=?,ends_at=?,sequence=sequence+1,updated_at=? WHERE id=?", JSON.stringify(nextRule), seriesEndMs({ ...timeOf(m), rrule: nextRule }), now, m.id);
     await run("INSERT INTO sched_occurrences(meeting_id,start_ms,cancelled) VALUES(?,?,1) ON CONFLICT(meeting_id,start_ms) DO UPDATE SET cancelled=1", m.id, b.occurrence);
     const next = (await meetingRow(m.id))!;
+    await setMeetingRoom(user, next, undefined, now);
     await announceMeeting(next, { kind: "cancel", occurrence: b.occurrence, by: user });
     await audit(user.id, "scheduling.cancel", m.id, day);
     return { ok: true, meeting: await meetingView(user, next, now) };
@@ -629,6 +644,7 @@ export async function cancelMeeting(user: Identity, input: unknown, now = Date.n
   // The call ends for its guests; the meeting with everything about it goes.
   const { dropGuests } = await import("./guests");
   await dropGuests(m.id);
+  await leaveRoom(m.id);
   await run("DELETE FROM sched_meetings WHERE id=?", m.id);
   await audit(user.id, "scheduling.cancel", m.id, "all");
   return { ok: true };
@@ -725,6 +741,8 @@ export type MeetingView = {
   guest: { url: string; share: string | null } | null;
   poll: { id: string; start: string; startsAt: number; yes: number; maybe: number; no: number; mine: string | null }[] | null;
   waiting: { id: string; name: string; since: number; state: string }[];
+  // Its meeting room (#1472, lib/rooms/).
+  room: EventRoom | null;
 };
 export async function meetingView(user: Identity, m: MeetingRow, now = Date.now()): Promise<MeetingView> {
   const access = (await meetingAccess(user, m)) ?? { organizer: false, moderator: false, attendee: undefined };
@@ -788,6 +806,7 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     guest: access.moderator && guestLinksOn ? await guestUrl(m).then((url) => (url ? { url, share: m.guest_share } : null)) : null,
     poll,
     waiting: access.moderator ? await waitingGuests(m.id) : [],
+    room: await meetingRoom(user, m.id, now),
   };
 }
 
