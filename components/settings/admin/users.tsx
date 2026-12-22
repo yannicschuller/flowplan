@@ -116,7 +116,7 @@ const linkedUser = () => (typeof location === "undefined" ? null : (/\/users\/us
 
 export default function UsersSection() {
   const t = useT();
-  const { data, mutate, load, act, onError } = useAdminData();
+  const { data, mutate, load, act, onError } = useAdminData("base", "people");
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState<Filter>("all"),
     [sort, setSort] = useState<Sort>({ key: "last", dir: "desc" }),
@@ -550,7 +550,7 @@ async function copyLink(url: string, t: (de: string, en: string) => string) {
 // went out, or the link to hand over.
 function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => void }) {
   const t = useT();
-  const { mutate, load } = useAdminData();
+  const { mutate, load } = useAdminData("base", "people");
   const [name, setName] = useState(""),
     [email, setEmail] = useState(""),
     [role, setRole] = useState<"member" | "admin">("member"),
@@ -700,7 +700,7 @@ function useEdgeShadows() {
   return { ref: setEl, ...edges };
 }
 
-// Who is here, refreshed every 30 seconds while the list is open.
+// Who is here, refreshed every 30 seconds while the list is open and shown.
 function useLiveActivity() {
   const [live, setLive] = useState<{ now: number; users: Map<string, UserActivity> }>({ now: 0, users: new Map() });
   useEffect(() => {
@@ -718,13 +718,28 @@ function useLiveActivity() {
         });
       } catch {}
     };
-    // The first time shortly after opening, so this tab's own ping is in.
+    // The first time shortly after opening, so this tab's own ping is in;
+    // then every 30 seconds while the tab shows (hidden: paused, shown
+    // again: at once).
     const first = window.setTimeout(load, 1500);
-    const timer = window.setInterval(load, 30_000);
+    let timer: number | undefined;
+    const start = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(load, 30_000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+        start();
+      } else window.clearInterval(timer);
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stop = true;
       window.clearTimeout(first);
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
   return live;
@@ -805,7 +820,7 @@ function UnconfirmedMark({ due, name, onCancel, inline }: { due: number; name: s
 // the day, how many wrote in shared workspaces, then marking.
 function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => void; onDone: () => void }) {
   const t = useT();
-  const { mutate, load } = useAdminData();
+  const { mutate, load } = useAdminData("base", "people");
   const [plan, setPlan] = useState<{ count: number; skipped: number; shared: number; due: number } | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -1142,7 +1157,7 @@ function UserDrawer({
   onCancelMark: () => void;
 }) {
   const t = useT();
-  const { act, mutate, load } = useAdminData();
+  const { act, mutate, load } = useAdminData("base", "people");
   const local = data.localAccounts?.[u.id];
   const identities = (data.identities || []).filter((i) => i.user_id === u.id);
   const ssoGroups = data.ssoGroups?.find((r) => r.userId === u.id);
@@ -1960,7 +1975,7 @@ const hostOf = (issuer: string) => {
 // other account and which one stays, see what moves, then merge.
 function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users: User[]; onClose: () => void; onMerged: () => void }) {
   const t = useT();
-  const { act, mutate, onError } = useAdminData();
+  const { act, mutate, onError } = useAdminData("base", "people");
   const [query, setQuery] = useState(""),
     [other, setOther] = useState<User | null>(null),
     // false: this account is merged into the other one (and deleted).

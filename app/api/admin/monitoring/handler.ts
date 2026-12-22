@@ -35,8 +35,9 @@ import { forgetMonitoringGlance, monitoringLive, monitoringOverview, monitoringS
 import { aiStatistics } from "@/lib/ai-statistics";
 import { applyRecommendationAction, recommendationAction, recommendations } from "@/lib/recommendations-data";
 import { clearMetrics, metricsSetting, resetAiPing, saveMetricsSetting, REQUEST_RANGES, type RequestRange } from "@/lib/metrics";
-import { updateStatus } from "@/lib/update-check";
+import { knownUpdate, updateStatus } from "@/lib/update-check";
 import { warmPushChecks } from "@/lib/push-status";
+import { contentTag, jsonTextWithTag } from "@/lib/etag";
 import { clearErrorDetails, upstreamFailures } from "@/lib/error-details";
 import { applyErrorMark, errorDetailsView, errorMarkActions } from "@/lib/error-digest";
 import { litestreamActions, litestreamAdminAction } from "@/lib/litestream-health";
@@ -46,6 +47,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
+// The answers the dashboard and the settings' start page poll (every 15 s,
+// components/settings/admin/use-live.ts): with a weak ETag of their content
+// without the moment of the answer (`at`), so an unchanged answer is a 304
+// without a body (the live strip's is about 84 KB).
+function polled(req: Request, value: Record<string, unknown>) {
+  return jsonTextWithTag(req, JSON.stringify(value), noStore, contentTag(JSON.stringify({ ...value, at: 0 })));
+}
 function failure(e: unknown) {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
@@ -69,7 +77,7 @@ export const GET = withRequestLocale(async (req: Request) => {
       return Response.json(await commsStatsFor(user, COMMS_RANGES.includes(raw as CommsRange) ? (raw as CommsRange) : "day"), noStore);
     }
     const range = rangeOf(url.searchParams.get("range"));
-    if (url.searchParams.get("view") === "live") return Response.json(await monitoringStart(Date.now(), range), noStore);
+    if (url.searchParams.get("view") === "live") return polled(req, await monitoringStart(Date.now(), range));
     if (url.searchParams.get("view") === "errors") return Response.json(await errorDetailsView(Date.now(), range), noStore);
     if (url.searchParams.get("view") === "upstream") return Response.json(await upstreamFailures(Date.now(), range), noStore);
     // Administration → KI → Statistik: per model, workspace and person.
@@ -81,11 +89,13 @@ export const GET = withRequestLocale(async (req: Request) => {
     // the push relay's check only for the health tiles of the overview.
     if (MONITORING_VIEWS.includes(view as MonitoringView)) {
       const tab = view as MonitoringView;
-      const [update] = await Promise.all([
-        tab === "overview" || tab === "security" ? updateStatus().catch(() => null) : null,
-        tab === "overview" ? warmPushChecks(1000) : null,
-      ]);
-      return Response.json(await monitoringViewFor(user, tab, Date.now(), range, update), noStore);
+      // The push relay's check and the daily question to GitHub run in the
+      // background: a poll answers with what is known and never waits for
+      // them (up to 1 s and 5 s before); the next poll shows what they found.
+      if (tab === "overview") void warmPushChecks().catch(() => {});
+      if (tab === "overview" || tab === "security") void updateStatus().catch(() => null);
+      const update = tab === "overview" || tab === "security" ? await knownUpdate().catch(() => null) : null;
+      return polled(req, (await monitoringViewFor(user, tab, Date.now(), range, update)) as Record<string, unknown>);
     }
     const [update] = await Promise.all([updateStatus().catch(() => null), warmPushChecks(1000)]);
     return Response.json(await monitoringOverview(Date.now(), range, update), noStore);

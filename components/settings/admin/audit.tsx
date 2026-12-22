@@ -28,7 +28,7 @@ export default function AuditSection() {
     "admin.changeName": t("Name geändert (Administration)", "Name changed (administrators)"),
     "member.changeName": t("Name geändert (Eigentümer des Arbeitsbereichs)", "Name changed (workspace owner)"),
   };
-  const { data } = useAdminData();
+  const { data } = useAdminData("base", "audit");
   const [query, setQuery] = useState(""),
     [person, setPerson] = useState(""),
     [kind, setKind] = useState(""),

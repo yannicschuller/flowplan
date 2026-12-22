@@ -5,6 +5,7 @@
 // cannot loop). Overdue rules are checked by a background tick.
 import { assertContactWritable } from "./contacts";
 import { assertDeviceCalendarWritable } from "./device-calendar-records";
+import { batchFact } from "./batch-facts";
 import { all, id, inSavepoint, one, run, transaction, nowText } from "./db";
 import { HttpError } from "./auth";
 import { pageRole } from "./permissions";
@@ -81,7 +82,7 @@ async function checkParent(page: Page, rowId: string, fields: Field[], before: C
 // A board column with a locked limit takes no further records, however the
 // record gets there (board, table, record view, automations of others).
 async function checkWipLimits(page: Page, fields: Field[], before: Cells, after: Cells) {
-  const raw = await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", page.id);
+  const raw = await batchFact(`views:${page.id}`, () => one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", page.id));
   const views = JSON.parse(raw?.views || "[]") as View[];
   for (const view of views) {
     if (view.type !== "board" || !view.wip) continue;
