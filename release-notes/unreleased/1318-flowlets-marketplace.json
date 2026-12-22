@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Flowlets im Marketplace: eigene veröffentlichen und geprüfte von anderen übernehmen. Flowplan installiert sie nur mit gültiger Signatur, zeigt, wer sie veröffentlicht hat und wonach sie fragen, und lädt neue Versionen erst, wenn du sie aktivierst.",
+  "en": "Flowlets in the marketplace: publish your own and install reviewed ones by others. Flowplan installs them only with a valid signature, shows who published them and what they ask for, and loads new versions only once you activate them.",
+  "issues": [1318]
+}

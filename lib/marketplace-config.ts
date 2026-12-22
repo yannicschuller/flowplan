@@ -61,3 +61,5 @@ export function packageMinVersion(version: string = buildInfo().version, first: 
 }
 // The first version that knows the package kind "theme" (docs/specs/themes.md).
 export const THEME_SINCE = "0.16.0";
+// … and the kind "flowlet" (docs/specs/flowlets.md "Marketplace").
+export const FLOWLET_SINCE = "0.16.0";

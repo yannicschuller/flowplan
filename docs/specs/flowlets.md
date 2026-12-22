@@ -264,11 +264,31 @@ version, not load it: only `plugins.active_version` loads.**
 - Kind `flowlet` in flowplan-marketplace: the package holds the ZIP; the scan
   reports files, grants, network domains, suspicious code; an administrator
   approves. The approved version is signed with Ed25519 over
-  `flowplan-flowlet/1\n<slug>\n<version>\n<hash>`. The private key is only in
-  the marketplace's environment.
+  `flowplan-flowlet/1\n<slug>\n<version>\n<hash>\n<publisher>`: the package's
+  address, its version number there (an integer), the hash of the bundle's
+  files (`bundleHash`, the version's identity here too) and the author's
+  handle – the publisher Flowplan shows, which would otherwise be a claim of
+  an unsigned file. The private key is only in the marketplace's environment.
+- The package's `template.json` carries it as `marketplace.flowlet`
+  `{hash, key, signature}`: `key` is the first 16 hex digits of the SHA-256 of
+  the public key (SPKI DER), `signature` is base64. The signed values come from
+  `marketplace.slug`, `marketplace.version` and `author.handle`. Name, author
+  name and address in `template.json` are not signed: Flowplan shows the
+  manifest's name, the handle and the address made from the slug.
 - The server knows the public keys (`FLOWPLAN_MARKETPLACE_KEYS` replaces the
-  built-in list), checks the signature and the hash before it stores a
-  version with `source = 'marketplace'`, and shows the publisher. An update is
-  offered, never installed by itself; wider grants need an approval.
+  built-in list; SPKI DER as base64, several with commas), hashes the files
+  itself, checks the signature over that hash before it stores a version with
+  `source = 'marketplace'`, and keeps the files only, not the ZIP around them.
+- `plugins.marketplace` keeps the slug, the publisher and the highest version
+  number the Flowlet ever had: a lower one is refused (also after the higher
+  one was deleted), as is another publisher. `plugin_versions.signature` keeps
+  each version's own, so one uploaded by hand never shows a publisher.
+- An update is offered, never installed by itself: it adds a version that a
+  person activates; wider grants need an approval. Installing needs the right
+  to create Flowlets, an update the right to manage that one.
+- Blocking a marketplace Flowlet blocks its slug on the whole instance and
+  refuses later installs, also after it was removed. A package withdrawn in the
+  marketplace is no longer handed out; what is installed stays (the server
+  never asks the marketplace), so the block is what stops it.
 - Without a key configured, nothing can be signed or installed from there:
   closed, not open.

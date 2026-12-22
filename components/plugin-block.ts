@@ -41,6 +41,8 @@ export type PluginInfo = {
   hash?: string;
   dataSources?: Record<string, DataSource>;
   consent?: ConsentState;
+  // Who published it in the Marketplace (null: uploaded here).
+  publisher?: string | null;
 };
 
 // Whether a block may be chosen for a place (#1318, `surfaces` of a
