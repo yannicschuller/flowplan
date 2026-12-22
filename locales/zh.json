@@ -3371,6 +3371,7 @@
   "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end": "连接点：固定 – 端点保持在边上的位置；浮动 – 端点移到朝向另一端的那一边",
   "Attach: Floating": "连接点：浮动",
   "Attach: Mixed": "连接点：混合",
+  "Attach||mail": "附加",
   "Attached": "已附加",
   "attached by {0}": "由 {0} 附加",
   "Attached files": "已附加的文件",

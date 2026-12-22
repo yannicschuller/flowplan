@@ -2735,7 +2735,7 @@ const editorScenes: Scene[] = [
         await route.fulfill({ response, json: d });
       });
       await ctx.open("#settings/instance/general/mail");
-      await page.locator("#mail-client .callout").waitFor();
+      await page.getByText("The mail client stays off").waitFor();
     },
   },
   {

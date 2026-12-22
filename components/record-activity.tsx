@@ -17,6 +17,7 @@ import { formatDateValueHere } from "@/lib/clock-date";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import { clockTime, localDay } from "./home/format";
+import { compareFeed, type FeedPlace } from "@/lib/record-feed";
 import type { ActivityEntry, ActivityPage, ActivityValue } from "@/lib/row-activity";
 import type { Comment } from "@/lib/types";
 
@@ -33,14 +34,14 @@ function storedMode(): RecordFeedMode {
   }
 }
 
-export type FeedItem = { at: number; key: string; node: ReactNode };
+export type FeedItem = FeedPlace & { node: ReactNode };
 
 // The items by day, oldest first; each day under its name.
 export function FeedDays({ items }: { items: FeedItem[] }) {
   const t = useT();
   const days = useMemo(() => {
     const out: { day: string; items: FeedItem[] }[] = [];
-    for (const item of [...items].sort((a, b) => a.at - b.at)) {
+    for (const item of [...items].sort(compareFeed)) {
       const day = localDay(new Date(item.at));
       if (out.at(-1)?.day !== day) out.push({ day, items: [] });
       out.at(-1)!.items.push(item);
@@ -141,15 +142,13 @@ export function RecordActivity({
   const items = useMemo(() => {
     const list: FeedItem[] = [];
     if (mode !== "activity")
-      for (const c of comments) {
+      for (const [seq, c] of comments.entries()) {
         const at = Date.parse(sqlTimestampToIso(c.created_at));
-        list.push({ at: Number.isFinite(at) ? at : 0, key: `c${c.id}`, node: renderComment(c, mode === "history" ? clockTime(new Date(at).toISOString()) : undefined) });
+        list.push({ at: Number.isFinite(at) ? at : 0, key: `c${c.id}`, source: "comment", seq, node: renderComment(c, mode === "history" ? clockTime(new Date(at).toISOString()) : undefined) });
       }
-    if (mode !== "comments") for (const e of [...(entries || [])].reverse()) list.push({ at: Date.parse(e.at), key: `a${e.id}`, node: <ActivityLine entry={e} /> });
-    // Oldest first, like the comments; the newest next to the composer. The
-    // server sends the newest first: turned round, so that entries of the
-    // same second keep their order.
-    return list.sort((a, b) => a.at - b.at);
+    if (mode !== "comments") for (const e of entries || []) list.push({ at: Date.parse(e.at), key: `a${e.id}`, source: "activity", seq: Number(e.id), created: e.kind === "created", node: <ActivityLine entry={e} /> });
+    // Oldest first, like the comments; the newest next to the composer.
+    return list.sort(compareFeed);
   }, [mode, comments, entries, renderComment]);
 
   return (

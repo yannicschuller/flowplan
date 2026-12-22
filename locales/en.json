@@ -3371,6 +3371,7 @@
   "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end": "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end",
   "Attach: Floating": "Attach: Floating",
   "Attach: Mixed": "Attach: Mixed",
+  "Attach||mail": "Attach",
   "Attached": "Attached",
   "attached by {0}": "attached by {0}",
   "Attached files": "Attached files",

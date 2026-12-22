@@ -15,6 +15,7 @@ const { run, id, all, one, SCHEMA_VERSION, transaction, sql } = await import("..
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap } = await import("../lib/api");
 const { rowActivity, drainRowActivity, pruneRowActivity, boundValue, COALESCE_MS } = await import("../lib/row-activity");
+const { compareFeed } = await import("../lib/record-feed");
 const { withRowActivity } = await import("../lib/row-activity-context");
 const { handleMcpMessage } = await import("../lib/mcp");
 const { identityFromApiToken } = await import("../lib/api-tokens");
@@ -220,6 +221,38 @@ test("retention: older than the versions and records that are gone", async () =>
   await run("INSERT INTO row_activity(row_id,kind,at) VALUES('gone','created',?)", Date.now());
   await transaction(() => pruneRowActivity(180));
   assert.equal(await one("SELECT 1 FROM row_activity WHERE row_id='gone'"), undefined);
+});
+
+test("entries of one second: the creation first, then as written – the same in every page and in the browser's order", async () => {
+  const rid = await create(anna, { title: "Gleichzeitig" });
+  await update(anna, rid, { status: "Offen" });
+  await update(anna, rid, { notes: "Notiz" });
+  await update(anna, rid, { due: "2030-01-15" });
+  const at = 1_900_000_000_000;
+  await run("UPDATE row_activity SET at=? WHERE row_id=?", at, rid);
+  // The creation is written last (a merged contact's, an import's).
+  await run("DELETE FROM row_activity WHERE row_id=? AND kind='created'", rid);
+  await run("INSERT INTO row_activity(row_id,kind,at) VALUES(?,'created',?)", rid, at);
+  const name = (e: { kind: string; field?: { id: string } }) => e.field?.id ?? e.kind;
+  const newestFirst = ["due", "notes", "status", "created"];
+  assert.deepEqual((await entries(anna, rid)).map(name), newestFirst);
+  for (const limit of [1, 2, 3]) {
+    const pages: Awaited<ReturnType<typeof entries>> = [];
+    let before: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof rowActivity>> = await rowActivity(anna, db, rid, { limit, before });
+      pages.push(...page.entries);
+      before = page.next;
+    } while (before);
+    assert.deepEqual(pages.map(name), newestFirst, `pages of ${limit}`);
+  }
+  // A cursor behind the creation leaves nothing.
+  const [created] = (await entries(anna, rid)).slice(-1);
+  assert.deepEqual((await rowActivity(anna, db, rid, { before: `${at}.${created.id}.c` })).entries, []);
+  const shown = (await entries(anna, rid))
+    .map((e) => ({ at: Date.parse(e.at), key: `a${e.id}`, source: "activity" as const, seq: Number(e.id), created: e.kind === "created", name: name(e) }))
+    .sort(compareFeed);
+  assert.deepEqual(shown.map((e) => e.name), [...newestFirst].reverse());
 });
 
 test("pages of entries; the API, the MCP tool and the stamping of record writes", async () => {

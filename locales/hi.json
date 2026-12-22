@@ -3371,6 +3371,7 @@
   "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end": "जोड़: स्थिर – सिरे किनारे पर अपनी जगह बनाए रखते हैं; अस्थिर – वे दूसरे सिरे की ओर वाले किनारे पर चले जाते हैं",
   "Attach: Floating": "जोड़: अस्थिर",
   "Attach: Mixed": "जोड़: मिश्रित",
+  "Attach||mail": "अटैच करें",
   "Attached": "जुड़े हुए",
   "attached by {0}": "{0} ने जोड़ा",
   "Attached files": "अटैच की गई फ़ाइलें",

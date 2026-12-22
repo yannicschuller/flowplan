@@ -60,7 +60,7 @@ function present(e: Stored): RecordEntry | null {
 // caller read the record).
 export async function storedEntries(rowId: string, limit = 500): Promise<RecordEntry[]> {
   const rows = await all<Stored>(
-    "SELECT e.*,u.name FROM record_entries e LEFT JOIN users u ON u.id=e.user_id WHERE e.row_id=? ORDER BY e.at DESC,e.created_at DESC LIMIT ?",
+    "SELECT e.*,u.name FROM record_entries e LEFT JOIN users u ON u.id=e.user_id WHERE e.row_id=? ORDER BY e.at DESC,e.created_at DESC,e.id DESC LIMIT ?",
     rowId,
     limit,
   );

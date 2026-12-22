@@ -87,18 +87,19 @@ export default function RecordHistory({
   const items = useMemo(() => {
     const list: FeedItem[] = [...base];
     const attachedKeys = new Set<string>();
-    for (const e of data?.entries ?? []) {
+    for (const [i, e] of (data?.entries ?? []).entries()) {
       const at = Date.parse(e.at);
+      // The server sends the newest first.
+      const place = { at, key: `e${e.id}`, source: "entry", seq: -i } as const;
       if (e.kind === "mail" && e.mail) {
         attachedKeys.add(`${e.mail.account}:${e.mail.uid}:${e.mail.subject}`);
-        list.push({ at, key: `e${e.id}`, node: <AttachedMail entry={e as RecordEntry & { mail: MailCardAttrs }} t={t} /> });
+        list.push({ ...place, node: <AttachedMail entry={e as RecordEntry & { mail: MailCardAttrs }} t={t} /> });
         continue;
       }
       if (e.kind === "mail") continue;
       const Icon = KIND_ICONS[e.kind];
       list.push({
-        at,
-        key: `e${e.id}`,
+        ...place,
         node: (
           <div className="history-manual">
             <Line icon={<Icon size={14} aria-hidden />} at={e.at} title={formatDateTime(new Date(e.at), LOCALE_TAG)}>
@@ -126,6 +127,7 @@ export default function RecordHistory({
       list.push({
         at: s.sentAt,
         key: `s${s.id}`,
+        source: "serial",
         node: (
           <Line icon={<PaperPlaneTilt size={14} aria-hidden />} at={at} title={formatDateTime(new Date(at), LOCALE_TAG)}>
             <strong>{s.subject || t("(ohne Betreff)", "(no subject)")}</strong>
@@ -140,6 +142,7 @@ export default function RecordHistory({
         list.push({
           at: m.date,
           key: `m${m.account}:${m.folder}:${m.uid}`,
+          source: "mail",
           node: (
             <button type="button" className="record-mail-open history-mail" onClick={() => openLiveMail(m)} title={t("In Mail öffnen", "Open in Mail")}>
               <LiveMailLine envelope={m} addresses={addresses} t={t} />
@@ -152,6 +155,7 @@ export default function RecordHistory({
       list.push({
         at: timelineAt(l.date),
         key: `l${l.pageId}:${l.rowId}`,
+        source: "linked",
         node: (
           <Line icon={<Icon size={14} aria-hidden />}>
             <a href={pageLocationHash({ pageId: l.pageId, rowId: l.rowId })}>{l.title || t("Ohne Titel", "Untitled")}</a>
@@ -165,6 +169,8 @@ export default function RecordHistory({
       list.push({
         at: timelineAt(task.due),
         key: `t${i}`,
+        source: "task",
+        seq: i,
         node: (
           <Line icon={task.checked ? <CheckSquare size={14} aria-hidden /> : <Square size={14} aria-hidden />}>
             <span className={task.checked ? "history-done" : undefined}>{task.text}</span>

@@ -3371,6 +3371,7 @@
   "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end": "Привязка концов: фиксированная – концы остаются на своём месте стороны; плавающая – переходят на сторону, обращённую к другому концу",
   "Attach: Floating": "Привязка концов: плавающая",
   "Attach: Mixed": "Привязка концов: смешанная",
+  "Attach||mail": "Прикрепить",
   "Attached": "Прикреплённые",
   "attached by {0}": "прикрепил(а) {0}",
   "Attached files": "Прикреплённые файлы",

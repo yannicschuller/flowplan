@@ -3371,6 +3371,7 @@
   "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end": "Ancrage : fixe – les extrémités gardent leur place sur le côté ; flottant – elles passent au côté tourné vers l’autre extrémité",
   "Attach: Floating": "Ancrage : flottant",
   "Attach: Mixed": "Ancrage : mixte",
+  "Attach||mail": "Joindre",
   "Attached": "Joints",
   "attached by {0}": "joint par {0}",
   "Attached files": "Fichiers joints",
