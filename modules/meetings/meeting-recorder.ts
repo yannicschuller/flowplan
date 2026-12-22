@@ -389,7 +389,8 @@ export class MeetingRecorder {
     this.phase = "stopping";
     this.stopped = true;
     this.emit();
-    // At once: nothing said after Stop is recorded while the recogniser finishes.
+    // Both at once: nothing said after Stop is recorded or recognised.
+    const hearing = this.speech?.finish();
     await Promise.all(
       [...this.recorders.values()].map(
         (r) =>
@@ -403,7 +404,7 @@ export class MeetingRecorder {
     // Before the microphone ends: the last words. Incomplete, or not a word
     // heard (a silent recording, or a recogniser that failed silently): the
     // server.
-    const heard = await this.speech?.finish();
+    const heard = await hearing;
     const transcripts = heard?.complete && heard.segments.length ? { me: heard.segments } : null;
     this.release();
     clearInterval(this.timer);

@@ -225,7 +225,8 @@ export type ListenOptions = {
   purpose: SpeechRequest["purpose"];
   audio: SpeechAvailability["audio"];
   onPartial?: (text: string) => void;
-  onFinal: (text: string, times: { start?: number; end?: number }) => void;
+  // `guess`: a partial result the shell never settled.
+  onFinal: (text: string, times: { start?: number; end?: number; guess?: boolean }) => void;
   // Once, and nothing after it: the recognition is over.
   onError: (code: SpeechErrorCode) => void;
   // How loud the sound given to the shell is (audio "page").
@@ -246,6 +247,8 @@ export function listen(o: ListenOptions): Listening {
   const id = crypto.randomUUID();
   let over = false;
   let started = false;
+  // stop() was called: no sound from after it.
+  let closing = false;
   let partial = "";
   let waiting: string[] = [];
   // Sound thrown away while waiting: the shell's times begin that much later.
@@ -261,7 +264,7 @@ export function listen(o: ListenOptions): Listening {
   const settle = () => {
     const text = partial.trim();
     partial = "";
-    if (text) o.onFinal(text, {});
+    if (text) o.onFinal(text, { guess: true });
   };
   const cancelHere = () => {
     try {
@@ -300,7 +303,7 @@ export function listen(o: ListenOptions): Listening {
     if (!bridge) throw new SpeechError("unavailable");
     if (o.audio === "page") {
       const stop = await (o.feed ?? pcmFeed)(o.track, (samples) => {
-        if (over) return;
+        if (over || closing) return;
         if (o.onLevel) {
           let sum = 0;
           for (const s of samples) sum += (s / 32768) ** 2;
@@ -327,6 +330,7 @@ export function listen(o: ListenOptions): Listening {
   return {
     stop: () =>
       (stopping ??= (async () => {
+        closing = true;
         // A shell that never answers must not hold the recording; one that
         // did not stop cleanly may owe the last words (fail(): incomplete).
         const answered = async <T,>(step: Promise<T>) => {
@@ -386,6 +390,8 @@ export class SpeechTranscript {
         const end = times.end !== undefined ? from + times.end : now;
         const start = times.start !== undefined ? from + times.start : spoke >= 0 ? spoke : Math.max(from, last * 1000);
         spoke = -1;
+        // The last words may be missing or wrong: the server hears it again.
+        if (words && times.guess) this.complete = false;
         if (words) this.parts.push({ start: Math.min(start, end) / 1000, end: end / 1000, text: words });
       },
       onError: () => {

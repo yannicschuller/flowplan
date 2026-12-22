@@ -11,6 +11,9 @@ import type { MailCardAttrs } from "@/modules/document-model/mail-card";
 import type { RecordEntry } from "@/modules/databases/record-entries";
 import type { RecordHistory } from "@/modules/mail/record-history";
 
+// No longer allowed (a lock, a right taken): nothing of it stays on screen.
+const denied = (cause: Error) => cause instanceof ApiError && [401, 403, 404, 423].includes(cause.status);
+
 // `run`: the newest request; an older answer that comes later is dropped.
 type Slot = { data: RecordHistory | null; failed: boolean; key: string | null; run: number; listeners: Set<() => void> };
 const slots = new Map<string, Slot>();
@@ -36,8 +39,7 @@ export async function loadRecordHistory(pageId: string, rowId: string) {
   } catch (cause) {
     console.warn("A record's history could not be loaded", cause);
     failed = true;
-    // No longer allowed (a lock, a right taken): nothing of it stays on screen.
-    if (cause instanceof ApiError && [401, 403, 404, 423].includes(cause.status)) data = null;
+    if (cause instanceof Error && denied(cause)) data = null;
   }
   if (run !== slot.run) return;
   slot.data = data;
@@ -76,7 +78,14 @@ type RecordEntryChange = { pageId: string; rowId: string } & (
 // Sends one change (POST /api/record-history), puts its answer in the list
 // at once and reads the rest (last contact, next step) again.
 export async function changeRecordEntries(body: RecordEntryChange): Promise<RecordEntry | null> {
-  const answer = await api<RecordEntry | { ok: true }>("/api/record-history", body);
+  let answer: RecordEntry | { ok: true };
+  try {
+    answer = await api<RecordEntry | { ok: true }>("/api/record-history", body);
+  } catch (cause) {
+    // Read again: it empties when reading is refused too (only writing may be).
+    if (cause instanceof Error && denied(cause) && slots.has(body.rowId)) loadRecordHistory(body.pageId, body.rowId).catch(console.error);
+    throw cause;
+  }
   const slot = slots.get(body.rowId);
   if (slot?.data) {
     const current = slot.data.entries;

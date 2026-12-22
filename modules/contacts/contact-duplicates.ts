@@ -17,7 +17,7 @@
 // relation that pointed at them – in this database and in others – points
 // at the kept record. A record from the LDAP directory can only be the one
 // that stays (the sync keeps its properties).
-import { all, audit, nowText, one, run, transaction } from "@/modules/platform/db";
+import { all, audit, nowText, one, run, sql, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
@@ -290,6 +290,9 @@ export async function mergeContacts(user: Identity, pageId: string, input: Merge
   await requireUnlocked(user, page);
   await requireContactsDatabase(page.id);
   return await transaction(async () => {
+    // All of them locked first, in one order: a history entry written meanwhile
+    // (modules/databases/record-entries.ts) comes before the move or fails.
+    for (const rid of [input.keep, ...others].sort()) await one(`SELECT id FROM rows WHERE id=? AND page_id=?${sql.forUpdate()}`, rid, page.id);
     const load = async (rid: string): Promise<Row> => {
       const { row } = await requireRow(user, page.id, rid, true);
       return { ...row, cells: JSON.parse(String(row.cells)) };

@@ -423,3 +423,25 @@ test("a stop that fails or never answers leaves the transcript incomplete", asyn
     assert.equal((await finished).complete, false);
   }
 });
+
+test("a guess the shell never settled leaves the transcript incomplete; sound from after stop is not heard", async () => {
+  let say: (event: { type: string; text: string }) => void = () => {};
+  const guessed = transcriptWith({ start: async (_request, hear) => { say = hear; } });
+  guessed.start();
+  await turn();
+  say({ type: "partial", text: "halber Satz" });
+  const heard = await guessed.finish();
+  assert.deepEqual([heard.segments.map((segment) => segment.text), heard.complete], [["halber Satz"], false]);
+
+  let open = () => {};
+  const slow = fakeBridge({ startWait: new Promise<void>((done) => (open = done)) });
+  const sound = fakeFeed();
+  const listening = speech.listen({ track, language: "de-DE", purpose: "transcript", audio: "page", feed: sound.feed, bridge: slow.bridge, onFinal: () => {}, onError: () => {} });
+  await turn();
+  sound.push(new Int16Array([1, 2]));
+  const stopped = listening.stop();
+  sound.push(new Int16Array([3]));
+  open();
+  await stopped;
+  assert.deepEqual(slow.audio, ["AQACAA=="]);
+});
