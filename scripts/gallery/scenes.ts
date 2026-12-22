@@ -6944,23 +6944,26 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-api": ["components/integration-settings.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
-  "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
+  "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx"],
 };
 
 // Paired displays (#1473): one online with a playlist and a schedule, one
 // offline, one signed out – stand-ins with times that never change.
-async function pairedDisplays(page: Page, ctx: SceneContext) {
+// `own`: those a member paired (#1516), with pairing switched on or off.
+async function pairedDisplays(page: Page, ctx: SceneContext, own: "" | "on" | "off" = "") {
   const workspace = { id: "00000000-0000-4000-8000-0000000000aa", name: "Example GmbH", member: true };
   const by = (name: string, mine: boolean) => ({ sharedBy: { id: name, name }, mine, unavailable: false });
   const always = { power: [], slots: [] };
   const base = {
-    workspace, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
+    workspace, owner: { id: "a", name: "Anna Berg" }, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
     showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, message: null, items: [], schedule: always,
   };
   const days = [1, 2, 3, 4, 5];
   const view = {
     enabled: true,
+    own: false,
+    pairing: true,
     mediaServer: true,
     workspaces: [{ id: workspace.id, name: workspace.name }],
     rooms: [{ id: "r1", name: "Alster", workspaces: null }],
@@ -6975,9 +6978,21 @@ async function pairedDisplays(page: Page, ctx: SceneContext) {
         ],
       },
       { ...base, id: "d2", name: "Meeting room Alster", kind: "room", room: { id: "r1", name: "Alster" }, status: "offline" },
-      { ...base, id: "d3", name: "Kitchen", kind: "wall", status: "signedOut", model: "", platform: "web" },
+      { ...base, id: "d3", name: "Kitchen", kind: "wall", status: "signedOut", model: "", platform: "web", owner: { id: "b", name: "Ben Okafor" } },
     ],
   };
+  if (own) {
+    const home = { owner: view.displays[0].owner, present: false, room: null, kind: "wall" };
+    const displays = [
+      { ...view.displays[0], ...home, name: "Living room" },
+      { ...view.displays[1], ...home, name: "Kitchen tablet", platform: "web", model: "" },
+    ];
+    await page.route("**/api/displays", (route) => route.fulfill({ json: { ...view, own: true, pairing: own === "on", mediaServer: false, rooms: [], displays } }));
+    await ctx.open(settingsHash({ area: "settings", section: "devices", anchor: "displays" }));
+    await page.locator(".display-list li").first().waitFor();
+    await page.locator("#displays").scrollIntoViewIfNeeded();
+    return;
+  }
   await page.route("**/api/admin/displays", (route) => route.fulfill({ json: view }));
   await ctx.open(settingsHash({ area: "admin", section: "displays" }));
   await page.locator(".display-list li").first().waitFor();
@@ -7044,9 +7059,60 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Instance: displays",
     instanceSettings: { displays: true },
-    covers: ["components/settings/admin/displays.tsx", "components/settings/admin/displays/names.ts", "app/displays.css"],
+    covers: ["components/settings/admin/displays.tsx", "components/settings/admin/displays/shared.tsx", "components/settings/admin/displays/names.ts", "app/displays.css"],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
+    },
+  },
+  // Displays a member paired themselves (#1516).
+  {
+    id: "settings-own-displays",
+    group: "Settings",
+    title: "Offline & devices: displays of one's own",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/user/displays.tsx", "components/settings/user/devices.tsx", "components/settings/admin/displays/shared.tsx", "app/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "on");
+    },
+  },
+  {
+    id: "settings-own-displays-pair",
+    group: "Settings",
+    title: "Offline & devices: pairing the TV at home",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/user/displays.tsx", "components/settings/admin/displays/shared.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "on");
+      await page.route("**/api/displays", (route) =>
+        route.request().method() === "POST" ? route.fulfill({ json: { device: { knownAs: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "en", expiresAt: 0 } } }) : route.fallback(),
+      );
+      await page.getByLabel("Code on the display").fill("K7QM2WPD");
+      await page.locator("#pair").getByRole("button", { name: "Continue" }).click();
+      await page.locator("#displays").getByLabel("Name").fill("Bedroom");
+      await page.locator("#displays").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-own-displays-off",
+    group: "Settings",
+    title: "Offline & devices: displays of one's own, switched off for members",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/user/displays.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "off");
+    },
+  },
+  {
+    id: "settings-own-display-general",
+    group: "Settings",
+    title: "Offline & devices: a display of one's own, without room and presenting",
+    instanceSettings: { displays: true },
+    covers: ["components/settings/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "on");
+      await button(page, "Edit Living room").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByRole("dialog").getByLabel("Language").waitFor();
     },
   },
   {

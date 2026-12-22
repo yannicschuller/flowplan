@@ -2,8 +2,8 @@
 //
 // 1. The display asks for a code (no credential) and polls with the secret
 //    only it knows.
-// 2. An administrator enters the code (or scans it), sees which device asks
-//    and pairs or declines it (lib/displays/admin.ts).
+// 2. An administrator, or a member for a display of their own (#1516), enters the code (or scans it), sees which device asks
+//    and pairs or declines it (lib/displays/admin.ts, member.ts).
 // 3. The next poll carries the token – the same answer again until the
 //    token was used once or ten minutes are over.
 //
@@ -107,23 +107,23 @@ export async function pollPairing(input: unknown, now = Date.now()): Promise<Pol
   const given = Buffer.from(hashSecret(b.secret), "hex");
   const stored = Buffer.from(pair?.secret_hash ?? hashSecret(""), "hex");
   if (!timingSafeEqual(given, stored) || !pair || pair.expires_at <= now) throw new DisplayError(410, "expired", ct("Dieser Code ist abgelaufen.", "This code has expired."));
-  if (pair.state === "declined") throw new DisplayError(403, "declined", ct("Die Verwaltung hat dieses Display abgelehnt.", "The administration declined this display."));
+  if (pair.state === "declined") throw new DisplayError(403, "declined", ct("Das Koppeln dieses Displays wurde abgelehnt.", "Pairing this display was declined."));
   if (pair.state === "waiting") return { state: "waiting", pollMs: POLL_MS };
   const display = pair.display_id ? await one<DisplayRow>("SELECT * FROM displays WHERE id=?", pair.display_id) : undefined;
   if (!display || !pair.token_sealed || display.first_used_at) throw new DisplayError(410, "expired", ct("Dieser Code ist abgelaufen.", "This code has expired."));
   return { state: "paired", token: openSecret(pair.token_sealed, sealedFor(pair.id)), display: { id: display.id, name: display.name }, platform: pair.platform };
 }
 
-/* ---------- The administrator's side (rights checked by the caller) ---------- */
+/* ---------- The person's side (rights checked by the caller) ---------- */
 
 // knownAs: the entry this device had before (its deviceId, which is no
-// secret: a suggestion for the administrator, never taken over by itself).
+// secret: a suggestion for whoever pairs it, never taken over by itself).
 export type PendingDisplay = { knownAs: string | null; platform: DisplayPlatform; model: string; appVersion: string; osVersion: string; lang: string; expiresAt: number };
 
 const deviceOf = (pair: PairRow) => ({ platform: pair.platform, model: pair.model, appVersion: pair.app_version, osVersion: pair.os_version, lang: pair.lang, expiresAt: Number(pair.expires_at) });
 
 // "k7qm 2wpd" → the waiting pairing. Every attempt counts: per
-// administrator and per address, so nobody finds a code by trying.
+// person and per address, so nobody finds a code by trying.
 async function waitingPair(actorId: string, headers: Headers | null, input: unknown, now: number): Promise<PairRow> {
   const address = headers ? clientAddress(headers) : "";
   if (!allow(`display-code:${actorId}`, 60, PAIR_MS, now) || (address && !allow(`display-code-at:${await limitKey("display-code", address)}`, 120, PAIR_MS, now))) {

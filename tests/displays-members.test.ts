@@ -1,0 +1,314 @@
+// Displays members pair themselves (#1516, lib/displays/member.ts,
+// docs/specs/displays.md §2): who may, what is refused, that nobody reaches
+// a display of somebody else, and that their content goes with their rights.
+import { test, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import type { Identity } from "../lib/types";
+import type { AdminDisplay, AdminDisplays } from "../lib/displays/admin";
+
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-own-displays-"));
+process.env.APP_URL = "http://localhost:3000";
+process.env.FLOWPLAN_SECURITY_LOG = "off";
+const { id, one, run } = await import("../lib/db");
+const { createSession, cookieName } = await import("../lib/auth");
+const { command, bootstrap } = await import("../lib/api");
+const { createWorkspace } = await import("../lib/seed");
+const { saveInstanceSettings } = await import("../lib/instance-settings");
+const { displayAdminAction, adminDisplays, MAX_OWN_DISPLAYS, MEMBERS_SHARE } = await import("../lib/displays/admin");
+const { memberDisplayAction, memberDisplays } = await import("../lib/displays/member");
+const { ownDisplays } = await import("../lib/displays/store");
+const { forgetDisplayRenders } = await import("../lib/displays/state");
+const { mergeAccounts } = await import("../lib/account-merge");
+const { loginReturnPath } = await import("../lib/page-location");
+const { parseSettingsHash, settingsHash, settingsRouteFor, settingsWithoutDisplays, SETTINGS_SECTIONS, searchSettings } = await import("../lib/settings-sections");
+const { changeRooms } = await import("../lib/rooms/admin");
+const displayRoute = await import("../app/api/display/[...path]/handler");
+const peopleRoute = await import("../app/api/displays/[[...path]]/handler");
+
+const ORIGIN = "http://localhost:3000";
+type Json = Record<string, any>;
+type Route = Record<string, (r: Request, ctx: unknown) => Promise<Response>>;
+let address = 1;
+async function tv(path: string, c: { token?: string; body?: unknown } = {}) {
+  const method = c.body === undefined ? "GET" : "POST";
+  const headers: Record<string, string> = { "Accept-Language": "en", "X-Forwarded-For": `198.51.100.${(address++ % 250) + 1}`, ...(c.token ? { Authorization: `Bearer ${c.token}` } : {}) };
+  const res = await (displayRoute as unknown as Route)[method](new Request(`${ORIGIN}/api/display/${path}`, { method, headers, ...(c.body === undefined ? {} : { body: JSON.stringify(c.body) }) }), { params: Promise.resolve({ path: path.split("/") }) });
+  return { status: res.status, body: (await res.json()) as Json };
+}
+type Person = Identity & { cookie: string };
+async function signIn(user: Identity): Promise<Person> {
+  const { token } = await createSession(user.id, user.groups, undefined, {}, new Headers());
+  return { ...user, cookie: `${cookieName}=${token}` };
+}
+async function account(name: string, isAdmin = false) {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
+  return await signIn({ id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity);
+}
+// Through the route, as the browser asks.
+async function own(who: { cookie?: string }, body?: Json, headers: Record<string, string> = {}) {
+  const method = body ? "POST" : "GET";
+  const req = new Request(`${ORIGIN}/api/displays`, { method, headers: { "Accept-Language": "en", Origin: ORIGIN, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const res = await (peopleRoute as unknown as Route)[method](req, { params: Promise.resolve({}) });
+  return { status: res.status, body: (await res.json()) as AdminDisplays & Json };
+}
+const admin = async (user: Identity, body: Json) => (await displayAdminAction(user, null, body)) as AdminDisplays & Json;
+
+const anna = await account("Anna", true),
+  ben = await account("Ben"),
+  cleo = await account("Cleo"),
+  gus = await account("Gus");
+const wid = await createWorkspace(anna.id, "Office");
+const sid = (await bootstrap(anna, wid)).spaces[0].id;
+const join_ = async (user: Identity, role = "editor") => await run("INSERT INTO members VALUES(?,?,?)", wid, user.id, role);
+await join_(ben);
+await join_(cleo);
+await join_(gus, "viewer");
+await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
+const page = async (title: string) => ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })) as { id: string }).id;
+const closedSpace = async (name: string) => {
+  const space = (await command(anna, { action: "space.create", workspaceId: wid, name })) as { id: string };
+  await run("UPDATE spaces SET visibility='private',owner_id=? WHERE id=?", anna.id, space.id);
+  return space;
+};
+const news = await page("News");
+const secret = await page("Salaries");
+
+const code = async (deviceId: string = randomUUID()) => {
+  const asked = await tv("pair", { body: { deviceId, platform: "tvos", model: "Living room TV", appVersion: "1", osVersion: "1", lang: "en" } });
+  assert.equal(asked.status, 201, asked.body.error);
+  return asked.body;
+};
+const fields = { name: "Living room", kind: "wall", workspaceId: wid, roomId: null, zone: "Europe/Berlin" };
+async function paired(who: Person, extra: Json = {}, deviceId?: string) {
+  const asked = await code(deviceId);
+  const answer = await own(who, { action: "pair", code: asked.code, ...fields, ...extra });
+  assert.equal(answer.status, 200, answer.body.error);
+  const { token } = (await tv("pair/poll", { body: { pairId: asked.pairId, secret: asked.secret } })).body;
+  return { id: answer.body.paired as string, token: token as string };
+}
+const item = (pageId: string, extra: Json = {}) => ({ type: "page", config: { pageId }, seconds: null, slot: "", ...extra });
+const greeting = { type: "welcome", config: { headline: "Hello family", guests: [], text: "" }, seconds: null, slot: "" };
+const content = (displayId: string, items: Json[]) => ({ action: "content", id: displayId, items, schedule: { power: [], slots: [] }, rotateSeconds: 30 });
+const save = (d: AdminDisplay, extra: Json = {}) => ({ action: "save", id: d.id, name: d.name, kind: d.kind, roomId: null, appearance: d.appearance, lang: d.lang, zone: d.zone, screenShare: d.screenShare, present: d.present, ...extra });
+const titles = async (token: string) => {
+  forgetDisplayRenders();
+  return ((await tv("state", { token })).body.playlist.items as { title: string }[]).map((i) => i.title);
+};
+beforeEach(async () => {
+  await saveInstanceSettings({ displays: true, memberDisplays: true });
+  await run("DELETE FROM displays");
+});
+after(() => forgetDisplayRenders());
+
+test("a member pairs a display, fills it, sends it a message, renames and removes it", async () => {
+  const d = await paired(ben);
+  const mine = (await own(ben)).body;
+  assert.deepEqual([mine.own, mine.pairing, mine.rooms, mine.workspaces.map((w) => w.name)], [true, true, [], ["Office"]]);
+  assert.equal(mine.displays[0].owner?.name, "Ben");
+  assert.deepEqual((await own(ben, { action: "targets", workspaceId: wid, type: "page", query: "new" })).body.targets.map((x: Json) => x.title), ["News"]);
+  assert.equal((await own(ben, content(d.id, [item(news), greeting]))).status, 200);
+  assert.deepEqual(await titles(d.token), ["News", "Hello family"]);
+  assert.equal((await own(ben, save(mine.displays[0], { name: "Kitchen", appearance: "light" }))).body.displays[0].name, "Kitchen");
+  await own(ben, { action: "message", id: d.id, text: "Dinner", level: "info", minutes: 10 });
+  const state = (await tv("state", { token: d.token })).body;
+  assert.deepEqual([state.display, Object.keys(state.message).sort(), state.message.text], [{ id: d.id, name: "Kitchen", kind: "wall" }, ["id", "level", "text", "until"], "Dinner"]);
+  for (const action of ["identify", "reload", "message.clear"]) assert.equal((await own(ben, { action, id: d.id })).status, 200, action);
+  assert.equal((await own(ben, { action: "remove", id: d.id })).body.displays.length, 0);
+  assert.equal((await tv("state", { token: d.token })).status, 401);
+});
+
+test("refused: nobody signed in, an API token, a demo account, a foreign origin, a guest, another workspace", async () => {
+  const asked = await code();
+  const pair = { action: "pair", code: asked.code, ...fields };
+  assert.equal((await own({})).status, 401);
+  assert.equal((await own({}, pair)).status, 401);
+  assert.equal((await own(ben, undefined, { Authorization: "Bearer fp_something" })).status, 401, "a token's header decides alone");
+  assert.equal((await own(ben, pair, { Origin: "https://evil.example" })).status, 403);
+  await assert.rejects(memberDisplays({ ...ben, apiScope: "write" }), { status: 403 });
+  await assert.rejects(memberDisplayAction({ ...ben, apiScope: "write" }, null, pair), { status: 403 });
+  await assert.rejects(memberDisplays({ ...ben, demo: true }), { status: 403 });
+  await assert.rejects(memberDisplayAction({ ...ben, demo: true }, null, pair), { status: 403 });
+  // A guest neither pairs nor learns which device asks.
+  assert.equal((await own(gus, pair)).status, 403);
+  assert.equal((await own(gus, { action: "pair.check", code: asked.code })).status, 403);
+  assert.equal((await own(gus)).body.pairing, false);
+  // A guest here who is a member somewhere else pairs only there.
+  const home = await createWorkspace(gus.id, "Home");
+  assert.equal((await own(gus, pair)).status, 403);
+  assert.deepEqual((await own(gus)).body.workspaces.map((w) => w.name), ["Home"]);
+  assert.equal((await own(ben, { ...pair, workspaceId: home })).status, 403);
+  assert.equal((await own(gus, { ...pair, workspaceId: home })).status, 200);
+  assert.deepEqual([await ownDisplays(ben), await ownDisplays({ ...ben, apiScope: "read" }), await ownDisplays({ ...ben, demo: true })], [true, false, false]);
+});
+
+test("no rooms, no doors, no room overview, no presenting", async () => {
+  const asked = await code();
+  const roomId = (await changeRooms(anna, { action: "create", room: { name: "Alster", capacity: 8, equipment: [], timeZone: "Europe/Berlin" } })).rooms[0].id;
+  for (const extra of [{ kind: "room" }, { kind: "door" }, { roomId }]) assert.equal((await own(ben, { action: "pair", code: asked.code, ...fields, ...extra })).status, 403, JSON.stringify(extra));
+  const d = await paired(ben);
+  const shown = (await own(ben)).body.displays[0];
+  for (const extra of [{ kind: "room" }, { kind: "door" }, { roomId }, { present: true }, { screenShare: true }]) assert.equal((await own(ben, save(shown, extra))).status, 403, JSON.stringify(extra));
+  assert.equal((await own(ben, content(d.id, [{ type: "roomPlan", config: { roomIds: [roomId] }, seconds: null, slot: "" }]))).status, 403);
+  // The administration puts it into a room: no longer the member's.
+  await admin(anna, save(shown, { kind: "room", roomId }));
+  assert.equal((await own(ben)).body.displays.length, 0);
+  assert.equal((await own(ben, { action: "remove", id: d.id })).status, 404);
+});
+
+test("somebody else's display does not exist, whatever is asked for", async () => {
+  const deviceId = randomUUID();
+  const d = await paired(ben, {}, deviceId);
+  await own(ben, content(d.id, [greeting]));
+  const shown = (await own(ben)).body.displays[0];
+  assert.equal((await own(cleo)).body.displays.length, 0);
+  const foreign = [save(shown), content(d.id, []), { action: "message", id: d.id, text: "Hi", level: "urgent", minutes: 1 }, ...["message.clear", "identify", "reload", "remove"].map((action) => ({ action, id: d.id }))];
+  for (const body of foreign) assert.equal((await own(cleo, body)).status, 404, body.action);
+  // Nor by pairing: the same device in other hands is a new display.
+  const again = await code(deviceId);
+  assert.equal((await own(cleo, { action: "pair.check", code: again.code })).body.device.knownAs, null);
+  assert.equal((await own(ben, { action: "pair.check", code: again.code })).body.device.knownAs, d.id);
+  assert.equal((await own(cleo, { action: "pair", code: again.code, ...fields, displayId: d.id })).status, 404);
+  assert.equal((await own(ben, { action: "pair", code: again.code, ...fields, displayId: d.id })).body.paired, d.id);
+  // Administrators are members here too: not over this address.
+  assert.equal((await own(anna, { action: "remove", id: d.id })).status, 404);
+  assert.equal((await one<{ n: number }>("SELECT COUNT(*) n FROM displays WHERE id=?", d.id))!.n, 1);
+});
+
+test("only content the person may read, and their own titles stay theirs", async () => {
+  const d = await paired(ben);
+  await run("UPDATE pages SET protected_at=? WHERE id=?", Date.now(), secret);
+  assert.equal((await own(ben, content(d.id, [item(secret)]))).status, 409);
+  await run("UPDATE pages SET protected_at=NULL WHERE id=?", secret);
+  const hidden = await closedSpace("Board");
+  await run("UPDATE pages SET space_id=? WHERE id=?", hidden.id, secret);
+  assert.equal((await own(ben, content(d.id, [item(secret)]))).status, 404);
+  assert.deepEqual((await own(ben, { action: "targets", workspaceId: wid, type: "page", query: "salar" })).body.targets, []);
+  // The administration sees whose display it is, not a message or a title it may not read.
+  const eve = await account("Eve", true);
+  await own(ben, content(d.id, [greeting]));
+  await own(ben, { action: "message", id: d.id, text: "Private words", level: "info", minutes: 10 });
+  const seen = (await adminDisplays(eve)).displays[0];
+  assert.deepEqual([seen.owner, seen.message, seen.items[0].title], [{ id: ben.id, name: "Ben" }, null, null]);
+  await admin(eve, { action: "remove", id: d.id });
+  assert.equal((await own(ben)).body.displays.length, 0);
+});
+
+test("switched off: nothing new, nothing changes, what runs keeps running and can go", async () => {
+  const d = await paired(ben);
+  await own(ben, content(d.id, [item(news)]));
+  await saveInstanceSettings({ memberDisplays: false });
+  const view = (await own(ben)).body;
+  assert.deepEqual([view.enabled, view.pairing, view.displays.length], [true, false, 1]);
+  const asked = await code();
+  for (const body of [{ action: "pair.check", code: asked.code }, { action: "pair", code: asked.code, ...fields }, content(d.id, []), save(view.displays[0]), { action: "reload", id: d.id }]) assert.equal((await own(ben, body)).status, 403, body.action);
+  assert.deepEqual(await titles(d.token), ["News"]);
+  assert.deepEqual([await ownDisplays(ben), await ownDisplays(cleo)], [true, false]);
+  assert.ok((await admin(anna, { action: "pair", code: asked.code, ...fields })).paired, "administrators pair as before");
+  // Without displays at all the switch for members means nothing.
+  await saveInstanceSettings({ displays: false, memberDisplays: true });
+  assert.deepEqual([(await own(ben)).body.pairing, await ownDisplays(cleo)], [false, false]);
+  assert.equal((await own(ben, content(d.id, []))).status, 403);
+  assert.equal((await own(ben, { action: "remove", id: d.id })).status, 200);
+});
+
+test(`at most ${MAX_OWN_DISPLAYS} per person, and members leave room for the administration`, async () => {
+  const add = async (n: number, by: string | null) => {
+    for (let i = 0; i < n; i++) await run("INSERT INTO displays(id,workspace_id,name,created_by,created_at,paired_at,schedule) VALUES(?,?,?,?,0,0,'{}')", id(), wid, `TV ${i}`, by);
+  };
+  await add(MAX_OWN_DISPLAYS - 1, ben.id);
+  const last = await paired(ben);
+  const asked = await code();
+  const refused = await own(ben, { action: "pair", code: asked.code, ...fields });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /at most 10/);
+  await tv("state", { token: last.token });
+  await run("UPDATE displays SET token_hash=NULL WHERE id=?", last.id);
+  assert.equal((await own(ben, { action: "pair", code: asked.code, ...fields, displayId: last.id })).status, 200, "an entry of one's own again is not one more");
+  await add(MEMBERS_SHARE - MAX_OWN_DISPLAYS, null);
+  const next = await code();
+  assert.equal((await own(cleo, { action: "pair", code: next.code, ...fields })).status, 409);
+  assert.ok((await admin(anna, { action: "pair", code: next.code, ...fields })).paired);
+});
+
+test("losing access: the display stops showing the person's content and words", async () => {
+  const dora = await account("Dora");
+  await join_(dora);
+  const d = await paired(dora);
+  const shows = async () => {
+    const shown = await titles(d.token);
+    return [shown.length, !!(await tv("state", { token: d.token })).body.message];
+  };
+  await own(dora, content(d.id, [item(news), greeting]));
+  await own(dora, { action: "message", id: d.id, text: "Dinner", level: "info", minutes: 60 });
+  assert.deepEqual(await shows(), [2, true]);
+  // No longer allowed to read the page.
+  const before = (await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", news))!.space_id;
+  const hidden = await closedSpace("Closed");
+  await run("UPDATE pages SET space_id=? WHERE id=?", hidden.id, news);
+  assert.deepEqual(await titles(d.token), ["Hello family"]);
+  await run("UPDATE pages SET space_id=? WHERE id=?", before, news);
+  // Out of the workspace: nothing, nothing to change, but it can go.
+  await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, dora.id);
+  assert.deepEqual(await shows(), [0, false]);
+  await createWorkspace(dora.id, "Dora's");
+  const left = (await own(dora)).body.displays[0];
+  assert.deepEqual([left.workspace?.name, left.workspace?.member], ["", false]);
+  for (const body of [content(d.id, []), save(left), { action: "message", id: d.id, text: "x", level: "info", minutes: 1 }, { action: "identify", id: d.id }]) assert.equal((await own(dora, body)).status, 403, body.action);
+  // Deactivated.
+  await join_(dora);
+  assert.deepEqual(await shows(), [2, true]);
+  await run("UPDATE users SET disabled=1 WHERE id=?", dora.id);
+  assert.deepEqual(await shows(), [0, false]);
+  await run("UPDATE users SET disabled=0 WHERE id=?", dora.id);
+  // Deleted: nobody's any more, the administration can remove it.
+  await run("DELETE FROM workspaces WHERE id IN (SELECT workspace_id FROM members WHERE user_id=? AND workspace_id<>?)", dora.id, wid);
+  await run("DELETE FROM users WHERE id=?", dora.id);
+  assert.deepEqual(await shows(), [0, false]);
+  assert.equal((await adminDisplays(anna)).displays[0].owner, null);
+  await admin(anna, { action: "remove", id: d.id });
+});
+
+test("merged accounts: displays and their content go along", async () => {
+  const old = await account("Old"),
+    now = await account("New");
+  await join_(old);
+  await join_(now);
+  const d = await paired(old);
+  await own(old, content(d.id, [item(news)]));
+  await mergeAccounts(anna, old.id, now.id);
+  const [mine] = (await own(now)).body.displays;
+  assert.deepEqual([mine.id, mine.owner?.name, mine.items[0].mine], [d.id, "New", true]);
+  assert.deepEqual(await titles(d.token), ["News"]);
+});
+
+test("the administration's list names the owner; whoever pairs an entry again owns it", async () => {
+  const d = await paired(ben);
+  await own(ben, content(d.id, [greeting]));
+  assert.equal((await adminDisplays(anna)).displays[0].owner?.name, "Ben");
+  await run("UPDATE displays SET token_hash=NULL WHERE id=?", d.id);
+  await admin(anna, { action: "pair", code: (await code()).code, ...fields, displayId: d.id });
+  assert.equal((await adminDisplays(anna)).displays[0].owner?.name, "Anna");
+  assert.equal((await own(ben)).body.displays.length, 0, "a screen of the office is not steered from home");
+});
+
+test("the QR code leads administrators to the instance, everybody else to their own displays, also after signing in", () => {
+  const scanned = "#settings/displays/pair/K7QM2WPD";
+  assert.equal(loginReturnPath(`/${scanned}`), `/${scanned}`);
+  for (const bad of [`/${scanned}/x`, "/#settings/displays/pair/<x>"]) assert.equal(loginReturnPath(bad), "/");
+  const parsed = parseSettingsHash(scanned);
+  assert.equal(settingsHash(settingsRouteFor(parsed, true)!), "#settings/instance/displays/pair/K7QM2WPD");
+  const theirs = settingsHash(settingsRouteFor(parsed, false)!);
+  assert.equal(theirs, "#settings/devices/pair/K7QM2WPD");
+  assert.deepEqual(settingsRouteFor(parseSettingsHash(theirs), false), { area: "settings", section: "devices", anchor: "pair", redirected: false, tail: "K7QM2WPD" });
+  assert.equal(settingsHash(settingsRouteFor(parseSettingsHash("#settings/instance/displays"), false)!), "#settings/devices/displays");
+  assert.equal(settingsRouteFor(parseSettingsHash("#settings/instance/users"), false)?.area, "admin", "any other section of the instance stays refused");
+  // The search offers them only to whom they are open.
+  const found = (sections: typeof SETTINGS_SECTIONS) => searchSettings(sections.filter((s) => s.area === "settings"), "fernseher", (text) => text.en).map((r) => r.anchor);
+  assert.deepEqual(found(SETTINGS_SECTIONS), ["displays"]);
+  assert.deepEqual(found(settingsWithoutDisplays(SETTINGS_SECTIONS)), []);
+});

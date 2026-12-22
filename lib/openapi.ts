@@ -4206,7 +4206,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/admin/security/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/push/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/displays/handler.ts": "Administration only; tokens never administer",
-  "app/api/displays/[[...path]]/handler.ts": "Presenting on a display from the browser app (#1479): signed-in sessions only, never API tokens",
+  "app/api/displays/[[...path]]/handler.ts": "Presenting on a display (#1479) and the displays members pair themselves (#1516) from the browser app: signed-in sessions only, never API tokens",
   "app/api/admin/messengers/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/reports/handler.ts": "Administration only; tokens never administer",
   "app/api/clips/[...path]/handler.ts": "Video clips of the browser app (registering a recorded upload, its transcript for the player); signed-in browser sessions only, never API tokens",

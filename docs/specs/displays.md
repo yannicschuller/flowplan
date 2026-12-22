@@ -12,7 +12,8 @@ flowplan-app (`tools/display-mock.mjs`) until the server is ready.
 - **A display is a device, not a person.** It has a token of its own that
   reaches only `/api/display/*`. It has no user id, no mailbox, no settings,
   no search, and never administration rights.
-- **What it shows is given to it.** An administrator assigns content. Every
+- **What it shows is given to it.** An administrator assigns content, or a
+  member on a display of their own (§2). Every
   piece of content is rendered with the read rights of the person who
   assigned it ("shown by"), limited to exactly that page, and checked again
   on every read. When that person loses access or is deactivated, the item
@@ -50,6 +51,28 @@ answer has no `token`, and all requests need the page's own origin.
 The display shows a code; an administrator enters it under Settings →
 Instance → Displays (or scans the QR code) and picks a name, a workspace and
 optionally a room.
+
+**Displays of one's own (#1516).** Every member pairs displays for themselves
+under Settings → Offline & devices (`/api/displays`, `lib/displays/member.ts`;
+browser sessions only). For the display nothing differs: the same code, token
+and state, always `kind: "wall"` and `room: null`. The rules:
+
+- One core with the administration (`manageDisplays`), narrowed to displays
+  with `created_by` = the person, `kind='wall'` and no room. Every other id
+  answers 404. An entry the administration moves into a room, or pairs again,
+  is no longer the member's.
+- Pairing and changing need a membership (not as a guest) in the display's
+  workspace. Refused with 403: rooms, doors, the room overview, opening for
+  presenting, laptop screens. Removing always works.
+- 10 displays per person; members together leave the last 100 of the
+  instance's 500 to the administration.
+- A message sent by a member ends with their membership, as their content does.
+- The instance setting `memberDisplays` (on by default, only while `displays`
+  is on) switches pairing and changing off; paired displays keep running.
+
+`url` in the QR code is the same for everybody: the web app leads
+administrators to the instance's section and everybody else to their own
+(`settingsRouteFor`), also after signing in.
 
 ### POST /api/display/pair (no credential)
 

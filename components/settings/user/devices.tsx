@@ -1,7 +1,8 @@
 "use client";
 // Settings → Offline & Geräte: the desktop app's own settings (inside the
 // app only), the offline copy on this device and how offline changes are
-// merged.
+// merged; and the displays the person paired (#1516, displays.tsx).
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { GearSix } from "@phosphor-icons/react";
 import { INSTALL_HINT_LIMIT, installHintCount, installHintOn, type InstallHintStep } from "@/lib/install-hint";
@@ -10,7 +11,10 @@ import { desktopOnMac } from "@/lib/native-app";
 import { OfflineSettings } from "../../offline-settings";
 import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
 import { useT } from "../../i18n";
+import { loadView } from "../../view-fallback";
 import { useUserSettings } from "../user-context";
+
+const OwnDisplays = dynamic(() => loadView(() => import("./displays")), { ssr: false });
 
 export default function DevicesSection() {
   const { boot } = useUserSettings();
@@ -18,6 +22,7 @@ export default function DevicesSection() {
     <>
       <DesktopAppCard />
       <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} spaces={boot.spaces} pages={boot.pages} appsExtra={<InstallHintRow />} />
+      <OwnDisplays />
     </>
   );
 }

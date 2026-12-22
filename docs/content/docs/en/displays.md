@@ -1,21 +1,33 @@
 ---
-keywords: display, television, TV, Apple TV, room display, door sign, signage, pairing, code, QR code, playlist, schedule
+keywords: display, television, TV, Apple TV, own TV, at home, room display, door sign, signage, pairing, code, QR code, playlist, schedule
 ---
 
-# Displays: TVs and tablets in the office
+# Displays: TVs and tablets
 
-Show dashboards, announcements and welcome pages on the screens in your office, managed in one place and without anybody signing in there.
+Show dashboards, announcements and welcome pages on the screens in your office or on [your TV at home](#displays-of-your-own), without anybody signing in there.
 
 ## What a display is {since=0.16.0}
 
-A display is a **device, not a person**. It has an access of its own that reaches only the displays' interface: no search, no settings, no inbox, no administration. It shows exactly what is assigned to it under **Settings → Instance → Displays**.
+A display is a **device, not a person**. It has an access of its own that reaches only the displays' interface: no search, no settings, no inbox, no administration. It shows exactly what is assigned to it.
 
-Displays are off until an administrator switches on **Allow displays** there. While they are off, nothing can be paired and paired displays get no content any more; their entries stay.
+Displays are off until an administrator switches on **Allow displays** under **Settings → Instance → Displays**. While they are off, nothing can be paired and paired displays get no content any more; their entries stay.
+
+## Displays of your own {since=0.16.0}
+
+Every member pairs displays of their own under **Settings → Offline & devices → Displays**, such as the TV or Apple TV at home. Enter the code the screen shows there, or scan its QR code, and choose a workspace and a name. Then you set its [content](#content-and-read-rights) and [times](#times) and send it [messages](#message-identify-remove), as on any other display.
+
+- You see and change only displays you paired yourself, ten at most. Guests can't pair any.
+- If you leave the workspace or your account is deactivated, the display no longer shows your content and messages. You can still remove it.
+- Displays for rooms and doors, the room overview and opening a display for presenting are up to the administrators.
+
+**For administrators:** the list under **Settings → Instance → Displays** includes the members' displays and names who paired them; you can remove any of them. **Members may pair displays of their own** (on by default) switches pairing off for members. What they have paired keeps running, but can only be removed. If you pair a member's entry again, it is yours from then on.
 
 ## Pairing a display {since=0.16.0}
 
+This is how you, as an administrator, pair the screens in the office:
+
 1. Open Flowplan on the screen, for example [in the browser](#in-the-browser). It shows a code of eight characters and a QR code, valid for ten minutes.
-2. Enter the code under **Settings → Instance → Displays**, or scan the QR code with your phone.
+2. Enter the code under **Settings → Instance → Displays**, or scan the QR code with your phone. It leads administrators here and everybody else to [their own displays](#displays-of-your-own).
 3. Check the device it names. **Only pair it if you see exactly this code on the screen in front of you**; otherwise choose **Decline**.
 4. Choose the workspace, a name and the kind (**Office screen**, **In a meeting room**, **Next to a door**), and, if there is one, the [room](/rooms) whose bookings it shows. If the device was paired before, its previous entry is preselected. The display then opens, and you choose its content.
 
@@ -27,7 +39,7 @@ Any device with a current browser can be a display: a TV, a Fire TV, a Raspberry
 
 1. Open `https://<your-instance>/display` on the device. No sign-in is needed.
 2. Pair it with the code it shows, as described above.
-3. Choose its content or its room under **Settings → Instance → Displays**. Changes appear at once.
+3. Choose what it shows. Changes appear at once.
 
 The device stays paired, even after a restart. For permanent use, set up the browser to open the address in full screen when it starts (kiosk mode). Otherwise use the **Full screen** button beside the code.
 
