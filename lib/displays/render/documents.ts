@@ -299,7 +299,8 @@ class Converter {
         return;
       }
       case "mathBlock":
-        return this.unsupported(out, t("Formel", "Formula"), String(a.expression || ""));
+        if (String(a.expression || "").trim()) this.push(out, { type: "code", text: this.take(String(a.expression)), language: "latex" });
+        return;
       case "mermaidBlock":
         return this.unsupported(out, t("Diagramm", "Diagram"));
       case "functionPlot":
@@ -395,15 +396,20 @@ class Converter {
   }
 
   // Lists of every kind as one flat list with depths. What else an item
-  // holds (code, a picture) follows its text; the list goes on after it.
+  // holds (code, a picture) follows its text; the list goes on after it,
+  // with the number it had reached.
   private async list(node: PMNode, out: Block[]) {
     const ordered = node.type.name === "orderedList";
     let items: ListItem[] = [];
+    let number = ordered ? Math.max(1, Math.floor(Number(node.attrs.start)) || 1) : 1;
+    let first = number;
     const flush = () => {
-      if (items.length) this.push(out, { type: "list", ordered, items });
+      if (items.length) this.push(out, { type: "list", ordered, ...(ordered && first !== 1 ? { start: first } : {}), items });
       items = [];
+      first = number;
     };
     const walk = async (list: PMNode, depth: number) => {
+      const own = list.type.name === "orderedList";
       for (let i = 0; i < list.childCount && !this.full(); i++) {
         const item = list.child(i);
         const base = colored(item.attrs.blockColor);
@@ -412,13 +418,14 @@ class Converter {
         for (let k = 0; k < item.childCount && !this.full(); k++) {
           const child = item.child(k);
           if (k === 0 && child.type.name === "paragraph") {
-            entry = { spans: await this.spans(child, base), depth: Math.min(depth, 8) };
+            entry = { spans: await this.spans(child, base), depth: Math.min(depth, 8), ...(own !== ordered ? { ordered: own } : {}) };
             if (task) {
               entry.checked = isClosedStatus(shownStatusOf(item.attrs));
               const details = await this.taskDetails(item);
               if (details) entry.spans.push({ text: ` · ${details}`, color: "gray" });
             }
             this.state.blocks--;
+            if (!depth) number++;
             items.push(entry);
           } else if (["bulletList", "orderedList", "taskList"].includes(child.type.name)) await walk(child, depth + 1);
           else if (child.type.name === "paragraph" && entry && items.at(-1) === entry) {
@@ -547,6 +554,15 @@ function markStyle(marks: readonly Mark[]): Style | null {
 // A spoiler shows on a click; nobody clicks here.
 const hiddenMark = (marks: readonly Mark[]) => marks.some((mark) => mark.type.name === "spoiler");
 const sameStyle = (a: Span, b: Span) => a.bold === b.bold && a.italic === b.italic && a.strike === b.strike && a.code === b.code && a.color === b.color;
+// "3.", "•" or a box before each item, counted per depth.
+function listMarkers({ ordered, start, items }: Extract<Block, { type: "list" }>) {
+  const counts: number[] = [];
+  return items.map((item) => {
+    counts.length = Math.min(counts.length, item.depth + 1);
+    counts[item.depth] = (counts[item.depth] ?? (item.depth ? 0 : (start ?? 1) - 1)) + 1;
+    return item.checked !== undefined ? (item.checked ? "☑" : "☐") : (item.ordered ?? ordered) ? `${counts[item.depth]}.` : "•";
+  });
+}
 function blockLines(block: Block): Span[][] {
   switch (block.type) {
     case "heading":
@@ -554,7 +570,7 @@ function blockLines(block: Block): Span[][] {
     case "paragraph":
       return [block.spans];
     case "list":
-      return block.items.map((item, i) => [{ text: item.checked === undefined ? (block.ordered && !item.depth ? `${i + 1}. ` : "• ") : item.checked ? "☑ " : "☐ " }, ...item.spans]);
+      return listMarkers(block).map((marker, i) => [{ text: `${marker} ` }, ...block.items[i].spans]);
     case "quote":
     case "callout":
       return block.blocks.flatMap(blockLines);

@@ -374,7 +374,7 @@ test("every node type of the document schema has a form or a name", async () => 
   assert.equal(spansText((blocks[4] as any).spans), "Handbook Page not available ACME Page not available");
   assert.equal(spansText((blocks[5] as any).spans), "#newsLiveThu 24 Dec, 14:00x^2 (A note)(Miller)".replace("(Miller)", spansText((blocks[5] as any).spans).split("(A note)")[1]));
   assert.deepEqual(blocks.slice(6, 10), [
-    { type: "list", ordered: false, items: [{ spans: [{ text: "one" }], depth: 0 }, { spans: [{ text: "nested" }], depth: 1 }, { spans: [{ text: "two" }], depth: 0 }] },
+    { type: "list", ordered: false, items: [{ spans: [{ text: "one" }], depth: 0 }, { spans: [{ text: "nested" }], depth: 1, ordered: true }, { spans: [{ text: "two" }], depth: 0 }] },
     { type: "code", text: "let a", language: "typescript" },
     { type: "list", ordered: false, items: [{ spans: [{ text: "three" }], depth: 0 }] },
     { type: "list", ordered: false, items: [{ spans: [{ text: "done" }, { text: " · Ben Kurz · 24 Dec 2026", color: "gray" }], depth: 0, checked: true }, { spans: [{ text: "open" }], depth: 0, checked: false }] },
@@ -388,7 +388,8 @@ test("every node type of the document schema has a form or a name", async () => 
   assert.deepEqual(images.map((b) => [b.width, b.height]).slice(0, 1), [[600, 800]], "cropped");
   assert.equal(images[0].alt, "Photo");
   assert.equal(images.length, 3, "photo, flow diagram, draw.io");
-  for (const name of ["Image: Remote", "Whiteboard: Plan", "Formula: E = mc^2", "Diagram", "Function plot (only in Flowplan)", "Query", "Sub-pages", "Recently changed", "Video", "Email", "Button: Go", "Extension: Poll", "Transcript"]) label(name);
+  for (const name of ["Image: Remote", "Whiteboard: Plan", "Diagram", "Function plot (only in Flowplan)", "Query", "Sub-pages", "Recently changed", "Video", "Email", "Button: Go", "Extension: Poll", "Transcript"]) label(name);
+  assert.ok(blocks.some((b) => b.type === "code" && b.text === "E = mc^2" && b.language === "latex"));
   assert.match(text, /Open deals: /);
   assert.match(text, /Be kind\./);
   assert.match(text, /Shared text/);
@@ -411,6 +412,16 @@ test("a document is cut at its limits and says so", async () => {
   assert.deepEqual(blocks[5], { type: "unsupported", label: "Shortened – the rest is on the page." });
   const long = await documentBlocks(`<p>${"a".repeat(500)}</p>`, reader, { maxText: 100 });
   assert.equal((long[0] as any).spans[0].text.length, 100);
+});
+test("ordered lists keep their numbers: a start, after a block in between, in nested lists", async () => {
+  const blocks = await documentBlocks('<ol start="3"><li><p>c</p><ul><li><p>dot</p></li></ul></li><li><p>d</p><pre><code>x</code></pre></li><li><p>e</p></li></ol><table><tr><td><ol><li><p>a</p></li><li><p>b</p></li></ol></td></tr></table>', new Reader(ctx));
+  assert.deepEqual(blocks.map((b) => (b.type === "list" ? { start: b.start, items: b.items.map((i) => [spansText(i.spans), i.depth, i.ordered]) } : b.type)), [
+    { start: 3, items: [["c", 0, undefined], ["dot", 1, false], ["d", 0, undefined]] },
+    "code",
+    { start: 5, items: [["e", 0, undefined]] },
+    "table",
+  ]);
+  assert.equal(spansText((blocks[3] as Extract<Block, { type: "table" }>).rows[0][0]), "1. a\n2. b");
 });
 test("pages that embed each other end", async () => {
   const a = await page("document", "A"),
