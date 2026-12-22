@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Share screen", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function Page({ params }: { params: Promise<{ code?: string[] }> }) {
-  const code = ((await params).code?.[0] ?? "").replace(/\D/g, "").slice(0, 6);
+  // As typed ("482 193"): the address arrives encoded, a space as %20.
+  const code = ((await params).code?.[0] ?? "").replace(/%[0-9a-f]{2}|\D/gi, "").slice(0, 6);
   return <ShareScreen initial={code} />;
 }
