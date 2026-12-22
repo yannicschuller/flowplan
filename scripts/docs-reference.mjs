@@ -232,6 +232,8 @@ function environment() {
     "FLOWPLAN_PROCESSES_TOTAL", "FLOWPLAN_PROCESS_INDEX", "FLOWPLAN_PROCESS_RESPAWN", "FLOWPLAN_PROCESS_ROLE",
     // Set by the platform, read only to detect it (Copy for bug report).
     "KUBERNETES_SERVICE_HOST",
+    // fontconfig's own, set by the app for its fonts (lib/svg-fonts.ts).
+    "FONTCONFIG_FILE", "FONTCONFIG_PATH",
     // Knobs of the app's browser specs, not settings.
     "FLOWPLAN_UNCONFIRMED_CHECK_MS",
   ]);
