@@ -4,7 +4,7 @@
 // (threads). Pure, for tests/mail-app.test.ts.
 import type { CachedEnvelope } from "../cache";
 import type { BodyPart, FetchedMessage, Mailbox } from "../imap";
-import { groupThreads } from "../mime";
+import { buildThreads } from "./threads";
 
 export type SpecialUse = "inbox" | "sent" | "drafts" | "archive" | "trash" | "junk" | "flagged" | "all" | null;
 
@@ -98,6 +98,7 @@ export function toCachedEnvelope(message: FetchedMessage, snippet?: string): Cac
     uid: message.uid,
     messageId: e.messageId,
     inReplyTo: e.inReplyTo,
+    ...referencesOf(message),
     subject: e.subject,
     from: e.from.map((a) => ({ name: a.name, address: a.address })),
     to: e.to.map((a) => ({ name: a.name, address: a.address })),
@@ -108,6 +109,18 @@ export function toCachedEnvelope(message: FetchedMessage, snippet?: string): Cac
     snippet,
     hasAttachments: hasAttachments(message.bodyStructure),
   };
+}
+
+// The References header fetched with the envelope (fetchEnvelopes with
+// `references`), as Message-IDs; nothing when it was not asked for.
+function referencesOf(message: FetchedMessage): { references?: string[] } {
+  const section = Object.keys(message.bodies).find((name) => /^HEADER\.FIELDS\b/i.test(name));
+  if (section === undefined) return {};
+  const header = new TextDecoder().decode(message.bodies[section]).replace(/\r?\n[ \t]+/g, " ");
+  const value = /^references:(.*)$/im.exec(header)?.[1] ?? "";
+  const ids = value.match(/<[^<>\s]+>/g) ?? [];
+  // The newest 30 are enough to find a conversation.
+  return { references: ids.slice(-30) };
 }
 
 // The first characters of a plain text, on one line, for the list.
@@ -124,7 +137,8 @@ export function snippetOf(text: string | null | undefined, max = 160): string {
 // ---- Lists ----
 
 // An envelope with where it lives: the unified inbox mixes accounts.
-export type ListedEnvelope = CachedEnvelope & { account: string; folder: string };
+// `thread`: the server's conversation (UID THREAD, the first UID of it).
+export type ListedEnvelope = CachedEnvelope & { account: string; folder: string; thread?: number };
 export const envelopeKey = (e: Pick<ListedEnvelope, "account" | "folder" | "uid">) => `${e.account}\u0000${e.folder}\u0000${e.uid}`;
 
 // The unified inbox: every account's inbox, newest first, at most `limit`.
@@ -168,9 +182,9 @@ export function threadRows(envelopes: ListedEnvelope[], options: { threads: bool
   }
   const rows: ThreadRow[] = [];
   for (const list of byAccount.values()) {
-    const threads = groupThreads(list.map((e) => ({ ...e, id: envelopeKey(e), date: e.date })));
-    for (const thread of threads) {
-      const messages: ListedEnvelope[] = thread.messages;
+    const members = list.map((e) => ({ e, messageId: e.messageId, inReplyTo: e.inReplyTo, references: e.references, subject: e.subject, date: e.date, serverThread: e.thread ? `${e.folder}\u0000${e.thread}` : null }));
+    for (const thread of buildThreads(members)) {
+      const messages = thread.map((m) => m.e);
       const latest = messages[messages.length - 1];
       const senders: string[] = [];
       for (const m of messages) {

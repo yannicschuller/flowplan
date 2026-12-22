@@ -6296,6 +6296,13 @@ kbd.shortcut-badge {
   font-size: var(--text-sm);
   margin: 0;
 }
+/* Copied with pages left out (#1414): the note, then "Open the copy". */
+.publication-copy-done {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 360px;
+}
 .admin-page meter {
   display: block;
   width: 100px;
@@ -12811,6 +12818,18 @@ tr.order-drop-after > td {
 }
 .document-block-handle.rtl {
   margin-left: 14px;
+}
+/* The dots (#226): one element masked with the eight dots, in the
+   handle's colour – not eight SVG circles per handle (#1416). */
+.document-block-handle-dots {
+  flex: none;
+  width: 8px;
+  height: 14px;
+  background: currentColor;
+  /* High contrast: the dots stay in the handle's (forced) text colour. */
+  forced-color-adjust: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Ccircle cx='1.45' cy='1.45' r='1.35'/%3E%3Ccircle cx='6.55' cy='1.45' r='1.35'/%3E%3Ccircle cx='1.45' cy='5.15' r='1.35'/%3E%3Ccircle cx='6.55' cy='5.15' r='1.35'/%3E%3Ccircle cx='1.45' cy='8.85' r='1.35'/%3E%3Ccircle cx='6.55' cy='8.85' r='1.35'/%3E%3Ccircle cx='1.45' cy='12.55' r='1.35'/%3E%3Ccircle cx='6.55' cy='12.55' r='1.35'/%3E%3C/svg%3E") center / 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Ccircle cx='1.45' cy='1.45' r='1.35'/%3E%3Ccircle cx='6.55' cy='1.45' r='1.35'/%3E%3Ccircle cx='1.45' cy='5.15' r='1.35'/%3E%3Ccircle cx='6.55' cy='5.15' r='1.35'/%3E%3Ccircle cx='1.45' cy='8.85' r='1.35'/%3E%3Ccircle cx='6.55' cy='8.85' r='1.35'/%3E%3Ccircle cx='1.45' cy='12.55' r='1.35'/%3E%3Ccircle cx='6.55' cy='12.55' r='1.35'/%3E%3C/svg%3E") center / 100% no-repeat;
 }
 /* Inside a callout or quote: in the box's padding, next to its text. */
 .document-block-handle.boxed {
@@ -38109,4 +38128,13 @@ tr:hover .row-title-link.row-open-pill,
 .record-popover-head .icon-button {
   width: 24px;
   height: 24px;
+}
+/* A number that cannot be read (#1411, modules/database-model/ui/number-text-input.tsx):
+   marked, never saved. */
+input[inputmode="decimal"][aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.number-input-error {
+  display: block;
 }

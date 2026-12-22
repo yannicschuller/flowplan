@@ -79,8 +79,9 @@ export async function pageShielded(pageId: string) {
   return (await pageShields(pageId)).size > 0;
 }
 export const SHIELDED_FILE ="Diese Datei liegt auf einer geschützten Seite oder in einem Journal mit PIN und lässt sich nur dort verwenden.";
-// Ids of all pages behind a PIN the person has not entered, or below a
-// protected page of a space this session has not unlocked (#950).
+// Ids of all pages behind a PIN the person has not entered (for API tokens
+// and AI clients: every PIN journal), or below a protected page of a space
+// this session has not unlocked (#950).
 // `titles`: protected pages stay in (search, whose index holds only their
 // titles – modules/search/search-index.ts).
 export async function lockedPageIds(user: Identity, workspaceId: string, options: { titles?: boolean } = {}) {
@@ -92,7 +93,7 @@ export async function lockedPageIds(user: Identity, workspaceId: string, options
     .select({ id: pagesTable.id })
     .from(pagesTable)
     .innerJoin(journalSettingsTable, eq(journalSettingsTable.page_id, pagesTable.id))
-    .where(and(eq(pagesTable.workspace_id, workspaceId), isNotNull(journalSettingsTable.lock_hash), notExists(unlocked)))).map((r) => r.id);
+    .where(and(eq(pagesTable.workspace_id, workspaceId), isNotNull(journalSettingsTable.lock_hash), user.apiScope ? undefined : notExists(unlocked)))).map((r) => r.id);
   const locked = options.titles ? pinned : [...pinned, ...(await lockedProtectedRoots(user, workspaceId))];
   // Pages of end-to-end encrypted spaces count as locked too: the server
   // holds no plaintext of them for search, exports, previews or the AI

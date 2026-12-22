@@ -465,7 +465,7 @@ export async function writeImport(
       // alone in its paragraph replaces the paragraph; inside text it
       // splits the paragraph around the block.
       .replace(
-        /(<p>\s*)?<img\b[^>]*?\bsrc="fp-import:\/\/file\/([^"]*)"[^>]*>(\s*<\/p>)?/g,
+        /(<p>\s*)?<img\b[^<>]*?\bsrc="fp-import:\/\/file\/([^"]*)"[^<>]*>(\s*<\/p>)?/g,
         (whole: string, open: string | undefined, key: string, close: string | undefined, offset: number, html: string) => {
           const file = files.get(decodeKey(key));
           if (!file || isImage(file.mime) || !embeddedBlock(file.mime)) return whole;
@@ -478,7 +478,7 @@ export async function writeImport(
         },
       )
       // Images of files that are no pictures become links.
-      .replace(/<img\b[^>]*?\bsrc="fp-import:\/\/file\/([^"]*)"[^>]*>/g, (tag: string, key: string) => {
+      .replace(/<img\b[^<>]*?\bsrc="fp-import:\/\/file\/([^"]*)"[^<>]*>/g, (tag: string, key: string) => {
         const file = files.get(decodeKey(key));
         if (!file) return "";
         // The image keeps its block id (#88) and flashcard masks (the
@@ -493,7 +493,7 @@ export async function writeImport(
       .replace(/<div data-import-file="fp-import:\/\/file\/([^"]*)" data-title="([^"]*)"><\/div>/g, (_, key: string, title: string) =>
         attachmentHtml(files.get(decodeKey(key)), title),
       )
-      .replace(/<img\b[^>]*?\bsrc="fp-import:\/\/page\/[^"]*"[^>]*>/g, "")
+      .replace(/<img\b[^<>]*?\bsrc="fp-import:\/\/page\/[^"]*"[^<>]*>/g, "")
       .replace(/(href|src)="fp-import:\/\/(file|page)\/([^"]*)"/g, (_, name: string, kind: string, ref: string) => {
         const [key, anchor] = ref.split("#", 2);
         let target = kind === "file" ? files.get(decodeKey(key))?.url : pageUrl(decodeKey(key));

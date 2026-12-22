@@ -58,7 +58,7 @@ test("a table cell's editor takes the focus, Escape and leaving close it (#711)"
 
   // Opened: focused at once, typing lands in it; Escape drops it.
   await row.locator("td").nth(2).click();
-  const amount = row.getByRole("spinbutton", { name: "Menge" });
+  const amount = row.getByRole("textbox", { name: "Menge" });
   await expect(amount).toBeFocused();
   await page.keyboard.type("9");
   await page.keyboard.press("Escape");

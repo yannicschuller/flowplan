@@ -310,8 +310,13 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
               run: () => runWorkspaceAction(act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following })),
             },
             ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: showCommentsPanel }] : []),
-            { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
-            { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+            // Not for an end-to-end encrypted page, as in the page menu and Ctrl/⌘+P.
+            ...(!openPageData.encrypted
+              ? [
+                  { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
+                  { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+                ]
+              : []),
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
             ...(openPageData.page.kind === "document" && !openPageData.locked
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]

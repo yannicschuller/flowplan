@@ -4,7 +4,9 @@ import { test, expect } from "@playwright/test";
 // modules/auth/app-unlock.ts): the app's bridge (window.FlowplanApp.biometricUnlock,
 // modules/ui/app-biometric.ts) is faked, its secrets kept in localStorage so they
 // outlive a reload. First the offer below the PIN sets it up, then the
-// journal opens with "Mit Face ID entsperren" alone.
+// journal opens with "Mit Face ID entsperren" alone. The lock screen names
+// the journal and sends the PIN by itself once its sixth box is filled
+// (modules/page-locks/ui/lock-screen.tsx), so there is no "Entsperren" button.
 const FAKE_APP = `(() => {
   const slots = () => JSON.parse(localStorage.getItem("fake-app-slots") || "{}");
   const put = (all) => localStorage.setItem("fake-app-slots", JSON.stringify(all));
@@ -48,19 +50,20 @@ test("journal with a PIN: set up Face ID in the app, then unlock with it", async
   await page.addInitScript(FAKE_APP);
 
   await page.goto(`/#page=${journalId}`);
-  await expect(page.getByRole("heading", { name: "Dieses Journal ist gesperrt" })).toBeVisible();
+  const locked = page.getByRole("heading", { name: /^Tagebuch App .* ist gesperrt$/ });
+  await expect(locked).toBeVisible();
   const offer = page.getByLabel("In dieser App künftig mit Face ID entsperren");
   await expect(offer).toBeVisible();
   await expect(page.getByRole("button", { name: "Mit Face ID entsperren" })).toHaveCount(0);
   await offer.check();
-  await page.getByLabel("PIN").fill("246813");
-  await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Entsperren", exact: true })).toHaveCount(0);
+  await page.getByLabel("PIN", { exact: true }).fill("246813");
   await expect(page.getByText("Face ID ist eingerichtet.")).toBeVisible();
   await expect(page.locator(".journal-today")).toBeVisible();
 
   await command({ action: "journal.relock", pageId: journalId });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Dieses Journal ist gesperrt" })).toBeVisible();
+  await expect(locked).toBeVisible();
   const faceId = page.getByRole("button", { name: "Mit Face ID entsperren" });
   await expect(faceId).toBeVisible();
   await expect(offer).toHaveCount(0);
@@ -81,6 +84,7 @@ test("journal with a PIN in a browser: no Face ID", async ({ page }, info) => {
   await command({ action: "journal.lock", pageId: journalId, pin: "246813" });
   await command({ action: "journal.relock", pageId: journalId });
   await page.goto(`/#page=${journalId}`);
-  await expect(page.getByRole("heading", { name: "Dieses Journal ist gesperrt" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Tagebuch Browser .* ist gesperrt$/ })).toBeVisible();
+  await expect(page.getByLabel("PIN", { exact: true })).toBeVisible();
   await expect(page.getByText(/Face ID|Biometrie/)).toHaveCount(0);
 });

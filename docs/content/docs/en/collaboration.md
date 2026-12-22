@@ -53,7 +53,7 @@ On the home screen, **Recently viewed** lists the pages you opened last; the [qu
 
 ## Page comments
 
-**Comments** in the page's `⋯` menu opens the page's comments. The header's speech bubble shows with open comments or an open panel. Wide windows with the panel on the right get **Discussions** first (latest open comments, **See all** for the panel); phones and comments above the text open the comments directly. {since=0.15.1} The funnel in the panel filters by **Type** (page, passages), **Status** and **Person**; comments on database records sit below the record. With **Settings → Appearance & language → Editor → Page comments → Above the text** {since=0.15.1} page comments appear below the properties, also on records opened as a page. More than three open comments collapse into one line. Text comments stay in the margin. **All comments and filters** shows every discussion, including resolved ones. In the field above the text, ++Enter++ sends, ++⇧ Enter++ starts a new line and **Aa** shows the formatting tools. On a page without comments, **Add comment** sits beside **Add cover**. In the panel, ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. Through the API, plain text with `@` and a member's full name or e-mail address (`@Anna Berg`) mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
+**Comments** in the page's `⋯` menu opens the page's comments. The header's speech bubble shows with open comments or an open panel. Wide windows with the panel on the right get **Discussions** first (latest open comments, **See all** for the panel); phones and comments above the text open the comments directly. {since=0.15.1} The funnel in the panel filters by **Type** (page, passages), **Status** and **Person**; comments on database records sit below the record. With **Settings → Appearance & language → Editor → Page comments → Above the text** {since=0.16.0} page comments appear below the properties, also on records opened as a page. More than three open comments collapse into one line. Text comments stay in the margin. **All comments and filters** shows every discussion, including resolved ones. In the field above the text, ++Enter++ sends, ++⇧ Enter++ starts a new line and **Aa** shows the formatting tools. On a page without comments, **Add comment** sits beside **Add cover**. In the panel, ++⌘ Enter++ sends. You write page and record comments like text comments: formatted (lists, links, quotes, code), with `@` for people and pages, with [attachments and link previews](#attachments-pages-and-links-in-comments). Clicking into the field opens the toolbar. Through the API, plain text with `@` and a member's full name or e-mail address (`@Anna Berg`) mentions the person. A mentioned person gets a notification, provided they may see the page and the record.
 
 You can edit or delete your own page and record comments afterwards {since=0.11.4}: **Edit comment** in the comment's `⋯` menu opens it in the editor, where you change text, mentions and attachments; **Save change** applies it, and the comment then shows “edited”. If it was changed in the meantime (say, by you in another tab), your draft is kept. Newly mentioned people get a notification, nobody else does. **Delete comment** asks first and removes the comment with its reactions. Attachments you remove or delete with it go to the file trash unless used elsewhere. Nobody can change or delete other people's or guests' comments, not even editors or admins – except in databases with locked comments (see below).
 
@@ -74,7 +74,7 @@ If a record came in through an [inbound address with replies to requesters](/inb
 
 ## Text comments
 
-Below a document and in a database record's content, **Text comments (n)** opens the panel with all threads and the **Show** filter – while there are open ones; resolved ones are in the page comments under **Resolved**. {since=0.15.1} To comment, select text or a block and use the speech bubble in the toolbar or text menu, ++⌘/Ctrl ⌥/Alt M++ or **New** in the panel; without a selection Flowplan asks for one. The X or **Text comments** closes the panel. {since=0.9.8}
+Below a document and in a database record's content, **Text comments (n)** opens the panel with all threads and the **Show** filter – while there are open ones; resolved ones are in the page comments under **Resolved**. {since=0.16.0} To comment, select text or a block and use the speech bubble in the toolbar or text menu, ++⌘/Ctrl ⌥/Alt M++ or **New** in the panel; without a selection Flowplan asks for one. The X or **Text comments** closes the panel. {since=0.9.8}
 
 - The commented text is highlighted; a click on it opens the thread.
 - Replies, emoji reactions, **Resolve** and **Reopen**.
@@ -90,9 +90,9 @@ When there is enough room beside the text – with the sidebar open from a windo
 
 - A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and **Resolve thread**; the passage is highlighted more strongly and the page does not jump away. ++Esc++ or a click in the text collapses the card again.
 - A new comment (++⌘/Ctrl ⌥/Alt M++ or **Comment** in the text menu) opens its field right in the margin beside the passage.
-- **Reply** opens one line, here and beside the passage: ++Enter++ sends, ++⇧ Enter++ adds a line, ++Esc++ closes it. {since=0.15.1}
+- **Reply** opens one line, here and beside the passage: ++Enter++ sends, ++⇧ Enter++ adds a line, ++Esc++ closes it. {since=0.16.0}
 - Resolved threads leave the margin; the [page comments](#page-comments) list them under **Resolved**.
-- Pages then show no **Text comments (n)**; the speech bubble lists every thread. {since=0.15.1}
+- Pages then show no **Text comments (n)**; the speech bubble lists every thread. {since=0.16.0}
 - While cards are in the margin, the [table of contents](/reading-and-presenting#table-of-contents) folds into its small button at the text's edge; a click opens it as a list.
 
 Under **Settings → Appearance & language → Editor**, set **Text comments** to **In the margin** (the default) or **Below the document**. With **Below the document**, a click on a highlight opens the thread in the panel there. It applies on all your devices.
@@ -106,7 +106,7 @@ When there is too little room beside the text – a narrow window, a record in a
 - **Colour:** Whoever starts a text comment picks the highlight colour with the colour dot next to **Cancel**: yellow (the default) or another background colour of the text menu. The author and the page's editors can change it later in the thread; everyone sees the same colour.
 - **Count:** A small raised number after the passage (at the corner of images and blocks) counts the thread's posts; copying and exports leave it out.
 - **Preview:** Resting the pointer on a highlight shows a small card with who commented, the comment's start, the number of replies and whether it is resolved; a click opens the thread, ++Esc++ closes the card.
-- **Replies in the page comments:** **Reply** under an open text comment opens its reply field {since=0.15.1}; **Show n replies** shows the replies so far.
+- **Replies in the page comments:** **Reply** under an open text comment opens its reply field {since=0.16.0}; **Show n replies** shows the replies so far.
 
 Text comments exist in documents and in the contents of database records, also in exports and content archives.
 

@@ -73,7 +73,7 @@ export const pageRef = (key: string, anchor?: string | null) =>
 // Elements the source names by an id (id="…", or an empty <a name="…">
 // inside them) keep it as their block id, so links to them can be found
 // (modules/import-export/import-anchors.ts).
-const ANCHOR = /<!--fp-anchor:([^>]*?)-->/g;
+const ANCHOR = /<!--fp-anchor:([^<>]*?)-->/g;
 const BLOCK_START = /^<(p|h[1-6]|li|blockquote|table|pre|ul|ol|aside|details|img|hr|div)\b(?![^>]*data-block-id)/;
 const BLOCK_TAG = /^<(p|h[1-6]|li|blockquote|table|pre|ul|ol|aside|details)\b/;
 const BLOCK_TAGS = /^(p|h[1-6]|li|blockquote|table|pre|ul|ol|aside|details)$/;
@@ -117,9 +117,18 @@ export function styleMarks(style: string): Marks {
   return {
     bold: /font-weight:(bold|[6-9]00)/.test(s),
     italic: /font-style:italic/.test(s),
-    underline: /text-decoration[a-z-]*:[^;]*underline/.test(s),
-    strike: /text-decoration[a-z-]*:[^;]*line-through/.test(s),
+    underline: decorated(s, "underline"),
+    strike: decorated(s, "line-through"),
   };
+}
+// Whether a text-decoration declaration names the word: declaration by
+// declaration, so a long style is read once.
+const DECORATION = /^(?:-[a-z]+-)?text-decoration(?:-[a-z]+)*$/;
+function decorated(style: string, word: string) {
+  return style.split(";").some((declaration) => {
+    const colon = declaration.indexOf(":");
+    return colon > 0 && DECORATION.test(declaration.slice(0, colon)) && declaration.includes(word, colon);
+  });
 }
 export function wrapMarks(html: string, marks: Marks) {
   if (!html.trim()) return html;

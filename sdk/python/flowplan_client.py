@@ -544,9 +544,9 @@ Comment = TypedDict("Comment", {
     "removed": dict[str, Any],  # Removed by an owner of the workspace (`comment.remove`): `body` is empty, no content or reactions
     "kind": Literal["external_reply", "external_answer"],  # Since 0.14.3 (#1093), read-only: absent for an internal note; `external_reply` a reply sent to the requester by e-mail, `external_answer` the requester's answer received by e-mail (no `author_id`; `name` is the sender). Both are always `locked`.
     "external": dict[str, Any],  # An `external_answer`: `from` its sender (null once the database's retention cleared it), `original` the whole mail text when quoted history was stripped from `body`
-    "importedAuthor": str,  # Since 0.15.1 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it
-    "internal": bool,  # Since 0.15.1 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it
-    "system": bool,  # Since 0.15.1 (#1285): an imported system line of the other tool
+    "importedAuthor": str,  # Since 0.16.0 (#1263): imported through the API (`comment.create` with `authorName`): the original author's name, shown as "Name (imported)"; `name` and `author_id` are the member who imported it
+    "internal": bool,  # Since 0.16.0 (#1285): an imported internal note (`internal: true` on `comment.create` or a note of `row.create`/`rows.import`); guests of the workspace never get it
+    "system": bool,  # Since 0.16.0 (#1285): an imported system line of the other tool
 }, total=False)
 
 Member = TypedDict("Member", {
@@ -2364,7 +2364,7 @@ CommandRowRepeatResult = TypedDict("CommandRowRepeatResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.15.1, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`.
+# Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.16.0, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`.
 CommandDatabaseSettings = TypedDict("CommandDatabaseSettings", {
     "action": Required[Literal["database.settings"]],
     "pageId": Required[str],
@@ -3015,7 +3015,7 @@ CommandDatabaseUpdateResult = TypedDict("CommandDatabaseUpdateResult", {
 
 }, total=False)
 
-# Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.15.1, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.
+# Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.
 CommandRowCreate = TypedDict("CommandRowCreate", {
     "action": Required[Literal["row.create"]],
     "pageId": Required[str],  # Page ID of the database
@@ -3023,17 +3023,17 @@ CommandRowCreate = TypedDict("CommandRowCreate", {
     "templateId": str,  # Record template to start from
     "rowId": str,  # Own ID (idempotent: repeating the call is a no-op)
     "timeZone": str,  # IANA time zone for the day of `now` defaults and template placeholders (default UTC)
-    "match": dict[str, Any],  # Since 0.15.1 (#1263): update the record with the same key instead of adding one
-    "createdAt": str,  # Since 0.15.1 (#1263): the original creation time (ISO 8601), API tokens with write access only
-    "ticketNumber": Union[str, int],  # Since 0.15.1 (#1263): keep this ticket number (17 or PRJ-17) when no record has it
-    "notes": list[dict[str, Any]],  # Since 0.15.1 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed.
+    "match": dict[str, Any],  # Since 0.16.0 (#1263): update the record with the same key instead of adding one
+    "createdAt": str,  # Since 0.16.0 (#1263): the original creation time (ISO 8601), API tokens with write access only
+    "ticketNumber": Union[str, int],  # Since 0.16.0 (#1263): keep this ticket number (17 or PRJ-17) when no record has it
+    "notes": list[dict[str, Any]],  # Since 0.16.0 (#1285): the record's comment history, added as imported comments of the token's person after the record was created or updated – API tokens with write access only (403). Nobody is notified, no webhook, workflow or issue sync hears of them, nothing is mailed.
 }, total=False)
 
 CommandRowCreateResult = TypedDict("CommandRowCreateResult", {
     "id": Required[str],
     "status": Literal["created", "updated", "unchanged"],  # With `match`
     "number": int,  # The kept `ticketNumber`
-    "notes": dict[str, Any],  # Since 0.15.1 (#1285): what became of the notes
+    "notes": dict[str, Any],  # Since 0.16.0 (#1285): what became of the notes
 }, total=False)
 
 # Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`.
@@ -3168,12 +3168,12 @@ CommandRowsImport = TypedDict("CommandRowsImport", {
     "timeZone": str,
     "newFields": list[dict[str, Any]],
     "match": dict[str, Any],  # #1175 (since 0.14.4): update existing records by a key column instead of only adding. A row whose key (the value of `fieldId`, compared as text without formatting, white space trimmed, letter case counting) matches exactly one record you may change updates that record: the cells the row has are written (an empty value clears it), properties without a cell keep their value. Rows without a match are added (unless `addMissing: false`). Skipped and counted in `skipped`: rows without a key (`noKey`), keys the call has more than once (`duplicateInFile`), keys several records have (`duplicateInDatabase`), records you may only read (`readOnly`) and, with `addMissing: false`, rows without a match (`notAdded`). Records hidden from you are not matched. `contents` and `documents` go only with added records; not with `ticketFloor` (400). The answer adds `updated` (records changed) and `unchanged` (matched, values already so). Changed records run their rules and workflows like an edit. Preview with `rows.import.match`.
-    "relationMatch": dict[str, str],  # #1268 (since 0.15.1): link relations by another property of their database instead of by record id. Maps a relation property's id to the id of a property of the database it points to (text, number, select, URL, e-mail, phone or ticket number; one you may read). The rows' cells of that relation property then hold values of that property: a text (split at commas, as a CSV cell; a value with a comma that a record has stays whole) or a list of texts. Compared as the key of `match` (text without formatting, white space trimmed, letter case counting; a ticket number as `PRJ-17` or `17`), except e-mail addresses: letter case and a leading `mailto:` do not count. Each value that exactly one record you may read has links that record; values that no record or several records have leave their link out and are counted in `relations`. Never creates records in the other database. At most 50 relation properties. Preview with `rows.import.relations`.
+    "relationMatch": dict[str, str],  # #1268 (since 0.16.0): link relations by another property of their database instead of by record id. Maps a relation property's id to the id of a property of the database it points to (text, number, select, URL, e-mail, phone or ticket number; one you may read). The rows' cells of that relation property then hold values of that property: a text (split at commas, as a CSV cell; a value with a comma that a record has stays whole) or a list of texts. Compared as the key of `match` (text without formatting, white space trimmed, letter case counting; a ticket number as `PRJ-17` or `17`), except e-mail addresses: letter case and a leading `mailto:` do not count. Each value that exactly one record you may read has links that record; values that no record or several records have leave their link out and are counted in `relations`. Never creates records in the other database. At most 50 relation properties. Preview with `rows.import.relations`.
     "ticketFloor": int,  # #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).
-    "keepTicketNumbers": bool,  # Since 0.15.1 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number.
-    "createdAt": list[Optional[str]],  # Since 0.15.1 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).
-    "notes": list[Optional[list[dict[str, Any]]]],  # Since 0.15.1 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes.
-    "report": bool,  # Since 0.15.1 (#1263): answer `results`, what became of each row
+    "keepTicketNumbers": bool,  # Since 0.16.0 (#1263), instead of `ticketFloor` (400 with both), also with `match`: each added record keeps the number in its ticket number property's cell (17, 0042 or PRJ-17; the number counts under the database's prefix). A number a record already has (or an earlier row of the call) and an unreadable value add nothing for that row – `ticketTaken` and `ticketInvalid` in `results`; an empty cell gets the next number. The counter moves past the highest kept number. Updated records keep their numbers. 400 when the database has no ticket number.
+    "createdAt": list[Optional[str]],  # Since 0.16.0 (#1263): the records' original creation times by index (ISO 8601, a time without zone counts as UTC; `null`: now) – API tokens with write access only (403), not in the future and not before 1970 (400). Only for added records; an updated record keeps its own. The activity log notes it (`row.import.createdAt`).
+    "notes": list[Optional[list[dict[str, Any]]]],  # Since 0.16.0 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes.
+    "report": bool,  # Since 0.16.0 (#1263): answer `results`, what became of each row
 }, total=False)
 
 CommandRowsImportResult = TypedDict("CommandRowsImportResult", {
@@ -3204,7 +3204,7 @@ CommandRowsImportMatchResult = TypedDict("CommandRowsImportMatchResult", {
     "ambiguousKeys": Required[list[str]],
 }, total=False)
 
-# Preview the links of a relation column matched by another property. #1268 (since 0.15.1): needs edit rights on the database and write access to the relation property; the database it points to must be one you may read. For the cells of a file's relation column (`values`, as `rows.import` with `relationMatch` reads them) and a property of the other database (`propertyId`), answers how many values exactly one record you may read has (`matched`), how many none (`missing`) and how many several (`ambiguous`), each value counted once, with the first 20 of the values not found and not clear. Changes nothing.
+# Preview the links of a relation column matched by another property. #1268 (since 0.16.0): needs edit rights on the database and write access to the relation property; the database it points to must be one you may read. For the cells of a file's relation column (`values`, as `rows.import` with `relationMatch` reads them) and a property of the other database (`propertyId`), answers how many values exactly one record you may read has (`matched`), how many none (`missing`) and how many several (`ambiguous`), each value counted once, with the first 20 of the values not found and not clear. Changes nothing.
 CommandRowsImportRelations = TypedDict("CommandRowsImportRelations", {
     "action": Required[Literal["rows.import.relations"]],
     "pageId": Required[str],  # Page ID of the database
@@ -3221,7 +3221,7 @@ CommandRowsImportRelationsResult = TypedDict("CommandRowsImportRelationsResult",
     "ambiguousValues": Required[list[str]],
 }, total=False)
 
-# Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). Since 0.15.1 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as "Name (imported)" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`).
+# Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author). Since 0.16.0 (#1263) API tokens with write access import a comment's history (403 for others): `createdAt`, its original time (ISO 8601, not in the future and not before 1970), and `authorName`, the original author's name (1–100 characters), shown as "Name (imported)" (`importedAuthor`) – never as a member; the comment belongs to the token's person. An imported comment notifies nobody (also not people it mentions), sends no webhook, starts no workflow, is not synced to a linked issue and can't be an `external_reply` (400); the activity log notes it (`comment.import`).
 CommandCommentCreate = TypedDict("CommandCommentCreate", {
     "action": Required[Literal["comment.create"]],
     "pageId": Required[str],
@@ -3229,17 +3229,17 @@ CommandCommentCreate = TypedDict("CommandCommentCreate", {
     "body": Required[str],
     "content": dict[str, Any],
     "kind": Literal["internal", "external_reply"],  # `external_reply`: send to the record's requester by e-mail (#1093)
-    "createdAt": str,  # Since 0.15.1 (#1263): the comment's original time (ISO 8601), API tokens with write access only
-    "authorName": str,  # Since 0.15.1 (#1263): the original author's name, shown as "Name (imported)"
-    "internal": bool,  # Since 0.15.1 (#1285): an imported internal note – marked "Internal", never shown to the workspace's guests; API tokens with write access only
-    "system": bool,  # Since 0.15.1 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only
-    "externalId": Union[str, int],  # Since 0.15.1 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true`
+    "createdAt": str,  # Since 0.16.0 (#1263): the comment's original time (ISO 8601), API tokens with write access only
+    "authorName": str,  # Since 0.16.0 (#1263): the original author's name, shown as "Name (imported)"
+    "internal": bool,  # Since 0.16.0 (#1285): an imported internal note – marked "Internal", never shown to the workspace's guests; API tokens with write access only
+    "system": bool,  # Since 0.16.0 (#1285): an imported system line, shown muted like the record's activity; API tokens with write access only
+    "externalId": Union[str, int],  # Since 0.16.0 (#1285): the comment's id in the other tool; when the page or record already has it, nothing is added and the answer is that comment's `id` with `skipped: true`
 }, total=False)
 
 CommandCommentCreateResult = TypedDict("CommandCommentCreateResult", {
     "id": Required[str],
     "kind": Literal["external_reply"],
-    "skipped": Literal[True],  # Since 0.15.1 (#1285): `externalId` was imported before
+    "skipped": Literal[True],  # Since 0.16.0 (#1285): `externalId` was imported before
 }, total=False)
 
 # Resolve or reopen a comment
@@ -4861,6 +4861,24 @@ WidgetOptionsQuery = TypedDict("WidgetOptionsQuery", {
     "lang": str,  # Language of the titles (de, en, fr); the profile's language wins
 }, total=False)
 
+WatchTokenRevokeQuery = TypedDict("WatchTokenRevokeQuery", {
+    "id": str,  # The watch entry to revoke (phone or settings)
+}, total=False)
+
+WatchPinRemoveQuery = TypedDict("WatchPinRemoveQuery", {
+    "id": Required[str],  # The pin
+}, total=False)
+
+WatchSnapshotQuery = TypedDict("WatchSnapshotQuery", {
+    "today": str,  # The watch's day (YYYY-MM-DD)
+    "zone": str,  # IANA time zone
+    "lang": str,  # Language (de, en, fr); the profile's language wins
+}, total=False)
+
+WatchAudioForm = TypedDict("WatchAudioForm", {
+    "file": Required[FormFile],
+}, total=False)
+
 IntentPagesQuery = TypedDict("IntentPagesQuery", {
     "q": str,  # Part of the title
     "ids": str,  # Comma-separated page IDs
@@ -5248,11 +5266,11 @@ class FlowplanClient:
         return self._json("GET", "/api/ai/quota", headers=headers)
 
     def my_clock(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Your time format and the clock it resolves to — Since 0.15.1 (#1276). `clock`: your setting under Settings → Appearance & language → Time format (`auto`, `24` or `12`). `hours24`: the clock the server uses for you now – your setting; on `auto` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; `null` when none is known. With a personal API token, the session or an app's device token. Answered with `Cache-Control: no-store`. (GET /api/me/clock)"""
+        """Your time format and the clock it resolves to — Since 0.16.0 (#1276). `clock`: your setting under Settings → Appearance & language → Time format (`auto`, `24` or `12`). `hours24`: the clock the server uses for you now – your setting; on `auto` the clock your devices last reported (PUT /api/me/device-clock), else the regional format of the request's Accept-Language, else what your language uses; `null` when none is known. With a personal API token, the session or an app's device token. Answered with `Cache-Control: no-store`. (GET /api/me/clock)"""
         return self._json("GET", "/api/me/clock", headers=headers)
 
     def report_device_clock(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> None:
-        """Report the clock of your device — Since 0.15.1 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute. (PUT /api/me/device-clock)"""
+        """Report the clock of your device — Since 0.16.0 (#1276). `hours24`: whether the device shows times in 24 hours. The server keeps the last value reported per person and uses it on `auto` where no request says (push, e-mail, chat apps, Live Activities). The web app, the desktop app and the iPhone, iPad and Android app send it when it changes. With an app's device token, the session or a personal API token with write access. At most 30 per minute. (PUT /api/me/device-clock)"""
         self.request("PUT", "/api/me/device-clock", json_body=body, headers=headers)
 
     def transcription_quota(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5420,7 +5438,7 @@ class FlowplanClient:
         return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/activity", query=dict(query) if query else None, headers=headers)
 
     def row_sla(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """The SLA of a record — Since 0.15.1 (#1264). For whoever may read the record and the database's SLA property. `enabled`: the database tracks SLA; `tracked`: the record has a clock (records created before SLA was switched on have none). `state` (`ok`, `risk`, `missed`, `paused`, `met`; null without a target), `active` the target that counts now (`response` until the first response, then `resolution`), `left` its working time left in ms (negative: overdue by), `running` whether it counts down (not paused or finished), `due` the moment it runs out if nothing pauses it, the times the clock `startedAt`, was answered (`respondedAt`), resolved (`resolvedAt`) and is paused since (`pausedSince`), and per target (`targets.response`, `targets.resolution`) the `target` and `left` in ms and whether it is `done`, `met`, `missed` or at `risk`. (GET /api/pages/{pageId}/rows/{rowId}/sla)"""
+        """The SLA of a record — Since 0.16.0 (#1264). For whoever may read the record and the database's SLA property. `enabled`: the database tracks SLA; `tracked`: the record has a clock (records created before SLA was switched on have none). `state` (`ok`, `risk`, `missed`, `paused`, `met`; null without a target), `active` the target that counts now (`response` until the first response, then `resolution`), `left` its working time left in ms (negative: overdue by), `running` whether it counts down (not paused or finished), `due` the moment it runs out if nothing pauses it, the times the clock `startedAt`, was answered (`respondedAt`), resolved (`resolvedAt`) and is paused since (`pausedSince`), and per target (`targets.response`, `targets.resolution`) the `target` and `left` in ms and whether it is `done`, `met`, `missed` or at `risk`. (GET /api/pages/{pageId}/rows/{rowId}/sla)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/sla", headers=headers)
 
     def row_unlinked_mentions(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5688,7 +5706,7 @@ class FlowplanClient:
         return self._json("POST", "/api/pdf-files", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def pdf_template_preview(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
-        """Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview)"""
+        """Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 10 seconds, 30 previews per minute, one PDF at a time per person (a second one while yours is made or waiting answers 429). A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview)"""
         return self._bytes("POST", "/api/pdf-templates/preview", json_body=body, headers=headers)
 
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
@@ -5899,6 +5917,42 @@ class FlowplanClient:
         """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
         return self._json("POST", "/api/mobile/widgets/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
+    def watch_token_create(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Issue a token for a watch — Since 0.16.0. From the phone app (session or device token). Shown once; reaches only the watch endpoints; ends with the phone's session, on revocation or after 90 idle days. 10 watches per account, 10 requests per hour. (POST /api/watch/token)"""
+        return self._json("POST", "/api/watch/token", json_body=body, headers=headers)
+
+    def watch_token_revoke(self, query: Optional["WatchTokenRevokeQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Sign a watch out — Since 0.16.0. The watch itself, or the phone with `id`. (DELETE /api/watch/token)"""
+        return self._json("DELETE", "/api/watch/token", query=dict(query) if query else None, headers=headers)
+
+    def watch_devices(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The person's watches — Since 0.16.0. (GET /api/watch/devices)"""
+        return self._json("GET", "/api/watch/devices", headers=headers)
+
+    def watch_pins(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The quick actions pinned for the watch — Since 0.16.0. (GET /api/watch/pins)"""
+        return self._json("GET", "/api/watch/pins", headers=headers)
+
+    def watch_pin_create(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Pin a database property for the watch — Since 0.16.0. A record's property (`rowId`), a view's first 8 records (`viewId`) or a habit database (`kind: "habits"`); checkbox, select, number or text the person may change. At most 20. (POST /api/watch/pins)"""
+        return self._json("POST", "/api/watch/pins", json_body=body, headers=headers)
+
+    def watch_pin_remove(self, query: "WatchPinRemoveQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Remove a pinned quick action — Since 0.16.0. (DELETE /api/watch/pins)"""
+        return self._json("DELETE", "/api/watch/pins", query=dict(query) if query else None, headers=headers)
+
+    def watch_snapshot(self, query: Optional["WatchSnapshotQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Everything the watch shows — Since 0.16.0. Tasks, events, timer, focus, unread chat and mentions, approvals, journal, habits and quick actions the person may see; end-to-end encrypted spaces left out. `ETag`/304. 60 per minute. (GET /api/watch/snapshot)"""
+        return self._json("GET", "/api/watch/snapshot", query=dict(query) if query else None, headers=headers)
+
+    def watch_actions(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """What the watch does, as a batch — Since 0.16.0. Up to 25 actions with a `clientId` each, run on their own with the person's rights; one result per action. A repeated `clientId` (7 days) answers the stored result with `replayed: true`, another action under it 422. 30 per minute. (POST /api/watch/actions)"""
+        return self._json("POST", "/api/watch/actions", json_body=body, headers=headers)
+
+    def watch_audio(self, form: "WatchAudioForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Upload a voice note before its capture — Since 0.16.0. One audio `file` (25 MB); its `audioId` goes into a `capture` action within a day. (POST /api/watch/audio)"""
+        return self._json("POST", "/api/watch/audio", form=dict(form), headers=headers)
+
     def intent_pages(self, query: Optional["IntentPagesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Pages to open from Siri and Shortcuts — At most 20 readable pages across the person's workspaces: whose title contains `q`, the ones listed in `ids`, or – without either – favorites and recently opened pages. Nothing of end-to-end encrypted spaces. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/intents/pages)"""
         return self._json("GET", "/api/mobile/intents/pages", query=dict(query) if query else None, headers=headers)
@@ -6024,19 +6078,19 @@ class FlowplanClient:
         return self._json("POST", "/api/workflow-approvals/" + _p(approval_id), json_body=body, headers=headers)
 
     def device_calendar_sync(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Bring a calendar of a phone or Mac into a database — Since 0.15.1. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync)"""
+        """Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync)"""
         return self._json("POST", "/api/device-calendars/sync", json_body=body, headers=headers)
 
     def device_calendar_links(self, headers: Optional[dict[str, str]] = None) -> list[dict[str, Any]]:
-        """The caller's device calendars — Since 0.15.1. Every calendar of the caller's devices that is brought into a database, with the last sync and the number of events. Answered with `Cache-Control: no-store`. (GET /api/device-calendars)"""
+        """The caller's device calendars — Since 0.16.0. Every calendar of the caller's devices that is brought into a database, with the last sync and the number of events. Answered with `Cache-Control: no-store`. (GET /api/device-calendars)"""
         return self._json("GET", "/api/device-calendars", headers=headers)
 
     def device_calendar_unlink(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Disconnect a device calendar — Since 0.15.1. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars)"""
+        """Disconnect a device calendar — Since 0.16.0. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars)"""
         return self._json("DELETE", "/api/device-calendars", json_body=body, headers=headers)
 
     def device_calendar_unlink_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Disconnect a device calendar (POST) — Since 0.15.1. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink)"""
+        """Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink)"""
         return self._json("POST", "/api/device-calendars/unlink", json_body=body, headers=headers)
 
     def mcp(self, body: "McpRequest", headers: Optional[dict[str, str]] = None) -> "McpResponse":

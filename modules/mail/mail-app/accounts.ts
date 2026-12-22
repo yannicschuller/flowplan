@@ -8,6 +8,7 @@
 import { z } from "zod";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { UNIFIED } from "@/modules/shared/mail-app-route";
+import { emptyOrganise, normalizeOrganise, type OrganiseState } from "./organise";
 
 export type MailAuth =
   | { kind: "password"; password: string }
@@ -28,8 +29,15 @@ export type MailAccount = {
   imap: MailServer & { port: 993 };
   smtp: MailServer & { port: 465 | 587 };
   auth: MailAuth;
-  // Plain text added below new mails and replies.
+  // Plain text added to new mails, replies and forwards (for an HTML
+  // signature its text, written by the account dialog).
   signature: string;
+  // An HTML signature (sanitized when saved and again when sent): the HTML
+  // part of a mail gets it in place of the text one. Empty: plain text.
+  signatureHtml: string;
+  // Replies and forwards: the signature right below one's own text, above
+  // the quote ("above"), or at the very end ("below").
+  signaturePlacement: "above" | "below";
   // The provider files sent mail itself (Gmail, Microsoft 365): no copy
   // is appended to "Gesendet".
   sentSavedByServer: boolean;
@@ -47,7 +55,18 @@ export type MailSettings = {
   undoSeconds: number;
   // Browser notifications for new mail while Flowplan is open.
   notify: boolean;
+  // A Flowplan database of contacts (its title and e-mail properties), or
+  // null: its records suggest addresses in the editor, and an invitation's
+  // attendees are matched with them.
+  contactsDatabase: string | null;
 };
+
+// A text snippet ("Textbaustein"), inserted in the editor with "/" and its
+// name or from the picker. With a subject it is a mail template
+// ("Vorlage", #1441): inserting it also fills an empty subject, and serial
+// mail starts from it. Text and subject may hold placeholders from a
+// record ({First name}, {Company|there}, modules/mail/mail-app/placeholders.ts).
+export type MailSnippet = { id: string; name: string; text: string; subject?: string };
 
 // Addresses one wrote to, for the autocomplete (modules/mail/mail-app/addresses.ts).
 export type RecentAddress = { address: string; name: string; at: number; count: number };
@@ -57,16 +76,25 @@ export type MailVaultContents = {
   accounts: MailAccount[];
   settings: MailSettings;
   recents: RecentAddress[];
+  snippets: MailSnippet[];
+  // Filter rules, mails to send later, snoozed mails and follow-up
+  // reminders (modules/mail/mail-app/organise.ts).
+  organise: OrganiseState;
 };
 
-export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false };
+export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
 export const UNDO_CHOICES = [0, 5, 10, 20, 30] as const;
 export const MAX_ACCOUNTS = 20;
 export const MAX_RECENTS = 300;
 export const MAX_REMOTE_SENDERS = 500;
 export const SIGNATURE_MAX = 2000;
+export const SIGNATURE_HTML_MAX = 20_000;
+export const MAX_SNIPPETS = 200;
+export const SNIPPET_NAME_MAX = 80;
+export const SNIPPET_TEXT_MAX = 5000;
+export const SNIPPET_SUBJECT_MAX = 300;
 
-export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [] });
+export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], snippets: [], organise: emptyOrganise() });
 
 // A new account's id: 12 random letters and digits (never "all", the
 // unified inbox's address).
@@ -117,6 +145,8 @@ const mailAccount = z
     name: text(200),
     label: text(100),
     signature: text(SIGNATURE_MAX),
+    signatureHtml: text(SIGNATURE_HTML_MAX),
+    signaturePlacement: z.enum(["above", "below"]).catch("above"),
     sentSavedByServer: z.boolean().catch(false),
   })
   .transform(
@@ -129,6 +159,8 @@ const mailAccount = z
       smtp: { host: a.smtp.host, port: a.smtp.port, user: a.smtp.user },
       auth: a.auth,
       signature: a.signature,
+      signatureHtml: a.signatureHtml,
+      signaturePlacement: a.signaturePlacement,
       sentSavedByServer: a.sentSavedByServer,
     }),
   );
@@ -149,12 +181,21 @@ const mailSettings = z
       .refine((seconds) => UNDO_CHOICES.some((choice) => choice === seconds))
       .catch(DEFAULT_SETTINGS.undoSeconds),
     notify: z.boolean().catch(false),
+    contactsDatabase: z.string().regex(/^[\w-]{1,64}$/).nullable().catch(null),
   })
   .catch(() => ({ ...DEFAULT_SETTINGS, remoteSenders: [] }));
 const recentAddress = z
   .looseObject({ address: z.string(), name: text(200), at: z.unknown().optional(), count: z.unknown().optional() })
   .transform((x): RecentAddress => ({ address: x.address.toLowerCase().slice(0, 320), name: x.name, at: Number(x.at) || 0, count: Math.max(1, Number(x.count) || 1) }));
-const vaultContents = z.object({ accounts: kept(mailAccount), settings: mailSettings, recents: kept(recentAddress) }).catch(() => ({ accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [] }));
+const mailSnippet = z
+  .object({ id: z.string().regex(/^[a-z0-9]{1,32}$/), name: text(SNIPPET_NAME_MAX).transform((name) => name.trim()).refine((name) => !!name), text: text(SNIPPET_TEXT_MAX), subject: text(SNIPPET_SUBJECT_MAX) })
+  .transform((x): MailSnippet => {
+    const subject = x.subject.replace(/[\r\n]+/g, " ").trim();
+    return { id: x.id, name: x.name, text: x.text, ...(!!subject && { subject }) };
+  });
+const vaultContents = z
+  .object({ accounts: kept(mailAccount), settings: mailSettings, recents: kept(recentAddress), snippets: kept(mailSnippet), organise: z.json().optional().catch(undefined) })
+  .catch(() => ({ accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], snippets: [], organise: undefined }));
 
 // The decrypted vault as this version understands it: unknown or broken
 // entries are left out, missing settings take their defaults.
@@ -170,6 +211,13 @@ export function normalizeContents(raw: JsonValue): MailVaultContents {
   }
   out.settings = parsed.settings;
   out.recents = parsed.recents.slice(0, MAX_RECENTS);
+  const names = new Set<string>();
+  for (const snippet of parsed.snippets) {
+    if (names.has(snippet.id) || out.snippets.length >= MAX_SNIPPETS) continue;
+    names.add(snippet.id);
+    out.snippets.push(snippet);
+  }
+  out.organise = normalizeOrganise(parsed.organise);
   return out;
 }
 

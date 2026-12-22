@@ -83,6 +83,8 @@ import { blocksToTabs, tabsToBlocks } from "@/modules/document-model/tabs-comman
 import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels  } from "@/modules/document-model/block-colors";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
+import { windowRange } from "@/modules/documents/block-window";
 import * as pmView from "@tiptap/pm/view";
 import type { Node as PMNode, ResolvedPos, Slice } from "@tiptap/pm/model";
 import {
@@ -238,17 +240,34 @@ function firstLineCenter(editor: Editor, block: DocumentBlock, rect: DOMRect, do
 // The ⠿ of the handle, drawn (#226): the braille character sat about 3 px
 // above the middle of its line box in every font, so the handle looked
 // higher than the text it belongs to. Eight dots, symmetric around the
-// centre of the box, which the flex button puts on its own centre.
-function HandleDots() {
-  return (
-    <svg className="document-block-handle-dots" width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true">
-      {[1.45, 5.15, 8.85, 12.55].flatMap((cy) => [1.45, 6.55].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.35" />))}
-    </svg>
-  );
-}
+// centre of the box, which the flex button puts on its own centre – one
+// element with the dots as its mask (app/globals.css, #1416: eight SVG
+// circles per handle were more than half the elements of a long page).
 // One element for every handle: React skips it on each render of the
 // handles instead of rendering 150 icons per keystroke.
-const HANDLE_DOTS = <HandleDots />;
+const HANDLE_DOTS = <span className="document-block-handle-dots" aria-hidden="true" />;
+// Only the blocks within a screen above and below what shows get measured
+// and a handle (#1415, #1416): a long page measured all 8,000 blocks per
+// keystroke and drew a handle for each. Scrolling measures again.
+const WINDOW_SCREENS = 1;
+// A keystroke only changes text inside one text block (#1415): the blocks
+// keep their places, their positions follow the change, and the layout is
+// measured once typing pauses.
+function typingOnly(tr: Transaction) {
+  if (!tr.docChanged || tr.getMeta(BLOCK_MOVE_META) || tr.getMeta(BLOCK_SELECTION_META)) return false;
+  return tr.steps.every((step, i) => {
+    if (!(step instanceof ReplaceStep) || step.slice.openStart || step.slice.openEnd) return false;
+    let inline = true;
+    step.slice.content.forEach((node) => {
+      if (!node.isInline) inline = false;
+    });
+    const $from = tr.docs[i].resolve(step.from);
+    return inline && $from.parent.isTextblock && $from.sameParent(tr.docs[i].resolve(step.to));
+  });
+}
+// What a block's handle needs beside its box, kept per element (#1415):
+// read again only when the block's node or size changed.
+type Measured = { node: object; parent: object | null; width: number; height: number; line: number; rtl: boolean; indent: number };
 // A handle's key: its block's node. ProseMirror keeps the node objects of
 // the blocks a change did not touch, so typing in one block keeps the
 // handles of all others (keyed by position, every later block's handle was
@@ -476,10 +495,28 @@ export function DocumentBlockControls({
   const setDrop = (next: DropLine | null) => setDropLine((previous) => (sameDropLine(previous, next) ? previous : next));
   useSubscription(() => {
     if (!editor || !surface.current) return () => {};
-    let frame = 0;
-    const refresh = () => {
+    let frame = 0,
+      idle = 0,
+      idleSince = 0;
+    // Per element: what is read again only when its block changed.
+    let measured = new WeakMap<HTMLElement, Measured>();
+    const now = () => {
+      clearTimeout(idle);
+      idle = idleSince = 0;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
+    };
+    // While typing, the measurement waits for a pause (at most half a
+    // second); scrolling, observers and other changes join it.
+    const refresh = () => {
+      if (!idle) now();
+    };
+    const typed = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(idle);
+      const at = performance.now();
+      if (!idleSince) idleSince = at;
+      idle = window.setTimeout(now, Math.max(0, Math.min(150, idleSince + 500 - at)));
     };
     const measure = () => {
       const host = surface.current;
@@ -512,12 +549,36 @@ export function DocumentBlockControls({
         }
       };
       const origin = host.getBoundingClientRect();
-      const next = documentBlocks(editor.state.doc).flatMap((b) => {
+      const doc = editor.state.doc;
+      const all = documentBlocks(doc);
+      // The window: a screen above and below what shows. The top-level
+      // blocks lie in order, found by halving (#1415); the blocks inside
+      // them are kept or left by their own box below.
+      const screen = window.innerHeight || document.documentElement.clientHeight;
+      const above = -screen * WINDOW_SCREENS,
+        below = screen * (1 + WINDOW_SCREENS);
+      const top = all.filter((b) => b.parentPos === -1);
+      const boxOf = (b: DocumentBlock) => {
+        const dom = editor.view.nodeDOM(b.pos);
+        if (!(dom instanceof HTMLElement)) return null;
+        const rect = dom.getBoundingClientRect();
+        return rect.height || rect.width ? rect : null;
+      };
+      const [first, last] = windowRange(top.length, (i) => boxOf(top[i]), above, below);
+      const from = first < last ? top[first].pos : 0,
+        to = first < last ? top[last - 1].end : 0;
+      // Chosen blocks keep their handle (the menu opens at it, "/" too; a
+      // dragged handle holds the pointer while the page scrolls away).
+      const keep = new Set(selected.current.length > 64 && !dragging.current ? [Math.min(...selected.current)] : selected.current);
+      const next = all.flatMap((b) => {
+        const kept = keep.has(b.pos);
+        if ((b.pos < from || b.pos >= to) && !kept) return [];
         if (inClosedToggle(editor, b.pos)) return [];
         const dom = editor.view.nodeDOM(b.pos);
         if (!(dom instanceof HTMLElement)) return [];
         const rect = dom.getBoundingClientRect();
         if (!rect.height || !rect.width) return [];
+        if (!kept && (rect.bottom < above || rect.top > below)) return [];
         const glide = glideOf(dom),
           dx = glide?.x ?? 0,
           dy = glide?.y ?? 0;
@@ -526,9 +587,24 @@ export function DocumentBlockControls({
         const list = listItems.includes(b.node.type.name)
           ? editor.view.nodeDOM(b.parentPos)
           : null;
-        const rtl = getComputedStyle(dom).direction === "rtl";
         const listRect = list instanceof HTMLElement ? list.getBoundingClientRect() : null;
         const left = listRect ? listRect.left : rect.left;
+        // Its direction, indent and first line: the same as last time while
+        // its node (and the one around it) and its size are (#1415).
+        const parent = b.parentPos >= 0 ? doc.nodeAt(b.parentPos) : null;
+        let known = measured.get(dom);
+        if (!known || glide || known.node !== b.node || known.parent !== parent || known.width !== rect.width || known.height !== rect.height) {
+          known = {
+            node: b.node,
+            parent,
+            width: rect.width,
+            height: rect.height,
+            line: firstLineCenter(editor, b, rect, dom) - rect.top,
+            rtl: getComputedStyle(dom).direction === "rtl",
+            indent: b.node.attrs.indent ? parseFloat(getComputedStyle(dom).paddingInlineStart) || 0 : 0,
+          };
+          measured.set(dom, known);
+        }
         return [
           {
             ...b,
@@ -536,18 +612,18 @@ export function DocumentBlockControls({
             right: (listRect ? listRect.right : rect.right) - origin.left - dx,
             top: rect.top - origin.top - dy,
             width: rect.width,
-            rtl,
+            rtl: known.rtl,
             height: rect.height,
-            handleTop: firstLineCenter(editor, b, rect, dom) - origin.top - 14 - dy,
+            handleTop: rect.top + known.line - origin.top - 14 - dy,
             glide: glide?.animation,
-            indent: b.node.attrs.indent ? parseFloat(getComputedStyle(dom).paddingInlineStart) || 0 : 0,
+            indent: known.indent,
             front:
               b.index === 0 &&
               b.node.type.name === "paragraph" &&
               b.parentPos >= 0 &&
-              FRONTED.includes(editor.state.doc.nodeAt(b.parentPos)?.type.name || ""),
+              FRONTED.includes(parent?.type.name || ""),
             boxed: (() => {
-              const $pos = editor.state.doc.resolve(b.pos);
+              const $pos = doc.resolve(b.pos);
               for (let d = $pos.depth; d > 0; d--) if (BOXES.includes($pos.node(d).type.name)) return true;
               return false;
             })(),
@@ -587,8 +663,23 @@ export function DocumentBlockControls({
         const positions = explicit ?? bookmarks.current.map((bookmark) => bookmark.pos);
         selected.current = positions;
         setSelectionPositions(positions);
+        // Typing: the handles' blocks follow the change at once (their
+        // positions; the layout is read once typing pauses, #1415).
+        if (typingOnly(tr) && !dragging.current) {
+          geometry.current = geometry.current.flatMap((b) => {
+            const pos = tr.mapping.map(b.pos),
+              node = tr.doc.nodeAt(pos);
+            return node ? [{ ...b, pos, node, end: tr.mapping.map(b.end), parentPos: b.parentPos < 0 ? -1 : tr.mapping.map(b.parentPos) }] : [];
+          });
+          setBlocks(geometry.current);
+          return typed();
+        }
         setTick((t) => t + 1);
+        return now();
       }
+      // The selection alone moves no block: it joins a measurement typing
+      // put off (the caret's handle shows at once).
+      if (idle) setTick((t) => t + 1);
       refresh();
     };
     const resize = new ResizeObserver(refresh);
@@ -602,7 +693,12 @@ export function DocumentBlockControls({
       attributes: true,
     });
     editor.on("transaction", transaction);
-    window.addEventListener("resize", refresh);
+    // Another width or font: every block is read again.
+    const resized = () => {
+      measured = new WeakMap();
+      refresh();
+    };
+    window.addEventListener("resize", resized);
     window.addEventListener("scroll", refresh, true);
     const cancelDrag = () => {
       dragging.current = null;
@@ -619,10 +715,11 @@ export function DocumentBlockControls({
       window.removeEventListener("keydown", escape);
       window.removeEventListener("blur", cancelDrag);
       cancelAnimationFrame(frame);
+      clearTimeout(idle);
       resize.disconnect();
       mutation.disconnect();
       editor.off("transaction", transaction);
-      window.removeEventListener("resize", refresh);
+      window.removeEventListener("resize", resized);
       window.removeEventListener("scroll", refresh, true);
       dragging.current = null;
     };
@@ -1136,12 +1233,19 @@ export function DocumentBlockControls({
   // browser's): the menu of its handle, at the pointer.
   // A right click on a page link (#1000): "Als Karte" / "Als Chip" for
   // that link, in the menu of the block it is in.
+  // The blocks around an element of the text, by its position: asking every
+  // block of a long page for its element took seconds (#1415).
+  const around = (element: Element) => {
+    if (!editor?.view.dom.contains(element)) return [];
+    const at = editor.view.posAtDOM(element, 0);
+    return all.filter((b) => b.pos <= at && at <= b.end);
+  };
   const onCardMenu = useEffectEvent((event: MouseEvent) => {
     const target = event.target instanceof Element ? event.target : null;
     const chip = target?.closest<HTMLElement>("a[data-page-link]");
     if (chip && editor?.isEditable && !picking && !event.shiftKey && editor.view.dom.contains(chip)) {
       // The innermost block with a handle that holds the link.
-      const block = all.filter((b) => editor.view.nodeDOM(b.pos)?.contains(chip)).sort((a, b) => b.pos - a.pos)[0];
+      const block = around(chip).filter((b) => editor.view.nodeDOM(b.pos)?.contains(chip)).sort((a, b) => b.pos - a.pos)[0];
       const handle = block && surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
       const pos = block && chipsIn(editor.state.doc, [{ from: block.pos, to: block.pos + block.node.nodeSize }]).find((c) => editor.view.nodeDOM(c.pos) === chip)?.pos;
       if (!block || !handle || pos === undefined) return;
@@ -1160,7 +1264,7 @@ export function DocumentBlockControls({
     if (!editor?.isEditable || picking || event.shiftKey || !card || !editor.view.dom.contains(card)) return;
     if (target!.closest("img, video, audio, canvas, iframe, object, embed")) return;
     // The node view's outer element holds the card.
-    const block = all.find((b) => b.node.type.name === "media" && editor.view.nodeDOM(b.pos)?.contains(card));
+    const block = around(card).find((b) => b.node.type.name === "media" && editor.view.nodeDOM(b.pos)?.contains(card));
     const handle = block && surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
     if (!block || !handle) return;
     event.preventDefault();

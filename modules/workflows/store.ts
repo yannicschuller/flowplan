@@ -700,7 +700,7 @@ export async function startTestRun(user: Identity, raw: Parameters<CommandRunner
   const node = graph.nodes.find((n) => (b.nodeId ? n.id === b.nodeId : isTrigger(n.type)));
   if (!node || !isTrigger(node.type)) throw new HttpError(400, "Kein Auslöser.");
   const spec = nodeSpec(node.type)!;
-  const tester: Identity = { ...user, isAdmin: false, groups: [] };
+  const tester: Identity = { ...user, isAdmin: false, groups: [], workflowRun: true };
   let triggerValue: ReturnType<typeof sampleOutput>;
   const d = b.data;
   if (d.kind === "custom") triggerValue = d.output;

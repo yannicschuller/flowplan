@@ -7,6 +7,7 @@ import type { Identity, Row } from "../modules/shared/types";
 import {
   applyQueue,
   mergeChange,
+  recreatedCells,
   retryLater,
   withoutConflict,
   type Conflict,
@@ -179,4 +180,26 @@ test("records created offline keep their id and repeats are harmless", async () 
     async () => await create(other),
     (e: any) => e.status === 409,
   );
+});
+
+test("a record deleted elsewhere comes back whole (#1412)", () => {
+  const fields = [
+    { id: "title", type: "text" },
+    { id: "status", type: "select" },
+    { id: "notes", type: "text" },
+    { id: "made", type: "created_at" },
+    { id: "secret", type: "text" },
+    { id: "link", type: "relation" },
+  ] as const;
+  const change = {
+    ...update({ status: "Done" }, { status: "Open" }),
+    snapshot: { title: "Order 7", status: "Open", notes: "Call first", made: "x", secret: "s", link: ["r2"] },
+  };
+  assert.deepEqual(recreatedCells(change, null, [...fields], ["secret"]), { title: "Order 7", status: "Done", notes: "Call first", link: ["r2"] });
+  // The second attempt keeps only values that stand on their own.
+  assert.deepEqual(recreatedCells(change, null, [...fields], ["secret"], true), { title: "Order 7", status: "Done", notes: "Call first" });
+  // Queued before snapshots: the offline copy's record, else what is known.
+  const old = update({ status: "Done" }, { status: "Open" });
+  assert.deepEqual(recreatedCells(old, { title: "Order 7", status: "Open" }, [...fields]), { title: "Order 7", status: "Done" });
+  assert.deepEqual(recreatedCells(old, null, [...fields]), { status: "Done" });
 });

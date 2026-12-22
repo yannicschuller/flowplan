@@ -44,7 +44,7 @@ const inEveryLanguage = (de: string, en: string) => [...new Set((["de", ...LOCAL
 // pair is also written in modules/contacts/contacts-ldap.ts and ui/contacts.tsx).
 export const missingTags = () => inEveryLanguage("Nicht mehr im Verzeichnis", "No longer in directory");
 // What a new contact is called before it has a name (modules/screens/ui/database-view.tsx).
-const newContactTitles = () => inEveryLanguage("Neuer Kontakt", "New contact");
+export const newContactTitles = () => inEveryLanguage("Neuer Kontakt", "New contact");
 
 export async function isContactsDatabase(pageId: string) {
   const [row] = await orm.select({ record_layout: databasesTable.record_layout }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);

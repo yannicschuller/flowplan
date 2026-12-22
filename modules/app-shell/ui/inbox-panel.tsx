@@ -6,7 +6,7 @@
 // inbox as a screen of its own (page-view/shell-screens.tsx).
 import { useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { Inbox } from "@/modules/notifications/ui/inbox";
+import { Inbox } from "./lazy-views";
 import { runWorkspaceAction } from "./background-tasks";
 import type { ShellModel } from "./shell-model";
 

@@ -3,7 +3,9 @@
 // without activity (keys and contents leave memory), and new mail shows as
 // a browser notification – sender and subject worked out here, never sent
 // anywhere – when the person allowed notifications, switched them on in
-// the mail settings and is not in "Nicht stören".
+// the mail settings and is not in "Nicht stören". In the desktop app, new
+// mail of the accounts switched on there is also announced by the app while
+// Flowplan is closed or mail locked (./desktop-watch.ts).
 import { z } from "zod";
 import { loadDevicePrefs, type DevicePrefs } from "@/modules/mail/mail-app/prefs";
 import { accountLabel } from "@/modules/mail/mail-app/accounts";
@@ -11,6 +13,7 @@ import { mailHash, INBOX } from "@/modules/shared/mail-app-route";
 import { senderName } from "@/modules/mail/mail-app/inbox";
 import { tr } from "@/modules/i18n/locale-tag";
 import type { MailRuntime } from "./runtime";
+import { installDesktopWatch } from "./desktop-watch";
 
 const installed = new WeakSet<MailRuntime>();
 let prefs: DevicePrefs | null = null;
@@ -47,6 +50,8 @@ async function silenced(): Promise<boolean> {
 export function installMailBackground(runtime: MailRuntime) {
   if (installed.has(runtime) || typeof window === "undefined") return;
   installed.add(runtime);
+  // The desktop app's watch while Flowplan is closed (only in the app).
+  installDesktopWatch(runtime);
 
   // ---- Auto-lock ----
   let last = Date.now();
@@ -56,7 +61,9 @@ export function installMailBackground(runtime: MailRuntime) {
   for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(type, touch, { passive: true, capture: true });
   setInterval(() => {
     const minutes = devicePrefs(runtime.userId).autoLockMinutes;
-    if (!minutes || !runtime.unlocked) return;
+    // A serial mail run (runtime.hold()) keeps it open, and counts as activity.
+    if (runtime.held) touch();
+    if (!minutes || !runtime.unlocked || runtime.held) return;
     if (Date.now() - last > minutes * 60_000) runtime.lock();
   }, 20_000);
   // Mails still in their undo time go out before the page closes; the

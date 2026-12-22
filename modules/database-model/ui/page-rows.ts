@@ -30,7 +30,6 @@ export type RowWindowInfo = {
   offset?: number;
   size?: number;
   total: number;
-  summaries?: Row["cells"];
   cursor: string;
   // What the window was loaded for (modules/databases/ui/row-window.ts windowSpec())
   // and the database's version then.

@@ -810,6 +810,226 @@
   border-top: 1px solid var(--border);
 }
 
+/* ---- Conversations (modules/mail/ui/mail-thread.tsx) ---- */
+
+.mail-thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.mail-thread-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+}
+.mail-thread-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.mail-thread-head h2:focus {
+  outline: none;
+}
+.mail-thread-count {
+  flex: none;
+  font-size: var(--text-sm);
+}
+.mail-thread-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mail-thread-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.mail-thread-line {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.mail-thread-line:hover {
+  background: var(--hover);
+}
+.mail-thread-item[data-unread] .mail-thread-from {
+  font-weight: 600;
+}
+.mail-thread-from,
+.mail-thread-snippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-thread-snippet,
+.mail-thread-date,
+.mail-thread-line svg {
+  color: var(--secondary);
+}
+.mail-reader-embedded {
+  flex: none;
+}
+.mail-reader-embedded .mail-reader-bar {
+  border-bottom: 0;
+  padding-top: 0;
+}
+.mail-reader-embedded .mail-reader-head h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+}
+.mail-reader-embedded .mail-reader-head h3:focus {
+  outline: none;
+}
+.mail-thread-sender {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mail-thread-sender svg {
+  flex: none;
+  color: var(--secondary);
+}
+.mail-reader-embedded .mail-frame {
+  flex: none;
+  height: min(36rem, 70vh);
+}
+.mail-reader-embedded .mail-text {
+  flex: none;
+  overflow: visible;
+  padding-bottom: var(--space-2);
+}
+.mail-reader-embedded .mail-attachments {
+  max-height: none;
+}
+.mail-quote-toggle {
+  align-self: flex-start;
+  margin: 0 0 var(--space-3);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--secondary);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.mail-quote-toggle:hover,
+.mail-quote-toggle[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ---- Writing: signature, snippets (modules/mail/ui/compose-helpers.tsx) ---- */
+
+.mail-signature-preview {
+  width: 100%;
+  height: 6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.mail-signature-source {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.mail-snippet-anchor {
+  position: relative;
+}
+.mail-snippet-anchor .mail-suggestions {
+  top: auto;
+  bottom: 0;
+  left: var(--space-4);
+  right: var(--space-4);
+  max-height: 16rem;
+  overflow: auto;
+}
+.mail-snippet-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--table-row-line);
+  background: var(--surface);
+}
+.mail-snippet-picker p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.mail-snippet-picker .mail-suggestions {
+  position: static;
+  max-height: 12rem;
+  overflow: auto;
+  box-shadow: none;
+}
+.mail-snippets-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+}
+.mail-snippets-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--table-row-line);
+}
+.mail-snippets-name {
+  flex: none;
+  font-weight: 600;
+}
+.mail-snippets-kind {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.mail-snippets-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.mail-snippet-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.mail-setting-note {
+  margin-top: 0;
+  font-size: var(--text-sm);
+}
+
 /* ---- Phones: the list or the reader, 44 px targets ---- */
 
 @media (max-width: 767.98px) {
@@ -834,6 +1054,16 @@
   .mail-reader-body {
     padding-left: var(--space-3);
     padding-right: var(--space-3);
+  }
+  .mail-thread-line {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .mail-thread-snippet {
+    display: none;
+  }
+  .mail-thread-list {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
   }
   .mail-form-pair {
     grid-template-columns: 1fr;
@@ -885,4 +1115,302 @@
 }
 .mail-share-candidates .mail-check {
   margin-bottom: 0;
+}
+
+/* Organising (modules/mail/ui/organise-ui.tsx, mail-extras.tsx):
+   labels, search scope, times, "Geplant", rules, invitations. */
+.mail-row-subject .mail-row-label {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+label.mail-search-scope {
+  flex-direction: row;
+  margin: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.mail-overdue-bar {
+  margin: 0 var(--space-3) var(--space-2);
+}
+.mail-time-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.mail-time-choice {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-md);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.mail-time-choice:hover {
+  background: var(--hover);
+}
+.mail-time-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.mail-time-custom label {
+  flex: 1 1 12rem;
+  margin-bottom: 0;
+}
+.mail-scheduled-list,
+.mail-rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mail-scheduled-item,
+.mail-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.mail-scheduled-item > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 16rem;
+  font-size: var(--text-sm);
+}
+.mail-scheduled-fired {
+  color: var(--warn);
+}
+.mail-rule[data-off] .mail-rule-name {
+  color: var(--secondary);
+}
+.mail-rule label.mail-check {
+  margin-bottom: 0;
+}
+.mail-rule-summary {
+  flex: 1 1 100%;
+  font-size: var(--text-sm);
+}
+.mail-rule-conditions,
+.mail-rule-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.mail-rule-condition {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.mail-rule-condition input {
+  flex: 1;
+  min-width: 0;
+}
+.mail-compose-remind {
+  font-size: var(--text-sm);
+}
+.mail-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.mail-invite-icon {
+  flex: none;
+  color: var(--blue);
+}
+.mail-invite-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.mail-invite[data-cancelled] strong {
+  text-decoration: line-through;
+}
+
+/* ---- Team inbox of shared mailboxes (modules/mail/ui/team-views.tsx, team-inbox.tsx) ---- */
+
+.mail-sidebar-assigned {
+  display: block;
+  margin: 0 var(--space-3) var(--space-1);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+.mail-team-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 var(--space-3) var(--space-2);
+}
+.mail-team-view-count {
+  color: var(--text);
+  font-weight: 600;
+}
+.mail-row-team {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--chip-gray-bg);
+  color: var(--chip-gray-fg);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-row-team[data-mine] {
+  background: var(--chip-blue-bg);
+  color: var(--chip-blue-fg);
+}
+.mail-row-team[data-status="waiting"] {
+  background: var(--chip-yellow-bg);
+  color: var(--chip-yellow-fg);
+}
+.mail-row-team[data-status="done"] {
+  background: var(--chip-green-bg);
+  color: var(--chip-green-fg);
+}
+.mail-team {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.mail-reader-pane > .mail-team:last-child {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+.mail-team-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* A row in a toolbar, not the global column label. */
+.mail-team-field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.mail-team-status {
+  display: flex;
+  gap: var(--space-1);
+}
+.mail-team-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+.mail-team-notes {
+  margin-top: var(--space-2);
+  max-height: 40vh;
+  overflow: auto;
+}
+.mail-team-notes ol {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mail-team-notes li {
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--chip-yellow-bg);
+  font-size: var(--text-md);
+}
+.mail-team-note-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.mail-team-note-head time {
+  flex: 1;
+}
+.mail-team-notes li p {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mail-team-note-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.mail-team-note-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* The invitation's people as contacts (modules/mail/ui/invite-contacts.tsx). */
+.mail-invite-people-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.mail-invite-people-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mail-invite-people-list .mail-check {
+  margin-bottom: 0;
+}
+.mail-invite-unknown,
+.mail-invite-people-list .mail-check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mail-invite-relation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mail-invite-relation p {
+  margin: 0;
 }

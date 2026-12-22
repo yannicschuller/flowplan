@@ -18,7 +18,7 @@ import { readTextLimited } from "@/modules/platform/request-body";
 import { limitAiLookup, limitAiSetup } from "@/modules/platform/action-limits";
 import { requireAdmin, requireMember, requirePage } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
-import { AI_FEATURE_IDS, AI_REASON_TEXT } from "@/modules/shared/features";
+import { AI_FEATURE_IDS, AI_REASON_TEXT, AI_RUN_FEATURE_IDS } from "@/modules/shared/features";
 import { aiBlockInfo, aiPageAccess, aiRules } from "@/modules/ai/access";
 import { aiProviderSource, aiStatus, draftProviderConfig, instanceProviderConfig, userProviderConfig } from "@/modules/ai/resolve";
 import { quotaStatus } from "@/modules/ai/quota";
@@ -179,7 +179,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ path: str
 }
 
 const runInput = z.object({
-  feature: z.enum(AI_FEATURE_IDS),
+  feature: z.enum(AI_RUN_FEATURE_IDS),
   workspaceId: z.uuid(),
   pageId: z.uuid().optional(),
   rowId: z.uuid().optional(),

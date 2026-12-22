@@ -109,8 +109,24 @@ async function invited(email: string) {
 // can sign up first and administer it. Unset, the first sign-up sets the
 // instance up as before. Administrators who come through SSO or LDAP (their
 // admin group) are not affected; later sign-ups follow the instance settings.
+// A value shorter than SETUP_TOKEN_MIN_LENGTH or one that looks like the
+// placeholder of an example file ("change-me…") protects nothing: it counts
+// as unset, with the warning at start and on the setup screen.
+export const SETUP_TOKEN_MIN_LENGTH = 16;
+const PLACEHOLDER_TOKEN = /change-?me|placeholder|example/i;
+const configuredSetupToken = () => process.env.FLOWPLAN_SETUP_TOKEN?.trim() || "";
+// A placeholder from an example file protects nothing (it is public), so it
+// counts as unset; a short token still protects the setup – treating it as
+// unset would leave the instance open – but the start log warns about it.
+export function placeholderSetupToken(value: string) {
+  return !!value && PLACEHOLDER_TOKEN.test(value);
+}
+export function shortSetupToken(value: string) {
+  return !!value && !placeholderSetupToken(value) && value.length < SETUP_TOKEN_MIN_LENGTH;
+}
 export function setupToken() {
-  return process.env.FLOWPLAN_SETUP_TOKEN?.trim() || "";
+  const token = configuredSetupToken();
+  return placeholderSetupToken(token) ? "" : token;
 }
 // No setup token while the instance's address (APP_URL) is not this machine:
 // until the first account exists, whoever reaches the address first can
@@ -130,7 +146,11 @@ export function unprotectedSetup() {
 export const SETUP_TOKEN_PLACEHOLDER = "<your FLOWPLAN_SETUP_TOKEN>";
 const setupLink = () => `${appUrl().replace(/\/$/, "")}/register?setup=${SETUP_TOKEN_PLACEHOLDER}`;
 export async function setupWarning() {
+  if (shortSetupToken(configuredSetupToken()) && localLoginEnabled() && (await firstAccount()))
+    return `Flowplan: FLOWPLAN_SETUP_TOKEN is shorter than ${SETUP_TOKEN_MIN_LENGTH} characters and easy to guess. Replace it with a long random value (openssl rand -hex 24) before you create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
   if (!unprotectedSetup() || !(await firstAccount())) return "";
+  if (placeholderSetupToken(configuredSetupToken()))
+    return `Flowplan: FLOWPLAN_SETUP_TOKEN is ignored – it is a placeholder from an example file (generate one with: openssl rand -hex 24). Until the first account exists, anyone who reaches ${appUrl()} can create the administrator or restore a backup. Set a real FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
   return `Flowplan: no FLOWPLAN_SETUP_TOKEN is set and ${appUrl()} is not a local address. Until the first account exists, anyone who reaches this address can create the administrator or restore a backup. Set FLOWPLAN_SETUP_TOKEN and create the first account via ${setupLink()} (https://docs.flowplan.org/en/configuration).`;
 }
 // The note at start while the instance is not set up yet and
@@ -602,7 +622,7 @@ export async function verifyEmail(token: string, registrant?: string | null, sig
       await orm.update(la).set({ password_hash: "", email_verified: 1 }).where(eq(la.user_id, userId));
       await orm.update(usersTable).set({ email_verified: 1 }).where(eq(usersTable.id, userId));
       // Raw: table names from a list.
-      for (const table of ["sessions", "passkeys", "api_tokens", "mobile_devices", "app_devices", "app_unlock_keys", "user_totp", "user_identities"])
+      for (const table of ["sessions", "passkeys", "api_tokens", "mobile_devices", "watch_tokens", "app_devices", "app_unlock_keys", "user_totp", "user_identities"])
         await run(`DELETE FROM ${table} WHERE user_id=?`, userId);
     });
     await keepConfirmed(userId);
@@ -739,6 +759,11 @@ async function takeChallenge(token: string | undefined, kind: ChallengeKind) {
     .returning({ challenge: c.challenge, user_id: c.user_id, expires: c.expires, kind: c.kind });
   return row && row.kind === kind && Number(row.expires) >= Date.now() ? row : null;
 }
+// The passkeys that verify the person or may (not known to lack it).
+export async function verifyingPasskeys(userId: string) {
+  const p = passkeysTable;
+  return await orm.select({ id: p.id }).from(p).where(and(eq(p.user_id, userId), or(isNull(p.user_verified), eq(p.user_verified, 1)))).orderBy(p.created_at);
+}
 export async function listPasskeys(userId: string) {
   const p = passkeysTable;
   return await orm
@@ -793,6 +818,10 @@ export async function finishPasskeyRegistration(user: Pick<User, "id">, token: s
   const credential = registrationInfo.credential;
   // A credential ID already stored – this account's or another's – is
   // refused: registering never moves or rekeys an existing passkey.
+  // user_verified: whether the device verified the person (PIN or
+  // biometrics) – a key that only proves presence is one factor
+  // (modules/auth/two-factor-policy.ts). Still "preferred" at registration, so such
+  // keys can be added and sign in like a password.
   const p = passkeysTable;
   const added = await changes(
     orm
@@ -805,6 +834,7 @@ export async function finishPasskeyRegistration(user: Pick<User, "id">, token: s
         transports: JSON.stringify(credential.transports || []),
         name: name || t("Passkey", "Passkey"),
         created_at: Date.now(),
+        user_verified: registrationInfo.userVerified ? 1 : 0,
       })
       .onConflictDoNothing({ target: p.id }),
   );
@@ -909,7 +939,10 @@ export async function passkeyLoginOptions() {
 type StoredPasskey = { id: string; user_id: string; public_key: Uint8Array; counter: number; transports: string };
 const assertionInput = z.object({ id: z.string().max(1000) }).passthrough();
 // Checks a passkey's answer to a challenge; the passkey on success (its
-// counter and last use are updated), else null.
+// counter and last use are updated), else null. userVerified: whether this
+// answer verified the person (PIN or biometrics); the passkey keeps
+// whether it ever did (passkeys.user_verified: NULL unknown, 0 not yet,
+// 1 seen).
 async function verifyAssertion(challenge: string, response: Pick<AuthenticationResponseJSON, "id">, requireUserVerification = false) {
   const p = passkeysTable;
   const [passkey]: (StoredPasskey | undefined)[] = await orm
@@ -934,15 +967,19 @@ async function verifyAssertion(challenge: string, response: Pick<AuthenticationR
     requireUserVerification,
   }).catch(() => ({ verified: false as const }));
   if (!result?.verified) return null;
-  await orm.update(p).set({ counter: result.authenticationInfo.newCounter, last_used_at: Date.now() }).where(eq(p.id, passkey.id));
-  return passkey;
+  const userVerified = result.authenticationInfo.userVerified;
+  await orm
+    .update(p)
+    .set({ counter: result.authenticationInfo.newCounter, last_used_at: Date.now(), user_verified: userVerified ? 1 : sql`coalesce(${p.user_verified}, 0)` })
+    .where(eq(p.id, passkey.id));
+  return { ...passkey, userVerified };
 }
 export async function passkeyLogin(token: string | undefined, input: Parameters<typeof assertionInput.parse>[0], address: string, locale: Locale) {
   const t = tr(locale);
   const keys = addressKey("ip", address);
   const attempt = await beginAttempt(keys);
   if (!attempt) throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
-  let passkey: StoredPasskey | null;
+  let passkey: (StoredPasskey & { userVerified: boolean }) | null;
   try {
     const response = assertionInput.parse(input);
     const challenge = await takeChallenge(token, "login");
@@ -958,15 +995,19 @@ export async function passkeyLogin(token: string | undefined, input: Parameters<
   const u = usersTable;
   const [account] = await orm.select({ disabled: u.disabled, disabled_reason: u.disabled_reason }).from(u).where(eq(u.id, passkey.user_id)).limit(1);
   if (lockedOut(account && { ...account, disabled: account.disabled ?? 0 })) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
-  return { userId: passkey.user_id, groups: await localGroups(passkey.user_id) };
+  // Without user verification the passkey is one factor (modules/auth/two-factor.ts
+  // afterPasskey): a code may follow.
+  return { userId: passkey.user_id, groups: await localGroups(passkey.user_id), userVerified: passkey.userVerified };
 }
 
 // Confirming a sensitive step with one of the account's own passkeys
-// (modules/auth/step-up.ts): a challenge bound to the account, five minutes.
+// (modules/auth/step-up.ts): a challenge bound to the account, five minutes. The
+// passkey stands in for two factors here, so the device must verify the
+// person (PIN or biometrics); passkeys known not to do so are not asked.
 export async function passkeyConfirmOptions(userId: string, locale: Locale) {
-  const passkeys = await listPasskeys(userId);
+  const passkeys = await verifyingPasskeys(userId);
   if (!passkeys.length) throw new HttpError(400, tr(locale)("Für dieses Konto gibt es keinen Passkey.", "This account has no passkey."));
-  const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "preferred", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
+  const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "required", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
   return { options, token: await storeChallenge(options.challenge, "confirm", userId) };
 }
 export async function passkeyConfirm(userId: string, token: string | undefined, input: Parameters<typeof assertionInput.safeParse>[0]) {
@@ -974,7 +1015,7 @@ export async function passkeyConfirm(userId: string, token: string | undefined, 
   if (!challenge || challenge.user_id !== userId) return false;
   const parsed = assertionInput.safeParse(input);
   if (!parsed.success) return false;
-  const passkey = await verifyAssertion(challenge.challenge, parsed.data);
+  const passkey = await verifyAssertion(challenge.challenge, parsed.data, true);
   return passkey?.user_id === userId;
 }
 

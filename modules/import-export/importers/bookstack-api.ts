@@ -517,7 +517,7 @@ const isTaskList = (el: Element) =>
 // Markdown pages: the Markdown, unless it holds HTML (BookStack's callouts
 // are HTML in Markdown) – then the rendered HTML.
 const outsideCode = (markdown: string) => markdown.replace(/^\s{0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\s{0,3}\1[^\n]*$/gm, "").replace(/`+[^`\n]*`+/g, "");
-const hasHtml = (markdown: string) => /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?\/?>/i.test(outsideCode(markdown));
+const hasHtml = (markdown: string) => /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i.test(outsideCode(markdown));
 
 function descriptionHtml(ctx: Context, detail: BookStackItem, self: string) {
   const html = textField.safeParse(detail.description_html).data ?? "";

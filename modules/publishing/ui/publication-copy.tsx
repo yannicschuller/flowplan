@@ -27,7 +27,10 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
     [space, setSpace] = useState(""),
     [request, setRequest] = useState({ workspaceId: "" }),
     [attempt, setAttempt] = useState(0),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    // Copied, with pages a copy cannot hold left out (#1414): said before
+    // the copy opens.
+    [done, setDone] = useState<{ id: string; skipped: { title: string; kind: string }[] } | null>(null);
   const load = useCallback(async (signal: AbortSignal) => {
     if (!open || appHref) return;
     const requested = request.workspaceId;
@@ -77,6 +80,18 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
         >
           {t("In meinen Arbeitsbereich kopieren", "Copy to my workspace")}
         </button>
+      ) : done ? (
+        <div className="publication-copy-done" role="status">
+          <p>
+            {t(
+              `Kopiert. Nicht dabei, weil sich diese Seitenart nicht kopieren lässt: ${done.skipped.map((p) => `„${p.title || "Ohne Titel"}“`).join(", ")}.`,
+              `Copied. Left out because this kind of page can't be copied: ${done.skipped.map((p) => `“${p.title || "Untitled"}”`).join(", ")}.`,
+            )}
+          </p>
+          <a className="button primary" href={`/#page=${done.id}`}>
+            {t("Kopie öffnen", "Open the copy")}
+          </a>
+        </div>
       ) : signedOut ? (
         <a
           className="button primary"
@@ -93,7 +108,7 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
             if (!signal) return;
             setError("");
             try {
-              const result = await api<{ id: string }>("/api/command", {
+              const result = await api<{ id: string; skipped?: { title: string; kind: string }[] }>("/api/command", {
                 action: "publication.copy",
                 token,
                 workspaceId: workspace,
@@ -102,6 +117,11 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
               if (signal.aborted) return;
               if (!result?.id) {
                 setError(publishingError(new Error(), token));
+                finish(signal);
+                return;
+              }
+              if (result.skipped?.length) {
+                setDone({ id: result.id, skipped: result.skipped });
                 finish(signal);
                 return;
               }

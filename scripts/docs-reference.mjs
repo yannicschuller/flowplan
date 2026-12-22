@@ -5,7 +5,7 @@
 //   slash      every entry of the "/" block menu (modules/screens/ui/editor.tsx,
 //              modules/document-model/callout-types.ts, modules/editor-kit/ui/slash-menu.tsx)
 //   shortcuts  the default keyboard shortcuts (modules/ui/keymap.ts, names from
-//              modules/app-shell/ui/keyboard-shortcuts.tsx)
+//              modules/app-shell/ui/shortcut-labels.ts, keyboard-shortcuts.tsx)
 //   nodes      every workflow node type (modules/workflows/catalog.ts)
 //   env        every environment variable the server, its scripts and the
 //              image read (process.env.X, env.X, env: "X", $X in shell,
@@ -166,7 +166,7 @@ function shortcuts() {
   const combos = Object.fromEntries(
     [...defaults.slice(0, defaults.indexOf("\n};")).matchAll(/^\s*(\w+): \[(.*)\],/gm)].map((m) => [m[1], strings(m[2])]),
   );
-  const labelOf = Object.fromEntries([...component.matchAll(/case "(\w+)":\s*return (t\(.*\));/g)].map((m) => [m[1], pair(m[2])]));
+  const labelOf = Object.fromEntries([...read("modules/app-shell/ui/shortcut-labels.ts").matchAll(/case "(\w+)":\s*return (t\(.*\));/g)].map((m) => [m[1], pair(m[2])]));
   const global = actions.map((id) => {
     if (!combos[id] || !labelOf[id]) fail(`shortcut "${id}" has no default or no name`);
     return { id, name: labelOf[id], combos: combos[id] };

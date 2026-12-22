@@ -20,6 +20,7 @@ import { Route as ReportRouteImport } from './routes/report'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as ShareTargetRouteImport } from './routes/share-target'
 import { Route as UiKitRouteImport } from './routes/ui-kit'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiDocsRouteImport } from './routes/api.docs'
 import { Route as FormsTokenRouteImport } from './routes/forms.$token'
@@ -102,6 +103,11 @@ const ShareTargetRoute = ShareTargetRouteImport.update({
 const UiKitRoute = UiKitRouteImport.update({
   id: '/ui-kit',
   path: '/ui-kit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/reset': typeof ResetRoute
   '/share-target': typeof ShareTargetRoute
   '/ui-kit': typeof UiKitRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/reset': typeof ResetRoute
   '/share-target': typeof ShareTargetRoute
   '/ui-kit': typeof UiKitRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/reset': typeof ResetRoute
   '/share-target': typeof ShareTargetRoute
   '/ui-kit': typeof UiKitRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
   '/forms/$token': typeof FormsTokenRoute
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/reset'
     | '/share-target'
     | '/ui-kit'
+    | '/unsubscribe'
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/reset'
     | '/share-target'
     | '/ui-kit'
+    | '/unsubscribe'
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
@@ -377,6 +388,7 @@ export interface FileRouteTypes {
     | '/reset'
     | '/share-target'
     | '/ui-kit'
+    | '/unsubscribe'
     | '/welcome'
     | '/api/docs'
     | '/forms/$token'
@@ -411,6 +423,7 @@ export interface RootRouteChildren {
   ResetRoute: typeof ResetRoute
   ShareTargetRoute: typeof ShareTargetRoute
   UiKitRoute: typeof UiKitRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiDocsRoute: typeof ApiDocsRoute
   FormsTokenRoute: typeof FormsTokenRoute
@@ -522,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/ui-kit'
       fullPath: '/ui-kit'
       preLoaderRoute: typeof UiKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -667,6 +687,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetRoute: ResetRoute,
   ShareTargetRoute: ShareTargetRoute,
   UiKitRoute: UiKitRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   WelcomeRoute: WelcomeRoute,
   ApiDocsRoute: ApiDocsRoute,
   FormsTokenRoute: FormsTokenRoute,

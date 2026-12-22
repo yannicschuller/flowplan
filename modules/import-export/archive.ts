@@ -25,6 +25,7 @@ import { hiddenFileIds } from "@/modules/databases/row-files";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { parseRecurrence, parseRepeat } from "@/modules/shared/recurrence";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
+import { enforceUserStorage, maxUploadMbFor } from "@/modules/admin/user-limits";
 import { mapFileCell } from "@/modules/database-model/file-cells";
 import { spaceColorSchema } from "@/modules/workspaces/space-appearance";
 import { MAX_WORKSPACE_IMAGE, workspaceImage } from "@/modules/workspaces/workspace-icon";
@@ -1314,10 +1315,21 @@ async function importEntries(
   }
   const data = validateArchive(raw, entries),
     written: string[] = [];
+  // The importer's limits, as for an upload (modules/databases/upload-request.ts): no
+  // file larger than they may upload (administrators restore backups
+  // under the instance's own limits), and the files and faces count
+  // against their storage.
+  if (!user.isAdmin) {
+    const maxMb = await maxUploadMbFor(user);
+    if (data.files.some((f) => f.size > maxMb * 1024 * 1024)) throw (await import("@/modules/databases/upload-request")).uploadTooLarge(maxMb, user);
+  }
+  const importedBytes =
+    data.files.reduce((sum, f) => sum + f.size, 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
   try {
     return await transaction(async () => {
       await requireMember(user, wid, "editor");
       const quota = await quotaCheckpoint(wid);
+      await enforceUserStorage(user, importedBytes);
       const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
         rowMap = new Map(
           data.pages.flatMap(

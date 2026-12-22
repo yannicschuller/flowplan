@@ -44,7 +44,7 @@ const { exportEpub } = await import("../modules/import-export/export-epub");
 const { exportPrintHtml } = await import("../modules/import-export/export-pdf");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { readExportZip } = await import("./helpers/read-export-zip");
-const { fileResponse } = await import("../modules/files/file-response");
+const { fileResponse, withViewSlot } = await import("../modules/files/file-response");
 const { computePlaceholder } = await import("../modules/files/image-placeholders");
 const { uprightImage } = await import("../modules/files/ocr");
 
@@ -282,4 +282,40 @@ test("exports show cropped and turned pictures as they are shown; the file stays
   assert.deepEqual(imageSize(Buffer.from(await drawn.arrayBuffer())), { width: 10, height: 40 });
   const original = await fileResponse(new Request(`https://x.test/api/files/${fid}`), file);
   assert.ok(Buffer.from(await original.arrayBuffer()).equals(png));
+});
+
+test("views of a turned phone photo: the same as of the upright picture, drawn in one pass", async () => {
+  const photo = await quadrants("jpeg", 6);
+  const upright = (await exportPicture(photo, "image/jpeg", PLAIN_VIEW))!.bytes;
+  for (const rotate of [0, 90, 180, 270] as const)
+    for (const flipH of [false, true])
+      for (const flipV of [false, true]) {
+        const view: ImageView = { crop: { x: 0.5, y: 0.25, w: 0.5, h: 0.5 }, rotate, flipH, flipV };
+        const [a, b] = [await drawImageView(photo, "image/jpeg", view), await drawImageView(upright, "image/jpeg", view)];
+        assert.ok(a && b);
+        assert.deepEqual([a.width, a.height], [b.width, b.height], JSON.stringify(view));
+        for (const [u, v] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) assert.equal(await colourAt(a.bytes, u, v), await colourAt(b.bytes, u, v), `${JSON.stringify(view)} at ${u},${v}`);
+      }
+  assert.equal(await drawImageView(await quadrants(), "image/png", { ...PLAIN_VIEW, rotate: 90 }, 799), null, "over the limit: not drawn");
+});
+
+test("views asked for in a request: large pictures go out as they are, a few are drawn at a time", async () => {
+  // About 41 megapixels, one colour (small as a PNG).
+  const big = await sharp({ create: { width: 6400, height: 6400, channels: 3, background: { r: 10, g: 20, b: 30 } } }).png().toBuffer();
+  const bigId = id();
+  writeFileSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads", bigId), big);
+  const answer = await fileResponse(new Request(`https://x.test/api/files/${bigId}?rotate=90`), { id: bigId, name: "gross.png", mime: "image/png" });
+  assert.ok(Buffer.from(await answer.arrayBuffer()).equals(big), "the original");
+
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const busy = Array.from({ length: 10 }, () => withViewSlot(() => held));
+  await assert.rejects(
+    fileResponse(new Request(`https://x.test/api/files/${fid}?rotate=90`), { id: fid, name: "farben.png", mime: "image/png" }),
+    (error: { status?: number }) => error.status === 503,
+  );
+  release();
+  await Promise.all(busy);
+  const drawn = await fileResponse(new Request(`https://x.test/api/files/${fid}?rotate=90`), { id: fid, name: "farben.png", mime: "image/png" });
+  assert.deepEqual(imageSize(Buffer.from(await drawn.arrayBuffer())), { width: 20, height: 40 });
 });

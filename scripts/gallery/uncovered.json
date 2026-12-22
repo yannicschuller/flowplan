@@ -17,7 +17,6 @@
     "modules/calendar/ui/calendar-subscribe.tsx",
     "modules/calls/ui/call-panel.tsx",
     "modules/capture/ui/inbox-sort.tsx",
-    "modules/contacts/ui/contacts.tsx",
     "modules/databases/ui/apply-template.tsx",
     "modules/databases/ui/database-sprints.tsx",
     "modules/databases/ui/database-timeline.tsx",

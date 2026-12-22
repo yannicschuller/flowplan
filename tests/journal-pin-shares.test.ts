@@ -146,9 +146,10 @@ test("the reset route confirms the step before it removes the PIN", () => {
   assert.ok(start > 0);
   const block = route.slice(start, start + 600);
   assert.match(block, /await confirm\(\);[\s\S]*command\(\{ \.\.\.user, stepUp: true \}, \{ action: "journal\.lock", pageId, pin: null \}\)/);
-  // Only that route and the reset of a space's protection password (#950,
-  // "protection-reset") set stepUp.
-  assert.equal((route.match(/stepUp: true/g) || []).length, 2);
+  // Only that route, the reset of a space's protection password (#950,
+  // "protection-reset") and changes to one's end-to-end key pair
+  // ("e2ee-identity-update", "e2ee-identity-reset") set stepUp.
+  assert.equal((route.match(/stepUp: true/g) || []).length, 3);
   // The UI asks in the step-up dialog of the sign-in methods.
   const ui = readFileSync(join(import.meta.dirname, "../modules/page-locks/ui/journal-lock-screen.tsx"), "utf8");
   assert.match(ui, /StepUpDialog/);

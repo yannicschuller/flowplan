@@ -26,9 +26,9 @@ test("without a setup token on a public address the setup is flagged", async () 
       assert.equal(await auth.setupWarning(), "", url);
     }
     process.env.APP_URL = before;
-    process.env.FLOWPLAN_SETUP_TOKEN = "einrichten";
+    process.env.FLOWPLAN_SETUP_TOKEN = "einrichten-0d9e4f21";
     assert.equal(auth.unprotectedSetup(), false);
-    assert.equal((await auth.loginOptions("einrichten")).unprotectedSetup, false);
+    assert.equal((await auth.loginOptions("einrichten-0d9e4f21")).unprotectedSetup, false);
   } finally {
     process.env.APP_URL = before;
     delete process.env.FLOWPLAN_SETUP_TOKEN;

@@ -6,8 +6,10 @@
 // plaintext of an encrypted page on the server (HTML, search, AI, exports,
 // share links, publications, webhooks with content, MCP). The triggers in
 // modules/platform/db.ts catch what a forgotten code path might still try.
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, count as countRows, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { all, audit, one, nowText, lockFor, lockMembership } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { e2eeIdentitiesTable } from "@/modules/auth/db-schema/e2ee-identities";
@@ -233,6 +235,15 @@ async function requireEncryptedSpace(user: Identity, spaceId: string) {
   if (!(await spaceRole(user, space))) throw new HttpError(403, "Kein Zugriff auf Bereich.");
   return space;
 }
+// A new space key decides what everyone writes with from then on: the
+// space's managers renew it, writers only a renewal still pending after a
+// member left or was removed.
+async function mayRotate(user: Identity, space: SpaceFlags) {
+  if (await canManageSpace(user, space)) return true;
+  if (!space.rotate_pending) return false;
+  const role = await spaceRole(user, space);
+  return role === "editor" || role === "owner";
+}
 async function requireHolder(user: Identity, space: SpaceFlags) {
   if (!(await heldVersions(space.id, user.id)).includes(space.key_version!))
     throw new HttpError(403, "Dir fehlt der Schlüssel dieses Bereichs. Ein Mitglied muss dich hinzufügen.");
@@ -286,6 +297,7 @@ export async function spaceKeys(user: Identity, spaceId: string) {
     keyVersion: current,
     encryptTitles: !!space.encrypt_titles,
     rotatePending: !!space.rotate_pending,
+    mayRotate: await mayRotate(user, space),
     manage,
     ownerId: space.owner_id,
     myKeys: (await myKeys(space.id, user.id)).map((k) => ({ version: k.key_version, sealed: JSON.parse(k.sealed) })),
@@ -379,6 +391,8 @@ function ciphertext(value: Parameters<typeof updateCipher.parse>[0]) {
 
 // ---- Commands ----
 
+export const E2EE_KEYS_STEP_UP = "Bitte bestätige die Änderung deiner Schlüssel zur Sicherheit noch einmal.";
+
 export async function e2eeCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1], afterCommit: (() => void)[]) {
   switch (action) {
     case "e2ee.identity.setup": {
@@ -398,8 +412,12 @@ export async function e2eeCommand(user: Identity, action: string, b: Parameters<
       return { ok: true };
     }
     // New passphrase or new recovery key: the key pair stays, only its wraps change.
+    // Replacing or deleting the key material is confirmed once more, like
+    // other sensitive steps (modules/auth/step-up.ts; POST /api/auth/e2ee-identity-update
+    // and /api/auth/e2ee-identity-reset set stepUp).
     case "e2ee.identity.update": {
       if (user.apiScope) throw new HttpError(403, "Nicht erlaubt.");
+      if (!user.stepUp) throw new HttpError(403, E2EE_KEYS_STEP_UP);
       const data = z
         .object({ version: z.number().int(), wrappedPrivate: passphraseWrap.optional(), recoveryWrapped: recoveryWrap.optional() })
         .parse(b);
@@ -421,6 +439,7 @@ export async function e2eeCommand(user: Identity, action: string, b: Parameters<
     // space are gone for this person; a member has to add them again.
     case "e2ee.identity.reset": {
       if (user.apiScope) throw new HttpError(403, "Nicht erlaubt.");
+      if (!user.stepUp) throw new HttpError(403, E2EE_KEYS_STEP_UP);
       await orm.delete(sk).where(eq(sk.user_id, user.id));
       await orm.delete(ei).where(eq(ei.user_id, user.id));
       await audit(user.id, "e2ee.identity.reset", user.id);
@@ -494,6 +513,7 @@ export async function e2eeCommand(user: Identity, action: string, b: Parameters<
         .parse(b);
       const space = await requireEncryptedSpace(user, data.spaceId);
       await requireHolder(user, space);
+      if (!(await mayRotate(user, space))) throw new HttpError(403, "Den Schlüssel des Bereichs erneuern nur Bereichs- oder Arbeitsbereichseigentümer.");
       if (data.version !== space.key_version! + 1) throw new HttpError(409, "Der Schlüssel des Bereichs wurde inzwischen erneuert. Bitte neu laden.");
       const expected = (await filterAsync(await holders(space.id, space.key_version!), async (uid) => await spaceRole({ ...user, id: uid }, space)))
         .sort();
@@ -506,6 +526,14 @@ export async function e2eeCommand(user: Identity, action: string, b: Parameters<
           .values({ space_id: space.id, user_id: key.userId, key_version: data.version, sealed: JSON.stringify(key.sealed), sealed_by: user.id, created_at: Date.now() });
       await orm.update(spacesTable).set({ key_version: data.version, rotate_pending: 0 }).where(eq(spacesTable.id, space.id));
       await audit(user.id, "e2ee.rotate", space.id, String(data.version));
+      // The space's owner learns when someone else renewed its key.
+      if (space.owner_id && space.owner_id !== user.id && (await one("SELECT 1 FROM users WHERE id=? AND disabled=0", space.owner_id)))
+        await orm.insert(notificationsTable).values({
+          id: randomUUID(),
+          user_id: space.owner_id,
+          body: `${user.name} hat den Schlüssel des verschlüsselten Bereichs „${space.name || "Ohne Titel"}“ erneuert`,
+          kind: "security",
+        });
       return { ok: true, keyVersion: data.version };
     }
     case "e2ee.append": {

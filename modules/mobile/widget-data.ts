@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { eq } from "drizzle-orm";
-import { all } from "@/modules/platform/db";
+import { sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -10,13 +10,11 @@ import { HttpError } from "@/modules/platform/http-error";
 import { cellText } from "@/modules/shared/cell-text";
 import { ct } from "@/modules/platform/content-locale";
 import { calendarRange } from "@/modules/database-model/database-calendar";
-import { queryRows } from "@/modules/database-model/database";
+import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { visibleFields } from "@/modules/record-access/visible-fields";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { occurrenceDates, parseRecurrence } from "@/modules/shared/recurrence";
-import { relatedData } from "@/modules/database-model/related-data";
-import { visibleRows } from "@/modules/record-access/row-access";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { clip, pageAccess, untitled, type Access } from "./widget-page-access";
 import { readablePages } from "@/modules/document-model/readable-pages";
@@ -67,7 +65,13 @@ type Loaded = { page: Page; fields: Field[]; shown: Field[]; views: View[]; view
 export type StoredWidgetRow = Omit<Row, "cells"> & { cells: string };
 export const decodeWidgetRow = (row: StoredWidgetRow): Row => ({ ...row, cells: parse<Row["cells"]>(row.cells, {}) });
 
-export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date()): Promise<Loaded> {
+// The records come through modules/databases/database-query.ts: filtered, sorted and
+// computed exactly as queryRows() over every visible record (no longer cut
+// at 5,000 unordered records), the related databases read only where a
+// rollup, progress or a relation sort needs them. `days`: a calendar's
+// first and last day – only records whose start or end may lie near them,
+// or that repeat, are read.
+export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date(), days?: { first: string; last: string }): Promise<Loaded> {
   if (page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
   const raw = await databaseOf(page.id);
   if (!raw) throw new HttpError(404, ct("Datenbank nicht gefunden.", "Database not found."));
@@ -77,19 +81,26 @@ export async function loadView(user: Identity, page: Page, viewKey?: string, now
     (viewKey ? views.find((v) => v.id === viewKey) : views.find((v) => v.default) || views.find((v) => v.type !== "form")) ||
     { id: "", name: "", type: "table", filters: [], sorts: [] };
   if (viewKey && view.id !== viewKey) throw new HttpError(404, ct("Ansicht nicht gefunden.", "View not found."));
-  // Raw: whole record rows, read as Rows for visibleRows() and queryRows().
-  const rows = (await all<StoredWidgetRow>("SELECT * FROM rows WHERE page_id=? LIMIT 5000", page.id)).map(decodeWidgetRow);
-  const { related, relatedSchemas } = await relatedData(user, page);
   const shown = await visibleFields(user, page, fields);
-  return {
-    page,
-    fields,
-    shown,
-    views,
-    view,
-    rows: queryRows(await visibleRows(user, page, rows), fields, view, "", related, relatedSchemas, now, { me: user.id }),
-    settings: parse(raw.settings, undefined),
-  };
+  const within = days ? calendarWindow(shown, view, days) : undefined;
+  const { rows } = await queryDatabaseRows(user, page, fields, view, { now, ...(within && { within }) });
+  return { page, fields, shown, views, view, rows, settings: parse(raw.settings, undefined) };
+}
+// Records a calendar may show on the days `first`…`last`: a start or end
+// within two days of them (a timed entry's day depends on the time zone,
+// one without an end lasts an hour), a range around them, or a repeating
+// one. Only for stored date properties (a formula's date is computed).
+// The exact check stays with sourceEvents().
+export function calendarWindow(fields: Field[], view: View, days: { first: string; last: string }) {
+  const { start, end } = scheduleFields(fields, view);
+  if (!start || start.type !== "date" || (end && end.type !== "date")) return undefined;
+  const from = shift(days.first, -2),
+    // Below the day after: "2026-05-03T10:00Z" < "2026-05-04".
+    until = shift(days.last, 3);
+  const cell = sql.jsonKey("cells");
+  return end
+    ? { sql: `recurrence<>'' OR (${cell}<? AND COALESCE(NULLIF(${cell},''),${cell})>=?)`, params: [start.id, until, end.id, start.id, from] }
+    : { sql: `recurrence<>'' OR (${cell}<? AND ${cell}>=?)`, params: [start.id, until, start.id, from] };
 }
 
 export const rowTitle = (loaded: Pick<Loaded, "fields" | "shown">, row: Row) => {
@@ -152,7 +163,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
   if (!access || access.locked || access.encrypted || access.page.kind !== "database") return [];
   let loaded: Loaded;
   try {
-    loaded = await loadView(user, access.page, src.viewId);
+    loaded = await loadView(user, access.page, src.viewId, undefined, days.length ? { first: days[0], last: days[days.length - 1] } : undefined);
   } catch {
     return [];
   }

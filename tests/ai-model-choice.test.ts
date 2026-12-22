@@ -202,9 +202,10 @@ test("workflows keep the default, not the personal choice", async () => {
   // Even through another feature, as the workflow's runner.
   const other = await resolveAi(runner, "write", { workspaceId: wid });
   assert.ok(other.ok && other.config.model === "opus");
-  // The feature "workflows" for the person (validation of a workflow) as well.
+  // The feature name alone makes no workflow run: the person asking with
+  // "workflows" (the AI builder, a client) keeps their own choice.
   const asPerson = await resolveAi(pia, "workflows", { workspaceId: wid });
-  assert.ok(asPerson.ok && asPerson.config.model === "opus");
+  assert.ok(asPerson.ok && asPerson.config.model === "haiku");
   // The person themselves: their choice.
   const own = await resolveAi(pia, "write", { workspaceId: wid });
   assert.ok(own.ok && own.config.model === "haiku");
@@ -380,7 +381,7 @@ test("the default of a choice: 'smallest' starts on Haiku, the explicit choice w
   const flow = await resolveAi(runner, "workflows", { workspaceId: wid });
   assert.ok(flow.ok && flow.config.model === "opus");
   const asPerson = await resolveAi(pia, "workflows", { workspaceId: wid });
-  assert.ok(asPerson.ok && asPerson.config.model === "opus");
+  assert.ok(asPerson.ok && asPerson.config.model === "haiku", "only a run started by the server is a workflow run");
   // A second choice rule on "largest" (the role admin is not Pia's – a group instead).
   await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", plus, pia.id);
   try {

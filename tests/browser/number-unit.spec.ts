@@ -70,7 +70,7 @@ test("a number property with its own unit shows it in cells and the sum", async 
     const value = page.getByRole("button", { name: /^Gewicht: 10\s?kg, ändern$/ });
     await expect(value).toBeVisible();
     await value.click();
-    const input = page.getByRole("spinbutton", { name: "Gewicht (kg)" });
+    const input = page.getByRole("textbox", { name: "Gewicht (kg)" });
     await expect(input).toHaveValue("10");
     await expect(page.locator(".number-unit-input .number-unit")).toHaveText("kg");
     await page.screenshot({ path: `test-results/number-unit-verification/${testInfo.project.name}-record.png` });

@@ -1222,6 +1222,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           all: params.get("all") === "1",
           ids: params.get("select") === "ids",
           row: params.get("row") ? z.uuid().parse(params.get("row")) : undefined,
+          summaries: params.get("summaries") === "1",
         }),
         { headers: { "Cache-Control": "no-store" } },
       );

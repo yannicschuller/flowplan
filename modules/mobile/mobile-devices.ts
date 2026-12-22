@@ -35,6 +35,7 @@ import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { mobileDevicesTable } from "@/modules/platform/db-schema/mobile-devices";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
+import { watchTokensTable } from "@/modules/platform/db-schema/watch-tokens";
 import { pushDeliveriesTable } from "@/modules/platform/db-schema/push-deliveries";
 import { pushSubscriptionsTable } from "@/modules/platform/db-schema/push-subscriptions";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
@@ -475,12 +476,15 @@ export async function unregisterByDeviceToken(header: string | null) {
   const tokenHash = deviceTokenHash(header);
   if (!tokenHash) return false;
   const [device] = await orm
-    .select({ id: devices.id, push_subscription_id: devices.push_subscription_id })
+    .select({ id: devices.id, user_id: devices.user_id, session_token: devices.session_token, push_subscription_id: devices.push_subscription_id })
     .from(devices)
     .where(eq(devices.token_hash, tokenHash))
     .limit(1);
   if (!device) return false;
   await removeDevice(device);
+  // The app forgets this server: the watches it signed in with that
+  // session go too (#1471, modules/mobile/watch-tokens.ts).
+  await orm.delete(watchTokensTable).where(and(eq(watchTokensTable.user_id, device.user_id), eq(watchTokensTable.session_token, device.session_token)));
   return true;
 }
 

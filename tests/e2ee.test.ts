@@ -26,6 +26,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
   return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
+const rotated = z.object({ keyVersion: z.number() });
 const act = async <Input extends { action: string }>(who: Identity, input: Input) => await command(who, input);
 const refuses = async <T>(fn: () => Promise<T>, pattern: RegExp = /verschlüsselte Seiten nicht verfügbar|plaintext refused/) =>
   assert.rejects(async () => fn(), (e: Error) => pattern.test(e.message));
@@ -315,6 +316,49 @@ test("an encrypted space: ciphertext only, members, rotation and refused plainte
   assert.equal(stored.state, null);
 });
 
+test("renewing a space key: its managers, writers only while a renewal is pending", async () => {
+  const olga = await user("olga"),
+    vera = await user("vera"),
+    eddi = await user("eddi"),
+    lena = await user("lena");
+  const wid = await createWorkspace(olga.id, "Rotation");
+  for (const who of [vera, eddi, lena]) await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, "editor");
+  const ids = new Map<string, Awaited<ReturnType<typeof setUp>>>();
+  for (const who of [olga, vera, eddi, lena]) ids.set(who.id, await setUp(who, `${who.name} passphrase 4444`));
+  const sid = id();
+  const v1 = await e2ee.newSpaceKey(1);
+  const seal = async (key: typeof v1, who: Identity) => e2ee.sealKey(key.raw, ids.get(who.id)!.identity.publicKey, e2ee.spaceKeyContext(sid, key.version, who.id));
+  await act(olga, { action: "space.create", workspaceId: wid, id: sid, name: "Gemeinsam", private: true, encrypted: { key: await seal(v1, olga) } });
+  await act(olga, { action: "e2ee.member.add", spaceId: sid, userId: vera.id, role: "viewer", keys: [{ version: 1, sealed: await seal(v1, vera) }] });
+  for (const who of [eddi, lena]) await act(olga, { action: "e2ee.member.add", spaceId: sid, userId: who.id, role: "editor", keys: [{ version: 1, sealed: await seal(v1, who) }] });
+  const rotate = async (who: Identity, holders: Identity[]) => {
+    const next = await e2ee.newSpaceKey(((await one<{ key_version: number }>("SELECT key_version FROM spaces WHERE id=?", sid))!.key_version) + 1);
+    return rotated.parse(await act(who, { action: "e2ee.rotate", spaceId: sid, version: next.version, keys: await Promise.all(holders.map(async (h) => ({ userId: h.id, sealed: await seal(next, h) }))) }));
+  };
+  const forbidden = (e: Error & { status?: number }) => e.status === 403;
+  // A viewer never renews the key; a writer not without a pending renewal.
+  assert.equal((await spaceKeys(vera, sid)).mayRotate, false);
+  assert.equal((await spaceKeys(eddi, sid)).mayRotate, false);
+  assert.equal((await spaceKeys(olga, sid)).mayRotate, true);
+  await assert.rejects(async () => await rotate(vera, [olga, vera, eddi, lena]), forbidden);
+  await assert.rejects(async () => await rotate(eddi, [olga, vera, eddi, lena]), forbidden);
+  assert.equal((await one<{ key_version: number }>("SELECT key_version FROM spaces WHERE id=?", sid))!.key_version, 1);
+
+  // Lena is removed: the renewal is pending. Still not for the viewer; a
+  // writer's browser does it, and the space's owner learns of it.
+  await act(olga, { action: "e2ee.member.remove", spaceId: sid, userId: lena.id });
+  assert.equal((await spaceKeys(vera, sid)).mayRotate, false);
+  assert.equal((await spaceKeys(eddi, sid)).mayRotate, true);
+  await assert.rejects(async () => await rotate(vera, [olga, vera, eddi]), forbidden);
+  assert.equal((await rotate(eddi, [olga, vera, eddi])).keyVersion, 2);
+  assert.ok(await one("SELECT 1 FROM notifications WHERE user_id=? AND kind='security' AND body LIKE ?", olga.id, "eddi hat den Schlüssel%Gemeinsam%"));
+  // Done: the writer cannot renew it again on their own.
+  await assert.rejects(async () => await rotate(eddi, [olga, vera, eddi]), forbidden);
+  // The owner may, without a notification to herself.
+  assert.equal((await rotate(olga, [olga, vera, eddi])).keyVersion, 3);
+  assert.equal((await all("SELECT 1 FROM notifications WHERE user_id=? AND kind='security'", olga.id)).length, 1);
+});
+
 test("a reset key pair loses the space keys", async () => {
   const dave = await user("dave");
   const wid = await createWorkspace(dave.id, "Reset");
@@ -330,10 +374,33 @@ test("a reset key pair loses the space keys", async () => {
   ).id;
   // A new passphrase replaces the wrap; the version guards against races.
   const pkcs8 = await e2ee.unwrapWithPassphrase(d.identity.wrappedPrivate, "dave passphrase 333");
-  await act(dave, { action: "e2ee.identity.update", version: 1, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, "dave new passphrase") });
-  await assert.rejects(async () => await act(dave, { action: "e2ee.identity.update", version: 1, wrappedPrivate: d.identity.wrappedPrivate }), /inzwischen geändert/);
-  await act(dave, { action: "e2ee.identity.reset" });
+  const confirmed = { ...dave, stepUp: true } as Identity;
+  // New wraps and the reset are confirmed once more (modules/auth/step-up.ts): a
+  // session alone changes nothing.
+  for (const input of [
+    { action: "e2ee.identity.update", version: 1, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, "someone else's") },
+    { action: "e2ee.identity.update", version: 1, recoveryWrapped: d.identity.recoveryWrapped },
+    { action: "e2ee.identity.reset" },
+  ])
+    await assert.rejects(async () => await act(dave, input), (e: Error & { status?: number }) => e.status === 403 && /Änderung deiner Schlüssel/.test(e.message));
+  assert.equal((await one<{ version: number }>("SELECT version FROM e2ee_identities WHERE user_id=?", dave.id))?.version, 1);
+  assert.equal((await spaceKeys(dave, sid)).myKeys.length, 1);
+  await act(confirmed, { action: "e2ee.identity.update", version: 1, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, "dave new passphrase") });
+  await assert.rejects(async () => await act(confirmed, { action: "e2ee.identity.update", version: 1, wrappedPrivate: d.identity.wrappedPrivate }), /inzwischen geändert/);
+  await act(confirmed, { action: "e2ee.identity.reset" });
   assert.equal((await spaceKeys(dave, sid)).myKeys.length, 0);
+});
+
+test("the auth routes confirm the step before they change the key pair", () => {
+  const route = readFileSync("app/api/auth/[action]/handler.ts", "utf8");
+  const start = route.indexOf('if (action === "e2ee-identity-update" || action === "e2ee-identity-reset") {');
+  assert.ok(start > 0);
+  const block = route.slice(start, route.indexOf("return NextResponse.json", start));
+  assert.ok(block.indexOf("await confirm();") > 0 && block.indexOf("await confirm();") < block.indexOf("stepUp: true"));
+  // The browser asks in the step-up dialog of the sign-in methods.
+  const ui = readFileSync("modules/auth/ui/e2ee.tsx", "utf8");
+  assert.match(ui, /StepUpDialog/);
+  assert.match(ui, /post\(reset \? "e2ee-identity-reset" : "e2ee-identity-update"/);
 });
 
 test("the decrypted Markdown export runs in the browser on the editor's JSON", async () => {

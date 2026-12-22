@@ -7,7 +7,7 @@ import type { RecentAddress } from "./accounts";
 import { MAX_RECENTS } from "./accounts";
 
 export type Address = { name: string; address: string };
-export type Suggestion = Address & { source: "member" | "recent" };
+export type Suggestion = Address & { source: "member" | "recent" | "contact" };
 
 const EMAIL = /^[^\s@<>()",;]{1,64}@[^\s@<>()",;.]+(\.[^\s@<>()",;.]+)+$/;
 export const isEmailAddress = (value: string) => EMAIL.test(value.trim());
@@ -81,10 +81,11 @@ const fold = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g
 
 // Suggestions for `query`: names or addresses that start with it (a word
 // of the name), recent ones first by how often and how lately, then the
-// workspace's people. Addresses already in the field are left out.
+// workspace's people and the contacts database's records (both after the
+// recent ones). Addresses already in the field are left out.
 export function suggestAddresses(
   query: string,
-  options: { members: Address[]; recents: RecentAddress[]; exclude?: string[]; limit?: number; now?: number },
+  options: { members: Address[]; recents: RecentAddress[]; contacts?: Address[]; exclude?: string[]; limit?: number; now?: number },
 ): Suggestion[] {
   const q = fold(query.trim());
   if (!q) return [];
@@ -111,6 +112,12 @@ export function suggestAddresses(
     if (!member.address || exclude.has(key) || seen.has(key) || !matches(member)) continue;
     seen.add(key);
     scored.push({ ...member, source: "member", score: 500 });
+  }
+  for (const contact of options.contacts ?? []) {
+    const key = contact.address.toLowerCase();
+    if (!contact.address || exclude.has(key) || seen.has(key) || !matches(contact)) continue;
+    seen.add(key);
+    scored.push({ name: contact.name, address: contact.address, source: "contact", score: 400 });
   }
   scored.sort((a, b) => b.score - a.score || a.address.localeCompare(b.address));
   return scored.slice(0, options.limit ?? 8).map(({ score: _score, ...rest }) => rest);

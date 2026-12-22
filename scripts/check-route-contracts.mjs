@@ -9,6 +9,7 @@ const paths = [
   "/register",
   "/demo",
   "/email-change",
+  "/unsubscribe",
   "/link-account",
   "/passkey-add",
   "/reactivate",

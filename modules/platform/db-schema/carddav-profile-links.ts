@@ -6,4 +6,5 @@ export const carddavProfileLinksTable = pgTable("carddav_profile_links", {
   user_id: text().notNull(),
   page_id: text().notNull(),
   expires: bigint({ mode: "number" }).notNull(),
+  fields: text(),
 });

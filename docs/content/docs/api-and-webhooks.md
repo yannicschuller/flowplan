@@ -73,7 +73,7 @@ Schlüssel gehören dem, der sie sendet: der Person in der Web-App, dem API-Toke
 
 Den Header nehmen `POST /api/command`, Uploads (`/api/upload`), Importe, Webhooks, Zeitberichte, die Issue-Synchronisierung, `/api/clipper/save` der Browser-Erweiterung und die Aktionen der Mobil-Apps; das [OpenAPI-Dokument](/openapi) kennzeichnet diese Operationen (`x-idempotent`). Die Web-App, die Mobil-Apps (Widgets, Kurzbefehle, Teilen-Menü, Mitteilungs-Buttons, offline vorgemerkte Änderungen) und die erzeugten SDKs schicken bei jeder Änderung von sich aus einen Schlüssel und behalten ihn, wenn sie wiederholen – ein Doppelklick, ein Tippen bei schwachem Empfang oder ein Wiederverbinden führt eine Änderung nie zweimal aus.
 
-## Tickets aus anderen Tools importieren {since=0.15.1}
+## Tickets aus anderen Tools importieren {since=0.16.0}
 
 Um Tickets aus einem anderen Tracker zu übernehmen, schickst du sie mit `rows.import` und einem Token **Lesen und schreiben** in Stapeln von bis zu einigen Hundert. Eine Text-Eigenschaft wie „Externe ID“ hält den Schlüssel des anderen Tools – ein zweiter Lauf aktualisiert dann, statt zu verdoppeln:
 

@@ -10,4 +10,5 @@ export const sharedCommentsTable = pgTable("shared_comments", {
   body: text().notNull(),
   resolved: bigint({ mode: "number" }).default(sql`0`),
   created_at: text().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')`),
+  token: text(),
 });

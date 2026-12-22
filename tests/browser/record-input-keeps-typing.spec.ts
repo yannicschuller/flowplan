@@ -75,7 +75,7 @@ test("Escape on a record's title keeps what was typed", async ({ page }, info) =
   // The number's field is in its editor, opened on the value (#519):
   // Escape closes the editor and keeps the number, a second one the record.
   await entry.getByRole("button", { name: "Menge: leer, ändern" }).click();
-  await expect(page.getByRole("spinbutton", { name: "Menge" })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Menge" })).toBeFocused();
   await page.keyboard.type("3");
   await page.keyboard.press("Escape");
   await expect(entry.getByRole("button", { name: "Menge: 3, ändern" })).toBeFocused();
@@ -94,7 +94,7 @@ test("Enter saves a number cell of the table", async ({ page }, info) => {
   await expect(row).toBeVisible();
 
   await row.locator("td").nth(2).click();
-  const amount = row.getByRole("spinbutton", { name: "Menge" });
+  const amount = row.getByRole("textbox", { name: "Menge" });
   await amount.click();
   await page.keyboard.type("7");
   await page.keyboard.press("Enter");

@@ -526,10 +526,11 @@ export const DEMOS: Demo[] = [
       const form = page.locator("form").first();
       await clickOn(page, form.getByRole("textbox").first(), { pause: 150 });
       await typeText(page, "Jana Novák");
-      await clickOn(page, form.getByRole("spinbutton").first(), { pause: 150 });
+      // Number questions are text inputs (#1411).
+      await clickOn(page, form.locator('input[inputmode="decimal"]').first(), { pause: 150 });
       await typeText(page, "2");
       await clickOn(page, form.getByRole("checkbox").first(), { pause: 300 });
-      await clickOn(page, form.getByRole("textbox").nth(1), { pause: 150 });
+      await clickOn(page, form.getByRole("textbox").nth(2), { pause: 150 });
       await typeText(page, ctx.tx("Ich bringe Kuchen mit!", "I'll bring a cake!"), 30);
       await ctx.still();
       await clickOn(page, form.locator("button[type=submit]").or(form.getByRole("button").last()).first(), { pause: 1100 });

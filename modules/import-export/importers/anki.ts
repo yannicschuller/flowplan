@@ -251,7 +251,7 @@ export type AnkiPlan = {
 // The masks of an Image Occlusion note (modules/document-model/study-occlusion.ts) on its
 // first picture: from the field with "image-occlusion:" shapes, pixels of
 // older Anki versions turned into proportions with the picture's size.
-const FIRST_IMAGE = /<img\b[^>]*\bsrc="([^"]*)"/i;
+const FIRST_IMAGE = /<img\b[^<>]*\bsrc="([^"]*)"/i;
 function noteOcclusion(note: AnkiNote, pkg: AnkiPackage) {
   const field = note.fields.find((f) => f.includes("image-occlusion:"));
   if (!field) return null;

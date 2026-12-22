@@ -47,8 +47,11 @@ async function file(name: string, content: string | Buffer, mime = "application/
   return fid;
 }
 const PAGE = `<!doctype html><html><head><title>Bericht</title><script>document.title = "gehackt"</script></head><body><h1>Hallo</h1><img src="https://example.com/x.png"></body></html>`;
-const get = (method = "GET", query = "") => new Request(`http://localhost/api/files/x/html${query}`, { method });
-const preview = async (as: Identity, fid: string, method = "GET", query = "") => await htmlPreviewResponse(get(method, query), await readableFile(as, fid));
+// As the viewer's frame asks (Sec-Fetch-Dest: iframe) unless `dest` says otherwise.
+const get = (method = "GET", query = "", dest: string | null = "iframe") =>
+  new Request(`http://localhost/api/files/x/html${query}`, { method, headers: dest ? { "sec-fetch-dest": dest } : {} });
+const preview = async (as: Identity, fid: string, method = "GET", query = "", dest: string | null = "iframe") =>
+  await htmlPreviewResponse(get(method, query, dest), await readableFile(as, fid));
 const directives = (csp: string) => new Map(csp.split(";").map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(" ")]));
 const refused = async (promise: Promise<unknown>, status: number) =>
   await assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
@@ -141,6 +144,18 @@ test("scripts on request (?scripts=1): inline scripts only, nothing loaded, sand
   assert.match(dialog, /\?scripts=1/);
 });
 
+test("?scripts=1 only inside a frame: opened as a page of its own, the file runs no scripts", async () => {
+  const fid = await file("oben.html", PAGE);
+  assert.equal((await preview(owner, fid, "GET", "?scripts=1", "iframe")).headers.get("content-security-policy"), HTML_PREVIEW_SCRIPTS_CSP);
+  // A link opened in the browser, a new window or an app's main view.
+  for (const dest of ["document", "frame", "embed", "object", "empty", null]) {
+    const response = await preview(owner, fid, "GET", "?scripts=1", dest);
+    assert.equal(response.status, 200, String(dest));
+    assert.equal(response.headers.get("content-security-policy"), HTML_PREVIEW_CSP, String(dest));
+    assert.equal(directives(response.headers.get("content-security-policy")!).get("sandbox"), "", String(dest));
+  }
+});
+
 test("FLOWPLAN_HTML_PREVIEW_SCRIPTS: on by default; 0/false/off refuses ?scripts=1 (scriptless policy)", async () => {
   for (const raw of [undefined, "", "1", "true", "on", " yes "]) assert.equal(htmlPreviewScriptsAllowed(raw), true, String(raw));
   for (const raw of ["0", "false", "off", "OFF", " False ", "no"]) assert.equal(htmlPreviewScriptsAllowed(raw), false, raw);
@@ -218,11 +233,15 @@ test("published pages: the preview has the checks of the published file", async 
   assert.equal(await shown.text(), PAGE);
   assert.equal(shown.headers.get("x-flowplan-preview-scripts"), "allowed");
   // Scripts on request there too.
-  const scripted = await GET(new Request(`http://localhost/api/share/${token}/files/${fid}/html?scripts=1`), { params: Promise.resolve({ token, fileId: fid }) });
+  const framed = { headers: { "sec-fetch-dest": "iframe" } };
+  const scripted = await GET(new Request(`http://localhost/api/share/${token}/files/${fid}/html?scripts=1`, framed), { params: Promise.resolve({ token, fileId: fid }) });
   assert.equal(scripted.headers.get("content-security-policy"), HTML_PREVIEW_SCRIPTS_CSP);
+  // Opened as a page of its own through the link: no scripts.
+  const opened = await GET(new Request(`http://localhost/api/share/${token}/files/${fid}/html?scripts=1`, { headers: { "sec-fetch-dest": "document" } }), { params: Promise.resolve({ token, fileId: fid }) });
+  assert.equal(opened.headers.get("content-security-policy"), HTML_PREVIEW_CSP);
   process.env.FLOWPLAN_HTML_PREVIEW_SCRIPTS = "0";
   try {
-    const off = await GET(new Request(`http://localhost/api/share/${token}/files/${fid}/html?scripts=1`), { params: Promise.resolve({ token, fileId: fid }) });
+    const off = await GET(new Request(`http://localhost/api/share/${token}/files/${fid}/html?scripts=1`, framed), { params: Promise.resolve({ token, fileId: fid }) });
     assert.equal(off.headers.get("content-security-policy"), HTML_PREVIEW_CSP);
   } finally {
     delete process.env.FLOWPLAN_HTML_PREVIEW_SCRIPTS;

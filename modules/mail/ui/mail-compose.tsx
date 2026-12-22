@@ -1,18 +1,30 @@
 "use client";
 // Writing a mail (docs/specs/mail.md, part 3): a panel on wide screens, the
 // whole screen on phones. From (account), To/Cc/Bcc with suggestions from
-// the workspace's people and addresses written to before (both in the
-// browser), subject, plain-text body with the account's signature,
+// the workspace's people, addresses written to before and the contacts
+// database (all in the browser), subject, plain-text body with the account's
+// signature (above or below the quote; an HTML signature goes into an HTML
+// part), text snippets and templates with "/" or the picker
+// (./compose-helpers.tsx, loaded on first use) – their placeholders filled
+// from the recipient's record in the contacts database (#1441),
 // attachments (picker or drop, size checked), drafts saved to the account's
 // Drafts folder while writing, "Mit KI schreiben/verbessern" where the
 // administrators allow it. Sending waits the undo time (modules/mail/mail-app/send-queue.ts).
-import { useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Paperclip, PaperPlaneTilt, Sparkle, Trash, X, CaretDown } from "@phosphor-icons/react";
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { lazy, Suspense, useCallback, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Paperclip, PaperPlaneTilt, Sparkle, Trash, X, CaretDown, Notepad, ClockCountdown, BellSimpleZ } from "@phosphor-icons/react";
+import { REMIND_CHOICES } from "@/modules/mail/mail-app/organise";
+import { MenuContent } from "@/modules/ui/ui/menu-sheet";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } from "@/modules/mail/mime";
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/modules/mail/mime";
-import { accountLabel, type MailAccount } from "@/modules/mail/mail-app/accounts";
+import { accountLabel, type MailAccount, type MailSnippet } from "@/modules/mail/mail-app/accounts";
+import { composeBody, htmlWithSignature, insertText, matchSnippets, slashQuery } from "@/modules/mail/mail-app/compose";
+import { fillPlaceholders, hasPlaceholders, oneLine } from "@/modules/mail/mail-app/placeholders";
+import { sanitizeMailHtml } from "@/modules/mail/sanitize";
 import { completeToken, currentToken, formatAddressForField, parseAddressList, suggestAddresses, type Address } from "@/modules/mail/mail-app/addresses";
 import type { ListedEnvelope } from "@/modules/mail/mail-app/inbox";
+import { draftFields } from "@/modules/mail/mail-app/draft";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { formatCombo } from "@/modules/ui/keymap";
 import { appleOS, currentOS } from "@/modules/shared/device-os";
@@ -20,10 +32,15 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, toneOf, useAiGate, type Tone } from "./mail-actions";
 import { errorMessage } from "@/modules/platform/error-message";
 import type { ReplyKind } from "./mail-reader";
+import type { ContactValues } from "./compose-helpers";
+
+const SnippetSuggestions = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetSuggestions })));
+const SnippetPicker = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetPicker })));
 
 // What the providers usually take; the server's own limit (SIZE) still applies.
 export const ATTACHMENTS_MAX_BYTES = 20 * 1024 * 1024;
@@ -43,15 +60,15 @@ export type ComposeDraft = {
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
   showCc: boolean;
+  // "Erinnern, wenn keine Antwort" after this many days (0: no).
+  remindDays?: number;
 };
 
 let serial = 0;
 const newKey = () => `c${Date.now().toString(36)}${(serial++).toString(36)}`;
 const field = (list: MailAddress[]) => list.map((a) => formatAddressForField({ name: a.name ?? "", address: a.address })).join(", ");
-const withSignature = (body: string, account: MailAccount | null) => (account?.signature.trim() ? `${body}\n\n-- \n${account.signature.trim()}` : body);
-
 export function blankDraft(account: MailAccount | null): ComposeDraft {
-  return { key: newKey(), accountId: account?.id ?? "", to: "", cc: "", bcc: "", subject: "", body: withSignature("", account), attachments: [], answered: null, saved: null, showCc: false };
+  return { key: newKey(), accountId: account?.id ?? "", to: "", cc: "", bcc: "", subject: "", body: composeBody("new", account), attachments: [], answered: null, saved: null, showCc: false };
 }
 
 type T = (de: string, en: string) => string;
@@ -66,7 +83,7 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
     return {
       ...blankDraft(account),
       subject: forwardSubject(mail.subject),
-      body: withSignature(`${header}\n${text}`, account).replace(/^\n+/, "\n"),
+      body: composeBody("forward", account, { quoted: `${header}\n${text}` }),
       attachments: forwardAttachments(mail),
     };
   }
@@ -79,11 +96,18 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
     cc: field(recipients.cc),
     showCc: recipients.cc.length > 0,
     subject: replySubject(mail.subject),
-    body: `${aiText ? `${aiText.trim()}\n` : ""}${withSignature("", account)}${quote}`,
+    body: composeBody("reply", account, { own: aiText, quoted: quote }),
     inReplyTo: threading.inReplyTo,
     references: threading.references,
     answered: { folder: envelope.folder, uid: envelope.uid },
   };
+}
+
+// A saved draft opened again (flowplan#1409): the whole message, in its
+// account; the next save replaces it, sending or discarding removes it.
+export function editDraft(mail: ParsedMail, envelope: ListedEnvelope, account: MailAccount | null): ComposeDraft {
+  const html = (value: string) => mailPlainText({ ...mail, text: null, html: value });
+  return { ...blankDraft(account), accountId: envelope.account, ...draftFields(mail, envelope, html) };
 }
 
 export function draftMessage(draft: ComposeDraft, account: MailAccount) {
@@ -109,7 +133,7 @@ export function draftMessage(draft: ComposeDraft, account: MailAccount) {
   };
 }
 
-function AddressField({ label, value, onChange, autoFocus }: { label: string; value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
+function AddressField({ label, value, onChange, autoFocus, contacts }: { label: string; value: string; onChange: (value: string) => void; autoFocus?: boolean; contacts: Address[] }) {
   const t = useT();
   const ctx = useMailContext();
   const { snapshot } = useMail();
@@ -119,8 +143,8 @@ function AddressField({ label, value, onChange, autoFocus }: { label: string; va
   const members = useMemo(() => ctx.members.filter((m) => m.email).map((m) => ({ name: m.name, address: m.email })), [ctx.members]);
   const token = currentToken(value);
   const suggestions = useMemo(
-    () => (token.length >= 1 ? suggestAddresses(token, { members, recents: snapshot.recents, exclude: parseAddressList(value).addresses.map((a) => a.address), limit: 6 }) : []),
-    [token, members, snapshot.recents, value],
+    () => (token.length >= 1 ? suggestAddresses(token, { members, recents: snapshot.recents, contacts, exclude: parseAddressList(value).addresses.map((a) => a.address), limit: 6 }) : []),
+    [token, members, snapshot.recents, contacts, value],
   );
   const shown = open && suggestions.length > 0;
   const choose = (a: Address) => {
@@ -197,8 +221,11 @@ export function MailCompose({
   initial,
   onClose,
   onSend,
+  onSchedule,
 }: {
   initial: ComposeDraft;
+  // "Später senden …": the time is chosen by the caller (modules/mail/ui/organise-ui.tsx).
+  onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => void;
   // Closed: sent, discarded or kept as a draft.
   onClose: () => void;
   // Queued for sending (the undo toast is the caller's).
@@ -234,6 +261,87 @@ export function MailCompose({
     changeDraft((d) => ({ ...d, ...patch }));
   };
   const size = draft.attachments.reduce((n, a) => n + a.content.length, 0);
+
+  // The contacts database's addresses (Mail settings), loaded with the helpers.
+  const [contacts, setContacts] = useState<Address[]>([]);
+  const [contactValues, setContactValues] = useState<ContactValues | null>(null);
+  const contactsDatabase = snapshot.settings.contactsDatabase;
+  const loadContactBook = useCallback(async () => {
+    if (!contactsDatabase) return null;
+    const m = await import("./compose-helpers");
+    const list = await m.loadContacts(contactsDatabase);
+    return { list, values: await m.loadContactValues(contactsDatabase, { locale: LOCALE_TAG, yes: t("ja", "yes"), no: t("nein", "no") }) };
+  }, [contactsDatabase, t]);
+  useAbortableTask(loadContactBook, {
+    onSuccess: (book) => {
+      setContacts(book?.list ?? []);
+      setContactValues(() => book?.values ?? null);
+    },
+    onError: (cause) => {
+      console.warn("Mail: contacts not loaded", cause);
+    },
+  });
+  // Placeholders of a snippet or template (modules/mail/mail-app/placeholders.ts):
+  // filled from the record of the one recipient when it is known; else
+  // they stay in the text and are filled (or take their fallbacks) when
+  // the mail is sent.
+  const templated = useRef(false);
+  const recipientValues = (to: string) => {
+    const list = parseAddressList(to).addresses;
+    return list.length === 1 && contactValues ? contactValues(list[0].address) : null;
+  };
+  const fillNow = (text: string) => {
+    if (!hasPlaceholders(text)) return text;
+    const values = recipientValues(draftRef.current.to);
+    if (!values) {
+      templated.current = true;
+      return text;
+    }
+    return fillPlaceholders(text, values).text;
+  };
+
+  // Text snippets: "/name" in the text, or the picker.
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const bodyId = useId();
+  const [slash, setSlash] = useState<{ start: number; query: string } | null>(null);
+  const [slashActive, setSlashActive] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const snippets = snapshot.snippets;
+  const slashItems = useMemo(() => (slash && snippets.length ? matchSnippets(snippets, slash.query) : []), [slash, snippets]);
+  const caretAfter = useRef<number | null>(null);
+  useLayoutSync(() => {
+    if (caretAfter.current === null || !bodyRef.current) return;
+    bodyRef.current.focus();
+    bodyRef.current.setSelectionRange(caretAfter.current, caretAfter.current);
+    caretAfter.current = null;
+  }, [draft.body]);
+  const insertSnippet = (snippet: MailSnippet, from?: number) => {
+    const area = bodyRef.current;
+    const end = area ? area.selectionEnd : draft.body.length;
+    const start = from ?? (area ? area.selectionStart : draft.body.length);
+    const next = insertText(draft.body, start, end, fillNow(snippet.text));
+    caretAfter.current = next.text === draft.body ? null : next.caret;
+    setSlash(null);
+    setPickerOpen(false);
+    // A template also fills an empty subject.
+    update(snippet.subject && !draft.subject.trim() ? { body: next.text, subject: oneLine(fillNow(snippet.subject)) } : { body: next.text });
+  };
+  const onBodyKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!slashItems.length || !slash) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSlashActive((slashActive + 1) % slashItems.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSlashActive((slashActive - 1 + slashItems.length) % slashItems.length);
+    } else if ((e.key === "Enter" || e.key === "Tab") && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      insertSnippet(slashItems[slashActive] ?? slashItems[0], slash.start);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setSlash(null);
+    }
+  };
 
   // Saved into "Entwürfe" a few seconds after the last change.
   const saveDraft = () => {
@@ -286,12 +394,24 @@ export function MailCompose({
     if (added.length) update({ attachments: [...draftRef.current.attachments, ...added] });
   };
 
-  const send = () => {
+  const send = (later = false) => {
     if (!account) return setError(t("Bitte zuerst ein Konto hinzufügen.", "Please add an account first."));
-    const built = draftMessage(draft, account);
+    // Placeholders still in the text: the recipient's values or the fallbacks.
+    const values = templated.current ? recipientValues(draft.to) : null;
+    const filled = templated.current ? { ...draft, subject: oneLine(fillPlaceholders(draft.subject, values).text), body: fillPlaceholders(draft.body, values).text } : draft;
+    const built = draftMessage(filled, account);
     if (built.invalid.length) return setError(t(`Diese Adressen stimmen nicht: ${built.invalid.join(", ")}`, `These addresses are not valid: ${built.invalid.join(", ")}`));
     if (!built.recipients) return setError(t("Bitte mindestens einen Empfänger angeben.", "Please add at least one recipient."));
-    onSend(draft, built.message, account);
+    setError("");
+    // An HTML signature: an HTML part with it in place of its text.
+    if (account.signatureHtml.trim()) {
+      const html = htmlWithSignature(filled.body, account, sanitizeMailHtml(account.signatureHtml, { allowRemote: true }).html);
+      if (html) built.message.html = html;
+    }
+    // Later: what is written goes into Drafts first (no autosave runs
+    // after it), the copy that waits there replaces it.
+    if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account));
+    else onSend(filled, built.message, account);
   };
 
   const discard = async () => {
@@ -380,7 +500,7 @@ export function MailCompose({
             </Select>
           </div>
         )}
-        <AddressField label={t("An", "To")} value={draft.to} onChange={(to) => update({ to })} autoFocus={!draft.to} />
+        <AddressField label={t("An", "To")} value={draft.to} onChange={(to) => update({ to })} autoFocus={!draft.to} contacts={contacts} />
         {!draft.showCc && (
           <button type="button" className="text-button mail-compose-cc-toggle" onClick={() => changeDraft((d) => ({ ...d, showCc: true }))}>
             <CaretDown size={12} aria-hidden="true" /> {t("Cc und Bcc", "Cc and Bcc")}
@@ -388,8 +508,8 @@ export function MailCompose({
         )}
         {draft.showCc && (
           <>
-            <AddressField label={t("Cc", "Cc")} value={draft.cc} onChange={(cc) => update({ cc })} />
-            <AddressField label={t("Bcc", "Bcc")} value={draft.bcc} onChange={(bcc) => update({ bcc })} />
+            <AddressField label={t("Cc", "Cc")} value={draft.cc} onChange={(cc) => update({ cc })} contacts={contacts} />
+            <AddressField label={t("Bcc", "Bcc")} value={draft.bcc} onChange={(bcc) => update({ bcc })} contacts={contacts} />
           </>
         )}
         <div className="mail-compose-field">
@@ -398,16 +518,46 @@ export function MailCompose({
         </div>
       </div>
       <textarea
+        ref={bodyRef}
         className="mail-compose-body"
         aria-label={t("Text der Mail", "Text of the mail")}
         value={draft.body}
-        onChange={(e) => update({ body: e.target.value })}
+        onChange={(e) => {
+          update({ body: e.target.value });
+          setSlash(snippets.length ? slashQuery(e.target.value, e.target.selectionStart) : null);
+          setSlashActive(0);
+        }}
+        onKeyDown={onBodyKey}
+        onBlur={() => setTimeout(() => setSlash(null), 150)}
+        role={slashItems.length ? "combobox" : undefined}
+        aria-expanded={slashItems.length ? true : undefined}
+        aria-controls={slashItems.length ? `${bodyId}-snippets` : undefined}
+        aria-activedescendant={slashItems.length ? `${bodyId}-snippets-${slashActive}` : undefined}
         autoFocus={!!draft.to}
         onFocus={(e) => {
           // A reply starts above the quote.
           if (draft.answered && e.currentTarget.selectionStart === e.currentTarget.value.length) e.currentTarget.setSelectionRange(0, 0);
         }}
       />
+      {slash && slashItems.length > 0 && (
+        <div className="mail-snippet-anchor">
+          <Suspense fallback={null}>
+            <SnippetSuggestions id={`${bodyId}-snippets`} items={slashItems} active={slashActive} onChoose={(s) => insertSnippet(s, slash.start)} />
+          </Suspense>
+        </div>
+      )}
+      {pickerOpen && (
+        <Suspense fallback={null}>
+          <SnippetPicker
+            snippets={snippets}
+            onChoose={(s) => insertSnippet(s)}
+            onClose={() => {
+              setPickerOpen(false);
+              bodyRef.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
       {draft.attachments.length > 0 && (
         <ul className="mail-compose-attachments" aria-label={t("Anhänge", "Attachments")}>
           {draft.attachments.map((a, i) => (
@@ -446,10 +596,45 @@ export function MailCompose({
         </p>
       )}
       <footer className="mail-compose-foot">
-        <Button variant="primary" icon={<PaperPlaneTilt size={16} />} shortcut={formatCombo("Mod+Enter", appleOS(currentOS()))} onClick={send}>
+        <Button variant="primary" icon={<PaperPlaneTilt size={16} />} shortcut={formatCombo("Mod+Enter", appleOS(currentOS()))} onClick={() => send()}>
           {t("Senden", "Send")}
         </Button>
+        {onSchedule && (
+          <Dropdown.Root>
+            <Dropdown.Trigger asChild>
+              <IconButton label={t("Weitere Sendeoptionen", "More send options")} icon={<CaretDown size={16} />} pressed={!!draft.remindDays} />
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown mail-menu" align="start" side="top" sideOffset={4}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => send(true)}>
+                  <ClockCountdown />
+                  {t("Später senden …", "Send later …")}
+                </Dropdown.Item>
+                <Dropdown.Separator className="dropdown-separator" />
+                <Dropdown.Label className="dropdown-label">{t("Erinnern, wenn keine Antwort", "Remind if no answer")}</Dropdown.Label>
+                <Dropdown.RadioGroup value={String(draft.remindDays ?? 0)} onValueChange={(value) => update({ remindDays: Number(value) })}>
+                  {REMIND_CHOICES.map((days) => (
+                    <Dropdown.RadioItem key={days} value={String(days)} className="dropdown-item">
+                      <BellSimpleZ weight={(draft.remindDays ?? 0) === days ? "fill" : "regular"} />
+                      {days === 0 ? t("Nicht erinnern", "Don't remind") : days === 1 ? t("Nach 1 Tag", "After 1 day") : t(`Nach ${days} Tagen`, `After ${days} days`)}
+                    </Dropdown.RadioItem>
+                  ))}
+                </Dropdown.RadioGroup>
+              </MenuContent>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+        )}
+        {!!draft.remindDays && (
+          <span className="muted mail-compose-remind">{draft.remindDays === 1 ? t("Erinnerung nach 1 Tag", "Reminder after 1 day") : t(`Erinnerung nach ${draft.remindDays} Tagen`, `Reminder after ${draft.remindDays} days`)}</span>
+        )}
         <IconButton label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
+        <IconButton
+          label={t("Textbaustein einfügen", "Insert a text snippet")}
+          pressed={pickerOpen}
+          icon={<Notepad size={18} />}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setPickerOpen(!pickerOpen)}
+        />
         {ctx.boot.ai && <IconButton label={t("Mit KI schreiben oder verbessern", "Write or improve with AI")} pressed={aiOpen} icon={<Sparkle size={18} />} onClick={() => setAiOpen(!aiOpen)} />}
         <span className="mail-reader-bar-gap" />
         <IconButton label={t("Entwurf verwerfen", "Discard draft")} icon={<Trash size={18} />} onClick={() => {

@@ -40,7 +40,7 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - **+ Add a property** {since=0.15.1} below the properties (whoever may change the structure) opens name and types; the type chosen adds the property for all records.
 - Bookmark or share `/#page=<database>&row=<record>` (append `&full=1` for full page), or link with `@`. **Linked from** lists incoming references below the properties.
 - **Record templates** give new records properties and content; one can be the default.
-- Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.15.1} The checkbox in the table's header selects only the [page](/views#table) or the records loaded so far, **Select all 501** in the selection bar the rest.
+- Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.16.0} The checkbox in the table's header selects only the [page](/views#table) or the records loaded so far, **Select all 501** in the selection bar the rest.
 - Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (a two-way link to a record deleted meanwhile is dropped). Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
 - **Activity** {since=0.14.3}: Above the comments you choose **Comments**, **Activity** or **All**. The activity shows by day who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored.
 

@@ -6,7 +6,7 @@ import { tr } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { applyPrintOptions, printOptionsCss, type PrintOptions } from "@/modules/shared/print-options";
 import { nativeApp } from "@/modules/ui/native-app";
-import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printWay, styleText } from "@/modules/shared/print-way";
+import { absoluteCssUrls, APP_PRINT_IMAGE_BUDGET, APP_PRINT_MAX_CHARS, printUploadsContent, printWay, styleText } from "@/modules/shared/print-way";
 import type { AppPrintRequest } from "@/modules/shared/native-app-types";
 import { showToast } from "./toast";
 // Printing (and "Save as PDF"): the page content alone, as a lean copy –
@@ -32,7 +32,13 @@ export function printPage(root?: HTMLElement, options?: PrintOptions) {
         return `<!doctype html><html lang="${escapeHtml(document.documentElement.lang)}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${escapeHtml(location.origin)}/"><title>${escapeHtml(document.title)}</title>${await inlinedStyles()}${optionsStyle(options)}</head><body class="print-view">${copy.outerHTML}</body></html>`;
       }, options?.paper);
     // Apps on the iPhone and iPad home screen cannot print at all: the view
-    // opens in the browser instead.
+    // opens in the browser instead. That way stores the copy on the server,
+    // so never for end-to-end encrypted content.
+    if (printUploadsContent(way, source))
+      return void showToast({
+        tone: "error",
+        text: tr("Verschlüsselte Seiten können nicht aus der Home-Bildschirm-App gedruckt werden.", "Encrypted pages cannot be printed from the home screen app."),
+      });
     if (way === "browser")
       return printInBrowser(async () => {
         const copy = leanCopy(source, document, options);

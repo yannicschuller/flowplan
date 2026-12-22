@@ -175,14 +175,17 @@ test("the footer, select all and the CSV cover every record of the view", async 
     for (const viewId of ["all", "calc", "open", "light", "lightFiltered"]) {
       const expected = await reference(user, viewId);
       const view = views.find((v) => v.id === viewId)!;
-      const first = rowWindow(await windowRows(user, pid, { view: viewId, offset: 0, limit: 10 }));
+      // The footer comes by its own request, after the window (no window
+      // carries it, so the first one does not wait for every record).
+      const footer = await windowRows(user, pid, { view: viewId, summaries: true });
+      assert.ok("summaries" in footer);
+      assert.equal(footer.total, expected.rows.length);
       for (const f of expected.fields) {
         const want = columnSummary(f, expected.rows, calculationFor(view.calculations, f.id));
         if (!want) continue;
-        assert.deepEqual(first.summaries?.[f.id], want, `${user.name} ${viewId} ${f.id}`);
+        assert.deepEqual(footer.summaries[f.id], want, `${user.name} ${viewId} ${f.id}`);
       }
-      // A later window has none.
-      assert.equal((rowWindow(await windowRows(user, pid, { view: viewId, offset: 10, limit: 10 }))).summaries, undefined);
+      for (const offset of [0, 10]) assert.ok(!("summaries" in (await windowRows(user, pid, { view: viewId, offset, limit: 10 }))));
       const ids = await windowRows(user, pid, { view: viewId, ids: true });
       assert.ok("ids" in ids);
       assert.equal(ids.total, expected.rows.length);

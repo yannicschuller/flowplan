@@ -342,6 +342,8 @@ export type MailClientBoot = {
   ai: boolean;
   // Mailboxes may be shared (new shares; existing ones work either way).
   share: boolean;
+  // Serial mail to a database view is allowed (modules/mail/serial-mail.ts).
+  serial: boolean;
   // Public OAuth client ids for sign-in with PKCE in the browser; null: not offered.
   // (Microsoft only: Gmail signs in with an app password.)
   oauth: { microsoft: string | null };

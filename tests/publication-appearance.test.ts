@@ -94,10 +94,11 @@ test("a new publication takes the publisher's settings; the dialog changes only 
   await setMine("above", "inter", true);
   assert.deepEqual(await appearance(b), { pageIcon: "above", font: null, strikeDoneTasks: true });
 
-  // Unpublished and published again: the person's settings once more.
+  // Unpublished and published again: the publication comes back with its
+  // own look (#1413, modules/publishing/publication.ts parkPublication).
   await command(owner, { action: "page.publish", pageId: b, enabled: false });
   await publish(b);
-  assert.deepEqual(await appearance(b), { pageIcon: "above", font: "inter", strikeDoneTasks: true });
+  assert.deepEqual(await appearance(b), { pageIcon: "above", font: null, strikeDoneTasks: true });
   await setMine("above", null, true);
 });
 

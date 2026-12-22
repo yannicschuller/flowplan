@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
-import { galleryMailVault, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../modules/document-model/mail-card";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
@@ -39,6 +39,22 @@ async function fakeBiometricApp(page: Page, slots: string[]) {
       remove: async () => undefined,
     }),
   });`);
+}
+// A journal with a PIN, locked, the lock screen's data changed by `edit`.
+async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Record<string, unknown>) => void = () => {}) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
+  await ctx.command({ action: "journal.relock", pageId: journal });
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.locked) edit(data.locked);
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await ctx.open(`#page=${journal}`);
 }
 // A journal with a PIN, locked, its lock screen's app unlock as given.
 async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
@@ -1031,6 +1047,42 @@ async function givenUpMail(page: Page) {
   });
 }
 
+// Sicherheit with a credential-stuffing incident whose address is already
+// blocked: the server's own overview with the incident and its address row
+// added (the gallery's server sees no attacks). The card shows "Address
+// blocked until …" and "Unblock" in place of "Block address".
+async function blockedIncident(page: Page) {
+  const at = Date.UTC(2026, 9, 15, 7, 10);
+  const blocked = { address: { id: "00000000-0000-4000-8000-0000000015b2", until: at + 24 * 3_600_000 }, network: null };
+  const incident = {
+    id: "00000000-0000-4000-8000-0000000015b1",
+    rule: "credential_stuffing",
+    severity: "critical",
+    actor: null,
+    network: "203.0.113.0/24",
+    address: "a1b2c3d4e5f6",
+    detail: "203.0.113.0/24: 5",
+    firstAt: at,
+    lastAt: at + 4 * 60_000,
+    count: 1,
+    resolvedAt: null,
+    resolvedBy: null,
+    blocked,
+  };
+  await page.route(
+    (url) => url.pathname === "/api/admin/security" && !url.search,
+    async (route) => {
+      if (route.request().method() !== "GET") return await route.fallback();
+      const response = await route.fetch();
+      const d = await response.json();
+      d.summary = { ...d.summary, openIncidents: d.summary.openIncidents + 1, criticalIncidents: d.summary.criticalIncidents + 1, blocks: d.summary.blocks + 1 };
+      d.incidents = { ...d.incidents, items: [incident, ...d.incidents.items], total: d.incidents.total + 1, open: d.incidents.open + 1 };
+      d.addresses = [{ network: incident.network, address: incident.address, failures: 12, accounts: 5, refused: 0, lastAt: incident.lastAt, blocked }, ...d.addresses];
+      await route.fulfill({ response, json: d });
+    },
+  );
+}
+
 // While a page opens (#1354): the placeholder in the shape of the page that
 // comes, held on screen by a request that never answers – the page's data,
 // or the instance's data an administration section waits for. Opened from the start page (not by a reload), as
@@ -1835,6 +1887,21 @@ const pages: Scene[] = [
       await page.getByRole("alertdialog").last().waitFor();
     },
   },
+  // Sicherheit (#settings/instance/threats): an incident whose address was
+  // blocked from its card – the badge with "Unblock" in place of the button.
+  {
+    id: "admin-threats-blocked-address",
+    group: "Admin",
+    title: "Security: incident with a blocked address",
+    covers: ["modules/settings/ui/admin/security-center.tsx"],
+    steps: async (page, ctx) => {
+      await blockedIncident(page);
+      await ctx.open("#settings/instance/threats/incidents");
+      const card = page.locator(".security-incident").filter({ hasText: "Address blocked" }).first();
+      await card.waitFor({ timeout: 20_000 });
+      await card.scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "admin-create-account",
     group: "Admin",
@@ -2028,6 +2095,38 @@ const pages: Scene[] = [
       },
     }),
   ),
+  // Überwachung → Fehler im Detail without errors: the buttons beside the
+  // text, one line above the weekly summary.
+  {
+    id: "admin-monitoring-errors-empty",
+    group: "Admin",
+    title: "Monitoring: errors in detail, none in 14 days",
+    covers: ["modules/settings/ui/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/monitoring/errors");
+      await page.locator("#errors").waitFor();
+      await page.locator("#errors").scrollIntoViewIfNeeded();
+    },
+  },
+  // Überwachung → Betrieb, the System card with object storage and the shared
+  // queues: long values wrap next to their label instead of over it.
+  {
+    id: "admin-monitoring-system",
+    group: "Admin",
+    title: "Monitoring: the System card with object storage and queues",
+    covers: ["modules/settings/ui/admin/monitoring-operations.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.system = { ...d.system, objectStorage: { ...d.system.objectStorage, configured: true, host: "fsn1.your-objectstorage.com", bucket: "flowplan", check: null, retrying: false } };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/monitoring/operations");
+      await page.locator("#system .mon-value").first().waitFor();
+      await page.locator("#system").scrollIntoViewIfNeeded();
+    },
+  },
   // "Instance status" among three other small widgets: the heading's link
   // goes below the title instead of over it.
   {
@@ -2077,7 +2176,7 @@ const pages: Scene[] = [
       await loaded(page);
     },
   },
-  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, steps: loaded },
+  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["modules/journal/ui/journal-view.tsx", "modules/journal/ui/journal-day.ts"], steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
   { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["modules/workflows/ui/start.tsx"], steps: loaded },
@@ -2187,6 +2286,19 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, '<p>Example</p><pre><code class="language-ts">const answer = 42;\nconsole.log(answer);</code></pre><p>End</p>');
       await editor(page).locator("pre").hover();
       await page.getByRole("button", { name: /Code block options/ }).first().click();
+    },
+  },
+  {
+    id: "code-block-collapsed",
+    group: "Documents & editor",
+    title: "Collapsed code block",
+    covers: ["modules/documents/ui/code-block.tsx"],
+    steps: async (page, ctx) => {
+      // Over 25 lines: collapsed, with the fade at its bottom (#1418).
+      const code = Array.from({ length: 30 }, (_, i) => `console.log("line ${i + 1}");`).join("\n");
+      await editorWith(page, ctx, `<p>Example</p><pre><code class="language-ts">${code}</code></pre><p>End</p>`);
+      await editor(page).locator("pre").scrollIntoViewIfNeeded();
+      await ctx.settle();
     },
   },
   {
@@ -2683,7 +2795,7 @@ const editorScenes: Scene[] = [
     id: "page-comments-add",
     group: "Documents & editor",
     title: "Page comments above the text: “Add a comment” in the header",
-    covers: ["modules/documents/ui/page-chrome.tsx", "app/page-icon-inline.css", "modules/comments/ui/page-comments-inline.tsx"],
+    covers: ["modules/documents/ui/page-chrome.tsx", "modules/documents/ui/title-save.ts", "app/page-icon-inline.css", "modules/comments/ui/page-comments-inline.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
       await commentsAbove(page, ctx, id);
@@ -3315,6 +3427,41 @@ const databaseScenes: Scene[] = [
       await mapping.getByText(/^Not found \(1, left empty\)/).scrollIntoViewIfNeeded();
     },
   },
+  // Duplicates of a contacts database (#1444): two records of one person
+  // (same e-mail, similar name) side by side, the value to keep per property.
+  {
+    id: "contacts-duplicates",
+    group: "Databases",
+    title: "Contacts: find and merge duplicates",
+    covers: ["modules/contacts/ui/contact-duplicates.tsx", "modules/contacts/ui/contacts.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Customers" });
+      for (const cells of [
+        { firstName: "Anna", lastName: "Schmidt", email: "anna@example.org", city: "Cologne" },
+        { firstName: "Anna", lastName: "Schmitt", email: "Anna@example.org", company: "Schmidt & Co", phone: "+49 221 123456" },
+        { firstName: "Ben", lastName: "Okafor", email: "ben@example.org" },
+      ])
+        await ctx.command({ action: "row.create", pageId: id, cells });
+      await ctx.open(`#page=${id}`);
+      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Find duplicates …" }).click();
+      await dialog(page, "Find duplicates").getByRole("button", { name: "Merge" }).waitFor({ timeout: 15_000 });
+    },
+  },
+  // The CardDAV address book (#1444): which properties the phone gets.
+  {
+    id: "contacts-carddav",
+    group: "Databases",
+    title: "Contacts: subscribe as address book (CardDAV)",
+    covers: ["modules/contacts/ui/contacts.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Address book" });
+      await ctx.open(`#page=${id}`);
+      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("menuitem", { name: "Subscribe as address book (CardDAV) …" }).click();
+      await dialog(page, "Subscribe as address book").getByRole("checkbox", { name: "Notes" }).uncheck();
+    },
+  },
   {
     id: "database-view-settings",
     group: "Databases",
@@ -3340,6 +3487,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Advanced filter",
     path: dbPath,
+    covers: ["modules/databases/ui/database-filter-editor.tsx"],
     steps: async (page) => {
       await page.getByRole("button", { name: /^Filter/ }).first().click();
       await button(page, "Advanced …").first().click();
@@ -3414,6 +3562,69 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Edit property");
     },
   },
+  // A text property becoming a select (#1410): the dialog shows the
+  // records' values as options before saving.
+  {
+    id: "database-text-to-select",
+    group: "Databases",
+    title: "Property settings – text becomes a select",
+    devices: ["desktop"],
+    covers: ["modules/screens/ui/database-view.tsx", "modules/databases/ui/field-default-editor.tsx", "modules/database-model/select-conversion.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Order", type: "text" },
+          { id: "status", name: "Status", type: "text" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      for (const [title, status] of [["Paper", "Ordered"], ["Toner", "Delivered"], ["Chairs", "requested"], ["Desk", "Requested"], ["Lamp", "Cancelled"]])
+        await ctx.command({ action: "row.create", pageId: db, cells: { title, status } });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("combobox", { name: "Property type" }).selectOption("select");
+      await page.getByText("The records' current values become options").waitFor();
+    },
+  },
+  // A number typed with a decimal comma in a public form (#1411) and one
+  // that is no number: marked, with its message.
+  {
+    id: "form-public-number",
+    group: "Public",
+    title: "Form (public) – numbers with a decimal comma",
+    signedOut: true,
+    covers: ["modules/databases/ui/cell-input.tsx", "modules/database-model/ui/number-text-input.tsx", "modules/forms/ui/form-questions.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Expenses" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "What for", type: "text" },
+          { id: "amount", name: "Amount", type: "number" },
+          { id: "km", name: "Kilometres", type: "number" },
+        ],
+        views: database.views.some((v: { type: string }) => v.type === "form")
+          ? database.views
+          : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+      });
+      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true, config: { title: "Submit an expense" } });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+      await ctx.open(`/forms/${token}`);
+      await page.getByRole("textbox", { name: "What for" }).fill("Train to Hamburg");
+      await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
+      await page.getByRole("textbox", { name: "Kilometres" }).fill("12 km?");
+      await page.locator(".number-input-error").waitFor();
+    },
+  },
   {
     id: "database-formula-date-calendar",
     group: "Databases",
@@ -3462,6 +3673,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Edit an automation rule",
     path: dbPath,
+    covers: ["modules/workflows/ui/database-automations.tsx"],
     steps: async (page) => {
       await button(page, "More tools").first().click();
       await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
@@ -4308,7 +4520,7 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Share a record",
     path: recordPath,
-    covers: ["modules/publishing/ui/record-share-dialog.tsx"],
+    covers: ["modules/publishing/ui/record-share-dialog.tsx", "modules/publishing/ui/share-links.tsx"],
     steps: async (page) => {
       const record = dialog(page, "Record");
       await record.getByRole("button", { name: "Share" }).first().click();
@@ -4747,27 +4959,75 @@ const journalScenes: Scene[] = [
     },
   },
   {
+    // The lock screen of a journal with a PIN (modules/page-locks/ui/lock-screen.tsx):
+    // one box per digit, three typed; an owner sees "Forgot PIN?".
+    id: "journal-lock",
+    group: "Journal",
+    title: "Journal locked with a PIN",
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/page-locks/ui/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournal(page, ctx);
+      const pin = page.getByLabel("PIN", { exact: true });
+      await pin.pressSequentially("246");
+      await page.locator(".pin-box.filled").nth(2).waitFor();
+    },
+  },
+  {
+    // A wrong PIN: the boxes empty, the message below them.
+    id: "journal-lock-wrong",
+    group: "Journal",
+    title: "Journal locked with a PIN (wrong PIN)",
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/page-locks/ui/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      await lockedJournal(page, ctx);
+      await page.getByLabel("PIN", { exact: true }).fill("135791");
+      await page.locator(".journal-lock-error").waitFor();
+      await page.locator(".pin-field:not(.shaking)").waitFor();
+    },
+  },
+  {
     // The lock screen of a journal with a PIN, as the person who set it sees
     // it: the PIN, and "Unlock with passkey" (modules/auth/ui/passkey-unlock.ts).
     // The seeded account has no passkey: the server's answer says it has.
     id: "journal-lock-passkey",
     group: "Journal",
     title: "Journal locked with a PIN (passkey)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/passkey-unlock.ts", "modules/page-locks/ui/protected-lock.tsx"],
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/passkey-unlock.ts", "modules/page-locks/ui/lock-screen.tsx"],
     steps: async (page, ctx) => {
-      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
-      await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
-      await ctx.command({ action: "journal.relock", pageId: journal });
+      await lockedJournal(page, ctx, (locked) => {
+        locked.passkey = true;
+      });
+      await button(page, "Unlock with passkey").waitFor();
+    },
+  },
+  {
+    // The lock screen of a protected page (#950, modules/page-locks/ui/protected-lock.tsx):
+    // the space's password, a passkey as the main way in and the reset for
+    // an owner. The server's answer says the page is protected – no password
+    // is set on the seeded space, so the other scenes stay as they are.
+    id: "protected-lock",
+    group: "Pages",
+    title: "Protected page locked (password and passkey)",
+    covers: ["modules/page-locks/ui/protected-lock.tsx", "app/protected-pages.css", "modules/page-locks/ui/lock-screen.tsx"],
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Salaries 2027" });
+      const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as { spaces?: { id: string; name: string }[] };
+      const spaceName = boot.spaces?.find((s) => s.id === ctx.ids.spaceId)?.name ?? "Team";
       await page.route(
-        (url) => url.pathname === `/api/pages/${journal}`,
+        (url) => url.pathname === `/api/pages/${pageId}`,
         async (route) => {
           const response = await route.fetch();
           const data = await response.json();
-          if (data.locked) data.locked.passkey = true;
+          data.locked = {
+            journalId: "",
+            protected: { spaceId: ctx.ids.spaceId, spaceName, password: true, passkey: true, canReset: true, canManage: true },
+          };
+          data.html = "";
+          data.state = null;
           await route.fulfill({ response, json: data });
         },
       );
-      await ctx.open(`#page=${journal}`);
+      await ctx.open(`#page=${pageId}`);
       await button(page, "Unlock with passkey").waitFor();
     },
   },
@@ -4777,7 +5037,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-unlock",
     group: "Journal",
     title: "Journal locked with a PIN (Face ID in the app)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx", "modules/page-locks/ui/protected-lock.tsx"],
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx", "modules/page-locks/ui/lock-screen.tsx"],
     steps: async (page, ctx) => {
       await lockedJournalWithApp(page, ctx, { allowed: true, key: true, ready: true });
       await button(page, "Unlock with Face ID").waitFor();
@@ -4788,7 +5048,7 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-offer",
     group: "Journal",
     title: "Journal locked with a PIN (offer Face ID in the app)",
-    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx"],
+    covers: ["modules/journal/ui/journal-parts.tsx", "modules/auth/ui/app-unlock.tsx", "modules/page-locks/ui/lock-screen.tsx"],
     steps: async (page, ctx) => {
       await lockedJournalWithApp(page, ctx, { allowed: true, key: false, ready: false });
       await page.getByLabel("Unlock with Face ID in this app from now on").waitFor();
@@ -5058,7 +5318,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Share page",
     path: docPath,
-    covers: ["modules/publishing/ui/share-dialog.tsx", "modules/ui/ui/anchored-panel.tsx"],
+    covers: ["modules/publishing/ui/share-dialog.tsx", "modules/publishing/ui/share-links.tsx", "modules/ui/ui/anchored-panel.tsx"],
     steps: async (page, ctx) => {
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
@@ -5080,6 +5340,24 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Share page");
       await page.getByRole("tab", { name: /Web/ }).click();
       await page.getByRole("switch", { name: "Side bar with all published pages" }).waitFor();
+    },
+  },
+  // Switching "Publish on the web" off asks first (#1413): every link
+  // already sent stops working; on again brings back the same address.
+  {
+    id: "share-web-unpublish",
+    group: "Dialogs",
+    title: "Share page: stop publishing asks first",
+    covers: ["modules/publishing/ui/share-dialog.tsx", "modules/publishing/ui/space-publish-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Client delivery" });
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      await waitDialog(page, "Share page");
+      await page.getByRole("tab", { name: /Web/ }).click();
+      await page.getByRole("switch", { name: "Publish on the web" }).click();
+      await page.getByRole("alertdialog").waitFor();
     },
   },
   // "Publish on the web …" of a space: the whole space as one website,
@@ -5173,7 +5451,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Keyboard shortcuts",
     path: "#home",
-    covers: ["modules/app-shell/ui/keyboard-shortcuts.tsx"],
+    covers: ["modules/app-shell/ui/keyboard-shortcuts.tsx", "modules/app-shell/ui/shortcut-labels.ts"],
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Keyboard shortcuts");
       await waitDialog(page, "Keyboard shortcuts");
@@ -5802,6 +6080,32 @@ const appUnlockScenes: Scene[] = [
       await page.locator("#app-unlock").scrollIntoViewIfNeeded();
     },
   },
+  // The Apple Watch and its pinned quick actions (#1471, modules/mobile/ui/watch-devices.tsx).
+  {
+    id: "settings-account-watches",
+    group: "Settings",
+    title: "Account: watches and quick actions",
+    covers: ["modules/mobile/ui/watch-devices.tsx", "modules/settings/ui/user/account.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/watch/devices", (route) =>
+        route.fulfill({
+          json: { watches: [{ id: "w1", name: "Anna's Apple Watch", model: "Apple Watch Series 11", platform: "watchos", appVersion: "1.5.0", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), approvals: true }] },
+        }),
+      );
+      await page.route("**/api/watch/pins", (route) =>
+        route.fulfill({
+          json: {
+            pins: [
+              { id: "p1", kind: "field", pageId: "00000000-0000-4000-8000-000000000001", rowId: "00000000-0000-4000-8000-000000000002", fieldId: "f1", label: "Water", database: "Health", field: "Glasses", createdAt: 0 },
+              { id: "p2", kind: "habits", pageId: "00000000-0000-4000-8000-000000000003", label: "", database: "Habits", field: "", createdAt: 0 },
+            ],
+          },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "account" }));
+      await page.locator("#watches").scrollIntoViewIfNeeded();
+    },
+  },
 ];
 
 const authScenes: Scene[] = [
@@ -5883,6 +6187,26 @@ const publicScenes: Scene[] = [
   // "Inhalt melden" (modules/publishing/content-reports.ts): the form a visitor opens from
   // the link under a published page.
   { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
+  // Copying a publication with a page a copy cannot hold (#1414): the
+  // copy names it before it opens. The command's answer is set here, so
+  // the gallery's workspace gets no copy.
+  {
+    id: "publication-copy-skipped",
+    group: "Public",
+    title: "Copy a publication: pages left out",
+    covers: ["modules/publishing/ui/publication-copy.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/command", (route) => {
+        const body = route.request().postDataJSON() as { action?: string } | null;
+        if (body?.action !== "publication.copy") return route.continue();
+        return route.fulfill({ json: { id: ctx.ids.workspaceId, pages: 3, skipped: [{ title: "Team dashboard", kind: "dashboard" }] } });
+      });
+      await ctx.open(`/share/${ctx.ids.publicDocToken}`);
+      await button(page, "Copy to my workspace").click();
+      await button(page, "Create copy").click();
+      await page.locator(".publication-copy-done").waitFor();
+    },
+  },
   // A published deck: its cards to browse (one turned over) and the
   // practice without an account (state in the browser only).
   {
@@ -6544,6 +6868,37 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-attachment").first().waitFor();
     },
   },
+  // Conversations (docs/specs/mail.md "Conversations"): the offer's two
+  // mails in one row with its count; opened, the older one folded to a
+  // line, the newest open with its own actions.
+  {
+    id: "mail-thread-list",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: conversations in the list",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/mail-app/threads.ts", "modules/mail/mail-app/inbox.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator(".mail-row-count").waitFor();
+    },
+  },
+  {
+    id: "mail-conversation",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a conversation open",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-thread.tsx", "modules/mail/ui/mail-reader.tsx", "modules/mail/mail-app/quotes.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.locator(".mail-thread .mail-thread-line").first().waitFor();
+      await page.locator(".mail-thread .mail-text").first().waitFor({ timeout: 20_000 });
+    },
+  },
   {
     id: "mail-images",
     instanceSettings: MAIL_ON,
@@ -6587,6 +6942,123 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
       await page.getByRole("button", { name: /^Reply/ }).first().click();
       await page.getByTestId("mail-compose").waitFor();
+    },
+  },
+  // A reply with the account's HTML signature below the quote and the
+  // text snippets after "/" (modules/mail/ui/compose-helpers.tsx).
+  {
+    id: "mail-compose-signature",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: a reply with signature and text snippets",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-compose.tsx", "modules/mail/ui/compose-helpers.tsx", "modules/mail/mail-app/compose.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      const compose = page.getByTestId("mail-compose");
+      const body = compose.getByLabel("Text of the mail");
+      await body.press("Control+Home");
+      await body.pressSequentially("Sure. /");
+      await compose.getByRole("option", { name: /thanks/ }).waitFor();
+    },
+  },
+  // Serial mail to a database view (#1441): unlocking mail in the dialog,
+  // the recipients of the view, a template with placeholders and the
+  // preview of one recipient's mail with the unsubscribe line.
+  {
+    id: "mail-serial-dialog",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: serial mail to a database view",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/serial-mail-dialog.tsx", "modules/mail/mail-app/serial.ts", "modules/mail/mail-app/placeholders.ts", "modules/mail/ui/serial-mail.css", "modules/screens/ui/database-view.tsx", "modules/mail/mail-known.ts", "modules/mail/ui/background.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      const fake = galleryMailServer();
+      if (!fake) throw new Error("No fake mail server: run the gallery with --dist .next-e2e (and openssl).");
+      await galleryMailVault(ctx);
+      await page.addInitScript((pem) => {
+        (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+      }, fake.caPem);
+      const db = await ctx.fixture({ kind: "database", title: "Leads" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "first", name: "First name", type: "text" },
+          { id: "company", name: "Company", type: "text" },
+          { id: "mail", name: "E-mail", type: "email" },
+          { id: "out", name: "Unsubscribed", type: "checkbox" },
+        ],
+        views: database.views,
+      });
+      for (const cells of [
+        { title: "Grace Hopper", first: "Grace", company: "Navy Labs", mail: "grace@example.org" },
+        { title: "Alan Turing", first: "Alan", company: "", mail: "alan@example.org" },
+        { title: "Katherine Johnson", first: "Katherine", company: "Langley", mail: "katherine@example.org", out: true },
+      ])
+        await ctx.command({ action: "row.create", pageId: db, cells });
+      await ctx.open(`#page=${db}`);
+      await page.getByRole("button", { name: "Send to this view …" }).click();
+      await waitDialog(page, "Send to this view");
+      const box = dialog(page, "Send to this view");
+      await box.getByLabel("Mail passphrase").fill(GALLERY_MAIL.passphrase);
+      await box.getByRole("button", { name: "Unlock", exact: true }).click();
+      await box.getByTestId("serial-mail-count").waitFor({ timeout: 30_000 });
+      await box.getByLabel("Template").selectOption({ label: "newsletter" });
+      await box.getByTestId("serial-mail-preview-subject").getByText("News for Navy Labs").waitFor();
+    },
+  },
+  // The unsubscribe link of a serial mail, signed out (nothing happens before the button).
+  { id: "serial-unsubscribe", group: "Auth", title: "Unsubscribe from serial mail", path: "/unsubscribe?token=gallery-example-token-0000", signedOut: true, covers: ["modules/mail/ui/serial-unsubscribe.tsx", "app/unsubscribe/page.tsx"] },
+  {
+    id: "mail-signature",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: an account's HTML signature",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["modules/mail/ui/account-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Edit account" }).click();
+      await waitDialog(page, "Edit account");
+      const edit = dialog(page, "Edit account");
+      await edit.locator(".mail-signature-preview").scrollIntoViewIfNeeded();
+    },
+  },
+  // A saved draft opened from its address: the reader offers "Edit"
+  // (flowplan#1409); a click on its row opens the editor directly.
+  {
+    id: "mail-draft-reader",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a saved draft with Edit",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-reader.tsx", "modules/mail/ui/mail-compose.tsx", "modules/mail/mail-app/draft.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      // Delivered once per run: a second copy (the next variant's) would
+      // join it as a conversation of the same subject.
+      const draft = galleryMailOnce(
+        "draft-reader",
+        "Drafts",
+        `From: Ada Lovelace <ada@mail-gallery.flowplan.test>\nTo: Jonas Weber <jonas@team.test>\nSubject: Budget 2027\nDate: ${new Date().toUTCString()}\nMessage-ID: <draft-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nHi Jonas,\n\nhere is the first part of the budget.\n`,
+        ["\\Draft", "\\Seen"],
+      );
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Drafts/${uid}`), draft.uid);
+      // Enabled once the draft is loaded.
+      await page.locator(".mail-reader-bar button.ui-button-primary:enabled").waitFor({ timeout: 20_000 });
     },
   },
   {
@@ -6675,11 +7147,195 @@ const mailScenes: Scene[] = [
     title: "Mail: settings",
     e2eBuild: true,
     realTime: true,
-    covers: ["modules/mail/ui/mail-settings.tsx", ...MAIL_FILES],
+    covers: ["modules/mail/ui/mail-settings.tsx", "modules/mail/ui/compose-helpers.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
       await waitDialog(page, "Mail settings");
+    },
+  },
+  // Organising (docs/specs/mail.md "Organising"): a filter rule being
+  // written, "Scheduled" (empty: nothing is stored by the scene), choosing
+  // a time to send later and to snooze, "Unsubscribe" of the newsletter and
+  // the invitation's card with "Add to calendar".
+  {
+    id: "mail-rules",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: a filter rule",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/organise-ui.tsx", "modules/mail/ui/organise.ts", "modules/mail/ui/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await page.getByRole("button", { name: "Filter rules …" }).click();
+      await dialog(page, "Filter rules").getByRole("button", { name: "New rule" }).click();
+      const editor = dialog(page, "New rule");
+      await editor.getByLabel("Text of condition 1").fill("newsletter.test");
+      await editor.getByLabel("Mark as read").check();
+      await editor.getByLabel("Label (optional)").fill("Newsletter");
+      await editor.getByLabel("Move to").selectOption({ label: "Archive" });
+    },
+  },
+  {
+    id: "mail-scheduled",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: scheduled, snoozed and reminders",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/organise-ui.tsx", "modules/mail/ui/organise.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: /^Scheduled/ }).first().click();
+      await waitDialog(page, "Scheduled");
+    },
+  },
+  {
+    id: "mail-send-later",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: send later",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-compose.tsx", "modules/mail/ui/organise-ui.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      // Opened with the keyboard: on phones the menu rises as a sheet under
+      // the button at the bottom edge, and the mouse button's release (a
+      // click; a real finger's is held back, modules/ui/ui/menu-sheet-chrome.tsx)
+      // would choose the sheet's last item, "After 14 days".
+      await page.getByTestId("mail-compose").getByRole("button", { name: "More send options" }).press("Enter");
+      await page.getByRole("menuitem", { name: "Send later …" }).click();
+      await waitDialog(page, "Send later");
+    },
+  },
+  {
+    id: "mail-snooze",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: snooze a mail",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-reader.tsx", "modules/mail/ui/organise-ui.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Snooze …" }).click();
+      await waitDialog(page, "Snooze until …");
+    },
+  },
+  {
+    id: "mail-unsubscribe",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: unsubscribe from a newsletter",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-extras.tsx", "modules/mail/ui/mail-reader.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "New in December" }).locator("a").click();
+      await page.getByRole("button", { name: "Unsubscribe" }).click();
+      await waitDialog(page, "Unsubscribe");
+    },
+  },
+  {
+    id: "mail-invite",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: an invitation as a card",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/mail-extras.tsx", "modules/mail/ui/mail-reader.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).waitFor();
+    },
+  },
+  // In the desktop app (docs/specs/mail.md "Desktop watch"): the switch per
+  // account for new mail while Flowplan is closed, with a stand-in for the
+  // app's bridge (window.FlowplanDesktop.mailWatch) that takes the account.
+  {
+    id: "mail-settings-desktop",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: settings in the desktop app",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["modules/mail/ui/mail-settings.tsx", "modules/mail/ui/desktop-watch.ts", "modules/mail/mail-desktop-watch.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      // As text (fakeBiometricApp above): tsx wraps arrow functions in
+      // `__name(…)`, which the page lacks, so a function threw and the page
+      // never had a bridge.
+      await page.addInitScript(`(() => {
+        const watched = new Set();
+        Object.defineProperty(window, "FlowplanDesktop", {
+          value: {
+            os: "darwin",
+            mailWatch: {
+              version: 1,
+              status: async () => ({ version: 1, available: true, accounts: [...watched].map((accountId) => ({ accountId, state: "watching", unread: 2 })) }),
+              enable: async (payload) => (watched.add(payload.accountId), { ok: true }),
+              disable: async (accountId) => watched.delete(accountId),
+              reset: async () => (watched.clear(), true),
+              active: () => undefined,
+            },
+          },
+        });
+      })();`);
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await waitDialog(page, "Mail settings");
+      await page.getByTestId("mail-desktop-watch").getByRole("checkbox").first().check();
+      await page.getByTestId("mail-desktop-watch").getByText("active").first().waitFor();
+    },
+  },
+  // "Add to calendar" with the attendees matched to a contacts database
+  // (#1445): Lena is a contact and ticked, Tom can be added as one.
+  {
+    id: "mail-invite-contacts",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: an invitation's attendees linked to contacts",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/invite-contacts.tsx", "modules/mail/ui/mail-extras.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      const database = async (title: string, fields: JsonMembers[], rows: JsonMembers[] = []) => {
+        const id = await ctx.fixture({ kind: "database", title });
+        const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+        await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: db.views });
+        for (const cells of rows) await ctx.command({ action: "row.create", pageId: id, cells });
+        return id;
+      };
+      const clients = await database(
+        "Clients",
+        [
+          { id: "title", name: "Name", type: "text" },
+          { id: "mail", name: "E-mail", type: "email" },
+        ],
+        [{ title: "Lena Hoffmann", mail: "lena@partner.test" }],
+      );
+      const meetings = await database("Client meetings", [
+        { id: "title", name: "Title", type: "text" },
+        { id: "when", name: "When", type: "date" },
+        { id: "people", name: "Contacts", type: "relation", relationPage: clients },
+      ]);
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).click();
+      const add = dialog(page, "Add to calendar");
+      await add.getByLabel(/^Database/).selectOption(meetings);
+      await add.getByLabel("Contacts database").selectOption(clients);
+      await add.getByRole("button", { name: "Add as contact" }).waitFor();
+      await add.getByRole("checkbox", { name: /Lena Hoffmann/ }).waitFor();
     },
   },
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
@@ -6722,6 +7378,48 @@ const mailScenes: Scene[] = [
       await page.getByRole("tab", { name: "Mail" }).click();
       await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
       await page.getByText("Shared by Grace Hopper").waitFor();
+    },
+  },
+  // The team inbox of a shared mailbox (#1442, docs/specs/mail.md "Team
+  // inbox"): the views over the list, rows with assignee and status, the
+  // open conversation's panel with an internal note; and the Mail tab's
+  // "assigned to you".
+  {
+    id: "mail-team-inbox",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: team inbox of a shared mailbox",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["modules/mail/ui/team-views.tsx", "modules/mail/ui/team-inbox.tsx", "modules/mail/mail-app/team-inbox.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
+      await openGalleryMail(page, ctx);
+      await page.evaluate(() => {
+        location.hash = "mail/gallery2/INBOX";
+      });
+      await page.locator(".mail-team-views").waitFor({ timeout: 20_000 });
+      await page.locator(".mail-row .mail-row-team").first().waitFor({ timeout: 20_000 });
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.locator(".mail-team").waitFor({ timeout: 20_000 });
+      await page.getByRole("button", { name: /Internal notes/ }).click();
+      await page.locator(".mail-team-notes li").first().waitFor();
+    },
+  },
+  {
+    id: "mail-team-assigned",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: conversations assigned to you in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["modules/mail/ui/mail-sidebar.tsx", "modules/mail/ui/team-views.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("button", { name: "1 conversation assigned to you" }).waitFor({ timeout: 20_000 });
     },
   },
   // Mail cards in pages (docs/specs/mail.md "Mail cards"): the dialog of

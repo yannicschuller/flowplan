@@ -348,3 +348,327 @@ test("mail: a row's own context menu – right-click, the context menu key, mark
     mailClientOff();
   }
 });
+
+test("mail: a conversation in one row – older mails folded, quotes behind …, one mail archived alone; signature and text snippet in a reply", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The conversation view is the same on phones, below the list's screen.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-thread.flowplan.test";
+  const fake = await startFake(host);
+  // A third mail of the offer: an answer quoting Anna's reply.
+  fake.deliver(
+    "INBOX",
+    `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Re: Angebot Website-Relaunch\nDate: ${new Date(Date.now() - 60 * 60_000).toUTCString()}\nMessage-ID: <offer-3@fake.test>\nIn-Reply-To: <sent-1@fake.test>\nReferences: <offer-1@fake.test> <sent-1@fake.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nDienstag um 10 Uhr passt.\n\nAm Montag schrieb Anna:\n> Danke, ich schaue es mir an.\n`,
+  );
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const offer = list.locator(".mail-row", { hasText: "Angebot Website-Relaunch" });
+    await expect(offer.locator(".mail-row-count")).toHaveText("3");
+
+    // The conversation: the first mail (read) folded to one line, the
+    // unread ones open, the quote of the newest behind "…".
+    await offer.locator("a").click();
+    const thread = page.locator(".mail-thread");
+    await expect(thread.locator("#mail-reader-subject")).toHaveText("Angebot Website-Relaunch");
+    await expect(thread.getByText("3 Mails")).toBeVisible();
+    const folded = thread.locator(".mail-thread-line");
+    await expect(folded).toHaveCount(1);
+    await expect(folded).toContainText("Lena Hoffmann");
+    const newest = thread.locator(".mail-thread-item-open").last();
+    await expect(newest.locator(".mail-text")).toContainText("Dienstag um 10 Uhr passt.", { timeout: 30_000 });
+    await expect(newest.locator(".mail-text")).not.toContainText("ich schaue es mir an");
+    await newest.getByRole("button", { name: "Zitierten Text zeigen" }).click();
+    await expect(newest.locator(".mail-text")).toContainText("> Danke, ich schaue es mir an.");
+
+    // Opening the folded one; archiving it leaves the other two.
+    await folded.click();
+    const first = thread.locator(".mail-thread-item-open", { hasText: "anbei unser Angebot" });
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await first.getByRole("button", { name: "Archivieren (E)" }).click();
+    await expect.poll(() => fake.mailboxes.get("Archive")!.messages.length).toBe(1);
+    await expect(offer.locator(".mail-row-count")).toHaveText("2");
+    await expect(thread.getByText("2 Mails")).toBeVisible();
+
+    // A signature below the quote, a text snippet with "/".
+    await page.getByRole("tab", { name: "Mail" }).click();
+    const sidebar = page.getByRole("navigation", { name: "Mail" });
+    await sidebar.getByRole("button", { name: `Aktionen für anna@${host}` }).click();
+    await page.getByRole("menuitem", { name: "Konto bearbeiten" }).click();
+    const edit = page.getByRole("dialog", { name: "Konto bearbeiten" });
+    await edit.getByLabel("Signatur", { exact: true }).fill("Anna Mail\nBeispiel GmbH");
+    await edit.getByLabel("Bei Antworten").selectOption("below");
+    await edit.getByRole("button", { name: "Verbindung testen und speichern" }).click();
+    await expect(edit).toBeHidden({ timeout: 60_000 });
+    await page.getByRole("region", { name: "Posteingang" }).getByRole("button", { name: "Mail-Einstellungen" }).click();
+    const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
+    await settings.getByRole("button", { name: "Textbaustein hinzufügen" }).click();
+    await settings.getByLabel("Name (nach „/“ im Text)").fill("gruss");
+    await settings.getByLabel("Text", { exact: true }).fill("Viele Grüße aus dem Büro");
+    await settings.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(settings.getByText("/gruss")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+
+    await newest.getByRole("button", { name: "Antworten (R)" }).click();
+    const compose = page.getByTestId("mail-compose");
+    const body = compose.getByLabel("Text der Mail");
+    await expect(body).toHaveValue(/> Dienstag um 10 Uhr passt\.\n[\s\S]*\n-- \nAnna Mail\nBeispiel GmbH\n$/);
+    await body.press("Control+Home");
+    await body.pressSequentially("Bis Dienstag. /gr");
+    await expect(compose.getByRole("option", { name: /gruss/ })).toBeVisible();
+    await body.press("Enter");
+    await expect(body).toHaveValue(/^Bis Dienstag\. Viele Grüße aus dem Büro/);
+    await body.press("Control+Enter");
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    const sent = fake.sent[0].data;
+    expect(sent.indexOf("Viele Gr")).toBeGreaterThan(-1);
+    expect(sent.indexOf("Beispiel GmbH")).toBeGreaterThan(sent.indexOf("Dienstag um 10 Uhr passt"));
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+// Organising (docs/specs/mail.md "Organising"): "Abmelden" through the send
+// queue, an invitation's card, snoozing into "Zurückgestellt" and back, a
+// mail sent later from Drafts, filter rules on existing and on new mail,
+// and search in all folders. Times are chosen relative to now; nothing
+// depends on today's date.
+test("mail: unsubscribe, invitation card, snooze, send later, filter rules, search all folders", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The dialogs are the same on phones (as sheets).");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-organise.flowplan.test";
+  const fake = await startFake(host);
+  const date = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toUTCString().replace("GMT", "+0000");
+  fake.deliver(
+    "INBOX",
+    `From: Flowplan Newsletter <news@newsletter.test>\nTo: anna@${host}\nSubject: Tipps für den Jahreswechsel\nDate: ${date(60)}\nMessage-ID: <news-2@fake.test>\nList-Id: "Flowplan News" <news.newsletter.test>\nList-Unsubscribe: <mailto:leave@newsletter.test?subject=unsubscribe%2042>, <https://newsletter.test/u/42>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\nContent-Type: text/plain; charset=utf-8\n\nGute Vorsätze.\n`,
+  );
+  fake.deliver(
+    "INBOX",
+    `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Einladung: Planung Q1\nDate: ${date(30)}\nMessage-ID: <invite-1@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="inv"\n\n--inv\nContent-Type: text/plain; charset=utf-8\n\nBis dann!\n--inv\nContent-Type: text/calendar; charset=utf-8; method=REQUEST; name="invite.ics"\nContent-Disposition: attachment; filename="invite.ics"\n\nBEGIN:VCALENDAR\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:plan-q1@partner.test\nSUMMARY:Planung Q1\nLOCATION:Raum 2\nORGANIZER;CN=Lena Hoffmann:mailto:lena@partner.test\nDTSTART:20270114T090000Z\nDTEND:20270114T100000Z\nEND:VEVENT\nEND:VCALENDAR\n--inv--\n`,
+  );
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row", { hasText: "Einladung: Planung Q1" })).toBeVisible({ timeout: 60_000 });
+
+    // "Abmelden": a mail to the list's address with the subject it asks for, through the undo queue.
+    await list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" }).locator("a").click();
+    await expect(page.getByText("Newsletter „Flowplan News“")).toBeVisible();
+    await page.getByRole("button", { name: "Abmelden" }).click();
+    const unsubscribe = page.getByRole("dialog", { name: "Abmelden" });
+    await expect(unsubscribe).toContainText("leave@newsletter.test");
+    await unsubscribe.getByRole("button", { name: "Abmelde-Mail senden" }).click();
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    expect(fake.sent[0].to).toEqual(["leave@newsletter.test"]);
+    expect(fake.sent[0].data).toMatch(/Subject: unsubscribe 42/);
+
+    // An invitation: a card with "In Kalender übernehmen".
+    await list.locator(".mail-row", { hasText: "Einladung: Planung Q1" }).locator("a").click();
+    const card = page.getByRole("region", { name: "Einladung" });
+    await expect(card).toContainText("Planung Q1");
+    await expect(card).toContainText("Raum 2");
+    await card.getByRole("button", { name: "In Kalender übernehmen" }).click();
+    await expect(page.getByRole("dialog", { name: "In Kalender übernehmen" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Snooze: into "Zurückgestellt" (made now), listed under "Geplant", back on a click.
+    await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
+    await page.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitem", { name: "Zurückstellen …" }).click();
+    await page.getByRole("dialog", { name: "Zurückstellen bis …" }).getByRole("button", { name: /^Morgen früh/ }).click();
+    await expect(list.locator(".mail-row", { hasText: "Retro am Donnerstag" })).toHaveCount(0);
+    // "Zurückgestellt" in modified UTF-7 (the fake server has no UTF8=ACCEPT).
+    const snoozedBox = () => [...fake.mailboxes.values()].find((b) => b.path.endsWith("ckgestellt"));
+    await expect.poll(() => snoozedBox()?.messages.length ?? 0).toBe(1);
+    await page.getByRole("button", { name: /^Geplant/ }).click();
+    const planned = page.getByRole("dialog", { name: "Geplant" });
+    await expect(planned).toContainText("Retro am Donnerstag");
+    await planned.getByRole("button", { name: "Jetzt zurückholen" }).click();
+    const retro = () => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"));
+    await expect.poll(() => (retro() ? (retro()!.flags.includes("\\Seen") ? "read" : "unread") : "away"), { timeout: 30_000 }).toBe("unread");
+    expect(snoozedBox()!.messages).toHaveLength(0);
+    await page.keyboard.press("Escape");
+
+    // Send later: waits in Drafts (found by its text: the subject is encoded),
+    // listed under "Geplant", "Jetzt senden" sends it.
+    await page.getByRole("button", { name: "Verfassen" }).click();
+    const compose = page.getByTestId("mail-compose");
+    await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+    await compose.getByLabel("Betreff", { exact: true }).fill("Später gesendet");
+    await compose.getByLabel("Text der Mail").fill("Guten Morgen!");
+    await compose.getByRole("button", { name: "Weitere Sendeoptionen" }).click();
+    await page.getByRole("menuitem", { name: "Später senden …" }).click();
+    await page.getByRole("dialog", { name: "Später senden" }).getByRole("button", { name: /^Morgen früh/ }).click();
+    await expect(compose).toBeHidden();
+    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(1);
+    expect(fake.sent).toHaveLength(1);
+    await page.getByRole("button", { name: /^Geplant/ }).click();
+    await expect(planned).toContainText("Später gesendet");
+    await planned.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(2);
+    expect(fake.sent[1].to).toEqual(["jonas@team.test"]);
+    expect(fake.sent[1].data).toContain("Guten Morgen!");
+    await expect.poll(() => fake.mailboxes.get("Drafts")!.messages.filter((m) => m.raw.toString().includes("Guten Morgen!")).length).toBe(0);
+    await expect(planned).not.toContainText("Später gesendet");
+    await page.keyboard.press("Escape");
+
+    // A rule: newsletters read, labelled and into the archive – the ones there, then a new one.
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    await page.getByRole("button", { name: "Filterregeln …" }).click();
+    const rules = page.getByRole("dialog", { name: "Filterregeln" });
+    await rules.getByRole("button", { name: "Neue Regel" }).click();
+    const editor = page.getByRole("dialog", { name: "Neue Regel" });
+    await editor.getByLabel("Text der Bedingung 1").fill("newsletter.test");
+    await editor.getByLabel("Als gelesen markieren").check();
+    await editor.getByLabel("Label (optional)").fill("Werbung");
+    await editor.getByLabel("Verschieben nach").selectOption({ label: "Archiv" });
+    await editor.getByRole("button", { name: "Regel speichern" }).click();
+    await expect(rules).toContainText("newsletter.test");
+    await rules.getByRole("button", { name: "Auf vorhandene Mails anwenden" }).click();
+    await expect(rules.getByText("Die Regel hat 2 Mails bearbeitet.")).toBeVisible({ timeout: 30_000 });
+    const archived = () => fake.mailboxes.get("Archive")!.messages.filter((m) => m.raw.toString().includes("newsletter.test"));
+    expect(archived()).toHaveLength(2);
+    for (const m of archived()) expect(m.flags).toEqual(expect.arrayContaining(["\\Seen", "Werbung"]));
+    await page.keyboard.press("Escape");
+    await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toHaveCount(0);
+    fake.deliver("INBOX", `From: Flowplan Newsletter <news@newsletter.test>\nTo: anna@${host}\nSubject: Noch ein Newsletter\nDate: ${new Date().toUTCString()}\nMessage-ID: <news-3@fake.test>\n\nMehr Tipps.\n`);
+    await expect.poll(() => archived().length, { timeout: 60_000 }).toBe(3);
+
+    // Search in all folders finds the archived newsletter from the inbox.
+    await page.getByLabel("In allen Ordnern suchen").check();
+    await page.getByRole("searchbox", { name: /suchen/ }).fill("Jahreswechsel");
+    await page.getByRole("searchbox", { name: /suchen/ }).press("Enter");
+    await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 30_000 });
+    await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toBeVisible();
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: a saved draft opens in the editor again, is saved over and sent (#1409)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The editor on phones has its own test above.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-draft.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const drafts = () => fake.mailboxes.get("Drafts")!.messages.filter((m) => !m.flags.includes("\\Deleted"));
+
+    // Written with To, Bcc, subject, text and an attachment, then kept as a draft.
+    await page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" }).click();
+    const compose = page.getByTestId("mail-compose");
+    await compose.getByLabel("An", { exact: true }).fill("Jonas Weber <jonas@team.test>");
+    await compose.getByRole("button", { name: "Cc und Bcc" }).click();
+    await compose.getByLabel("Bcc", { exact: true }).fill("chef@team.test");
+    await compose.getByLabel("Betreff", { exact: true }).fill("Budget 2027");
+    await compose.getByLabel("Text der Mail").fill("Hallo Jonas,\n\nhier der erste Teil.");
+    await compose.getByTestId("mail-compose-files").setInputFiles({ name: "budget.csv", mimeType: "text/csv", buffer: Buffer.from("Posten;Betrag\nMiete;1200\n") });
+    await expect(compose.getByRole("list", { name: "Anhänge" })).toContainText("budget.csv");
+    await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
+    await expect(compose).toBeHidden();
+    await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(1);
+    expect(drafts()[0].flags).toContain("\\Draft");
+
+    // In "Entwürfe": opened from its address, the reader offers "Bearbeiten",
+    // and Enter opens the editor with everything as it was written.
+    const href = (await list.locator(".mail-row a").first().getAttribute("href")) ?? "";
+    const account = /^#mail\/all\/INBOX\/(.+)-\d+$/.exec(href)?.[1] ?? /^#mail\/([^/]+)\//.exec(href)?.[1];
+    expect(account, href).toBeTruthy();
+    const folderHash = `mail/${account}/Drafts`;
+    await page.evaluate((hash) => (location.hash = hash), folderHash);
+    await expect(list.locator(".mail-row", { hasText: "Budget 2027" })).toBeVisible({ timeout: 30_000 });
+    const firstUid = drafts()[0].uid;
+    await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${firstUid}`);
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Budget 2027");
+    const edit = page.getByRole("button", { name: /^Bearbeiten/ });
+    await expect(edit).toBeEnabled();
+    await page.locator("#mail-reader-subject").focus();
+    await page.keyboard.press("Enter");
+    await expect(compose).toBeVisible();
+    await expect(compose.getByLabel("An", { exact: true })).toHaveValue("Jonas Weber <jonas@team.test>");
+    await expect(compose.getByLabel("Bcc", { exact: true })).toHaveValue("chef@team.test");
+    await expect(compose.getByLabel("Betreff", { exact: true })).toHaveValue("Budget 2027");
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue("Hallo Jonas,\n\nhier der erste Teil.");
+    await expect(compose.getByRole("list", { name: "Anhänge" })).toContainText("budget.csv");
+    // The reader made way for it.
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // Closed unchanged: the same draft stays. A click on its row opens the editor directly.
+    await compose.getByLabel("Text der Mail").press("Escape");
+    await expect(compose).toBeHidden();
+    expect(drafts().map((m) => m.uid)).toEqual([firstUid]);
+    await list.locator(".mail-row", { hasText: "Budget 2027" }).locator("a").click();
+    await expect(compose).toBeVisible();
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // Continued: the saved copy replaces the old one (only one draft left).
+    await compose.getByLabel("Text der Mail").press("Control+End");
+    await compose.getByLabel("Text der Mail").pressSequentially(" Und der zweite.");
+    await expect(compose.getByText("Entwurf gespeichert")).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => drafts().map((m) => m.uid), { timeout: 20_000 }).not.toContain(firstUid);
+    expect(drafts()).toHaveLength(1);
+    expect(drafts()[0].raw.toString()).toContain("Und der zweite.");
+
+    // Sent: to everyone (Bcc in the envelope, not in the headers), with the
+    // attachment; the draft is gone from the server and the list.
+    await compose.getByLabel("Text der Mail").press("Control+Enter");
+    await expect(compose).toBeHidden();
+    await expect.poll(() => fake.sent.length, { timeout: 30_000 }).toBe(1);
+    expect(fake.sent[0].to.sort()).toEqual(["chef@team.test", "jonas@team.test"]);
+    expect(fake.sent[0].data).toContain("Und der zweite.");
+    expect(fake.sent[0].data).toContain("budget.csv");
+    expect(fake.sent[0].data).not.toMatch(/^Bcc:/m);
+    await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(0);
+    await expect(list.locator(".mail-row", { hasText: "Budget 2027" })).toHaveCount(0);
+
+    // Two reply drafts to the same mail are one conversation: each still
+    // offers "Bearbeiten", and it opens that draft in the editor.
+    const saved = [1, 2].map((n) =>
+      fake.deliver(
+        "Drafts",
+        `From: anna@${host}\nTo: Jonas Weber <jonas@team.test>\nSubject: Re: Plan\nDate: ${new Date(Date.now() - (3 - n) * 60_000).toUTCString()}\nMessage-ID: <draft-${n}@fake.test>\nIn-Reply-To: <plan@team.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nEntwurf Nummer ${n}\n`,
+        ["\\Draft", "\\Seen"],
+      ),
+    );
+    await page.locator(".mail-list-head").getByRole("button", { name: "Aktualisieren" }).click();
+    await expect(list.locator(".mail-row", { hasText: "Re: Plan" })).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${saved[0].uid}`);
+    const thread = page.locator(".mail-thread");
+    await expect(thread.getByRole("list", { name: "Mails der Unterhaltung" }).getByRole("listitem")).toHaveCount(2);
+    const first = thread.locator(".mail-thread-item-open", { hasText: "Entwurf Nummer 1" });
+    await expect(first.getByRole("button", { name: /^Bearbeiten/ })).toBeEnabled();
+    await first.getByRole("button", { name: /^Bearbeiten/ }).click();
+    await expect(compose).toBeVisible();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue("Entwurf Nummer 1");
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

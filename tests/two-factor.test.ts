@@ -212,9 +212,10 @@ test("required by the administration: setup right after signing in, passkeys cou
   assert.equal((await identityFromToken(fritzSession))?.twoFactorSetup, undefined);
   // Required and on: turning it off needs a passkey first.
   await assert.rejects(tf.disableTotp(fritz.id, { code: totp.totpCode(secret, Date.now()) }, "10.5.0.1", "de"), /vorgeschrieben/);
-  // An account with a passkey (and no app) signs in with the passkey.
+  // An account with a passkey (and no app) signs in with the passkey – one
+  // that verifies the person (PIN or biometrics).
   const gina = await account("gina");
-  await run("INSERT INTO passkeys(id,user_id,public_key,created_at) VALUES(?,?,?,?)", `pk-${gina.id}`, gina.id, Buffer.from([1]), Date.now());
+  await run("INSERT INTO passkeys(id,user_id,public_key,created_at,user_verified) VALUES(?,?,?,?,1)", `pk-${gina.id}`, gina.id, Buffer.from([1]), Date.now());
   assert.equal(await policy.needsTwoFactorSetup(gina.id), false);
   await assert.rejects(async () => await tf.afterPassword(gina.id, false, "de"), /Passkey/);
   // SSO accounts and demos are not affected.
@@ -274,15 +275,109 @@ test("a passkey signs in on its own unless the person asks for a code after it",
   const hana = await account("hana");
   await run("INSERT INTO passkeys(id,user_id,public_key,created_at) VALUES(?,?,?,?)", `pk-${hana.id}`, hana.id, Buffer.from([1]), Date.now());
   // Without the app, and with the app but the option off: no code.
-  assert.ok("userId" in (await tf.afterPasskey(hana.id, false)));
+  assert.ok("userId" in (await tf.afterPasskey(hana.id, false, true, "de")));
   const { secret } = await enable(hana.id);
-  assert.ok("userId" in (await tf.afterPasskey(hana.id, false)));
+  assert.ok("userId" in (await tf.afterPasskey(hana.id, false, true, "de")));
   assert.equal((await tf.twoFactorStatus(hana.id)).afterPasskey, false);
   // Turned on: a code follows, just like after the password.
   await tf.setCodeAfterPasskey(hana.id, { enabled: true }, "127.0.0.9", "de");
-  assert.ok("pending" in (await tf.afterPasskey(hana.id, false)));
+  assert.ok("pending" in (await tf.afterPasskey(hana.id, false, true, "de")));
   // Turning it off again needs the password or a code.
   await assert.rejects(tf.setCodeAfterPasskey(hana.id, { enabled: false }, "127.0.0.9", "de"), /Passwort/);
   await tf.setCodeAfterPasskey(hana.id, { enabled: false, code: totp.totpCode(secret, Date.now()) }, "127.0.0.9", "de");
-  assert.ok("userId" in (await tf.afterPasskey(hana.id, false)));
+  assert.ok("userId" in (await tf.afterPasskey(hana.id, false, true, "de")));
+});
+
+// A software authenticator: a P-256 key whose answers set the flags given
+// (0x01 presence only, 0x05 presence and user verification).
+async function softPasskey(userId: string) {
+  const { createSign, generateKeyPairSync, createHash, randomBytes } = await import("node:crypto");
+  const { isoCBOR } = await import("@simplewebauthn/server/helpers");
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]]));
+  const credential = randomBytes(16).toString("base64url");
+  // Added before user_verified existed: unknown.
+  await run("INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?)", credential, userId, Buffer.from(cose), 0, "[]", "Key", Date.now());
+  let counter = 1;
+  return {
+    credential,
+    answer(challenge: string, verified: boolean) {
+      const clientDataJSON = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: "https://flowplan.example.test", crossOrigin: false }));
+      const authenticatorData = Buffer.concat([createHash("sha256").update("flowplan.example.test").digest(), Buffer.from([verified ? 0x05 : 0x01]), Buffer.from([0, 0, 0, counter++])]);
+      const signer = createSign("SHA256");
+      signer.update(Buffer.concat([authenticatorData, createHash("sha256").update(clientDataJSON).digest()]));
+      return {
+        id: credential,
+        rawId: credential,
+        type: "public-key",
+        clientExtensionResults: {},
+        response: {
+          clientDataJSON: clientDataJSON.toString("base64url"),
+          authenticatorData: authenticatorData.toString("base64url"),
+          signature: signer.sign(privateKey).toString("base64url"),
+          userHandle: null,
+        },
+      };
+    },
+  };
+}
+
+test("a passkey without user verification is a first factor: the code follows, it confirms no step, it meets no policy", async () => {
+  const { stepUpMethods, confirmStep } = await import("../modules/auth/step-up");
+  await saveInstanceSettings({ twoFactor: "off" });
+  const ida = await account("ida");
+  const key = await softPasskey(ida.id);
+  const login = async (verified: boolean, address = "10.7.0.1") => {
+    const options = await auth.passkeyLoginOptions();
+    return await auth.passkeyLogin(options.token, key.answer(options.options.challenge, verified), address, "de");
+  };
+  // Presence only: signs in like a password, and the passkey is known as
+  // one that did not verify.
+  const first = await login(false);
+  assert.equal(first.userVerified, false);
+  assert.equal((await one<{ user_verified: number | null }>("SELECT user_verified FROM passkeys WHERE id=?", key.credential))?.user_verified, 0);
+  assert.ok("userId" in (await tf.afterPasskey(ida.id, false, false, "de")));
+  // With the app on: the code follows, though "also after a passkey" is off.
+  await enable(ida.id);
+  assert.equal(await policy.codeAfterPasskey(ida.id), false);
+  assert.ok("pending" in (await tf.afterPasskey(ida.id, false, false, "de")));
+  assert.ok("userId" in (await tf.afterPasskey(ida.id, false, true, "de")));
+  // Required for everyone, no app: such a passkey does not meet the policy.
+  const jan = await account("jan");
+  const janKey = await softPasskey(jan.id);
+  await saveInstanceSettings({ twoFactor: "all" });
+  assert.equal(await policy.needsTwoFactorSetup(jan.id), true, "unknown counts as not verified");
+  // Step-up: the confirmation asks for verification and refuses presence only.
+  assert.equal((await stepUpMethods(jan.id, null)).passkey, true);
+  const confirmOptions = await auth.passkeyConfirmOptions(jan.id, "de");
+  assert.equal(confirmOptions.options.userVerification, "required");
+  assert.equal(await auth.passkeyConfirm(jan.id, confirmOptions.token, janKey.answer(confirmOptions.options.challenge, false)), false);
+  const stepOptions = await auth.passkeyConfirmOptions(jan.id, "de");
+  await assert.rejects(
+    confirmStep(jan.id, { confirm: { passkey: janKey.answer(stepOptions.options.challenge, false) } }, { address: "10.7.0.3", locale: "de", sessionStart: null, passkeyToken: stepOptions.token }),
+    /Passkey konnte nicht bestätigt/,
+  );
+  const options = await auth.passkeyLoginOptions();
+  const janLogin = await auth.passkeyLogin(options.token, janKey.answer(options.options.challenge, false), "10.7.0.2", "de");
+  assert.equal(janLogin.userVerified, false);
+  // Signed in, the session works for the setup alone.
+  assert.ok("userId" in (await tf.afterPasskey(jan.id, false, false, "de")));
+  assert.equal(await policy.needsTwoFactorSetup(jan.id), true);
+  // Known not to verify: not offered for confirming any more.
+  assert.equal((await stepUpMethods(jan.id, null)).passkey, false);
+  await assert.rejects(auth.passkeyConfirmOptions(jan.id, "de"), /keinen Passkey/);
+  // Once it verified the person: a full second factor again.
+  const verifiedOptions = await auth.passkeyLoginOptions();
+  assert.equal((await auth.passkeyLogin(verifiedOptions.token, janKey.answer(verifiedOptions.options.challenge, true), "10.7.0.4", "de")).userVerified, true);
+  assert.equal(await policy.needsTwoFactorSetup(jan.id), false);
+  assert.equal((await stepUpMethods(jan.id, null)).passkey, true);
+  const again = await auth.passkeyConfirmOptions(jan.id, "de");
+  assert.equal(await auth.passkeyConfirm(jan.id, again.token, janKey.answer(again.options.challenge, true)), true);
+  // A later answer without verification still counts as one factor: with a
+  // verifying passkey on the account and no app, it is refused.
+  assert.ok("userId" in (await tf.afterPasskey(jan.id, false, true, "de")));
+  await assert.rejects(async () => await tf.afterPasskey(jan.id, false, false, "de"), /PIN oder Biometrie/);
+  assert.equal((await one<{ user_verified: number }>("SELECT user_verified FROM passkeys WHERE id=?", janKey.credential))?.user_verified, 1);
+  await saveInstanceSettings({ twoFactor: "off" });
 });

@@ -1,15 +1,17 @@
 "use client";
 // Contacts databases in the browser (issue #64): the profile card on a
 // contact's page, the "Kontakte" menu of the database toolbar (LDAP import
-// and sync, vCard import and export, CardDAV address book) and the import
-// dialog with the directory's organizational units.
+// and sync, vCard import and export, duplicates, CardDAV address book) and
+// the import dialog with the directory's organizational units.
 import { displayDate } from "@/modules/shared/display-date";
 import { formatDateTime } from "@/modules/ui/clock";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import {
   AddressBook,
   ArrowsClockwise,
+  ArrowsMerge,
   Cake,
   CaretDown,
   CaretRight,
@@ -47,8 +49,12 @@ import { MAX_VCARD_BYTES } from "@/modules/contacts/vcard";
 import { ContactAvatar } from "@/modules/ui/ui/contact-avatar";
 import { cn } from "@/modules/ui/cn";
 
+// Only loaded when opened (#1444).
+const ContactDuplicatesDialog = dynamic(() => import("./contact-duplicates"), { ssr: false });
+
 // GET /api/contacts?view=status (app/api/contacts/handler.ts).
-type Status = ContactsSourceStatus & { carddav: boolean };
+// carddavProperties: what the address book carries (#1444, modules/contacts/carddav.ts CARD_PROPERTIES).
+type Status = ContactsSourceStatus & { carddav: boolean; carddavProperties?: CardProperty[] };
 
 // Whether the directory keeps this property of this record (read-only here).
 export function contactLocked(contacts: ContactsData | undefined, rowId: string, fieldId: string) {
@@ -250,7 +256,7 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
     if (next && previous) client.setQueryData(queryKey, { ...previous, ...next });
     else await client.refetchQueries({ queryKey, exact: true, type: "active" });
   };
-  const [dialog, setDialog] = useState<"ldap" | "carddav" | null>(null);
+  const [dialog, setDialog] = useState<"ldap" | "carddav" | "duplicates" | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const sync = async () => {
@@ -270,10 +276,20 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
     setBusy(true);
     const work = async () => {
       if (chosen.size > MAX_VCARD_BYTES) throw new Error(t("Die Datei ist zu groß (höchstens 5 MB).", "The file is too large (at most 5 MB)."));
-      const r = await api<{ created: number; updated: number; skipped: number }>("/api/contacts", { action: "vcard.import", pageId, text: await chosen.text() });
+      const r = await api<{ created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number }>("/api/contacts", {
+        action: "vcard.import",
+        pageId,
+        text: await chosen.text(),
+      });
+      const details = [
+        r.updated || r.skipped ? t(`${r.updated} aktualisiert, ${r.skipped} übersprungen (aus LDAP)`, `${r.updated} updated, ${r.skipped} skipped (from LDAP)`) : "",
+        // The company as a link (#1444): new company records, or names left unlinked.
+        r.companiesCreated ? t(`${r.companiesCreated} Firmen neu angelegt`, `${r.companiesCreated} companies added`) : "",
+        r.companiesMissing ? t(`${r.companiesMissing} Firmen nicht verknüpft`, `${r.companiesMissing} companies not linked`) : "",
+      ].filter(Boolean);
       showToast({
         text: r.created === 1 ? t("1 Kontakt importiert", "1 contact imported") : t(`${r.created} Kontakte importiert`, `${r.created} contacts imported`),
-        detail: r.updated || r.skipped ? t(`${r.updated} aktualisiert, ${r.skipped} übersprungen (aus LDAP)`, `${r.updated} updated, ${r.skipped} skipped (from LDAP)`) : undefined,
+        detail: details.length ? details.join(" · ") : undefined,
         tone: "info",
       });
       await onChanged();
@@ -342,6 +358,10 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
                 {t(`Auswahl als vCard exportieren (${selected.length})`, `Export selection as vCard (${selected.length})`)}
               </Dropdown.Item>
             )}
+            <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("duplicates")}>
+              <ArrowsMerge />
+              {t("Dubletten finden …", "Find duplicates …")}
+            </Dropdown.Item>
             <Dropdown.Separator className="dropdown-separator" />
             <Dropdown.Item className="dropdown-item" onSelect={() => setDialog("carddav")}>
               <AddressBook />
@@ -372,7 +392,16 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
           onError={onError}
         />
       )}
-      {dialog === "carddav" && <CardDavDialog pageId={pageId} active={!!status?.carddav} onClose={() => setDialog(null)} onChange={(on) => refreshStatus({ carddav: on })} />}
+      {dialog === "duplicates" && <ContactDuplicatesDialog pageId={pageId} editable={editable} onClose={() => setDialog(null)} onChanged={onChanged} />}
+      {dialog === "carddav" && (
+        <CardDavDialog
+          pageId={pageId}
+          active={!!status?.carddav}
+          properties={status?.carddavProperties}
+          onClose={() => setDialog(null)}
+          onChange={(on, properties) => refreshStatus({ carddav: on, ...(properties ? { carddavProperties: properties } : {}) })}
+        />
+      )}
     </>
   );
 }
@@ -664,10 +693,41 @@ function LdapImportDialog({
   );
 }
 
+// What an address book can carry besides the name (modules/contacts/carddav.ts CARD_PROPERTIES).
+const CARD_PROPERTIES = ["company", "position", "email", "phone", "mobile", "address", "birthday", "tags", "note", "photo"] as const;
+type CardProperty = (typeof CARD_PROPERTIES)[number];
+
 // Read-only address book over CardDAV, like CalDAV for calendars.
-function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; active: boolean; onClose: () => void; onChange: (on: boolean) => Promise<void> }) {
+function CardDavDialog({
+  pageId,
+  active,
+  properties,
+  onClose,
+  onChange,
+}: {
+  pageId: string;
+  active: boolean;
+  properties?: CardProperty[];
+  onClose: () => void;
+  onChange: (on: boolean, properties?: CardProperty[]) => Promise<void>;
+}) {
   const t = useT();
   const [access, setAccess] = useState<{ server: string; addressBook: string; username: string; password: string } | null>(null);
+  // Which properties the phone gets: as the current access, else all.
+  const [chosen, setChosen] = useState<Set<CardProperty>>(() => new Set(properties ?? CARD_PROPERTIES));
+  const label: Record<CardProperty, string> = {
+    company: t("Firma", "Company"),
+    position: t("Position", "Position"),
+    email: t("E-Mail", "E-mail"),
+    phone: t("Telefon", "Phone"),
+    mobile: t("Mobil", "Mobile"),
+    address: t("Adresse", "Address"),
+    birthday: t("Geburtstag", "Birthday"),
+    tags: t("Tags", "Tags"),
+    note: t("Notizen", "Notes"),
+    photo: t("Foto", "Photo"),
+  };
+  const picked = () => CARD_PROPERTIES.filter((p) => chosen.has(p));
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -675,9 +735,13 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
     setBusy(true);
     setError("");
     const work = async () => {
-      const r = await api<{ server: string; addressBook: string; username: string; password: string }>("/api/contacts", { action, pageId });
+      const r = await api<{ server: string; addressBook: string; username: string; password: string }>("/api/contacts", {
+        action,
+        pageId,
+        ...(action === "carddav.create" ? { properties: picked() } : {}),
+      });
       setAccess(action === "carddav.create" ? r : null);
-      await onChange(action === "carddav.create");
+      await onChange(action === "carddav.create", action === "carddav.create" ? picked() : undefined);
     };
     await work().finally(() => {
       setBusy(false);
@@ -687,12 +751,12 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
     setBusy(true);
     setError("");
     const work = async () => {
-      const { url } = await api<{ url: string }>("/api/contacts", { action: "carddav.profile", pageId });
+      const { url } = await api<{ url: string }>("/api/contacts", { action: "carddav.profile", pageId, properties: picked() });
       const app = nativeApp();
       if (app?.openInBrowser) app.openInBrowser(url);
       else if (canInstallProfile()) location.assign(url);
       else setLink(url);
-      await onChange(true);
+      await onChange(true, picked());
     };
     await work().finally(() => {
       setBusy(false);
@@ -747,6 +811,32 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
             </p>
           </>
         ) : (
+          <>
+          <fieldset className="carddav-properties">
+            <legend>{t("Was das Adressbuch zeigt", "What the address book shows")}</legend>
+            <p className="muted small">{t("Der Name immer, dazu:", "The name always, and:")}</p>
+            <div className="carddav-property-list">
+              {CARD_PROPERTIES.map((p) => (
+                <label key={p} className="carddav-property">
+                  <input
+                    type="checkbox"
+                    checked={chosen.has(p)}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setChosen((c) => {
+                        const next = new Set(c);
+                        if (e.target.checked) next.add(p);
+                        else next.delete(p);
+                        return next;
+                      })
+                    }
+                  />
+                  {label[p]}
+                </label>
+              ))}
+            </div>
+            {active && <p className="muted small">{t("Eine geänderte Auswahl gilt mit dem neuen Passwort.", "A changed choice applies with the new password.")}</p>}
+          </fieldset>
           <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
             <button className="button" disabled={busy} onClick={() => {
               run("carddav.create").catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
@@ -766,6 +856,7 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
               {t("Auf iPhone, iPad oder Mac einrichten", "Set up on iPhone, iPad or Mac")}
             </button>
           </div>
+          </>
         )}
         {link && (
           <div className="display-grid justify-items-center gap-2">

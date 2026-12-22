@@ -24,7 +24,7 @@ The lists to choose from (databases, views, properties, calendars, forms …) co
 | Widget | What it shows | Settings |
 | --- | --- | --- |
 | **My day** (medium and large) | Today's appointments, what is due today or overdue, and today's habits – **check off** tasks and habits right there | Calendars, habit database |
-| **Tasks** | Open tasks – **check them off right in the widget**; large: about ten, grouped *Overdue*, *Today*, *Later* | My tasks, records of a database (with view) or to-dos of a page; all open, due today (overdue ones included, at the top {since=0.15.1}) or overdue |
+| **Tasks** | Open tasks – **check them off right in the widget**; large: about ten, grouped *Overdue*, *Today*, *Later* | My tasks, records of a database (with view) or to-dos of a page; all open, due today (overdue ones included, at the top {since=0.16.0}) or overdue |
 | **Today** | Appointments and tasks due; small: the **next appointment** with a countdown and **Join**; unread mentions at the top | Calendars, range (today, 3 days, week), tasks due on/off |
 | **Pages** | Your favorites, **recently opened** pages and books (continue reading, with your progress), or one page / database view | Show, page, view, up to two properties |
 | **Key figure** | One number with its trend – from a **database** (count, sum, average, its last 14 days) or a tile of a [dashboard](/dashboards) | Source; database, view, value, group, or dashboard and tile |
@@ -136,6 +136,8 @@ Long-press a notification (or pull it down) for its buttons. They do their work 
 - **Done**, **Tomorrow** and **Reply** only appear when the notification brings its text along – without it, nobody could tell which task a button acts on. Through the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption) that is the default, because the text is end-to-end encrypted (operators can turn it off with `MOBILE_PUSH_CONTENT=off`); older app versions through Expo only get it with `MOBILE_PUSH_CONTENT=on`. Otherwise there is **Mark as read** only.
 
 **Reminders without push:** if your instance does not send push notifications to the app (switched off by the operators, or a test build without push), the app reminds you of your tasks itself – at 09:00 on the day a task is due, as long as notifications are allowed for Flowplan. It uses the tasks the app knows from its summary (the next eight).
+
+Apple Watch and Wear OS: [Watches](/watches).
 
 ## Live Activities and ongoing notifications
 

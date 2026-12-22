@@ -183,7 +183,9 @@ test("roles: viewers read, commenters comment on this record only, editors chang
   await mutateSharedContent(commenter, { action: "comment", pageId: f.db, rowId: f.record, name: "Guest", body: "Looks good" });
   const stored = await all<{ row_id: string }>("SELECT row_id FROM shared_comments WHERE page_id=?", f.db);
   assert.deepEqual(stored.map((c) => c.row_id), [f.record]);
-  assert.equal((await sharedContent(reader, f.db, f.record)).comments.length, 1);
+  // On the link it was written through; another link of the record does not show it.
+  assert.equal((await sharedContent(commenter, f.db, f.record)).comments.length, 1);
+  assert.equal((await sharedContent(reader, f.db, f.record)).comments.length, 0);
   await fails(() => mutateSharedContent(commenter, { action: "cells", pageId: f.db, rowId: f.record, version: "x", cells: { note: "x" } }), 403);
   const version = async () => (await sharedContent(writer, f.db, f.record)).version;
   await mutateSharedContent(writer, { action: "cells", pageId: f.db, rowId: f.record, version: await version(), cells: { note: "Changed by guest" } });
@@ -363,9 +365,10 @@ test("a page publication returns no guest comments of the links", async () => {
   await mutateSharedContent(recordLink, { action: "comment", pageId: f.db, rowId: f.record, name: "GuestR", body: "RECORD-REMARK" });
   const pageLink = tokenResult(await command(owner, { action: "share.create", pageId: f.db, role: "commenter", name: "db" })).token;
   await mutateSharedContent(pageLink, { action: "comment", pageId: f.db, name: "GuestP", body: "PAGE-REMARK" });
-  // The links still share their comments (modules/publishing/ui/share-links.tsx).
+  // Each link shows the comments written through it (modules/publishing/ui/share-links.tsx).
   assert.deepEqual((await sharedContent(pageLink, f.db)).comments.map((c) => c.body), ["PAGE-REMARK"]);
-  assert.deepEqual((await sharedContent(pageLink, f.db, f.record)).comments.map((c) => c.body), ["RECORD-REMARK"]);
+  assert.deepEqual((await sharedContent(recordLink, f.db, f.record)).comments.map((c) => c.body), ["RECORD-REMARK"]);
+  assert.deepEqual((await sharedContent(pageLink, f.db, f.record)).comments, []);
   await command(owner, { action: "page.publish", pageId: f.db, enabled: true });
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", f.db))!.public_token;
   assert.ok(token);

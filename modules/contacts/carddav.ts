@@ -11,8 +11,13 @@
 // and the address book /api/carddav/addressbooks/<access>/ with one
 // <record>.vcf per contact (vCard 3.0, which every client reads).
 //
+// Which properties an address book carries is chosen per access (#1444,
+// CARD_PROPERTIES): the name always, the rest as ticked when the access was
+// made (NULL: all, as for accesses made before).
+//
 // Served from proxy.ts, because route handlers do not accept PROPFIND and
-// REPORT. Writing (PUT, DELETE) answers 403: changes are made in Flowplan.
+// REPORT. Read-only: OPTIONS, GET, HEAD, PROPFIND and REPORT; every other
+// method (PUT, DELETE, PROPPATCH …) answers 405 – changes are made in Flowplan.
 import { z } from "zod";
 import { serverError } from "@/modules/platform/request-context";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -31,11 +36,53 @@ import { serializeVCard } from "./vcard";
 import { translate } from "@/modules/i18n/i18n";
 import { userLocale } from "@/modules/platform/user-locale";
 import type { Identity, Page, Row } from "@/modules/shared/types";
+import type { VCardContact } from "./vcard";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 const BASE = "/api/carddav";
 const LINK_MS = 10 * 60_000;
+
+/* ---------- Which properties ---------- */
+
+// What an address book can carry besides the name, in the order the dialog
+// shows them (modules/contacts/ui/contacts.tsx).
+export const CARD_PROPERTIES = ["company", "position", "email", "phone", "mobile", "address", "birthday", "tags", "note", "photo"] as const;
+export type CardProperty = (typeof CARD_PROPERTIES)[number];
+// The choice as stored: null for all.
+export function cardChoice(raw: unknown): CardProperty[] | null {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw) || raw.length > 50) throw new HttpError(400, "Ungültige Auswahl.");
+  const chosen = CARD_PROPERTIES.filter((p) => raw.includes(p));
+  if (raw.some((p) => !(CARD_PROPERTIES as readonly unknown[]).includes(p))) throw new HttpError(400, "Ungültige Auswahl.");
+  return chosen.length === CARD_PROPERTIES.length ? null : chosen;
+}
+const parseChoice = (stored: string | null | undefined): Set<CardProperty> | null => {
+  if (!stored) return null;
+  try {
+    return new Set(cardChoice(JSON.parse(stored)) ?? CARD_PROPERTIES);
+  } catch {
+    return new Set();
+  }
+};
+// A card with only the chosen properties (the name always).
+export function limitContact(contact: VCardContact, chosen: Set<CardProperty> | null): VCardContact {
+  if (!chosen) return contact;
+  const has = (p: CardProperty) => chosen.has(p);
+  return {
+    ...contact,
+    org: has("company") ? contact.org : "",
+    title: has("position") ? contact.title : "",
+    emails: has("email") ? contact.emails : [],
+    phones: contact.phones.filter((p) => (/cell/i.test(p.type) ? has("mobile") : has("phone"))),
+    addresses: has("address") ? contact.addresses : [],
+    birthday: has("birthday") ? contact.birthday : "",
+    categories: has("tags") ? contact.categories : [],
+    note: has("note") ? contact.note : "",
+    url: "",
+    photo: has("photo") ? contact.photo : null,
+  };
+}
 
 /* ---------- Accesses ---------- */
 
@@ -44,19 +91,22 @@ function refuse(user: Identity) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
 }
 const ofPerson = (userId: string, pageId: string) => and(eq(carddavAccessesTable.user_id, userId), eq(carddavAccessesTable.page_id, pageId));
-async function newAccess(userId: string, pageId: string) {
+async function newAccess(userId: string, pageId: string, chosen: CardProperty[] | null) {
   const password = randomBytes(18).toString("base64url");
   const access = id();
-  await orm.insert(carddavAccessesTable).values({ id: access, user_id: userId, page_id: pageId, token_hash: hash(password), created_at: Date.now() });
+  await orm.insert(carddavAccessesTable).values({ id: access, user_id: userId, page_id: pageId, token_hash: hash(password), created_at: Date.now(), fields: chosen ? JSON.stringify(chosen) : null });
   return { access, password };
 }
-// A new access (earlier ones of this person for this database end).
-export async function createCardDavAccess(user: Identity, pageId: string) {
+// A new access (earlier ones of this person for this database end), with
+// the properties chosen (`properties`, CARD_PROPERTIES; omitted: all).
+export async function createCardDavAccess(user: Identity, pageId: string, properties?: unknown) {
   refuse(user);
+  const chosen = cardChoice(properties);
   const page = await requireContactsPage(user, pageId);
   await orm.delete(carddavAccessesTable).where(ofPerson(user.id, page.id));
-  const { access, password } = await newAccess(user.id, page.id);
+  const { access, password } = await newAccess(user.id, page.id, chosen);
   return {
+    properties: chosen ?? [...CARD_PROPERTIES],
     server: `${appUrl()}${BASE}/`,
     addressBook: `${appUrl()}${BASE}/addressbooks/${access}/`,
     username: user.email || user.name,
@@ -69,17 +119,24 @@ export async function revokeCardDavAccess(user: Identity, pageId: string) {
 export async function hasCardDavAccess(user: Identity, pageId: string) {
   return !!(await orm.select({ one: sql`1` }).from(carddavAccessesTable).where(ofPerson(user.id, pageId)).limit(1)).length;
 }
+// The properties this person's newest access carries (all when there is none).
+export async function cardDavProperties(user: Identity, pageId: string): Promise<CardProperty[]> {
+  const row = await one<{ fields: string | null }>("SELECT fields FROM carddav_accesses WHERE user_id=? AND page_id=? ORDER BY created_at DESC LIMIT 1", user.id, pageId);
+  const chosen = parseChoice(row?.fields);
+  return chosen ? CARD_PROPERTIES.filter((p) => chosen.has(p)) : [...CARD_PROPERTIES];
+}
 
 /* ---------- iPhone, iPad and Mac: a configuration profile ---------- */
 
 // A link that downloads the profile once, within ten minutes (Safari has no
 // session); the access is only made when the profile is downloaded.
-export async function createCardDavProfileLink(user: Identity, pageId: string, now = Date.now()) {
+export async function createCardDavProfileLink(user: Identity, pageId: string, now = Date.now(), properties?: unknown) {
   refuse(user);
+  const chosen = cardChoice(properties);
   const page = await requireContactsPage(user, pageId);
   await orm.delete(carddavProfileLinksTable).where(lte(carddavProfileLinksTable.expires, now));
   const token = randomBytes(24).toString("base64url");
-  await orm.insert(carddavProfileLinksTable).values({ token_hash: hash(token), user_id: user.id, page_id: page.id, expires: now + LINK_MS });
+  await orm.insert(carddavProfileLinksTable).values({ token_hash: hash(token), user_id: user.id, page_id: page.id, expires: now + LINK_MS, fields: chosen ? JSON.stringify(chosen) : null });
   return { url: `${appUrl()}/api/contacts?profile=${token}`, expires: now + LINK_MS };
 }
 const plist = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -99,7 +156,8 @@ export async function redeemCardDavProfileLink(token: string, now = Date.now()) 
   const say = translate(await userLocale(user.id));
   const base = new URL(appUrl());
   const ssl = base.protocol === "https:";
-  const { access, password } = await newAccess(user.id, page.id);
+  const chosen = parseChoice(link.fields);
+  const { access, password } = await newAccess(user.id, page.id, chosen ? CARD_PROPERTIES.filter((p) => chosen.has(p)) : null);
   const name = page.title || say("Kontakte", "Contacts");
   const account_ = `<dict>${[
     entry("CardDAVAccountDescription", `K-Note – ${name}`),
@@ -135,7 +193,7 @@ export async function redeemCardDavProfileLink(token: string, now = Date.now()) 
 
 /* ---------- Context of a request ---------- */
 
-type Context = { access: string; user: Identity; page: Page };
+type Context = { access: string; user: Identity; page: Page; chosen: Set<CardProperty> | null };
 
 // The person and the contacts database behind an access or a profile link,
 // while they still may read it: an enabled account outside the demo, the
@@ -160,7 +218,7 @@ async function authenticate(request: Request): Promise<Context | null> {
   if (!access) return null;
   // Access may have ended since the access was made.
   const owner = await account(access.user_id, access.page_id);
-  return owner && { access: access.id, ...owner };
+  return owner && { access: access.id, ...owner, chosen: parseChoice(access.fields) };
 }
 const etag = (r: Pick<Row, "id" | "version">) => `"${r.version}-${r.id.slice(0, 8)}"`;
 const databaseVersion = async (pageId: string) =>
@@ -205,12 +263,19 @@ function hrefsOf(body: string) {
     }
   });
 }
+// The cards with the chosen properties only (photos are read only when chosen).
+const cardsOf = async (ctx: Context, rows: Row[]) =>
+  (await contactsAsVCards(ctx.user, ctx.page, rows, { photos: !ctx.chosen || ctx.chosen.has("photo") })).map((c) => serializeVCard(limitContact(c, ctx.chosen), "3.0"));
+const card = async (ctx: Context, row: Row) => (await cardsOf(ctx, [row]))[0];
+// Read-only: everything but reading is not allowed here.
+const notAllowed = (allow: string) => new Response("Nur lesen", { status: 405, headers: { Allow: allow, DAV: DAV_HEADER } });
 
 export async function handleCardDav(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname.startsWith("/.well-known/carddav")) return Response.redirect(`${url.origin}${BASE}/`, 301);
   const allow = "OPTIONS, GET, HEAD, PROPFIND, REPORT";
   if (request.method === "OPTIONS") return new Response(null, { headers: { Allow: allow, DAV: DAV_HEADER } });
+  if (!allow.split(", ").includes(request.method)) return notAllowed(allow);
   const ctx = await authenticate(request);
   if (!ctx)
     return new Response("Anmeldung erforderlich", {
@@ -246,7 +311,7 @@ export async function handleCardDav(request: Request): Promise<Response> {
         const withData = /address-data/.test(body) || !!wanted;
         const chosen = rows.filter((r) => !wanted || wanted.has(r.id));
         // All cards at once (one read of the notes and photos).
-        const cards = withData ? (await contactsAsVCards(ctx.user, ctx.page, chosen)).map((c) => serializeVCard(c, "3.0")) : [];
+        const cards = withData ? await cardsOf(ctx, chosen) : [];
         return xml(
           chosen
             .map((r, i) => response(`${collection}${r.id}.vcf`, `<d:getetag>${esc(etag(r))}</d:getetag>${withData ? `<card:address-data>${esc(cards[i])}</card:address-data>` : ""}`))
@@ -255,8 +320,7 @@ export async function handleCardDav(request: Request): Promise<Response> {
       }
       if (request.method === "GET" || request.method === "HEAD")
         return new Response(request.method === "HEAD" ? null : `K-Note: ${ctx.page.title}`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      if (WRITES.includes(request.method)) return new Response("Nur lesen", { status: 403, headers: { DAV: DAV_HEADER } });
-      return new Response(null, { status: 405, headers: { Allow: allow } });
+      return notAllowed(allow);
     }
     const row = (await readableContactRows(ctx.user, ctx.page)).find((r) => r.id === rowId);
     if (request.method === "GET" || request.method === "HEAD" || request.method === "PROPFIND") {
@@ -264,8 +328,8 @@ export async function handleCardDav(request: Request): Promise<Response> {
       if (request.method === "PROPFIND") return xml(response(`${collection}${row.id}.vcf`, `<d:getetag>${esc(etag(row))}</d:getetag><d:getcontenttype>text/vcard; charset=utf-8</d:getcontenttype>`));
       return new Response(request.method === "HEAD" ? null : serializeVCard((await contactsAsVCards(ctx.user, ctx.page, [row]))[0], "3.0"), { headers: { "Content-Type": "text/vcard; charset=utf-8", ETag: etag(row) } });
     }
-    if (WRITES.includes(request.method)) return new Response("Nur lesen", { status: 403, headers: { DAV: DAV_HEADER } });
-    return new Response(null, { status: 405, headers: { Allow: allow } });
+    // Read-only address book: changes are made in Flowplan.
+    return notAllowed(allow);
   } catch (e) {
     const status = e instanceof HttpError ? e.status : serverError(e);
     if (status === 500) console.error("CardDAV", e);

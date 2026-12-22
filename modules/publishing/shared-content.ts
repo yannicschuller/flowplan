@@ -280,11 +280,12 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
     related,
     files,
     // A publication is read by anyone: guest comments stay with the links
-    // (#480), as for a record publication (sharedRecordContent).
+    // (#480), as for a record publication (sharedRecordContent) – each link
+    // shows only what was written through it; members see them all.
     comments:
       s.root.public_token === token
         ? []
-        : await comments(and(eq(sharedCommentsTable.page_id, s.page.id), sql`${sharedCommentsTable.row_id} is not distinct from ${rowId || null}`)),
+        : await comments(and(eq(sharedCommentsTable.page_id, s.page.id), sql`${sharedCommentsTable.row_id} is not distinct from ${rowId || null}`, eq(sharedCommentsTable.token, token))),
   };
 }
 async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof source>>, scope: RecordScope) {
@@ -324,7 +325,7 @@ async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof s
     // A publication is read by anyone: guest comments stay with the links.
     comments: scope.publication
       ? []
-      : await comments(and(eq(sharedCommentsTable.page_id, scope.page.id), eq(sharedCommentsTable.row_id, scope.row.id))),
+      : await comments(and(eq(sharedCommentsTable.page_id, scope.page.id), eq(sharedCommentsTable.row_id, scope.row.id), eq(sharedCommentsTable.token, token))),
   };
 }
 const cellPatch = z.record(z.string(), z.unknown());
@@ -639,7 +640,7 @@ export async function mutateSharedContent(token: string, input: Parameters<typeo
     if (b.action === "comment") {
       const name = z.string().trim().min(1).max(80).parse(b.name);
       const body = z.string().trim().min(1).max(MAX_COMMENT_TEXT).parse(b.body);
-      await orm.insert(sharedCommentsTable).values({ id: id(), page_id: s.page.id, row_id: b.rowId || null, name, body });
+      await orm.insert(sharedCommentsTable).values({ id: id(), page_id: s.page.id, row_id: b.rowId || null, name, body, token });
       await guestNotice(s.page.created_by, `Neuer Gastkommentar auf „${s.page.title}“`, s.page.id);
       await audit("guest", "share.comment", s.page.id);
     } else {

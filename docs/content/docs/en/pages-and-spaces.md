@@ -18,7 +18,7 @@ Everything in Flowplan is a page in a tree. Spaces structure the tree, workspace
 
 Which level for what: [Workspace, space or sub-page?](/workspaces-and-permissions#workspace-space-or-sub-page)
 
-Sub-pages listed below a page or record: **Settings → Appearance & language → Sub-page list** {since=0.15.1} – **Only unlinked** (the default) skips those the text links, mentions or embeds; **Always show**; **Hide**.
+Sub-pages listed below a page or record: **Settings → Appearance & language → Sub-page list** {since=0.16.0} – **Only unlinked** (the default) skips those the text links, mentions or embeds; **Always show**; **Hide**.
 
 ## Page types
 
@@ -66,7 +66,7 @@ Right-clicking a page in the page tree or under favourites – a long press on a
 
 ### Filter pages
 
-**Filter pages** above the page tree (in a space's **…** menu; folded while the field is empty {since=0.15.1}) hides what does not match; parents of hits stay expanded; <kbd>Esc</kbd> clears it. Templates, media, tags, graph, trash, settings and help sit at the sidebar's bottom ([your choice](/settings#symbols-at-the-bottom-of-the-sidebar) {since=0.12.1}). On a phone **More**, the sidebar's last entry, lists them {since=0.12.2}; **Keyboard shortcuts** stays on iPad and computer. Theme, legal pages and **Sign out** are in the workspace menu.
+**Filter pages** above the page tree (in a space's **…** menu; folded while the field is empty {since=0.16.0}) hides what does not match; parents of hits stay expanded; <kbd>Esc</kbd> clears it. Templates, media, tags, graph, trash, settings and help sit at the sidebar's bottom ([your choice](/settings#symbols-at-the-bottom-of-the-sidebar) {since=0.12.1}). On a phone **More**, the sidebar's last entry, lists them {since=0.12.2}; **Keyboard shortcuts** stays on iPad and computer. Theme, legal pages and **Sign out** are in the workspace menu.
 
 ## Arrange and move
 

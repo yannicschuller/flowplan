@@ -31,6 +31,7 @@ import { clientPublicBase } from "@/modules/publishing/public-pages";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
+import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 
 type Tab = "share" | "web";
 export type SharePublication = {
@@ -223,6 +224,21 @@ function SharePanel({
       finish(signal);
     }
   };
+  // "Im Web veröffentlichen" (#1413): off asks first – every link already
+  // sent stops working; on again brings back the same address and settings
+  // (kept by the server, modules/publishing/publication.ts parkPublication), so nothing
+  // but the switch goes along.
+  const togglePublished = async () => {
+    if (!published) return act({ action: "page.publish", pageId, enabled: true });
+    const ok = await confirmDanger(
+      t(
+        "Nicht mehr im Web veröffentlichen? Jeder bereits verschickte Link funktioniert dann nicht mehr. Schaltest du es wieder ein, gilt dieselbe Adresse mit denselben Einstellungen.",
+        "Stop publishing on the web? Every link you already sent stops working. If you switch it on again, the same address with the same settings comes back.",
+      ),
+      t("Nicht mehr veröffentlichen", "Stop publishing"),
+    );
+    if (ok) await publish({ enabled: false });
+  };
   const [now] = useState(() => Date.now());
   const expiresAt = publication?.expiresAt ?? null;
   const expiry = expiresAt ? (expiresAt <= now ? t("abgelaufen", "expired") : formatExpiry(expiresAt)) : t("Nie", "Never");
@@ -343,7 +359,7 @@ function SharePanel({
                 aria-labelledby={`${id}-publish`}
                 aria-describedby={`${id}-publish-note`}
                 disabled={busy || !editable || spaceSite || (!published && (!mayShare || !publishing))}
-                onClick={() => publish({ enabled: !published })}
+                onClick={() => togglePublished()}
               >
                 <span />
               </button>

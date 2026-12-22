@@ -11,6 +11,7 @@ import type { WorkflowGraph } from "@/modules/workflows/graph";
 export type CatalogWorkflow = AnyCatalogWorkflow<WorkflowGraph>;
 export type CatalogTemplate = AnyCatalogTemplate<WorkflowGraph>;
 import { callout, drawio, table, task, tasks, toggle, view } from "@/modules/shared/catalog-html";
+import { crmTemplate } from "./template-catalog-crm";
 
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
 // The card mapping of the flashcard templates: front the title, back and
@@ -638,6 +639,7 @@ export const templateCatalog: Catalog = {
   },
   // Templates of several linked databases below a start page.
   serviceDesk: serviceDeskTemplate((de) => de),
+  crmSuite: crmTemplate((de) => de),
 };
 
 export type TemplateKey = keyof Catalog & string;

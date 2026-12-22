@@ -1,10 +1,13 @@
 "use client";
 // "Mail-Einstellungen" (docs/specs/mail.md, part 3): reading and sending
-// (open = read, undo time, notifications, conversations), the lock (after how
+// (open = read, undo time, notifications, conversations), writing (text
+// snippets, the contacts database; their editors load with the dialog,
+// ./compose-helpers.tsx), in the desktop app new mail while Flowplan is
+// closed (per account, "Desktop watch"), the lock (after how
 // long, passkeys), the passphrase and recovery key, images allowed per
 // sender, and deleting the vault.
-import { useState } from "react";
-import { Fingerprint, Key, LockSimple, Trash } from "@phosphor-icons/react";
+import { lazy, Suspense, useState } from "react";
+import { Fingerprint, Funnel, Key, LockSimple, Trash } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/modules/mail/mail-vault";
 import { UNDO_CHOICES } from "@/modules/mail/mail-app/accounts";
 import { AUTO_LOCK_CHOICES, saveDevicePrefs, type DevicePrefs } from "@/modules/mail/mail-app/prefs";
@@ -16,13 +19,19 @@ import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
-import { passkeysPossible } from "./runtime";
+import { passkeysPossible, type MailRuntime } from "./runtime";
 import { appDeviceLabel, useBiometricDevice } from "@/modules/auth/ui/app-unlock";
 import { devicePrefs, setDevicePrefs } from "./background";
+import { setAccountWatch, useDesktopWatch } from "./desktop-watch";
+import { desktopKind, desktopMailWatch, type MailWatchState } from "@/modules/mail/mail-desktop-watch";
+import { accountLabel, type MailAccount } from "@/modules/mail/mail-app/accounts";
+
+const SnippetsEditor = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetsEditor })));
+const ContactsSetting = lazy(() => import("./compose-helpers").then((m) => ({ default: m.ContactsSetting })));
 
 // `focus: "passkey"`: opened from the lock screen's hint, at the passkey
 // button (modules/mail/ui/passkey-offer.tsx).
-export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void; focus?: "passkey" }) {
+export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClose: () => void; onPrefs: (prefs: DevicePrefs) => void; focus?: "passkey"; onRules?: () => void }) {
   const t = useT();
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
@@ -92,7 +101,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
         </label>
         <label className="checkbox-label mail-check">
           <input type="checkbox" checked={prefs.threads} onChange={(e) => changePrefs({ threads: e.target.checked })} />
-          {t("Als Unterhaltungen gruppieren", "Group as conversations")}
+          {t("Als Unterhaltungen anzeigen", "Show as conversations")}
         </label>
         <label>
           {t("Senden rückgängig machen", "Undo send")}
@@ -121,6 +130,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
           {t("Neue Mails melden, solange Flowplan offen ist", "Announce new mail while Flowplan is open")}
         </label>
         <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
+        {desktopMailWatch() && <DesktopWatchSection runtime={runtime} accounts={snapshot.accounts} />}
         {settings.remoteSenders.length > 0 && (
           <p>
             {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
@@ -128,6 +138,30 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
               {t("Liste leeren", "Clear the list")}
             </button>
           </p>
+        )}
+
+        <h3>{t("Schreiben", "Writing")}</h3>
+        <Suspense fallback={<p className="muted">{t("Wird geladen …", "Loading …")}</p>}>
+          <p className="muted mail-setting-note">
+            {t("Textbausteine fügst du beim Schreiben mit „/“ und ihrem Namen ein. Sie liegen verschlüsselt in deinem Mail-Tresor.", "Insert text snippets while writing with “/” and their name. They are kept encrypted in your mail vault.")}
+          </p>
+          <SnippetsEditor />
+          <ContactsSetting />
+        </Suspense>
+        {onRules && (
+          <>
+            <h3>{t("Ordnen", "Organising")}</h3>
+            <p className="muted">
+              {snapshot.organise.rules.length === 1
+                ? t("1 Filterregel für neue Mails im Posteingang.", "1 filter rule for new mail in the inbox.")
+                : t(`${snapshot.organise.rules.length} Filterregeln für neue Mails im Posteingang.`, `${snapshot.organise.rules.length} filter rules for new mail in the inbox.`)}
+            </p>
+            <div className="mail-actions-row">
+              <Button icon={<Funnel size={16} />} onClick={onRules}>
+                {t("Filterregeln …", "Filter rules …")}
+              </Button>
+            </div>
+          </>
         )}
 
         <h3>{t("Sperre und Schlüssel", "Lock and keys")}</h3>
@@ -271,5 +305,93 @@ export function MailSettingsDialog({ onClose, onPrefs, focus }: { onClose: () =>
         </div>
       </div>
     </Modal>
+  );
+}
+
+type T = (de: string, en: string) => string;
+// How a watched account is doing in the desktop app, in a few words.
+function watchStateText(state: MailWatchState | string, t: T): string {
+  if (state === "watching") return t("aktiv", "active");
+  if (state === "auth") return t("Anmeldung abgelehnt – Passwort im Konto ändern oder neu anmelden", "Sign-in refused – change the password in the account or sign in again");
+  if (state === "tls") return t("Zertifikat des Mailservers abgelehnt", "The mail server's certificate was refused");
+  if (state === "host") return t("Mailserver mit privater Adresse – nicht möglich", "Mail server with a private address – not possible");
+  return t("wartet auf Verbindung", "waiting for a connection");
+}
+function watchErrorText(error: string | undefined, t: T): string {
+  if (error === "no-keystore")
+    return t(
+      "Dieser Computer hat keinen Schlüsselspeicher für die App (unter Linux etwa ohne Secret Service). Unverschlüsselt bewahrt sie keine Anmeldung auf.",
+      "This computer has no key store for the app (on Linux, for example, without the Secret Service). The app keeps no sign-in unencrypted.",
+    );
+  if (error === "oauth-off") return t("Die Anmeldung mit Microsoft ist auf dieser Instanz aus.", "Signing in with Microsoft is off on this instance.");
+  if (error === "host") return t("Mailserver mit privater Adresse – nicht möglich.", "Mail server with a private address – not possible.");
+  return t("Die Desktop-App hat das Konto nicht übernommen.", "The desktop app did not take the account.");
+}
+
+// "Neue Mails auch melden, wenn Flowplan geschlossen ist" (desktop app only,
+// modules/mail/mail-desktop-watch.ts): one switch per account; switched on, the
+// account's sign-in goes to the app on this computer, never to the server.
+function DesktopWatchSection({ runtime, accounts }: { runtime: MailRuntime; accounts: MailAccount[] }) {
+  const t = useT();
+  const status = useDesktopWatch(runtime);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const mac = desktopKind() === "mac";
+  const label = mac
+    ? t("Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem Mac)", "Announce new mail also when Flowplan is closed (only on this Mac)")
+    : t("Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem PC)", "Announce new mail also when Flowplan is closed (only on this PC)");
+  if (!accounts.length) return null;
+  const watched = new Map((status?.accounts ?? []).map((a) => [a.accountId, a]));
+  const toggle = async (account: MailAccount, on: boolean) => {
+    setBusy(account.id);
+    setError("");
+    try {
+      const result = await setAccountWatch(runtime, account, on);
+      if (!result.ok) setError(watchErrorText(result.error, t));
+    } catch {
+      setError(watchErrorText(undefined, t));
+    } finally {
+      setBusy("");
+    }
+  };
+  const row = (account: MailAccount, text: string) => {
+    const entry = watched.get(account.id);
+    return (
+      <label key={account.id} className="checkbox-label mail-check">
+        <input type="checkbox" checked={!!entry} disabled={busy === account.id || status?.available === false} onChange={(e) => void toggle(account, e.target.checked)} />
+        <span>
+          {text}
+          {entry && <span className="muted"> · {watchStateText(entry.state, t)}</span>}
+        </span>
+      </label>
+    );
+  };
+  return (
+    <div className="mail-desktop-watch" data-testid="mail-desktop-watch">
+      {accounts.length === 1 ? row(accounts[0], label) : (
+        <>
+          <p>{label}</p>
+          {accounts.map((account) => row(account, accountLabel(account)))}
+        </>
+      )}
+      <p className="muted">
+        {status?.available === false
+          ? watchErrorText("no-keystore", t)
+          : mac
+            ? t(
+                "Die Desktop-App bekommt dafür die Anmeldung des Kontos und bewahrt sie verschlüsselt im Schlüsselbund dieses Macs auf – nicht auf dem Server. Sie zeigt Absender und Betreff, solange sie läuft, auch in der Menüleiste.",
+                "The desktop app gets the account's sign-in for it and keeps it encrypted in this Mac's keychain – not on the server. It shows sender and subject while it runs, also from the menu bar.",
+              )
+            : t(
+                "Die Desktop-App bekommt dafür die Anmeldung des Kontos und bewahrt sie verschlüsselt im Schlüsselspeicher dieses Computers auf – nicht auf dem Server. Sie zeigt Absender und Betreff, solange sie läuft, auch im Infobereich.",
+                "The desktop app gets the account's sign-in for it and keeps it encrypted in this computer's key store – not on the server. It shows sender and subject while it runs, also from the notification area.",
+              )}
+      </p>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

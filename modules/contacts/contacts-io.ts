@@ -41,6 +41,7 @@ import { MAX_VCARD_BYTES, parseVCards, serializeVCards, type VCardContact } from
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import { withDefaults } from "@/modules/database-model/field-defaults";
+import { COMPANIES_FIELD, companyIdsFor, companyNames, companyRelation } from "./contact-companies";
 
 // Records as vCards (contacts of a database the person may read).
 export async function contactsAsVCards(user: Identity, page: Page, rows: Row[], options: { photos?: boolean } = {}) {
@@ -54,8 +55,11 @@ export async function contactsAsVCards(user: Identity, page: Page, rows: Row[], 
         .where(eq(rowsTable.page_id, page.id))
     ).map((d) => [d.row_id, d.html]),
   );
+  // The company as a link (#1444): ORG from the linked records' titles.
+  const orgs = await companyNames(user, fields, rows);
   return await mapAsync(rows, async (row) => {
     const contact = cellsToContact(row.id, row.cells, fields, rowNoteText(notes.get(row.id) ?? row.content ?? ""));
+    if (!contact.org && orgs.has(row.id)) contact.org = orgs.get(row.id)!;
     if (options.photos !== false) contact.photo = await rowPhoto(page.id, row.icon);
     return contact;
   });
@@ -82,7 +86,9 @@ export async function exportVCards(user: Identity, pageId: string, rowIds?: stri
 
 // A .vcf file with one or more cards: new records, or – for cards exported
 // from this database (UID = record id) – updates of those records.
-export async function importVCards(user: Identity, pageId: string, text: string) {
+// `createCompanies`: with a company relation (#1444, modules/contacts/contact-companies.ts)
+// a company that has no record yet gets one (else the link is left out).
+export async function importVCards(user: Identity, pageId: string, text: string, options: { createCompanies?: boolean } = {}) {
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   if (text.length > MAX_VCARD_BYTES) throw new HttpError(413, "Die Datei ist zu groß (höchstens 5 MB).");
   const page = await requirePage(user, pageId, true);
@@ -102,10 +108,21 @@ export async function importVCards(user: Identity, pageId: string, text: string)
     const categories = [...new Set(contacts.flatMap((c) => c.categories))];
     await ensureOptions(page.id, CONTACT_FIELDS.tags, categories.filter((c) => !missing.includes(c)).slice(0, 200));
     const fields = await contactFields(page.id);
-    const result = { created: 0, updated: 0, skipped: 0 };
+    const result: { created: number; updated: number; skipped: number; companiesCreated?: number; companiesMissing?: number } = { created: 0, updated: 0, skipped: 0 };
+    // ORG into the company relation, when the database has one.
+    const relation = companyRelation(fields);
+    const companies = relation
+      ? await companyIdsFor(user, fields, contacts.map((c) => c.org), options.createCompanies !== false)
+      : null;
+    if (companies && (companies.created || companies.missing)) {
+      result.companiesCreated = companies.created;
+      result.companiesMissing = companies.missing;
+    }
     let position = Date.now();
     for (const contact of contacts) {
       const cells = contactToCells({ ...contact, categories: contact.categories.filter((c) => !missing.includes(c)) }, fields);
+      const company = companies?.ids.get(contact.org.trim());
+      if (company) cells[COMPANIES_FIELD] = [company];
       await assertFieldsWritable(user, page, fields, Object.keys(cells));
       const existing = contact.uid
         ? (await orm.select({ id: rowsTable.id }).from(rowsTable).where(and(eq(rowsTable.id, contact.uid), eq(rowsTable.page_id, page.id))).limit(1))[0]

@@ -56,6 +56,7 @@ import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { hiddenRowIds, visibleRows } from "@/modules/record-access/row-access";
+import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { fixedLanguage } from "@/modules/platform/user-locale";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { personJobs } from "@/modules/platform/background-jobs";
@@ -237,7 +238,7 @@ export const dueFilter = (filter: "today" | "overdue" | "open", today: string) =
 
 const taskSettings = z.object({ done: doneSchema.optional() });
 
-async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
+export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   const { user, today } = ctx;
   const keep = dueFilter(config.filter, today);
   // With what puts them in order (modules/database-model/task-order.ts), dropped before sending.
@@ -682,7 +683,7 @@ const writtenOn = async (dayPage: Page, date: string) => {
     });
   return own || await hasEntryData(dayPage.id);
 };
-async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
+export async function journalData(ctx: Context, config: WidgetConfig<"journal">) {
   const { user, today } = ctx;
   const journals = await readablePages(user, ["journal"], 100);
   const chosen = config.journalId

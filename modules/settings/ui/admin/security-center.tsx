@@ -25,6 +25,7 @@ import { adminRequestError } from "../admin-directory";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
+import { showToast } from "@/modules/ui/ui/toast";
 import { BarChart, Legend } from "@/modules/ui/ui/charts";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, ResponsiveTable, StatusBadge, type Tone } from "@/modules/ui/ui/form-primitives";
@@ -60,14 +61,16 @@ export default function SecurityCenterSection() {
   const [busy, setBusy] = useState(false);
   const d = live.data;
   const incidentId = useIncidentRoute();
-  // Every action answers with the fresh overview.
-  const act: Act = async (body, question) => {
+  // Every action answers with the fresh overview; `done` is said after it
+  // worked ("Adresse für 24 Stunden gesperrt").
+  const act: Act = async (body, question, done) => {
     let started = false;
     try {
       if (question && (question instanceof Object ? !(await confirmDanger(question.text, question.confirm)) : !confirm(question))) return false;
       started = true;
       setBusy(true);
       live.setData(await api<Overview>(URL, body));
+      if (done) showToast({ text: done });
       return true;
     } catch (e) {
       onError(adminRequestError(e, t));
@@ -148,7 +151,7 @@ type SecurityAction =
   | { action: "sessions.end" | "user.disable"; userId: string }
   | { action: "publication.end"; pageId: string }
   | { action: "block.add"; kind: "address" | "network"; value: string; hours: number | null; reason: string };
-type Act = (body: SecurityAction, question?: Question) => Promise<boolean>;
+type Act = (body: SecurityAction, question?: Question, done?: string) => Promise<boolean>;
 
 /* ---------- At a glance ---------- */
 
@@ -502,7 +505,7 @@ function IncidentActions({ i, act, busy }: { i: Incident; act: Act; busy: boolea
           {t("Erledigt", "Resolved")}
         </button>
       )}
-      {!i.resolvedAt && i.address && <BlockAddress address={i.address} network={i.network} act={act} busy={busy} />}
+      {!i.resolvedAt && i.address && <BlockAddress address={i.address} network={i.network} blocked={i.blocked} act={act} busy={busy} />}
       {!i.resolvedAt && i.actor && <EndSessions actor={i.actor} act={act} busy={busy} />}
       {!i.resolvedAt && i.actor && <DisableAccount actor={i.actor} act={act} busy={busy} />}
     </>
@@ -591,8 +594,8 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
     if (id) document.getElementById("incident-title")?.focus({ preventScroll: false });
   }, [id]);
   // Actions answer with the overview; the page then loads the incident again.
-  const actHere: Act = async (body, question) => {
-    const changed = await act(body, question);
+  const actHere: Act = async (body, question, done) => {
+    const changed = await act(body, question, done);
     if (changed) setVersion((v) => v + 1);
     return changed;
   };
@@ -625,7 +628,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
     if (i.resolvedAt && step.action !== "resolve") return null;
     switch (step.action) {
       case "block":
-        return i.address ? <BlockAddress address={i.address} network={i.network} act={actHere} busy={busy} /> : null;
+        return i.address ? <BlockAddress address={i.address} network={i.network} blocked={i.blocked} act={actHere} busy={busy} /> : null;
       case "sessions":
         return i.actor ? <EndSessions actor={i.actor} act={actHere} busy={busy} /> : null;
       case "disable":
@@ -799,28 +802,65 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
 }
 
 // "Block address" for 24 hours, "Block network" (/24, /48) for 24 hours.
-function BlockAddress({ address, network, act, busy }: { address: string; network: string; act: Act; busy: boolean }) {
+// Once blocked, the button gives way to "Adresse gesperrt bis …" and
+// "Sperre aufheben", so the click shows on the card.
+type Blocked = Incident["blocked"];
+// The events table has no block state (`blocked` left out): there the
+// buttons stay, and the block shows under Sperren.
+const NOT_BLOCKED: Blocked = { address: null, network: null };
+function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { address: string; network: string; blocked?: Blocked; act: Act; busy: boolean }) {
   const t = useT();
+  const lift = (id: string, done: string) => (
+    <button type="button" className="text-button" disabled={busy} onClick={() => act({ action: "block.remove", id }, undefined, done)}>
+      {t("Sperre aufheben", "Unblock")}
+    </button>
+  );
+  const until = (b: NonNullable<Blocked["address"]>) => (b.until ? ` ${t(`bis ${dateTime(b.until)}`, `until ${dateTime(b.until)}`)}` : "");
   return (
     <>
-      <button
-        type="button"
-        className="text-button"
-        disabled={busy}
-        onClick={() => act({ action: "block.add", kind: "address", value: address, hours: 24, reason: "" }, t("Diese Adresse 24 Stunden sperren? Anfragen von ihr werden abgewiesen.", "Block this address for 24 hours? Its requests are refused."))}
-      >
-        {t("Adresse sperren", "Block address")}
-      </button>
-      {network && (
+      {blocked.address ? (
+        <span className="security-cell-actions inline-flex flex-wrap gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-12)]">
+          <StatusBadge tone="ok">{t("Adresse gesperrt", "Address blocked") + until(blocked.address)}</StatusBadge>
+          {lift(blocked.address.id, t("Sperre der Adresse aufgehoben.", "Address unblocked."))}
+        </span>
+      ) : (
         <button
           type="button"
           className="text-button"
           disabled={busy}
-          onClick={() => act({ action: "block.add", kind: "network", value: network, hours: 24, reason: "" }, t(`Das ganze Netz ${network} 24 Stunden sperren? Das trifft alle Personen darin.`, `Block the whole network ${network} for 24 hours? This affects everyone in it.`))}
+          onClick={() =>
+            act(
+              { action: "block.add", kind: "address", value: address, hours: 24, reason: "" },
+              t("Diese Adresse 24 Stunden sperren? Anfragen von ihr werden abgewiesen.", "Block this address for 24 hours? Its requests are refused."),
+              t("Adresse für 24 Stunden gesperrt.", "Address blocked for 24 hours."),
+            )
+          }
         >
-          {t("Netz sperren", "Block network")}
+          {t("Adresse sperren", "Block address")}
         </button>
       )}
+      {network &&
+        (blocked.network ? (
+          <span className="security-cell-actions inline-flex flex-wrap gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-12)]">
+            <StatusBadge tone="ok">{t("Netz gesperrt", "Network blocked") + until(blocked.network)}</StatusBadge>
+            {lift(blocked.network.id, t(`Sperre von ${network} aufgehoben.`, `${network} unblocked.`))}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="text-button"
+            disabled={busy}
+            onClick={() =>
+              act(
+                { action: "block.add", kind: "network", value: network, hours: 24, reason: "" },
+                t(`Das ganze Netz ${network} 24 Stunden sperren? Das trifft alle Personen darin.`, `Block the whole network ${network} for 24 hours? This affects everyone in it.`),
+                t(`Netz ${network} für 24 Stunden gesperrt.`, `Network ${network} blocked for 24 hours.`),
+              )
+            }
+          >
+            {t("Netz sperren", "Block network")}
+          </button>
+        ))}
     </>
   );
 }
@@ -845,14 +885,11 @@ function Addresses({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
           {
             key: "action",
             header: "",
-            render: (r) =>
-              r.blocked ? (
-                <StatusBadge tone="off">{t("gesperrt", "blocked")}</StatusBadge>
-              ) : (
-                <span className="security-cell-actions inline-flex flex-wrap gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-12)]">
-                  <BlockAddress address={r.address} network={r.network} act={act} busy={busy} />
-                </span>
-              ),
+            render: (r) => (
+              <span className="security-cell-actions inline-flex flex-wrap gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-12)]">
+                <BlockAddress address={r.address} network={r.network} blocked={r.blocked} act={act} busy={busy} />
+              </span>
+            ),
           },
         ]}
       />

@@ -179,10 +179,14 @@ test("publications take a password and an end date too, kept when published agai
   await command(owner, { action: "publication.protect", pageId: pid, expiresAt: Date.now() + 60_000 });
   await run("UPDATE publications SET expires_at=? WHERE page_id=?", Date.now() - 1, pid);
   await status(async () => await access.withShareCookie(value, async () => await publicPage(token)), 410);
-  // Unpublished and published again: a fresh start.
+  // Switched off and on again (#1413): the same address and password, but
+  // not the end date that had passed.
   await command(owner, { action: "page.publish", pageId: pid, enabled: false });
   await command(owner, { action: "page.publish", pageId: pid, enabled: true });
   const again = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pid))!.public_token;
-  assert.equal((await publicPage(again)).page.id, pid);
+  assert.equal(again, token);
+  await status(async () => await publicPage(again), 401);
+  const value2 = await unlock(again, "oeffentlich-1");
+  assert.equal((await access.withShareCookie(value2, async () => await publicPage(again))).page.id, pid);
   await status(async () => await command(owner, { action: "publication.protect", pageId: await page(), password: "egal-egal" }), 400);
 });

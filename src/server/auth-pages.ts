@@ -153,3 +153,13 @@ export async function uiKitData() {
 export async function mailOAuthData() {
   return { title: (await serverT())("Mail-Anmeldung · K-Note", "Mail sign-in · K-Note") }
 }
+
+// The unsubscribe link of a serial mail (#1441, modules/mail/serial-mail.ts):
+// opening the page changes nothing (mail scanners open links too), its
+// button does.
+export async function unsubscribeData() {
+  return {
+    title: (await serverT())("Abmelden · K-Note", "Unsubscribe · K-Note"),
+    props: { token: search()("token") ?? "", ...(await authFrame()) },
+  }
+}

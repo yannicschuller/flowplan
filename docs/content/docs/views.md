@@ -37,8 +37,8 @@ In Tabelle, Liste, Feed, Board und Galerie am **Griff** (⋮⋮) ziehen, mit der
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
 - **Seiten** {since=0.15.0} unter **Weitere Einstellungen**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
 - Beim Scrollen nach unten bleibt die Kopfzeile mit den Spaltennamen oben stehen – auch in Dokumenten, geöffneten Einträgen und der geteilten Ansicht. Sie scrollt seitlich mit den Zeilen mit. {since=0.9.7}
-- **Zellen umbrechen** unter **Weitere Einstellungen** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, höchstens zehn Zeilen je Zelle, danach „…“. Gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3} Ein Klick auf die nebeneinanderstehenden Dateivorschauen öffnet die Bilder zum Durchblättern. {since=0.15.1}
-- **Weitere Einstellungen** bietet **Zeilen abwechselnd hinterlegen** {since=0.15.1} und **Tabellenstil** {since=0.15.1}. **Klassisch** (Standard) zeigt Rahmen, Spaltenlinien und hinterlegte Kopfzeilen, **Minimal** nur feine Zeilenlinien. **Alle Gruppen einklappen** und **ausklappen** stehen am Ende der Reiterzeile (am Computer beim Darüberfahren).
+- **Zellen umbrechen** unter **Weitere Einstellungen** zeigt den ganzen Inhalt jeder Zelle: Text bricht um, Mehrfachauswahlen, Relationen und Personen stehen auf mehreren Zeilen, höchstens zehn Zeilen je Zelle, danach „…“. Gilt für alle, auch in verknüpften Datenbanken und veröffentlichten Tabellen. {since=0.12.3} Ein Klick auf die nebeneinanderstehenden Dateivorschauen öffnet die Bilder zum Durchblättern. {since=0.16.0}
+- **Weitere Einstellungen** bietet **Zeilen abwechselnd hinterlegen** {since=0.16.0} und **Tabellenstil** {since=0.16.0}. **Klassisch** (Standard) zeigt Rahmen, Spaltenlinien und hinterlegte Kopfzeilen, **Minimal** nur feine Zeilenlinien. **Alle Gruppen einklappen** und **ausklappen** stehen am Ende der Reiterzeile (am Computer beim Darüberfahren).
 
 ## Board
 
@@ -114,7 +114,7 @@ Gut zu wissen:
 - **Konflikte**: Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung. Das Protokoll hält jeden Konflikt fest.
 - **Rechte**: Nur Einträge, die du sehen und bearbeiten darfst, gehen in den Kalender und werden vom Kalender geändert. Workflow und Automationen gelten wie bei jeder Änderung.
 - **Zeitraum**: Termine von 90 Tagen zurück bis ein Jahr voraus. Wiederholte Termine aus dem Kalender kommen als einzelne Einträge an; ein wiederholter Eintrag geht mit seinem ersten Termin in den Kalender.
-- **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.15.1} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff kannst du zusätzlich in deinem Google- oder Microsoft-Konto widerrufen.
+- **Trennen** im Menü `⋯` unter **Einstellungen → Kalender & Issues** {since=0.16.0} beendet alle Synchronisierungen dieser Verbindung. Den Zugriff kannst du zusätzlich in deinem Google- oder Microsoft-Konto widerrufen.
 - Die Administration muss die Anbieter einmal einrichten, siehe [Konfiguration](/configuration-integrations#kalender-sync).
 
 ## Sprints

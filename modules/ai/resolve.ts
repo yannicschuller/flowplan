@@ -145,15 +145,16 @@ export async function draftProviderConfig(user: Identity, scope: "instance" | "u
 // instance's, else their own as the only one there is. The instance's with
 // the model the administration set for this person (modules/ai/model-policy.ts)
 // – here, so it holds for every feature. With the person's own choice among
-// the models their rules allow (#538) – except for workflows, which run
-// with the most capable allowed, whatever the default of the choice.
-async function provider(user: Identity, feature?: string): Promise<AiResolution> {
+// the models their rules allow (#538) – except for workflow runs (set by
+// the server, modules/workflows/runner.ts), which run with the most capable
+// allowed, whatever the default of the choice.
+async function provider(user: Identity): Promise<AiResolution> {
   const own = await userAiSettings(user.id);
   const mine = await userProviderConfig(user);
   const instance = await instanceProviderConfig();
   if (own.source === "user" && mine.ok) return { ...mine, source: "user" };
   if (instance.ok) {
-    const workflow = !!user.workflowRun || feature === "workflows";
+    const workflow = !!user.workflowRun;
     const policy = await modelPolicyFor(user, workflow ? { workflow: true } : { personal: true });
     return {
       ok: true,
@@ -178,7 +179,7 @@ export async function aiProviderSource(user: Identity): Promise<"instance" | "us
 export async function resolveAi(user: Identity, feature: AiFeature | string, options: Options = {}): Promise<AiResolution> {
   const reason = await gate(user, feature, options);
   if (reason) return { ok: false, reason };
-  return await provider(user, feature);
+  return await provider(user);
 }
 
 // Text stays on the server or in its own network: a server at a private,

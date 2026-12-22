@@ -18,6 +18,8 @@ export type SpaceInfo = {
   keyVersion: number;
   encryptTitles: boolean;
   rotatePending: boolean;
+  // Whether I may renew the key (modules/auth/e2ee-server.ts mayRotate).
+  mayRotate: boolean;
   manage: boolean;
   ownerId: string;
   myKeys: { version: number; sealed: e2ee.SealedKey }[];
@@ -142,8 +144,11 @@ export async function unlock(passphrase: string) {
     throw error;
   }
 }
+// Changes to the key pair on the server (new wraps, or deleting it): the
+// interface confirms them once more first (modules/auth/step-up.ts) and sends them.
+export type IdentityChange = (fields: Record<string, unknown>, reset?: boolean) => Promise<unknown>;
 // The recovery key opens the private key; a new passphrase replaces the old one.
-export async function recover(recoveryKey: string, newPassphrase: string) {
+export async function recover(recoveryKey: string, newPassphrase: string, change: IdentityChange) {
   if (!identity) throw new AuthNotice(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   const recovery = e2ee.parseRecoveryKey(recoveryKey);
   if (!recovery) throw new AuthNotice(t("Der Wiederherstellungsschlüssel hat nicht das richtige Format.", "The recovery key does not have the right format."));
@@ -153,11 +158,11 @@ export async function recover(recoveryKey: string, newPassphrase: string) {
   } catch {
     throw new AuthNotice(t("Der Wiederherstellungsschlüssel stimmt nicht.", "The recovery key is wrong."));
   }
-  await api("/api/command", { action: "e2ee.identity.update", version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, newPassphrase) });
+  await change({ version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, newPassphrase) });
   await loadIdentity(userId, true);
   unlocked(await e2ee.importPrivateKey(pkcs8));
 }
-export async function changePassphrase(current: string, next: string) {
+export async function changePassphrase(current: string, next: string, change: IdentityChange) {
   if (!identity) return;
   let pkcs8: Uint8Array;
   try {
@@ -165,11 +170,11 @@ export async function changePassphrase(current: string, next: string) {
   } catch {
     throw new AuthNotice(t("Die bisherige Passphrase stimmt nicht.", "The current passphrase is wrong."));
   }
-  await api("/api/command", { action: "e2ee.identity.update", version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, next) });
+  await change({ version: identity.version, wrappedPrivate: await e2ee.wrapWithPassphrase(pkcs8, next) });
   await loadIdentity(userId, true);
 }
 // A new recovery key; the old one stops working.
-export async function newRecoveryKey(passphrase: string) {
+export async function newRecoveryKey(passphrase: string, change: IdentityChange) {
   if (!identity) return "";
   let pkcs8: Uint8Array;
   try {
@@ -178,7 +183,7 @@ export async function newRecoveryKey(passphrase: string) {
     throw new AuthNotice(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
   }
   const recovery = e2ee.randomBytes(e2ee.RECOVERY_BYTES);
-  await api("/api/command", { action: "e2ee.identity.update", version: identity.version, recoveryWrapped: await e2ee.wrapWithRecovery(pkcs8, recovery) });
+  await change({ version: identity.version, recoveryWrapped: await e2ee.wrapWithRecovery(pkcs8, recovery) });
   await loadIdentity(userId, true);
   return e2ee.formatRecoveryKey(recovery);
 }
@@ -196,8 +201,8 @@ export async function prepareIdentity(passphrase: string) {
     },
   };
 }
-export async function resetIdentity() {
-  await api("/api/command", { action: "e2ee.identity.reset" });
+export async function resetIdentity(change: IdentityChange) {
+  await change({}, true);
   lock();
   await loadIdentity(userId, true);
 }
@@ -237,7 +242,7 @@ export function openSpace(spaceId: string, force = false): Promise<OpenSpace | n
     }
     const open = { info, keys };
     spaces.set(spaceId, open);
-    if (info.rotatePending) return (await rotateSpace(spaceId)) || open;
+    if (info.rotatePending && info.mayRotate) return (await rotateSpace(spaceId)) || open;
     changed();
     return open;
   })().finally(() => opening.delete(spaceId));

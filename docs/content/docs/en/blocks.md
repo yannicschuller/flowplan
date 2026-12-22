@@ -12,7 +12,7 @@ Drag the left handle to move a block. Click it to change its type or colour, dup
 
 ## Handle and dragging
 
-Hover over a row or its left margin to reveal **+** and the handle (`⋮⋮`). Typing hides them until the mouse moves. The handle sits where the block's text starts, so an indented paragraph has it next to its text. Blocks inside toggles, callouts and quotes have a handle of their own; the box keeps its handle too. In callouts and quotes the box's handle also stands for its first line; further paragraphs inside have their own. {since=0.9.6} A [meeting block](/meetings) has one handle at its title row for the whole block; the blocks in its summary keep theirs. Blocks inside a closed toggle have no handle until it is opened. You can still reach the handles by keyboard (<kbd>Tab</kbd> outside the text); a handle with keyboard focus always shows, with a ring. On touch devices every block has a faint handle, large enough to tap; the one of the block with the cursor is stronger ([on a phone](#moving-blocks-on-a-phone)). {since=0.15.1} Empty paragraphs have no handle unless the cursor is in them. To see every handle, turn on **Settings → Appearance & language → Editor → Always show block handles** (on this device). Reading mode and locked pages have no handles.
+Hover over a row or its left margin to reveal **+** and the handle (`⋮⋮`). Typing hides them until the mouse moves. The handle sits where the block's text starts, so an indented paragraph has it next to its text. Blocks inside toggles, callouts and quotes have a handle of their own; the box keeps its handle too. In callouts and quotes the box's handle also stands for its first line; further paragraphs inside have their own. {since=0.9.6} A [meeting block](/meetings) has one handle at its title row for the whole block; the blocks in its summary keep theirs. Blocks inside a closed toggle have no handle until it is opened. You can still reach the handles by keyboard (<kbd>Tab</kbd> outside the text); a handle with keyboard focus always shows, with a ring. On touch devices every block has a faint handle, large enough to tap; the one of the block with the cursor is stronger ([on a phone](#moving-blocks-on-a-phone)). {since=0.16.0} Empty paragraphs have no handle unless the cursor is in them. To see every handle, turn on **Settings → Appearance & language → Editor → Always show block handles** (on this device). Reading mode and locked pages have no handles.
 
 - **+** adds an empty block below and opens the block picker of the [block menu with /](/documents#the-block-menu-with) right away, without typing a `/`; hold <kbd>⌥</kbd>/<kbd>Alt</kbd> to add it above. A tooltip on **+** and on the handle names both. {since=0.15.1} This works below any block, including tables, images, embeds and columns. Blocks inside columns have no **+** of their own – <kbd>Enter</kbd> and `/` work there. {since=0.9.6}
 - **Dragging** the handle shows an insertion line – also into callouts, quotes or columns. How far left or right you drag picks the level: to the right over a list item the block becomes its sub-item (the line indents), to the left it lands one level up – that's how you nest lists and move blocks into or out of toggles. The block that will receive the drop – a list item, list, toggle, callout, quote or column – is lightly tinted while you drag. At the left or right edge of a block you get columns. Hold <kbd>⌥</kbd>/<kbd>Alt</kbd> when you let go to drop a **copy**; the original stays.
@@ -31,9 +31,9 @@ A click on the handle selects the block and opens the **block menu** (from the b
   **Text** on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}
 - **Colour** – text or background colour for the whole block (see [block colours](/formatting#block-colours))
 - **More** – **Add block below** and **Add block above** (an empty block with the block menu with /, also on touch devices {since=0.9.6}), **Copy** (++⌘ C++), **Cut** (++⌘ X++), Indent, Text direction and Select several {since=0.15.1}
-- **Duplicate** (++⌘ D++), **Move** (up, down, or with **Move to …** to the top, below any block of the page or to the end {since=0.15.1}), **Comment**, **Ask AI**, **Copy link to block** and **Delete**
+- **Duplicate** (++⌘ D++), **Move** (up, down, or with **Move to …** to the top, below any block of the page or to the end {since=0.16.0}), **Comment**, **Ask AI**, **Copy link to block** and **Delete**
 - **Callout type**, **Symbol** and **Colour** (callouts), **Width** (videos and embeds) and **Text direction** where they fit
-- **Compact**, **No border** {since=0.15.1} and **Full width** for linked databases (see below)
+- **Compact**, **No border** {since=0.16.0} and **Full width** for linked databases (see below)
 - **Select several** – the selection mode on touch devices
 
 ### Linked databases: compact and full width {since=0.13.0}
@@ -41,10 +41,10 @@ A click on the handle selects the block and opens the **block menu** (from the b
 The block menu of a [linked database](/views#linked-databases) has these switches:
 
 - **Compact** hides the header (*Linked database · source ↗*) and the view's toolbar – views, filter, sort, group, properties, search, AI, export, **New** and **⋯**. Everyone reading the page sees only the records, for example as a clean list to record from; records open as before. People who edit the page reach the options through a small handle at the block's top right – it shows on hover and with <kbd>Tab</kbd>, and always on touch devices. There and in the block menu you find **Search**, and there you turn **Compact** off again. On published pages the table has no title line and no search field.
-- **No border** {since=0.15.1} hides only the frame around the block: header, views and toolbar stay, and the view lines up with the text around it. Compact blocks have no frame anyway, so the switch is not offered there.
+- **No border** {since=0.16.0} hides only the frame around the block: header, views and toolbar stay, and the view lines up with the text around it. Compact blocks have no frame anyway, so the switch is not offered there.
 - **Full width** spans the block across the whole window, even when the page itself has normal width; comments and an open table of contents keep their place. On phones the block stays in the text column.
 
-The switches belong to the block: copying, duplicating, page copies, templates and the archive keep them. You delete the block itself like any other, with <kbd>Delete</kbd> or **Delete** in the block menu; the source stays. {since=0.15.1}
+The switches belong to the block: copying, duplicating, page copies, templates and the archive keep them. You delete the block itself like any other, with <kbd>Delete</kbd> or **Delete** in the block menu; the source stays. {since=0.16.0}
 
 ## Selecting several blocks
 
@@ -52,7 +52,7 @@ With a mouse, drag a **rectangle** from the margin or an empty spot: every block
 
 On touch devices **Select several** in the block menu starts the **selection mode**: circles take the place of the handles, a tap selects a block, another one extends the selection up to it; when all items of a list are chosen, the whole list is. The bar at the bottom moves, copies, duplicates, moves it elsewhere or deletes the selection, **⋯** holds the rest of the block menu, **Cut** included. {since=0.9.6} **Done** or <kbd>Esc</kbd> ends the mode.
 
-## Moving blocks on a phone {since=0.15.1}
+## Moving blocks on a phone {since=0.16.0}
 
 Without a mouse or a keyboard:
 

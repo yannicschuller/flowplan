@@ -1,4 +1,5 @@
 "use client";
+import { NumberTextInput } from "@/modules/database-model/ui/number-text-input";
 import { useState } from "react";
 import { formatClockTime } from "@/modules/ui/clock";
 import { Lightning, Plus, Trash, PencilSimple, FlowArrow, ArrowSquareOut } from "@phosphor-icons/react";
@@ -736,10 +737,13 @@ function ValueInput({
         <option value="@clear">{t("Leeren", "Clear")}</option>
       </Select>
     );
+  // A decimal comma counts whatever the browser's language (#1411).
+  if (field.type === "number")
+    return <NumberTextInput aria-label={label} value={v} onValue={(n) => onChange(plain ? (n === null ? "" : String(n)) : n)} />;
   return (
     <input
       aria-label={label}
-      type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+      type={field.type === "date" ? "date" : "text"}
       value={String(v)}
       onChange={(e) => onChange(field.type === "number" && !plain ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value)}
     />

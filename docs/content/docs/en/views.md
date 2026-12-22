@@ -37,8 +37,8 @@ Drag **⋮⋮** in tables, lists, feeds, boards and galleries. With a mouse, dra
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
 - **Pages** {since=0.15.0} under **More settings**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.
 - When you scroll down, the header row with the column names stays at the top – also in documents, open records and the split view. It scrolls sideways with the rows. {since=0.9.7}
-- **Wrap cells** under **More settings** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, at most ten lines per cell, then "…". Applies to everyone, also in linked databases and published tables. {since=0.12.3} Click adjacent Files thumbnails to browse images. {since=0.15.1}
-- **More settings** offers **Alternate row shading** {since=0.15.1} and **Table style** {since=0.15.1}. **Classic** (default) adds borders, column dividers and shaded headers. **Minimal** uses light row dividers only. **Collapse all groups** and **Expand all groups** appear at the end of the tabs (hover on desktop).
+- **Wrap cells** under **More settings** shows the whole content of every cell: text wraps, multi-selects, relations and people run onto several lines, at most ten lines per cell, then "…". Applies to everyone, also in linked databases and published tables. {since=0.12.3} Click adjacent Files thumbnails to browse images. {since=0.16.0}
+- **More settings** offers **Alternate row shading** {since=0.16.0} and **Table style** {since=0.16.0}. **Classic** (default) adds borders, column dividers and shaded headers. **Minimal** uses light row dividers only. **Collapse all groups** and **Expand all groups** appear at the end of the tabs (hover on desktop).
 
 ## Board
 
@@ -114,7 +114,7 @@ Good to know:
 - **Conflicts**: when both sides change the same event, the later change wins, noted in the audit log.
 - **Permissions**: only records you may see and edit go to the calendar and are changed by it. Workflow and automations apply as for any change.
 - **Range**: events from 90 days back to one year ahead. Recurring events from the calendar arrive as single records; a recurring record goes to the calendar with its first date.
-- **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.15.1} ends all its syncs; revoking access at Google or Microsoft works too.
+- **Disconnect** (menu `⋯`) under **Settings → Calendars & issues** {since=0.16.0} ends all its syncs; revoking access at Google or Microsoft works too.
 - An administrator sets up the providers once, see [Configuration](/configuration-integrations#calendar-sync).
 
 ## Sprints

@@ -47,6 +47,8 @@ import * as mailAi from "../mail/ai/handler";
 import * as mailVault from "../mail/vault/handler";
 import * as mailShares from "../mail/shares/handler";
 import * as mailCard from "../mail/card/handler";
+import * as mailSerial from "../mail/serial/handler";
+import * as mailUnsubscribe from "../mail/unsubscribe/handler";
 import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
@@ -78,6 +80,7 @@ import * as mobileIntentsAction from "../mobile/intents/[action]/handler";
 import * as mobileNotifications from "../mobile/notifications/handler";
 import * as mobileShareAction from "../mobile/share/[action]/handler";
 import * as mobileWidgetsAction from "../mobile/widgets/[action]/handler";
+import * as watchAction from "../watch/[action]/handler";
 import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
@@ -177,6 +180,8 @@ const routes = apiRoutes([
   ["mail/vault", mailVault],
   ["mail/shares", mailShares],
   ["mail/card", mailCard],
+  ["mail/serial", mailSerial],
+  ["mail/unsubscribe", mailUnsubscribe],
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
   ["mcp", mcp],
@@ -227,6 +232,7 @@ const routes = apiRoutes([
   ["time-reports", timeReports],
   ["transcribe/[...path]", transcribePath],
   ["uploads/[[...path]]", uploadsPath],
+  ["watch/[action]", watchAction],
   ["webhooks/livekit", webhooksLivekit],
   ["webhooks/slack/[id]", webhooksSlackId],
   ["whiteboards/[id]/comments", whiteboardsIdComments],

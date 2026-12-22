@@ -13,6 +13,7 @@ import {
   ArrowBendUpRight,
   CaretLeft,
   CheckSquare,
+  ClockCountdown,
   Database,
   DownloadSimple,
   EnvelopeOpen,
@@ -54,7 +55,10 @@ export function MailRowMenu({
   onReply,
   onLink,
   onLeaves,
+  onSnooze,
 }: {
+  // "Zurückstellen …" for the whole row (modules/mail/ui/organise-ui.tsx).
+  onSnooze?: (messages: ListedEnvelope[]) => void;
   row: ThreadRow;
   x: number;
   y: number;
@@ -118,6 +122,7 @@ export function MailRowMenu({
     "separator",
     ...(folders.length > 0 ? [{ icon: <FolderSimple />, label: t("Verschieben nach …", "Move to …"), keepOpen: true, run: () => setMoving(true) }] : []),
     ...(archive && archive.path !== e.folder ? [{ icon: <Archive />, label: t("Archivieren (E)", "Archive (E)"), run: () => each((account, folder, uids) => runtime.move(account, folder, uids, archive.path), true) }] : []),
+    ...(onSnooze ? [{ icon: <ClockCountdown />, label: t("Zurückstellen …", "Snooze …"), run: () => onSnooze(row.messages.filter((m) => m.folder === e.folder && m.account === e.account)) }] : []),
     { icon: <Trash />, label: t("Löschen (#)", "Delete (#)"), danger: true, run: () => each((account, folder, uids) => runtime.remove(account, folder, uids), true) },
     "separator",
     { icon: <CheckSquare />, label: t("Als Aufgabe …", "As a task …"), run: () => withMail((mail) => onLink("task", mail, e)) },

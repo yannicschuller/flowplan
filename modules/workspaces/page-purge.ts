@@ -22,6 +22,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { pendingFileDeletionsTable } from "@/modules/platform/db-schema/pending-file-deletions";
 import { presenceTable } from "@/modules/platform/db-schema/presence";
 import { publicationPagesTable } from "@/modules/platform/db-schema/publication-pages";
+import { publicationParkedTable } from "@/modules/platform/db-schema/publication-parked";
 import { publicationsTable } from "@/modules/platform/db-schema/publications";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { searchDirtyTable } from "@/modules/platform/db-schema/search-dirty";
@@ -39,6 +40,7 @@ import type { Field, Page } from "@/modules/shared/types";
 export async function revokePage(pageId: string) {
   await orm.delete(publicationPagesTable).where(or(eq(publicationPagesTable.root_id, pageId), eq(publicationPagesTable.page_id, pageId)));
   await orm.delete(publicationsTable).where(eq(publicationsTable.page_id, pageId));
+  await orm.delete(publicationParkedTable).where(eq(publicationParkedTable.page_id, pageId));
   await dropLiveProjectionsOfRoot(pageId);
   await orm.delete(shareLinksTable).where(eq(shareLinksTable.root_id, pageId));
   await orm.delete(shareLinkPagesTable).where(eq(shareLinkPagesTable.page_id, pageId));

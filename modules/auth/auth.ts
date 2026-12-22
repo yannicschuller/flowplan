@@ -320,6 +320,8 @@ export async function carryOverSession(previousHash: string, nextHash: string, u
     if (!(await orm.select({ one: sql`1` }).from(st).where(and(eq(st.token, previousHash), eq(st.user_id, userId))).limit(1)).length) return 0;
     const moved = await changes(orm.update(md).set({ session_token: nextHash }).where(and(eq(md.session_token, previousHash), eq(md.user_id, userId))));
     await orm.update(ps).set({ session_token: nextHash }).where(and(eq(ps.session_token, previousHash), eq(ps.user_id, userId)));
+    // The watches issued from the app (#1471, modules/mobile/watch-tokens.ts) stay signed in with it.
+    await db.run("UPDATE watch_tokens SET session_token=? WHERE session_token=? AND user_id=?", nextHash, previousHash, userId);
     await orm.delete(st).where(and(eq(st.token, previousHash), eq(st.user_id, userId)));
     return moved;
   });

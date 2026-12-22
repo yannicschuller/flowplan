@@ -176,9 +176,11 @@ test("CardDAV: discovery, authentication, permissions and read-only address book
   assert.equal(get.status, 200);
   assert.match(get.headers.get("content-type")!, /text\/vcard/);
   assert.match(await get.text(), /ORG:Nordlicht AB/);
-  // Read-only: no writing through CardDAV.
-  assert.equal((await dav("PUT", `${book}${soren.id}.vcf`, "BEGIN:VCARD\r\nEND:VCARD")).status, 403);
-  assert.equal((await dav("DELETE", `${book}${soren.id}.vcf`)).status, 403);
+  // Read-only: no writing through CardDAV (#1444: 405, with the methods allowed).
+  const put = await dav("PUT", `${book}${soren.id}.vcf`, "BEGIN:VCARD\r\nEND:VCARD");
+  assert.equal(put.status, 405);
+  assert.equal(put.headers.get("allow"), "OPTIONS, GET, HEAD, PROPFIND, REPORT");
+  assert.equal((await dav("DELETE", `${book}${soren.id}.vcf`)).status, 405);
   assert.equal((await dav("MKCOL", `${book}${soren.id}.vcf`)).status, 403);
   // Another person's address book path is not reachable with this access.
   assert.equal((await dav("PROPFIND", `/api/carddav/addressbooks/${id()}/`)).status, 404);

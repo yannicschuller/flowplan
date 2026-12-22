@@ -648,7 +648,8 @@ async function restrict(admin: Identity, r: ReportRow) {
       const page = await one<import("@/modules/shared/types").Page>("SELECT * FROM pages WHERE public_token=?", r.token);
       if (page) {
         const { publishPage } = await import("./publication");
-        await publishPage(admin, page, false, false);
+        // Ended for good (#1413, not kept aside) and without a sharing right on the page.
+        await publishPage(admin, page, false, false, undefined, undefined, undefined, undefined, undefined, { park: false, takedown: true });
       }
       return;
     }

@@ -12,4 +12,5 @@ export const passkeysTable = pgTable("passkeys", {
   name: text().notNull().default(sql`''`),
   created_at: bigint({ mode: "number" }).notNull(),
   last_used_at: bigint({ mode: "number" }),
+  user_verified: bigint({ mode: "number" }),
 });

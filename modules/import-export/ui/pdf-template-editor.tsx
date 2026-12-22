@@ -114,6 +114,9 @@ export function PdfTemplateEditor({
   const [pane, setPane] = useState<"source" | "preview">("source");
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  // The previews one after the other: the server makes one PDF per person
+  // at a time, so the next waits until the last has answered.
+  const previewTurn = useRef<Promise<void>>(Promise.resolve());
   const own = (template: PdfTemplateItem) =>
     databaseId ? template.databaseId === databaseId : !template.databaseId;
 
@@ -151,7 +154,7 @@ export function PdfTemplateEditor({
   const firstLoad = useCallback(() => load(), [load]);
   useAbortableTask(firstLoad, { onError: reportError });
 
-  // The preview: shortly after the last change; a newer draft aborts it.
+  // The preview: shortly after the last change; a newer draft replaces it.
   const draftSource = draft?.source,
     draftLogo = draft?.logo;
   const previewTask = useCallback(
@@ -159,15 +162,23 @@ export function PdfTemplateEditor({
       if (draftSource === undefined) return null;
       const request: PreviewRequest = { workspaceId, databaseId, source: draftSource, logo: draftLogo ?? "" };
       if (sample) request.rowId = sample;
-      const response = await fetch("/api/pdf-templates/preview", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-        signal,
-      });
-      if (!response.ok) return { failure: previewFailure.safeParse(await response.json().catch(() => ({}))).data ?? {} };
-      return { doc: await loadPdfFile(await response.blob()) };
+      const show = async () => {
+        if (signal.aborted) return null;
+        // Not aborted once sent: the server would still be making that PDF
+        // when the next request arrives, and refuse it.
+        const response = await fetch("/api/pdf-templates/preview", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+        });
+        if (!response.ok) return { failure: previewFailure.safeParse(await response.json().catch(() => ({}))).data ?? {} };
+        const file = await response.blob();
+        return signal.aborted ? null : { doc: await loadPdfFile(file) };
+      };
+      const shown = previewTurn.current.then(show);
+      previewTurn.current = shown.then(() => {}, () => {});
+      return shown;
     },
     [draftSource, draftLogo, sample, workspaceId, databaseId],
   );

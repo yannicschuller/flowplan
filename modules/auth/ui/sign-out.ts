@@ -8,7 +8,8 @@
 // Clear-Site-Data: "cache" as well (modules/auth/sign-out.ts).
 //
 // Removed: the offline copy – Cache Storage with the app, the workspace and
-// its pages, the marker and the periodic sync (disableOffline) – and what
+// its pages, the marker and the periodic sync (disableOffline), in the
+// desktop app the mail accounts it watches while Flowplan is closed – and what
 // the tab keeps of the person: recent pages, the Ask-AI conversation and
 // the history titles (clearAppCache, modules/shared/tab-storage.ts).
 //
@@ -23,10 +24,13 @@
 import { authMessage } from "./auth-action";
 import { showToast } from "@/modules/ui/ui/toast";
 import { clearAppCache } from "@/modules/shared/swr-cache";
+import { forgetDesktopMailWatch } from "@/modules/mail/mail-desktop-watch";
 import { disableOffline } from "@/modules/ui/offline-disable";
 
 export async function clearAccountData() {
   await disableOffline().catch((cause) => showToast({ tone: "error", text: authMessage(cause) }));
+  // The desktop app's mail watch: the sign-ins it keeps go (modules/mail/mail-desktop-watch.ts).
+  await forgetDesktopMailWatch();
   clearAppCache();
 }
 

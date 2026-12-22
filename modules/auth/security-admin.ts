@@ -11,6 +11,7 @@ import { all, id, one, sql } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { apiTokensTable } from "@/modules/platform/db-schema/api-tokens";
 import { messengerTargetsTable } from "@/modules/platform/db-schema/messenger-targets";
+import { publicationParkedTable } from "@/modules/platform/db-schema/publication-parked";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { pushSubscriptionsTable } from "@/modules/platform/db-schema/push-subscriptions";
 import { recordSharesTable } from "@/modules/platform/db-schema/record-shares";
@@ -159,7 +160,19 @@ type IncidentRow = {
   resolved_at: number | null;
   resolver: string | null;
 };
-export async function securityIncidents(input: Parameters<typeof incidentFilterSchema.parse>[0]) {
+// Whether an incident's or a row's address and network are blocked right
+// now, with the block's id (to lift it) and until when: the card shows
+// "Adresse gesperrt" in place of the button that did it.
+type BlockRow = Awaited<ReturnType<typeof blockList>>[number];
+function blockStateOf(blocks: BlockRow[], addressKey: string, network: string) {
+  const of = (b: BlockRow | undefined) => (b ? { id: b.id, until: b.until } : null);
+  return {
+    address: of(addressKey ? blocks.find((b) => b.kind === "address" && b.value === addressKey) : undefined),
+    network: of(network ? blocks.find((b) => b.kind === "network" && b.value === network) : undefined),
+  };
+}
+
+export async function securityIncidents(input: Parameters<typeof incidentFilterSchema.parse>[0], now = Date.now()) {
   const f = incidentFilterSchema.parse(input);
   // Raw: sql.ilike() (ILIKE on PostgreSQL, LIKE on SQLite) and the search
   // fragments built as text.
@@ -207,6 +220,7 @@ export async function securityIncidents(input: Parameters<typeof incidentFilterS
     f.offset,
   );
   const total = f.status === "open" ? open : f.status === "done" ? done : open + done;
+  const blocks = await blockList(now);
   return {
     items: rows.map((i) => ({
       id: i.id,
@@ -221,6 +235,7 @@ export async function securityIncidents(input: Parameters<typeof incidentFilterS
       count: i.count,
       resolvedAt: i.resolved_at,
       resolvedBy: i.resolver,
+      blocked: blockStateOf(blocks, i.address_key, i.network),
     })),
     total,
     open,
@@ -391,6 +406,7 @@ export async function securityIncident(incidentId: string) {
       count: i.count,
       resolvedAt: i.resolved_at,
       resolvedBy: i.resolver,
+      blocked: blockStateOf(await blockList(), i.address_key, i.network),
     },
     reason: { de, en },
     window: { from, to },
@@ -452,7 +468,7 @@ async function topAddresses(now: number) {
     accounts: r.accounts,
     refused: r.refused,
     lastAt: r.last_at,
-    blocked: blocked.some((b) => (b.kind === "address" && b.value === r.address_key) || (b.kind === "network" && b.value === r.network)),
+    blocked: blockStateOf(blocked, r.address_key, r.network),
   }));
 }
 
@@ -635,7 +651,7 @@ export async function securityOverview(now = Date.now(), viewer: Identity | null
       exports: await count(se, and(eq(se.kind, "data.export"), gte(se.at, day))),
     },
     hourly,
-    incidents: await securityIncidents({}),
+    incidents: await securityIncidents({}, now),
     events: await securityEvents({ limit: 50 }),
     addresses: await topAddresses(now),
     sessions: await sessions(now),
@@ -765,6 +781,8 @@ export async function securityAction(admin: Identity, input: Parameters<typeof a
       break;
     }
     case "publication.end":
+      // Ended by an administrator: nothing kept to switch on again (#1413).
+      await orm.delete(publicationParkedTable).where(eq(publicationParkedTable.page_id, b.pageId));
       if (await changes(orm.update(pagesTable).set({ public_token: null }).where(eq(pagesTable.id, b.pageId))))
         securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `publication ended ${b.pageId}` });
       break;

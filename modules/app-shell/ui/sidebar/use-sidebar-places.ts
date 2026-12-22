@@ -8,7 +8,7 @@ import { PLAN_MEETING_EVENT, type PlanMeeting } from "@/modules/scheduling/ui/sc
 import { CONNECT_CALENDAR_EVENT, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
 import type { MailContext } from "@/modules/mail/ui/use-mail";
-import { setMailAvailable } from "@/modules/mail/mail-known";
+import { setMailAvailable, setMailClient } from "@/modules/mail/mail-known";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { isPhoneLayout } from "@/modules/ui/phone-media";
@@ -84,17 +84,21 @@ export function useSidebarPlaces({ core, dialogs, env, frames, navigation, place
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
     return { journals: list("journal"), databases: list("database") };
   }, [activePages, writableSpaces, boot.workspace.role, t]);
-  // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
-  useSubscription(() => {
-    setMailAvailable(mailShown);
-    return () => {
-      setMailAvailable(false);
-    };
-  }, [mailShown]);
   // What the mail client gets from the workspace (modules/mail/ui/use-mail.ts):
   // who is signed in, the people for address suggestions, where a mail can
   // become a page, task or record, and how to go somewhere.
   const mailBoot = boot.instance?.mailClient ?? null;
+  // Mail cards in pages offer "Mail öffnen" only to people with the mail
+  // client; serial mail on a database view reaches its runtime (#1441).
+  const mailUser = boot.user.id;
+  useSubscription(() => {
+    setMailClient(mailShown && mailBoot ? { boot: mailBoot, userId: mailUser } : null);
+    setMailAvailable(mailShown);
+    return () => {
+      setMailClient(null);
+      setMailAvailable(false);
+    };
+  }, [mailShown, mailBoot, mailUser]);
   const mailPagesRef = useLiveRef(titledPages);
   const mailCtx = useMemo<MailContext | null>(
     () =>

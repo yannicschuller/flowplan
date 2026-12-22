@@ -65,7 +65,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
       rowId,
     )).map((s) => ({ ...s, state: Buffer.from(s.state).toString("base64") })),
     sharedComments: await all(
-      "SELECT id,name,body,resolved,created_at FROM shared_comments WHERE page_id=? AND row_id=?",
+      "SELECT id,name,body,resolved,created_at,token FROM shared_comments WHERE page_id=? AND row_id=?",
       page.id,
       rowId,
     ),
@@ -258,7 +258,7 @@ export async function restoreTrashedRow(user: Identity, raw: Parameters<typeof i
     );
   for (const c of payload.sharedComments || [])
     await run(
-      "INSERT INTO shared_comments(id,page_id,row_id,name,body,resolved,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      "INSERT INTO shared_comments(id,page_id,row_id,name,body,resolved,created_at,token) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
       String(c.id),
       page.id,
       trashId,
@@ -266,6 +266,7 @@ export async function restoreTrashedRow(user: Identity, raw: Parameters<typeof i
       String(c.body),
       Number(c.resolved) || 0,
       String(c.created_at || ""),
+      c.token ?? null,
     );
   for (const s of payload.snapshots || [])
     await run(

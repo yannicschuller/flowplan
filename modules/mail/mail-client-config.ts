@@ -19,6 +19,8 @@ export type MailClientPolicy = {
   ai: boolean;
   // "Postfächer teilen erlauben" (modules/mail/mail-shares.ts).
   share: boolean;
+  // "Serienmails erlauben" (modules/mail/serial-mail.ts).
+  serial: boolean;
   oauth: { microsoft: string | null };
   connections: number;
   // Bytes a person may relay per day (both directions), 0: unlimited.
@@ -31,6 +33,7 @@ export function mailClientPolicyOf(settings: InstanceSettings, env: Record<strin
   return {
     ai: settings.mailClientAi,
     share: settings.mailClientShare,
+    serial: settings.mailClientSerial,
     oauth: { microsoft: settings.mailClientMicrosoftId || null },
     connections: settings.mailRelayConnections,
     dailyBytes: settings.mailRelayDailyMb * 1024 * 1024,
@@ -58,7 +61,7 @@ export async function mailClientBoot(user: Pick<Identity, "demo" | "twoFactorSet
   const settings = await instanceSettings();
   const policy = mailClientPolicyOf(settings);
   if (!policy) return null;
-  return { relay: MAIL_RELAY_PATH, ai: policy.ai, share: policy.share, oauth: policy.oauth, connections: policy.connections, dailyMb: settings.mailRelayDailyMb };
+  return { relay: MAIL_RELAY_PATH, ai: policy.ai, share: policy.share, serial: policy.serial, oauth: policy.oauth, connections: policy.connections, dailyMb: settings.mailRelayDailyMb };
 }
 
 // For the vault API and anything else of the mail client: 404 while it is

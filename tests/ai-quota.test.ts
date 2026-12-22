@@ -32,6 +32,8 @@ const { aiWriteResponse } = await import("../modules/ai/write");
 const { withContentLocale } = await import("../modules/platform/content-locale");
 const { forgetAiPerson } = await import("../modules/platform/metrics");
 const { startOllamaMock } = await import("./helpers/ai.test-utils");
+const { runnerIdentity } = await import("../modules/workflows/runner");
+const { AI_RUN_FEATURE_IDS, AI_FEATURE_IDS } = await import("../modules/shared/features");
 import type { Identity } from "../modules/shared/types";
 import type { QuotaRule, QuotaSettings } from "../modules/shared/quota-shared";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
@@ -220,11 +222,18 @@ test("workflows: not the person's limit, but the instance ceiling (switchable); 
   ]);
   await use(ben, 100);
   assert.equal(await status(ask(ben)), 429);
-  assert.equal(await ask(ben, "workflows"), "OK", "a workflow running as Ben ignores his personal limit");
+  // The feature name alone is no workflow run: Ben's own request naming
+  // "workflows" stays within his limit and is booked to him.
+  const sent = mock.chats.length;
+  assert.equal(await status(ask(ben, "workflows")), 429, "a person naming the feature keeps their limit");
+  assert.equal(mock.chats.length, sent);
+  assert.equal(await one("SELECT 1 FROM ai_quota_usage WHERE kind='workflow'"), undefined);
+  const benRun = (await runnerIdentity(ben.id))!;
+  assert.equal(await ask(benRun, "workflows"), "OK", "a workflow running as Ben ignores his personal limit");
   assert.equal((await one<{ kind: string }>("SELECT kind FROM ai_quota_usage WHERE user_id=? AND kind='workflow'", ben.id))?.kind, "workflow");
   await use(cleo, 4990);
   const before = mock.chats.length;
-  assert.equal(await status(ask(ben, "workflows")), 429, "the ceiling stops workflows too");
+  assert.equal(await status(ask(benRun, "workflows")), 429, "the ceiling stops workflows too");
   assert.equal(await status(ask(cleo)), 429, "and everyone else");
   const embeds = mock.embeds.length;
   const config = { kind: "ollama" as const, baseUrl: mock.base, model: "chat", embeddingModel: "embed", trusted: true };
@@ -241,7 +250,7 @@ test("workflows: not the person's limit, but the instance ceiling (switchable); 
   );
   await run("DELETE FROM ai_quota_usage WHERE user_id=?", cleo.id);
   await use(ben, 6000, "workflow");
-  assert.equal(await ask(ben, "workflows"), "OK");
+  assert.equal(await ask(benRun, "workflows"), "OK");
   // Embeddings are counted for nobody.
   await embed(config, ["Noch ein Text"]);
   assert.ok(await one("SELECT 1 FROM ai_quota_usage WHERE user_id='' AND kind='system'"));
@@ -571,4 +580,14 @@ test("the continuation's limit: once used up, AI is off until the period resets;
     await command(admin, { action: "admin.ai", settings: { prices: [] } });
     await setQuota([], { unit: "tokens" });
   }
+});
+
+test("POST /api/ai/run takes only the features a person uses themselves", async () => {
+  assert.ok(AI_FEATURE_IDS.includes("workflows"));
+  assert.ok(!(AI_RUN_FEATURE_IDS as string[]).includes("workflows"));
+  assert.ok(AI_RUN_FEATURE_IDS.includes("write"));
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync(join(import.meta.dirname, "../app/api/ai/[...path]/handler.ts"), "utf8");
+  const schema = route.slice(route.indexOf("const runInput = "), route.indexOf("});", route.indexOf("const runInput = ")));
+  assert.match(schema, /feature: z\.enum\(AI_RUN_FEATURE_IDS/);
 });

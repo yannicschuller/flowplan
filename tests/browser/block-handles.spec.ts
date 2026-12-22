@@ -133,7 +133,7 @@ test("on touch screens every block has a faint handle, at least 44 px to tap, wi
 
 // The handle's dots sit on the middle of the block's first text line (#226):
 // the ⠿ character sat about 3 px above it in every font. Measured: the dots
-// drawn (their circles) against the box the block's first character is
+// drawn (their element) against the box the block's first character is
 // drawn in, for every page font.
 test("the handle's dots are centred on the first text line of paragraphs, headings and list items", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Same geometry on touch screens.");
@@ -167,8 +167,9 @@ test("the handle's dots are centred on the first text line of paragraphs, headin
     const texts = ["Paragraph", "Heading one", "Heading two", "Heading three", "List item", "Task item", "Quote"];
     const offsets = await page.evaluate((texts) =>
       [...document.querySelectorAll<HTMLElement>(".document-block-handle")].flatMap((handle) => {
-        const dots = [...handle.querySelectorAll("circle")].map((c) => c.getBoundingClientRect());
-        const dotsMiddle = dots.length ? (Math.min(...dots.map((r) => r.top)) + Math.max(...dots.map((r) => r.bottom))) / 2 : NaN;
+        // The dots: one element masked with them, symmetric around its middle (#1416).
+        const dots = handle.querySelector(".document-block-handle-dots")?.getBoundingClientRect();
+        const dotsMiddle = dots?.height ? (dots.top + dots.bottom) / 2 : NaN;
         const label = handle.getAttribute("aria-label") || "";
         const text = label.split(" · ").pop()!;
         if (!texts.includes(text)) return [];

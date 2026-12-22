@@ -190,6 +190,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // instance 972.6, monitoring 991.2, push status 981.7 KB; in Japanese
 // document 1907.5, database 1575.2, workflow 1556.0, home 1342.7, settings
 // 1485.6, settings section 1577.6 KB.
+// 2026-12-21: main had grown to 1516.0 of 1516 KB on a document. The journal views (overview, day bar, PIN lock with its passkey code), the inbox screen, the shortcut overlay and the command palette left the workspace shell; each loads when it opens (modules/app-shell/ui/workspace-app.tsx), the palette with its first opening, keeping a wish to open until its handle attaches. Measured: document 1460.3, database 1122.2, workflow 1172.4, home 907.1, settings 943.3, settings section 1035.7 KB (main: 1516.0, 1177.9, 1227.8, 963.8, 998.8, 1082.0 KB). The measured values stay, so the shell has room again.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document

@@ -55,8 +55,9 @@ export async function settingsRow(journalId: string) {
 }
 // What keeps the page closed for the person: a journal whose PIN they have
 // not entered (the page itself, a day or any page below a journal), or a
-// protected page whose space this session has not unlocked (#950; API
-// tokens never unlock) – or null.
+// protected page whose space this session has not unlocked (#950) – or
+// null. API tokens and connected AI clients never count as unlocked: a PIN
+// entered in the browser opens the journal there, not to them.
 // The person's unlock of a journal's PIN that still lasts.
 async function journalUnlockRow(userId: string, journalId: string) {
   const [unlock] = await orm
@@ -73,6 +74,7 @@ export async function pageLock(user: Identity, page: Pick<Page, "id">): Promise<
       if (!(await spaceUnlocked(user, lock.space_id))) return { id: lock.id, protectedSpace: lock.space_id };
     }
     if (lock.kind !== "journal" || !(await settingsRow(lock.id))?.lock_hash) continue;
+    if (user.apiScope) return { id: lock.id, protectedSpace: null };
     const unlock = await journalUnlockRow(user.id, lock.id);
     // An answer kept for its unchanged refresh ends with the unlock (modules/platform/kept-answers.ts).
     if (unlock) keepUntil(Number(unlock.until));
@@ -88,6 +90,7 @@ export async function journalUnlock(user: Identity, page: Pick<Page, "id">) {
   let out: { journalId: string; until: number } | null = null;
   for (const lock of await enclosingLocks(page.id)) {
     if (lock.kind !== "journal" || !(await settingsRow(lock.id))?.lock_hash) continue;
+    if (user.apiScope) return null;
     const unlock = await journalUnlockRow(user.id, lock.id);
     if (!unlock) return null;
     if (!out || Number(unlock.until) < out.until) out = { journalId: lock.id, until: Number(unlock.until) };

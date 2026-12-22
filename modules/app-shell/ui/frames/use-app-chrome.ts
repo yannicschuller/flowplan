@@ -3,7 +3,7 @@ import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
 import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
 import { desktopApp, inDesktopApp, nativeApp } from "@/modules/ui/native-app";
 import { holdViewTransitions } from "@/modules/app-shell/view-transition";
-import { actionLabel } from "../keyboard-shortcuts";
+import { actionLabel } from "../shortcut-labels";
 import { TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import type { ShellEnvironment } from "../use-shell-environment";

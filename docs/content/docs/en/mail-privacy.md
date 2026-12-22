@@ -8,7 +8,7 @@ What the server sees of the [mail client](/mail-client) and what not, how admins
 
 **Related:** [Mail client](/mail-client) · [Encrypted spaces](/encrypted-spaces) · [Features of the instance](/instance-features) · [AI](/ai) · [Running the instance](/administration)
 
-## What the server sees – and what not {since=0.15.1}
+## What the server sees – and what not {since=0.16.0}
 
 Browsers cannot talk to a mail server themselves. Flowplan therefore passes the connection through its own server (a **relay**) – but encrypted: the browser sets up the TLS connection to the mail server itself, and the server only hands the encrypted bytes on.
 
@@ -26,11 +26,11 @@ A person's mail accounts are kept in their **mail vault**: encrypted in the brow
 > [!IMPORTANT]
 > As with [encrypted spaces](/encrypted-spaces): a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there.
 
-## AI for mail {since=0.15.1}
+## AI for mail {since=0.16.0}
 
 With **AI for mail** (default: off) a person can turn a mail into a summary, tasks or a reply draft. That happens only on a click and after a notice: then the text of that one mail goes through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption. Without the switch the mail client offers no AI.
 
-## Signing in with Microsoft, Gmail with an app password {since=0.15.1}
+## Signing in with Microsoft, Gmail with an app password {since=0.16.0}
 
 Without further setup, people connect their accounts with IMAP and SMTP and a password (an app password for Gmail). For **Sign in with Microsoft**, admins enter the **application ID** of an app registration of their own – the GUID, as a public client (platform “single-page application”, redirect URI `https://<your instance>/mail/oauth`).
 
@@ -38,7 +38,7 @@ The sign-in runs entirely in the browser (OAuth with PKCE); a client secret is n
 
 There is deliberately no sign-in with Google: Google wants a client secret for web apps, so the exchange for the token would have to go through the server – and the server would see the token. Gmail therefore connects with an app password, which is kept only encrypted in the vault.
 
-## Limits of the relay {since=0.15.1}
+## Limits of the relay {since=0.16.0}
 
 So that the relay does not become an open proxy, it only connects to the mail ports **993** (IMAP), **465** and **587** (SMTP) and only to public addresses: internal networks, loopback, link-local (also `169.254.169.254`), CGNAT, multicast and reserved ranges – also as IPv4 in IPv6 – are always blocked. The server resolves the host name itself and connects to exactly the address it checked.
 

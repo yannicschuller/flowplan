@@ -15,7 +15,9 @@
 //   - Size: the caller limits what goes in; the PDF's pages are counted and
 //     refused beyond the caller's limit.
 // One child, one job at a time; a few more wait (TYPST_QUEUE), beyond that
-// the server is busy (503).
+// the server is busy (503). Each person (the job's owner) has at most one
+// job running or waiting: a second one is refused (429), so one person
+// cannot fill the queue. A waiting job whose request ended leaves the queue.
 import { errorMessage } from "@/modules/platform/error-message";
 import { fork, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -50,7 +52,7 @@ export class TypstLimitError extends Error {
 
 type Answer = { id: number; value?: TypstResult; error?: { message: string; diagnostics: TypstDiagnostic[] } } | { ready: true; pid: number };
 type Running = { id: number; resolve: (value: TypstResult) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout>; watch: ReturnType<typeof setInterval> | null; child?: ChildProcess };
-type State = { child: ChildProcess | null; running: Running | null; next: number; queue: (() => void)[]; hooked: boolean; script?: string; started: number };
+type State = { child: ChildProcess | null; running: Running | null; next: number; queue: (() => void)[]; owners?: Set<string>; hooked: boolean; script?: string; started: number };
 declare global {
   var flowplanTypstChild: State | undefined;
 }
@@ -128,13 +130,50 @@ export function stopTypstChild(reason: TypstLimitError = new TypstLimitError("un
   child?.kill("SIGKILL");
 }
 
-// Compiles `job.main` (with its files) to a PDF.
-export async function compileTypst(job: TypstJob, limits: { timeoutMs?: number; memoryBytes?: number } = {}): Promise<TypstResult> {
+// Waits for the child's turn; leaves the queue when the request ends.
+function waitTurn(s: State, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const turn = () => {
+      signal?.removeEventListener("abort", gone);
+      resolve();
+    };
+    const gone = () => {
+      const at = s.queue.indexOf(turn);
+      if (at >= 0) s.queue.splice(at, 1);
+      reject(signal!.reason);
+    };
+    s.queue.push(turn);
+    signal?.addEventListener("abort", gone, { once: true });
+  });
+}
+
+export type TypstLimits = { timeoutMs?: number; memoryBytes?: number; owner?: string; signal?: AbortSignal };
+// Compiles `job.main` (with its files) to a PDF. `owner`: whose job (one
+// at a time each); `signal`: the request, a job still waiting is dropped
+// when it ends.
+export async function compileTypst(job: TypstJob, limits: TypstLimits = {}): Promise<TypstResult> {
   const s = state();
-  while (s.running) {
-    if (s.queue.length >= TYPST_QUEUE) throw new HttpError(503, "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
-    await new Promise<void>((resolve) => s.queue.push(resolve));
+  const owners = (s.owners ??= new Set());
+  const { owner, signal } = limits;
+  signal?.throwIfAborted();
+  if (owner && owners.has(owner)) throw new HttpError(429, "Es wird schon ein PDF für dich erstellt. Bitte warte, bis es fertig ist.");
+  if (owner) owners.add(owner);
+  try {
+    while (s.running) {
+      if (s.queue.length >= TYPST_QUEUE) throw new HttpError(503, "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
+      await waitTurn(s, signal);
+    }
+    if (signal?.aborted) {
+      // Handed the turn after the request ended: on to the next one.
+      s.queue.shift()?.();
+      throw signal.reason;
+    }
+    return await run(s, job, limits);
+  } finally {
+    if (owner) owners.delete(owner);
   }
+}
+async function run(s: State, job: TypstJob, limits: TypstLimits): Promise<TypstResult> {
   const timeoutMs = limits.timeoutMs ?? TYPST_TIMEOUT_MS,
     memoryBytes = limits.memoryBytes ?? TYPST_MEMORY_BYTES;
   return await new Promise<TypstResult>((resolve, reject) => {

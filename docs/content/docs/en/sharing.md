@@ -50,7 +50,7 @@ For people who have no account – visitors, customers, the family outside the w
 
 - **Links:** **+ New link**, a name, the **Link permission** **Read**, **Read and comment** or **Read, comment and edit**, optionally **Include sub-pages**, **Password (optional)** and **Expires on (optional)**, then **Create link**. Each link has its own permission and can be revoked on its own ([details below](#links-with-their-own-permissions)).
 - **Web:** **Publish on the web** makes the page readable for everyone with the public link, optionally with **Password** and **Expires** ([Publish on the web](/publishing)).
-- **A whole space:** `⋯` next to the space → **Publish on the web …** turns all its pages into one website ([Publish a whole space](/publishing#publish-a-whole-space)). {since=0.15.1}
+- **A whole space:** `⋯` next to the space → **Publish on the web …** turns all its pages into one website ([Publish a whole space](/publishing#publish-a-whole-space)). {since=0.16.0}
 
 On instances that limit public sharing, new accounts may create such links and publications only later – the dialog says from when ([Who may share publicly](/publishing#who-may-share-publicly-on-this-instance)). {since=0.13.0}
 
@@ -63,7 +63,7 @@ Under **Advanced**, **+ New link** creates as many named links as you like, e.g.
 | Link permission | Visitors may |
 | --- | --- |
 | **Read** | look at the page |
-| **Read and comment** | also comment; comments carry a guest note |
+| **Read and comment** | also comment; comments carry a guest note and show only on this link and to members {since=0.16.0} |
 | **Read, comment and edit** | also change the title, text and visible properties of existing records |
 
 - Links work without an account and can be revoked one by one (**⋯ → Revoke**).

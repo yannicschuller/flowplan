@@ -534,7 +534,7 @@ export const googleShow = (item: Pick<GoogleEvent, "transparency" | "eventType">
 // Google descriptions are HTML when edited in its web UI; our pushes are plain
 // text that may contain "<u8>" or "<anna@example.org>". Only the tags Google
 // writes mark a description as HTML.
-const HTML_TAG = /<\/?(?:br|p|div|a|b|i|u|strong|em|ul|ol|li|span|h[1-6])(?:\s[^>]*)?\/?>/i;
+const HTML_TAG = /<\/?(?:br|p|div|a|b|i|u|strong|em|ul|ol|li|span|h[1-6])(?:\s[^<>]*)?\/?>/i;
 export function fromGoogle(item: GoogleEvent): RemoteEvent {
   const base = { id: String(item.id), updated: item.updated || new Date(0).toISOString() };
   if (item.status === "cancelled" || !item.start)

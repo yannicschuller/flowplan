@@ -155,6 +155,10 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
   for (const [databaseId, cells] of needs) {
     const { page, fields } = (await schemaOf(databaseId))!;
     relatedSchemas[databaseId] = fields;
+    // The record's own columns only where a property read here shows them
+    // (Created time, Edited by, the ticket id …): of 50,000 related records
+    // they were about half of what opening the database sent.
+    const columns = cells === ALL ? null : recordColumns(fields, cells);
     related[databaseId] = (await visibleRows(
       user,
       page,
@@ -165,9 +169,31 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
         for (const key of cells) if (Object.hasOwn(all, key)) some[key] = all[key];
         return { ...r, cells: some };
       }),
-    ));
+    )).map((r) => (columns ? slimRelated(r, columns) : r));
   }
   return { related, relatedSchemas, ownRows };
+}
+// Columns of a record that properties show (modules/database-model/database.ts computedCells
+// reads them from the record, not its cells).
+const COLUMN_TYPES: Record<string, keyof Row> = {
+  created_at: "created_at",
+  updated_at: "updated_at",
+  created_by: "created_by",
+  updated_by: "updated_by",
+  id: "number",
+};
+// What a related record carries apart from these: what lists, chips, the
+// relation picker and the access rules read.
+const DROPPED = ["created_at", "updated_at", "created_by", "updated_by", "number", "recurrence", "repeat", "cover"] as const;
+function recordColumns(fields: Field[], cells: Set<string>) {
+  const keep = new Set<string>();
+  for (const f of fields) if (cells.has(f.id) && Object.hasOwn(COLUMN_TYPES, f.type)) keep.add(COLUMN_TYPES[f.type]);
+  return DROPPED.filter((c) => !keep.has(c));
+}
+function slimRelated<R extends Row>(row: R, drop: readonly string[]): R {
+  const out = { ...row } as Record<string, unknown>;
+  for (const c of drop) delete out[c];
+  return out as R;
 }
 export async function validateDatabaseRelations(
   user: Identity,

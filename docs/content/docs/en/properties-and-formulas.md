@@ -13,7 +13,7 @@ Relations connect databases, rollups calculate across linked records, formulas c
 
 **Edit property** in the [column menu](#column-header-menu) (a click on the header) or **View and properties** opens the property dialog: name, type (one of {{facts.fieldTypes}} property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to formulas with a numeric result; date fields show short, long or ISO dates and optionally times. Below the field, **+ Time** shows a time field that starts at 09:00 (on today if there is no date yet); **Remove time** makes it an all-day date again, and **Remove date** clears both date and time. {since=0.9.8}
 
-A date's **Time format** **Automatic** follows the reader's [time format](/languages#time-format-24-or-12-hours); **24 hours** or **12 hours** applies to everyone. A formula with **Format** **Date** shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.15.1}
+A date's **Time format** **Automatic** follows the reader's [time format](/languages#time-format-24-or-12-hours); **24 hours** or **12 hours** applies to everyone. A formula with **Format** **Date** shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}
 
 **Now** beside them fills in today's date and current time in your time zone – once; you can change both afterwards. {since=0.13.2}
 

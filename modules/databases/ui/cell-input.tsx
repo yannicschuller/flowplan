@@ -1,7 +1,7 @@
 "use client";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { util } from "zod";
 import { choiceChipClass, optionColor } from "@/modules/database-model/option-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -12,6 +12,8 @@ import { isRequired } from "@/modules/database-model/field-required";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { fieldUnit, ratingMax, stripUnit } from "@/modules/database-model/field-format";
 import { parseNumber } from "@/modules/database-model/table-database";
+import { numberDraft, parseNumberInput } from "@/modules/database-model/number-input";
+import { useDecimalSeparator, useNotANumber } from "@/modules/database-model/ui/number-text-input";
 import DateInput from "@/modules/ui/ui/date-input";
 import { useInlineCell } from "./inline-cell-editor";
 import { cellText } from "@/modules/database-model/database";
@@ -192,12 +194,25 @@ function CellInputBody({
   const sprints = useSprints();
   const inCell = useInlineCell();
   const rich = useRichTextEditor(f.type === "text" && !!formatted);
-  const stored = cellText(value);
+  // Numbers are typed as text (#1411): a decimal comma counts whatever the
+  // browser's language; what cannot be read is marked, never saved.
+  const decimal = useDecimalSeparator();
+  const notANumber = useNotANumber();
+  const isNumber = f.type === "number";
+  const readNumber = (text: string) => (text.trim() === "" ? null : parseNumberInput(text, decimal));
+  const stored = isNumber ? numberDraft(value, decimal) : cellText(value);
   const [edit, setEdit] = useState<{ text: string; source: string | null } | null>(null);
   // A previous save can arrive while the next edit is still being typed.
   // Only follow the stored value once the current draft has been submitted.
-  if (edit && edit.source !== null && edit.source !== stored) setEdit(null);
+  // A number typed as "1,50" stays as typed when it is the value.
+  if (edit && edit.source !== null && edit.source !== stored)
+    setEdit(isNumber && edit.text.trim() !== "" && readNumber(edit.text) === value ? { ...edit, source: stored } : null);
   const draft = edit?.text ?? stored;
+  const numberInvalid = isNumber && draft.trim() !== "" && readNumber(draft) === null;
+  const numberInput = useRef<HTMLInputElement>(null);
+  useLayoutSync(() => {
+    numberInput.current?.setCustomValidity(numberInvalid ? notANumber : "");
+  }, [numberInvalid, notANumber]);
   // What was typed into a plain field (commit "blur") and not saved yet.
   type PlainValue = string | string[] | number | null;
   const unsaved = useRef<{ value: PlainValue } | null>(null);
@@ -221,7 +236,7 @@ function CellInputBody({
     if (e.key !== "Enter" || commit !== "blur") return;
     e.preventDefault();
     e.currentTarget.blur();
-    if (draft === stored) onCancel?.();
+    if (isNumber ? !numberInvalid && readNumber(draft) === (value ?? null) : draft === stored) onCancel?.();
   };
   // They also save when they unmount: a record closed with Escape or a
   // click outside removes the field without a blur.
@@ -513,14 +528,16 @@ function CellInputBody({
               const n = stripped === text ? null : parseNumber(stripped);
               if (n === null) return;
               e.preventDefault();
-              return typed(String(n), n);
+              return typed(numberDraft(n, decimal), n);
             }
           : undefined
       }
+      ref={isNumber ? numberInput : undefined}
+      inputMode={isNumber ? "decimal" : undefined}
+      aria-invalid={numberInvalid || undefined}
+      title={numberInvalid ? notANumber : undefined}
       type={
-        f.type === "number"
-          ? "number"
-          : f.type === "email"
+        f.type === "email"
             ? "email"
             : f.type === "url"
               ? "url"
@@ -528,36 +545,54 @@ function CellInputBody({
                 ? "tel"
                 : "text"
       }
-      step={f.type === "number" ? "any" : undefined}
       disabled={disabled}
       autoFocus={!!editing}
       value={draft}
       placeholder={placeholder ?? t("Leer", "Empty")}
       onChange={(e) => {
-        const next =
-          f.type === "number"
-            ? e.target.value === ""
-              ? null
-              : Number(e.target.value)
-            : e.target.value;
-        return typed(e.target.value, next);
+        if (isNumber && e.target.value.trim() !== "" && readNumber(e.target.value) === null) {
+          // Not a number: nothing is saved, the input says so.
+          setEdit({ text: e.target.value, source: commit === "change" ? stored : null });
+          unsaved.current = null;
+          return;
+        }
+        return typed(e.target.value, isNumber ? readNumber(e.target.value) : e.target.value);
       }}
       onKeyDown={enterSaves}
-      onBlur={() =>
-        blurred(
-          f.type === "number" ? (draft === "" ? null : Number(draft)) : draft,
-        )
-      }
+      onBlur={() => {
+        if (numberInvalid) {
+          unsaved.current = null;
+          return;
+        }
+        blurred(isNumber ? readNumber(draft) : draft);
+      }}
     />
   );
-  if (!unit) return input;
-  return (
-    <span className="number-unit-input flex items-center gap-fixed-6 min-w-[0]">
-      {input}
-      <span className="number-unit flex-none text-secondary-text whitespace-nowrap" aria-hidden="true">
-        {unit}
-      </span>
+  // Outside a table cell the message shows under the input.
+  const error = numberInvalid && !inCell && (
+    <span className="field-error number-input-error" role="alert">
+      {notANumber}
     </span>
+  );
+  if (!unit)
+    return error ? (
+      <>
+        {input}
+        {error}
+      </>
+    ) : (
+      input
+    );
+  return (
+    <>
+      <span className="number-unit-input">
+        {input}
+        <span className="number-unit" aria-hidden="true">
+          {unit}
+        </span>
+      </span>
+      {error}
+    </>
   );
 }
 

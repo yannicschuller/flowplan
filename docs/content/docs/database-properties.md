@@ -12,7 +12,7 @@ Die Eigenschaftstypen einer Datenbank im Überblick, Farben für Auswahl-Optione
 | Typ | Inhalt |
 | --- | --- |
 | Text | Formatierter Text: fett, kursiv, durchgestrichen, Code, Links, Zeilenumbrüche (siehe unten) |
-| Zahl | Zahlen mit Format: Währung, Prozent, Dezimalstellen, Tausendertrennzeichen, eigene Einheit (kg, m …) |
+| Zahl | Zahlen mit Format: Währung, Prozent, Dezimalstellen, Tausendertrennzeichen, eigene Einheit (kg, m …); mit Dezimalkomma oder -punkt getippt {since=0.16.0} |
 | Datum | Mit oder ohne Uhrzeit und Enddatum, Zeitzone, persönliche Erinnerungen, Wiederholung |
 | Auswahl, Mehrfachauswahl | Optionen mit eigener Farbe ([siehe unten](#farben-der-optionen)), z. B. für Status oder Schlagworte |
 | Checkbox, Checkliste | Abhaken; Checklisten mit mehreren Punkten und Fortschritt |
@@ -77,6 +77,7 @@ Bei vielen Optionen musst du nicht mehr scrollen: Klickst du in der Tabelle auf 
 - **Abwählen:** Was gewählt ist, steht beim Öffnen als Chips über dem Suchfeld – auch bei langen Listen, ohne zu scrollen. ✕ am Chip entfernt den Wert. Mit der Tastatur: <kbd>Rückschritt</kbd> im leeren Suchfeld entfernt den zuletzt gewählten Wert (bei einer Auswahl leert er das Feld); <kbd>←</kbd> springt vom leeren Suchfeld zu den Chips, <kbd>←</kbd> und <kbd>→</kbd> wechseln zwischen ihnen, <kbd>Entf</kbd> oder <kbd>Rückschritt</kbd> entfernt den Chip, auf dem du stehst. Wie jede Änderung an einem Eintrag lässt sich das rückgängig machen.
 - **Wer darf anlegen:** Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer [verknüpften Datenbank](/views#verknuepfte-datenbanken)), finden nur vorhandene Optionen; Leser ändern nichts.
 - Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt – die vorhandene wird gewählt. Optionen sind höchstens 100 Zeichen lang.
+- **Aus Text:** {since=0.16.0} Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre Werte zu Optionen – schon vor dem Speichern im Feld **Optionen** sichtbar, höchstens 1000 (die häufigsten); eine Mehrfachauswahl teilt an Kommas.
 
 ### Farben der Optionen
 

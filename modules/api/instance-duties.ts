@@ -15,6 +15,8 @@ export const backupFollowUps: BackupFollowUps = {
 };
 
 export const opsSweeps: readonly OpsSweep[] = [
+  // The watch's action log (7 days) and voice notes never captured (a day, #1471).
+  async (now) => await (await import("@/modules/mobile/watch-audio")).sweepWatch(now),
   // Custom domains left unverified for a week (modules/publishing/custom-domains.ts).
   (now) => sweepPendingDomains(now),
   // What imports interrupted by the end of their process made

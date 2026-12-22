@@ -293,11 +293,11 @@ export async function exportNativePdf(user: Identity, selection: NativePdfSelect
   const source = await nativePdfSource(user, selection, print, job);
   let result: TypstResult;
   try {
-    result = await compileTypst({ main: source.main, files: source.files, images: source.files.map(([path]) => path) });
+    result = await compileTypst({ main: source.main, files: source.files, images: source.files.map(([path]) => path) }, { owner: job.owner, signal: job.signal });
   } catch (error) {
     if (!(error instanceof TypstCompileError) || !source.plain) refusal(error);
     try {
-      result = await compileTypst({ main: source.plain, files: source.files, images: source.files.map(([path]) => path) });
+      result = await compileTypst({ main: source.plain, files: source.files, images: source.files.map(([path]) => path) }, { owner: job.owner, signal: job.signal });
     } catch (again) {
       refusal(again);
     }

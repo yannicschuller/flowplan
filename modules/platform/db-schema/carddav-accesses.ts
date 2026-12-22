@@ -7,4 +7,5 @@ export const carddavAccessesTable = pgTable("carddav_accesses", {
   page_id: text().notNull(),
   token_hash: text().notNull(),
   created_at: bigint({ mode: "number" }).notNull(),
+  fields: text(),
 });

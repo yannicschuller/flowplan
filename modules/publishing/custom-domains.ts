@@ -17,7 +17,7 @@ import { publicationsTable } from "@/modules/platform/db-schema/publications";
 import { publicationThemesTable } from "./db-schema/publication-themes";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
-import { requirePage } from "@/modules/workspaces/permissions";
+import { requirePage, requirePageSharer } from "@/modules/workspaces/permissions";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { txtRecords } from "./dns-txt";
 import { brandableHosts } from "@/modules/instance/branding-hosts";
@@ -115,7 +115,7 @@ export async function publicationTheme(pageId: string): Promise<PublicationTheme
   }
 }
 export async function savePublicationTheme(user: Identity, input: DomainInput) {
-  const page = await requirePage(user, uuid.parse(input.pageId), true);
+  const page = await requirePageSharer(user, uuid.parse(input.pageId));
   await requirePublished(page.id);
   const theme = publicationThemeSchema.parse(input.theme ?? {});
   await orm
@@ -186,7 +186,7 @@ export async function domainSettings(user: Identity, pageId: string) {
 }
 export async function addDomain(user: Identity, input: DomainInput) {
   await requireEnabled();
-  const page = await requirePage(user, uuid.parse(input.pageId), true);
+  const page = await requirePageSharer(user, uuid.parse(input.pageId));
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   await requirePublished(page.id);
   const host = normalizeHost(input.host);
@@ -210,7 +210,7 @@ export async function addDomain(user: Identity, input: DomainInput) {
   return await domainSettings(user, page.id);
 }
 export async function removeDomain(user: Identity, input: DomainInput) {
-  const page = await requirePage(user, uuid.parse(input.pageId), true);
+  const page = await requirePageSharer(user, uuid.parse(input.pageId));
   const row = await domainOf(page.id);
   if (row) {
     await orm.delete(d).where(eq(d.page_id, page.id));
@@ -224,7 +224,7 @@ export async function removeDomain(user: Identity, input: DomainInput) {
 export async function verifyDomain(user: Identity, input: DomainInput) {
   await requireEnabled();
   const pageId = uuid.parse(input.pageId);
-  await requirePage(user, pageId, true);
+  await requirePageSharer(user, pageId);
   const row = await domainOf(pageId);
   if (!row) throw new HttpError(404, "Für diese Veröffentlichung ist keine Domain eingetragen.");
   let method: "dns" | null = null;
@@ -235,7 +235,7 @@ export async function verifyDomain(user: Identity, input: DomainInput) {
     reason = `DNS: ${String(z.util.isObject(error) ? error.message : undefined)}`;
   }
   // Rights and the row may have changed while the checks ran.
-  await requirePage(user, pageId, true);
+  await requirePageSharer(user, pageId);
   const [still] = await orm.select(DOMAIN_ROW).from(d).where(and(eq(d.page_id, pageId), eq(d.host, row.host))).limit(1);
   if (!still) throw new HttpError(404, "Für diese Veröffentlichung ist keine Domain eingetragen.");
   const now = Date.now();

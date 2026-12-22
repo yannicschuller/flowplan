@@ -7,10 +7,10 @@
 // sub-pages. What only the main frame has (the page menu in the top bar,
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowUpRight, CaretRight, ChatCircle, Image as ImageIcon, Lock, Plus, Smiley, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
@@ -20,6 +20,7 @@ import { PageReview } from "./page-review";
 import { PagePropertyBar } from "./page-properties";
 import { PageTitleField } from "./page-title-field";
 import { documentFailed } from "./document-action";
+import { useTitleSave, type TitleSaveState } from "./title-save";
 import { RelatedPages } from "./related-pages";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
@@ -96,6 +97,7 @@ export function PageHeader({
   onAddCover,
   onAddComment,
   onTitle,
+  onTitleState,
   title,
   aiTitle,
 }: {
@@ -109,7 +111,10 @@ export function PageHeader({
   onAddCover?: () => void;
   // "Kommentar hinzufügen": opens the comments with a field for the page.
   onAddComment?: () => void;
-  onTitle: (title: string) => void;
+  // Saves the title while one types (#1408, modules/documents/ui/title-save.ts).
+  onTitle: (title: string, pageId: string) => unknown;
+  // The save state of the title ("Speichern …" while a change waits).
+  onTitleState?: (state: TitleSaveState) => void;
   // Instead of the title field (an encrypted title, modules/screens/ui/encrypted-page.tsx).
   title?: ReactNode;
   // "Titel mit KI vorschlagen" (#805): where it runs, and whether the page
@@ -125,6 +130,7 @@ export function PageHeader({
   // A title applied from the popover: the field shows it at once.
   const [applied, setApplied] = useState<{ pageId: string; title: string; n: number } | null>(null);
   const titles = !!aiTitle && !readOnly && !title;
+  const titleSave = useTitleSave({ pageId: page.id, title: page.title, onTitle, onState: onTitleState });
   const [hintFor, setHintFor] = useState(page.id);
   if (hintFor !== page.id) {
     setHintFor(page.id);
@@ -177,9 +183,10 @@ export function PageHeader({
           aria-label={t("Seitentitel", "Page title")}
           defaultValue={shownTitle}
           readOnly={readOnly}
-          onBlur={(e) => {
-            if (e.target.value.trim() && e.target.value !== page.title) onTitle(e.target.value);
+          onChange={(e) => {
+            if (!readOnly) titleSave.change(e.target.value);
           }}
+          onBlur={titleSave.flush}
         />
       )}
       {chip && (
@@ -209,7 +216,8 @@ export function PageHeader({
           title={shownTitle}
           route={aiTitle!.route}
           onApply={(next) => {
-            onTitle(next);
+            titleSave.cancel();
+            void onTitle(next, page.id);
             setApplied((a) => ({ pageId: page.id, title: next, n: (a?.n || 0) + 1 }));
           }}
           onClose={() => setSuggest(false)}
@@ -242,12 +250,14 @@ export function CompactPageTitle({
   readOnly,
   kindOff,
   onTitle,
+  onTitleState,
   title,
 }: {
   page: Page;
   readOnly: boolean;
   kindOff: boolean;
-  onTitle: (title: string) => void;
+  onTitle: (title: string, pageId: string) => unknown;
+  onTitleState?: (state: TitleSaveState) => void;
   // Instead of the title field (an encrypted title, modules/auth/ui/e2ee.tsx).
   title?: ReactNode;
 }) {
@@ -258,11 +268,22 @@ export function CompactPageTitle({
       : page.locked === 1
         ? t("Diese Seite ist gesperrt.", "This page is locked.")
         : "";
+  const titleSave = useTitleSave({ pageId: page.id, title: page.title, onTitle, onState: onTitleState });
+  const field = useRef<HTMLInputElement>(null);
+  // The title when the field took the focus: Escape goes back to it.
+  const before = useRef(page.title);
+  // Renamed elsewhere (the sidebar, another window): shown unless one types here.
+  useLayoutSync(() => {
+    const el = field.current;
+    if (el && document.activeElement !== el) el.value = page.title;
+  }, [page.title]);
   return (
     <div className="compact-page-head flex items-center gap-fixed-4 min-w-[0]">
       {title ?? (
         <input
-          key={`${page.id}-${page.title}`}
+          // Not keyed by the title: a save while typing must not replace the field.
+          key={page.id}
+          ref={field}
           className="compact-page-title min-w-[0] max-w-full h-fixed-34 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] -ml-fixed-6 [font-weight:650] [letter-spacing:-0.01em] text-ellipsis field-sizing-content"
           aria-label={t("Seitentitel", "Page title")}
           defaultValue={page.title}
@@ -275,14 +296,20 @@ export function CompactPageTitle({
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
             if (e.key === "Escape") {
-              e.currentTarget.value = page.title;
+              e.currentTarget.value = before.current;
+              titleSave.change(before.current);
               e.currentTarget.blur();
             }
           }}
+          onFocus={(e) => {
+            before.current = e.target.value;
+          }}
+          onChange={(e) => {
+            if (!readOnly) titleSave.change(e.target.value.trim());
+          }}
           onBlur={(e) => {
-            const next = e.target.value.trim();
-            if (next && next !== page.title) onTitle(next);
-            else e.target.value = page.title;
+            titleSave.flush();
+            if (!e.target.value.trim()) e.target.value = page.title;
           }}
         />
       )}

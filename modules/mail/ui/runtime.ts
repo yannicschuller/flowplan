@@ -20,9 +20,11 @@ import {
   changePassphrase,
   createVault,
   decryptShare,
+  decryptShareInbox,
   decryptVault,
   DecryptError,
   encryptShare,
+  encryptShareInbox,
   ensureIdentity,
   newMailboxKey,
   openMailboxKey,
@@ -46,6 +48,7 @@ import { buildMessage, htmlToText, parseMessage, type OmittedAttachment, type Ou
 import { fetchAttachment, fetchForReading } from "@/modules/mail/partial";
 import { deriveCacheKeys, IndexedDbBackend, MailCache, MemoryBackend, type CacheBackend, type CacheKeys, type CachedEnvelope } from "@/modules/mail/cache";
 import { refreshAccessToken, needsRefresh, type TokenSet } from "@/modules/mail/oauth";
+import { desktopMailWatch, forgetDesktopMailWatch } from "@/modules/mail/mail-desktop-watch";
 import { RelayError } from "@/modules/mail/transport";
 import { setMailUnread } from "@/modules/mail/mail-unread";
 import {
@@ -73,15 +76,19 @@ import {
   type ListedEnvelope,
   type SpecialUse,
 } from "@/modules/mail/mail-app/inbox";
+import { serverThreadIds } from "@/modules/mail/mail-app/threads";
 import { FlagEdits } from "@/modules/mail/mail-app/flag-edits";
 import { INBOX, UNIFIED } from "@/modules/shared/mail-app-route";
 import { UndoSendQueue, type QueuedSend } from "@/modules/mail/mail-app/send-queue";
 import { CommandQueue } from "@/modules/mail/mail-app/command-queue";
 import { mailCardHash } from "@/modules/document-model/mail-card";
+import { emptyOrganise, type OrganiseState } from "@/modules/mail/mail-app/organise";
 import { setMailKnown, type MailCardOpen } from "@/modules/mail/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/modules/mail/mail-shares";
 import { parsedJson, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import { ownBuffer } from "@/modules/mail/bytes";
+import type { ShareInbox } from "@/modules/mail/mail-share-inbox";
+import { applyTeamOp, emptyTeamInbox, normalizeTeamInbox, pruneTeamInbox, type TeamInbox, type TeamOp, type TeamView } from "@/modules/mail/mail-app/team-inbox";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
 export type ConnectionState = { state: "connecting" | "ready" | "error"; error?: unknown };
@@ -117,6 +124,9 @@ export type MailSnapshot = {
   accounts: MailAccount[];
   settings: MailSettings;
   recents: MailVaultContents["recents"];
+  snippets: MailVaultContents["snippets"];
+  // Rules, sends for later, snoozed mail, reminders (modules/mail/mail-app/organise.ts).
+  organise: OrganiseState;
   folders: Record<string, FolderEntry[]>;
   // `${account}\0${path}` → unread messages.
   unread: Record<string, number>;
@@ -136,7 +146,12 @@ export type MailSnapshot = {
   // Shared with me but not sealed for my vault yet (someone who has it
   // seals it when they open mail).
   sharesWaiting: { shareId: string; owner: string }[];
+  // The team inbox of each shared mailbox (modules/mail/mail-app/team-inbox.ts) by
+  // account id, and the view its list shows (this device, until locked).
+  teams: Record<string, TeamState>;
+  teamViews: Record<string, TeamView>;
 };
+export type TeamState = { inbox: TeamInbox; version: number; error: unknown };
 
 export type ShareMeta = {
   shareId: string;
@@ -146,6 +161,8 @@ export type ShareMeta = {
   people: MailSharePerson[];
   // People with access who have no mail vault yet.
   waiting: MailSharePerson[];
+  // Everyone with access (the team inbox assigns to them), by name.
+  members: MailSharePerson[];
 };
 type SharedEntry = { info: SharedMailboxInfo; key: MailboxKey; account: MailAccount };
 
@@ -156,6 +173,8 @@ export type SendJob = {
   draft: { folder: string; uid: number } | null;
   // Answered mail: gets \Answered.
   answered: { folder: string; uid: number } | null;
+  // "Erinnern, wenn keine Antwort" after this many days (modules/mail/ui/organise.ts).
+  remindDays?: number;
 };
 
 export const listKey = (account: string, folder: string) => (account === UNIFIED ? UNIFIED : `${account}\u0000${folder}`);
@@ -273,6 +292,8 @@ export class MailRuntime {
   private tokens = new Map<string, TokenSet>();
   private uids = new Map<string, number[]>();
   private limits = new Map<string, number>();
+  // The server's conversations of a list's page (UID THREAD), by UID.
+  private serverThreads = new Map<string, Map<number, number>>();
   // Bumped on every lock: loops and late answers of an older unlock stop.
   private generation = 0;
   private watchAbort: AbortController | null = null;
@@ -305,6 +326,8 @@ export class MailRuntime {
       accounts: [],
       settings: emptyContents().settings,
       recents: [],
+      snippets: [],
+      organise: emptyOrganise(),
       folders: {},
       unread: {},
       connections: {},
@@ -314,6 +337,8 @@ export class MailRuntime {
       passkeyOffer: false,
       shares: {},
       sharesWaiting: [],
+      teams: {},
+      teamViews: {},
     };
     this.sendQueue = new UndoSendQueue<SendJob>((job) => this.sendNow(job), { onFailed: (job, error) => this.onSendFailed?.(job, error) });
     this.sendQueue.subscribe(() => this.set({ sending: this.sendQueue.pending() }));
@@ -555,6 +580,8 @@ export class MailRuntime {
   async reset() {
     const response = await vaultRequest("DELETE");
     if (!response.ok) throw await vaultError(response);
+    // The desktop app forgets the sign-ins it watched (docs/specs/mail.md "Desktop watch").
+    await forgetDesktopMailWatch();
     await this.clearDeviceCache();
     this.lock();
     this.body = null;
@@ -576,6 +603,8 @@ export class MailRuntime {
       accounts: this.withShared(contents.accounts),
       settings: contents.settings,
       recents: contents.recents,
+      snippets: contents.snippets,
+      organise: contents.organise,
     });
     this.startWatching();
     for (const account of contents.accounts) this.refreshFolders(account.id).catch(warnFailure("Mail: folders not refreshed"));
@@ -621,7 +650,7 @@ export class MailRuntime {
   private publishShares(waiting: { shareId: string; owner: string }[] = this.snapshot.sharesWaiting) {
     const shares: Record<string, ShareMeta> = {};
     for (const [id, e] of this.shared)
-      shares[id] = { shareId: e.info.id, role: e.info.role, owner: e.info.owner, workspace: e.info.workspace, people: e.info.people, waiting: e.info.waiting };
+      shares[id] = { shareId: e.info.id, role: e.info.role, owner: e.info.owner, workspace: e.info.workspace, people: e.info.people, waiting: e.info.waiting, members: membersOf(e.info) };
     this.set({ accounts: this.withShared(this.contents.accounts), shares, sharesWaiting: waiting });
   }
   shareOf(accountId: string): ShareMeta | null {
@@ -672,6 +701,10 @@ export class MailRuntime {
     // Watching anew only when the set of mailboxes changed.
     const sameSet = before.size === next.size && [...next.keys()].every((id) => before.has(id));
     if (!sameSet) this.restartWatching();
+    // The team inboxes: "dir zugewiesen" as soon as mail is unlocked.
+    for (const id of next.keys()) void this.loadTeam(id).catch(() => undefined);
+    const teams = Object.fromEntries(Object.entries(this.snapshot.teams).filter(([id]) => next.has(id)));
+    if (Object.keys(teams).length !== Object.keys(this.snapshot.teams).length) this.set({ teams });
     if (!housekeeping) return;
     let changed = false;
     for (const entry of next.values()) {
@@ -704,8 +737,74 @@ export class MailRuntime {
     const fresh = await newMailboxKey(entry.key.version + 1);
     const data = await encryptShare(fresh, entry.info.id, entry.account);
     const keys = await Promise.all(entry.info.holders.map(async (h) => ({ userId: h.userId, sealed: await sealMailboxKey(fresh, h.publicKey, entry.info.id) })));
-    await sharesPost({ action: "rotate", shareId: entry.info.id, keyVersion: fresh.version, baseVersion: entry.info.version, data, keys });
+    // The team inbox goes along, encrypted again with the new key.
+    const stored = await this.fetchTeam(entry);
+    const inbox = stored ? { baseVersion: stored.version, data: await encryptShareInbox(fresh, entry.info.id, stored.inbox) } : undefined;
+    await sharesPost({ action: "rotate", shareId: entry.info.id, keyVersion: fresh.version, baseVersion: entry.info.version, data, keys, inbox });
     return true;
+  }
+
+  // ---- The team inbox of shared mailboxes (#1442) ----
+
+  // The stored document, opened with the mailbox key (null: none yet).
+  private async fetchTeam(entry: SharedEntry): Promise<{ inbox: TeamInbox; version: number } | null> {
+    const response = await sharesRequest(undefined, `?inbox=${encodeURIComponent(entry.info.id)}`);
+    if (!response.ok) throw await vaultError(response);
+    const { inbox } = (await response.json()) as { inbox: ShareInbox | null };
+    if (!inbox) return null;
+    if (inbox.keyVersion !== entry.key.version) throw new DecryptError();
+    return { inbox: normalizeTeamInbox(await decryptShareInbox(entry.key, entry.info.id, inbox.data)), version: inbox.version };
+  }
+  // Read again: when mail is unlocked, a shared mailbox's list is opened or
+  // refreshed (no push from the server, by design).
+  async loadTeam(accountId: string): Promise<void> {
+    const entry = this.shared.get(accountId);
+    if (!entry) return;
+    const generation = this.generation;
+    try {
+      const stored = await this.fetchTeam(entry);
+      if (generation !== this.generation || !this.shared.has(accountId)) return;
+      this.setTeam(accountId, { inbox: stored?.inbox ?? emptyTeamInbox(), version: stored?.version ?? 0, error: null });
+    } catch (error) {
+      if (generation !== this.generation) return;
+      const before = this.snapshot.teams[accountId];
+      this.setTeam(accountId, { inbox: before?.inbox ?? emptyTeamInbox(), version: before?.version ?? 0, error });
+      throw error;
+    }
+  }
+  private setTeam(accountId: string, state: TeamState) {
+    this.set({ teams: { ...this.snapshot.teams, [accountId]: state } });
+  }
+  // A change (assign, status, note): applied to the newest document,
+  // encrypted with the mailbox key and saved with the version read; on a
+  // conflict (someone else saved meanwhile) read again and applied anew.
+  async changeTeam(accountId: string, op: TeamOp): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      const entry = this.shared.get(accountId);
+      if (!entry) throw new Error("no-share");
+      const state = this.snapshot.teams[accountId];
+      if (!state) {
+        if (attempt >= 2) throw new Error("no-team");
+        await this.loadTeam(accountId);
+        continue;
+      }
+      const next = pruneTeamInbox(applyTeamOp(state.inbox, op));
+      if (!next) throw Object.assign(new Error("team-full"), { status: 413 });
+      try {
+        const data = await encryptShareInbox(entry.key, entry.info.id, next);
+        const saved = savedShare.parse(await sharesPost({ action: "inbox.save", shareId: entry.info.id, keyVersion: entry.key.version, baseVersion: state.version, data }));
+        this.setTeam(accountId, { inbox: next, version: saved.version, error: null });
+        return;
+      } catch (error) {
+        if (withStatus.safeParse(error).data?.status !== 409 || attempt >= 2) throw error;
+        // A new mailbox key meanwhile: the shares first, then the document.
+        if (attempt === 1) await this.loadShares(false);
+        await this.loadTeam(accountId);
+      }
+    }
+  }
+  setTeamView(accountId: string, view: TeamView) {
+    this.set({ teamViews: { ...this.snapshot.teamViews, [accountId]: view } });
   }
 
   // Shares one of my own accounts: the account moves out of my vault into
@@ -816,7 +915,7 @@ export class MailRuntime {
     this.body = vault;
     const contents = normalizeContents(await decryptVault(this.key, vault.data));
     this.contents = contents;
-    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, passkeys: vault.prf.map((p) => p.credentialId), devices: devicesOf(vault) });
+    this.set({ accounts: this.withShared(contents.accounts), settings: contents.settings, recents: contents.recents, snippets: contents.snippets, organise: contents.organise, passkeys: vault.prf.map((p) => p.credentialId), devices: devicesOf(vault) });
   }
 
   // Locks: keys and contents leave memory, connections close. Mails still
@@ -834,6 +933,7 @@ export class MailRuntime {
     this.caches.clear();
     this.uids.clear();
     this.limits.clear();
+    this.serverThreads.clear();
     this.parsed.clear();
     this.dirty.clear();
     this.lastSeenInbox.clear();
@@ -845,7 +945,7 @@ export class MailRuntime {
     this.contents = emptyContents();
     this.flagEdits.clear();
     if (this.snapshot.phase === "unlocked")
-      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [] });
+      this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], snippets: [], organise: emptyOrganise(), folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [], teams: {}, teamViews: {} });
   }
 
   private async storeBody(body: VaultBody) {
@@ -883,7 +983,7 @@ export class MailRuntime {
           continue;
         }
         this.contents = next;
-        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents });
+        this.set({ accounts: this.withShared(next.accounts), settings: next.settings, recents: next.recents, snippets: next.snippets, organise: next.organise });
         return;
       }
       throw new Error("conflict");
@@ -938,6 +1038,7 @@ export class MailRuntime {
       this.shared.delete(id);
       this.publishShares();
     } else await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
+    await desktopMailWatch()?.disable(id).catch(() => undefined);
     await this.forgetAccount(id);
   }
   // The account's connection, device cache and folders go.
@@ -1144,6 +1245,7 @@ export class MailRuntime {
   async openList(account: string, folder: string) {
     if (account === UNIFIED) return this.openUnified();
     this.viewing.set(account, folder);
+    if (this.shared.has(account)) void this.loadTeam(account).catch(() => undefined);
     const key = listKey(account, folder);
     const current = this.snapshot.lists[key];
     if (!current) {
@@ -1163,7 +1265,7 @@ export class MailRuntime {
     const lists = await Promise.all(
       this.snapshot.accounts.map(async (a) => ({ account: a.id, folder: INBOX, envelopes: await (await this.cacheFor(a.id)).getEnvelopes(INBOX) })),
     );
-    this.setList(UNIFIED, { envelopes: mergeUnified(lists, this.limit(UNIFIED)), loading: true, error: null });
+    this.setList(UNIFIED, { envelopes: this.withServerThreads(mergeUnified(lists, this.limit(UNIFIED))), loading: true, error: null });
     const errors: unknown[] = [];
     await Promise.all(
       this.snapshot.accounts.map((a) =>
@@ -1198,7 +1300,15 @@ export class MailRuntime {
     );
     const total = lists.reduce((n, l) => n + (this.uids.get(listKey(l.account, INBOX))?.length ?? l.envelopes.length), 0);
     const limit = this.limit(UNIFIED);
-    this.setList(UNIFIED, { envelopes: mergeUnified(lists, limit), more: total > limit });
+    this.setList(UNIFIED, { envelopes: this.withServerThreads(mergeUnified(lists, limit)), more: total > limit });
+  }
+
+  // The server's conversation of each mail, where it answered UID THREAD.
+  private withServerThreads(envelopes: ListedEnvelope[]): ListedEnvelope[] {
+    return envelopes.map((e) => {
+      const thread = this.serverThreads.get(listKey(e.account, e.folder))?.get(e.uid);
+      return thread ? { ...e, thread } : e;
+    });
   }
 
   // The folder as the server has it: all UIDs (SEARCH ALL), the newest page
@@ -1223,7 +1333,7 @@ export class MailRuntime {
       const missing = page.filter((uid) => !known.has(uid));
       const fresh: CachedEnvelope[] = [];
       for (let i = 0; i < missing.length; i += FETCH_CHUNK) {
-        const fetched = await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true });
+        const fetched = await client.fetchEnvelopes(uidSet(missing.slice(i, i + FETCH_CHUNK)), { bodyStructure: true, references: true });
         const snippets = await this.fetchSnippets(client, fetched);
         for (const message of fetched) {
           const envelope = toCachedEnvelope(message, message.uid ? snippets.get(message.uid) : undefined);
@@ -1238,7 +1348,9 @@ export class MailRuntime {
           if (message.uid && message.flags) flagChanges.push({ uid: message.uid, flags: message.flags });
       }
       const unseen = status.exists ? (await client.search({ seen: false })).length : 0;
-      return { all, page, fresh, flagChanges, unseen };
+      // Conversations as the server sees them (THREAD=REFERENCES only).
+      const threads = page.length ? await client.thread(uidSet(page)).catch(() => null) : null;
+      return { all, page, fresh, flagChanges, unseen, threads };
     });
     // A change made here meanwhile (marked read in the list, say) is newer
     // than what the server answered: it stays, in the cache and the list.
@@ -1250,7 +1362,8 @@ export class MailRuntime {
     if (!touched) this.setUnread(account, folder, result.unseen);
     const envelopes = await cache.getEnvelopes(folder);
     const pageSet = new Set(result.page);
-    const listed = envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) }));
+    if (result.threads) this.serverThreads.set(key, serverThreadIds(result.threads));
+    const listed = this.withServerThreads(envelopes.filter((e) => pageSet.has(e.uid)).map((e) => ({ ...e, account, folder, flags: own(e.uid, e.flags) })));
     this.setList(key, { envelopes: listed, loading: false, error: null, more: result.all.length > limit });
     if (folder === INBOX) {
       this.announce(account, result.fresh);
@@ -1264,6 +1377,8 @@ export class MailRuntime {
     const before = this.lastSeenInbox.get(accountId);
     this.lastSeenInbox.set(accountId, Math.max(before ?? 0, top));
     if (before === undefined) return;
+    const arrived = fresh.filter((e) => e.uid > before);
+    if (arrived.length) for (const listener of this.arrivals) listener(accountId, arrived);
     const fresher = fresh.filter((e) => e.uid > before && isUnread(e));
     const account = this.account(accountId);
     if (fresher.length && account) this.onNewMail?.(account, fresher);
@@ -1369,7 +1484,7 @@ export class MailRuntime {
       account,
       async (client) => {
         await this.ensureSelected(client, account, folder);
-        return client.fetchEnvelopes(String(uid), { bodyStructure: true });
+        return client.fetchEnvelopes(String(uid), { bodyStructure: true, references: true });
       },
       { priority: true },
     );
@@ -1505,7 +1620,7 @@ export class MailRuntime {
         const missing = uids.filter((uid) => !cached.has(uid));
         const fetched: CachedEnvelope[] = [];
         if (missing.length)
-          for (const message of await client.fetchEnvelopes(uidSet(missing), { bodyStructure: true })) {
+          for (const message of await client.fetchEnvelopes(uidSet(missing), { bodyStructure: true, references: true })) {
             const envelope = toCachedEnvelope(message);
             if (envelope) fetched.push(envelope);
           }
@@ -1524,7 +1639,30 @@ export class MailRuntime {
     return this.sendQueue.enqueue(job, seconds * 1000);
   }
 
-  private async sendNow(job: SendJob) {
+  // Serial mail (#1441, modules/mail/ui/serial-mail-dialog.tsx): one mail
+  // at once, without the undo window; a failure is thrown to the caller.
+  // The copy goes to "Gesendet" as usual; the recipients are not added to
+  // the recent addresses (one vault write per mail of a run would be too
+  // many) and no list is reloaded.
+  sendSerial(job: SendJob) {
+    return this.sendNow(job, { serial: true });
+  }
+  // While a serial mail run goes on, the auto-lock waits (./background.ts):
+  // nobody types while it sends. The returned function ends the hold.
+  private holds = 0;
+  get held() {
+    return this.holds > 0;
+  }
+  hold() {
+    this.holds++;
+    let done = false;
+    return () => {
+      if (!done) this.holds--;
+      done = true;
+    };
+  }
+
+  private async sendNow(job: SendJob, options: { serial?: boolean } = {}) {
     const account = this.account(job.accountId);
     if (!account) throw new Error("no-account");
     const built = buildMessage({ ...job.message, date: new Date() });
@@ -1545,18 +1683,21 @@ export class MailRuntime {
       await this.exclusive(account.id, (client) => client.append(sent.path, built.raw, { flags: ["\\Seen"] })).catch(warnFailure("Mail: sent copy not saved"));
     if (job.draft) await this.discardDraft(account.id, job.draft).catch(warnFailure("Mail: draft not discarded"));
     if (job.answered) await this.setFlag(account.id, job.answered.folder, [job.answered.uid], "\\Answered", true).catch(warnFailure("Mail: answered flag not set"));
+    if (options.serial) return;
     const recipients: Address[] = [...(job.message.to ?? []), ...(job.message.cc ?? []), ...(job.message.bcc ?? [])].map((a) => ({ name: a.name ?? "", address: a.address }));
     this.update((c) => ({ ...c, recents: rememberRecipients(c.recents, recipients) })).catch(warnFailure("Mail: recipients not remembered"));
     if (sent && this.snapshot.lists[listKey(account.id, sent.path)]) this.openList(account.id, sent.path).catch(warnFailure("Mail: list not reopened"));
+    for (const listener of this.sentListeners) listener(job, built.messageId);
     this.onSent?.(job);
   }
 
-  // A draft in the account's Drafts folder (APPEND); the previous version
-  // of the same draft is removed. Returns where it is now.
+  // A draft in the account's Drafts folder (APPEND), with its Bcc kept for
+  // opening it again; the previous version of the same draft is removed
+  // once the new one is stored. Returns where it is now.
   async saveDraft(accountId: string, message: OutgoingMessage, previous: { folder: string; uid: number } | null) {
     const drafts = this.folderOf(accountId, "drafts");
     if (!drafts) return null;
-    const built = buildMessage({ ...message, date: new Date() });
+    const built = buildMessage({ ...message, date: new Date() }, { keepBcc: true });
     const appended = await this.exclusive(accountId, (client) => client.append(drafts.path, built.raw, { flags: ["\\Draft", "\\Seen"] }));
     if (previous) await this.discardDraft(accountId, previous).catch(warnFailure("Mail: draft not discarded"));
     const listed = this.snapshot.lists[listKey(accountId, drafts.path)];
@@ -1576,6 +1717,64 @@ export class MailRuntime {
 
   ownAddresses() {
     return ownAddresses(this.snapshot.accounts);
+  }
+
+  // ---- For organising (modules/mail/ui/organise.ts) ----
+  // Filter rules, sending later, snoozing and reminders work through these:
+  // the same connections, queue and vault as everything else here.
+
+  // New mail in an inbox since the last look (all of it, read or not).
+  readonly arrivals = new Set<(accountId: string, envelopes: CachedEnvelope[]) => void>();
+  // A mail went out (its Message-ID).
+  readonly sentListeners = new Set<(job: SendJob, messageId: string) => void>();
+  vaultContents(): MailVaultContents {
+    return this.contents;
+  }
+  // One IMAP task of an account (in its queue), with `folder` selected first.
+  imapTask<T>(accountId: string, folder: string | null, work: (client: ImapClient) => Promise<T>, options: { priority?: boolean } = {}): Promise<T> {
+    return this.exclusive(
+      accountId,
+      async (client) => {
+        if (folder) await this.ensureSelected(client, accountId, folder);
+        return work(client);
+      },
+      options,
+    );
+  }
+  cacheOf(accountId: string): Promise<MailCache> {
+    return this.cacheFor(accountId);
+  }
+  // A list shown that a change elsewhere made stale is read again.
+  // The folder shown now is synced; another one is read again when opened.
+  reloadList(accountId: string, folder: string) {
+    const key = listKey(accountId, folder);
+    if (this.viewing.get(accountId) === folder && this.snapshot.lists[key]) void this.openList(accountId, folder).catch(() => undefined);
+    else if (this.snapshot.lists[key]) {
+      const lists = { ...this.snapshot.lists };
+      delete lists[key];
+      this.set({ lists });
+    }
+    if (folder === INBOX && this.snapshot.lists[UNIFIED] && this.viewing.get(accountId) === INBOX) void this.openUnified().catch(() => undefined);
+  }
+  // A whole message as it is (a mail sent later waits as a draft): SMTP to
+  // exactly these recipients, then a copy in "Gesendet" unless the provider
+  // files it and the answered mail marked – as sendNow does.
+  async deliverRaw(accountId: string, raw: Uint8Array, envelope: { from: string; to: string[] }, answered: { folder: string; uid: number } | null) {
+    const account = this.account(accountId);
+    if (!account) throw new Error("no-account");
+    if (!envelope.to.length) throw new SmtpError("recipient", "No recipients");
+    const smtp = await connectSmtp({ relayUrl: defaultRelayUrl(), host: account.smtp.host, port: account.smtp.port });
+    try {
+      await this.smtpLogin(smtp, account);
+      const result = await smtp.send(envelope.from, envelope.to, raw);
+      if (!result.accepted.length) throw new SmtpError("recipient", result.rejected.map((r) => r.message).join("; ") || "Rejected");
+    } finally {
+      await smtp.quit().catch(() => undefined);
+    }
+    const sent = this.folderOf(account.id, "sent");
+    if (sent && !account.sentSavedByServer) await this.exclusive(account.id, (client) => client.append(sent.path, raw, { flags: ["\\Seen"] })).catch(() => undefined);
+    if (answered) await this.setFlag(account.id, answered.folder, [answered.uid], "\\Answered", true).catch(() => undefined);
+    if (sent) this.reloadList(account.id, sent.path);
   }
 
   // ---- Staying up to date ----
@@ -1649,6 +1848,13 @@ export class MailRuntime {
 }
 
 // ---- Helpers ----
+
+// Everyone with access to a shared mailbox, by name, without repeats.
+function membersOf(info: SharedMailboxInfo): MailSharePerson[] {
+  const out = new Map<string, MailSharePerson>([[info.owner.userId, info.owner]]);
+  for (const p of [...info.holders, ...info.pending, ...info.waiting, ...info.people]) if (!out.has(p.userId)) out.set(p.userId, { userId: p.userId, name: p.name });
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {

@@ -44,7 +44,7 @@ import { recordShareFieldsTable } from "./db-schema/record-share-fields";
 import { shareUploadsTable } from "./db-schema/share-uploads";
 import { HttpError } from "@/modules/platform/http-error";
 import { moduleOff, requireModule } from "@/modules/feature-modules/instance-modules";
-import { pageRole, requirePage } from "@/modules/workspaces/permissions";
+import { pageRole, requirePageSharer } from "@/modules/workspaces/permissions";
 import { assertRowAccess, rowRoleResolver } from "@/modules/record-access/row-access";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked, shieldsCover } from "@/modules/page-locks/page-locks";
 import { privateRecordPageIds, recordSubPageIds, recordSubTree } from "@/modules/databases/record-pages";
@@ -393,7 +393,7 @@ const target = z.object({ pageId: z.uuid(), rowId: z.uuid() }).passthrough();
 // editing role on the record itself, modules/record-access/row-access.ts) – like page links.
 async function requireRecordSharer(user: Identity, raw: Parameters<typeof target.parse>[0]) {
   const b = target.parse(raw);
-  const page = await requirePage(user, b.pageId, true);
+  const page = await requirePageSharer(user, b.pageId);
   await requireUnlocked(user, page);
   if (page.kind !== "database") throw new HttpError(400, "Nur Einträge von Datenbanken lassen sich so teilen.");
   const [row] = await orm
@@ -411,7 +411,7 @@ async function requireRecordSharer(user: Identity, raw: Parameters<typeof target
 async function requireSubPagesShareable(user: Identity, page: Page, rowId: string) {
   const locked = await lockedPageIds(user, page.workspace_id);
   for (const p of await recordSubTree(page.id, rowId)) {
-    await requirePage(user, p.id, true);
+    await requirePageSharer(user, p.id);
     if (locked.has(p.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
   }
 }

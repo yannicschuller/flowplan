@@ -9,7 +9,8 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { browseUnits, contactsSourceStatus, importContacts, listPeople, syncContactsNow, unsubscribeUnit } from "@/modules/contacts/contacts-ldap";
 import { MAX_EXPORT_ROWS, contactCard, exportVCards, importVCards } from "@/modules/contacts/contacts-io";
-import { createCardDavAccess, createCardDavProfileLink, hasCardDavAccess, redeemCardDavProfileLink, revokeCardDavAccess } from "@/modules/contacts/carddav";
+import { cardDavProperties, createCardDavAccess, createCardDavProfileLink, hasCardDavAccess, redeemCardDavProfileLink, revokeCardDavAccess } from "@/modules/contacts/carddav";
+import { contactDuplicates, mergeContacts } from "@/modules/contacts/contact-duplicates";
 import { requireContactsPage } from "@/modules/contacts/contacts";
 import { exportName } from "@/modules/shared/export-name";
 
@@ -18,10 +19,12 @@ import { exportName } from "@/modules/shared/export-name";
 // GET  ?page=…&view=units&parent=DN        organizational units below a DN
 // GET  ?page=…&view=people&unit=DN&q=…     people of a unit (search: below it)
 // GET  ?page=…&row=…&view=card             the card of a mentioned contact
+// GET  ?page=…&view=duplicates             likely duplicates (#1444)
 // GET  ?profile=…                          iOS configuration profile (once)
 // POST { action, pageId, … }               ldap.import, ldap.sync,
 //      ldap.unsubscribe, vcard.import, vcard.export, carddav.create,
-//      carddav.revoke, carddav.profile
+//      carddav.revoke, carddav.profile (both with `properties`, #1444),
+//      contacts.merge { keep, merge, choose }
 const headers = { "Cache-Control": "no-store" };
 const uuid = z.uuid();
 
@@ -62,7 +65,7 @@ async function handleGET(req: Request) {
       case "status": {
         const page = await requireContactsPage(user, pageId);
         const [source, carddav] = await readPair(() => contactsSourceStatus(page.id, user), () => hasCardDavAccess(user, page.id));
-        return Response.json({ ...source, carddav }, { headers });
+        return Response.json({ ...source, carddav, carddavProperties: await cardDavProperties(user, page.id) }, { headers });
       }
       case "units":
         return Response.json(await browseUnits(user, pageId, params.get("parent") || undefined), { headers });
@@ -70,6 +73,8 @@ async function handleGET(req: Request) {
         return Response.json(await listPeople(user, pageId, params.get("unit") || undefined, params.get("q") || ""), { headers });
       case "card":
         return Response.json({ card: await contactCard(user, pageId, uuid.parse(params.get("row"))) }, { headers });
+      case "duplicates":
+        return Response.json(await contactDuplicates(user, pageId), { headers });
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }
@@ -94,7 +99,7 @@ async function handlePOST(req: Request) {
       case "ldap.unsubscribe":
         return Response.json({ status: await unsubscribeUnit(user, pageId, z.string().max(1000).parse(b.unit)) }, { headers });
       case "vcard.import":
-        return Response.json(await importVCards(user, pageId, z.string().parse(b.text)), { headers });
+        return Response.json(await importVCards(user, pageId, z.string().parse(b.text), { createCompanies: b.createCompanies !== false }), { headers });
       case "vcard.export": {
         const rowIds = b.rowIds === undefined ? undefined : z.array(uuid).max(MAX_EXPORT_ROWS).parse(b.rowIds);
         const version = b.version === "4.0" ? "4.0" : "3.0";
@@ -110,12 +115,18 @@ async function handlePOST(req: Request) {
         });
       }
       case "carddav.create":
-        return Response.json(await createCardDavAccess(user, pageId), { headers });
+        return Response.json(await createCardDavAccess(user, pageId, b.properties), { headers });
       case "carddav.revoke":
         await revokeCardDavAccess(user, pageId);
         return Response.json({ ok: true }, { headers });
       case "carddav.profile":
-        return Response.json(await createCardDavProfileLink(user, pageId), { headers });
+        return Response.json(await createCardDavProfileLink(user, pageId, undefined, b.properties), { headers });
+      case "contacts.merge": {
+        const input = z
+          .object({ keep: uuid, merge: z.array(uuid).min(1).max(50), choose: z.record(z.string().max(100), uuid).optional() })
+          .parse({ keep: b.keep, merge: b.merge, choose: b.choose });
+        return Response.json(await mergeContacts(user, pageId, input), { headers });
+      }
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }

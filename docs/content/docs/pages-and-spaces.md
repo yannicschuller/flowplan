@@ -18,7 +18,7 @@ Alles in Flowplan ist eine Seite in einem Baum. Bereiche gliedern den Baum, Arbe
 
 Welche Ebene wofür: [Arbeitsbereich, Bereich oder Unterseite?](/workspaces-and-permissions#arbeitsbereich-bereich-oder-unterseite)
 
-Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache → Unterseiten-Liste** {since=0.15.1} – **Nur nicht verlinkte** (Standard) lässt im Text verlinkte, erwähnte oder eingebettete weg; **Immer zeigen**; **Ausblenden**.
+Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache → Unterseiten-Liste** {since=0.16.0} – **Nur nicht verlinkte** (Standard) lässt im Text verlinkte, erwähnte oder eingebettete weg; **Immer zeigen**; **Ausblenden**.
 
 ## Seitentypen
 
@@ -66,7 +66,7 @@ Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Sm
 
 ### Seiten filtern
 
-**Seiten filtern** über dem Seitenbaum (im **…**-Menü eines Bereichs; zugeklappt, solange das Feld leer ist {since=0.15.1}) blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
+**Seiten filtern** über dem Seitenbaum (im **…**-Menü eines Bereichs; zugeklappt, solange das Feld leer ist {since=0.16.0}) blendet aus, was nicht passt; übergeordnete Seiten der Treffer bleiben aufgeklappt. <kbd>Esc</kbd> leert den Filter. Vorlagen, Medien, Tags, Graph, Papierkorb, Einstellungen und Hilfe liegen als Symbolleiste unten in der Seitenleiste ([nach deiner Wahl](/settings#symbole-unten-in-der-seitenleiste) {since=0.12.1}). Auf dem Telefon listet sie **Mehr** auf, der letzte Eintrag der Seitenleiste {since=0.12.2}; **Tastenkürzel** bleibt iPad und Computer vorbehalten. Design, Impressum, Datenschutz und **Abmelden** stehen im Menü des Arbeitsbereichs oben.
 
 ## Ordnen und verschieben
 

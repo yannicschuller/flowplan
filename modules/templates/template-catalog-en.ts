@@ -2,6 +2,7 @@
 // structure as modules/templates/template-catalog.ts). Client-safe: plain data only.
 import { callout, drawio, table, task, tasks, toggle, view } from "@/modules/shared/catalog-html";
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
+import { crmTemplate } from "./template-catalog-crm";
 import {
   flashcardSettings,
   occludedImage,
@@ -603,4 +604,5 @@ export const templateCatalogEn: Catalog = {
   },
   // Templates of several linked databases below a start page.
   serviceDesk: serviceDeskTemplate((_de, en) => en),
+  crmSuite: crmTemplate((_de, en) => en),
 };

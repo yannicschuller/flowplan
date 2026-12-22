@@ -11,6 +11,7 @@ import { api, Modal } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Select } from "@/modules/ui/ui/select";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
+import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { PublicationLook } from "./share-dialog";
 import { ExpiryEditor, PasswordEditor, formatExpiry, type ProtectionPatch, type ShareResult } from "./link-protection";
 import { PublicationDomain } from "./publication-domain";
@@ -151,7 +152,23 @@ export default function SpacePublishDialog({
               aria-labelledby={`${id}-publish`}
               aria-describedby={`${id}-publish-note`}
               disabled={!editable || busy || state.encrypted || (!published && (!mayShare || !state.pages.length))}
-              onClick={() => publish({ enabled: !published })}
+              onClick={async () => {
+                // Off asks first (#1413): every link already sent stops
+                // working; on again brings back the same address.
+                if (
+                  published &&
+                  !(await confirmDanger(
+                    t(
+                      "Den Bereich nicht mehr im Web veröffentlichen? Jeder bereits verschickte Link funktioniert dann nicht mehr. Schaltest du es wieder ein, gilt dieselbe Adresse mit denselben Einstellungen.",
+                      "Stop publishing the space on the web? Every link you already sent stops working. If you switch it on again, the same address with the same settings comes back.",
+                    ),
+                    t("Nicht mehr veröffentlichen", "Stop publishing"),
+                  ))
+                )
+                  return;
+                await publish({ enabled: !published });
+              }}
+
             >
               <span />
             </button>

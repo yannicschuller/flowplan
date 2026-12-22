@@ -158,7 +158,7 @@ test("bootstrap: the mail client's settings only while it is on; the vault goes 
   const cara = await person("Cara");
   const wid = await createWorkspace(cara.id, "Cara");
   const boot = await bootstrap(cara.identity, wid);
-  assert.deepEqual(boot.instance?.mailClient, { relay: "/api/mail/relay", ai: false, share: true, oauth: { microsoft: null }, connections: 4, dailyMb: 2048 });
+  assert.deepEqual(boot.instance?.mailClient, { relay: "/api/mail/relay", ai: false, share: true, serial: true, oauth: { microsoft: null }, connections: 4, dailyMb: 2048 });
   await assert.rejects(() => saveInstanceSettings({ mailClientMicrosoftId: "not-a-guid" }));
   await assert.rejects(() => saveInstanceSettings({ mailRelayDenyHosts: ["http://x"] }));
   // Gmail signs in with an app password only: a Google client id of an

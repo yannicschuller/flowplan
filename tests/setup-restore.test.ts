@@ -166,11 +166,11 @@ test("a pg_dump with a function Flowplan does not make is refused, nothing is st
 
 test("with FLOWPLAN_SETUP_TOKEN only with the token", async () => {
   const dir = await freshInstance();
-  process.env.FLOWPLAN_SETUP_TOKEN = "einrichten";
+  process.env.FLOWPLAN_SETUP_TOKEN = "einrichten-0d9e4f21";
   try {
     assert.equal(await restore.setupRestoreOpen(""), false);
     await assert.rejects(async () => restore.requireSetupRestore("falsch"), /Einrichtungslink/);
-    assert.equal(await restore.setupRestoreOpen("einrichten"), true);
+    assert.equal(await restore.setupRestoreOpen("einrichten-0d9e4f21"), true);
   } finally {
     delete process.env.FLOWPLAN_SETUP_TOKEN;
   }

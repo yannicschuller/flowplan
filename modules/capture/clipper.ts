@@ -191,7 +191,7 @@ export function clipContent(html: string, baseUrl: string) {
     for (const name of Object.keys(attribs)) if (/^(style|class|id|on.*|data-.*|srcset|width|height)$/i.test(name)) delete attribs[name];
   }
   const clean = cleanHtml(DomUtils.getOuterHTML(doc.children))
-    .replace(/<img(?![^>]*\ssrc=)[^>]*>/g, "")
+    .replace(/<img(?![^<>]*\ssrc=)[^<>]*>/g, "")
     .trim();
   if (clean.length <= MAX_CLIP_HTML) return { html: clean, truncated: false };
   return { html: truncateHtml(clean, MAX_CLIP_HTML), truncated: true };

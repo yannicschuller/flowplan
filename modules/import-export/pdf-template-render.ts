@@ -38,7 +38,9 @@ import { readableDatabase } from "@/modules/record-access/visible-fields";
 import type { Field, Identity } from "@/modules/shared/types";
 
 export const TEMPLATE_SCHEMA = 1;
-export const PREVIEW_TIMEOUT_MS = 20_000;
+// A preview is a draft being written: a short time, so a slow one is
+// noticed at once and leaves the compiler to the others.
+export const PREVIEW_TIMEOUT_MS = 10_000;
 const TYPST_IMAGES = new Set(["png", "jpg", "gif", "webp", "svg"]);
 
 export type TemplateCell = { id: string; name: string; type: string; text: string; value: unknown; isTitle: boolean };
@@ -301,8 +303,9 @@ export class TemplateError extends HttpError {
   }
 }
 
-async function compileTemplate(source: Pick<TemplateSource, "main" | "plain" | "files" | "plainFiles" | "images">, timeoutMs?: number): Promise<TypstResult> {
-  const limits = timeoutMs ? { timeoutMs } : {};
+// `job`: whose PDF (one at a time each) and the request (modules/import-export/typst-pdf.ts).
+async function compileTemplate(source: Pick<TemplateSource, "main" | "plain" | "files" | "plainFiles" | "images">, job: PoolJobOptions, timeoutMs?: number): Promise<TypstResult> {
+  const limits = { ...(timeoutMs ? { timeoutMs } : {}), owner: job.owner, signal: job.signal };
   try {
     return await compileTypst({ main: source.main, files: source.files, images: source.images }, limits);
   } catch (error) {
@@ -332,7 +335,7 @@ function limitError(cause: unknown) {
 // Both steps: the PDF of a template.
 export async function exportTemplatePdf(user: Identity, selection: NativePdfSelection & { templateId: string }, job: PoolJobOptions = {}) {
   const source = await templatePdfSource(user, selection, job);
-  const result = await compileTemplate(source);
+  const result = await compileTemplate(source, job);
   return { bytes: Buffer.from(result.pdf.buffer, result.pdf.byteOffset, result.pdf.byteLength), name: source.name, pages: result.pages };
 }
 
@@ -430,7 +433,7 @@ export function sampleData(input: { author: string; workspace: string; logo: str
 export async function previewTemplate(
   user: Identity,
   input: { workspaceId?: string; databaseId?: string | null; source: string; logo: string; pageId?: string; rowId?: string },
-  _job: PoolJobOptions = {},
+  job: PoolJobOptions = {},
 ) {
   if (input.source.length > PDF_TEMPLATE_LIMITS.source) throw new HttpError(413, "Die PDF-Vorlage ist zu lang.");
   const { workspaceId, database: db } = await requireTemplateEditor(user, { workspaceId: input.workspaceId, databaseId: input.databaseId });
@@ -457,6 +460,6 @@ export async function previewTemplate(
     ];
     source = { main: headLine(ct("Vorschau", "Preview"), user.name) + input.source, plain: null, files, plainFiles: null, images: logo ? [logo[0]] : [], name: "" };
   }
-  const result = await compileTemplate(source, PREVIEW_TIMEOUT_MS);
+  const result = await compileTemplate(source, job, PREVIEW_TIMEOUT_MS);
   return { bytes: Buffer.from(result.pdf.buffer, result.pdf.byteOffset, result.pdf.byteLength), pages: result.pages };
 }

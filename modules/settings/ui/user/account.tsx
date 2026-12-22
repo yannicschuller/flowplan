@@ -18,6 +18,7 @@ import { TwoFactorSettings } from "@/modules/auth/ui/two-factor";
 import { DeleteOwnAccount } from "@/modules/auth/ui/delete-own-account";
 import { MySessions } from "@/modules/auth/ui/my-sessions";
 import { AppUnlocksRow } from "@/modules/auth/ui/app-unlocks";
+import { WatchDevicesRow } from "@/modules/mobile/ui/watch-devices";
 import { signOutHere } from "@/modules/auth/ui/sign-out";
 import { E2eeKeySettings, E2eeResetRow } from "@/modules/auth/ui/e2ee";
 import { EmergencyAccessSettings } from "@/modules/auth/ui/emergency-access";
@@ -140,6 +141,8 @@ export default function AccountSection() {
       <SettingGroup id="account-actions" title={t("Konto", "Account actions")} description={t("Zweiter Faktor, angemeldete Geräte und Abmelden.", "Second factor, signed-in devices and signing out.")}>
         {twoFactor && <TwoFactorSettings row />}
         {!demo && <MySessions onError={onError} />}
+        {/* The Apple Watch and its quick actions (#1471). */}
+        {!demo && <WatchDevicesRow />}
         {!demo && !(password || local) && <AppUnlocksRow />}
         <SettingRow anchor="sign-out" label={t("Abmelden", "Sign out")} description={t("Beendet deine Sitzung auf diesem Gerät.", "Ends your session on this device.")}>
           <button type="button" className="button account-sign-out" onClick={() => { signOutHere().catch(reportError); }}>

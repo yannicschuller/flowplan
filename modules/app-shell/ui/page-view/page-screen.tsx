@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import { addCommentInHeader, commentsAboveText } from "@/modules/shared/page-layout-prefs";
-import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
 import { goBack } from "@/modules/settings-kit/history-nav";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
 import { applyQueue } from "@/modules/offline/offline-queue";
@@ -20,7 +19,7 @@ import { PageCommentsInline } from "@/modules/comments/ui/page-comments-inline";
 import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 import { PageLoadingContent, pageLoadingLayoutClass } from "../page-skeleton";
 import { pageSkeletonVariant, rememberPageVariant } from "../../page-skeleton";
-import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
+import { localDay } from "@/modules/journal/ui/journal-day";
 import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
 import { relativeTime } from "@/modules/ui/ui/format";
 import { useSmallTextPages } from "@/modules/document-model/small-text-client";
@@ -31,11 +30,10 @@ import { COMPACT_HEADER_CLASS } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
 import { htmlHasContent } from "@/modules/document-model/title-hint";
 import { SinceVisitBanner } from "@/modules/documents/ui/page-activity";
-import { JournalLockScreen } from "@/modules/journal/ui/journal-parts";
 import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
-import { DocumentEditor, DatabaseView, DashboardView, NotebookView, WorkflowView, Whiteboard, AiSummaryPanel, ProtectedLockScreen } from "../lazy-views";
+import { DocumentEditor, DatabaseView, DashboardView, NotebookView, WorkflowView, Whiteboard, AiSummaryPanel, JournalDayBar, JournalLockScreen, JournalView, ProtectedLockScreen } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { isOpenDatabase } from "../page-data";
 import type { ShellModel } from "../shell-model";
@@ -46,7 +44,18 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
   const { openTemplates } = newPageFlow;
   const { act, boot, busy, currentId: currentIdRef, data, localOpen, missingPage, mutate, notify, notifyError, offlineQueue, online, pageId, pageHtml, readHtml, refresh, refreshInBackground, revalidating, screen, setData, setPageId, setPageRows, setSince, since } = core;
   const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setImportWizard, setInboxSort, setSourcePage } = dialogs;
-  const { clock, locale, phone, setStatus, t } = env;
+  const { clock, locale, phone, saveStatus, setStatus, t } = env;
+  // The page title, saved while one types (#1408, modules/documents/ui/title-save.ts).
+  const saveTitle = useCallback((title: string, id: string) => act({ action: "page.update", pageId: id, patch: { title } }), [act]);
+  // "Speichern …" while a title change waits; back to saved only from there,
+  // so the editor's own state of the text is not covered.
+  const titleState = useCallback(
+    (state: "saving" | "saved" | "failed") => {
+      if (state !== "saved") setStatus(state);
+      else if (saveStatus.get() === "saving") setStatus("saved");
+    },
+    [setStatus, saveStatus],
+  );
   const { ensureDraftDay, flushOfflineDay, rollJournal, setOfflineDayHtml } = journalDay;
   const { openJournalDate, openJournalToday } = journalOpeners;
   const { go } = navigation;
@@ -243,7 +252,8 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                         : undefined
                     : undefined
                 }
-                onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
+                onTitle={saveTitle}
+                onTitleState={titleState}
                 aiTitle={
                   data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
                     ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
@@ -388,7 +398,8 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                           page={data.page}
                           readOnly={!editable}
                           kindOff={kindOff}
-                          onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
+                          onTitle={saveTitle}
+                          onTitleState={titleState}
                           title={
                             data.encrypted?.encryptTitles ? (
                               <EncryptedTitleInput
@@ -541,7 +552,8 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                       readOnly={!editable}
                       kindOff={kindOff}
                       onIcon={editable ? () => setIconPicker(true) : undefined}
-                      onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
+                      onTitle={saveTitle}
+                      onTitleState={titleState}
                     />
                   }
                   more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}

@@ -36,6 +36,8 @@ In der Kurzbefehle-App gibt es außerdem die Aktion **Flowplan-Details kopieren*
 
 Siri, Kurzbefehle und Steuerelemente nutzen das **aktive** Profil. Seiten aus Ende-zu-Ende-verschlüsselten Bereichen erscheinen nicht (auch nicht ihre Titel). Aufgaben hinzufügen, Fälliges, Seiten öffnen, Suchen, die neuen Steuerelemente und Fokus-Filter brauchen einen Flowplan-Server ab 0.7.0.
 
+Erfassen auf der Apple Watch (Diktat, Kritzeln, Sprachnotiz): [Uhren](/watches).
+
 ## Beim Öffnen gleich erfassen {since=0.9.7}
 
 Unter **Einstellungen → Darstellung & Sprache → Seitenleiste & Öffnen → Beim Öffnen** {since=0.14.1} wählst du für **Beim Öffnen auf dem Handy** zwischen **Startseite** (Standard) und **Schnellerfassung** (ab der [Stufe](/settings#einstellungsstufen) Normal). Mit **Schnellerfassung** öffnet Flowplan auf dem Handy (App, Web-App oder Browser) zuerst das Erfassen über den ganzen Bildschirm: Der Titel hat den Cursor, Ziel ist deine Standard-Datenbank zum Erfassen, **Text verbessern** gibt es wie im [Erfassen-Fenster](/offline-and-apps#erfassen-in-eine-datenbank). Nach dem Speichern: **Noch eins** oder **Zur App**. Links, Mitteilungen und Geteiltes öffnen weiter ihr Ziel, Tablets und Computer immer die App. Ohne Verbindung wartet der Eintrag auf dem Gerät. Die Wahl gilt auf allen deinen Geräten.
@@ -104,7 +106,7 @@ Mehr: [KI auf dem Gerät](/ai#ki-auf-dem-geraet-apple).
 
 ## Kalender in Apple Kalender
 
-**Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac**: **Kalenderansichten wählen** aufklappen {since=0.15.1}, Ansichten wählen und **In Apple Kalender einrichten** tippen. Die App öffnet ein Konfigurationsprofil in Safari; den Download bestätigen und es dann unter **Einstellungen → Profil geladen** installieren (auf dem Mac: Systemeinstellungen → Profile). Jede Ansicht wird ein CalDAV-Account in Apple Kalender, in beide Richtungen – siehe [In beide Richtungen synchronisieren](/views#in-beide-richtungen-synchronisieren-caldav). Am Computer zeigt die Seite stattdessen einen QR-Code; ihn mit der Kamera des iPhones scannen. Der Link gilt einmal und zehn Minuten lang.
+**Einstellungen → Kalender & Issues → Auf iPhone, iPad und Mac**: **Kalenderansichten wählen** aufklappen {since=0.16.0}, Ansichten wählen und **In Apple Kalender einrichten** tippen. Die App öffnet ein Konfigurationsprofil in Safari; den Download bestätigen und es dann unter **Einstellungen → Profil geladen** installieren (auf dem Mac: Systemeinstellungen → Profile). Jede Ansicht wird ein CalDAV-Account in Apple Kalender, in beide Richtungen – siehe [In beide Richtungen synchronisieren](/views#in-beide-richtungen-synchronisieren-caldav). Am Computer zeigt die Seite stattdessen einen QR-Code; ihn mit der Kamera des iPhones scannen. Der Link gilt einmal und zehn Minuten lang.
 
 ## iPad: Fenster, Tastatur und Handoff
 

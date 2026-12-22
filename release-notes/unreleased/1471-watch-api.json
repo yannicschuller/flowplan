@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Apple Watch: Mit einem eigenen, eng begrenzten Token aus der iPhone-App hakt die Uhr Aufgaben ab, erfasst, steuert Timer und Fokus, antwortet im Chat, entscheidet Freigaben und ändert angeheftete Felder, auch ohne iPhone. Uhren stehen unter Einstellungen → Konto.",
+  "en": "Apple Watch: with a narrow token of its own from the iPhone app, the watch ticks off tasks, captures, runs timers and focus, replies in the chat, decides approvals and changes pinned properties, even without the iPhone. Watches are listed under Settings → Account.",
+  "issues": [1471]
+}

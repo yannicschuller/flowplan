@@ -8,7 +8,10 @@
 import { useMemo, useState } from "react";
 import { MicrosoftOutlookLogo, CheckCircle, Info } from "@phosphor-icons/react";
 import { discoverSettings, ISPDB_ORIGIN, splitAddress, type MailSettings as Discovered } from "@/modules/mail/autoconfig";
-import { newAccountId, SIGNATURE_MAX, validEmail, validHost, type MailAccount } from "@/modules/mail/mail-app/accounts";
+import { newAccountId, SIGNATURE_HTML_MAX, SIGNATURE_MAX, validEmail, validHost, type MailAccount } from "@/modules/mail/mail-app/accounts";
+import { htmlToText } from "@/modules/mail/mail-app/compose";
+import { frameDocument } from "@/modules/mail/mail-app/content";
+import { sanitizeMailHtml } from "@/modules/mail/sanitize";
 import type { TokenSet } from "@/modules/mail/oauth";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
@@ -45,6 +48,10 @@ type Form = {
   smtpUser: string;
   password: string;
   signature: string;
+  // "html": `signatureHtml` is the signature, `signature` its text.
+  signatureFormat: "text" | "html";
+  signatureHtml: string;
+  signaturePlacement: "above" | "below";
   sentSavedByServer: boolean;
 };
 
@@ -61,9 +68,48 @@ const formOf = (account: MailAccount | null, userName: string): Form =>
         smtpUser: account.smtp.user,
         password: "",
         signature: account.signature,
+        signatureFormat: account.signatureHtml.trim() ? "html" : "text",
+        signatureHtml: account.signatureHtml,
+        signaturePlacement: account.signaturePlacement,
         sentSavedByServer: account.sentSavedByServer,
       }
-    : { email: "", name: userName, label: "", imapHost: "", imapUser: "", smtpHost: "", smtpPort: 465, smtpUser: "", password: "", signature: "", sentSavedByServer: false };
+    : {
+        email: "",
+        name: userName,
+        label: "",
+        imapHost: "",
+        imapUser: "",
+        smtpHost: "",
+        smtpPort: 465,
+        smtpUser: "",
+        password: "",
+        signature: "",
+        signatureFormat: "text",
+        signatureHtml: "",
+        signaturePlacement: "above",
+        sentSavedByServer: false,
+      };
+
+// An HTML signature as it is kept: sanitized (as a received mail, remote
+// pictures allowed – they are one's own), and its text for the text part.
+function htmlSignature(source: string): { html: string; text: string } {
+  const html = source.trim() ? sanitizeMailHtml(source, { allowRemote: true }).html.slice(0, SIGNATURE_HTML_MAX) : "";
+  const text = html ? htmlToText(new DOMParser().parseFromString(html, "text/html")).slice(0, SIGNATURE_MAX) : "";
+  return { html, text };
+}
+
+// The HTML signature in the dialog: sanitized, in a sandboxed frame.
+function SignaturePreview({ html }: { html: string }) {
+  const t = useT();
+  const ctx = useMailContext();
+  const doc = useMemo(() => {
+    const clean = htmlSignature(html).html;
+    const style = getComputedStyle(document.documentElement);
+    const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    return frameDocument(clean, { allowRemote: true, dark: ctx.dark, colors: { text: read("--text", "#222"), background: read("--bg", "#fff"), link: read("--blue", "#2563eb") } });
+  }, [html, ctx.dark]);
+  return <iframe className="mail-signature-preview" title={t("Vorschau der Signatur", "Signature preview")} sandbox="" referrerPolicy="no-referrer" srcDoc={doc} />;
+}
 
 export function AccountDialog({ account, onClose }: { account: MailAccount | null; onClose: () => void }) {
   const t = useT();
@@ -143,7 +189,10 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
       imap: { host: form.imapHost.trim().toLowerCase(), port: 993, user: form.imapUser.trim() || form.email.trim() },
       smtp: { host: form.smtpHost.trim().toLowerCase(), port: form.smtpPort, user: form.smtpUser.trim() || form.email.trim() },
       auth,
-      signature: form.signature.slice(0, SIGNATURE_MAX),
+      ...(form.signatureFormat === "html" && form.signatureHtml.trim()
+        ? (({ html, text }) => ({ signature: text, signatureHtml: html }))(htmlSignature(form.signatureHtml))
+        : { signature: form.signature.slice(0, SIGNATURE_MAX), signatureHtml: "" }),
+      signaturePlacement: form.signaturePlacement,
       sentSavedByServer: form.sentSavedByServer,
     };
   };
@@ -329,10 +378,44 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                   {t("Eigener Name des Kontos", "Account label")}
                   <input value={form.label} onChange={(e) => set({ label: e.target.value })} maxLength={100} placeholder={form.email} />
                 </label>
-                <label>
-                  {t("Signatur", "Signature")}
-                  <textarea value={form.signature} onChange={(e) => set({ signature: e.target.value })} rows={3} maxLength={SIGNATURE_MAX} />
-                </label>
+                <div className="mail-form-pair">
+                  <label>
+                    {t("Signatur als", "Signature as")}
+                    <Select value={form.signatureFormat} onChange={(e) => set({ signatureFormat: e.target.value as Form["signatureFormat"] })}>
+                      <option value="text">{t("Text", "Text")}</option>
+                      <option value="html">{t("HTML", "HTML")}</option>
+                    </Select>
+                  </label>
+                  <label>
+                    {t("Bei Antworten", "In replies")}
+                    <Select value={form.signaturePlacement} onChange={(e) => set({ signaturePlacement: e.target.value as Form["signaturePlacement"] })}>
+                      <option value="above">{t("Über dem Zitat", "Above the quote")}</option>
+                      <option value="below">{t("Unter dem Zitat", "Below the quote")}</option>
+                    </Select>
+                  </label>
+                </div>
+                {form.signatureFormat === "text" ? (
+                  <label>
+                    {t("Signatur", "Signature")}
+                    <textarea value={form.signature} onChange={(e) => set({ signature: e.target.value })} rows={3} maxLength={SIGNATURE_MAX} />
+                  </label>
+                ) : (
+                  <>
+                    <label>
+                      {t("Signatur (HTML)", "Signature (HTML)")}
+                      <textarea
+                        className="mail-signature-source"
+                        value={form.signatureHtml}
+                        onChange={(e) => set({ signatureHtml: e.target.value })}
+                        rows={4}
+                        maxLength={SIGNATURE_HTML_MAX}
+                        spellCheck={false}
+                        placeholder="<b>Anna Beispiel</b><br>Beispiel GmbH"
+                      />
+                    </label>
+                    {form.signatureHtml.trim() && <SignaturePreview html={form.signatureHtml} />}
+                  </>
+                )}
               </>
             )}
             <p className="muted">

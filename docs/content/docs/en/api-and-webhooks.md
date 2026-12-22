@@ -73,7 +73,7 @@ Keys belong to whoever sends them: to the person for the web app, to the API tok
 
 The header is accepted by `POST /api/command`, uploads (`/api/upload`), imports, webhooks, time reports, issue sync, the browser extension's `/api/clipper/save` and the actions of the mobile apps; the [OpenAPI document](/openapi) marks these operations (`x-idempotent`). The web app, the mobile apps (widgets, Shortcuts, share sheet, notification buttons, changes queued offline) and the generated SDKs send a key with every change on their own and keep it when they retry – a double click, a tap with a weak signal or a reconnect never applies a change twice.
 
-## Importing tickets from other tools {since=0.15.1}
+## Importing tickets from other tools {since=0.16.0}
 
 To move tickets from another tracker, send them in batches of up to a few hundred with `rows.import` and a **Read and write** token. A text property such as "External ID" holds the other tool's key, so a re-run updates instead of duplicating:
 
