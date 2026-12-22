@@ -86,12 +86,14 @@ export async function startPageShare(user: Identity, callId: string, clientId: s
   const b = pageShareInput.parse(body);
   const { row, member, right } = await participant(user, callId, clientId);
   if (right !== "speak" || !member.speaker) throw new HttpError(403, PAGE_SHARE_TEXTS.speak);
-  const { requirePage } = await import("../permissions");
+  const { requirePageSharer } = await import("../permissions");
   const { requireUnlocked, inPinJournal } = await import("../journal-extras");
   const { isEncryptedPage } = await import("../e2ee-server");
   let page: Page;
   try {
-    page = await requirePage(user, b.page, true);
+    // Shared in a call only by someone with an editing right of their own
+    // (not one another call gives, lib/permissions.ts assertSharingRight).
+    page = await requirePageSharer(user, b.page);
   } catch (e) {
     if (e instanceof HttpError && e.status === 403) throw new HttpError(403, PAGE_SHARE_TEXTS.mayNot);
     throw e;

@@ -8,7 +8,7 @@
 // due date (lib/record-history.ts). Above them its last contact and next
 // step; below "Anruf", "Treffen", "Notiz" note one by hand.
 import { useMemo, useState } from "react";
-import { ArrowBendDownRight, CalendarBlank, ChatsCircle, CheckSquare, LockSimple, Note, PencilSimple, Phone, Square, Trash, UsersThree } from "@phosphor-icons/react";
+import { ArrowBendDownRight, CalendarBlank, ChatsCircle, CheckSquare, LockSimple, Note, PaperPlaneTilt, PencilSimple, Phone, Square, Trash, UsersThree } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { showNotice } from "./ui";
 import { Button, IconButton } from "./ui-kit";
@@ -118,6 +118,19 @@ export default function RecordHistory({
               </span>
             )}
           </div>
+        ),
+      });
+    }
+    for (const s of data?.serial ?? []) {
+      const at = new Date(s.sentAt).toISOString();
+      list.push({
+        at: s.sentAt,
+        key: `s${s.id}`,
+        node: (
+          <Line icon={<PaperPlaneTilt size={14} aria-hidden />} at={at} title={formatDateTime(new Date(at), LOCALE_TAG)}>
+            <strong>{s.subject || t("(ohne Betreff)", "(no subject)")}</strong>
+            <span className="muted"> · {[t("Serienmail", "Serial mail"), s.sentBy?.name].filter(Boolean).join(" · ")}</span>
+          </Line>
         ),
       });
     }

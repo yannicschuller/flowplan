@@ -332,8 +332,10 @@ async function flushOtlp(endpoint: string) {
 }
 
 // HTML someone sends that carries scripts, event handlers or script URLs:
-// the cleaning removes them; repeated attempts open an incident.
-const DANGEROUS_HTML = /<script\b|<[^>]+\son[a-z]+\s*=|(?:href|src|action)\s*=\s*["']?\s*(?:javascript|vbscript):|srcdoc\s*=|data:text\/html/i;
+// the cleaning removes them; repeated attempts open an incident. Every part
+// scans in linear time: a tag's attributes end at the next "<" or ">", and
+// the space around an optional quote is matched one way only.
+const DANGEROUS_HTML = /<script\b|<[^<>]*\son[a-z]+\s*=|(?:href|src|action)\s*=\s*(?:["']\s*)?(?:javascript|vbscript):|srcdoc\s*=|data:text\/html/i;
 export function dangerousHtml(html: string) {
   return DANGEROUS_HTML.test(html.slice(0, 2_000_000));
 }

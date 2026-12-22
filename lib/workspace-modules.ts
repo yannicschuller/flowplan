@@ -60,6 +60,7 @@ export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
   calls: "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.",
   scheduling: "Meetings sind in diesem Arbeitsbereich ausgeschaltet.",
   guestlinks: "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.",
+  mail: "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.",
 };
 export const workspaceModuleOffError = (module: FeatureModule) => new HttpError(403, WORKSPACE_OFF_TEXT[module]);
 

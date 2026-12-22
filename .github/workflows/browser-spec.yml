@@ -107,6 +107,7 @@ jobs:
           key: drawio-${{ hashFiles('scripts/drawio.json', 'scripts/drawio-fetch.mjs') }}
       - run: node scripts/drawio-fetch.mjs
       # No Turbopack build cache, as in browser.yml (see ci.yml).
+      - uses: ./.github/actions/build-memory
       - run: npm run build:e2e
         env:
           FLOWPLAN_SKIP_TYPECHECK: "1"

@@ -244,7 +244,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
       // Its sub-pages (#231) stay below it, in the target database.
       await moveRecordSubPages(user, source, target, row.id);
       // Everything that belongs to the record moves along.
-      for (const table of ["comments", "notifications", "shared_comments", "inline_threads", "row_favorites", "time_entries", "git_links", "tickets", "doc_tasks"])
+      for (const table of ["comments", "notifications", "shared_comments", "inline_threads", "row_favorites", "time_entries", "git_links", "tickets", "doc_tasks", "record_entries"])
         await run(`UPDATE ${table} SET page_id=? WHERE row_id=? AND page_id=?`, target.id, row.id, source.id);
       // Time entries follow their property, if it was carried over.
       for (const [fid, to] of mapping) await run("UPDATE time_entries SET field_id=? WHERE row_id=? AND field_id=?", to.id, row.id, fid);

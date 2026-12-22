@@ -12,9 +12,9 @@
 // - when such a property is added (database.update),
 // - and every few minutes for all such databases, so tasks in the record's
 //   content and the passing of time (an appointment that began) count too.
-// The sources are read without the reader's rights: the values are dates
-// only; titles of linked records show only in the History, which checks
-// the reader's rights (lib/record-history.ts).
+// The values are the same for everyone who reads the record, so only linked
+// records all of them may know count (sharedView); the History works its
+// own out with the reader's rights (lib/record-history.ts).
 import { all, one, run } from "./db";
 import { cellText } from "./cell-text";
 import { doneRule, isDone } from "./database-settings-schema";
@@ -23,7 +23,9 @@ import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { validDateValue } from "./date-values";
 import { isContactType, lastContact, nextStep, type ContactSources, type LinkedDated } from "./record-contact";
-import type { Field } from "./types";
+import { readRestricted } from "./field-access";
+import { shieldsCover } from "./journal-extras";
+import type { Field, Page } from "./types";
 
 type Cells = Record<string, unknown>;
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
@@ -40,49 +42,127 @@ const dateOf = (fields: Field[], cells: Cells) => {
 };
 const idsOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : []);
 
+// Which linked records count: the properties of a database that may be read
+// (null: the database does not count at all) and the records left out.
+export type LinkedView = (page: Page, fields: Field[]) => Promise<{ fields: Field[]; hidden: ReadonlySet<string> } | null>;
+
+// For the stored values, which everyone who reads the record sees: nothing
+// that some of them may not know. Private records, dates and relations with
+// their own reading rights, databases behind a PIN or password the record
+// does not lie behind, and databases of another space that is not open to
+// the whole workspace do not count. The History (lib/record-history.ts)
+// shows them to the people who may read them.
+export async function sharedView(target: Page): Promise<LinkedView> {
+  const spaces = new Map<string, boolean>();
+  const openSpace = async (spaceId: string | null) => {
+    const start = spaceId ?? "";
+    if (!spaces.has(start)) {
+      let open = true;
+      let next: string | null = start;
+      for (let depth = 0; open && next && depth < 10; depth++) {
+        const space: { visibility: string; parent_id: string | null; deleted_at: string | null } | undefined = await one("SELECT visibility,parent_id,deleted_at FROM spaces WHERE id=?", next);
+        open = !!space && !space.deleted_at && space.visibility === "team";
+        next = space?.parent_id ?? null;
+      }
+      spaces.set(start, open && !next);
+    }
+    return spaces.get(start)!;
+  };
+  // A database below a private record is as private as the record.
+  const belowPrivate = async (page: Page) => {
+    let current: Page | undefined = page;
+    for (let depth = 0; current && depth < 50; depth++) {
+      if (current.template_draft) return true;
+      if (current.parent_row_id && (await one<{ access: string }>("SELECT access FROM rows WHERE id=?", current.parent_row_id))?.access === "private") return true;
+      current = current.parent_id ? await one<Page>("SELECT * FROM pages WHERE id=?", current.parent_id) : undefined;
+    }
+    return false;
+  };
+  return async (page, fields) => {
+    if (page.space_id !== target.space_id && !(await openSpace(page.space_id as string | null))) return null;
+    if (!(await shieldsCover(page.id, target.id)) || (await belowPrivate(page))) return null;
+    const hidden = (await all<{ id: string }>("SELECT id FROM rows WHERE page_id=? AND access<>'inherit' AND access='private'", page.id)).map((r) => r.id);
+    return { fields: fields.filter((f, i) => i === 0 || !readRestricted(f)), hidden: new Set(hidden) };
+  };
+}
+
+// Up to this many records are looked up by their id in the text of the
+// linking records; more read the linking database in full.
+const LOOKUP_MAX = 40;
+const marks = (n: number) => Array(n).fill("?").join(",");
+
 // Records with a date that link records of `pageId`, by the linked record:
 // records whose relation points at this database, and the targets of this
 // database's own one-way relations.
-export async function linkedDated(pageId: string, only?: ReadonlySet<string>): Promise<Map<string, LinkedDated[]>> {
+export async function linkedDated(pageId: string, view: LinkedView, only?: ReadonlySet<string>): Promise<Map<string, LinkedDated[]>> {
   const out = new Map<string, LinkedDated[]>();
+  if (only && !only.size) return out;
   const add = (target: string, item: LinkedDated) => {
     if (only && !only.has(target)) return;
     const list = out.get(target) ?? [];
     if (list.length < 500) list.push(item);
     out.set(target, list);
   };
-  const sources = await all<{ page_id: string; fields: string }>(
-    "SELECT d.page_id,d.fields FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.deleted_at IS NULL AND d.fields LIKE ?",
+  const ids = only && only.size <= LOOKUP_MAX ? [...only] : null;
+  const sources = await all<Page & { fields: string }>(
+    "SELECT p.*,d.fields FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=(SELECT workspace_id FROM pages WHERE id=?) AND p.deleted_at IS NULL AND d.fields LIKE ?",
+    pageId,
     `%${pageId}%`,
   );
   for (const source of sources) {
-    const fields = parse<Field[]>(source.fields, []);
+    const every = parse<Field[]>(source.fields, []);
+    if (!every.some((f) => f.type === "relation" && f.relationPage === pageId) || !every.some((f) => f.type === "date")) continue;
+    const seen = await view(source, every);
+    if (!seen) continue;
+    const { fields, hidden } = seen;
     const relations = fields.filter((f) => f.type === "relation" && f.relationPage === pageId);
     if (!relations.length || !fields.some((f) => f.type === "date")) continue;
-    const rule = doneRule(fields, await databaseSettings(source.page_id));
-    for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", source.page_id)) {
+    // Whether they are tasks, and done, tells a property that may be read.
+    const rule = doneRule(every, await databaseSettings(source.id));
+    if (rule && !fields.some((f) => f.id === rule.field.id)) continue;
+    for (const row of await all<{ id: string; cells: string }>(
+      `SELECT id,cells FROM rows WHERE page_id=?${ids ? ` AND (${ids.map(() => "cells LIKE ?").join(" OR ")})` : ""}`,
+      source.id,
+      ...(ids ?? []).map((i) => `%${i}%`),
+    )) {
+      if (hidden.has(row.id)) continue;
       const cells = parse<Cells>(row.cells, {});
       const date = dateOf(fields, cells);
       if (!date) continue;
-      const item = { pageId: source.page_id, rowId: row.id, title: cellText(cells[fields[0]?.id || "title"]).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) };
-      for (const f of relations) for (const target of idsOf(cells[f.id])) if (target !== row.id) add(target, item);
+      const item = { pageId: source.id, rowId: row.id, title: cellText(cells[fields[0]?.id || "title"]).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) };
+      const targets = new Set(relations.flatMap((f) => idsOf(cells[f.id])));
+      for (const target of targets) if (target !== row.id) add(target, item);
     }
   }
   // One-way relations of this database to records with a date.
-  const own = await fieldsOf(pageId);
+  const self = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+  if (!self) return out;
+  const selfFields = await fieldsOf(pageId);
+  if (!selfFields.some((f) => f.type === "relation" && f.relationPage && !f.relationField && f.relationPage !== pageId)) return out;
+  const own = (await view(self, selfFields))?.fields ?? [];
   for (const f of own) {
     if (f.type !== "relation" || !f.relationPage || f.relationField || f.relationPage === pageId) continue;
-    const targetFields = await fieldsOf(f.relationPage);
-    if (!targetFields.some((t) => t.type === "date")) continue;
-    const rule = doneRule(targetFields, await databaseSettings(f.relationPage));
-    const targets = new Map((await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", f.relationPage)).map((r) => [r.id, parse<Cells>(r.cells, {})]));
-    for (const row of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", pageId)) {
-      if (only && !only.has(row.id)) continue;
-      for (const id of idsOf(parse<Cells>(row.cells, {})[f.id])) {
-        const cells = targets.get(id);
-        const date = cells && dateOf(targetFields, cells);
-        if (cells && date) add(row.id, { pageId: f.relationPage, rowId: id, title: cellText(cells[targetFields[0]?.id || "title"]).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) });
-      }
+    const targetPage = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", f.relationPage);
+    if (!targetPage || targetPage.workspace_id !== self.workspace_id) continue;
+    const every = await fieldsOf(f.relationPage);
+    if (!every.some((t) => t.type === "date")) continue;
+    const seen = await view(targetPage, every);
+    if (!seen?.fields.some((t) => t.type === "date")) continue;
+    const rule = doneRule(every, await databaseSettings(f.relationPage));
+    if (rule && !seen.fields.some((t) => t.id === rule.field.id)) continue;
+    const links: [string, string][] = [];
+    for (const row of await all<{ id: string; cells: string }>(`SELECT id,cells FROM rows WHERE page_id=?${ids ? ` AND id IN (${marks(ids.length)})` : ""}`, pageId, ...(ids ?? [])))
+      if (!only || only.has(row.id)) for (const target of idsOf(parse<Cells>(row.cells, {})[f.id])) if (!seen.hidden.has(target)) links.push([row.id, target]);
+    const wanted = [...new Set(links.map(([, target]) => target))];
+    const targets = new Map<string, Cells>();
+    for (let at = 0; at < wanted.length; at += 200) {
+      const some = wanted.slice(at, at + 200);
+      for (const r of await all<{ id: string; cells: string }>(`SELECT id,cells FROM rows WHERE page_id=? AND id IN (${marks(some.length)})`, f.relationPage, ...some)) targets.set(r.id, parse<Cells>(r.cells, {}));
+    }
+    for (const [rowId, target] of links) {
+      const cells = targets.get(target);
+      const date = cells && dateOf(seen.fields, cells);
+      if (cells && date) add(rowId, { pageId: f.relationPage, rowId: target, title: cellText(cells[seen.fields[0]?.id || "title"]).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) });
     }
   }
   return out;
@@ -92,15 +172,19 @@ export async function linkedDated(pageId: string, only?: ReadonlySet<string>): P
 export async function contactSources(pageId: string, rowIds?: readonly string[]): Promise<Map<string, ContactSources>> {
   const only = rowIds ? new Set(rowIds) : undefined;
   const out = new Map<string, ContactSources>();
+  if (only && !only.size) return out;
   const slot = (rowId: string) => {
     let s = out.get(rowId);
     if (!s) out.set(rowId, (s = { entries: [], linked: [], tasks: [] }));
     return s;
   };
-  for (const e of await all<{ row_id: string; at: number }>("SELECT row_id,MAX(at) at FROM record_entries WHERE page_id=? AND at<=? GROUP BY row_id", pageId, Date.now()))
+  const ids = only && only.size <= LOOKUP_MAX ? [...only] : null;
+  const within = ids ? ` AND row_id IN (${marks(ids.length)})` : "";
+  for (const e of await all<{ row_id: string; at: number }>(`SELECT row_id,MAX(at) at FROM record_entries WHERE page_id=? AND at<=?${within} GROUP BY row_id`, pageId, Date.now(), ...(ids ?? [])))
     if (!only || only.has(e.row_id)) slot(e.row_id).entries.push({ at: Number(e.at) });
-  for (const [rowId, list] of await linkedDated(pageId, only)) slot(rowId).linked.push(...list);
-  for (const task of await all<{ row_id: string; text: string; due: string | null; checked: number }>("SELECT row_id,text,due,checked FROM doc_tasks WHERE page_id=? AND row_id<>''", pageId))
+  const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+  if (page) for (const [rowId, list] of await linkedDated(pageId, await sharedView(page), only)) slot(rowId).linked.push(...list);
+  for (const task of await all<{ row_id: string; text: string; due: string | null; checked: number }>(`SELECT row_id,text,due,checked FROM doc_tasks WHERE page_id=? AND row_id<>''${within}`, pageId, ...(ids ?? [])))
     if (!only || only.has(task.row_id)) slot(task.row_id).tasks.push({ text: task.text, due: task.due, checked: !!task.checked });
   return out;
 }

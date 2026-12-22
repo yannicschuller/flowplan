@@ -252,7 +252,7 @@ test("invalid arguments are tool errors, not crashes", async () => {
   assert.equal((await rpc(benWrite, "tools/call", { name: "drop_everything", arguments: {} })).error!.code, -32602);
 });
 
-test("list_pages names no page of a journal behind a PIN until it is entered", async () => {
+test("list_pages names no page of a journal behind a PIN, entered or not", async () => {
   const journal = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: teamSpace, title: "Tagebuch", kind: "journal" })) as { id: string }).id;
   const day = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: teamSpace, title: "Streit mit dem Chef", parentId: journal })) as { id: string }).id;
   await command(ana, { action: "favorite", pageId: day, value: true });
@@ -266,10 +266,10 @@ test("list_pages names no page of a journal behind a PIN until it is entered", a
   // The same as the favourites in resources/list.
   const resources = JSON.stringify((await rpc(anaWrite, "resources/list")).result);
   assert.equal(resources.includes("Streit mit dem Chef"), false);
-  // With the PIN entered the day is listed again.
+  // A PIN entered in the browser opens the journal there, not to AI clients.
   await command(ana, { action: "journal.unlock", pageId: journal, pin: "471108" });
-  assert.ok((await call(anaWrite, "list_pages", { workspaceId: wid })).text.includes("Streit mit dem Chef"));
-  assert.ok(JSON.stringify((await rpc(anaWrite, "resources/list")).result).includes("Streit mit dem Chef"));
+  assert.equal((await call(anaWrite, "list_pages", { workspaceId: wid })).text.includes("Streit mit dem Chef"), false);
+  assert.equal(JSON.stringify((await rpc(anaWrite, "resources/list")).result).includes("Streit mit dem Chef"), false);
   await command(ana, { action: "journal.lock", pageId: journal, pin: null, current: "471108" });
 });
 

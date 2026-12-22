@@ -8,7 +8,7 @@
 // password nobody knows any more, confirmed once more (lib/step-up.ts).
 // Loaded only when a protected page is opened locked.
 import { useEffect, useState } from "react";
-import { Fingerprint, LockKey } from "@phosphor-icons/react";
+import { Fingerprint } from "@phosphor-icons/react";
 import { passkeyUsableHere, unlockWithPasskey } from "./passkey-unlock";
 import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import type { StepUpMethods } from "@/lib/step-up";
@@ -17,6 +17,7 @@ import { useT } from "./i18n";
 import { api } from "./ui";
 import { confirmDanger } from "./confirm-dialog";
 import { PasswordInput } from "./password-input";
+import { LockScreenIcon } from "./lock-screen";
 import { post, StepUpDialog, type Pending } from "./sign-in-methods";
 
 export type ProtectedLockInfo = {
@@ -109,7 +110,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
           });
         }}
       >
-        <LockKey size={36} weight="duotone" aria-hidden />
+        <LockScreenIcon />
         <h2>{t("Diese Seite ist geschützt", "This page is protected")}</h2>
         {info.password ? (
           <>
@@ -124,22 +125,24 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
               autoComplete="off"
               autoFocus
               aria-label={t("Schutzpasswort", "Protection password")}
+              aria-describedby={error ? "protected-lock-error" : undefined}
               maxLength={200}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
             {error && (
-              <p className="journal-lock-error" role="alert">
+              <p className="journal-lock-error" id="protected-lock-error" role="alert">
                 {error}
               </p>
             )}
             {app.canOffer && <AppUnlockOffer name={app.name} checked={offer} onChange={setOffer} />}
-            <button type="submit" className="button primary" disabled={!!busy || !password}>
+            {/* Face ID or a passkey is the main way in where there is one. */}
+            <button type="submit" className={`button${app.canUnlock || passkeyHere ? "" : " primary"}`} disabled={!!busy || !password}>
               {t("Entsperren", "Unlock")}
             </button>
-            {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} disabled={!!busy} onClick={() => void withApp()} />}
+            {app.canUnlock && <AppUnlockButton name={app.name} face={app.face} primary disabled={!!busy} onClick={() => void withApp()} />}
             {passkeyHere && (
-              <button type="button" className="button" disabled={!!busy} onClick={() => void withPasskey()}>
+              <button type="button" className={`button${app.canUnlock ? "" : " primary"}`} disabled={!!busy} onClick={() => void withPasskey()}>
                 <Fingerprint size={16} aria-hidden /> {t("Mit Passkey entsperren", "Unlock with passkey")}
               </button>
             )}
@@ -153,7 +156,7 @@ export default function ProtectedLockScreen({ info, onUnlocked }: { info: Protec
           </p>
         )}
         {info.canReset && (
-          <button type="button" className="button compact" disabled={!!busy} onClick={() => void reset()}>
+          <button type="button" className="lock-screen-link" disabled={!!busy} onClick={() => void reset()}>
             {t("Schutzpasswort zurücksetzen", "Reset protection password")}
           </button>
         )}

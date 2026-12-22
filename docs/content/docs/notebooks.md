@@ -91,6 +91,8 @@ In der Flowplan-App für iPhone und iPad erkennt das Gerät selbst, was du schre
 - **Suche:** Kurz nach dem Speichern wird die Handschrift eines Blatts, eines Zeichenblocks oder einer PDF-Seite erkannt und ihr Text mit gespeichert. Die Suche findet Notizbücher, Dokumente und PDFs dann auch über das Handgeschriebene.
 - **In Text umwandeln:** Mit dem **Lasso** Handschrift auswählen und in der Leiste der Auswahl **In Text umwandeln** (das Symbol *Aa*) wählen. Im Notizbuch und auf PDFs ersetzt getippter Text die Striche an ihrer Stelle; in einem Zeichenblock wird der Text ein Absatz unter dem Block. Rückgängig holt die Striche zurück.
 
+**Android** {since=0.16.0}: Die Flowplan-App für Android erkennt Handschrift ebenso auf dem Gerät, mit Googles ML Kit. Das Erkennungsmodell der Sprache deines Telefons (etwa 20 MB) lädt die App beim ersten Mal einmal herunter; dabei kommt nur das Modell aufs Gerät, deine Striche gehen nirgendwohin. Bis es da ist, wird nichts erkannt.
+
 Im Browser und in der Desktop-App gibt es keine Erkennung; **In Text umwandeln** erscheint dort nicht. Getippter Text auf Blättern, in Zeichenblöcken und auf PDFs ist überall durchsuchbar.
 
 ## Grenzen

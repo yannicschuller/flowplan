@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Mail-Client: Ein gespeicherter Entwurf öffnet sich wieder zum Schreiben, mit Empfängern (auch Bcc), Betreff, Text und Anhängen, und lässt sich fertig schreiben und senden; im Lesebereich gibt es dafür Bearbeiten (Enter). Das nächste Speichern ersetzt den alten Entwurf.",
+  "en": "Mail client: a saved draft opens for writing again, with its recipients (Bcc too), subject, text and attachments, so it can be finished and sent; the reader offers Edit (Enter) for it. The next save replaces the old draft.",
+  "issues": [1409]
+}

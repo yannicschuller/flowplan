@@ -67,7 +67,7 @@ The **Checklist** view turns a task database – one with a done checkbox or a s
 - Ticking, adding and deleting work offline too and are sent once the device is online again. People who may only read see the boxes greyed out, without **+ Add** and the buttons above.
 - Published, the checklist shows read-only, ticked and open, when its done property is public.
 
-## Reloading and menus {since=0.15.1}
+## Reloading and menus {since=0.16.0}
 
 - Pull the cards, the table or the list down at the very top: a round arrow comes along, and if you let go past the threshold the database reloads. The inbox and **My tasks** work the same way. With reduced motion the arrow does not follow the finger.
 - A card's **⋯** and the menu after a long press open as a sheet from the bottom with a handle, title and **Close**; swipe down to close it.

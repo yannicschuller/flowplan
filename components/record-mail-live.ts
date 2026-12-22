@@ -27,7 +27,8 @@ export function useLiveMails(addresses: readonly string[], refresh = 0): LiveMai
   const [found, setFound] = useState<{ key: string; result: LiveMails } | null>(null);
   const unlocked = known.state === "unlocked";
   useEffect(() => {
-    if (!unlocked || !key) return;
+    // Locked: what was found leaves this tab's memory with the keys.
+    if (!unlocked || !key) return setFound(null);
     let live = true;
     void import("./mail/runtime")
       .then(async ({ currentMailRuntime }) => {

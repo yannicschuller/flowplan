@@ -18,7 +18,7 @@ Eine Seite aus Kacheln: Kennzahlen, Diagramme und Ansichten deiner Datenbanken, 
 
 Ein Dashboard fasst bis zu 48 Kacheln. Ohne eigenen Titel heißt eine Kachel nach ihrer Quelle – „Projekte · Board“ bei einer Ansicht, der Name der Datenbank oder des Journals bei Diagramm und Serie, sonst nach ihrer Art.
 
-## Mit KI erstellen {since=0.15.1}
+## Mit KI erstellen {since=0.16.0}
 
 **Mit KI erstellen** (im leeren Dashboard neben **Erste Kachel hinzufügen**, sonst oben neben **Bearbeiten**) schlägt aus einer Beschreibung ein ganzes Dashboard vor – zum Beispiel: *„Service Desk: offene Tickets nach Priorität, Stunden pro Bearbeiter, neue Tickets diese Woche.“*
 

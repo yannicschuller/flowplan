@@ -13,7 +13,7 @@ import { Modal, showNotice } from "./ui";
 import { Button, IconButton } from "./ui-kit";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { mailHash } from "@/lib/mail-app/route";
-import { requestMailCardOpen, requestMailCompose } from "@/lib/mail-known";
+import { mailAvailable, requestMailCardOpen, requestMailCompose } from "@/lib/mail-known";
 import { mailDirection } from "@/lib/record-mail";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
 import type { MailCardAttrs } from "@/lib/mail-card";
@@ -158,8 +158,8 @@ export function RecordMail({ pageId, rowId, refreshKey, addresses, editable }: {
 // An attached mail: its card, "Öffnen" for people with that mailbox.
 export function AttachedMail({ entry, t }: { entry: RecordEntry & { mail: MailCardAttrs }; t: T }) {
   const card = entry.mail;
-  return (
-    <button type="button" className="record-mail-open" onClick={() => openAttachedMail(card)} title={t("In Mail öffnen (wer dieses Postfach hat)", "Open in Mail (for people with this mailbox)")}>
+  const content = (
+    <>
       <span className="record-mail-dir">
         <Paperclip size={14} aria-hidden />
       </span>
@@ -168,6 +168,13 @@ export function AttachedMail({ entry, t }: { entry: RecordEntry & { mail: MailCa
         <span>{[card.from, card.date ? dateText(card.date) : "", entry.by.name ? t(`angehängt von ${entry.by.name}`, `attached by ${entry.by.name}`) : ""].filter(Boolean).join(" · ")}</span>
         {card.excerpt && <span className="record-mail-excerpt">{card.excerpt}</span>}
       </span>
+    </>
+  );
+  // Without the mail client there is nothing to open: only the card.
+  if (!mailAvailable()) return <div className="record-mail-open">{content}</div>;
+  return (
+    <button type="button" className="record-mail-open" onClick={() => openAttachedMail(card)} title={t("In Mail öffnen (wer dieses Postfach hat)", "Open in Mail (for people with this mailbox)")}>
+      {content}
     </button>
   );
 }

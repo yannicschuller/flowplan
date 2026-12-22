@@ -21,6 +21,58 @@ import { pageModule, requireModule } from "./instance-modules";
 import { databaseSettings, storeSettings } from "./database-settings";
 import { fittingStudySettings } from "./study-schema";
 import { splitViewSource, viewSource } from "./image-view";
+import { guestBoardItems } from "./share-canvas";
+import { writeWhiteboard } from "./whiteboard";
+import { copyNotebook, notebookSheets, writeSheetMeta } from "./notebook";
+import * as Y from "yjs";
+
+// What a copy of a publication can hold (#1414): documents and databases,
+// whiteboards as their visitors see them, notebooks with their sheets, paper
+// and handwriting. Other kinds (a journal, a dashboard) are left out – their
+// sub-pages come along below the nearest copied page – and named in the
+// answer instead of failing the whole copy.
+export const COPYABLE_KINDS = new Set<Page["kind"]>(["document", "database", "whiteboard", "notebook"]);
+// A board's element of the copy: never comments, people's stamps or votes;
+// cards and links only to copied pages; mentions and page links in texts
+// become their plain label unless the page came along.
+export function copiedBoardItem(raw: Record<string, unknown>, pageIds: Map<string, string>, files: Map<string, string>): Record<string, unknown> | null {
+  if (raw.type === "comment") return null;
+  const out: Record<string, unknown> = {};
+  const file = (value: string) => (files.has(value) ? files.get(value)! : value);
+  const fileJson = (value: unknown): unknown =>
+    typeof value === "string"
+      ? file(value)
+      : Array.isArray(value)
+        ? value.map(fileJson)
+        : value && typeof value === "object"
+          ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fileJson(v)]))
+          : value;
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined || ["messages", "stamps", "votes", "author", "rowId"].includes(key)) continue;
+    if (key === "pageId") {
+      if (typeof value === "string" && pageIds.has(value)) out.pageId = pageIds.get(value);
+    } else if (key === "src" || key === "url") {
+      const next = typeof value === "string" ? file(value) : "";
+      // A picture the publication does not serve stays behind.
+      if (next && !/^\/api\/share\//.test(next)) out[key] = next;
+    } else if (key === "preview" || key === "links") {
+      out[key] = fileJson(value);
+    } else if (key === "link" && typeof value === "string") {
+      // An element or page of another board: of a copied page, or gone.
+      const page = /^\/?#page=([\w-]+)/.exec(value)?.[1];
+      if (!page) out.link = value;
+      else if (pageIds.has(page)) out.link = value.replace(page, pageIds.get(page)!);
+    } else if (key === "text" && typeof value === "string") {
+      out.text = value.replace(/\[([^\]]*)\]\(((?:mention:|\/?#page=)[^)\s]*)\)/g, (whole, label: string, target: string) => {
+        const page = /#page=([\w-]+)/.exec(target)?.[1];
+        return page && pageIds.has(page) ? `[${label}](${target.replace(page, pageIds.get(page)!)})` : label;
+      });
+    } else out[key] = value;
+  }
+  // A card shows a page; without one that came along it would be empty.
+  if (raw.type === "card" && !out.pageId) return null;
+  return out;
+}
 
 // Visitors may copy a publication into their own workspace. Only what the
 // publication shows is copied: published pages, public properties, published
@@ -152,20 +204,35 @@ export async function copyPublication(user: Identity, input: unknown) {
     }
   };
   visit(null);
+  // Kinds a copy cannot hold are named in the answer (#1414).
+  const skipped = ordered.filter((p) => !COPYABLE_KINDS.has(p.kind)).map((p) => ({ id: p.id, title: p.title, kind: p.kind }));
+  const copied = ordered.filter((p) => COPYABLE_KINDS.has(p.kind));
+  if (!copied.length) throw new HttpError(409, "Diese Veröffentlichung enthält keine Seite, die sich kopieren lässt.");
   // Nothing of a kind switched off for the instance (#386).
-  for (const p of ordered) await requireModule(pageModule(p));
-  for (const p of ordered) {
+  for (const p of copied) await requireModule(pageModule(p));
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  // Below a page left out: the nearest copied page above it.
+  const copiedParent = (p: Page) => {
+    for (let at = p; !top(at) && at.parent_id; ) {
+      const parent = byId.get(at.parent_id);
+      if (!parent) return null;
+      if (pageIds.has(parent.id)) return pageIds.get(parent.id)!;
+      at = parent;
+    }
+    return null;
+  };
+  for (const p of copied) {
     const copy = await createPage(
       b.workspaceId,
       b.spaceId,
       user.id,
-      p.id === root.id ? `${p.title} ${ct("(Kopie)", "(copy)")}` : p.title,
+      p.id === root.id || !pageIds.size ? `${p.title} ${ct("(Kopie)", "(copy)")}` : p.title,
       p.kind,
-      top(p) ? null : pageIds.get(p.parent_id!) || null,
+      copiedParent(p),
     );
     pageIds.set(p.id, copy);
   }
-  for (const p of ordered) {
+  for (const p of copied) {
     const copy = pageIds.get(p.id)!;
     const icon = imageFileId(p.icon) ? (await copyFile(p.icon)) : p.icon;
     const cover = imageFileId(p.cover) ? (await copyCover(p.cover)) : p.cover;
@@ -180,6 +247,46 @@ export async function copyPublication(user: Identity, input: unknown) {
       p.position,
       copy,
     );
+    if (p.kind === "whiteboard") {
+      // As its visitors see it (lib/share-canvas.ts): only the files the
+      // publication serves, cards and links of its own pages.
+      const items = await guestBoardItems(b.token, p, new Set(pages.map((x) => x.id)));
+      const files = new Map<string, string>();
+      const shared = new RegExp(`^/api/share/${b.token.replace(/[^\w-]/g, "")}/files/([\\w-]+)$`);
+      const collect = (value: unknown): string[] =>
+        typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(collect) : value && typeof value === "object" ? Object.values(value).flatMap(collect) : [];
+      for (const raw of items.values())
+        for (const value of collect([raw.src, raw.url, raw.preview, raw.links])) {
+          const fid = shared.exec(value)?.[1];
+          if (fid && !files.has(value)) files.set(value, await copyFile(`/api/files/${fid}`));
+        }
+      const doc = new Y.Doc();
+      try {
+        const map = doc.getMap<Y.Map<unknown>>("items");
+        for (const [key, raw] of items) {
+          const item = copiedBoardItem(raw, pageIds, files);
+          if (item) map.set(key, new Y.Map<unknown>(Object.entries(item)));
+        }
+        await writeWhiteboard(copy, Y.encodeStateAsUpdate(doc));
+      } finally {
+        doc.destroy();
+      }
+      continue;
+    }
+    if (p.kind === "notebook") {
+      // Its sheets, paper and handwriting, as visitors see them; pictures and
+      // PDF backgrounds only those the publication serves.
+      for (const file of await all<{ id: string }>("SELECT id FROM files WHERE page_id=? AND deleted_at IS NULL", p.id)) await copyFile(`/api/files/${file.id}`);
+      await copyNotebook(p.id, copy, fileIds, user.id);
+      // Links on sheets to pages: to the copies, or gone.
+      for (const sheet of await notebookSheets(copy))
+        if (sheet.links?.some((l) => "page" in l.target))
+          await writeSheetMeta(sheet.id, {
+            ...sheet,
+            links: sheet.links.flatMap((l) => ("page" in l.target ? (pageIds.has(l.target.page) ? [{ ...l, target: { page: pageIds.get(l.target.page)! } }] : []) : [l])),
+          });
+      continue;
+    }
     if (p.kind === "document") {
       const html = await rewriteHtml(
         (await one<{ html: string }>(
@@ -196,10 +303,12 @@ export async function copyPublication(user: Identity, input: unknown) {
       );
       continue;
     }
-    const stored = (await one<{ fields: string; views: string }>(
+    const stored = await one<{ fields: string; views: string }>(
       "SELECT fields,views FROM databases WHERE page_id=?",
       p.id,
-    ))!;
+    );
+    // A database page that never got its table (nothing to copy but the page).
+    if (!stored) continue;
     // Public properties only, never one the field rules hide from public
     // readers (an AI, progress or time property reading a restricted one).
     const defined = JSON.parse(stored.fields) as Field[];
@@ -263,5 +372,10 @@ export async function copyPublication(user: Identity, input: unknown) {
     }
   }
   await quota();
-  return { id: pageIds.get(root.id)!, pages: ordered.length };
+  return {
+    id: pageIds.get(root.id) ?? pageIds.get(copied[0].id)!,
+    pages: copied.length,
+    // Left out (#1414): shown to the visitor after copying.
+    skipped: skipped.map(({ title, kind }) => ({ title, kind })),
+  };
 }

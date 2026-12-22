@@ -574,8 +574,20 @@ const PIN_BURST = 5,
   PIN_BURST_MS = 5 * 60_000,
   PIN_PER_DAY = 20,
   DAY_MS = 86_400_000;
+// "salt:hash:digits": the number of digits goes along, so the lock screen
+// shows that many boxes and opens once the last one is typed (like a phone's
+// lock screen, which shows the length too). checkPin reads only salt and
+// hash; PINs set before this have no length (null).
 function pinHash(pin: string, salt = randomBytes(16).toString("hex")) {
-  return `${salt}:${scryptSync(pin, salt, 32).toString("hex")}`;
+  return `${salt}:${scryptSync(pin, salt, 32).toString("hex")}:${pin.length}`;
+}
+export function pinDigits(stored: string | null | undefined) {
+  const digits = Number((stored || "").split(":")[2]);
+  return Number.isInteger(digits) && digits >= 4 && digits <= 8 ? digits : null;
+}
+// The length of a journal's PIN for its lock screen (null: unknown).
+export async function journalPinDigits(journalId: string) {
+  return pinDigits((await settingsRow(journalId))?.lock_hash);
 }
 // New PINs have six to eight digits; shorter ones set earlier keep working.
 export const pinSchema = z.string().regex(/^\d{6,8}$/, "Die PIN hat 6 bis 8 Ziffern.");
@@ -652,6 +664,8 @@ export async function revokePublicAccess(user: Identity, journal: Page, action =
     `${JOURNAL_TREE} SELECT p.id FROM pages p WHERE p.id IN (SELECT id FROM tree) AND (p.public_token IS NOT NULL OR EXISTS(SELECT 1 FROM publications u WHERE u.page_id=p.id))`,
     journal.id,
   );
+  // A publication switched off earlier does not come back either (#1413).
+  await run(`${JOURNAL_TREE} DELETE FROM publication_parked WHERE page_id IN (SELECT id FROM tree)`, journal.id);
   for (const page of published) {
     await run("DELETE FROM publication_pages WHERE root_id=?", page.id);
     await run("DELETE FROM publications WHERE page_id=?", page.id);
@@ -826,8 +840,9 @@ async function enclosingLocks(page: Pick<Page, "id">) {
 }
 // What keeps the page closed for the person: a journal whose PIN they have
 // not entered (the page itself, a day or any page below a journal), or a
-// protected page whose space this session has not unlocked (#950; API
-// tokens never unlock) – or null.
+// protected page whose space this session has not unlocked (#950) – or
+// null. API tokens and connected AI clients never count as unlocked: a PIN
+// entered in the browser opens the journal there, not to them.
 export type PageLock = { id: string; protectedSpace: string | null };
 export async function pageLock(user: Identity, page: Pick<Page, "id">): Promise<PageLock | null> {
   for (const lock of await enclosingLocks(page)) {
@@ -835,6 +850,7 @@ export async function pageLock(user: Identity, page: Pick<Page, "id">): Promise<
       if (!(await spaceUnlocked(user, lock.space_id))) return { id: lock.id, protectedSpace: lock.space_id };
     }
     if (lock.kind !== "journal" || !(await settingsRow(lock.id))?.lock_hash) continue;
+    if (user.apiScope) return { id: lock.id, protectedSpace: null };
     const unlock = await one<{ until: number }>("SELECT until FROM journal_unlocks WHERE user_id=? AND page_id=? AND until>?", user.id, lock.id, Date.now());
     // An answer kept for its unchanged refresh ends with the unlock (lib/kept-answers.ts).
     if (unlock) keepUntil(Number(unlock.until));
@@ -850,6 +866,7 @@ export async function journalUnlock(user: Identity, page: Pick<Page, "id">) {
   let out: { journalId: string; until: number } | null = null;
   for (const lock of await enclosingLocks(page)) {
     if (lock.kind !== "journal" || !(await settingsRow(lock.id))?.lock_hash) continue;
+    if (user.apiScope) return null;
     const unlock = await one<{ until: number }>("SELECT until FROM journal_unlocks WHERE user_id=? AND page_id=? AND until>?", user.id, lock.id, Date.now());
     if (!unlock) return null;
     if (!out || Number(unlock.until) < out.until) out = { journalId: lock.id, until: Number(unlock.until) };
@@ -921,16 +938,18 @@ export async function lockedNotification() {
     return known.get(key)!;
   };
 }
-// Ids of all pages behind a PIN the person has not entered, or below a
-// protected page of a space this session has not unlocked (#950).
+// Ids of all pages behind a PIN the person has not entered (for API tokens
+// and AI clients: every PIN journal), or below a protected page of a space
+// this session has not unlocked (#950).
 // `titles`: protected pages stay in (search, whose index holds only their
 // titles – lib/search-index.ts).
 export async function lockedPageIds(user: Identity, workspaceId: string, options: { titles?: boolean } = {}) {
   const pinned = (await all<{ id: string }>(
     `SELECT p.id FROM pages p JOIN journal_settings s ON s.page_id=p.id
      WHERE p.workspace_id=? AND s.lock_hash IS NOT NULL
-     AND NOT EXISTS(SELECT 1 FROM journal_unlocks u WHERE u.page_id=p.id AND u.user_id=? AND u.until>?)`,
+     AND (?=1 OR NOT EXISTS(SELECT 1 FROM journal_unlocks u WHERE u.page_id=p.id AND u.user_id=? AND u.until>?))`,
     workspaceId,
+    user.apiScope ? 1 : 0,
     user.id,
     Date.now(),
   )).map((r) => r.id);

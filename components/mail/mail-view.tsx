@@ -4,11 +4,12 @@
 // folder or the unified inbox (newest first, conversations, paged, synced
 // on open and kept current with IDLE) next to the reader – on phones one
 // after the other – the editor, search (cache at once, then the server),
-// and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c and /. Loaded on
+// and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c, / and Enter (a
+// draft: back into the editor, flowplan#1409). Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowClockwise, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { envelopeKey, isFlagged, isUnread, threadRows, type ListedEnvelope, type ThreadRow } from "@/lib/mail-app/inbox";
@@ -21,18 +22,46 @@ import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
 import { devicePrefs, installMailBackground } from "./background";
 import { folderName } from "./folder-icon";
-import { blankDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
+import { blankDraft, editDraft, MailCompose, replyDraft, type ComposeDraft } from "./mail-compose";
+import { isEditableDraft } from "@/lib/mail-app/draft";
 import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-actions";
 import { pendingMailCardOpen, pendingMailCompose, subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
 import { haptic } from "@/lib/haptics";
 import { MailSettingsDialog } from "./mail-settings";
-import { listKey, type SendJob } from "./runtime";
+import { listKey, type MailRuntime, type SendJob } from "./runtime";
+import type { Organiser } from "./organise";
+import { labelsOf } from "@/lib/mail-app/organise";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import { PasskeyOffer } from "./passkey-offer";
+import { TeamBadge, TeamViews, teamItemOf, useConversationKeys } from "./team-views";
+import { assignedTo, inTeamView } from "@/lib/mail-app/team-inbox";
 import "@/app/mail.css";
+
+// A conversation of several mails (./mail-thread.tsx), loaded when the first opens.
+const MailConversation = lazy(() => import("./mail-thread"));
+// Organising (components/mail/organise.ts, organise-ui.tsx): loaded with
+// the screen, its dialogs only when one opens.
+const ScheduledDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.ScheduledDialog })));
+const RulesDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.RulesDialog })));
+const SendLaterDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.SendLaterDialog })));
+const SnoozeDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.SnoozeDialog })));
+const OverdueBar = lazy(() => import("./organise-ui").then((m) => ({ default: m.OverdueBar })));
+function useOrganiser(runtime: MailRuntime): Organiser | null {
+  const [org, setOrg] = useState<Organiser | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import("./organise").then((m) => live && setOrg(m.organiser(runtime)));
+    return () => {
+      live = false;
+    };
+  }, [runtime]);
+  return org;
+}
+// The team inbox of a conversation in a shared mailbox (./team-inbox.tsx).
+const TeamPanel = lazy(() => import("./team-inbox"));
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (
@@ -46,6 +75,8 @@ function MailScreen({ place }: { place: MailPlace }) {
   const t = useT();
   const { runtime, snapshot } = useMail();
   useEffect(() => installMailBackground(runtime), [runtime]);
+  // Sending later, snoozing, reminders and rules work while unlocked.
+  useOrganiser(runtime);
   let content;
   if (snapshot.phase === "loading")
     content = (
@@ -95,6 +126,7 @@ function MessageRow({
   selected,
   unified,
   accounts,
+  team,
   onOpen,
   onMenu,
 }: {
@@ -102,6 +134,8 @@ function MessageRow({
   selected: boolean;
   unified: boolean;
   accounts: MailAccount[];
+  // A shared mailbox's team inbox: to whom it is assigned, its status.
+  team?: ReactNode;
   onOpen: (e: ListedEnvelope) => void;
   onMenu: (row: ThreadRow, x: number, y: number, from: HTMLElement) => void;
 }) {
@@ -191,6 +225,12 @@ function MessageRow({
           {e.subject || t("(ohne Betreff)", "(no subject)")}
           {row.attachments && <Paperclip size={13} aria-label={t("Mit Anhang", "With attachment")} />}
           {row.flagged && <Flag size={13} weight="fill" className="mail-row-flag" aria-label={t("Markiert", "Flagged")} />}
+          {labelsOf(e.flags).map((label) => (
+            <span key={label} className="mail-row-label">
+              {label}
+            </span>
+          ))}
+          {team}
         </span>
         {(e.snippet || account) && (
           <span className="mail-row-snippet">
@@ -215,7 +255,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [settingsOpen, setSettingsOpen] = useState<boolean | "passkey">(false);
   const [link, setLink] = useState<{ action: MailLinkAction; envelope: ListedEnvelope; mail: ParsedMail } | null>(null);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown } | null>(null);
+  const [results, setResults] = useState<{ query: string; envelopes: ListedEnvelope[]; done: boolean; error?: unknown; all?: { done: number; total: number } } | null>(null);
+  // Search in every folder (components/mail/organise.ts searchAll).
+  const [allFolders, setAllFolders] = useState(false);
+  const keepSearch = useRef(false);
+  const org = useOrganiser(runtime);
+  const [scheduledOpen, setScheduledOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [sendLater, setSendLater] = useState<{ draft: ComposeDraft; message: OutgoingMessage; account: MailAccount } | null>(null);
+  const [snoozing, setSnoozing] = useState<ListedEnvelope[] | null>(null);
   const [extra, setExtra] = useState<ListedEnvelope | null>(null);
   // A row's context menu, and the row link to focus again when it closes.
   const [rowMenu, setRowMenu] = useState<{ row: ThreadRow; x: number; y: number; from: HTMLElement } | null>(null);
@@ -230,8 +278,12 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // The folder's list: from the cache at once, then synced.
   useEffect(() => {
     if (!known || !accounts.length) return;
-    setResults(null);
-    setQuery("");
+    // Opening a hit of "Alle Ordner" in its folder keeps the hits.
+    if (keepSearch.current) keepSearch.current = false;
+    else {
+      setResults(null);
+      setQuery("");
+    }
     void runtime.openList(place.account, place.folder).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime, place.account, place.folder, known, accounts.length]);
@@ -289,8 +341,27 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       runtime.onSendFailed = (_job, error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
     };
   }, [runtime, t, ctx.boot]);
+  // Notices of organising: sent later, back from snoozing, no answer.
+  useEffect(() => {
+    if (!org) return;
+    org.onNotice = (notice) => showToast({ text: notice.text, tone: notice.kind === "sendFailed" ? "error" : "info", ...(notice.kind === "followUp" || notice.kind === "sendFailed" ? { action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) } } : {}) });
+    return () => {
+      org.onNotice = null;
+    };
+  }, [org, t]);
+  const schedule = async (at: number) => {
+    if (!sendLater || !org) return;
+    const { draft, message, account } = sendLater;
+    await org.schedule({ accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 }, at);
+    setCompose(null);
+    setSendLater(null);
+    showToast({
+      text: t(`Geplant für ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`, `Scheduled for ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`),
+      action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) },
+    });
+  };
   const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
-    const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered };
+    const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
     sendDrafts.current.set(job, draft);
     setCompose(null);
     const seconds = snapshot.settings.undoSeconds;
@@ -312,6 +383,34 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   };
 
   const rows = useMemo(() => threadRows(results ? results.envelopes : (list?.envelopes ?? []), { threads: prefs.threads && !results }), [results, list, prefs.threads]);
+  // The team inbox (#1442): in a shared mailbox the views Meine, Offen …;
+  // its rows (also in "Alle Posteingänge") show assignee and status.
+  const teamShare = unified ? null : (snapshot.shares[place.account] ?? null);
+  const anyShared = accounts.some((a) => !!snapshot.shares[a.id]);
+  const convKeys = useConversationKeys(rows, anyShared);
+  const teamView = teamShare && !results ? (snapshot.teamViews[place.account] ?? "all") : "all";
+  const listRows = useMemo(
+    () => (teamView === "all" ? rows : rows.filter((r) => inTeamView(teamView, teamItemOf(snapshot.teams[place.account]?.inbox, convKeys, r), r.latest.date, ctx.userId))),
+    [rows, teamView, snapshot.teams, place.account, convKeys, ctx.userId],
+  );
+  // "Dir zugewiesen": said once per unlock for each shared mailbox.
+  const announced = useRef(new Set<string>());
+  useEffect(() => {
+    for (const a of accounts) {
+      const team = snapshot.teams[a.id];
+      if (!team || announced.current.has(a.id)) continue;
+      announced.current.add(a.id);
+      const n = assignedTo(team.inbox, ctx.userId);
+      if (n)
+        showToast({
+          text: n === 1 ? t(`1 Unterhaltung in „${accountLabel(a)}“ ist dir zugewiesen.`, `1 conversation in “${accountLabel(a)}” is assigned to you.`) : t(`${n} Unterhaltungen in „${accountLabel(a)}“ sind dir zugewiesen.`, `${n} conversations in “${accountLabel(a)}” are assigned to you.`),
+          action: { label: t("Anzeigen", "Show"), run: () => {
+            runtime.setTeamView(a.id, "mine");
+            ctx.navigate(mailHash({ account: a.id, folder: INBOX }));
+          } },
+        });
+    }
+  }, [snapshot.teams, accounts, ctx, runtime, t]);
   const messageAccount = unified ? place.messageAccount : place.account;
   const selectedKey = place.uid && messageAccount ? envelopeKey({ account: messageAccount, folder: unified ? INBOX : place.folder, uid: place.uid }) : null;
   const selectedRow = rows.find((r) => r.messages.some((m) => envelopeKey(m) === selectedKey)) ?? null;
@@ -333,14 +432,28 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   const open = useCallback(
     (e: ListedEnvelope | null) => {
+      // A hit of "Alle Ordner" in another folder opens there, the hits stay.
+      if (e && results?.all && (unified || e.folder !== place.folder || e.account !== place.account)) {
+        keepSearch.current = true;
+        ctx.navigate(mailHash({ account: e.account, folder: e.folder, uid: e.uid }));
+        return;
+      }
       ctx.navigate(e ? mailHash({ account: unified ? UNIFIED : e.account, folder: e.folder, uid: e.uid, messageAccount: unified ? e.account : null }) : mailHash({ account: place.account, folder: place.folder }));
     },
-    [ctx, unified, place.account, place.folder],
+    [ctx, unified, place.account, place.folder, results?.all],
   );
 
   const runSearch = (text: string) => {
     const q = text.trim();
     if (!q) return setResults(null);
+    if (allFolders && org) {
+      setResults({ query: q, envelopes: [], done: false, all: { done: 0, total: 0 } });
+      org
+        .searchAll(place.account, q, (hits, done, total) => setResults((r) => (r && r.query === q ? { ...r, envelopes: hits, all: { done, total } } : r)))
+        .then((found) => setResults((r) => (r && r.query === q ? { ...r, envelopes: found, done: true } : r)))
+        .catch((error) => setResults((r) => (r && r.query === q ? { ...r, done: true, error } : r)));
+      return;
+    }
     setResults({ query: q, envelopes: [], done: false });
     runtime
       .search(place.account, place.folder, q, (local) => setResults((r) => (r && r.query === q && !r.done ? { ...r, envelopes: local } : r)))
@@ -363,6 +476,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     if (selected) replyTo(kind, mail, selected, aiText);
   };
 
+  // A saved draft opens in the editor (flowplan#1409), as the whole message
+  // (a large one was opened without its attachments), and leaves the reader:
+  // the next save replaces it with a new copy.
+  const draftish = (e: ListedEnvelope) => isEditableDraft(e, runtime.folderOf(e.account, "drafts")?.path);
+  const editDraftOf = (envelope: ListedEnvelope) => {
+    if (compose?.saved && compose.accountId === envelope.account && compose.saved.folder === envelope.folder && compose.saved.uid === envelope.uid) return;
+    void runtime
+      .message(envelope.account, envelope.folder, envelope.uid, { full: true })
+      .then((full) => {
+        setCompose(editDraft(full, envelope, runtime.account(envelope.account)));
+        if (selected && envelopeKey(selected) === envelopeKey(envelope)) open(null);
+      })
+      .catch((error) => ctx.notifyError(mailErrorText(error, t, ctx.boot)));
+  };
+  const openRow = (e: ListedEnvelope) => (draftish(e) ? editDraftOf(e) : open(e));
+
   const onLink = (action: MailLinkAction, mail: ParsedMail) => {
     if (!selected) return;
     setLink({ action, envelope: selected, mail });
@@ -371,15 +500,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // The open mail's row left the folder: the next one, as in the reader.
   const closeRow = (row: ThreadRow) => {
     if (!selectedRow || row.key !== selectedRow.key) return;
-    const index = rows.findIndex((r) => r === selectedRow);
-    const next = rows[index + 1] ?? rows[index - 1];
+    const index = listRows.findIndex((r) => r === selectedRow);
+    const next = listRows[index + 1] ?? listRows[index - 1];
     open(ctx.phone ? null : (next?.latest ?? null));
   };
 
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
-  const stateRef = useRef({ rows, selected, compose, link, settingsOpen, reply });
-  stateRef.current = { rows, selected, compose, link, settingsOpen, reply };
+  const stateRef = useRef({ rows: listRows, selected, compose, link, settingsOpen, reply, draftish, editDraftOf });
+  stateRef.current = { rows: listRows, selected, compose, link, settingsOpen, reply, draftish, editDraftOf };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -436,6 +565,11 @@ function MailWorkspace({ place }: { place: MailPlace }) {
         case "Escape":
           if (e) open(null);
           break;
+        case "Enter":
+          // An open draft: continue writing it (a focused row or button does its own thing).
+          if (!e || !s.draftish(e) || target?.closest("a,button,summary")) return;
+          s.editDraftOf(e);
+          break;
         default:
           return;
       }
@@ -479,6 +613,15 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const phoneReader = ctx.phone && !!place.uid;
   const loading = !!list?.loading;
   const listError = list?.error;
+  const planned = snapshot.organise;
+  const plannedCount = planned.scheduled.length + planned.snoozed.length + planned.followUps.filter((f) => f.fired).length;
+  // Above the open conversation; on phones below it (the back button stays on top).
+  const teamPanel =
+    selected && selectedRow && snapshot.shares[selected.account] ? (
+      <Suspense fallback={null}>
+        <TeamPanel key={envelopeKey(selectedRow.messages[0])} accountId={selected.account} row={selectedRow} convKey={convKeys.get(selectedRow.key) ?? null} />
+      </Suspense>
+    ) : null;
 
   return (
     <div className="mail-workspace" data-reader={place.uid ? "" : undefined}>
@@ -491,6 +634,13 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             </div>
             <div className="mail-list-tools">
               <IconButton label={t("Aktualisieren", "Refresh")} icon={<ArrowClockwise size={18} className={loading ? "spin" : undefined} />} onClick={() => void runtime.refresh(place.account, place.folder).catch(() => undefined)} />
+              {plannedCount > 0 ? (
+                <Button size="sm" variant="ghost" icon={<ClockCountdown size={18} />} aria-label={t(`Geplant: ${plannedCount}`, `Scheduled: ${plannedCount}`)} onClick={() => setScheduledOpen(true)}>
+                  {plannedCount}
+                </Button>
+              ) : (
+                <IconButton label={t("Geplant", "Scheduled")} icon={<ClockCountdown size={18} />} onClick={() => setScheduledOpen(true)} />
+              )}
               <IconButton label={t("Mail-Einstellungen", "Mail settings")} icon={<GearSix size={18} />} onClick={() => setSettingsOpen(true)} />
               <Button variant="primary" size="sm" icon={<NotePencil size={16} />} onClick={() => setCompose(blankDraft(account ?? accounts[0]))}>
                 {t("Verfassen", "Compose")}
@@ -536,11 +686,18 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               />
             )}
           </form>
+          <label className="checkbox-label mail-check mail-search-scope">
+            <input type="checkbox" checked={allFolders} onChange={(e) => setAllFolders(e.target.checked)} />
+            {t("In allen Ordnern suchen", "Search all folders")}
+          </label>
+          {org && <Suspense fallback={null}><OverdueBar org={org} /></Suspense>}
           {results && (
             <p className="mail-list-note muted" role="status">
               {results.error
                 ? mailErrorText(results.error, t, ctx.boot)
-                : !results.done
+                : !results.done && results.all
+                  ? t(`Suche in allen Ordnern … (${results.all.done} von ${results.all.total}, ${results.envelopes.length} gefunden)`, `Searching all folders … (${results.all.done} of ${results.all.total}, ${results.envelopes.length} found)`)
+                  : !results.done
                   ? t(`Suche auf dem Server … (${results.envelopes.length} hier gefunden)`, `Searching the server … (${results.envelopes.length} found here)`)
                   : results.envelopes.length === 1
                     ? t("1 Treffer", "1 result")
@@ -555,18 +712,31 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               </button>
             </p>
           ) : null}
-          {rows.length === 0 && !loading && !listError ? (
-            <EmptyState size="sm" icon={<EnvelopeSimple />} title={results ? t("Nichts gefunden", "Nothing found") : t("Keine Mails", "No mail")} />
+          {teamShare && !results && (
+            <TeamViews view={teamView} rows={rows} inbox={snapshot.teams[place.account]?.inbox} keys={convKeys} me={ctx.userId} onView={(v) => runtime.setTeamView(place.account, v)} />
+          )}
+          {listRows.length === 0 && !loading && !listError ? (
+            <EmptyState
+              size="sm"
+              icon={<EnvelopeSimple />}
+              title={results ? t("Nichts gefunden", "Nothing found") : teamView !== "all" ? t("Keine Unterhaltungen in dieser Ansicht", "No conversations in this view") : t("Keine Mails", "No mail")}
+              text={teamView !== "all" && list?.more ? t("Gezählt werden die geladenen Mails.", "Only the loaded mail counts.") : undefined}
+            />
           ) : (
             <ul className="mail-list" ref={listRef} aria-busy={loading || undefined}>
-              {rows.map((row) => (
+              {listRows.map((row) => (
                 <MessageRow
                   key={row.key}
                   row={row}
                   unified={unified}
                   accounts={accounts}
+                  team={
+                    snapshot.shares[row.latest.account] ? (
+                      <TeamBadge item={teamItemOf(snapshot.teams[row.latest.account]?.inbox, convKeys, row)} latest={row.latest.date} members={snapshot.shares[row.latest.account].members} me={ctx.userId} />
+                    ) : undefined
+                  }
                   selected={!!selectedRow && row.key === selectedRow.key}
-                  onOpen={open}
+                  onOpen={openRow}
                   onMenu={(r, x, y, from) => setRowMenu({ row: r, x, y, from })}
                 />
               ))}
@@ -588,7 +758,29 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       )}
       {(!ctx.phone || phoneReader) && (
         <section className="mail-reader-pane" aria-label={t("Mail", "Mail")}>
-          {selected ? (
+          {!ctx.phone && teamPanel}
+          {selected && selectedRow && selectedRow.messages.length > 1 ? (
+            <Suspense
+              fallback={
+                <p className="muted mail-reader-loading" role="status">
+                  {t("Wird geladen …", "Loading …")}
+                </p>
+              }
+            >
+              <MailConversation
+                key={envelopeKey(selectedRow.messages[0])}
+                row={selectedRow}
+                selected={selected}
+                onBack={ctx.phone ? () => open(null) : undefined}
+                onReply={(kind, mail, envelope, aiText) => replyTo(kind, mail, envelope, aiText)}
+                onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
+                onOpen={open}
+                onClosed={() => closeRow(selectedRow)}
+                onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
+                editDraft={(m) => (draftish(m) ? () => editDraftOf(m) : undefined)}
+              />
+            </Suspense>
+          ) : selected ? (
             <MailReader
               key={envelopeKey(selected)}
               envelope={selected}
@@ -596,6 +788,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               onReply={reply}
               onLink={onLink}
               onClosed={() => selectedRow && closeRow(selectedRow)}
+              onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
+              onEdit={draftish(selected) ? () => editDraftOf(selected) : undefined}
             />
           ) : place.uid ? (
             <p className="muted mail-reader-loading" role="status">
@@ -604,6 +798,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           ) : (
             <EmptyState size="sm" icon={<EnvelopeSimple />} title={t("Keine Mail ausgewählt", "No mail selected")} text={t("J und K gehen durch die Liste, C schreibt eine neue.", "J and K go through the list, C writes a new one.")} />
           )}
+          {ctx.phone && teamPanel}
         </section>
       )}
       {rowMenu && (
@@ -616,16 +811,45 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             setRowMenu(null);
             if (from.isConnected) from.focus({ preventScroll: true });
           }}
-          onOpen={open}
+          onOpen={openRow}
           onReply={replyTo}
           onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
           onLeaves={() => closeRow(rowMenu.row)}
+          onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
         />
       )}
-      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} />}
+      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} onSchedule={org ? (draft, message, account) => setSendLater({ draft, message, account }) : undefined} />}
       {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {link && link.action !== "card" && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
-      {settingsOpen && <MailSettingsDialog focus={settingsOpen === "passkey" ? "passkey" : undefined} onClose={() => setSettingsOpen(false)} onPrefs={setPrefs} />}
+      {settingsOpen && (
+        <MailSettingsDialog
+          focus={settingsOpen === "passkey" ? "passkey" : undefined}
+          onClose={() => setSettingsOpen(false)}
+          onPrefs={setPrefs}
+          onRules={() => {
+            setSettingsOpen(false);
+            setRulesOpen(true);
+          }}
+        />
+      )}
+      {org && (
+        <Suspense fallback={null}>
+          {scheduledOpen && <ScheduledDialog org={org} onClose={() => setScheduledOpen(false)} />}
+          {rulesOpen && <RulesDialog org={org} onClose={() => setRulesOpen(false)} />}
+          {sendLater && <SendLaterDialog onPick={schedule} onClose={() => setSendLater(null)} />}
+          {snoozing && (
+            <SnoozeDialog
+              org={org}
+              messages={snoozing}
+              onDone={() => {
+                const row = rows.find((r) => r.messages.some((m) => snoozing.some((s) => envelopeKey(s) === envelopeKey(m))));
+                if (row) closeRow(row);
+              }}
+              onClose={() => setSnoozing(null)}
+            />
+          )}
+        </Suspense>
+      )}
       {editing && <AccountDialog account={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );

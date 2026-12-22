@@ -36,6 +36,10 @@ const PENDING_MAX = 500;
 const uuid = z.string().uuid();
 const b64 = (max: number) => z.string().max(max).regex(/^[A-Za-z0-9+/]*={0,2}$/);
 const shareData = z.object({ alg: z.literal("AES-256-GCM"), v: z.number().int().min(1).max(10), iv: b64(32), ct: b64(MAIL_SHARE_MAX_BYTES) }).strict();
+// The team inbox (#1442, lib/mail-share-inbox.ts): assignments, statuses and
+// internal notes of a shared mailbox, one encrypted document.
+export const MAIL_SHARE_INBOX_MAX_BYTES = 512 * 1024;
+export const shareInboxData = z.object({ alg: z.literal("AES-256-GCM"), v: z.number().int().min(1).max(10), iv: b64(32), ct: b64(MAIL_SHARE_INBOX_MAX_BYTES) }).strict();
 const keyFor = z.object({ userId: uuid, sealed: sealedKey }).strict();
 
 type ShareRow = {
@@ -98,6 +102,17 @@ async function requireOwner(user: Pick<Identity, "id">, shareId: string) {
 async function requireHolder(user: Pick<Identity, "id">, share: ShareRow) {
   if (!(await one("SELECT 1 FROM mail_share_keys WHERE share_id=? AND user_id=? AND key_version=?", share.id, user.id, share.key_version)))
     throw new HttpError(409, "Dir fehlt der Schlüssel dieses Postfachs. Bitte neu laden.");
+}
+
+// The mailbox for someone holding its current key (the team inbox's writes).
+export async function requireMailShareHolder(user: Pick<Identity, "id">, shareId: string) {
+  const share = await requireAccess(user, shareId);
+  await requireHolder(user, share);
+  return { id: share.id, keyVersion: Number(share.key_version) };
+}
+export async function requireMailShareAccess(user: Pick<Identity, "id">, shareId: string) {
+  const share = await requireAccess(user, shareId);
+  return { id: share.id, keyVersion: Number(share.key_version) };
 }
 
 // Everyone with access to a mailbox: owner, people, the workspace's members.
@@ -221,7 +236,16 @@ const workspaceInput = z.object({ action: z.literal("workspace.set"), shareId: u
 const removeInput = z.object({ action: z.literal("people.remove"), shareId: uuid, userId: uuid }).strict();
 const sealInput = z.object({ action: z.literal("keys.seal"), shareId: uuid, keyVersion: z.number().int().min(1), keys: z.array(keyFor).min(1).max(PENDING_MAX) }).strict();
 const rotateInput = z
-  .object({ action: z.literal("rotate"), shareId: uuid, keyVersion: z.number().int().min(2), baseVersion: z.number().int().min(1), data: shareData, keys: z.array(keyFor).min(1).max(10000) })
+  .object({
+    action: z.literal("rotate"),
+    shareId: uuid,
+    keyVersion: z.number().int().min(2),
+    baseVersion: z.number().int().min(1),
+    data: shareData,
+    keys: z.array(keyFor).min(1).max(10000),
+    // The team inbox encrypted again with the new key (required when there is one).
+    inbox: z.object({ baseVersion: z.number().int().min(1), data: shareInboxData }).strict().optional(),
+  })
   .strict();
 const updateInput = z.object({ action: z.literal("update"), shareId: uuid, keyVersion: z.number().int().min(1), baseVersion: z.number().int().min(1), data: shareData }).strict();
 const deleteInput = z.object({ action: z.literal("delete"), shareId: uuid }).strict();
@@ -349,7 +373,11 @@ export async function mailShareCommand(user: Pick<Identity, "id">, input: unknow
         .sort();
       const given = [...new Set(b.keys.map((k) => k.userId))].sort();
       if (given.length !== b.keys.length || given.join() !== expected.join()) throw conflict();
+      if (b.inbox && sizeOf(b.inbox.data) > MAIL_SHARE_INBOX_MAX_BYTES) throw new HttpError(413, "Die Zuweisungen und Notizen dieses Postfachs sind zu groß.");
       await transaction(async () => {
+        // The team inbox moves to the new key with it, from the version read.
+        const inbox = await one<{ version: number }>("SELECT version FROM mail_share_inbox WHERE share_id=?", share.id);
+        if (inbox ? !b.inbox || b.inbox.baseVersion !== Number(inbox.version) : b.inbox) throw conflict();
         const changed = await run(
           "UPDATE mail_shares SET key_version=?,version=version+1,rotate_pending=0,ciphertext=?,size=?,updated_at=? WHERE id=? AND key_version=? AND version=?",
           b.keyVersion,
@@ -361,6 +389,18 @@ export async function mailShareCommand(user: Pick<Identity, "id">, input: unknow
           share.version,
         );
         if (!Number(changed.changes)) throw conflict();
+        if (b.inbox) {
+          const moved = await run(
+            "UPDATE mail_share_inbox SET key_version=?,version=version+1,ciphertext=?,size=?,updated_at=? WHERE share_id=? AND version=?",
+            b.keyVersion,
+            JSON.stringify(b.inbox.data),
+            sizeOf(b.inbox.data),
+            now,
+            share.id,
+            b.inbox.baseVersion,
+          );
+          if (!Number(moved.changes)) throw conflict();
+        }
         await run("DELETE FROM mail_share_keys WHERE share_id=?", share.id);
         for (const k of b.keys)
           await run("INSERT INTO mail_share_keys(share_id,user_id,key_version,sealed,created_at) VALUES(?,?,?,?,?)", share.id, k.userId, b.keyVersion, JSON.stringify(k.sealed), now);

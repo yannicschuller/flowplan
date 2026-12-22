@@ -10,6 +10,7 @@
 // Reading follows the record (requireRow: page, journal PIN, private
 // records); writing needs edit rights on it. Table record_entries
 // (lib/db.ts migrateRecordEntries).
+import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requireRow } from "./row-documents";
@@ -119,20 +120,34 @@ export async function addRecordEntry(user: Identity, input: { pageId: string; ro
   return present(await entryOf(input.rowId, entryId))!;
 }
 
+async function attachedMails(rowId: string) {
+  return (await all<{ id: string; mail: string | null }>("SELECT id,mail FROM record_entries WHERE row_id=? AND kind='mail'", rowId)).flatMap((e) => {
+    try {
+      const card = mailCardAttrs(JSON.parse(e.mail || "null"));
+      return card ? [{ id: e.id, card }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+const sameMail = (a: MailCardAttrs, b: MailCardAttrs) => a.account === b.account && a.folder === b.folder && (b.message ? a.message === b.message : a.uid === b.uid);
+
+// Two records become one (lib/contact-duplicates.ts): the entries follow, a
+// mail attached to both stays once.
+export async function mergeRecordEntries(from: string, to: string) {
+  const kept = await attachedMails(to);
+  for (const e of await attachedMails(from)) if (kept.some((k) => sameMail(k.card, e.card))) await run("DELETE FROM record_entries WHERE id=?", e.id);
+  await run("UPDATE record_entries SET row_id=? WHERE row_id=?", to, from);
+}
+
 // A mail attached to a record on purpose ("An Eintrag anhängen"): the
 // card's attributes; the same mail once per record.
 export async function attachRecordMail(user: Identity, input: { pageId: string; rowId: string; card: Record<string, unknown> }): Promise<RecordEntry> {
   const { page } = await requireRow(user, input.pageId, input.rowId, true);
   const card = mailCardAttrs(input.card);
   if (!card) throw new HttpError(400, "Ungültige Eingabe.");
-  for (const e of await all<{ id: string; mail: string | null }>("SELECT id,mail FROM record_entries WHERE row_id=? AND kind='mail'", input.rowId)) {
-    let known: MailCardAttrs | null = null;
-    try {
-      known = mailCardAttrs(JSON.parse(e.mail || "null"));
-    } catch {}
-    if (known && known.account === card.account && known.folder === card.folder && (card.message ? known.message === card.message : known.uid === card.uid))
-      return present(await entryOf(input.rowId, e.id))!;
-  }
+  const known = (await attachedMails(input.rowId)).find((e) => sameMail(e.card, card));
+  if (known) return present(await entryOf(input.rowId, known.id))!;
   await assertRoom(input.rowId);
   const entryId = id();
   const now = Date.now();
@@ -170,4 +185,42 @@ export async function deleteRecordEntry(user: Identity, input: { pageId: string;
   await run("DELETE FROM record_entries WHERE id=?", e.id);
   await refreshRecordContacts(page.id, [input.rowId]);
   return { ok: true };
+}
+
+// ---- The workspace archive (lib/archive-extras.ts) ----
+
+export const archivedEntrySchema = z.object({
+  row_id: z.uuid(),
+  kind: z.enum(ENTRY_KINDS),
+  at: z.number().int(),
+  text: z.string().max(ENTRY_TEXT_MAX).default(""),
+  mail: z.record(z.string(), z.unknown()).optional(),
+});
+export type ArchivedEntry = z.infer<typeof archivedEntrySchema>;
+export async function archivedEntries(pageId: string): Promise<ArchivedEntry[]> {
+  return (await all<Stored>("SELECT *,NULL AS name FROM record_entries WHERE page_id=? ORDER BY at", pageId)).flatMap((e) => {
+    const entry = present(e);
+    return entry ? [{ row_id: e.row_id, kind: entry.kind, at: Number(e.at), text: entry.text, ...(entry.mail ? { mail: { ...entry.mail } } : {}) }] : [];
+  });
+}
+// Imported entries belong to nobody: who noted them is not in the archive.
+export async function importEntries(pageId: string, entries: readonly ArchivedEntry[], rows: ReadonlyMap<string, string>) {
+  const now = Date.now();
+  for (const e of entries) {
+    const rowId = rows.get(e.row_id);
+    const mail = e.kind === "mail" ? mailCardAttrs(e.mail) : null;
+    if (!rowId || (e.kind === "mail" && !mail)) continue;
+    await run(
+      "INSERT INTO record_entries(id,page_id,row_id,kind,at,text,mail,user_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,NULL,?,?)",
+      id(),
+      pageId,
+      rowId,
+      e.kind,
+      e.at,
+      cleanText(e.text),
+      mail ? JSON.stringify(mail) : null,
+      now,
+      now,
+    );
+  }
 }

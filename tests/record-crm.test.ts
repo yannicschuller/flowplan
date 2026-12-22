@@ -212,3 +212,80 @@ test("the history: entries, linked appointments the reader may see, tasks; next 
   assert.ok(history.lastContact);
   await assert.rejects(recordHistory(stranger.identity, contacts, anna), (e: { status?: number }) => e.status === 403 || e.status === 404);
 });
+
+test("stored values: nothing private, nothing from spaces or properties not open to everyone", async () => {
+  const cellsOf = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
+  const setFields = async (pageId: string, fields: Field[]) => await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields, views: (await database(pageId)).views });
+  const ben = (await act({ action: "row.create", pageId: contacts, cells: { title: "Ben" } })).id as string;
+  const meetings = (await one<{ id: string }>("SELECT id FROM pages WHERE title='Termine' AND workspace_id=?", wid))!.id;
+  const soon = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  const hidden = (await act({ action: "row.create", pageId: meetings, cells: { title: "Vertraulich", when: soon(2), who: [ben] } })).id as string;
+  assert.equal((await cellsOf(ben)).next, soon(2));
+  await act({ action: "row.access", pageId: meetings, rowId: hidden, access: "private", grants: [] });
+  await refreshRecordContacts(contacts, [ben]);
+  assert.equal((await cellsOf(ben)).next, undefined, "a private record's date does not show");
+  assert.deepEqual((await recordHistory(viewer.identity, contacts, ben)).linked, []);
+  assert.equal((await recordHistory(viewer.identity, contacts, ben)).nextStep, null);
+  assert.equal((await recordHistory(owner.identity, contacts, ben)).nextStep?.title, "Vertraulich", "its owner sees it in the history");
+
+  // A calendar in a private space.
+  const secret = id();
+  await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,'private',?)", secret, wid, "Privat", owner.id);
+  const own = (await act({ action: "page.create", workspaceId: wid, spaceId: secret, kind: "database", title: "Eigene Termine" })).id as string;
+  const link: Field[] = [
+    { id: "title", name: "Titel", type: "text" },
+    { id: "when", name: "Wann", type: "date" },
+    { id: "who", name: "Kontakt", type: "relation", relationPage: contacts },
+  ];
+  await setFields(own, link);
+  await act({ action: "row.create", pageId: own, cells: { title: "Nur ich", when: soon(4), who: [ben] } });
+  assert.equal((await cellsOf(ben)).next, undefined);
+  await processRecordContacts();
+  assert.equal((await cellsOf(ben)).next, undefined, "nor after the round");
+  assert.equal((await recordHistory(viewer.identity, contacts, ben)).nextStep, null);
+  // Opened to the workspace it counts.
+  await run("UPDATE spaces SET visibility='team' WHERE id=?", secret);
+  await refreshRecordContacts(contacts, [ben]);
+  assert.equal((await cellsOf(ben)).next, soon(4));
+  // A date only some may read counts for nobody, and shows only to them.
+  await setFields(own, link.map((f) => (f.id === "when" ? { ...f, access: { read: "owners" } } : f)) as never);
+  await refreshRecordContacts(contacts, [ben]);
+  assert.equal((await cellsOf(ben)).next, undefined);
+  assert.deepEqual((await recordHistory(viewer.identity, contacts, ben)).linked, []);
+});
+
+test("entries go to the trash with the record, come back, and are gone with it; they move to another database", async () => {
+  const count = async (rid: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM record_entries WHERE row_id=?", rid))!.n);
+  const cara = (await act({ action: "row.create", pageId: contacts, cells: { title: "Cara" } })).id as string;
+  await entries.addRecordEntry(owner.identity, { pageId: contacts, rowId: cara, kind: "note", at: "2026-11-01T08:00:00Z", text: "Notiz" });
+  await act({ action: "row.delete", pageId: contacts, rowId: cara });
+  assert.equal(await count(cara), 0);
+  await act({ action: "row.trash.restore", trashId: cara });
+  const [back] = await entries.recordEntries(owner.identity, contacts, cara);
+  assert.equal(back.text, "Notiz");
+  assert.equal(back.by.name, "Olivia");
+  // Moved: the entry belongs to the other database, so it survives this one.
+  const other = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Archiv" })).id as string;
+  await act({ action: "rows.transfer", pageId: contacts, rowIds: [cara], targetPageId: other, mode: "move" });
+  assert.equal((await one<{ page_id: string }>("SELECT page_id FROM record_entries WHERE row_id=?", cara))?.page_id, other);
+  await act({ action: "row.delete", pageId: other, rowId: cara });
+  await act({ action: "row.trash.purge", trashId: cara });
+  assert.equal(await count(cara), 0);
+});
+
+test("a deleted account's entries stay without the person; the workspace archive carries the entries", async () => {
+  const { exportArchive, importArchive } = await import("../lib/archive");
+  const eva = await person("Eva");
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", wid, eva.id);
+  await entries.addRecordEntry(eva.identity, { pageId: contacts, rowId: anna, kind: "call", at: "2026-11-15T08:00:00Z", text: "Evas Anruf" });
+  const archive = await exportArchive(owner.identity, wid);
+  const target = await createWorkspace(owner.id, "Kopie");
+  await importArchive(owner.identity, target, archive);
+  const copied = await all<{ text: string; kind: string; mail: string | null; user_id: string | null }>("SELECT e.text,e.kind,e.mail,e.user_id FROM record_entries e JOIN pages p ON p.id=e.page_id WHERE p.workspace_id=?", target);
+  assert.ok(copied.some((e) => e.text === "Evas Anruf" && e.user_id === null));
+  assert.ok(copied.some((e) => e.kind === "mail" && e.mail?.includes("Angebot")));
+  const { deleteInactiveAccount } = await import("../lib/account-deletion");
+  await deleteInactiveAccount(eva.id);
+  const kept = (await entries.recordEntries(owner.identity, contacts, anna)).find((e) => e.text === "Evas Anruf");
+  assert.deepEqual(kept?.by, { id: null, name: null });
+});

@@ -60,3 +60,12 @@ export function setMailAvailable(value: boolean) {
   for (const listener of listeners) listener();
 }
 export const mailAvailable = () => available;
+
+// The mail client's settings and the person (the workspace sets them with
+// the above), so a screen outside the Mail tab can reach the mail runtime:
+// serial mail on a database view (#1441, components/mail/serial-mail-dialog.tsx).
+let client: { boot: import("./mail-client-config").MailClientBoot; userId: string } | null = null;
+export function setMailClient(next: typeof client) {
+  client = next;
+}
+export const mailClient = () => client;

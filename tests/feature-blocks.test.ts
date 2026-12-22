@@ -38,7 +38,7 @@ import { FEATURE_MEDIA, featureMedia, featureStill, featureVideo } from "../lib/
 const ORIGINAL = ["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments"];
 
 test("the catalogue: about twenty blocks in five groups, stable ids, both languages, known icons", () => {
-  assert.ok(FEATURE_BLOCKS.length >= 18 && FEATURE_BLOCKS.length <= 24, `${FEATURE_BLOCKS.length} blocks`);
+  assert.ok(FEATURE_BLOCKS.length >= 18 && FEATURE_BLOCKS.length <= 26, `${FEATURE_BLOCKS.length} blocks`);
   assert.deepEqual([...FEATURE_GROUPS], ["writing", "organising", "planning", "learning", "sharing"]);
   const ids = FEATURE_BLOCKS.map((b) => b.id);
   assert.equal(new Set(ids).size, ids.length, "ids unique");

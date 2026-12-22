@@ -1,5 +1,5 @@
 ---
-keywords: Kontakte, CRM, Adressbuch, vCard, CardDAV, LDAP
+keywords: Kontakte, CRM, Adressbuch, vCard, CardDAV, LDAP, CSV, Dubletten, zusammenführen
 ---
 
 # Kontakte
@@ -43,16 +43,38 @@ Mit **@** im Text findest du Kontakte wie jeden anderen Eintrag. Fährst du übe
 
 Das Adressbuch-Symbol in der Werkzeugleiste der Datenbank öffnet das Menü **Kontakte**:
 
-- **vCard importieren (.vcf)**: Dateien aus Apple Kontakte, Google Kontakte, Outlook oder Thunderbird, vCard 2.1, 3.0 und 4.0, beliebig viele Kontakte je Datei (bis 5 MB). Name, Firma, Position, erste E-Mail, Telefon und Mobil, (geschäftliche) Adresse, Geburtstag, Kategorien als Tags, die Notiz als Text des Eintrags und eingebettete Fotos (JPEG/PNG bis 256 KB) werden übernommen. Fotos über einen Link lädt Flowplan nie nach. Eine Karte, die aus dieser Datenbank exportiert wurde, aktualisiert ihren Eintrag statt einen neuen anzulegen.
+- **vCard importieren (.vcf)**: Dateien aus Apple Kontakte, Google Kontakte, Outlook oder Thunderbird, vCard 2.1, 3.0 und 4.0, beliebig viele Kontakte je Datei (bis 5 MB). Name, Firma, Position, erste E-Mail, Telefon und Mobil, (geschäftliche) Adresse, Geburtstag, Kategorien als Tags, die Notiz als Text des Eintrags und eingebettete Fotos (JPEG/PNG bis 256 KB) werden übernommen. Fotos über einen Link lädt Flowplan nie nach. Eine Karte, die aus dieser Datenbank exportiert wurde, aktualisiert ihren Eintrag statt einen neuen anzulegen. {since=0.16.0} Ist die Firma eine Relation zu einer Firmen-Datenbank (wie in der [Vorlage CRM](/crm)), verknüpft der Import den Eintrag der Firma mit gleichem Namen und legt fehlende Firmen dort an, wenn du dort Einträge anlegen darfst; Export und CardDAV geben den Namen der verknüpften Firma als Firma aus.
 - **Alle als vCard exportieren** oder – bei ausgewählten Einträgen – **Auswahl als vCard exportieren**: eine `.vcf`-Datei (vCard 3.0) mit Notiz und Foto. Einzelne Kontakte über ⤓ auf der Kontaktkarte. Exporte enthalten nur Einträge und Eigenschaften, die du lesen darfst, und erscheinen im Sicherheitsprotokoll.
+
+## CSV importieren {since=0.16.0}
+
+Kontakte aus Google Kontakte, Outlook, Thunderbird oder einer Tabelle kommen als CSV über **Importieren → CSV, Excel, Numbers oder Markdown** in der Werkzeugleiste der Datenbank. Im Schritt [Spalten zuordnen](/import-export-versions#importieren) schlägt Flowplan für die üblichen Spalten der Adressbücher die Kontakt-Eigenschaft vor – „Given Name“ und „Vorname“ für Vorname, „E-mail 1 - Value“ und „E-Mail-Adresse“ für E-Mail, „Mobile Phone“ für Mobil, „Organization 1 - Name“ und „Firma“ für Firma und so weiter, „Notes“ als Text des Eintrags. Jede Spalte kannst du umstellen; eine zweite E-Mail- oder Telefonspalte wird zu einer neuen Eigenschaft oder bleibt draußen.
+
+Wie beim Tippen folgt der Titel den importierten Namen, ein voller Name im Titel füllt Vor- und Nachname, und Geburtstage wiederholen sich jährlich. Ist die Firma eine Relation, findet der Import die Firmen über ihren Namen; Firmen, die es noch nicht gibt, bleiben leer – importiere sie zuerst in die Firmen-Datenbank oder nimm den vCard-Import.
+
+## Dubletten finden und zusammenführen {since=0.16.0}
+
+**Kontakte → Dubletten finden** zeigt Kontakte, die wahrscheinlich dieselbe Person sind: gleiche E-Mail-Adresse (Groß- und Kleinschreibung zählt nicht), gleiche Telefonnummer (die letzten neun Ziffern, „+49 170 …“ und „0170 …“ sind gleich) oder ein ähnlicher Name (gleiche Wörter in anderer Reihenfolge, oder ab acht Buchstaben ein Buchstabe Unterschied wie „Meier“ und „Maier“). Jede Gruppe steht nebeneinander, Eigenschaft für Eigenschaft. Geprüft werden höchstens 5.000 Kontakte, und nur, was du lesen darfst.
+
+::: steps
+
+1. **Behalten** wählt den Eintrag, der bleibt (vorgewählt: einer aus dem LDAP-Verzeichnis, sonst der mit den meisten Angaben).
+2. Wo die Werte verschieden sind, wählst du je Eigenschaft den Wert, der bleiben soll. Leere Werte des bleibenden Eintrags füllt Flowplan aus den anderen. Relationen, Tags und Dateien werden zusammengelegt.
+3. **Zusammenführen**: Kommentare, Aktivität, Verlauf (Anrufe, Treffen, Notizen, angehängte Mails) und Zeiteinträge der anderen kommen zum bleibenden Eintrag, ihr Text wird unter seinen gehängt, ihr Foto übernommen, wenn er keins hat. Relationen anderer Einträge – auch in anderen Datenbanken, etwa ein Deal – zeigen danach auf den bleibenden Eintrag.
+
+:::
+
+Die zusammengeführten Einträge landen im Papierkorb und lassen sich 30 Tage lang wiederherstellen (ohne die Kommentare, die umgezogen sind). Links im Text anderer Seiten auf sie zeigen weiter auf den Eintrag im Papierkorb. Zusammenführen braucht das Recht, die Datenbank zu bearbeiten. Ein Kontakt aus dem LDAP-Verzeichnis kann nur der bleibende sein. **Überspringen** blendet eine Gruppe bis zum nächsten Öffnen aus.
 
 ## Als Adressbuch abonnieren (CardDAV)
 
 **Kontakte → Als Adressbuch abonnieren (CardDAV)** macht die Datenbank zu einem Adressbuch in Apple Kontakte, Thunderbird oder DAVx⁵ (Android) – **nur lesend**: Änderungen machst du in Flowplan.
 
 - **Zugang einrichten** zeigt Server, Benutzername und ein Passwort, das nur einmal angezeigt wird, dazu die Adresse des Adressbuchs. **Neues Passwort erzeugen** oder **Zugang beenden** beendet den alten Zugang.
+- {since=0.16.0} **Was das Adressbuch zeigt**: Den Namen immer, dazu nur, was du ankreuzt – Firma, Position, E-Mail, Telefon, Mobil, Adresse, Geburtstag, Tags, Notizen und Foto. Die Auswahl gilt für das Passwort und das Profil, die du danach erzeugst; zum Ändern ein neues Passwort erzeugen.
 - **Auf iPhone, iPad oder Mac einrichten** lädt ein Konfigurationsprofil mit dem CardDAV-Account (in der App über Safari; am Computer als QR-Code). Der Link gilt einmal und zehn Minuten.
 - Von Hand in Apple: **Einstellungen → Kontakte → Accounts → Account hinzufügen → Andere → CardDAV-Account** mit Server, Benutzername und Passwort. Die Erkennung läuft über `/.well-known/carddav`.
+- {since=0.16.0} **Nur lesen** heißt: Das Adressbuch beantwortet nur Abfragen (PROPFIND, REPORT, GET); Ändern, Anlegen und Löschen beantwortet es mit „nicht erlaubt“ (405).
 - **Rechte**: Jede Abfrage prüft deine Rechte neu. Du siehst nur Einträge und Eigenschaften, die du in Flowplan lesen darfst; verlierst du den Zugriff auf die Datenbank, liefert das Adressbuch nichts mehr.
 
 ## Kontakte aus dem LDAP-Verzeichnis

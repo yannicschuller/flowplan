@@ -62,6 +62,11 @@
 .record-mail-open:focus-visible {
   background: var(--hover);
 }
+/* An attached mail for people without the mail client: only the card. */
+div.record-mail-open {
+  background: transparent;
+  cursor: default;
+}
 .record-mail-dir {
   display: inline-flex;
   justify-content: center;
