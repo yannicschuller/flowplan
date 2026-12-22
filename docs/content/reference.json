@@ -1982,6 +1982,18 @@
         ]
       },
       {
+        "type": "trigger.flowlet.event",
+        "category": "trigger",
+        "name": [
+          "Flowlet-Ereignis",
+          "Flowlet event"
+        ],
+        "description": [
+          "Ein Flowlet in einer Seite oder auf der Startseite meldet eines seiner Ereignisse.",
+          "A Flowlet in a page or on the home page reports one of its events."
+        ]
+      },
+      {
         "type": "logic.if",
         "category": "logic",
         "name": [
@@ -2123,6 +2135,18 @@
         "description": [
           "Wendet eine Eintragsvorlage auf einen Eintrag an.",
           "Applies a record template to a record."
+        ]
+      },
+      {
+        "type": "action.flowlet.run",
+        "category": "records",
+        "name": [
+          "Flowlet-Aktion",
+          "Flowlet action"
+        ],
+        "description": [
+          "Führt eine Aktion aus, die ein Flowlet mitbringt: Sie erstellt oder ändert einen Eintrag der Datenbank, die du hier wählst – mit den Rechten der Person, als die der Workflow läuft.",
+          "Runs an action a Flowlet brings along: it creates or changes one record of the database you choose here – with the rights of the person the workflow runs as."
         ]
       },
       {
