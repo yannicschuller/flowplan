@@ -34,7 +34,7 @@ test("apply a theme in the settings, see it on the next page load, switch back",
 
   // Printed (also from the dark mode) the page keeps the print palette.
   await page.emulateMedia({ media: "print", colorScheme: "dark" });
-  await expect.poll(() => rootVar(page, "--text")).toBe("#111111");
+  await expect.poll(() => rootVar(page, "--text")).toMatch(/^#111(111)?$/);
   await page.emulateMedia({ media: "screen", colorScheme: "light" });
 
   // Rendered with the page: the variables and the switches are in the HTML.
