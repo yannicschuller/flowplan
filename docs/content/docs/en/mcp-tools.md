@@ -57,3 +57,7 @@ Over MCP, `test_workflow` only runs as a **dry run without outside connections**
 `set_my_features` hides (`hide`) or shows (`show`) blocks for you – with the same rules as **Settings → Features**: hiding takes along what needs the block, showing brings what it needs. What is switched off for the instance or the workspace can't be shown – that is refused. If you already have something of a hidden block, the answer names it under `warnings`; it is kept. `useDefault` goes back to the instance's default.
 
 `propose_instance_features` changes nothing on the instance – not even with an admin's token. It returns a [setup link](/feature-assistant#pass-it-on-as-a-link), a short summary and the same settings file: an admin opens the link signed in in the browser, checks the proposal and applies it there. That is why read tokens can use it too.
+
+## Flowlets {since=0.16.0}
+
+`list_flowlet_actions` lists the actions the [Flowlets](/flowlets) of a workspace bring along, with their inputs and properties. `run_flowlet_action` runs one of them: it creates or changes exactly one record of the database the call names – with a write token, your rights, and only when the Flowlet's permissions are approved. More under [Develop Flowlets](/flowlet-development#for-ai-assistants).

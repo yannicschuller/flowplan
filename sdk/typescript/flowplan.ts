@@ -8996,6 +8996,21 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/flowlets/records`, { json: body }, options);
   }
 
+  /** Report a Flowlet's event to workflows — What a Flowlet's frame sends with `flowlet.emit`: an event its manifest declares, with values of the declared types (at most 10 KB). Starts the active workflows with the trigger `trigger.flowlet.event` on it. Needs the approved grant `workflow.trigger` of the active version and edit rights on the host page (`pageId`) or, on the start page, in the workspace (`workspaceId`); never guests or encrypted spaces. At most 10 per minute, person, Flowlet and page. (POST /api/flowlets/events) */
+  async flowletEvent(body: {
+    pluginId: string;
+    pageId?: string;
+    workspaceId?: string;
+    event: string;
+    values?: Record<string, unknown>;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+  }>("POST", `/api/flowlets/events`, { json: body }, options);
+  }
+
   /** Records of a database a plugin was granted — What a plugin frame's `query` message returns: at most `limit` (default 50, max 200) records with the caller's own rights – hidden records and properties stay hidden. (GET /api/plugins/{pluginId}/query) */
   async queryPluginDatabase(pluginId: string, query: { page: string; database: string; limit?: number }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/plugins/${encodeURIComponent(pluginId)}/query`, { query }, options);

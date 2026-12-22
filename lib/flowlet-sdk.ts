@@ -5,7 +5,8 @@
 // "flowplan-plugin/2" with the page around the frame
 // (components/flowlet-block.ts): the handshake with the nonce, resizing,
 // theme, contrast, locale and design tokens, the block's state, records of
-// the bound data sources, opening pages and addresses, and toasts.
+// the bound data sources, events for workflows, opening pages and
+// addresses, and toasts.
 // Reference: docs/content/docs/en/flowlets.md. Plain ES5-style script, no
 // build step; changes stay backwards compatible within /sdk/1/.
 
@@ -188,6 +189,7 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       update: function (source, recordId, values) { return request("records.update", { source: source, recordId: recordId, values: values }); },
       create: function (source, values) { return request("records.create", { source: source, values: values }); }
     },
+    emit: function (event, values) { return request("event.emit", { event: String(event), values: values || {} }); },
     openPage: function (pageId) { return request("page.open", { pageId: pageId }); },
     openRecord: function (source, recordId) { return request("page.open", { source: source, recordId: recordId }); },
     openUrl: function (url) { return request("url.open", { url: String(url) }); },

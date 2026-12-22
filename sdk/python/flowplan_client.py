@@ -5858,6 +5858,10 @@ class FlowplanClient:
         """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records)"""
         return self._json("POST", "/api/flowlets/records", json_body=body, headers=headers)
 
+    def flowlet_event(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Report a Flowlet's event to workflows — What a Flowlet's frame sends with `flowlet.emit`: an event its manifest declares, with values of the declared types (at most 10 KB). Starts the active workflows with the trigger `trigger.flowlet.event` on it. Needs the approved grant `workflow.trigger` of the active version and edit rights on the host page (`pageId`) or, on the start page, in the workspace (`workspaceId`); never guests or encrypted spaces. At most 10 per minute, person, Flowlet and page. (POST /api/flowlets/events)"""
+        return self._json("POST", "/api/flowlets/events", json_body=body, headers=headers)
+
     def query_plugin_database(self, plugin_id: str, query: "QueryPluginDatabaseQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Records of a database a plugin was granted — What a plugin frame's `query` message returns: at most `limit` (default 50, max 200) records with the caller's own rights – hidden records and properties stay hidden. (GET /api/plugins/{pluginId}/query)"""
         return self._json("GET", "/api/plugins/" + _p(plugin_id) + "/query", query=dict(query) if query else None, headers=headers)

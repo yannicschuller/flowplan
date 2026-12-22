@@ -14,6 +14,7 @@ import { pageRole } from "../permissions";
 import { sealWorkflowCredential } from "../sealed-values";
 import { workflowChatHooks } from "../webhooks";
 import { workspacePrintPresets } from "../print-settings";
+import { flowletPowers } from "../flowlet-actions";
 import type { Identity, Page } from "../types";
 import { afterStep, graphOf, type RunRow } from "./engine";
 import { approvalResult } from "./nodes/logic";
@@ -310,7 +311,10 @@ export async function workflowResources(user: Identity, pageId: string) {
     pdfTemplates.push({ id: t.id, name: t.name, databaseId: t.database_id, isDefault: !!t.is_default });
   }
   const print = await workspacePrintPresets(page.workspace_id);
+  // Flowlets (#1318) with their declared actions and events.
+  const flowlets = await flowletPowers(user, page.workspace_id).catch(() => []);
   return {
+    flowlets,
     chatHooks: await workflowChatHooks(page.workspace_id),
     addresses: addresses.map((a) => ({ id: a.id, label: a.label, signed: !!a.secret, senders: JSON.parse(a.senders) as string[] })),
     journals,
