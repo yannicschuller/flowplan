@@ -5748,7 +5748,7 @@ tr:hover .row-open,
    Full pages and side panels have square corners; the bottom sheets on
    phones (mobile-ux.css) and the shortcuts dialog (own scrolling list)
    keep the plain border. */
-.modal:not(.modal-full, .modal-side, .drawio-dialog, .shortcuts-dialog) {
+.modal:not(.modal-full, .modal-side, .drawio-dialog, .flowlet-editor, .shortcuts-dialog) {
   --modal-edge: 11px;
   border-color: transparent;
   border-block-width: calc(1px + var(--modal-edge));
@@ -13526,44 +13526,44 @@ tr.order-drop-after > td {
 }
 /* Syntax highlighting (Shiki, lib/code-highlighter-core.ts): token classes
    from the theme's colour roles, in the app's code colours. */
-.document-editor .tok-keyword {
+:is(.document-editor, .flowlet-code) .tok-keyword {
   color: #8544a7;
 }
-.document-editor :is(.tok-string, .tok-string-expression) {
+:is(.document-editor, .flowlet-code) :is(.tok-string, .tok-string-expression) {
   color: #17653c;
 }
-.document-editor :is(.tok-constant, .tok-parameter) {
+:is(.document-editor, .flowlet-code) :is(.tok-constant, .tok-parameter) {
   color: #945000;
 }
-.document-editor :is(.tok-function, .tok-link) {
+:is(.document-editor, .flowlet-code) :is(.tok-function, .tok-link) {
   color: #155ca2;
 }
-.document-editor .tok-comment {
+:is(.document-editor, .flowlet-code) .tok-comment {
   color: #667085;
   font-style: italic;
 }
-.document-editor .tok-italic {
+:is(.document-editor, .flowlet-code) .tok-italic {
   font-style: italic;
 }
-.document-editor .tok-bold {
+:is(.document-editor, .flowlet-code) .tok-bold {
   font-weight: 600;
 }
-.document-editor .tok-underline {
+:is(.document-editor, .flowlet-code) .tok-underline {
   text-decoration: underline;
 }
-[data-theme="dark"] .document-editor .tok-keyword {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) .tok-keyword {
   color: #d6a6ef;
 }
-[data-theme="dark"] .document-editor :is(.tok-string, .tok-string-expression) {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) :is(.tok-string, .tok-string-expression) {
   color: #94d5a5;
 }
-[data-theme="dark"] .document-editor :is(.tok-constant, .tok-parameter) {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) :is(.tok-constant, .tok-parameter) {
   color: #eabe87;
 }
-[data-theme="dark"] .document-editor :is(.tok-function, .tok-link) {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) :is(.tok-function, .tok-link) {
   color: #96caff;
 }
-[data-theme="dark"] .document-editor .tok-comment {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) .tok-comment {
   color: #a2acbf;
 }
 

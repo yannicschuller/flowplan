@@ -36,6 +36,7 @@ import { limitLiveChanges, limitShareRequests } from "./shared-content";
 import { GUEST_LIVE_MB, takeAnonymousBudget } from "./anonymous-budget";
 import { boardChanged, missingFor, whiteboardData, whiteboardItems, whiteboardSnapshotItems, whiteboardSummary } from "./whiteboard";
 import { mapLinkPictures as mapLinks, mapPreviewPictures as mapPictures, previewPictures, sharedArray, whiteboardItemTypes, type WhiteboardItem } from "./whiteboard-model";
+import { boardFlowletLabel, isBoardFlowlet } from "./flowlet-surfaces";
 import { ITEM_ID, parseElementLink, safeHref } from "./whiteboard-links";
 import { parseTimeline } from "./whiteboard-diagram-model";
 import { moveCursor, watchBoard } from "./whiteboard-presence";
@@ -85,11 +86,12 @@ const KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const UNCOVERED_TYPES = new Set(["frame", "connector", "comment"]);
 const OUTLINE = ["type", "x", "y", "w", "h", "z", "rotation", "covered", "locked", "groups", "rackId", "u"];
 const OUTLINE_KEYS = new Set(OUTLINE);
-// Never shown to guests (a relation graph names records of the workspace).
-const HIDDEN = new Set(["rowId", "author", "votes", "relationGraph"]);
+// Never shown to guests (a relation graph names records of the workspace;
+// a Flowlet's state and data sources, #1318).
+const HIDDEN = new Set(["rowId", "author", "votes", "relationGraph", "flowletBindings", "flowletData"]);
 // Shown, but guests do not change them: what an element is and what it
 // points to inside the workspace, votes, stamps, covering (facilitation).
-const READ_ONLY = new Set(["type", "pageId", "rowId", "author", "votes", "stamps", "covered", "relationGraph"]);
+const READ_ONLY = new Set(["type", "pageId", "rowId", "author", "votes", "stamps", "covered", "relationGraph", "flowlet", "flowletBindings", "flowletData"]);
 // What guests may add: everything but cards (pages and records of the
 // workspace are picked from lists guests do not have).
 const GUEST_TYPES = new Set<string>(whiteboardItemTypes.filter((t) => t !== "card"));
@@ -180,6 +182,9 @@ export function projectItem(raw: Props, ctx: BoardContext): Props {
     } else if (key === "link") {
       const link = guestLink(value, ctx.shared);
       if (link) out.link = link;
+    } else if (key === "flowlet") {
+      // Without an account nothing of a Flowlet runs: only its name.
+      if (isBoardFlowlet(raw)) out.flowlet = { label: boardFlowletLabel(raw) };
     } else if (key === "preview") {
       out.preview = mapPictures(value, shownPicture(ctx));
     } else if (key === "links") {

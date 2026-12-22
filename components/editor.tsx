@@ -271,7 +271,7 @@ import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
 import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
-import { PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
+import { fitsSurface, PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
@@ -1023,7 +1023,8 @@ function DocumentEditor({
     [plugins],
   );
   // Flowlets (#1318): below one "Flowlet" entry of the block menu.
-  const flowletCommands = pluginCommands.filter(({ plugin }) => plugin.kind === "bundle");
+  // Only the blocks made for pages (`surfaces`).
+  const flowletCommands = pluginCommands.filter(({ plugin, block }) => plugin.kind === "bundle" && fitsSurface(block, "page"));
   const pluginSlashItem = (plugin: PluginInfo, block: PluginInfo["blocks"][number], icon: SlashItem["icon"]): SlashItem => ({
     id: `plugin-${plugin.id}-${block.type}`,
     group: "extensions",
@@ -1214,7 +1215,7 @@ function DocumentEditor({
         ...pageBlockNodes(pageId),
         // Live embeds of pages and sections (#809): the content loads on demand.
         PageEmbedNodeView.configure({ pageId, pages: () => linkedContext.current?.pages ?? [] }),
-        PluginBlockView.configure({ pageId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
+        PluginBlockView.configure({ pageId, rowId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
         Mention,

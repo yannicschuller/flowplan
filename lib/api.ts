@@ -274,6 +274,7 @@ import {
 } from "./row-order-server";
 import { remapViewReferences } from "./view-references";
 import { remapLinkedAttributes } from "./linked-view-references";
+import { remapFlowletBindings, templateFlowlets } from "./flowlet-copy";
 import { transformFilterGroup } from "./database-filters";
 import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
@@ -799,7 +800,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
   // Workflows start from the gallery's templates (lib/workflows/templates.ts)
   // or an export (lib/workflows/portable.ts), not from saved page templates.
   if (p.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.");
-  return (
+  return templateFlowlets(
     p.kind === "database"
       ? JSON.stringify({
           appearance: pageAppearance(p),
@@ -2077,6 +2078,7 @@ async function runCommand(
                 };
               },
             );
+            remapFlowletBindings(attrs, mapped);
             if (attrs.href) {
               // Page links and block links (#88) to copied pages.
               const match = /^\/?#page=([^&]+)((?:&block=[\w-]{1,64})?)$/.exec(attrs.href);
@@ -3717,6 +3719,8 @@ async function runCommand(
         const dbWorkspace = (await write()).workspace_id;
         const instanceOff = await modulesOff(),
           workspaceOff = await workspaceModulesOff(dbWorkspace);
+        // A Flowlet's state and bindings stay as stored (database.flowlet).
+        keepFlowletViews(views, d.views);
         const offView = addedOffViews(instanceOff, d.views, views) ?? addedOffFields(instanceOff, d.fields, fields);
         if (offView) throw moduleOffError(offView);
         const workspaceOffView = addedOffViews(workspaceOff, d.views, views) ?? addedOffFields(workspaceOff, d.fields, fields);
@@ -4473,6 +4477,14 @@ async function runCommand(
         break;
       case "dashboard.save":
         result = await saveDashboard(await write(), b.tiles);
+        break;
+      // The state or the data sources of a Flowlet's tile and of a database
+      // view "Flowlet" (#1318, lib/flowlet-surfaces.ts).
+      case "dashboard.flowlet":
+        result = await saveFlowletTile(await write(), b);
+        break;
+      case "database.flowlet":
+        result = await saveFlowletView(await write(), b);
         break;
       // Notebooks: sheets, their order and paper, PDF import (lib/notebook.ts).
       case "notebook.paper":
@@ -6384,7 +6396,8 @@ import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";
 import { emptyTrash, purgeTemplate, purgeTrashedPage, restoreTrashedPage, trashDays } from "./trash";
-import { dashboardData, saveDashboard } from "./dashboard";
+import { dashboardData, saveDashboard, saveFlowletTile } from "./dashboard";
+import { keepFlowletViews, saveFlowletView } from "./flowlet-view";
 import { notebookArchive, notebookCommand, notebookData } from "./notebook";
 import { discardTemplateDraft, openTemplateDraft, replaceTemplateContent, requireEditableTemplate, templateDraftInfo } from "./template-drafts";
 import { deleteSticker, deleteTemplate, insertSticker, listStickers, listTemplates, notebookPictures, renameSticker, saveSticker, updateTemplate } from "./notebook-library";

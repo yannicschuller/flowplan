@@ -17,6 +17,7 @@ import { parseInk, serializeInk, inkText, INK_LIMITS } from "./ink/model";
 import { cleanRecognizedMap, parseRecognizedMap } from "./ink/recognized";
 import { archivedEntries, archivedEntrySchema, importEntries, type ArchivedEntry } from "./record-entries";
 import type { Field } from "./types";
+import { remapBindings, remapFlowletBindings } from "./flowlet-copy";
 
 // ---- Manifest parts ----
 
@@ -140,7 +141,8 @@ export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<s
     const metric = safeJson<Record<string, unknown>>(attrs["data-metric"], {});
     if (typeof metric.source === "string" && pages.has(metric.source)) attrs["data-metric"] = JSON.stringify({ ...metric, source: pages.get(metric.source) });
   }
-  return attrs;
+  // A Flowlet's data sources (#1318): imported databases, others cleared.
+  return remapFlowletBindings(attrs, pages);
 }
 
 // Settings of an imported database: rules act for the person importing,
@@ -279,6 +281,8 @@ export async function importHomeLayout(user: string, workspaceId: string, raw: u
         if (!maps.pages.has(config[key] as string)) return [];
         config[key] = maps.pages.get(config[key] as string);
       }
+    // A Flowlet's data sources (#1318): imported databases, others cleared.
+    if (w.kind === "flowlet") config.bindings = remapBindings(config.bindings, maps.pages);
     if (typeof config.spaceId === "string") {
       if (!maps.spaces.has(config.spaceId)) delete config.spaceId;
       else config.spaceId = maps.spaces.get(config.spaceId);

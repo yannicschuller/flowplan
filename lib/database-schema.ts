@@ -5,6 +5,7 @@ import { gallerySchema } from "./database-gallery";
 import { feedSchema } from "./database-feed";
 import { checklistSchema } from "./checklist-schema";
 import { chartSchema } from "./database-chart";
+import { flowletPlacementSchema } from "./flowlet-surfaces";
 import { studyViewSchema } from "./study-schema";
 import { filterSchema, filterGroupSchema } from "./database-filters";
 import { z } from "zod";
@@ -135,7 +136,11 @@ export const view = z
       "study",
       // A task database as a checklist (#1050, lib/checklist-view.ts).
       "checklist",
+      // A Flowlet's block over the view's records (#1318,
+      // lib/flowlet-surfaces.ts); `flowlet` names it.
+      "flowlet",
     ]),
+    flowlet: flowletPlacementSchema.optional(),
     chart: chartSchema.optional(),
     checklist: checklistSchema.optional(),
     study: studyViewSchema.optional(),

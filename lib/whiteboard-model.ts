@@ -164,6 +164,11 @@ export type WhiteboardItem = {
   // embed without src, #455) shows `url` with the page's preview.
   url?: string;
   page?: number;
+  // A Flowlet's frame (#1318, lib/flowlet-surfaces.ts): an embed without
+  // src and url; its data sources and its state are JSON texts of their own.
+  flowlet?: import("./flowlet-surfaces").BoardFlowlet;
+  flowletBindings?: string;
+  flowletData?: string;
   // PDFs (#455, lib/whiteboard-pdf-pages.ts): the pages the element shows
   // (absent: all), and whether the PDF's annotations stay hidden on it.
   pages?: number[];
@@ -320,6 +325,7 @@ export function itemText(item: Partial<WhiteboardItem>) {
     ...(Array.isArray(item.tags) ? item.tags.filter((tag) => typeof tag === "string") : []),
     item.type === "embed" && typeof item.url === "string" ? item.url : undefined,
     item.type === "embed" && typeof item.preview?.title === "string" ? item.preview.title : undefined,
+    item.type === "embed" && typeof item.flowlet?.label === "string" ? item.flowlet.label : undefined,
     item.emoji,
     ...(item.cells || []).flat(),
     ...(item.messages || []).map((m) => m.text),

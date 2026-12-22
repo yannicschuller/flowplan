@@ -40,6 +40,7 @@ import {
   ChatTeardropText,
   TextAa,
   Globe,
+  PuzzlePiece,
   Circle,
   type Icon,
 } from "@phosphor-icons/react";
@@ -85,6 +86,7 @@ const ICONS: Record<string, Icon> = {
   ChatTeardropText,
   TextAa,
   Globe,
+  PuzzlePiece,
 };
 
 export function NodeIcon({ type, size = 18 }: { type: string; size?: number }) {

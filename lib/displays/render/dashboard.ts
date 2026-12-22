@@ -3,7 +3,8 @@
 // checked by itself (access.ts source()), and a tile that may not be shown
 // says so and nothing else. Personal tiles – my tasks, recently changed,
 // the journal's streak – never carry anything of the person who assigned
-// the dashboard.
+// the dashboard. A Flowlet's tile (#1318) is left out altogether: a display
+// runs no foreign code and has no account a frame could ask as.
 import { dashboardTiles } from "../../dashboard";
 import type { Tile as StoredTile } from "../../dashboard-schema";
 import { markdownToHtml } from "../../markdown-import";
@@ -15,11 +16,12 @@ import type { Page } from "../../types";
 import type { Tile, TileData } from "../types";
 
 const PERSONAL = new Set<StoredTile["type"]>(["tasks", "recent", "journal"]);
-export const showsOnDisplay = (tile: StoredTile) => !PERSONAL.has(tile.type);
+export const showsOnDisplay = (tile: StoredTile) => !PERSONAL.has(tile.type) && tile.type !== "flowlet";
 
 export async function dashboard(reader: Reader, page: Page): Promise<{ tiles: Tile[] }> {
   const tiles: Tile[] = [];
   for (const tile of await dashboardTiles(page.id)) {
+    if (tile.type === "flowlet") continue;
     let shown: { title: string; data: TileData } | null = null;
     try {
       shown = showsOnDisplay(tile) ? await tileOf(reader, page, tile) : null;
@@ -36,7 +38,7 @@ export async function dashboard(reader: Reader, page: Page): Promise<{ tiles: Ti
 // everything else (table, list, gallery, …) as a table.
 async function viewTile(source: Source): Promise<TileData | null> {
   const { type } = source.view;
-  if (type === "form" || type === "study") return null;
+  if (type === "form" || type === "study" || type === "flowlet") return null;
   if (type === "board" || type === "sprint") {
     const body = await board(source);
     if (body) return { type: "board", ...body };

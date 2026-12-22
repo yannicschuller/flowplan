@@ -119,8 +119,8 @@ async function sharingExample(ctx: SceneContext) {
 // once per name (every variant reuses it) – "Task list" approved for the
 // scenes that show it working, "Task list (new)" never approved, for the
 // approval itself.
-function exampleFlowletZip(name: string): Promise<Buffer> {
-  const dir = join(process.cwd(), "examples/flowlet-tasks");
+function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
+  const dir = join(process.cwd(), folder);
   const zip = new ZipFile();
   for (const file of readdirSync(dir)) {
     let bytes = readFileSync(join(dir, file));
@@ -136,14 +136,14 @@ function exampleFlowletZip(name: string): Promise<Buffer> {
   });
 }
 type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
-async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<FlowletInfo> {
+async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "examples/flowlet-tasks"): Promise<FlowletInfo> {
   const find = async () =>
     ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
   let flowlet = await find();
   if (!flowlet) {
     await ctx.api.post("/api/flowlets", {
       headers: { origin: ctx.origin },
-      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name) } },
+      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name, folder) } },
     });
     flowlet = await find();
   }
@@ -183,6 +183,45 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
   const page = await ctx.fixture({ title: "Launch week", html });
   if (bind) await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: page });
   return page;
+}
+// The Flowlet editor (components/flowlet-editor.tsx) on a draft of the
+// seeded account, with the AI's area as if AI were on – nothing is asked.
+async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list") {
+  const { flowlets } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
+  let pluginId = (flowlets.drafts as { pluginId: string; name: string }[]).find((d) => d.name === name)?.pluginId;
+  if (!pluginId) {
+    const made = await ctx.api.post("/api/flowlets/drafts/new", { headers: { origin: ctx.origin }, data: { workspaceId: ctx.ids.workspaceId, name } });
+    pluginId = ((await made.json()) as { pluginId: string }).pluginId;
+  }
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), {
+    ai: {
+      enabled: true,
+      features: { flowlets: { ok: true } },
+      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
+      userProviders: false,
+      scope: "all",
+      excludedPages: [],
+      device: null,
+    },
+  });
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId: id } })), pluginId);
+  const editor = page.locator(".flowlet-editor");
+  await editor.locator(".flowlet-code").waitFor();
+  return editor;
+}
+// Days of today's run: the same ones in every picture.
+async function fixedFlowletDates(page: Page) {
+  await page.route("**/api/flowlets/versions?*", async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { versions?: object[] };
+    await route.fulfill({ response, json: { ...json, versions: json.versions?.map((v) => ({ ...v, createdAt: Date.UTC(2026, 2, 10, 12) })) } });
+  });
+  await page.route("**/api/plugins?workspace=*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (json.flowlets?.drafts) json.flowlets.drafts = json.flowlets.drafts.map((d: object) => ({ ...d, savedAt: Date.UTC(2026, 2, 11, 12) }));
+    await route.fulfill({ response, json });
+  });
 }
 // A packing list grouped by category (#1347): one calculation (packed
 // items), so the groups show it without the column's name and the footer
@@ -4185,8 +4224,12 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Add a view",
     path: dbPath,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      // The card "Flowlet" shows where one is installed; other scenes
+      // install it in this workspace too, in no fixed order.
+      await exampleFlowlet(ctx);
       await button(page, "Add view").click();
+      await page.locator(".view-type-card").filter({ hasText: "Flowlet" }).waitFor();
     },
   },
   {
@@ -4603,6 +4646,56 @@ const databaseScenes: Scene[] = [
       await page.locator(".flowlet-consent").first().waitFor();
     },
   },
+  // Its still picture (#1318): the dialog that shows it before it is stored,
+  // and the published page with one and with none.
+  {
+    id: "flowlet-still-picture",
+    group: "Documents & editor",
+    title: "Flowlet – take its still picture",
+    covers: ["components/flowlet-snapshot-dialog.tsx", "components/flowlet-snapshots.ts", "app/flowlet-snapshots.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await button(page.locator(".flowlet-block").first(), "Refresh still picture").click();
+      await page.locator(".flowlet-snapshot-preview .flowlet-snapshot").waitFor();
+    },
+  },
+  {
+    id: "flowlet-published",
+    group: "Public",
+    title: "Published page – a Flowlet's still picture and one without",
+    covers: ["app/flowlet-snapshots.css", "lib/flowlet-snapshot.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const block = (id: string, label: string) =>
+        `<div data-block-id="${id}" data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="${label}" data-plugin-data="null" class="plugin-block">${label}</div>`;
+      const id = await ctx.fixture({ title: "Launch week", html: `<p>Where we stand:</p>${block("still-1", "Task list")}<p>And the poll:</p>${block("still-2", "Team poll")}` });
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      await ctx.api.post("/api/flowlets/snapshot", {
+        headers: { origin: ctx.origin },
+        data: {
+          pluginId: flowlet.id,
+          pageId: id,
+          blockId: "still-1",
+          blockType: "tasks",
+          snapshot: {
+            parts: [
+              { type: "heading", text: "3 open tasks", level: 2 },
+              { type: "list", items: [{ text: "Write the release notes", checked: false }, { text: "Update the screenshots", checked: true }] },
+              { type: "bars", title: "Hours per day", unit: "h", items: [{ label: "Monday", value: 3 }, { label: "Tuesday", value: 5 }] },
+              { type: "table", columns: ["Task", "Due"], rows: [["Record the demo video", "2026-03-13"]] },
+            ],
+          },
+        },
+      });
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true });
+      const { page: data } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      await ctx.open(`/share/${data.public_token}`);
+      await page.locator(".flowlet-snapshot").first().waitFor();
+    },
+  },
   // Flowlets on the start page (#1496): the example as a widget, bound and
   // approved for the workspace, next to one whose Flowlet is gone; and the
   // gallery's "Flowlets" group.
@@ -4646,6 +4739,85 @@ const databaseScenes: Scene[] = [
       await gallery.scrollIntoViewIfNeeded();
     },
   },
+  // Flowlets elsewhere (#1318): a dashboard's tile next to one whose Flowlet
+  // is gone, a database view and a whiteboard element.
+  {
+    id: "flowlet-dashboard",
+    group: "Pages",
+    title: "Dashboard: a Flowlet tile and one whose Flowlet is gone",
+    covers: ["components/flowlet-host.tsx", "components/dashboard-view.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const bindings = JSON.stringify(await flowletTasks(ctx));
+      const id = await ctx.fixture({ kind: "dashboard", title: "Launch board" });
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      await ctx.command({
+        action: "dashboard.save",
+        pageId: id,
+        tiles: [
+          { id: "tasks", type: "flowlet", size: "medium", title: "", pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings, data: "null" },
+          { id: "gone", type: "flowlet", size: "medium", title: "Team poll", pluginId: "00000000-0000-4000-8000-000000000001", blockType: "poll", label: "Team poll", bindings: "", data: "null" },
+          { id: "note", type: "text", size: "full", title: "Note", text: "Everything here is read with your own rights." },
+        ],
+      });
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator(".flowlet-host-note").waitFor();
+    },
+  },
+  {
+    id: "flowlet-database-view",
+    group: "Databases",
+    title: "A database view shown by a Flowlet",
+    covers: ["components/flowlet-host.tsx", "components/flowlet-picker.tsx"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const { tasks } = await flowletTasks(ctx);
+      const { database } = await (await ctx.api.get(`/api/pages/${tasks.database}`)).json();
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: tasks.database });
+      await ctx.command({
+        action: "database.update",
+        pageId: tasks.database,
+        version: database.version,
+        fields: database.fields,
+        views: [
+          ...database.views,
+          { id: "flowlet", name: "Task list", type: "flowlet", filters: [], sorts: [{ field: "title", direction: "asc" }], flowlet: { pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings: JSON.stringify({ tasks: { ...tasks, view: "flowlet" } }), data: "null" } },
+        ],
+      });
+      await ctx.open(`#page=${tasks.database}&view=flowlet`);
+      await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+    },
+  },
+  {
+    id: "flowlet-whiteboard",
+    group: "Whiteboard",
+    title: "A Flowlet on a whiteboard",
+    covers: ["components/whiteboard/flowlet-item.tsx", "components/flowlet-host.tsx", "app/whiteboard-board.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const bindings = JSON.stringify(await flowletTasks(ctx));
+      const id = await ctx.fixture({ kind: "whiteboard", title: "Launch wall" });
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      const Y = await import("yjs");
+      const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+      const before = Y.encodeStateVector(doc);
+      for (const [key, props] of Object.entries({
+        tasks: { type: "embed", x: 0, y: 0, w: 360, h: 340, z: 1, flowlet: { pluginId: flowlet.id, blockType: "tasks", label: "Task list" }, flowletBindings: bindings },
+        note: { type: "sticky", x: 0, y: 370, w: 160, h: 160, z: 2, text: "Who takes the video?" },
+      }))
+        doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
+      const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64");
+      await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update });
+      await ctx.open(`#page=${id}`);
+      await loaded(page);
+      await page.frameLocator(".wb-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator('[data-item="tasks"]').getByRole("button", { name: "Use" }).click();
+      await page.locator(".wb-flowlet.is-active").waitFor();
+    },
+  },
   {
     id: "flowlet-settings",
     group: "Settings",
@@ -4653,8 +4825,150 @@ const databaseScenes: Scene[] = [
     covers: ["components/flowlet-settings.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
+      await fixedFlowletDates(page);
       await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
       await page.getByText("Task list 1.0.0").first().waitFor();
+    },
+  },
+  // The Flowlet editor (#1318): code beside the live preview with sample
+  // records and the AI, the manifest as a form, publishing – and the choice
+  // of a version below a block.
+  {
+    id: "flowlet-editor",
+    group: "Dialogs",
+    title: "Flowlet editor – code, preview and AI",
+    covers: ["components/flowlet-editor.tsx", "components/flowlet-code-field.tsx", "components/flowlet-preview.ts", "components/flowlet-editor-host.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      if (ctx.phone) await editor.getByRole("button", { name: "Preview", exact: true }).click();
+      await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-editor-code",
+    group: "Dialogs",
+    title: "Flowlet editor on a phone – code",
+    devices: ["phone"],
+    covers: ["components/flowlet-code-field.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-editor-manifest",
+    group: "Dialogs",
+    title: "Flowlet editor – manifest",
+    covers: ["components/flowlet-editor.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      if (ctx.phone) await editor.getByRole("button", { name: "Files", exact: true }).click();
+      await editor.getByRole("button", { name: "Manifest", exact: true }).click();
+      await editor.locator(".flowlet-manifest").waitFor();
+      if (!ctx.phone) await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-publish",
+    group: "Dialogs",
+    title: "Flowlet editor – publish a version",
+    covers: ["components/flowlet-publish.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.getByRole("button", { name: "Publish …", exact: true }).click();
+      await page.locator(".flowlet-publish").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-block-version",
+    group: "Documents & editor",
+    title: "Flowlet – choose the block's version",
+    covers: ["components/flowlet-block.ts", "components/plugin-block.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator(".flowlet-block").getByRole("button", { name: "Version", exact: true }).click();
+      await page.locator(".flowlet-bindings option").nth(1).waitFor({ state: "attached" });
+    },
+  },
+  // Flowlets from the Marketplace: the gallery's server trusts no key, so
+  // what a signed package answers is put in here.
+  {
+    id: "flowlet-marketplace-settings",
+    group: "Settings",
+    title: "Flowlets – one from the Marketplace with an update waiting",
+    covers: ["components/flowlet-settings.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const from = (version: number) => ({ slug: "task-list", version, publisher: "mara" });
+      await page.route("**/api/plugins?workspace=*", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const p of data.plugins) if (p.id === flowlet.id) Object.assign(p, { publisher: "mara", marketplace: from(2) });
+        await route.fulfill({ response, json: data });
+      });
+      await page.route(`**/api/flowlets/versions?plugin=${flowlet.id}`, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const active = { ...data.versions.find((v: { hash: string }) => v.hash === data.active), marketplace: from(1) };
+        await route.fulfill({ response, json: { ...data, versions: [{ ...active, hash: "b".repeat(64), version: "1.1.0", marketplace: from(2) }, active] } });
+      });
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      const updates = page.getByRole("link", { name: "Look for updates" });
+      await updates.waitFor();
+      await updates.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "flowlet-marketplace-import",
+    group: "Dialogs",
+    title: "Install a Flowlet from the Marketplace (an update that asks for more)",
+    covers: ["components/flowlet-import.tsx", "components/marketplace.tsx", "app/marketplace.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/marketplace/import", (route) =>
+        route.fulfill({
+          json: {
+            kind: "flowlet",
+            title: "Task list",
+            summary: { de: "", en: "Tasks of a database, to tick off right in the page." },
+            tags: [],
+            language: "en",
+            minVersion: "0.16.0",
+            license: "MIT",
+            author: "mara",
+            url: "https://marketplace.flowplan.org/t/task-list",
+            previews: [],
+            size: 9000,
+            creates: { name: "Task list", files: 5 },
+            flowlet: {
+              version: "1.1.0",
+              blocks: [{ label: "Task list", icon: "✅" }],
+              files: 5,
+              size: 9000,
+              grants: [
+                { grant: "records.read", blocked: false },
+                { grant: "records.update", blocked: false },
+                { grant: "network:https://api.example.org", blocked: true },
+              ],
+              publisher: "mara",
+              problem: null,
+              url: null,
+              workspaces: { [ctx.ids.workspaceId]: { state: "update", installed: "1.0.0", wider: ["network:https://api.example.org"], may: true } },
+            },
+          },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "data" }));
+      await page.getByLabel("Import template from file …").setInputFiles({ name: "task-list.flowplan-template", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await waitDialog(page, "Install Flowlet");
+      await page.getByRole("button", { name: "Get the new version" }).waitFor();
     },
   },
   {
@@ -4664,6 +4978,12 @@ const databaseScenes: Scene[] = [
     covers: ["components/settings/admin/flowlets.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
+      await page.route("**/api/admin/flowlets", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        if (data.flowlets[0]) data.flowlets[0].publisher = "mara";
+        await route.fulfill({ response, json: data });
+      });
       await ctx.open(settingsHash({ area: "admin", section: "extensions" }));
       await page.getByText("Flowlets of this instance").first().waitFor();
     },
@@ -5310,9 +5630,13 @@ const whiteboardScenes: Scene[] = [
     id: "whiteboard-insert",
     group: "Whiteboard",
     title: "Insert and more",
-    path: (c) => `#page=${c.ids.whiteboardId}`,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      // "Flowlet" is offered where one is installed (as in "Add a view").
+      await exampleFlowlet(ctx);
+      await ctx.open(`#page=${ctx.ids.whiteboardId}`);
+      await loaded(page);
       await boardInsert(page);
+      await page.locator(".wb-plus, .wb-sheet").getByRole("button", { name: "Flowlet", exact: true }).waitFor();
     },
   },
   {
@@ -6497,6 +6821,36 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Insert a node in between");
     },
   },
+  // Flowlets in workflows (#1318): the event that starts it and the action
+  // it runs, with the Flowlet of sdk/flowlet-cli/template.
+  ...(["Item completed", "Add a follow-up"] as const).map((label, i): Scene => ({
+    id: i ? "workflow-flowlet-action" : "workflow-flowlet-event",
+    group: "Dialogs",
+    title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
+    devices: ["desktop"],
+    covers: ["components/workflow/flowlet-config.tsx"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
+      const { tasks } = await flowletTasks(ctx);
+      const id = await ctx.fixture({ kind: "workflow", title: "Follow up on finished items" });
+      const node = (key: string, type: string, name: string, x: number, config: Record<string, unknown>) => ({ id: key, type, typeVersion: 1, label: name, note: "", position: { x, y: 0 }, disabled: false, config });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: {
+          nodes: [
+            node("n_event001", "trigger.flowlet.event", "Item completed", 0, { flowlet: flowlet.id, event: "completed", fields: [{ name: "title", label: "Title", type: "text" }] }),
+            node("n_action01", "action.flowlet.run", "Add a follow-up", 320, { flowlet: flowlet.id, action: "add", database: tasks.database, properties: { title: "title", done: "done" }, inputs: { title: "Follow up: {{n_event001.values.title}}" } }),
+          ],
+          edges: [{ id: "e_1", from: { node: "n_event001", port: "out" }, to: { node: "n_action01", port: "in" } }],
+        },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: label }).click();
+      await page.locator(".wf-panel").getByLabel(i ? "Action *" : "Event *").waitFor();
+    },
+  })),
   {
     id: "dashboard-add-tile",
     group: "Dialogs",

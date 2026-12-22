@@ -607,12 +607,12 @@ function Gallery({ widgets, workspaceId, isAdmin, navigation, onAdd, onClose }: 
           </div>
         </section>
       ))}
-      {!!flowlets?.length && (
+      {!!flowlets?.some((plugin) => plugin.blocks.some((block) => (block.surfaces || ["home"]).includes("home"))) && (
         <section className="home-gallery-flowlets">
           <h3>{t(groupNames.flowlets.de, groupNames.flowlets.en)}</h3>
           <div className="home-gallery-grid">
             {flowlets.flatMap((plugin) =>
-              plugin.blocks.map((block) => (
+              plugin.blocks.filter((block) => (block.surfaces || ["home"]).includes("home")).map((block) => (
                 <button
                   key={`${plugin.id}-${block.type}`}
                   type="button"
@@ -1022,7 +1022,9 @@ function FlowletFields({ workspaceId, config, set }: { workspaceId: string; conf
   const t = useT();
   const flowlets = useHomeFlowlets(workspaceId, true);
   const current = config.pluginId && config.blockType ? `${config.pluginId}:${config.blockType}` : "";
-  const options = (flowlets || []).flatMap((p) => p.blocks.map((b) => ({ value: `${p.id}:${b.type}`, label: `${b.icon ? b.icon + " " : ""}${b.label} · ${p.name}`, pluginId: p.id, blockType: b.type, name: b.label })));
+  const options = (flowlets || []).flatMap((p) => p.blocks.map((b) => ({ value: `${p.id}:${b.type}`, label: `${b.icon ? b.icon + " " : ""}${b.label} · ${p.name}`, pluginId: p.id, blockType: b.type, name: b.label, surfaces: b.surfaces })))
+    // Made for the start page – or chosen already, before a new version left it.
+    .filter((o) => o.value === current || (o.surfaces || ["home"]).includes("home"));
   return (
     <>
       <label>

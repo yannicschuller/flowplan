@@ -16,7 +16,7 @@ export default function ExtensionsSection() {
   if (!shown) return <HiddenFeatureHint module="marketplace" />;
   return (
     <>
-      <FlowletSettings workspaceId={boot.workspace.id} owner={owner} onError={onError} />
+      <FlowletSettings workspaceId={boot.workspace.id} owner={owner} marketplace={boot.instance?.marketplace} onError={onError} />
       <PluginSettings workspaceId={boot.workspace.id} owner={owner} pages={boot.pages.filter((p) => !p.deleted_at)} onError={onError} />
     </>
   );

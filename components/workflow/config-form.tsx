@@ -14,6 +14,7 @@ import { nodeSpec } from "@/lib/workflows/catalog";
 import { operatorNames, operatorsFor, valuelessOperators } from "@/lib/database-filters";
 import type { WorkflowNode } from "@/lib/workflows/graph";
 import type { Field } from "@/lib/types";
+import { FlowletConfig } from "./flowlet-config";
 import { NotifyMessageInput } from "./notify-message-input";
 import { TemplateInput, type PickerContext } from "./template-input";
 import { isUuid, recipientName, displayContext, type Credential, type Resources, type T, type Workspace, useStableT } from "./model";
@@ -185,6 +186,9 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "trigger.webhook:mode": ["Absicherung", "Protection"],
   "trigger.record.sla:level": ["Wenn die Frist", "When the deadline is"],
   "trigger.record.sla:target": ["Frist", "Target"],
+  "trigger.flowlet.event:event": ["Ereignis", "Event"],
+  "action.flowlet.run:action": ["Aktion", "Action"],
+  "action.flowlet.run:properties": ["Eigenschaften, die sie schreibt", "Properties it writes"],
   "logic.wait:mode": ["Warten", "Wait"],
   "logic.foreach:mode": ["Reihenfolge", "Order"],
   "logic.foreach:limit": ["Höchstens Elemente", "At most items"],
@@ -380,6 +384,8 @@ export function ConfigForm({ ctx, onChange }: { ctx: FormContext; onChange: (con
   const t = useStableT();
   const schema = configSchema(ctx.node.type);
   const config = ctx.node.config as Record<string, unknown>;
+  // Flowlets (#1318): what they offer is in their manifests, not the schema.
+  if (ctx.node.type === "action.flowlet.run" || ctx.node.type === "trigger.flowlet.event") return <FlowletConfig ctx={ctx} onChange={onChange} />;
   return (
     <div className="wf-form">
       {Object.entries(schema.properties || {}).map(([key, s]) =>
@@ -747,8 +753,8 @@ export function FieldSelect({ id, fields, value, disabled, onChange, t, empty }:
   );
 }
 
-type Scope = { kind: "workspace" } | { kind: "space"; spaceId: string } | { kind: "below"; pageId: string; depth?: "children" | "all" };
-function ScopeEditor({ value, ws, disabled, onChange, t }: { value: Scope | undefined; ws: Workspace; disabled: boolean; onChange: (v: Scope) => void; t: T }) {
+export type Scope = { kind: "workspace" } | { kind: "space"; spaceId: string } | { kind: "below"; pageId: string; depth?: "children" | "all" };
+export function ScopeEditor({ value, ws, disabled, onChange, t }: { value: Scope | undefined; ws: Workspace; disabled: boolean; onChange: (v: Scope) => void; t: T }) {
   const id = useId();
   const v = value || { kind: "workspace" };
   return (

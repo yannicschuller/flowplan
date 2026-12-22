@@ -16,6 +16,7 @@ import { myTaskLists } from "./task-badges";
 import { markdownToHtml } from "./markdown-import";
 import { escaped } from "./document-server";
 import { ct } from "./content-locale";
+import { flowletPatchSchema, keepStored, movedBindings } from "./flowlet-surfaces";
 import { parseTiles, tilesSchema, type Tile } from "./dashboard-schema";
 import type { Field, Identity, Page, Role, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
@@ -27,7 +28,13 @@ export async function dashboardTiles(pageId: string): Promise<Tile[]> {
 // Runs inside the command transaction; the caller checked editor rights and locks.
 export async function saveDashboard(page: Page, input: unknown) {
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
-  const tiles = tilesSchema.parse(input);
+  // A Flowlet's state and bindings are changed by saveFlowletTile() only: a
+  // tile that is there already keeps them, whatever copy of it was sent.
+  const stored = new Map((await dashboardTiles(page.id)).map((t) => [t.id, t]));
+  const tiles = tilesSchema.parse(input).map((t) => {
+    const before = stored.get(t.id);
+    return t.type === "flowlet" ? keepStored(t, before?.type === "flowlet" ? before : undefined) : t;
+  });
   await run(
     "INSERT INTO dashboards(page_id,tiles,updated_at) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET tiles=excluded.tiles,updated_at=excluded.updated_at",
     page.id,
@@ -47,10 +54,26 @@ export async function saveDashboard(page: Page, input: unknown) {
   return { tiles };
 }
 
+// dashboard.flowlet {pageId, tileId, data?, bindings?}: the state of one
+// Flowlet tile (its frame changed it) or its data sources. In the command's
+// transaction, like saveDashboard.
+export async function saveFlowletTile(page: Page, input: { tileId?: unknown; data?: unknown; bindings?: unknown }) {
+  if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
+  const patch = flowletPatchSchema.parse({ data: input.data, bindings: input.bindings });
+  const tiles = await dashboardTiles(page.id);
+  const tile = tiles.find((t) => t.id === input.tileId);
+  if (tile?.type !== "flowlet") throw new HttpError(404, "Kachel nicht gefunden.");
+  if (patch.data !== undefined) tile.data = patch.data;
+  if (patch.bindings !== undefined) tile.bindings = patch.bindings;
+  await run("UPDATE dashboards SET tiles=?,updated_at=? WHERE page_id=?", JSON.stringify(tiles), nowText(), page.id);
+  await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);
+  return { ok: true };
+}
+
 // Copies the tiles of a duplicated or imported dashboard; sources that were
 // copied along point to their copies.
 export async function copyDashboard(from: Tile[], to: string, pageIds: Map<string, string>) {
-  const tiles = from.map((t) => ("source" in t ? { ...t, source: pageIds.get(t.source) || t.source } : t));
+  const tiles = from.map((t) => ("source" in t ? { ...t, source: pageIds.get(t.source) || t.source } : t.type === "flowlet" ? { ...t, bindings: movedBindings(t.bindings, pageIds) } : t));
   await run(
     "INSERT INTO dashboards(page_id,tiles) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET tiles=excluded.tiles",
     to,
@@ -174,6 +197,10 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
     }
     case "text":
       return { available: true, html: markdownToHtml(tile.text) };
+    // Its frame asks for itself (components/flowlet-host.tsx), with the
+    // reader's own rights.
+    case "flowlet":
+      return { available: true };
   }
 }
 
@@ -238,12 +265,13 @@ export async function dashboardSummary(user: Identity, page: Page) {
     tasks: ct("Meine fälligen Aufgaben", "My due tasks"),
     recent: ct("Zuletzt geändert", "Recently changed"),
     text: ct("Text", "Text"),
+    flowlet: ct("Flowlet", "Flowlet"),
   };
   return await mapAsync(tiles, async (tile) => {
     const source =
       "source" in tile ? (await sourceTitle(tile.source, tile.type === "journal" ? "journal" : "database")) : null;
     return {
-      title: tile.title || labels[tile.type],
+      title: tile.title || (tile.type === "flowlet" && tile.label) || labels[tile.type],
       kind: labels[tile.type],
       source: "source" in tile ? source || ct("Nicht verfügbar", "Not available") : null,
       text: tile.type === "text" ? tile.text : "",
