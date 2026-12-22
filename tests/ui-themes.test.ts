@@ -185,12 +185,12 @@ test("every switch is a real option of the components and the style sheet", () =
   const app = readFileSync("components/workspace-app.tsx", "utf8");
   const view = readFileSync("components/database-view.tsx", "utf8");
   const css = readFileSync("app/ui-theme.css", "utf8");
-  // sidebarLayout "notion": the head row with inbox and new page, the tabs, no brand, no button.
-  assert.match(app, /notionNav && \(\s*<span className="sidebar-top-tools">/);
-  assert.match(app, /\{!notionNav && \(\s*<a\s+href="#home"\s+className="brand"/);
-  assert.match(app, /newPageHere && !notionNav && \(\s*<Button/);
+  // sidebarLayout "plain": the head row with inbox and new page, the tabs, no brand, no button.
+  assert.match(app, /plainNav && \(\s*<span className="sidebar-top-tools">/);
+  assert.match(app, /\{!plainNav && \(\s*<a\s+href="#home"\s+className="brand"/);
+  assert.match(app, /newPageHere && !plainNav && \(\s*<Button/);
   assert.match(app, /<div className="main-nav-tabs"/);
-  assert.match(css, /\[data-ui-sidebar="notion"\] \.sidebar-top \{/);
+  assert.match(css, /\[data-ui-sidebar="plain"\] \.sidebar-top \{/);
   // sidebarFooter: the workspace menu moves, nothing is lost.
   assert.match(app, /\{!\(ui\.sidebarFooter && !touchPhone\) && workspaceMenu\}/);
   assert.match(app, /<div className="sidebar-footer-row">\s*\{workspaceMenu\}/);

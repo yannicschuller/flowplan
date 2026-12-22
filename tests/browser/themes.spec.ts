@@ -40,7 +40,7 @@ test("apply a theme in the settings, see it on the next page load, switch back",
   // Rendered with the page: the variables and the switches are in the HTML.
   const html = await (await page.request.get("/")).text();
   expect(html).toContain("--bg:#ffffff");
-  expect(html).toContain('data-ui-sidebar="notion"');
+  expect(html).toContain('data-ui-sidebar="plain"');
 
   // Back to the workspace's theme (Flowplan): nothing of the theme stays.
   await page.getByLabel("Dein Theme").selectOption("");

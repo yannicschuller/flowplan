@@ -237,7 +237,7 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onC
             <span>{t("Seitenleiste", "Sidebar")}</span>
             <Select value={s.sidebarLayout} onChange={(e) => setSwitch("sidebarLayout", e.target.value as ThemeSwitches["sidebarLayout"])}>
               <option value="classic">{t("Klassisch: Logo, Arbeitsbereich, „Neue Seite“", "Classic: logo, workspace, “New page”")}</option>
-              <option value="notion">{t("Schlicht: eine Kopfzeile, Tabs, Zeilen", "Plain: one head row, tabs, rows")}</option>
+              <option value="plain">{t("Schlicht: eine Kopfzeile, Tabs, Zeilen", "Plain: one head row, tabs, rows")}</option>
             </Select>
           </label>
           {(

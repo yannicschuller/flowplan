@@ -108,7 +108,7 @@ export type ThemeTokens = z.infer<typeof tokensSchema>;
 
 export const switchesSchema = z
   .object({
-    sidebarLayout: z.enum(["classic", "notion"]).optional(),
+    sidebarLayout: z.enum(["classic", "plain"]).optional(),
     sidebarFooter: z.boolean().optional(),
     quietActiveRow: z.boolean().optional(),
     formattingToolbar: z.enum(["always", "on-demand"]).optional(),
@@ -287,7 +287,7 @@ export const CLEAR_THEME = file(
     spacing: 1,
   },
   {
-    sidebarLayout: "notion",
+    sidebarLayout: "plain",
     sidebarFooter: true,
     quietActiveRow: true,
     formattingToolbar: "on-demand",

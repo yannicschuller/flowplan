@@ -9,7 +9,7 @@ export const SWITCH_DEFAULTS = {
   // The sidebar's head as one row (collapse, inbox, new page) without the
   // logo, the workspace card and the "Neue Seite" button; Home and
   // Meetings as text tabs, then plain rows (My tasks, New page).
-  sidebarLayout: "classic" as "classic" | "notion",
+  sidebarLayout: "classic" as "classic" | "plain",
   // The workspace menu, settings, help and "Mehr" in one row at the
   // sidebar's foot instead of the workspace card at its top.
   sidebarFooter: false,

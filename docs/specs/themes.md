@@ -101,7 +101,7 @@ kind `theme` too.
     "radius": { "panel": 10, "control": 7 },
     "spacing": 1
   },
-  "switches": { "sidebarLayout": "notion", "quietActiveRow": true }
+  "switches": { "sidebarLayout": "plain", "quietActiveRow": true }
 }
 ```
 
@@ -161,7 +161,7 @@ Flowplan's own layout.
 
 | Switch | Values | What it does, where |
 | --- | --- | --- |
-| `sidebarLayout` | `classic`, `notion` | The sidebar's head as one row: collapse, the inbox bell (dot for unread) and a new-page icon; no logo, no workspace card at the top, no blue "Neue Seite" button. Below the plain search field: Home and Meetings as text tabs, then plain rows (My tasks with its counts, Library and Ask AI when there, "Neue Seite"). Not in the phone's drawer, which has its own compact head and bottom bar. `components/workspace-app.tsx` (`notionNav`), `app/ui-theme.css`. |
+| `sidebarLayout` | `classic`, `plain` | The sidebar's head as one row: collapse, the inbox bell (dot for unread) and a new-page icon; no logo, no workspace card at the top, no blue "Neue Seite" button. Below the plain search field: Home and Meetings as text tabs, then plain rows (My tasks with its counts, Library and Ask AI when there, "Neue Seite"). Not in the phone's drawer, which has its own compact head and bottom bar. `components/workspace-app.tsx` (`plainNav`), `app/ui-theme.css`. |
 | `sidebarFooter` | `false`, `true` | The workspace and account menu, settings, help and "Mehr" in one row at the sidebar's foot instead of the workspace card at the top; "Mehr" holds every other tool (templates, media, tags, graph, trash). On a phone the menu stays at the top. |
 | `quietActiveRow` | `false`, `true` | The open place's row grey (8 % text on the sidebar) and bold, hover 5 %; section titles and space headers small, muted and not in capitals. `app/ui-theme.css`. |
 | `formattingToolbar` | `always`, `on-demand` | The fixed formatting toolbar above the text, or only the menu over a selection and the slash menu – as the person's setting "Formatierungsleiste" (#235) does. Only the default: a person's own choice wins. `lib/user-formatting-toolbar.ts`. |
@@ -172,7 +172,7 @@ Flowplan's own layout.
 
 Nothing is removed by a switch: what it moves stays reachable (the inbox in
 the bell, the workspace menu in the foot, the tools in "Mehr" and the quick
-search). Two things of the classic sidebar have no place in the `notion`
+search). Two things of the classic sidebar have no place in the `plain`
 head and are left out there: the instance's name under the logo (it is in
 the browser's title and the workspace menu) and folding the navigation into
 icons (#452; the navigation has two to four rows there).

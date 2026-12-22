@@ -36,7 +36,7 @@ function Pane({ theme, mode, fonts }: { theme: ThemeFile; mode: "light" | "dark"
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <div className="theme-preview-app">
         <aside className="theme-preview-sidebar" data-layout={s.sidebarLayout} data-quiet={s.quietActiveRow ? "" : undefined}>
-          {s.sidebarLayout === "notion" ? (
+          {s.sidebarLayout === "plain" ? (
             <div className="theme-preview-head">
               <span className="theme-preview-icon" />
               <span className="theme-preview-spacer" />

@@ -5,11 +5,11 @@
    by components/ui-theme-style.tsx and need nothing here. Loaded after
    app/sidebar.css. ===== */
 
-/* ---------- sidebarLayout "notion": the head as one row ----------
+/* ---------- sidebarLayout "plain": the head as one row ----------
    Collapse at the start, the inbox and a new page at the end; no logo, no
    workspace card (it goes to the foot with sidebarFooter) and no "Neue
    Seite" button (components/workspace-app.tsx renders the row). */
-[data-ui-sidebar="notion"] .sidebar-top {
+[data-ui-sidebar="plain"] .sidebar-top {
   height: 48px;
   padding: 0 var(--space-2);
   justify-content: flex-start;
@@ -41,11 +41,11 @@
   border-radius: var(--radius-full);
   background: var(--danger);
 }
-[data-ui-sidebar="notion"] .sidebar-actions {
+[data-ui-sidebar="plain"] .sidebar-actions {
   margin: 0 var(--space-2) var(--space-2);
 }
 /* A plain field, no frame of its own beyond the border. */
-[data-ui-sidebar="notion"] .sidebar-search {
+[data-ui-sidebar="plain"] .sidebar-search {
   background: var(--bg);
   height: var(--control-md);
 }
@@ -72,10 +72,10 @@
   width: 17px;
   height: 17px;
 }
-[data-ui-sidebar="notion"] .main-nav {
+[data-ui-sidebar="plain"] .main-nav {
   padding: 0 var(--space-2) var(--space-2);
 }
-[data-ui-sidebar="notion"] .main-nav > button {
+[data-ui-sidebar="plain"] .main-nav > button {
   height: var(--sidebar-row);
   padding: 0 var(--space-3);
 }

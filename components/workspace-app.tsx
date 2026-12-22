@@ -1148,7 +1148,7 @@ export default function WorkspaceApp({
   useEffect(() => setUiSwitchesLocal(boot.uiTheme?.theme?.switches, boot.uiTheme?.background ?? null), [boot.uiTheme]);
   useEffect(() => () => clearUiSwitches(), []);
   const ui = useUiSwitches(boot.uiTheme?.theme?.switches);
-  const notionSidebar = ui.sidebarLayout === "notion";
+  const plainSidebar = ui.sidebarLayout === "plain";
   const quietTopbar = ui.topbar === "quiet";
   const corners = useCorners(cornersOf(boot.corners));
   // "Textgröße" (#857, lib/text-size-pref.ts): the factor of this person's
@@ -6530,9 +6530,9 @@ export default function WorkspaceApp({
   // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
   // as one row of small chips, without the caret that folds it.
   const chipNav = phone;
-  // The theme's sidebar layout "notion" (docs/specs/themes.md): not in the
+  // The theme's sidebar layout "plain" (docs/specs/themes.md): not in the
   // phone's drawer, which has its own compact head and bottom bar.
-  const notionNav = notionSidebar && !chipNav;
+  const plainNav = plainSidebar && !chipNav;
   // "Neue Seite" in the sidebar and the "+" of the phone's bottom bar: in the space
   // of the open page when the reader may edit there, otherwise where "New
   // page" puts it by default.
@@ -6550,7 +6550,7 @@ export default function WorkspaceApp({
   const focusTreeFilter = () => requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(".tree-filter:not(.chat-nav-filter) input")?.focus());
   const sidebarActions = chipNav ? null : (
     <div className="sidebar-actions">
-      {newPageHere && !notionNav && (
+      {newPageHere && !plainNav && (
         <Button
           variant="primary"
           className="sidebar-new"
@@ -6726,14 +6726,14 @@ export default function WorkspaceApp({
         </button>
   ) : null;
   const mainNav = (
-    <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact && !notionNav ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+    <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact && !plainNav ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
       {canAsk && (
         <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
           <Sparkle size={19} />
           <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
         </button>
       )}
-      {notionNav ? (
+      {plainNav ? (
         <div className="main-nav-tabs" role="group" aria-label={t("Orte", "Places")}>
           {homeButton}
           {meetingsButton}
@@ -6754,7 +6754,7 @@ export default function WorkspaceApp({
           <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
         </button>
       )}
-      {!chipNav && !notionNav && (
+      {!chipNav && !plainNav && (
       <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
         className={screen === "inbox" ? "selected" : ""}
         data-open-place=""
@@ -6767,7 +6767,7 @@ export default function WorkspaceApp({
       </button>
       )}
       {/* Scheduled meetings (#953): only while switched on. */}
-      {!notionNav && meetingsButton}
+      {!plainNav && meetingsButton}
       {/* Hidden by the workspace (#564) – while open, it stays. */}
       {(placeShown("tasks") || screen === "tasks") && (
       <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
@@ -6798,13 +6798,13 @@ export default function WorkspaceApp({
         )}
       </button>
       )}
-      {notionNav && newPageHere && (
+      {plainNav && newPageHere && (
         <button className="main-nav-new" onClick={newPageHere} title={hint("newPage") ? t("Neue Seite", "New page") + hint("newPage") : undefined}>
           <NotePencil size={19} />
           <span className="main-nav-label">{t("Neue Seite", "New page")}</span>
         </button>
       )}
-      {!chipNav && !notionNav && (
+      {!chipNav && !plainNav && (
       <button
         className="main-nav-toggle"
         aria-expanded={!navCompact}
@@ -6947,7 +6947,7 @@ export default function WorkspaceApp({
         }}
       >
         <div className="sidebar-top">
-          {!notionNav && (
+          {!plainNav && (
           <a
             href="#home"
             className="brand"
@@ -6983,9 +6983,9 @@ export default function WorkspaceApp({
           >
             <SidebarSimple size={19} />
           </button>
-          {/* The "notion" head (docs/specs/themes.md): the inbox and a new
+          {/* The "plain" head (docs/specs/themes.md): the inbox and a new
               page as icons in this row instead of rows and the button below. */}
-          {notionNav && (
+          {plainNav && (
             <span className="sidebar-top-tools">
               <button
                 type="button"
