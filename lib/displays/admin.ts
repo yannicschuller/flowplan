@@ -99,19 +99,13 @@ export type AdminDisplays = {
   rooms: { id: string; name: string; workspaces: string[] | null }[];
 };
 
-// STUB: until feat/displays-rooms is merged its tables are missing, and
-// there are no rooms (the catch goes with the merge).
 async function rooms(): Promise<{ id: string; name: string; workspaces: string[] | null }[]> {
-  try {
-    const links = await all<{ room_id: string; workspace_id: string }>("SELECT room_id,workspace_id FROM room_workspaces");
-    return (await all<{ id: string; name: string; all_workspaces: number }>("SELECT id,name,all_workspaces FROM rooms ORDER BY position,lower(name)")).map((r) => ({
-      id: r.id,
-      name: r.name,
-      workspaces: r.all_workspaces ? null : links.filter((l) => l.room_id === r.id).map((l) => l.workspace_id),
-    }));
-  } catch {
-    return [];
-  }
+  const links = await all<{ room_id: string; workspace_id: string }>("SELECT room_id,workspace_id FROM room_workspaces");
+  return (await all<{ id: string; name: string; all_workspaces: number }>("SELECT id,name,all_workspaces FROM rooms ORDER BY position,lower(name)")).map((r) => ({
+    id: r.id,
+    name: r.name,
+    workspaces: r.all_workspaces ? null : links.filter((l) => l.room_id === r.id).map((l) => l.workspace_id),
+  }));
 }
 const opensTo = (room: { workspaces: string[] | null }, workspaceId: string | null) => !!workspaceId && (!room.workspaces || room.workspaces.includes(workspaceId));
 const workspacesOf = async (user: Identity) =>

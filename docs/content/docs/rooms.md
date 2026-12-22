@@ -17,6 +17,7 @@ Admins legen Räume unter **Einstellungen → Instanz → Räume** an. Solange e
 | **Alle Arbeitsbereiche dürfen buchen** | Ausgeschaltet wählst du die Arbeitsbereiche, die den Raum sehen und buchen. |
 | **Einchecken nötig** | Checkt in der eingestellten Zeit niemand ein (Standard 10 Minuten), wird der Raum wieder frei ([unten](#einchecken)). |
 | **Spontan am Display buchen** | Wie lange eine Buchung direkt am Raum-Display höchstens dauert, oder **Nicht erlaubt**. |
+| **QR-Codes am Raum-Display** | Codes, die Gäste dort scannen, etwa für das WLAN (`WIFI:T:WPA;S:Name;P:Passwort;;`). Mitglieder sehen sie bei der Auswahl nicht. |
 
 Mit den Pfeilen änderst du die Reihenfolge in der Auswahl. Löschst du einen Raum, bleiben die Termine ohne Raum bestehen; wer sie organisiert, bekommt eine Nachricht.
 
@@ -35,7 +36,7 @@ Wird ein Termin verschoben, gekürzt oder gelöscht, zieht die Buchung mit; ein 
 
 ## Was im Raum zu sehen ist {since=0.16.0}
 
-Am Raum-Display steht zu einer Buchung nur **Belegt** und die Zeit. Titel und Name erscheinen erst, wenn du als Organisatorin oder Organisator **Titel und Organisator am Raum-Display zeigen** einschaltest. Termine in verschlüsselten Bereichen, hinter einer Journal-PIN oder dem Seitenschutz und Einträge, die nur bestimmte Personen sehen, bleiben immer privat.
+Ein Raum-Display ist ein Fernseher oder Tablet, das du unter [Displays](/displays#ein-display-koppeln) koppelst und dem Raum zuordnest. Dort steht zu einer Buchung nur **Belegt** und die Zeit. Titel und Name erscheinen erst, wenn du als Organisatorin oder Organisator **Titel und Organisator am Raum-Display zeigen** einschaltest. Termine in verschlüsselten Bereichen, hinter einer Journal-PIN oder dem Seitenschutz und Einträge, die nur bestimmte Personen sehen, bleiben immer privat.
 
 ## Einchecken {since=0.16.0}
 

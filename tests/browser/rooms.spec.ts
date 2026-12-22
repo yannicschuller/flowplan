@@ -74,6 +74,12 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await form.getByLabel("Plätze", { exact: true }).fill("8");
     await form.getByLabel("Gebäude", { exact: true }).fill("Haus 1");
     await form.getByRole("checkbox", { name: "Kamera" }).check();
+    // The guest Wi-Fi for the room's display.
+    await expect(form.getByRole("button", { name: "Speichern" })).toBeEnabled();
+    await form.getByRole("button", { name: "QR-Code hinzufügen" }).click();
+    await expect(form.getByRole("button", { name: "Speichern" })).toBeDisabled();
+    await form.getByLabel("Titel", { exact: true }).fill("Gäste-WLAN");
+    await form.getByLabel("Inhalt des QR-Codes").fill("WIFI:T:WPA;S:Gast;P:beispiel;;");
     await shot("room-form");
     await form.getByRole("button", { name: "Speichern" }).click();
     await expect(form).toBeHidden();
@@ -81,6 +87,8 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await expect(listed).toContainText("8 Plätze · Haus 1 · Bildschirm, Kamera");
     await fits();
     await shot("rooms-list");
+    const stored = (await (await context.request.get(`${origin}/api/rooms/admin`)).json()).rooms.find((r: { name: string }) => r.name === room);
+    expect(stored.guestQr).toEqual([{ title: "Gäste-WLAN", text: "", qr: "WIFI:T:WPA;S:Gast;P:beispiel;;" }]);
 
     // A meeting two days ahead at 10:00 books it, with its title for the room.
     const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);

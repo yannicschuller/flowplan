@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../lib/types";
 import type { AdminDisplays } from "../lib/displays/admin";
-import type { Room } from "../lib/displays/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-displays-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -31,7 +30,7 @@ const { displayStreamCount } = await import("../lib/displays/events");
 const { sweepDisplays, DISPLAY_IDLE_MS, PAIR_MS } = await import("../lib/displays/store");
 const { DISPLAY_COOKIE } = await import("../lib/displays/tokens");
 const { MOVE_KEY } = await import("../lib/instance-read-only");
-const { roomsStub } = await import("../lib/rooms");
+const { changeRooms } = await import("../lib/rooms/admin");
 const route = await import("../app/api/display/[...path]/handler");
 
 const ORIGIN = "http://localhost:3000";
@@ -444,36 +443,34 @@ test("events: an edited page and a lost right are noticed without anybody tellin
 });
 
 test("room actions: with a key, once, with the fresh state; conflicts carry it too", async () => {
-  const room: Room = {
-    id: "r1", name: "Alster", capacity: 8, equipment: [], status: "free", statusUntil: null, current: null, next: [],
-    book: { minutes: [15], maxMinutes: 60 }, guestQr: [{ id: "g", title: "Wi-Fi", text: "", qr: "WIFI:T:WPA;S:Guest;P:secret-guest;;" }], source: "flowplan",
-  };
-  let booked = 0;
-  roomsStub.state = async () => ({ ...room, status: booked ? "busy" : "free" });
-  roomsStub.action = async (_room, action) => {
-    if (action === "extend") throw new HttpError(409, "Der Raum ist danach belegt.");
-    if (action === "end") throw Object.assign(new HttpError(409, "Jetzt nicht."), { code: "not_now" });
-    booked++;
-  };
+  const wifi = { title: "Wi-Fi", text: "", qr: "WIFI:T:WPA;S:Guest;P:secret-guest;;" };
+  const { rooms } = await changeRooms(anna, { action: "create", room: { name: "Alster", capacity: 8, timeZone: "Europe/Berlin", spontaneousMax: 60, guestQr: [wifi] } });
   const d = await paired();
-  const noRoom = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: { "Idempotency-Key": randomUUID() } });
+  const key = () => ({ "Idempotency-Key": randomUUID() });
+  const noRoom = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: key() });
   assert.deepEqual([noRoom.status, noRoom.body.code], [403, "not_allowed"]);
-  await run("UPDATE displays SET room_id='r1' WHERE id=?", d.id);
-  assert.deepEqual((await call("state", { token: d.token })).body.features, { book: true, checkin: true, calls: false, screenShare: false, notes: false });
+  await run("UPDATE displays SET room_id=? WHERE id=?", rooms[0].id, d.id);
+  const state = (await call("state", { token: d.token })).body;
+  assert.deepEqual(state.features, { book: true, checkin: true, calls: false, screenShare: false, notes: false });
+  const { id: codeId, ...code } = state.room.guestQr[0];
+  assert.ok(codeId);
+  assert.deepEqual(code, wifi);
+  const slots = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM room_slots WHERE room_id=?", rooms[0].id))!.n);
 
   const keyless = await call("room/book", { token: d.token, body: { minutes: 15 } });
-  assert.deepEqual([keyless.status, booked], [400, 0]);
-  const key = { "Idempotency-Key": randomUUID() };
-  const first = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: key });
+  assert.deepEqual([keyless.status, await slots()], [400, 0]);
+  const same = key();
+  const first = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: same });
   assert.deepEqual([first.status, first.body.ok, first.body.state.room.status], [200, true, "busy"]);
-  const again = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: key });
-  assert.deepEqual([again.status, again.body.state.room.status, booked], [200, "busy", 1]);
-  assert.equal((await call("room/book", { token: d.token, body: { minutes: 30 }, headers: key })).status, 422);
+  const again = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: same });
+  assert.deepEqual([again.status, again.body.state.room.status, await slots()], [200, "busy", 1]);
+  assert.equal((await call("room/book", { token: d.token, body: { minutes: 30 }, headers: same })).status, 422);
   assert.ok(!JSON.stringify(await all("SELECT * FROM idempotency_keys")).includes("secret-guest"));
 
-  const conflict = await call("room/extend", { token: d.token, body: { booking: "b", minutes: 15 }, headers: { "Idempotency-Key": randomUUID() } });
+  const conflict = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: key() });
   assert.deepEqual([conflict.status, conflict.body.code, conflict.body.state.version], [409, "conflict", 1]);
-  assert.equal((await call("room/end", { token: d.token, body: { booking: "b" }, headers: { "Idempotency-Key": randomUUID() } })).body.code, "not_now");
+  assert.equal((await call("room/end", { token: d.token, body: { booking: "b" }, headers: key() })).body.code, "not_now");
+  assert.equal((await call("room/extend", { token: d.token, body: { booking: "b" }, headers: key() })).status, 400);
 });
 
 test("later steps answer 404 not_available, unknown addresses not_found", async () => {
@@ -515,6 +512,8 @@ test("while the instance moves: reading works, nothing is written", async () => 
     assert.deepEqual((await call("heartbeat", { token: d.token, body: { showing: "off" } })).body, { ok: true });
     assert.deepEqual(await one("SELECT * FROM displays WHERE id=?", d.id), before);
     assert.equal((await ask()).status, 423);
+    const booking = await call("room/book", { token: d.token, body: { minutes: 15 }, headers: { "Idempotency-Key": randomUUID() } });
+    assert.deepEqual([booking.status, booking.body.code], [423, "read_only"]);
     assert.equal((await call("token", { token: d.token, method: "DELETE" })).status, 423);
   } finally {
     await run("DELETE FROM instance_settings WHERE key=?", MOVE_KEY);

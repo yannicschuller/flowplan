@@ -17,7 +17,7 @@ Displays are off until an administrator switches on **Allow displays** there. Wh
 1. Open Flowplan on the screen. It shows a code of eight characters and a QR code, valid for ten minutes.
 2. Enter the code under **Settings → Instance → Displays**, or scan the QR code with your phone.
 3. Check the device it names. **Only pair it if you see exactly this code on the screen in front of you**; otherwise choose **Decline**.
-4. Choose the workspace, a name and the kind (**Office screen**, **In a meeting room**, **Next to a door**), and the room if there is one. If the device was paired before, its previous entry is preselected. The display then opens, and you choose its content.
+4. Choose the workspace, a name and the kind (**Office screen**, **In a meeting room**, **Next to a door**), and, if there is one, the [room](/rooms) whose bookings it shows. If the device was paired before, its previous entry is preselected. The display then opens, and you choose its content.
 
 You can only pair into workspaces you are a member of yourself. A display that signed out stays in the list; when you pair the next one, **Entry** takes over its playlist and schedule.
 

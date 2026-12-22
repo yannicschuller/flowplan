@@ -992,7 +992,7 @@ async function routeRooms(page: Page) {
   await page.route("**/api/rooms/admin", (route) =>
     route.fulfill({
       json: {
-        rooms: GALLERY_ROOMS.map(({ checkinMin, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, source: "flowplan", upcoming: 3 })),
+        rooms: GALLERY_ROOMS.map(({ checkinMin, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, guestQr: i ? [] : [{ title: "Guest Wi-Fi", text: "Network: Harbour guests", qr: "WIFI:T:WPA;S:Harbour guests;P:example;;" }], source: "flowplan", upcoming: 3 })),
         workspaces: [
           { id: "00000000-0000-4000-8000-0000000000e1", name: "Sales" },
           { id: "00000000-0000-4000-8000-0000000000e2", name: "Studio" },
@@ -1723,7 +1723,7 @@ const pages: Scene[] = [
     id: "admin-room-edit",
     group: "Admin",
     title: "Rooms – edit a room",
-    covers: ["components/settings/admin/rooms.tsx", "app/rooms.css"],
+    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "app/rooms.css"],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
@@ -6497,7 +6497,7 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Instance: adding content to a display",
     instanceSettings: { displays: true },
-    covers: ["components/settings/admin/displays/item-form.tsx"],
+    covers: ["components/settings/admin/displays/item-form.tsx", "components/settings/admin/qr-codes.tsx"],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
       await button(page, "Edit Reception").click();

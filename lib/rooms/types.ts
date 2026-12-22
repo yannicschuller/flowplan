@@ -1,40 +1,12 @@
 // Meeting rooms (#1472, docs/specs/displays.md §4 and §5): the shapes a
-// paired display reads. Pure types and constants – the browser imports them.
+// paired display reads (lib/displays/types.ts) and those of the web app. Pure types and constants – the browser imports them.
 
 export const EQUIPMENT = ["screen", "camera", "whiteboard", "phone", "microphone", "accessible"] as const;
 export const SPONTANEOUS_MINUTES = [15, 30, 60] as const;
 export const EXTEND_MINUTES = [15, 30] as const;
 export const DEFAULT_CHECKIN_MIN = 10;
 
-export type RoomJoin = { kind: "flowplan" | "external"; available: boolean; reason?: "not_started" | "no_media_server" | "listeners_only" };
-export type RoomBooking = {
-  id: string;
-  start: number;
-  end: number;
-  // Private: neither title nor organizer is in the answer.
-  private: boolean;
-  title?: string;
-  organizer?: string;
-  checkin: { required: boolean; done: boolean; by: number } | null;
-  join: RoomJoin | null;
-  canEnd: boolean;
-  canExtend: number[];
-};
-export type RoomStatus = "free" | "busy" | "checkin";
-export type Room = {
-  id: string;
-  name: string;
-  capacity: number;
-  equipment: string[];
-  status: RoomStatus;
-  statusUntil: number | null;
-  current: RoomBooking | null;
-  next: RoomBooking[];
-  book: { minutes: number[]; maxMinutes: number };
-  guestQr: { id: string; title: string; text: string; qr: string }[];
-  source: "flowplan" | "external";
-};
-export type RoomPlanEntry = { id: string; name: string; capacity: number; status: RoomStatus; statusUntil: number | null; label?: string };
+export type { Booking as RoomBooking, Room, RoomPlanEntry, RoomStatus } from "../displays/types";
 
 // What members see of a room when they book one (GET /api/rooms, never who
 // has it or what for).
@@ -74,6 +46,7 @@ export type AdminRoom = {
   checkin: boolean;
   checkinMin: number;
   spontaneousMax: number;
+  guestQr: { title: string; text: string; qr: string }[];
   source: "flowplan" | "external";
   upcoming: number;
 };

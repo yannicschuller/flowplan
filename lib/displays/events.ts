@@ -34,9 +34,11 @@ export function signalDisplay(id: string, event: Signal["event"], data?: unknown
   here(signal);
   publish("display", signal);
 }
-// Every display of a room shows its bookings and buttons.
+// Every display of a room shows its bookings and buttons. Each instance
+// hears of the change itself (lib/rooms/store.ts), so it tells only the
+// streams it holds.
 async function roomChanged(roomId: string) {
-  for (const { id } of await all<{ id: string }>("SELECT id FROM displays WHERE room_id=? AND token_hash IS NOT NULL", roomId)) signalDisplay(id, "state");
+  for (const { id } of await all<{ id: string }>("SELECT id FROM displays WHERE room_id=? AND token_hash IS NOT NULL", roomId)) here({ id, event: "state" });
 }
 if (!runtime.flowplanDisplayBus) {
   runtime.flowplanDisplayBus = true;

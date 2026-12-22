@@ -75,7 +75,8 @@ export default function DisplaysSection() {
   return (
     <>
       <AdminStatus items={items} action={<FixLink href={docs("displays")}>{t("Anleitung", "Guide")}</FixLink>}>
-        {t("Ein Display ist ein Gerät, keine Person: Es zeigt nur, was ihm hier zugewiesen ist.", "A display is a device, not a person: it only shows what is assigned to it here.")}
+        {t("Ein Display ist ein Gerät, keine Person: Es zeigt nur, was ihm hier zugewiesen ist.", "A display is a device, not a person: it only shows what is assigned to it here.")}{" "}
+        <a href="#settings/instance/rooms">{t("Räume verwalten", "Manage rooms")}</a>
       </AdminStatus>
       <SettingGroup id="displays-switch" title={t("Displays", "Displays")}>
         <InstanceSwitch

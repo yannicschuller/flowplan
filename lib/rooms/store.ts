@@ -7,6 +7,7 @@ import { all, lockFor, one, run } from "../db";
 import { afterTransaction } from "../db-driver/context";
 import { onBus, publish } from "../cluster/bus";
 import { HttpError } from "../auth";
+import type { GuestQr } from "../displays/types";
 
 export type RoomRow = {
   id: string;
@@ -21,6 +22,7 @@ export type RoomRow = {
   checkin: number;
   checkin_min: number;
   spontaneous_max: number;
+  guest_qr: string;
   source: "flowplan" | "external";
   created_at: number;
   updated_at: number;
@@ -82,6 +84,17 @@ export function equipmentOf(room: Pick<RoomRow, "equipment">): string[] {
   try {
     const list = JSON.parse(room.equipment);
     return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+// What the room's displays offer as QR codes, e.g. the guest Wi-Fi. Only
+// for them and the administration: such a code may carry a password.
+export function guestQrOf(room: Pick<RoomRow, "guest_qr">): GuestQr[] {
+  try {
+    const list = JSON.parse(room.guest_qr);
+    return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }

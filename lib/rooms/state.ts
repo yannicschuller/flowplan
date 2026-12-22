@@ -16,9 +16,9 @@ import { joinUrl, stripHtml } from "../meeting-links";
 import type { Field } from "../types";
 import { moduleOffIn } from "../workspace-modules";
 import { shownDetails } from "./privacy";
-import { HOLDS, MINUTE, ROOM_TEXTS, RoomError, checkinBy, equipmentOf, heldSlots, lockRoom, roomChanged, roomRow, type BookingRow, type RoomRow, type SlotRow } from "./store";
+import { HOLDS, MINUTE, ROOM_TEXTS, RoomError, checkinBy, equipmentOf, guestQrOf, heldSlots, lockRoom, roomChanged, roomRow, type BookingRow, type RoomRow, type SlotRow } from "./store";
 import { freshen, syncBooking } from "./sync";
-import { EXTEND_MINUTES, SPONTANEOUS_MINUTES, type Room, type RoomBooking, type RoomJoin, type RoomPlanEntry, type RoomStatus } from "./types";
+import { EXTEND_MINUTES, SPONTANEOUS_MINUTES, type Room, type RoomBooking, type RoomPlanEntry, type RoomStatus } from "./types";
 
 // Checking in works this long before the start: when the display already
 // shows the coming booking.
@@ -47,7 +47,7 @@ function status(held: SlotRow[], now: number, zone: string): { status: RoomStatu
 
 // Where the booking's call is: Flowplan's own, or a link of another service
 // in the record – the display does not join that one, it says so.
-async function joinOf(b: BookingRow): Promise<RoomJoin | null> {
+async function joinOf(b: BookingRow): Promise<RoomBooking["join"]> {
   if (b.meeting_id) {
     const m = await one<{ workspace_id: string; space_id: string | null }>("SELECT workspace_id,space_id FROM sched_meetings WHERE id=?", b.meeting_id);
     if (!m || (await moduleOffIn("calls", m.workspace_id)) || (m.space_id && (await isEncryptedPage({ space_id: m.space_id })))) return null;
@@ -107,7 +107,7 @@ export async function roomState(roomId: string, now: number, lang: Locale): Prom
     current: s.current ? await view(room, s.current, now, s.next, lang) : null,
     next,
     book: { minutes: SPONTANEOUS_MINUTES.filter((m) => m <= maxMinutes), maxMinutes },
-    guestQr: [],
+    guestQr: guestQrOf(room),
     source: room.source,
   };
 }
