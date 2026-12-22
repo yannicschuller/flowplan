@@ -1,0 +1,163 @@
+// Live messages between the people who have the same Flowlet open (#1318,
+// docs/specs/flowlets.md "Surfaces"): `live.send` in the frame, the grant
+// "live". The messages pass through and are never stored or logged.
+//
+// - A room is one block: the Flowlet, the page that hosts it and the
+//   block's own id (a document's block id, a dashboard's tile, a database
+//   view, a whiteboard element). The block joins it, says so again every
+//   REJOIN_MS and leaves; a membership ends by itself after MEMBER_MS.
+// - Joining and sending need the grant, an enabled Flowlet nobody blocked
+//   and the right to read the host page (CHECK_MS at most remembered); a
+//   message is delivered only to members, whose right to read the page is
+//   checked again. Not in the demo, not with read tokens, not in end-to-end
+//   encrypted spaces, never through share links (they have no account).
+// - The sender appears as an id made from the frame's own random one: no
+//   account, not to be chosen, a new one per frame. The names of people stay
+//   with `user.self`.
+// - The way back is the workspace's live channel (lib/workspace-live.ts);
+//   in a cluster the bus carries memberships and messages.
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { HttpError } from "./auth";
+import { allow } from "./action-limits";
+import { onBus, publish } from "./cluster/bus";
+import { one } from "./db";
+import { requirePlaintext } from "./e2ee-server";
+import { requireUnlocked } from "./journal-extras";
+import { pageRole } from "./permissions";
+import { sendInWorkspace } from "./workspace-live";
+import { approvedGrantsOf, requireHost } from "./flowlets";
+import { MAX_LIVE_BYTES, LIVE_PER_SECOND } from "./flowlet-manifest";
+import type { Identity, Page } from "./types";
+
+export const MEMBER_MS = 45_000;
+const CHECK_MS = 3_000;
+const MAX_MEMBERS = 100;
+const MAX_ROOMS = 20_000;
+// Everything one person's blocks send, and everything in one room.
+const PERSON_PER_SECOND = 30;
+const ROOM_PER_SECOND = 100;
+
+// clientId → who, until when.
+type Room = { workspaceId: string; pageId: string; members: Map<string, { user: string; until: number }> };
+const holder = globalThis as unknown as { flowplanFlowletLive?: { rooms: Map<string, Room>; checked: Map<string, { until: number; workspaceId: string }>; bus: boolean } };
+const state = (holder.flowplanFlowletLive ??= { rooms: new Map(), checked: new Map(), bus: false });
+
+type Meta = { room: string; workspaceId: string; pageId: string };
+type BusMessage = ({ k: "join"; client: string; user: string } & Meta) | ({ k: "leave"; client: string } & Meta) | ({ k: "message"; client: string; from: string; data: unknown } & Meta);
+function listen() {
+  if (state.bus) return;
+  state.bus = true;
+  onBus("flowlet-live", (payload) => {
+    const m = payload as BusMessage;
+    if (m.k === "join") join(m, m.client, m.user);
+    else if (m.k === "leave") state.rooms.get(m.room)?.members.delete(m.client);
+    else if (m.k === "message") void deliver(m, m.client, m.from, m.data);
+  });
+}
+function sweep(now = Date.now()) {
+  for (const [key, room] of state.rooms) {
+    for (const [client, member] of room.members) if (member.until <= now) room.members.delete(client);
+    if (!room.members.size) state.rooms.delete(key);
+  }
+  for (const [key, entry] of state.checked) if (entry.until <= now) state.checked.delete(key);
+}
+function join(meta: Meta, client: string, user: string, now = Date.now()) {
+  let room = state.rooms.get(meta.room);
+  if (!room) {
+    if (state.rooms.size >= MAX_ROOMS) sweep(now);
+    if (state.rooms.size >= MAX_ROOMS) return false;
+    state.rooms.set(meta.room, (room = { workspaceId: meta.workspaceId, pageId: meta.pageId, members: new Map() }));
+  }
+  for (const [id, member] of room.members) if (member.until <= now) room.members.delete(id);
+  if (!room.members.has(client) && room.members.size >= MAX_MEMBERS) return false;
+  // A client id belongs to who came with it first.
+  const known = room.members.get(client);
+  if (known && known.user !== user) return false;
+  room.members.set(client, { user, until: now + MEMBER_MS });
+  return true;
+}
+async function deliver(meta: Meta, client: string, from: string, data: unknown) {
+  const room = state.rooms.get(meta.room);
+  if (!room) return;
+  const now = Date.now();
+  const people = new Set([...room.members].filter(([id, m]) => id !== client && m.until > now).map(([, m]) => m.user));
+  if (!people.size) return;
+  await sendInWorkspace(meta.workspaceId, people, { type: "flowlet", room: meta.room, from, data }, async (user) => await mayRead(user, meta.pageId));
+}
+async function mayRead(user: Identity, pageId: string) {
+  const key = `read|${user.id}|${pageId}`;
+  if ((state.checked.get(key)?.until ?? 0) > Date.now()) return true;
+  const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId);
+  if (!page || !(await pageRole(user, page))) return false;
+  state.checked.set(key, { until: Date.now() + CHECK_MS, workspaceId: page.workspace_id });
+  return true;
+}
+
+const uuid = z.uuid();
+const input = z.object({
+  op: z.enum(["join", "send", "leave"]),
+  pluginId: uuid,
+  pageId: uuid,
+  block: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+  // The frame's own random id (components/flowlet-block.ts).
+  client: z.string().regex(/^[A-Za-z0-9_-]{22,64}$/),
+  data: z.unknown().optional(),
+});
+const roomKey = (pluginId: string, pageId: string, block: string) => `${pluginId}|${pageId}|${block}`;
+
+// POST /api/flowlets/live {op, pluginId, pageId, block, client, data?}
+export async function flowletLive(user: Identity, body: unknown) {
+  const b = input.parse(body);
+  if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
+  if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht verfügbar.");
+  listen();
+  const room = roomKey(b.pluginId, b.pageId, b.block);
+  if (b.op === "leave") {
+    const known = state.rooms.get(room);
+    if (known?.members.get(b.client)?.user === user.id) {
+      known.members.delete(b.client);
+      publish("flowlet-live", { k: "leave", room, workspaceId: known.workspaceId, pageId: b.pageId, client: b.client } satisfies BusMessage);
+      if (!known.members.size) state.rooms.delete(room);
+    }
+    return { ok: true };
+  }
+  // Counted before anything is read.
+  if (!allow(`flowlet-live:${user.id}`, PERSON_PER_SECOND, 1000) || (b.op === "send" && !allow(`flowlet-live:${user.id}:${room}`, LIVE_PER_SECOND, 1000)))
+    throw new HttpError(429, "Zu viele Nachrichten in kurzer Zeit.");
+  const workspaceId = await requireLive(user, b.pluginId, b.pageId);
+  const meta: Meta = { room, workspaceId, pageId: b.pageId };
+  const from = createHash("sha256").update(`${user.id}|${room}|${b.client}`).digest("hex").slice(0, 16);
+  if (b.op === "join") {
+    if (!join(meta, b.client, user.id)) throw new HttpError(429, "Zu viele Personen haben dieses Flowlet offen.");
+    publish("flowlet-live", { k: "join", ...meta, client: b.client, user: user.id } satisfies BusMessage);
+    return { ok: true, id: from };
+  }
+  const data = b.data ?? null;
+  if (Buffer.byteLength(JSON.stringify(data)) > MAX_LIVE_BYTES) throw new HttpError(413, "Die Nachricht ist zu groß (höchstens 2 KB).");
+  if (!allow(`flowlet-live-room:${room}`, ROOM_PER_SECOND, 1000)) throw new HttpError(429, "Zu viele Nachrichten in kurzer Zeit.");
+  // Only who has the block open sends; sending keeps the membership.
+  if (!join(meta, b.client, user.id)) throw new HttpError(429, "Zu viele Personen haben dieses Flowlet offen.");
+  publish("flowlet-live", { k: "message", ...meta, client: b.client, from, data } satisfies BusMessage);
+  await deliver(meta, b.client, from, data);
+  return { ok: true };
+}
+async function requireLive(user: Identity, pluginId: string, pageId: string) {
+  const key = `live|${user.id}|${pluginId}|${pageId}`;
+  const known = state.checked.get(key);
+  if (known && known.until > Date.now()) return known.workspaceId;
+  const { workspaceId, grants } = await approvedGrantsOf(pluginId);
+  const page = (await requireHost(user, { pageId }, workspaceId))!;
+  await requireUnlocked(user, page);
+  await requirePlaintext(page);
+  if (!grants.includes("live")) throw new HttpError(403, "Dieses Flowlet hat die Berechtigung live nicht.");
+  if (state.checked.size > 10_000) sweep();
+  state.checked.set(key, { until: Date.now() + CHECK_MS, workspaceId });
+  return workspaceId;
+}
+// Tests: how many frames are in a block's room; forget everything.
+export const liveMembers = (pluginId: string, pageId: string, block: string) => state.rooms.get(roomKey(pluginId, pageId, block))?.members.size ?? 0;
+export function resetFlowletLive() {
+  state.rooms.clear();
+  state.checked.clear();
+}

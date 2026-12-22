@@ -45,6 +45,7 @@ import { DiagramImportError, importDiagram } from "./whiteboard-diagram-import";
 import { applyMindLayout, isMindLine, isMindTopic, mindBranchIds, mindFolded, mindTrees, type MindTree } from "./whiteboard-mindmap";
 import { BOARD_IMPORT_LIMITS, placeDrafts, type BoardDraft } from "./whiteboard-import";
 import { endAnchor, fillColors, shapeKinds, stickyColors, strokeColors, type WhiteboardItem } from "./whiteboard-model";
+import { boardFlowletLabel, isBoardFlowlet } from "./flowlet-surfaces";
 import { webUrl } from "./whiteboard-embeds";
 import { ownColorProps, type OwnColorProp } from "./whiteboard-own-colors";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "./whiteboard-text-fit";
@@ -123,6 +124,8 @@ const itemFields = {
   url: z.string().trim().max(2000).optional().describe("Link cards: the http(s) address"),
   title: z.string().trim().max(500).optional().describe("Link cards: the title shown (default: the host)"),
 };
+// An embed without a player is a link card – or a Flowlet's frame (#1318).
+const kindOf = (item: WhiteboardItem) => (item.type === "embed" && !item.src ? (isBoardFlowlet(item) ? "flowlet" : "linkcard") : item.type);
 const ITEM_TYPES = ["sticky", "text", "shape", "connector", "frame", "linkcard"] as const;
 const newItem = z.object({
   type: z.enum(ITEM_TYPES),
@@ -349,7 +352,7 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
     const arrow = item.type === "connector" ? (item.startArrow && item.endArrow ? "both" : item.startArrow ? "start" : item.endArrow === false ? "none" : "end") : undefined;
     return {
       id: item.id,
-      type: item.type === "embed" && !item.src ? "linkcard" : item.type,
+      type: kindOf(item),
       ...(item.type !== "connector" ? { x: round(item.x), y: round(item.y), w: round(item.w), h: round(item.h) } : {}),
       ...(!covered && typeof item.text === "string" && item.text ? { text: item.text } : {}),
       ...(covered ? { covered: true } : {}),
@@ -361,6 +364,7 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
       ...(item.type === "connector" ? { from: endOf(item.from), to: endOf(item.to), route: item.route || "straight", arrow, ...(item.dashed ? { dashed: true } : {}) } : {}),
       ...(item.url ? { url: item.url } : {}),
       ...(item.type === "embed" && item.preview?.title ? { title: item.preview.title } : {}),
+      ...(isBoardFlowlet(item) ? { title: boardFlowletLabel(item) } : {}),
       ...(item.pageId ? { pageId: item.pageId } : {}),
       ...(item.rowId ? { recordId: item.rowId } : {}),
       ...(item.emoji ? { emoji: item.emoji } : {}),
@@ -521,7 +525,7 @@ async function updateWhiteboardItems(user: Identity, args: { pageId: string; ite
       const entry = map.get(id);
       if (!item || !(entry instanceof Y.Map)) throw missing(id);
       if (item.locked) throw new HttpError(409, `Element ${id.slice(0, 100)} ist gesperrt.`);
-      const kind = item.type === "embed" && !item.src ? "linkcard" : item.type;
+      const kind = kindOf(item);
       if (item.type !== "connector" && (fields.from !== undefined || fields.to !== undefined)) throw new HttpError(400, "from und to gibt es nur bei Verbindern.");
       if ((fields.url !== undefined || fields.title !== undefined) && kind !== "linkcard") throw new HttpError(400, "url und title gibt es nur bei Linkkarten.");
       const patch: Partial<WhiteboardItem> = {

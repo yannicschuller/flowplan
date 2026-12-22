@@ -91,6 +91,8 @@ const COMMANDS: Record<string, FeatureModule> = {
   "whiteboard.sync": "whiteboards",
   "whiteboard.toRecords": "whiteboards",
   "dashboard.save": "dashboards",
+  "dashboard.flowlet": "marketplace",
+  "database.flowlet": "marketplace",
   "form.update": "forms",
   "form.submit": "forms",
   "survey.save": "forms",

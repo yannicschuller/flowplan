@@ -3712,6 +3712,8 @@ async function runCommand(
         const dbWorkspace = (await write()).workspace_id;
         const instanceOff = await modulesOff(),
           workspaceOff = await workspaceModulesOff(dbWorkspace);
+        // A Flowlet's state and bindings stay as stored (database.flowlet).
+        keepFlowletViews(views, d.views);
         const offView = addedOffViews(instanceOff, d.views, views) ?? addedOffFields(instanceOff, d.fields, fields);
         if (offView) throw moduleOffError(offView);
         const workspaceOffView = addedOffViews(workspaceOff, d.views, views) ?? addedOffFields(workspaceOff, d.fields, fields);
@@ -4468,6 +4470,14 @@ async function runCommand(
         break;
       case "dashboard.save":
         result = await saveDashboard(await write(), b.tiles);
+        break;
+      // The state or the data sources of a Flowlet's tile and of a database
+      // view "Flowlet" (#1318, lib/flowlet-surfaces.ts).
+      case "dashboard.flowlet":
+        result = await saveFlowletTile(await write(), b);
+        break;
+      case "database.flowlet":
+        result = await saveFlowletView(await write(), b);
         break;
       // Notebooks: sheets, their order and paper, PDF import (lib/notebook.ts).
       case "notebook.paper":
@@ -6379,7 +6389,8 @@ import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";
 import { emptyTrash, purgeTemplate, purgeTrashedPage, restoreTrashedPage, trashDays } from "./trash";
-import { dashboardData, saveDashboard } from "./dashboard";
+import { dashboardData, saveDashboard, saveFlowletTile } from "./dashboard";
+import { keepFlowletViews, saveFlowletView } from "./flowlet-view";
 import { notebookArchive, notebookCommand, notebookData } from "./notebook";
 import { discardTemplateDraft, openTemplateDraft, replaceTemplateContent, requireEditableTemplate, templateDraftInfo } from "./template-drafts";
 import { deleteSticker, deleteTemplate, insertSticker, listStickers, listTemplates, notebookPictures, renameSticker, saveSticker, updateTemplate } from "./notebook-library";

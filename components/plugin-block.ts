@@ -8,7 +8,7 @@
 // signed-in reader (never on published pages).
 import { PluginBlock } from "@/lib/plugin-node";
 import { mountFlowlet } from "./flowlet-block";
-import type { DataSource } from "@/lib/flowlet-manifest";
+import type { DataSource, FlowletSurface } from "@/lib/flowlet-manifest";
 import type { ConsentState } from "@/lib/flowlets";
 import { onEditableChange } from "./editor-editable";
 import { tr, PAGE_LOCALE } from "@/lib/locale-tag";
@@ -31,7 +31,7 @@ export type PluginInfo = {
   id: string;
   name: string;
   version: string;
-  blocks: { type: string; label: string; icon: string; description: string; entry: string; dataSources?: string[] }[];
+  blocks: { type: string; label: string; icon: string; description: string; entry: string; dataSources?: string[]; surfaces?: string[] }[];
   permissions: string[];
   size: { height: number; maxHeight: number };
   settings: Record<string, unknown>;
@@ -41,6 +41,14 @@ export type PluginInfo = {
   dataSources?: Record<string, DataSource>;
   consent?: ConsentState;
 };
+
+// Whether a block may be chosen for a place (#1318, `surfaces` of a
+// Flowlet's block). One that says nothing is for pages and the start page.
+export const fitsSurface = (block: PluginInfo["blocks"][number], surface: FlowletSurface) => (block.surfaces || ["page", "home"]).includes(surface);
+// The Flowlet blocks a page may choose from for a place.
+export async function surfaceBlocks(pageId: string, surface: FlowletSurface) {
+  return (await pagePlugins(pageId)).flatMap((plugin) => (plugin.kind === "bundle" ? plugin.blocks.filter((block) => fitsSurface(block, surface)).map((block) => ({ plugin, block })) : []));
+}
 
 // The plugins of a page's workspace, fetched once per page for a minute.
 const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
@@ -98,6 +106,8 @@ type MountOptions = {
   title?: () => string;
   selection?: () => string;
   onData?: (data: string, text: string) => void;
+  // The block's id in its document (a Flowlet's live messages, #1318).
+  block?: () => string | null | undefined;
 };
 
 // A host message without its envelope (protocol and nonce are added).
@@ -288,6 +298,7 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
           editable: editor.isEditable,
           pageId,
           title,
+          block: () => current.attrs.blockId,
           selection: () => {
             const { from, to } = editor.state.selection;
             return editor.state.doc.textBetween(from, to, " ").slice(0, 5000);

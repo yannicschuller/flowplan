@@ -24,6 +24,7 @@ import { useT } from "./i18n";
 import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api } from "./ui";
 import { Select } from "./select";
+import { FlowletSelect, newPlacement, useSurfaceBlocks } from "./flowlet-picker";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { currentStreak, localDay } from "./journal-view";
@@ -36,6 +37,7 @@ import type { DatabaseData } from "./database-view";
 import type { Field, Page, Role, Row, User, View } from "@/lib/types";
 
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false });
+const FlowletHost = dynamic(() => loadView(() => import("./flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
 const DatabaseChart = dynamic(() => loadView(() => import("./database-chart")), { ssr: false });
 // "Mit KI erstellen" (#1277): loaded when opened.
 const DashboardAiDialog = dynamic(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog), { ssr: false });
@@ -114,6 +116,7 @@ export default function DashboardView({
     tasks: t("Meine fälligen Aufgaben", "My due tasks"),
     recent: t("Zuletzt geändert", "Recently changed"),
     text: t("Text", "Text"),
+    flowlet: "Flowlet",
   };
   const sizeNames: Record<TileSize, string> = {
     small: t("Klein", "Small"),
@@ -257,6 +260,8 @@ export default function DashboardView({
               {/* One tile that fails leaves the others standing (#47). */}
               <ViewBoundary>
                 <TileBody
+                  pageId={pageId}
+                  editable={editable}
                   tile={tile}
                   data={dashboard.data[tile.id]}
                   userId={userId}
@@ -311,6 +316,7 @@ export default function DashboardView({
       )}
       {configuring && (
         <TileEditor
+          pageId={pageId}
           initial={configuring}
           isNew={!tiles.some((x) => x.id === configuring.id)}
           sources={dashboard.sources || { databases: [], journals: [] }}
@@ -331,6 +337,7 @@ export default function DashboardView({
 function defaultTitle(tile: Tile, data: TileData | undefined, names: Record<TileType, string>) {
   if (data?.available && data.title && (tile.type === "view" || tile.type === "chart" || tile.type === "journal"))
     return tile.type === "view" && data.viewName ? `${data.title} · ${data.viewName}` : data.title;
+  if (tile.type === "flowlet" && tile.label) return tile.label;
   return names[tile.type];
 }
 
@@ -340,6 +347,8 @@ function Unavailable() {
 }
 
 function TileBody({
+  pageId,
+  editable,
   tile,
   data,
   userId,
@@ -347,6 +356,8 @@ function TileBody({
   pages,
   onError,
 }: {
+  pageId: string;
+  editable: boolean;
   tile: Tile;
   data: TileData | undefined;
   userId: string;
@@ -357,6 +368,25 @@ function TileBody({
   const t = useT();
   if (!data || !data.available) return <Unavailable />;
   switch (tile.type) {
+    // Its state and its data sources are saved apart from the tiles, so a
+    // save of the dashboard never undoes them (lib/dashboard.ts).
+    case "flowlet":
+      return (
+        <FlowletHost
+          pageId={pageId}
+          blockId={tile.id}
+          placement={tile}
+          surface="dashboard"
+          editable={editable}
+          onSave={async (patch) => {
+            try {
+              await api("/api/command", { action: "dashboard.flowlet", pageId, tileId: tile.id, ...patch });
+            } catch (error) {
+              onError((error as Error).message);
+            }
+          }}
+        />
+      );
     case "text":
       return data.html ? (
         <div className="dashboard-text" dangerouslySetInnerHTML={{ __html: data.html }} />
@@ -562,6 +592,7 @@ function ViewTile({
 }
 
 function TileEditor({
+  pageId,
   initial,
   isNew,
   sources,
@@ -570,6 +601,7 @@ function TileEditor({
   onClose,
   onSave,
 }: {
+  pageId: string;
   initial: Tile;
   isNew: boolean;
   sources: DashboardSources;
@@ -592,6 +624,11 @@ function TileEditor({
     interactive: false,
     limit: 6,
     text: "",
+    pluginId: "",
+    blockType: "",
+    label: "",
+    bindings: "",
+    data: "null",
     ...initial,
   });
   const set = (patch: Record<string, unknown>) => setDraft((d) => ({ ...d, ...patch }));
@@ -600,7 +637,9 @@ function TileEditor({
   const numberFields = (database?.fields || []).filter((f) => chartNumberField(f as Field));
   const groupFields = (database?.fields || []).filter((f) => chartGroupField(f as Field));
   const needsDatabase = type === "view" || type === "number" || type === "chart";
+  const flowlets = useSurfaceBlocks(pageId, "dashboard");
   const ready =
+    (type !== "flowlet" || !!draft.pluginId) &&
     (needsDatabase ? !!database : true) &&
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
@@ -638,6 +677,8 @@ function TileEditor({
         return { ...base, type, limit: Math.max(1, Math.min(20, Number(draft.limit) || 6)) };
       case "text":
         return { ...base, type, text: String(draft.text || "") };
+      case "flowlet":
+        return { ...base, type, pluginId: String(draft.pluginId), blockType: String(draft.blockType), label: String(draft.label), bindings: String(draft.bindings), data: String(draft.data) };
     }
   }
   const aggregates: [string, string][] = [
@@ -659,7 +700,8 @@ function TileEditor({
         <label>
           {t("Art", "Type")}
           <Select value={type} onChange={(e) => set({ type: e.target.value, source: "", view: "", field: "", xField: "", yField: "" })}>
-            {tileTypes.map((kind) => (
+            {/* Flowlets only where one is made for dashboards. */}
+            {tileTypes.filter((kind) => kind !== "flowlet" || type === "flowlet" || !!flowlets?.length).map((kind) => (
               <option key={kind} value={kind}>
                 {typeNames[kind]}
               </option>
@@ -799,6 +841,12 @@ function TileEditor({
           <label>
             {t("Anzahl Seiten", "Number of pages")}
             <input type="number" min={1} max={20} value={Number(draft.limit) || 6} onChange={(e) => set({ limit: Number(e.target.value) })} />
+          </label>
+        )}
+        {type === "flowlet" && (
+          <label>
+            Flowlet
+            <FlowletSelect blocks={flowlets || []} value={{ pluginId: String(draft.pluginId), blockType: String(draft.blockType), label: String(draft.label) }} onChange={(chosen) => set(newPlacement(chosen))} />
           </label>
         )}
         {type === "text" && (

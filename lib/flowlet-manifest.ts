@@ -72,6 +72,13 @@ const bundlePath = z.string().trim().regex(BUNDLE_PATH, "Der Einstieg muss ein P
 // Where a block type can be used (docs/specs/flowlets.md "Surfaces").
 export const FLOWLET_SURFACES = ["page", "home", "dashboard", "database", "whiteboard"] as const;
 export type FlowletSurface = (typeof FLOWLET_SURFACES)[number];
+// A live message (lib/flowlet-live.ts): its size as JSON, and how many one
+// frame sends per second.
+export const MAX_LIVE_BYTES = 2 * 1024;
+export const LIVE_PER_SECOND = 10;
+// The state a dashboard tile, a database view or a whiteboard element keeps
+// for its Flowlet: it lies in the page's own data, which every reader loads.
+export const MAX_SURFACE_DATA = 16 * 1024;
 const field = z.object({ name, type: z.enum(PROPERTY_TYPES), required: z.boolean().default(false) });
 const fields = z.record(key, field).refine((value) => Object.keys(value).length <= 20, "Höchstens 20 Felder.");
 // An action is data, never code: Flowplan itself creates or changes one

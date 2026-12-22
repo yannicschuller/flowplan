@@ -29,6 +29,8 @@ export type BoardApi = {
   // A guest of an edit link (#280): nothing that needs an account.
   guest?: boolean;
   zoom: number;
+  // The selection tool is in hand, nothing that draws or places.
+  selecting: boolean;
   // Phones and narrow panes (the board's compact layout).
   dock: boolean;
   items: WhiteboardItem[];
@@ -41,6 +43,8 @@ export type BoardApi = {
   // One undoable step (several calls within a moment merge).
   transact: (fn: () => void) => void;
   setProps: (id: string, props: Partial<WhiteboardItem>) => void;
+  // Changes that are no undo step of the board (a Flowlet's state, #1318).
+  quiet: (id: string, props: Partial<WhiteboardItem>) => void;
   // Adds one element (inside transact), returns its id; removes elements.
   add: (item: Omit<WhiteboardItem, "id" | "z"> & { z?: number }) => string;
   remove: (ids: string[]) => void;

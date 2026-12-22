@@ -162,3 +162,72 @@
   font-size: var(--text-lg);
   line-height: 1;
 }
+
+/* A Flowlet on a dashboard, in a database view and on a whiteboard
+   (components/flowlet-host.tsx): the frame fills the place it stands in,
+   and a note stands there while there is none. */
+.flowlet-host {
+  min-width: 0;
+}
+.flowlet-host-frame {
+  min-width: 0;
+}
+.flowlet-host-frame.plugin-block {
+  margin: 0;
+}
+.flowlet-host-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.flowlet-host-note span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.flowlet-host-note strong {
+  color: var(--text);
+}
+/* On a whiteboard the element has the size, the frame takes all of it. */
+.flowlet-host.is-fill,
+.flowlet-host.is-fill > .flowlet-host-frame {
+  height: 100%;
+}
+.flowlet-host.is-fill > .flowlet-host-frame[hidden] {
+  display: none;
+}
+.flowlet-host.is-fill .flowlet-host-note {
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--bg);
+}
+.flowlet-fill > .plugin-block-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+.flowlet-fill .plugin-block-frame {
+  flex: 1;
+  min-height: 0;
+}
+.flowlet-fill > .flowlet-consent,
+.flowlet-fill > .flowlet-bindings {
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+}
+/* While tiles are moved the frame must not swallow the pointer. */
+.dashboard-grid.editing .plugin-block-frame {
+  pointer-events: none;
+}
+/* The data sources' rows a database view decides by itself. */
+.flowlet-binding-row[hidden] {
+  display: none;
+}

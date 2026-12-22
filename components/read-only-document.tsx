@@ -277,6 +277,7 @@ export function ReadOnlyDocument({
         shareToken,
         pageId,
         title: () => title,
+        block: () => element.dataset.blockId,
       }),
     );
     // Workflow buttons (#168): pressable in reading mode too, never on share links.

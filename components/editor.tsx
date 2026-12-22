@@ -271,7 +271,7 @@ import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
 import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
-import { PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
+import { fitsSurface, PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
@@ -1023,7 +1023,8 @@ function DocumentEditor({
     [plugins],
   );
   // Flowlets (#1318): below one "Flowlet" entry of the block menu.
-  const flowletCommands = pluginCommands.filter(({ plugin }) => plugin.kind === "bundle");
+  // Only the blocks made for pages (`surfaces`).
+  const flowletCommands = pluginCommands.filter(({ plugin, block }) => plugin.kind === "bundle" && fitsSurface(block, "page"));
   const pluginSlashItem = (plugin: PluginInfo, block: PluginInfo["blocks"][number], icon: SlashItem["icon"]): SlashItem => ({
     id: `plugin-${plugin.id}-${block.type}`,
     group: "extensions",

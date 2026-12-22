@@ -31,6 +31,9 @@ export const flowletMessageSchema = z.discriminatedUnion("type", [
   z.object({ ...request, type: z.literal("records.create"), source, values: recordValuesSchema }).strict(),
   z.object({ ...request, type: z.literal("page.open"), pageId: z.uuid().optional(), source: source.optional(), recordId: z.uuid().optional() }).strict(),
   z.object({ ...request, type: z.literal("url.open"), url: z.string().max(2000) }).strict(),
+  // To the others who have the same block open (grant "live"); they get
+  // "live.message" { from: { id }, data }.
+  z.object({ ...request, type: z.literal("live.send"), data: z.unknown() }).strict(),
   z.object({ ...request, type: z.literal("toast"), text: z.string().min(1).max(200), tone: z.enum(["info", "error"]).default("info") }).strict(),
 ]);
 export type FlowletMessage = z.infer<typeof flowletMessageSchema>;
@@ -63,6 +66,8 @@ export function flowletPermissionError(message: FlowletMessage, frame: FlowletFr
       return (frame.readOnly ? "read-only" : null) ?? needs("records.update") ?? (frame.bound.includes(message.source) ? null : "not-bound");
     case "records.create":
       return (frame.readOnly ? "read-only" : null) ?? needs("records.create") ?? (frame.bound.includes(message.source) ? null : "not-bound");
+    case "live.send":
+      return needs("live");
     case "page.open":
       return message.pageId || (message.source && message.recordId && frame.bound.includes(message.source)) ? null : "not-bound";
     default:

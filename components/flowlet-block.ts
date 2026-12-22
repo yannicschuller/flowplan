@@ -12,12 +12,20 @@
 // its host is then the workspace (`workspaceId`) instead of a page – no
 // page title for page.read, approval by an editor of the workspace – and
 // its state is capped at `maxData` bytes, as it lives in the layout.
+//
+// Dashboard tiles, database views and whiteboard elements mount it through
+// components/flowlet-host.tsx: `surface` names the place to the frame,
+// `fill` lets the frame take the element's size, `viewSource` binds the
+// first data source to the view it stands in, `block` is the block's own id
+// for live messages (components/flowlet-live.ts).
 import { tr, PAGE_LOCALE } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/lib/plugin-protocol";
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/lib/flowlet-protocol";
-import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type RecordQuery } from "@/lib/flowlet-manifest";
+import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type FlowletSurface, type RecordQuery } from "@/lib/flowlet-manifest";
 import { FLOWLET_TOKENS } from "@/lib/flowlet-sdk";
+import { guessProperties } from "@/lib/flowlet-surfaces";
+import { joinFlowletLive } from "./flowlet-live";
 import { showToast } from "./toast";
 import { confirmAsk } from "./confirm-dialog";
 import type { PluginInfo } from "./plugin-block";
@@ -36,6 +44,16 @@ export type FlowletMount = {
   maxData?: number;
   onData?: (data: string, text: string) => void;
   onBindings?: (bindings: string) => void;
+  // Where the block stands (default: a page, or the start page).
+  surface?: FlowletSurface;
+  // The frame takes the element's height; its own size wishes are ignored.
+  fill?: boolean;
+  // The block's id on its page: people with the same block open hear each
+  // other's live messages. May come later (a document not saved so far).
+  block?: () => string | null | undefined;
+  // A database view (surface "database"): this data source is always the
+  // view itself; `state` is what the reader searches and filters by.
+  viewSource?: { source: string; state: () => Record<string, unknown> };
   // The page asks for a fresh list of plugins (after an approval).
   reload?: () => void;
 };
@@ -77,7 +95,7 @@ function tokens() {
   }
   return out;
 }
-const context = () => ({
+const appContext = () => ({
   theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
   contrast: matchMedia("(prefers-contrast: more)").matches ? "more" : "normal",
   locale: PAGE_LOCALE,
@@ -93,6 +111,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 
 export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   const { plugin } = options;
+  const surface: FlowletSurface = options.surface || (options.pageId || !options.workspaceId ? "page" : "home");
+  const context = () => ({ ...appContext(), surface });
   const block = plugin.blocks.find((b) => b.type === options.blockType)!;
   let data = options.data || "null";
   let bindings: Bindings = decodeBindings(options.bindings);
@@ -108,8 +128,13 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   element.classList.add("plugin-block", "flowlet-block");
   // Where the frame runs: a page, or the start page of a workspace.
   const host = options.pageId || !options.workspaceId ? { pageId: options.pageId } : { workspaceId: options.workspaceId };
+  // Records of a bound database again (set while the frame runs).
+  let refetch: (pages: string[]) => void = () => {};
   const hostQuery = host.workspaceId ? `workspace=${encodeURIComponent(host.workspaceId)}` : `page=${encodeURIComponent(options.pageId || "")}`;
 
+  // A bound source that lacks a property it needs.
+  const unmapped = (key: string) =>
+    options.viewSource?.source === key && Object.entries(dataSources[key]?.properties || {}).some(([prop, spec]) => spec.required && !bindings[key]?.properties[prop]);
   const caption = () => {
     const row = el("div", "plugin-block-caption flowlet-caption");
     row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
@@ -216,13 +241,21 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
           if (!source) continue;
           const section = el("fieldset", "flowlet-binding");
           section.append(el("legend", undefined, source.name));
+          // In a database view the view itself is the source; only which
+          // property is which stays to be said.
+          const fixed = options.viewSource?.source === key;
           const dbLabel = el("label", "flowlet-binding-row");
           dbLabel.append(el("span", undefined, tr("Datenbank", "Database")));
           const dbSelect = el("select");
           dbSelect.append(new Option(tr("– nicht verknüpft –", "– not bound –"), ""));
           for (const d of databases) dbSelect.append(new Option(d.title || tr("Ohne Titel", "Untitled"), d.id));
           dbSelect.value = draft[key]?.database || "";
+          if (fixed && bindings[key]) {
+            if (![...dbSelect.options].some((o) => o.value === bindings[key].database)) dbSelect.append(new Option("", bindings[key].database));
+            dbSelect.value = bindings[key].database;
+          }
           dbLabel.append(dbSelect);
+          dbLabel.hidden = fixed;
           const rest = el("div");
           section.append(dbLabel, rest);
           const renderRest = async () => {
@@ -235,7 +268,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             if (draft[key]?.database !== database) draft[key] = { database, properties: {} };
             const { fields, views } = await fieldsOf(database);
             const viewLabel = el("label", "flowlet-binding-row");
-            viewLabel.append(el("span", undefined, tr("Ansicht (Filter)", "View (filter)")));
+            viewLabel.append(el("span", undefined, tr("Ansicht (Filter und Sortierung)", "View (filter and sort)")));
             const viewSelect = el("select");
             viewSelect.append(new Option(tr("Alle Datensätze", "All records"), ""));
             for (const v of views) viewSelect.append(new Option(v.name, v.id));
@@ -245,6 +278,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
               else delete draft[key].view;
             });
             viewLabel.append(viewSelect);
+            viewLabel.hidden = fixed;
             rest.append(viewLabel);
             for (const [prop, spec] of Object.entries(source.properties)) {
               const row = el("label", "flowlet-binding-row");
@@ -254,8 +288,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
               const fitting = fields.filter((f) => COMPATIBLE_FIELDS[spec.type].includes(f.type));
               for (const f of fitting) select.append(new Option(f.name, f.id));
               // A property of the same name is the first guess.
-              const guess = fitting.find((f) => f.name.toLowerCase() === spec.name.toLowerCase());
-              select.value = draft[key].properties[prop] || (guess ? guess.id : "");
+              select.value = draft[key].properties[prop] || guessProperties(source, fields)[prop] || "";
               if (select.value) draft[key].properties[prop] = select.value;
               select.addEventListener("change", () => {
                 if (select.value) draft[key].properties[prop] = select.value;
@@ -291,7 +324,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const response = await fetch("/api/flowlets/records", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pluginId: plugin.id, ...host, source, binding: bindings[source], op, ...extra }),
+      body: JSON.stringify({ pluginId: plugin.id, ...host, source, binding: bindings[source], op, ...(op === "query" && options.viewSource?.source === source ? { view: options.viewSource.state() } : {}), ...extra }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(body.error) || `http-${response.status}`);
@@ -313,7 +346,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     frame.setAttribute("loading", "lazy");
     frame.title = `${plugin.name}: ${block.label}`;
     frame.className = "plugin-block-frame";
-    frame.style.height = `${clampFrameHeight(plugin.size.height, plugin.size.maxHeight)}px`;
+    if (!options.fill) frame.style.height = `${clampFrameHeight(plugin.size.height, plugin.size.maxHeight)}px`;
     frame.src = block.entry;
     frame.addEventListener("load", () =>
       post({
@@ -342,8 +375,8 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     // (the workspace's live signal, components/use-workspace-signals.ts).
     const subscriptions = new Map<string, { source: string; query: RecordQuery }>();
     let serial = 0;
-    const refresh = (event: Event) => {
-      const pages = (event as CustomEvent<string[]>).detail || [];
+    const refresh = (event: Event) => refetch((event as CustomEvent<string[]>).detail || []);
+    refetch = (pages) => {
       for (const [key, sub] of subscriptions)
         if (!pages.length || pages.includes(bindings[sub.source]?.database))
           void records("query", sub.source, { query: sub.query }).then(
@@ -351,6 +384,11 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             () => {},
           );
     };
+    const live =
+      grants.includes("live") && options.pageId && options.block
+        ? joinFlowletLive({ pluginId: plugin.id, pageId: options.pageId, block: options.block, onMessage: (message) => post({ type: "live.message", ...message }) })
+        : null;
+    if (live) cleanups.push(() => live.stop());
     window.addEventListener("flowplan:workspace-changed", refresh);
     cleanups.push(() => window.removeEventListener("flowplan:workspace-changed", refresh));
     let windowStart = Date.now(),
@@ -377,8 +415,12 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
           post({ type: "data", data: decodeBlockData(data) });
           return;
         case "resize":
-          frame.style.height = `${clampFrameHeight(message.height, plugin.size.maxHeight)}px`;
+          if (!options.fill) frame.style.height = `${clampFrameHeight(message.height, plugin.size.maxHeight)}px`;
           return;
+        // Where nobody else can have the block open (the start page), the
+        // message goes nowhere, and that is no error.
+        case "live.send":
+          return answer(message.id, live ? live.send(message.data) : Promise.resolve(null));
         case "state.get":
           return reply(message.id, { ok: true, result: decodeBlockData(data) });
         case "state.set":
@@ -446,9 +488,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     window.addEventListener("message", listener);
     const wrapper = el("div", "plugin-block-body");
     wrapper.append(frame);
-    if (options.editable && sources.some((s) => !bindings[s])) {
+    if (options.editable && sources.some((s) => !bindings[s] || unmapped(s))) {
       const hint = el("div", "flowlet-unbound");
-      hint.append(el("span", undefined, tr("Noch nicht mit einer Datenbank verknüpft.", "Not bound to a database yet.")));
+      hint.append(el("span", undefined, sources.some((s) => !bindings[s]) ? tr("Noch nicht mit einer Datenbank verknüpft.", "Not bound to a database yet.") : tr("Dem Flowlet fehlen noch Eigenschaften dieser Datenbank.", "The Flowlet still needs properties of this database.")));
       const bind = el("button", "button", tr("Verknüpfen", "Bind"));
       bind.type = "button";
       bind.addEventListener("click", () => showBindings());
@@ -464,14 +506,21 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     observer?.disconnect();
     observer = null;
     cleanups.splice(0).forEach((fn) => fn());
+    refetch = () => {};
     frame = null;
   };
+  if (options.fill) element.classList.add("flowlet-fill");
   start();
   return {
     update(next: string) {
       if (next === data) return;
       data = next;
       frame?.contentWindow?.postMessage({ protocol: FLOWLET_PROTOCOL, nonce, type: "data", data: decodeBlockData(next) }, "*");
+    },
+    // The reader searches or filters the view differently now.
+    refresh() {
+      const source = options.viewSource?.source;
+      if (source && bindings[source]) refetch([bindings[source].database]);
     },
     destroy() {
       stop();

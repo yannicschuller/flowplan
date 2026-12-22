@@ -209,6 +209,7 @@ import {
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { primePlaceholder, type PlaceholderInfo } from "../image-placeholder";
 // Diagrams: shape library, Mermaid/PlantUML import, prototypes, timelines.
+import { setActiveFlowlet } from "./flowlet-item";
 import { BoardContext, type BoardApi, type DiagramPanel } from "./board-context";
 import { DIAGRAM_FILE, DiagramPanels, DiagramStyleControls, copyMermaid, dropDiagramFile, pasteDiagram } from "./diagram-panels";
 import { LIBRARY_DRAG_TYPE, dropLibraryShape, insertLibraryShape } from "./shape-library";
@@ -3509,11 +3510,20 @@ export default function Whiteboard({
       />
     );
   }
+  const quietRef = useRef(setProps);
+  quietRef.current = setProps;
+  const quiet = useCallback((id: string, props: Partial<WhiteboardItem>) => doc.transact(() => quietRef.current(id, props), "quiet"), [doc]);
+  // A tool in hand is for the board, not for a Flowlet's frame (#1318).
+  useEffect(() => {
+    if (tool !== "select") setActiveFlowlet(null);
+  }, [tool]);
+  useEffect(() => () => setActiveFlowlet(null), []);
   const boardApi: BoardApi = {
     pageId,
     editable,
     guest: !!guest,
     zoom: view.zoom,
+    selecting: tool === "select",
     dock: layout.dock,
     items,
     byId,
@@ -3525,6 +3535,7 @@ export default function Whiteboard({
     select: (ids) => setSelection(new Set(ids)),
     transact: change,
     setProps,
+    quiet,
     add: (item) => addItem(item),
     remove: (ids) => change(() => ids.forEach((id) => itemsMap.delete(id))),
     stopCapturing: () => undo.stopCapturing(),
@@ -4283,7 +4294,7 @@ export default function Whiteboard({
     : [];
   // Guests (#280): nothing that uploads, searches foreign images, links
   // pages of the workspace, embeds files, uses templates or AI.
-  const GUEST_HIDDEN = new Set(["image", "media", "card", "relations", "new-page", "import", "embed", "templates", "tool-stamp"]);
+  const GUEST_HIDDEN = new Set(["image", "media", "card", "relations", "new-page", "import", "embed", "flowlet", "templates", "tool-stamp"]);
   const panelFor = guest
     ? panelSections.filter((s) => s.key !== "ai").map((s) => ({ ...s, items: s.items.filter((i) => !GUEST_HIDDEN.has(i.key)) }))
     : panelSections;

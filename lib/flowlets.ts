@@ -37,7 +37,9 @@ import { visibleRows } from "./row-access";
 import { visibleFields } from "./field-access";
 import { requireUnlocked } from "./journal-extras";
 import { requirePlaintext } from "./e2ee-server";
-import { effectiveFilterGroup, filterGroupSchema, matchesFilterGroup } from "./database-filters";
+import { filterGroupSchema, matchesFilterGroup } from "./database-filters";
+import { queryDatabaseRows } from "./database-query";
+import { personalFiltersSchema, withPersonalFilters } from "./personal-filters";
 import { cellText } from "./cell-text";
 import { personIds } from "./person-values";
 import { patchBase } from "./row-patch";
@@ -56,6 +58,7 @@ import {
   approvedGrants,
   bindingSchema,
   blockSources,
+  blockSurfaces,
   flowletManifestSchema,
   intersectNetwork,
   recordQuerySchema,
@@ -66,7 +69,7 @@ import {
   type PropertyType,
   type RecordQuery,
 } from "./flowlet-manifest";
-import type { Field, FilterGroup, Identity, Page } from "./types";
+import type { Field, FilterGroup, Identity, Page, Row as StoredRow, View } from "./types";
 
 const uuid = z.uuid();
 const sha = z.string().regex(/^[0-9a-f]{64}$/);
@@ -365,6 +368,8 @@ export async function flowletView(pluginId: string, hash: string | null) {
       description: b.description || "",
       entry: base + (b.entry || manifest.entry),
       dataSources: blockSources(manifest, b.type),
+      // Where it can be placed (docs/specs/flowlets.md, "Surfaces").
+      surfaces: [...blockSurfaces(manifest, b.type)],
     })),
     dataSources: manifest.dataSources,
     consent,
@@ -423,7 +428,7 @@ async function boundSource(user: Identity, row: Row, manifest: FlowletManifest, 
     if (!COMPATIBLE_FIELDS[property.type].includes(field.type)) throw new HttpError(400, `Die Eigenschaft „${field.name}“ passt nicht zum Typ ${property.type}.`);
     mapped.push({ key, type: property.type, field });
   }
-  const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", database.id))?.views || "[]")) as { id: string; filters: never[]; filterGroup?: FilterGroup }[];
+  const views = JSON.parse(String((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", database.id))?.views || "[]")) as View[];
   const view = binding.view ? views.find((v) => v.id === binding.view) : undefined;
   if (binding.view && !view) throw new HttpError(404, "Ansicht nicht gefunden.");
   return { database, stored, mapped, view };
@@ -474,7 +479,11 @@ function compareValues(a: unknown, b: unknown) {
   return collator.compare(x, y);
 }
 
-export type RecordsInput = { pluginId: unknown; pageId?: unknown; workspaceId?: unknown; source: unknown; binding: unknown; op: unknown; query?: unknown; recordId?: unknown; values?: unknown };
+// What the database view "Flowlet" adds to a query of its own data source:
+// the text in its search box (in one property) and the reader's personal
+// filters – applied here, never handed to the frame.
+const viewStateSchema = z.object({ search: z.string().max(200).optional(), searchIn: z.string().max(500).optional(), filters: personalFiltersSchema.optional() });
+export type RecordsInput = { pluginId: unknown; pageId?: unknown; workspaceId?: unknown; source: unknown; binding: unknown; op: unknown; query?: unknown; recordId?: unknown; values?: unknown; view?: unknown };
 // One request of a frame (components/flowlet-block.ts): "query",
 // "update" or "create" – never anything else.
 export async function flowletRecords(user: Identity, input: RecordsInput) {
@@ -490,6 +499,7 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
       query: recordQuerySchema.optional(),
       recordId: uuid.optional(),
       values: recordValuesSchema.optional(),
+      view: viewStateSchema.optional(),
     })
     .and(hostSchema)
     .parse(input);
@@ -505,7 +515,7 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
   if (!consent.approved) throw new HttpError(403, "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.");
   if (!consent.approved.includes(grant)) throw new HttpError(403, `Dieses Flowlet hat die Berechtigung ${grant} nicht.`);
   const bound = await boundSource(user, row, manifest, b.source, b.binding);
-  if (b.op === "query") return await queryRecords(user, bound, b.query ?? {});
+  if (b.op === "query") return await queryRecords(user, bound, b.query ?? {}, { state: b.view });
   const values = b.values ?? {};
   const cells: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
@@ -530,8 +540,17 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
     recordId = ((await command(user, { action: "row.create", pageId: bound.database.id, cells })) as { id: string }).id;
   }
   await audit(user.id, `flowlet.records.${b.op}`, row.id, `${bound.database.id} ${recordId}`);
-  const [record] = (await queryRecords(user, bound, {}, recordId)).records;
+  const [record] = (await queryRecords(user, bound, {}, { only: recordId })).records;
   return { record: record ?? null };
+}
+// The approved grants of an active Flowlet that may run (lib/flowlet-live.ts).
+export async function approvedGrantsOf(pluginId: string) {
+  await requireFlowlets();
+  const row = await requireFlowletRow(pluginId);
+  if (!row.enabled || row.blocked) throw new HttpError(404, "Flowlet nicht gefunden.");
+  const version = await versionOf(row.id, row.active_version);
+  if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
+  return { workspaceId: row.workspace_id, grants: (await consentState(row.id, version.hash, manifestOf(version))).approved ?? [] };
 }
 function inValue(property: Mapped, value: unknown): unknown {
   const bad = () => new HttpError(400, `${property.field.name}: Wert passt nicht zum Typ ${property.type}.`);
@@ -553,19 +572,26 @@ function inValue(property: Mapped, value: unknown): unknown {
       return value;
   }
 }
-async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof boundSource>>, query: RecordQuery, only?: string) {
-  const rows = await all<{ id: string; access: string; created_by: string | null; cells: string }>(
-    `SELECT id,access,created_by,cells FROM rows WHERE page_id=? ${only ? "AND id=?" : ""} ORDER BY position`,
-    ...(only ? [bound.database.id, only] : [bound.database.id]),
-  );
-  // Filters of the bound view (the owners' definition, as the view shows
-  // it to this reader) and of the query (mapped properties only), on the
-  // full cells of readable records only.
-  const viewGroup = bound.view ? effectiveFilterGroup(bound.view) : null;
+async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof boundSource>>, query: RecordQuery, options: { only?: string; state?: z.infer<typeof viewStateSchema> } = {}) {
+  const { only, state } = options;
+  // Bound to a view: its filter, sorts, saved order and "me", as the view
+  // shows it to this reader (lib/database-query.ts: readable records only,
+  // hidden properties count as empty).
+  let visible: Pick<StoredRow, "id" | "cells">[];
+  const search = state?.search?.trim();
+  if (!only && (bound.view || search || state?.filters)) {
+    const view = withPersonalFilters(bound.view ?? { filters: [], sorts: [] }, state?.filters as FilterGroup | undefined);
+    const fields = await visibleFields(user, bound.database, bound.stored);
+    const members = search || view.sorts?.length ? await all<{ id: string; name: string }>("SELECT u.id,u.name FROM users u JOIN members m ON m.user_id=u.id WHERE m.workspace_id=?", bound.database.workspace_id) : [];
+    visible = (await queryDatabaseRows(user, bound.database, fields, view, { query: search, searchIn: state?.searchIn, labels: { members, me: user.id }, stored: true })).rows;
+  } else {
+    const rows = await all<{ id: string; access: string; created_by: string | null; cells: string }>(
+      `SELECT id,access,created_by,cells FROM rows WHERE page_id=? ${only ? "AND id=?" : ""} ORDER BY position`,
+      ...(only ? [bound.database.id, only] : [bound.database.id]),
+    );
+    visible = await visibleRows(user, bound.database, rows.map((r) => ({ ...r, cells: JSON.parse(r.cells) as StoredRow["cells"] })));
+  }
   const queryGroup = toFilterGroup(query, bound.mapped);
-  const full = new Map(rows.map((r) => [r.id, JSON.parse(r.cells) as Record<string, unknown>]));
-  let visible = await visibleRows(user, bound.database, rows.map((r) => ({ ...r, cells: full.get(r.id)! })));
-  if (viewGroup) visible = visible.filter((r) => matchesFilterGroup(full.get(r.id)!, viewGroup, bound.stored));
   if (queryGroup) visible = visible.filter((r) => matchesFilterGroup(r.cells as Record<string, unknown>, queryGroup, bound.stored));
   for (const sort of [...(query.sort ?? [])].reverse()) {
     const property = bound.mapped.find((m) => m.key === sort.property);
