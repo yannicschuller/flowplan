@@ -32,7 +32,7 @@ Tab rückt im Code ein. Mit der Tastatur verlässt du das Feld mit Escape und da
 
 ## Die Vorschau {since=0.16.0}
 
-Die Vorschau führt deinen Entwurf im selben abgeschotteten Rahmen aus wie ein Block, mit **Beispieldaten** aus dem Manifest. Mit **Datenquellen** verknüpfst du eine echte Datenbank: Ihre Datensätze werden dann mit deinen Rechten gelesen, aber nie geändert. Anfragen ins Netz sind in der Vorschau immer gesperrt, auch wenn das Manifest danach fragt.
+Die Vorschau führt deinen Entwurf im selben abgeschotteten Rahmen aus wie ein Block, mit **Beispieldaten** aus dem Manifest. Mit **Datenquellen** verknüpfst du eine echte Datenbank: Ihre Datensätze werden dann mit deinen Rechten gelesen, aber nie geändert. Anfragen ins Netz sind in der Vorschau immer gesperrt, auch wenn das Manifest danach fragt. [Ereignisse](/flowlet-development#ereignisse) starten dort keinen Workflow.
 
 ## Veröffentlichen, aktivieren und zurückgehen {since=0.16.0}
 

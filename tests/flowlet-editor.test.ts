@@ -296,6 +296,34 @@ test("a block keeps the version it is pinned to, and nothing else in its place",
   assert.equal(withPublicPlugins(block(hash), new Set()).includes(hash), false);
 });
 
+test("a pinned block's events and still picture go by its own version", async () => {
+  const { emitFlowletEvent } = await import("../lib/flowlet-actions");
+  const { saveFlowletSnapshot } = await import("../lib/flowlet-snapshots");
+  const base = await start(creator, "Ereignisse");
+  const v1 = await publish(creator, await save(creator, base, { "flowplan-plugin.json": manifestText(base, { grants: ["records.read", "snapshot", "workflow.trigger"], events: { done: { name: "Fertig", values: {} } } }) }));
+  await flowlets.approveFlowlet(owner, { pluginId: v1.id, hash: v1.hash, pageId: doc });
+  const next = await drafts.flowletEditorState(creator, { pluginId: v1.id });
+  const v2 = await publish(creator, await save(creator, next, { "flowplan-plugin.json": manifestText(next, { grants: ["records.read"], events: {} }) }), { version: "2.0.0" });
+  const emit = (version?: string) => emitFlowletEvent(owner, { pluginId: v1.id, version, pageId: doc, event: "done" });
+  const picture = (version?: string) => saveFlowletSnapshot(owner, { pluginId: v1.id, version, pageId: doc, blockId: "b1", blockType: "main", snapshot: { parts: [{ type: "text", text: "Stand" }] } });
+  await fails(() => emit(), 403);
+  await fails(() => picture(), 403);
+  assert.deepEqual(await emit(v1.hash), { ok: true });
+  assert.ok((await picture(v1.hash)).takenAt);
+  // A draft or an unknown version is none.
+  const draft = await save(creator, await drafts.flowletEditorState(creator, { pluginId: v1.id }), { "app.js": "// Entwurf" });
+  for (const bad of [draft.draft!.hash, "0".repeat(64), "x"]) {
+    await fails(() => emit(bad), 404);
+    await fails(() => picture(bad), 404);
+  }
+  // Nor one that was never approved.
+  assert.notEqual(v1.hash, v2.hash);
+  await run("DELETE FROM plugin_consents WHERE plugin_id=? AND hash=?", v1.id, v1.hash);
+  await fails(() => emit(v1.hash), 404);
+  await drafts.deleteDraft(creator, { pluginId: v1.id });
+  await command(owner, { action: "plugin.delete", pluginId: v1.id });
+});
+
 test("the 50 versions count published ones only", async () => {
   const state = await start(creator, "Voll");
   const first = await publish(creator, state);

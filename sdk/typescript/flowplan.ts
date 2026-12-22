@@ -8981,6 +8981,27 @@ export class FlowplanClient {
   }>("POST", `/api/flowlets`, { form }, options);
   }
 
+  /** Still pictures of a page's Flowlets — What published pages, exports and print show in place of each Flowlet's block: when it was taken and its HTML. For whoever may read the page (with `row`: the record). (GET /api/flowlets/snapshots) */
+  async flowletSnapshots(query: { page: string; row?: string }, options?: RequestOptions): Promise<{
+    snapshots?: Record<string, unknown>[];
+  }> {
+    return this.json<{
+    snapshots?: Record<string, unknown>[];
+  }>("GET", `/api/flowlets/snapshots`, { query }, options);
+  }
+
+  /** Store or remove the still picture of a Flowlet's block — In the browser only (API tokens are refused), by someone who may edit the page, after the notice that visitors will see it. Needs the approved grant `snapshot`. `snapshot`: `{ parts: [...] }` of at most 100 KB (`text`, `heading`, `list`, `table`, `bars`, `image` as a PNG, JPEG or WebP data URI), or null to remove it. (POST /api/flowlets/snapshot) */
+  async saveFlowletSnapshot(body: {
+    pluginId: string;
+    pageId: string;
+    rowId?: string;
+    blockId: string;
+    blockType: string;
+    snapshot: Record<string, unknown> | null;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/flowlets/snapshot`, { json: body }, options);
+  }
+
   /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records) */
   async flowletRecords(body: {
     pluginId: string;
@@ -8994,6 +9015,21 @@ export class FlowplanClient {
     values?: Record<string, unknown>;
   }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/flowlets/records`, { json: body }, options);
+  }
+
+  /** Report a Flowlet's event to workflows — What a Flowlet's frame sends with `flowlet.emit`: an event its manifest declares, with values of the declared types (at most 10 KB). Starts the active workflows with the trigger `trigger.flowlet.event` on it. Needs the approved grant `workflow.trigger` of the active version and edit rights on the host page (`pageId`) or, on the start page, in the workspace (`workspaceId`); never guests or encrypted spaces. At most 10 per minute, person, Flowlet and page. (POST /api/flowlets/events) */
+  async flowletEvent(body: {
+    pluginId: string;
+    pageId?: string;
+    workspaceId?: string;
+    event: string;
+    values?: Record<string, unknown>;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+  }> {
+    return this.json<{
+    ok: boolean;
+  }>("POST", `/api/flowlets/events`, { json: body }, options);
   }
 
   /** Records of a database a plugin was granted — What a plugin frame's `query` message returns: at most `limit` (default 50, max 200) records with the caller's own rights – hidden records and properties stay hidden. (GET /api/plugins/{pluginId}/query) */

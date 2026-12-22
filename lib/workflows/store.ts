@@ -624,9 +624,10 @@ export async function startTestRun(user: Identity, raw: unknown) {
   if (d.kind === "custom") triggerValue = d.output;
   else if (d.kind === "sample") {
     triggerValue = sampleOutput(spec.outputs as never);
-    // The webhook's expected fields (for the picker) fill the sample body.
-    if (node.type === "trigger.webhook")
-      (triggerValue as { body: Record<string, unknown> }).body = Object.fromEntries(((node.config.fields as { name: string; type: string }[]) || []).map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : "…"]));
+    // The webhook's expected fields (for the picker) fill the sample body,
+    // a Flowlet event's its values.
+    if (node.type === "trigger.webhook" || node.type === "trigger.flowlet.event")
+      (triggerValue as Record<string, unknown>)[node.type === "trigger.webhook" ? "body" : "values"] = Object.fromEntries(((node.config.fields as { name: string; type: string }[]) || []).map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : f.type === "date" ? new Date().toISOString().slice(0, 10) : f.type === "list" ? [] : "…"]));
   }
   else if (d.kind === "record") {
     const row = await one<{ id: string; page_id: string }>("SELECT id,page_id FROM rows WHERE id=?", d.rowId);

@@ -18,7 +18,7 @@
 //   author, Flowlet, draft and the time it ends (five minutes). The address
 //   leaves no trace elsewhere: no Referer, no cache, never in a tab, and
 //   nothing here writes it to a log. A draft never reaches the network.
-// - The files are checked like an upload (lib/flowlet-bundle.ts checkBundle),
+// - The files are checked like an upload (lib/flowlet-bundle.ts checkedBundle),
 //   whoever wrote them: the person or the AI (lib/ai/flowlet-builder.ts).
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -29,7 +29,7 @@ import { requireModuleIn } from "./workspace-modules";
 import { signValue, validSignature } from "./secret-box";
 import { writeUpload } from "./storage";
 import { MANIFEST_FILE, validatePluginSettings } from "./plugin-protocol";
-import { BUNDLE_LIMITS, bundleType, checkBundle, type Bundle } from "./flowlet-bundle";
+import { BUNDLE_LIMITS, bundleType, checkedBundle, type Bundle } from "./flowlet-bundle";
 import { starterFiles } from "./flowlet-starter";
 import { bindingSchema, blockSources, isNetworkGrant, recordQuerySchema } from "./flowlet-manifest";
 import {
@@ -188,7 +188,7 @@ export async function flowletEditorState(user: Identity, input: { pluginId: unkn
 // Stores the files as the person's draft of the Flowlet, in place of the one
 // they had. `expect`: that one's name (null: none), see requireDraft.
 export async function storeDraft(user: Identity, row: FlowletRow, files: Map<string, Buffer>, expect: string | null, source: "editor" | "ai") {
-  const bundle = checkBundle(files);
+  const bundle = checkedBundle(files);
   const zip = await zipOf(bundle.files);
   const hash = createHash("sha256").update(randomBytes(32)).digest("hex");
   await writeUpload(storageKey(hash), zip);
@@ -240,7 +240,7 @@ export async function createDraftFlowlet(user: Identity, input: unknown) {
   await requireFlowlets();
   await requireModuleIn("marketplace", b.workspaceId);
   await requireCreateRight(user, b.workspaceId);
-  const bundle = checkBundle(starterFiles(b.name));
+  const bundle = checkedBundle(starterFiles(b.name));
   const hash = createHash("sha256").update(randomBytes(32)).digest("hex");
   await writeUpload(storageKey(hash), await zipOf(bundle.files));
   const pluginId = id();
@@ -337,7 +337,7 @@ export async function publishDraft(user: Identity, input: unknown) {
     const manifest = JSON.parse(files.get(MANIFEST_FILE)!.toString("utf8")) as Record<string, unknown>;
     files.set(MANIFEST_FILE, Buffer.from(JSON.stringify({ ...manifest, version: b.version }, null, 2) + "\n", "utf8"));
   }
-  const bundle = checkBundle(files);
+  const bundle = checkedBundle(files);
   await writeUpload(storageKey(bundle.hash), await zipOf(bundle.files));
   let done = false;
   try {

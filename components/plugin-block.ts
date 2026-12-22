@@ -6,6 +6,7 @@
 // shape and the nonce handed over at start; writing needs edit rights and
 // the "write:block" permission, database queries a granted database and a
 // signed-in reader (never on published pages).
+import { newBlockId, validBlockId } from "@/lib/block-ids";
 import { PluginBlock } from "@/lib/plugin-node";
 import { mountFlowlet } from "./flowlet-block";
 import { FLOWLETS_CHANGED } from "./flowlet-editor-open";
@@ -113,6 +114,10 @@ type MountOptions = {
   editable: boolean;
   // In the app: the page the block is on. On published pages: the link token.
   pageId?: string;
+  // The record whose document it is, and the block's id there (`assign`: a
+  // new one for a block of written or imported content without).
+  rowId?: string;
+  blockId?: (assign?: boolean) => string;
   shareToken?: string;
   title?: () => string;
   selection?: () => string;
@@ -312,12 +317,12 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
 }
 
 // The editor's node view: changes from the frame become attribute updates.
-export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () => string }>({
+export const PluginBlockView = PluginBlock.extend<{ pageId: string; rowId?: string; title: () => string }>({
   addOptions() {
     return { pageId: "", title: () => "" };
   },
   addNodeView() {
-    const { pageId, title } = this.options;
+    const { pageId, rowId, title } = this.options;
     return ({ node, editor, getPos }) => {
       let current = node;
       const dom = document.createElement("div");
@@ -333,6 +338,16 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
           version: current.attrs.version,
           editable: editor.isEditable,
           pageId,
+          rowId,
+          blockId: (assign) => {
+            const own = validBlockId(current.attrs.blockId);
+            if (own || !assign) return own || "";
+            const pos = typeof getPos === "function" ? getPos() : undefined;
+            if (typeof pos !== "number" || !editor.isEditable || editor.state.doc.nodeAt(pos)?.type.name !== "pluginBlock") return "";
+            const id = newBlockId();
+            editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "blockId", id).setMeta("addToHistory", false));
+            return id;
+          },
           title,
           selection: () => {
             const { from, to } = editor.state.selection;

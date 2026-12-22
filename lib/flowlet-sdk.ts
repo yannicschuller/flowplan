@@ -5,7 +5,8 @@
 // "flowplan-plugin/2" with the page around the frame
 // (components/flowlet-block.ts): the handshake with the nonce, resizing,
 // theme, contrast, locale and design tokens, the block's state, records of
-// the bound data sources, opening pages and addresses, and toasts.
+// the bound data sources, events for workflows, opening pages and
+// addresses, and toasts.
 // Reference: docs/content/docs/en/flowlets.md. Plain ES5-style script, no
 // build step; changes stay backwards compatible within /sdk/1/.
 
@@ -75,6 +76,7 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
   var parentWindow = window.parent;
   var nonce = null, seq = 0, info = null;
   var pending = {}, listeners = { data: [], context: [] }, subscriptions = {};
+  var snapshotOf = null;
   var resolveReady;
   var ready = new Promise(function (resolve) { resolveReady = resolve; });
   function send(message) {
@@ -151,6 +153,13 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       applyContext(message.context);
       if (info) info.context = message.context;
       emit("context", message.context);
+    } else if (message.type === "snapshot.request") {
+      // The page asks for a still picture: what the Flowlet's function returns, else none.
+      Promise.resolve()
+        .then(function () { return snapshotOf ? snapshotOf() : null; })
+        .catch(function () { return null; })
+        .then(function (snapshot) { return request("snapshot.set", { snapshot: snapshot === undefined ? null : snapshot }); })
+        .catch(function (e) { setTimeout(function () { throw e; }); });
     } else if (message.type === "records") {
       var subscription = subscriptions[message.subscription];
       if (subscription) subscription(message.result);
@@ -188,6 +197,11 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       update: function (source, recordId, values) { return request("records.update", { source: source, recordId: recordId, values: values }); },
       create: function (source, values) { return request("records.create", { source: source, values: values }); }
     },
+    snapshot: {
+      provide: function (fn) { snapshotOf = typeof fn === "function" ? fn : null; },
+      set: function (snapshot) { return request("snapshot.set", { snapshot: snapshot }); }
+    },
+    emit: function (event, values) { return request("event.emit", { event: String(event), values: values || {} }); },
     openPage: function (pageId) { return request("page.open", { pageId: pageId }); },
     openRecord: function (source, recordId) { return request("page.open", { source: source, recordId: recordId }); },
     openUrl: function (url) { return request("url.open", { url: String(url) }); },

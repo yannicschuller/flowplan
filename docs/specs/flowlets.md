@@ -117,7 +117,8 @@ widget whose Flowlet is gone; the widget shows a placeholder then.
 - Updates use the record's current version with `base` = the stored values
   of the patched properties (last writer wins per property).
 - View bindings apply the view's filter, not its sort.
-- Not on published pages or share links (bindings are stripped there).
+- Not on published pages or share links: state, bindings and text are stripped
+  there; a still picture stands in (part D).
 - Hosted (app.flowplan.org): all plans, `FLOWLETS_NETWORK=off`.
 
 ## Phases for 0.16.0 (contract)
@@ -159,6 +160,7 @@ version, not load it: only `plugins.active_version` loads.**
   one carried over is not enough, so nobody can start a version by pinning it
   that was never activated and approved. Else the active one with a notice.
   Home widgets follow the active version.
+  Its records, context, events and still picture go by the pinned version too.
 - The editor (settings, and "Edit" at a block for its managers): file list,
   code, manifest, live preview in the usual sandbox with sample records made
   from the manifest's data sources in the browser (`lib/flowlet-samples.ts`).
@@ -178,17 +180,38 @@ version, not load it: only `plugins.active_version` loads.**
 
 - `actions` in the manifest are data, not code: create or update one record
   of a bound source. Run by the server as a person: the workflow step
-  "Flowlet action" (as the workflow's runner) and MCP tools (as the token's
-  person). The binding is chosen in the step, or named in the tool call.
-  Same path as `flowletRecords`.
-- `events` + grant `workflow.trigger`: message `event.emit { event, values }`,
-  checked against the manifest, 10 per minute and block, not in read-only
-  frames. Starts workflows with the trigger "Flowlet event" of that Flowlet
-  that the person's page belongs to.
+  "Flowlet action" (`action.flowlet.run`, as the workflow's runner) and the
+  MCP tools `list_flowlet_actions` / `run_flowlet_action` (as the token's
+  person, write tokens only). The binding is chosen in the step, or named in
+  the tool call. Both call `runFlowletAction` (`lib/flowlet-actions.ts`),
+  which goes the way of `flowletRecords`, pinned to the version the action
+  was read from. Guests are refused: the step and the tools have no page
+  shared with them as their host.
+- `events` + grant `workflow.trigger`: message `event.emit { event, values }`
+  (`flowlet.emit`, `POST /api/flowlets/events`), checked against the
+  manifest, not in read-only frames. 10 per minute and block in the page; the
+  server knows no block and counts 10 per minute, person, Flowlet and page
+  (or start page). Only where the person may edit; never guests, the demo or
+  encrypted spaces. The answer never says whether a workflow listens.
+- An event starts the workflows with the trigger "Flowlet event"
+  (`trigger.flowlet.event`) of that Flowlet and event in the page's
+  workspace, limited by the trigger's scope (workspace, space, below a page);
+  an event of the start page fits the whole workspace only. The runner must
+  be able to read the page, as for every trigger. The values count as data
+  from outside (`lib/workflows/provenance.ts`).
+- Loops: what an action writes carries the run that wrote it, so the existing
+  protection holds (not by its own changes, at most 5 deep). A round trip
+  through a frame (action → subscription → `event.emit`) starts a new chain:
+  only the limits per minute (events, runs) bound it. The docs and SKILL.md
+  tell authors to report what people did, never what a subscription says.
 - CLI `flowlet` in `sdk/flowlet-cli`: `init`, `dev`, `check`, `pack`,
   `publish` (`POST /api/flowlets`, API token from the environment or a
-  prompt, never an argument) and a `SKILL.md`. `dev` serves the folder with
-  the same CSP and a mock host with sample records.
+  prompt, never an argument; only to a server named in the call or the
+  environment, never one a file in the folder names) and a `SKILL.md`. `dev`
+  serves the folder with the same CSP and a mock host with sample records.
+  No dependencies: `scripts/flowlet-cli.mjs` bundles the server's rules
+  (`lib/flowlet-rules.ts`, manifest, protocol, SDK) into its `dist`;
+  `tests/flowlet-cli.test.ts` checks that they match.
 
 ### Surfaces (part C)
 
@@ -204,17 +227,36 @@ version, not load it: only `plugins.active_version` loads.**
 
 ### Snapshots, templates (part D)
 
-- `snapshot.set { snapshot }` with the grant `snapshot`: a tree of plain
-  parts (`text`, `heading`, `list`, `table`, `bars`, `image` as a PNG/JPEG/WebP
-  data URI), at most 100 KB, validated by zod, never HTML. The host asks with
-  `snapshot.request`.
+- The host asks the frame with `snapshot.request { id }`; the frame answers
+  with the request `snapshot.set { id, snapshot }` (grant `snapshot`): a tree
+  `{ parts: [...] }` of plain parts (`text`, `heading`, `list`, `table`,
+  `bars`, `image` as a PNG/JPEG/WebP data URI of at most 4,096 pixels per
+  side), at most 100 KB and 100 parts, 5 pictures; or `null` for none. Never
+  HTML, no unknown keys (`lib/flowlet-snapshot.ts`). Refusals: `not-requested`
+  without a request of the host (a frame never stores one by itself),
+  `read-only`, `not-granted`, `bad-snapshot`. SDK:
+  `flowlet.snapshot.provide(fn)`.
+- A snapshot shows what its taker could see. It is therefore not part of the
+  document but a row of `flowlet_snapshots` per page (or record) and block,
+  written only by `POST /api/flowlets/snapshot`: edit rights on the page, the
+  approved grant, the tree checked again on the server. No API tokens, no
+  demo, no locked pages, no encrypted spaces, only documents, journals and
+  records. A snapshot in pasted HTML or in a forged change to the document
+  does nothing.
+- It is taken only in a dialog that says who will see it and shows it first:
+  with "Refresh still picture" in the block's caption, or offered after a page
+  was published. The same dialog removes it.
 - Published pages, share links, PDF, Markdown, HTML, print and Word show the
-  stored snapshot, never the frame. A snapshot shows what its taker could
-  see: it is taken only when a person with edit rights publishes, or presses
-  "Refresh still picture", after a notice that visitors will see it. Without
-  one: the name and "Only in Flowplan".
-- Templates and copies keep a Flowlet of the same workspace; bindings follow
-  databases copied along, others are cleared, snapshots are dropped.
+  stored snapshot, never the frame, while the Flowlet is switched on, not
+  blocked and of the page's workspace. Without one: the name and "Only in
+  Flowplan". State, bindings and search text of a block never reach a public
+  page; what a guest edits through a link keeps them for the members. In a
+  person's own export the search text follows the placeholder.
+- Copies, templates and imports keep the block with its state; bindings follow
+  databases copied along (only the database's id changes: copies keep view and
+  property ids), others are cleared. Snapshots stay behind, as the copy is a
+  page of its own. Record templates and duplicated records stay in their
+  database's workspace and keep their bindings.
 
 ### Marketplace (part E)
 

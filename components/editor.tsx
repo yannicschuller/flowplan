@@ -1214,7 +1214,7 @@ function DocumentEditor({
         ...pageBlockNodes(pageId),
         // Live embeds of pages and sections (#809): the content loads on demand.
         PageEmbedNodeView.configure({ pageId, pages: () => linkedContext.current?.pages ?? [] }),
-        PluginBlockView.configure({ pageId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
+        PluginBlockView.configure({ pageId, rowId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
         Mention,

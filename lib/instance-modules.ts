@@ -144,6 +144,7 @@ export function toolModule(name: string): FeatureModule | undefined {
   if (name.endsWith("_meeting_note")) return "meetings";
   if (/(^|_)workflows?(_|$)/.test(name)) return "workflows";
   if (/(^|_)chat(_|$)/.test(name)) return "chat";
+  if (/(^|_)flowlet(_|$)/.test(name)) return "marketplace";
   return undefined;
 }
 

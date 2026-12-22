@@ -32,7 +32,7 @@ Tab indents in the code. To leave the field with the keyboard, press Escape and 
 
 ## The preview {since=0.16.0}
 
-The preview runs your draft in the same isolated frame as a block, with **sample records** made from the manifest. With **Data sources** you bind a real database: its records are then read with your rights, but never changed. Requests to the network are always blocked in the preview, even if the manifest asks for them.
+The preview runs your draft in the same isolated frame as a block, with **sample records** made from the manifest. With **Data sources** you bind a real database: its records are then read with your rights, but never changed. Requests to the network are always blocked in the preview, even if the manifest asks for them. [Events](/flowlet-development#events) start no workflow there.
 
 ## Publish, activate and go back {since=0.16.0}
 

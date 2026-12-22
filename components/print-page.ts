@@ -301,6 +301,9 @@ function copyOf(source: HTMLElement, doc: Document, options?: PrintOptions) {
     img.removeAttribute("loading");
     img.removeAttribute("srcset");
   });
+  // A Flowlet prints its still picture (app/flowlet-snapshots.css); a copy of
+  // its frame would load again, without anyone to talk to.
+  copy.querySelectorAll(".flowlet-block iframe").forEach((frame) => frame.remove());
   // No second element with the same id, no editing in the copy.
   copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
   copy.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));

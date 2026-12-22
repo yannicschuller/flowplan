@@ -5,6 +5,8 @@
 // domain, and pictures of handwriting.
 import { cleanHtml } from "./document-server";
 import { withInkPictures } from "./ink-export";
+import { withFlowletFigures } from "./flowlet-snapshots";
+import { flowletIdsIn } from "./flowlet-copy";
 import { publishedHtml } from "./publication";
 import { withPublicEmbeds } from "./public-embeds";
 import type { ClockHours } from "./clock-pref";
@@ -42,5 +44,8 @@ export async function publicDocumentHtml(
 ) {
   const { token, pages, page, row } = options;
   const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined, options.hours);
-  return await withInkPictures(shortShareLinks(withPublicPlugins(embedded, options.plugins), token, options.customHost), page, row ? { row } : {});
+  const shown = new Set([...options.plugins, ...(await flowletIdsIn(embedded))]);
+  const drawn = await withInkPictures(shortShareLinks(withPublicPlugins(embedded, shown), token, options.customHost), page, row ? { row } : {});
+  // Flowlets as their still pictures, last: nothing cleans or rewrites them.
+  return await withFlowletFigures(drawn, { page, rowId: row });
 }

@@ -10,7 +10,7 @@
 // option, or anything of another database.
 //
 // What comes back is untrusted: only text files under valid names, checked
-// like an upload (checkBundle), every `network:` permission taken out – also
+// like an upload (checkedBundle), every `network:` permission taken out – also
 // one that was there before, so code the AI wrote never inherits an approval
 // for it – and the version number kept. The result is stored as the draft of
 // this one person: it runs in the preview's sandbox with sample records, and
@@ -26,7 +26,7 @@ import { requirePage } from "../permissions";
 import { requireUnlocked } from "../journal-extras";
 import { visibleFields } from "../field-access";
 import { MANIFEST_FILE } from "../plugin-protocol";
-import { checkBundle } from "../flowlet-bundle";
+import { checkedBundle } from "../flowlet-bundle";
 import { BUNDLE_PATH, COMPATIBLE_FIELDS, PROPERTY_TYPES } from "../flowlet-manifest";
 import { FLOWLET_SDK_REFERENCE } from "../flowlet-sdk-reference";
 import { draftFileMap, draftFilesSchema, expectDraft, flowletEditorState, requireFlowletEditor, storeDraft, textOf } from "../flowlet-drafts";
@@ -83,7 +83,7 @@ const clean = (value: string, max: number) =>
 export const flowletType = (field: Pick<Field, "type">) => PROPERTY_TYPES.find((type) => COMPATIBLE_FIELDS[type].includes(field.type) && type !== "url") ?? null;
 
 // The model's answer applied to the files: what may be written, checked and
-// without network permissions. Throws a 400 of checkBundle's.
+// without network permissions. Throws a 400 of checkedBundle's.
 export function applyFlowletAnswer(current: Map<string, Buffer>, answer: FlowletAnswer) {
   const files = new Map(current);
   const changed: string[] = [],
@@ -102,7 +102,7 @@ export function applyFlowletAnswer(current: Map<string, Buffer>, answer: Flowlet
     if (!changed.includes(path)) changed.push(path);
   }
   const network = stripNetwork(files, versionIn(current));
-  checkBundle(files);
+  checkedBundle(files);
   return { files, changed, removed: removed.filter((path) => !files.has(path)), skipped, network };
 }
 function manifestIn(files: Map<string, Buffer>): Record<string, unknown> | null {

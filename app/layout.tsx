@@ -79,6 +79,7 @@ import "./desktop-chrome.css";
 import "./branding.css";
 import "./sla.css";
 import "./flowlets.css";
+import "./flowlet-snapshots.css";
 import "./form-rich-text.css";
 import "./page-loading.css";
 import "./ui-kit.css";

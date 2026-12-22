@@ -1,0 +1,42 @@
+{
+  "manifestVersion": 2,
+  "name": "Checklist",
+  "version": "1.0.0",
+  "description": "Ticks off the records of a database and tells workflows about it.",
+  "entry": "index.html",
+  "blocks": [{ "type": "checklist", "label": "Checklist", "icon": "✅", "dataSources": ["items"] }],
+  "dataSources": {
+    "items": {
+      "name": "Items",
+      "description": "A database with a title and a checkbox",
+      "properties": {
+        "title": { "name": "Title", "type": "text", "required": true },
+        "done": { "name": "Done", "type": "checkbox", "required": true }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe", "records.update", "records.create", "workflow.trigger"],
+  "actions": {
+    "add": {
+      "name": "Add an item",
+      "source": "items",
+      "op": "create",
+      "inputs": { "title": { "name": "Title", "type": "text", "required": true } },
+      "values": { "title": { "input": "title" }, "done": { "value": false } }
+    },
+    "reopen": {
+      "name": "Reopen an item",
+      "source": "items",
+      "op": "update",
+      "values": { "done": { "value": false } }
+    }
+  },
+  "events": {
+    "completed": {
+      "name": "Item completed",
+      "description": "Somebody ticked an item in the block.",
+      "values": { "title": { "name": "Title", "type": "text", "required": true } }
+    }
+  },
+  "size": { "height": 220, "maxHeight": 800 }
+}

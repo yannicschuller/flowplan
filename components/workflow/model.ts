@@ -5,6 +5,7 @@
 // graph model itself is lib/workflows/graph.ts.
 import { aiFieldOutputs, isTrigger, nodeSpec, NODE_TYPES, PORT_TEXT, RECORD_OUTPUT, type AiField, type NodeSpec, type OutputField } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type GraphIssue, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
+import type { FlowletPowers } from "@/lib/flowlet-actions";
 import { toDisplay, type DisplayContext } from "@/lib/workflows/placeholders";
 import type { Field } from "@/lib/types";
 import { localeTag, translate, type Locale } from "@/lib/i18n";
@@ -83,6 +84,8 @@ export type Resources = {
   journals: { id: string; title: string; locked: boolean }[];
   // "PDF erzeugen" (#1207): templates and print presets to choose from.
   pdfTemplates?: { id: string; name: string; databaseId: string | null; isDefault: boolean }[];
+  // "Flowlet-Aktion", "Flowlet-Ereignis" (#1318, lib/flowlet-actions.ts).
+  flowlets?: FlowletPowers[];
   printPresets?: { id: string; name: string; isDefault: boolean }[];
 };
 export type Credential = { id: string; name: string; kind: string; host: string; updatedAt: number; createdBy: Person | null };
@@ -259,6 +262,10 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.comment.created":
     case "trigger.mention":
       return scope(c.scope);
+    case "trigger.flowlet.event":
+      return c.event ? `${c.event} · ${scope(c.scope)}` : t("Ereignis des Flowlets wählen", "Choose the Flowlet’s event");
+    case "action.flowlet.run":
+      return c.action ? `${c.action}${c.database ? ` · „${page(c.database)}“` : ""}` : t("Aktion wählen", "Choose an action");
     case "trigger.schedule": {
       // The zone when it is not the viewer's: "täglich · 23:55 (UTC)" is 00:55 in Berlin.
       const zone = (typeof c.timeZone === "string" && c.timeZone) || ctx.timeZone || "UTC";
@@ -391,6 +398,11 @@ export function outputTree(node: WorkflowNode, ws: Workspace): OutputField[] {
     return s.outputs.map((o) => (o.key === "fields" ? { ...o, children: aiFieldOutputs(node.config.fields as AiField[]) } : o));
   if (node.type === "ai.prompt")
     return s.outputs.map((o) => (o.key === "json" ? { ...o, children: aiFieldOutputs(node.config.fields as AiField[]) } : o));
+  // The declared values of a Flowlet's event.
+  if (node.type === "trigger.flowlet.event")
+    return fill(s.outputs).map((o) =>
+      o.key === "values" ? { ...o, children: ((node.config.fields as { name: string; label?: string; type: string }[]) || []).map((f) => ({ key: f.name, label: [f.label || f.name, f.label || f.name] as [string, string], type: f.type as OutputField["type"] })) } : o,
+    );
   if (node.type === "trigger.webhook")
     return s.outputs.map((o) =>
       o.key === "body"
