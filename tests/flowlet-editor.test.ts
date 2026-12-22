@@ -275,6 +275,17 @@ test("publishing with a note, drafts beside versions, rollback, pinned versions"
   for (const who of [editor, viewer, { ...owner, demo: true } as Identity]) assert.deepEqual(await canEdit(who), [false]);
 });
 
+test("a block keeps the version it is pinned to, and nothing else in its place", async () => {
+  const { cleanHtml, storedDocument } = await import("../lib/document-server");
+  const { withPublicPlugins } = await import("../lib/public-document");
+  const block = (version: string) => `<div data-plugin="${id()}" data-plugin-type="main" data-plugin-label="Karten" data-plugin-data="null" data-plugin-version="${version}" class="plugin-block">Karten</div>`;
+  const hash = "a1".repeat(32);
+  assert.match(storedDocument(cleanHtml(block(hash))).html, new RegExp(`data-plugin-version="${hash}"`));
+  for (const bad of ["../x", "a1", hash.toUpperCase(), `${hash}/index.html`]) assert.equal(storedDocument(cleanHtml(block(bad))).html.includes("data-plugin-version"), false, bad);
+  // Published pages do not name it.
+  assert.equal(withPublicPlugins(block(hash), new Set()).includes(hash), false);
+});
+
 test("the 50 versions count published ones only", async () => {
   const state = await start(creator, "Voll");
   const first = await publish(creator, state);

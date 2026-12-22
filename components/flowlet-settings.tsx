@@ -153,10 +153,9 @@ export function FlowletSettings({ workspaceId, owner, onError }: { workspaceId: 
         {state.on && state.canCreate && (
           <SettingRow
             label={t("Flowlet schreiben", "Write a Flowlet")}
-            id="flowlet-begin"
             description={t("Im Editor mit Vorschau, auf Wunsch schreibt die KI mit. Andere sehen es erst, wenn du es veröffentlichst.", "In the editor with a preview, with the AI if you like. Others see it once you publish it.")}
           >
-            <button id="flowlet-begin" type="button" className="button primary" disabled={!!busy} onClick={() => void begin()}>
+            <button type="button" className="button primary" disabled={!!busy} onClick={() => void begin()}>
               <Plus aria-hidden />
               {t("Neues Flowlet", "New Flowlet")}
             </button>
