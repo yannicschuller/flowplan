@@ -15,6 +15,7 @@
 // Every document is bounded (LIMITS): it is parsed in parts and only as far
 // as it is shown, letting other requests in between.
 import type { Mark, Node as PMNode } from "@tiptap/pm/model";
+import { Parser } from "htmlparser2";
 import { one } from "../../db";
 import { translate, localeTag } from "../../i18n";
 import { calloutType, type CalloutType } from "../../document-schema";
@@ -530,10 +531,7 @@ class Converter {
 
   // The headings of the document this table of contents stands in.
   private headings() {
-    return (this.outline ??= [...this.html.matchAll(/<h([1-4])\b[^>]*>([\s\S]{0,4000}?)<\/h\1>/g)].slice(0, 200).flatMap((m) => {
-      const text = line(decode(m[2].replace(/<span[^>]*data-suggestion="insert"[^>]*>[^<]*<\/span>/g, "").replace(/<[^>]*>/g, "")));
-      return text ? [{ level: Number(m[1]), text }] : [];
-    }));
+    return (this.outline ??= outlineOf(this.html));
   }
 
   // The content of another page in place of the block that names it.
@@ -614,4 +612,36 @@ function linkedView(raw: unknown) {
     return null;
   }
 }
-const decode = (text: string) => text.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " })[e] ?? "");
+// The headings in a document's HTML, as its text shows them: spoilers covered,
+// suggested additions left out. Read once from start to end.
+function outlineOf(html: string) {
+  const found: { level: number; text: string }[] = [];
+  let level = 0,
+    text = "";
+  // The open spans of the heading, by what their text does.
+  let spans: ("" | "added" | "spoiler")[] = [];
+  const parser = new Parser({
+    onopentag(name, attribs) {
+      if (/^h[1-4]$/.test(name)) [level, text, spans] = [Number(name[1]), "", []];
+      else if (level && name === "br") text += " ";
+      else if (level && name === "span") {
+        const kind = attribs["data-suggestion"] === "insert" ? "added" : "data-spoiler" in attribs ? "spoiler" : "";
+        if (kind === "spoiler" && !spans.some(Boolean)) text += "•••";
+        spans.push(kind);
+      }
+    },
+    ontext(data) {
+      if (level && !spans.some(Boolean) && text.length < 4000) text += data;
+    },
+    onclosetag(name) {
+      if (name === "span") spans.pop();
+      if (!level || found.length >= 200 || name !== `h${level}`) return;
+      const heading = line(text);
+      if (heading) found.push({ level, text: heading });
+      level = 0;
+    },
+  });
+  // In parts, so that it ends with the last heading it needs.
+  for (let at = 0; at < html.length && found.length < 200; at += 65_536) parser.write(html.slice(at, at + 65_536));
+  return found;
+}
