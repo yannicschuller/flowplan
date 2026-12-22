@@ -280,16 +280,15 @@ label.theme-editor-number {
   white-space: nowrap;
   overflow: hidden;
 }
+/* As the app's rows (app/sidebar.css, app/ui-theme.css): grey, over the
+   global .selected in the accent. */
 .theme-preview-row.selected {
-  background: var(--hover);
-  color: var(--text);
+  background: var(--hover) !important;
+  color: var(--text) !important;
   font-weight: 500;
 }
-.theme-preview-sidebar:not([data-quiet]) .theme-preview-row.selected {
-  background: var(--blue-light);
-  color: var(--blue);
-}
 .theme-preview-sidebar[data-quiet] .theme-preview-row.selected {
+  background: color-mix(in srgb, var(--text) 8%, var(--sidebar)) !important;
   font-weight: 600;
 }
 .theme-preview-section {

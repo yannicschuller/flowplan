@@ -64,8 +64,8 @@
   border-radius: var(--radius-sm);
 }
 .main-nav-tabs > button.selected {
-  background: var(--hover);
-  color: var(--text);
+  background: var(--hover) !important;
+  color: var(--text) !important;
   font-weight: 600;
 }
 .main-nav-tabs > button svg {
@@ -156,7 +156,7 @@
 }
 
 /* ---------- quietActiveRow: grey and bold, quiet titles ---------- */
-[data-ui-active-row="quiet"] .sidebar :is(.main-nav > button, .page-nav, .favorite-nav, .collection-nav).selected {
+[data-ui-active-row="quiet"] .sidebar :is(.main-nav > button, .main-nav-tabs > button, .page-nav, .favorite-nav, .collection-nav).selected {
   background: color-mix(in srgb, var(--text) 8%, var(--sidebar)) !important;
 }
 [data-ui-active-row="quiet"] .sidebar :is(.main-nav .selected, .page-nav.selected .page-nav-title, .favorite-nav.selected) {

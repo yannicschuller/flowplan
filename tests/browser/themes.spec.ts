@@ -32,6 +32,11 @@ test("apply a theme in the settings, see it on the next page load, switch back",
   await expect.poll(() => rootVar(page, "--blue")).toBe("#0069c4");
   await expect(clear).toHaveClass(/active/);
 
+  // Printed (also from the dark mode) the page keeps the print palette.
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
+  await expect.poll(() => rootVar(page, "--text")).toBe("#111111");
+  await page.emulateMedia({ media: "screen", colorScheme: "light" });
+
   // Rendered with the page: the variables and the switches are in the HTML.
   const html = await (await page.request.get("/")).text();
   expect(html).toContain("--bg:#ffffff");
@@ -119,6 +124,13 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   await greeting.waitFor({ timeout: 30_000 });
   expect(await greeting.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Inter"?,/);
   expect(await greeting.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
+
+  // The selected tab "Startseite" in the quiet grey too, not in the accent.
+  if (!phone) {
+    const home = page.locator(".main-nav-tabs > button.selected");
+    await home.waitFor({ timeout: 30_000 });
+    await expect.poll(() => home.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(37, 37, 34)");
+  }
 });
 
 test("the theme editor's preview shows a whole window scaled to its column", async ({ page }) => {
@@ -138,6 +150,8 @@ test("the theme editor's preview shows a whole window scaled to its column", asy
       return Math.abs(app.width - p.width) < 3 && Math.abs(app.height - p.height) < 3 && Math.abs(p.height / p.width - 0.625) < 0.01;
     })
     .toBe(true);
+  // The open page's row is grey as in the app, not in the accent.
+  await expect.poll(() => pane.locator(".theme-preview-row.selected").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(37, 37, 34)");
   // The title sits on one line, as in the app.
   const title = pane.locator(".theme-preview-title");
   expect(await title.evaluate((el) => (el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(1.5);
