@@ -50,7 +50,7 @@ import { useCaptureTargets } from "../capture-target";
 import { Select } from "../select";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
-import type { ActivityPeriod, HomeWidget, WidgetConfig } from "@/lib/home-layout-schema";
+import { MAX_FLOWLET_WIDGET_DATA, type ActivityPeriod, type HomeWidget, type WidgetConfig } from "@/lib/home-layout-schema";
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import type { TimeTarget } from "@/lib/time-targets";
@@ -252,6 +252,8 @@ export function WidgetBody({ widget }: { widget: HomeWidget }) {
       return <NotesWidget widget={widget} config={widget.config} />;
     case "links":
       return <LinksWidget widget={widget} config={widget.config} />;
+    case "flowlet":
+      return <FlowletWidget widget={widget} config={widget.config} />;
     default:
       return <ServerWidget widget={widget} />;
   }
@@ -704,6 +706,113 @@ function LinksWidget({ widget, config }: Props<"links">) {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+// A Flowlet's block (#1496): the same sandboxed frame, message bridge,
+// approval and data sources as in a document (components/flowlet-block.ts),
+// with the workspace as its host instead of a page – no page title, the
+// person's own rights. Its state and bindings are saved in the layout
+// (home.config). Gone, switched off or blocked: a placeholder, and the
+// widget keeps its settings until the Flowlet is back.
+function FlowletWidget({ widget, config }: Props<"flowlet">) {
+  const t = useT();
+  const env = useEnv();
+  const box = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [round, setRound] = useState(0);
+  const workspaceId = env.boot.workspace.id;
+  // Like a document someone may edit: editors of the workspace – and not
+  // while the start page is being arranged (the draft would overwrite it).
+  const editable = env.boot.workspace.role !== "viewer" && !env.boot.workspace.guest && !env.editing;
+  const latest = useRef({ config, saveConfig: env.saveConfig });
+  latest.current = { config, saveConfig: env.saveConfig };
+  const handle = useRef<{ update: (data: string) => void; destroy: () => void } | null>(null);
+  // The state written since the last save (null: nothing pending).
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = useRef(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (pending.current === null) return;
+    const data = pending.current;
+    pending.current = null;
+    latest.current.saveConfig(widget.id, { data });
+  });
+  const { pluginId, blockType } = config;
+  useEffect(() => {
+    const element = box.current;
+    if (!element || !pluginId || !blockType) {
+      setStatus("missing");
+      return;
+    }
+    let live = true;
+    setStatus("loading");
+    void Promise.all([import("../plugin-block"), import("../flowlet-block")]).then(async ([{ homePlugins, forgetHomePlugins }, { mountFlowlet }]) => {
+      const plugin = (await homePlugins(workspaceId)).find((p) => p.id === pluginId && p.kind === "bundle" && p.blocks.some((b) => b.type === blockType));
+      if (!live) return;
+      if (!plugin) return setStatus("missing");
+      setStatus("ready");
+      const now = latest.current.config;
+      handle.current = mountFlowlet(element, {
+        plugin,
+        blockType,
+        label: now.label,
+        data: now.data,
+        bindings: now.bindings,
+        editable,
+        workspaceId,
+        maxData: MAX_FLOWLET_WIDGET_DATA,
+        onData: (data) => {
+          pending.current = data;
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => flush.current(), 600);
+        },
+        onBindings: (bindings) => latest.current.saveConfig(widget.id, { bindings }),
+        // After an approval: the Flowlet's approval afresh.
+        reload: () => {
+          forgetHomePlugins(workspaceId);
+          setRound((n) => n + 1);
+        },
+      });
+    });
+    return () => {
+      live = false;
+      flush.current();
+      handle.current?.destroy();
+      handle.current = null;
+    };
+  }, [workspaceId, pluginId, blockType, editable, round, widget.id]);
+  // Saved on another device meanwhile: the frame gets it, unless its own
+  // change waits to be saved.
+  useEffect(() => {
+    if (pending.current === null) handle.current?.update(config.data);
+  }, [config.data]);
+  useEffect(() => {
+    const save = () => flush.current();
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, []);
+  return (
+    <>
+      <Heading widget={widget} />
+      {status === "loading" && <Loading />}
+      {status === "missing" &&
+        (pluginId ? (
+          <p className="home-empty home-flowlet-missing">
+            <WarningCircle size={16} aria-hidden />
+            <span>
+              {t(
+                "Dieses Flowlet ist nicht verfügbar – es wurde entfernt, ausgeschaltet oder gesperrt. Das Widget behält seine Einstellungen, bis es zurück ist.",
+                "This Flowlet is not available – it was removed, switched off or blocked. The widget keeps its settings until it is back.",
+              )}
+            </span>
+          </p>
+        ) : (
+          <Unconfigured>{t("Wähle in den Einstellungen des Widgets ein Flowlet.", "Choose a Flowlet in the widget's settings.")}</Unconfigured>
+        ))}
+      <div ref={box} className="home-flowlet" hidden={status !== "ready"} />
     </>
   );
 }

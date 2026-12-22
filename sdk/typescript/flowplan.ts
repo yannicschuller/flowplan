@@ -5861,6 +5861,18 @@ export type CommandHomeSave = {
         title?: string;
         pageIds?: string[];
       };
+    } | {
+      id: string;
+      kind: "flowlet";
+      size: "s" | "m" | "l" | "full";
+      config: {
+        title?: string;
+        pluginId?: string;
+        blockType?: string;
+        label?: string;
+        bindings?: string;
+        data?: string;
+      };
     })[];
     appearance: {
       header?: {
@@ -8862,8 +8874,8 @@ export class FlowplanClient {
     return this.request("GET", `/api/calendar/${encodeURIComponent(token)}.ics`, {}, options);
   }
 
-  /** Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins) */
-  async listPlugins(query?: { workspace?: string; page?: string }, options?: RequestOptions): Promise<{
+  /** Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. With `home`: the Flowlets of that workspace's start page. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins) */
+  async listPlugins(query?: { workspace?: string; page?: string; home?: string }, options?: RequestOptions): Promise<{
     plugins: Record<string, unknown>[];
     canManage?: boolean;
   }> {
@@ -8901,10 +8913,11 @@ export class FlowplanClient {
   }>("POST", `/api/flowlets`, { form }, options);
   }
 
-  /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. (POST /api/flowlets/records) */
+  /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records) */
   async flowletRecords(body: {
     pluginId: string;
-    pageId: string;
+    pageId?: string;
+    workspaceId?: string;
     source: string;
     binding: Record<string, unknown>;
     op: "query" | "update" | "create";

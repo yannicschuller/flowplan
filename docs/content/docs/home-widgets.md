@@ -35,7 +35,13 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 | **Links** | Deine Lesezeichen an einem Ort. |
 | **Instanz-Status** | Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – nur für Admins. |
 
-In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreiben & erfassen** und **Werkzeuge**.
+In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreiben & erfassen** und **Werkzeuge**. Flowlets des Arbeitsbereichs kommen als fünfte dazu, **Flowlets**. {since=0.16.0}
+
+## Flowlets {since=0.16.0}
+
+Jeder Block der [Flowlets](/flowlets#auf-der-startseite) des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter **Flowlets**. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst mit **Datenquellen**, wie in einem Dokument.
+
+Das Widget zeigt das Flowlet im selben abgeschotteten Rahmen wie in einem Dokument, mit derselben Freigabe und nur deinen Rechten, aber ohne Seite: Ein Flowlet erfährt hier keinen Seitentitel. Wurde das Flowlet entfernt, ausgeschaltet oder gesperrt, zeigt das Widget einen kurzen Hinweis und behält seine Einstellungen, bis es zurück ist.
 
 ## Meine Aufgaben {since=0.14.1}
 

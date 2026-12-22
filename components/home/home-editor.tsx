@@ -20,6 +20,7 @@ import {
   GearSix,
   PaintBrush,
   Plus,
+  PuzzlePiece,
   Trash,
   X,
 } from "@phosphor-icons/react";
@@ -57,6 +58,7 @@ import { autoScrollStep, pastThreshold, TOUCH_SLOP, towards } from "@/lib/pointe
 import { dropCommitted, dropTicker } from "@/lib/drag-feedback";
 import { useMasonry } from "../use-masonry";
 import { GRADIENTS, headerStyle } from "./look";
+import type { PluginInfo } from "../plugin-block";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), { ssr: false });
 
@@ -295,8 +297,8 @@ export default function HomeEditor({
   };
 
   // ---- Add, remove, resize ----
-  const add = (kind: HomeWidgetKind) => {
-    const widget = makeWidget(kind, newId(kind));
+  const add = (kind: HomeWidgetKind, config?: Record<string, unknown>) => {
+    const widget = makeWidget(kind, newId(kind), config);
     setWidgets((list) => [...list, widget]);
     setGallery(false);
     say(t(`${widgetName(widget, t)} hinzugefügt`, `${widgetName(widget, t)} added`));
@@ -503,7 +505,7 @@ export default function HomeEditor({
         </div>
       </div>
       {!widgets.length && <p className="home-empty home-edit-empty">{t("Die Startseite ist leer – füge ein Widget hinzu.", "The home page is empty – add a widget.")}</p>}
-      {gallery && <Gallery widgets={widgets} isAdmin={isAdmin} navigation={navigation} onAdd={add} onClose={() => setGallery(false)} />}
+      {gallery && <Gallery widgets={widgets} workspaceId={workspace.id} isAdmin={isAdmin} navigation={navigation} onAdd={add} onClose={() => setGallery(false)} />}
       {editing && (
         <WidgetSettings
           key={editing.id}
@@ -548,12 +550,34 @@ export default function HomeEditor({
 
 // ---- Gallery ----
 
-function Gallery({ widgets, isAdmin, navigation, onAdd, onClose }: { widgets: HomeWidget[]; isAdmin: boolean; navigation?: WorkspaceNavigation; onAdd: (kind: HomeWidgetKind) => void; onClose: () => void }) {
+// The Flowlets the start page may show (#1496): what a page of the workspace
+// offers for its blocks (lib/plugins.ts pluginsForHome); none while
+// "Marketplace & Erweiterungen" is hidden.
+function useHomeFlowlets(workspaceId: string, shown: boolean) {
+  const [list, setList] = useState<PluginInfo[] | null>(null);
+  useEffect(() => {
+    if (!shown) return;
+    let live = true;
+    void import("../plugin-block")
+      .then((m) => m.homePlugins(workspaceId))
+      .then((plugins) => live && setList(plugins.filter((p) => p.kind === "bundle")));
+    return () => {
+      live = false;
+    };
+  }, [workspaceId, shown]);
+  return shown ? list : [];
+}
+function FlowletIcon({ icon }: { icon: string }) {
+  return icon ? <span className="home-gallery-emoji" aria-hidden>{icon}</span> : <PuzzlePiece size={20} aria-hidden />;
+}
+
+function Gallery({ widgets, workspaceId, isAdmin, navigation, onAdd, onClose }: { widgets: HomeWidget[]; workspaceId: string; isAdmin: boolean; navigation?: WorkspaceNavigation; onAdd: (kind: HomeWidgetKind, config?: Record<string, unknown>) => void; onClose: () => void }) {
   const t = useT();
   const full = widgets.length >= MAX_HOME_WIDGETS;
   const groups: WidgetGroup[] = ["overview", "plan", "write", "tools"];
   // Widgets of a switched-off feature are not offered (#378).
   const hiddenModules = useHiddenModules();
+  const flowlets = useHomeFlowlets(workspaceId, moduleShownIn(hiddenModules, HOME_WIDGET_MODULE.flowlet));
   return (
     <Modal sheet open wide title={t("Widget hinzufügen", "Add widget")} onClose={onClose} className="home-gallery">
       {full && <p className="muted">{t(`Höchstens ${MAX_HOME_WIDGETS} Widgets – entferne zuerst eines.`, `At most ${MAX_HOME_WIDGETS} widgets – remove one first.`)}</p>}
@@ -581,6 +605,32 @@ function Gallery({ widgets, isAdmin, navigation, onAdd, onClose }: { widgets: Ho
           </div>
         </section>
       ))}
+      {!!flowlets?.length && (
+        <section className="home-gallery-flowlets">
+          <h3>{t(groupNames.flowlets.de, groupNames.flowlets.en)}</h3>
+          <div className="home-gallery-grid">
+            {flowlets.flatMap((plugin) =>
+              plugin.blocks.map((block) => (
+                <button
+                  key={`${plugin.id}-${block.type}`}
+                  type="button"
+                  className="home-gallery-tile"
+                  disabled={full}
+                  onClick={() => onAdd("flowlet", { pluginId: plugin.id, blockType: block.type, label: block.label })}
+                >
+                  <span className="home-gallery-icon">
+                    <FlowletIcon icon={block.icon} />
+                  </span>
+                  <span>
+                    <strong>{block.label}</strong>
+                    <small>{block.description || `${plugin.name} ${plugin.version}`}</small>
+                  </span>
+                </button>
+              )),
+            )}
+          </div>
+        </section>
+      )}
     </Modal>
   );
 }
@@ -909,6 +959,9 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
     case "links":
       fields = <LinkFields links={c.links} onChange={(links) => set({ links })} />;
       break;
+    case "flowlet":
+      fields = <FlowletFields workspaceId={workspaceId} config={c} set={set} />;
+      break;
   }
   return (
     <Modal sheet open title={t(`${defaultName} einstellen`, `${defaultName} settings`)} onClose={onClose} className="home-settings">
@@ -950,6 +1003,46 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
         </div>
       </form>
     </Modal>
+  );
+}
+
+// Which Flowlet block the widget shows (#1496). Another one starts without
+// bindings and state – those of one Flowlet do not fit another. Its data
+// sources are bound in the widget itself, as in a document; the Flowlet's
+// own settings stay in the workspace's settings (Erweiterungen).
+function FlowletFields({ workspaceId, config, set }: { workspaceId: string; config: Record<string, any>; set: (patch: Record<string, unknown>) => void }) {
+  const t = useT();
+  const flowlets = useHomeFlowlets(workspaceId, true);
+  const current = config.pluginId && config.blockType ? `${config.pluginId}:${config.blockType}` : "";
+  const options = (flowlets || []).flatMap((p) => p.blocks.map((b) => ({ value: `${p.id}:${b.type}`, label: `${b.icon ? b.icon + " " : ""}${b.label} · ${p.name}`, pluginId: p.id, blockType: b.type, name: b.label })));
+  return (
+    <>
+      <label>
+        {t("Flowlet", "Flowlet")}
+        <Select
+          value={current}
+          disabled={!flowlets}
+          onChange={(e) => {
+            const picked = options.find((o) => o.value === e.target.value);
+            if (picked && picked.value !== current) set({ pluginId: picked.pluginId, blockType: picked.blockType, label: picked.name, bindings: "", data: "null" });
+          }}
+        >
+          {!current && <option value="">{t("Bitte wählen …", "Please choose …")}</option>}
+          {current && !options.some((o) => o.value === current) && <option value={current}>{t(`${config.label || "Flowlet"} (nicht verfügbar)`, `${config.label || "Flowlet"} (not available)`)}</option>}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <p className="muted">
+        {t(
+          "Datenquellen verknüpfst du im Widget selbst, wie bei einem Block in einem Dokument. Das Flowlet läuft abgeschottet und nur mit deinen Rechten; eine Seite sieht es auf der Startseite nicht.",
+          "You bind data sources in the widget itself, as with a block in a document. The Flowlet runs isolated and only with your rights; on the home page it sees no page.",
+        )}
+      </p>
+    </>
   );
 }
 
