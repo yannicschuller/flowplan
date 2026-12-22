@@ -1,8 +1,11 @@
 import { visibleRows } from "./row-access";
-import { visibleFields } from "./field-access";
+import { unwritableFieldIds, visibleFields } from "./field-access";
 import { all, one } from "./db";
 import { requirePage } from "./permissions";
-import { journalLocked } from "./journal-extras";
+import { journalLocked, requireUnlocked } from "./journal-extras";
+import { moduleOff, pageModule } from "./instance-modules";
+import { isEncryptedPage } from "./e2ee-server";
+import { titleMode } from "./title-input";
 import { HttpError } from "./auth";
 import { allowedAggregates } from "./rollups";
 import { formulaReferences } from "./formula";
@@ -162,6 +165,32 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
     )).map((r) => (columns ? slimRelated(r, columns) : r));
   }
   return { related, relatedSchemas, ownRows };
+}
+// The databases these properties relate to in which this person may create a
+// record from its title alone – the relation picker offers "+ Create …" there
+// (#1517). What row.create would refuse is left out: no edit rights, a locked
+// or protected database, a kind that is switched off, a title only others may
+// write. So is a database whose title takes no typed text (a date, a formula)
+// or is not the property the picker finds and shows records by. row.create
+// checks all of it again.
+export async function creatableRelations(user: Identity, root: Page, fields: Field[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const target of new Set(fields.flatMap((f) => (f.type === "relation" && f.relationPage ? [f.relationPage] : [])))) {
+    try {
+      const page = await requirePage(user, target, true);
+      if (page.workspace_id !== root.workspace_id || page.kind !== "database" || page.locked) continue;
+      await requireUnlocked(user, page);
+      if ((await moduleOff(pageModule(page))) || (await isEncryptedPage(page))) continue;
+      const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target);
+      const all: Field[] = raw ? JSON.parse(raw.fields) : [];
+      if (all[0]?.id !== "title" || titleMode(all[0]) !== "text") continue;
+      if ((await unwritableFieldIds(user, page, all)).has("title")) continue;
+      out.push(target);
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+    }
+  }
+  return out;
 }
 // Columns of a record that properties show (lib/database.ts computedCells
 // reads them from the record, not its cells).

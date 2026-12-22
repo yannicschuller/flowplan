@@ -434,6 +434,8 @@ export type DatabaseData = {
   files?: { url: string; name: string; mime: string }[];
   related: Record<string, Row[]>;
   relatedSchemas?: Record<string, Field[]>;
+  // Related databases in which this person may create a record (#1517).
+  relatedCreate?: string[];
   form: {
     token: string;
     enabled: number;
@@ -3658,6 +3660,20 @@ function DatabaseViewBody({
   const optionPicker = (f: Field) => ({
     create: optionsEditable && hasOwnOptions(f) ? (name: string) => createOption(f.id, name) : undefined,
   });
+  // "+ Create …" in a relation's picker (#1517): the record is made with
+  // row.create in the related database, as its own "+ New" does (defaults,
+  // the default record template, automations), and stays closed. Straight to
+  // `mutate`, not through the record's queue (lib/row-queue.ts): nobody edits
+  // it yet, and a refused attempt may be tried again with the same id.
+  const relationCreate = (f: Field) => {
+    const target = f.type === "relation" ? f.relationPage : undefined;
+    if (!target || !data.relatedCreate?.includes(target)) return undefined;
+    return {
+      database: target === page.id ? page.title : pages.find((p) => p.id === target)?.title || "",
+      create: async (rowId: string, title: string) =>
+        !!(await mutate({ action: "row.create", pageId: target, rowId, cells: { title }, timeZone: browserZone() })),
+    };
+  };
   function openFieldSettings(f: Field) {
     setFieldDraft({
       ...f,
@@ -4136,6 +4152,7 @@ function DatabaseViewBody({
             formatted={isFormattedText(f, fields)}
             multiline
             optionPicker={optionPicker(f)}
+            relationCreate={relationCreate(f)}
             onChange={(next) => {
               const result = updateCell(r, f, next);
               if (closes) done();
@@ -5155,6 +5172,7 @@ function DatabaseViewBody({
                   editing
                   formatted={isFormattedText(f, fields)}
                   optionPicker={optionPicker(f)}
+                  relationCreate={relationCreate(f)}
                   onCancel={() => closeCell(r.id, f.id, groupKey)}
                 />
               </InlineCellEditor>
@@ -5382,6 +5400,7 @@ function DatabaseViewBody({
         related={related}
         onChange={onChange}
         optionPicker={optionPicker(f)}
+        relationCreate={relationCreate(f)}
         upload={uploadFile}
         files={data.files}
         formatted={isFormattedText(f, fields)}
@@ -6927,6 +6946,7 @@ function DatabaseViewBody({
                         formatted={isFormattedText(f, fields)}
                         multiline
                         optionPicker={optionPicker(f)}
+                        relationCreate={relationCreate(f)}
                       />
                     ),
                   document: (
@@ -8041,6 +8061,7 @@ function DatabaseViewBody({
                   value={bulkValue}
                   members={members}
                   related={related}
+                  relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
                   onChange={setBulkValue}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}

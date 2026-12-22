@@ -11767,6 +11767,43 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* "+ Create …" below the records (#1517). */
+.relation-create {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-md);
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+.relation-create > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.relation-create > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relation-create:hover {
+  background: var(--hover);
+}
+.relation-create[aria-busy="true"] {
+  color: var(--secondary);
+  cursor: progress;
+}
+@media (pointer: coarse) {
+  .relation-create {
+    min-height: var(--control-touch);
+  }
+}
 .rollup-error {
   color: var(--secondary);
   font-size: 12px;
