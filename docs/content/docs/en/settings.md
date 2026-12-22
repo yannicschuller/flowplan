@@ -115,7 +115,7 @@ With **AI** off – by you, for the workspace or for the instance – everything
 
 ### Building blocks as cards {since=0.13.0}
 
-The features show as 25 cards in five groups ([The building blocks](/feature-assistant#the-building-blocks)). Each card has a picture, one sentence and its switch. **Documents**, **Databases** and **Tasks & reminders** are **always on** and have no switch. New switches:
+25 feature cards in five groups ([The building blocks](/feature-assistant#the-building-blocks)). Each has a picture, sentence and switch. **Documents**, **Databases** and **Tasks & reminders** are **always on**. New switches:
 
 - **PDF annotation** – **Annotate** in the PDF viewer and the PDF side panel; PDFs that already have annotations stay editable.
 - **Calendar sync** – **Subscribe** and **Calendar sync** of calendar views. Needs **More views**.

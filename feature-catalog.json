@@ -2414,14 +2414,14 @@
       "label": {
         "de": "Möchtest du deine E-Mails in K-Note lesen?",
         "en": "Do you want to read your email in K-Note?",
-        "fr": "Do you want to read your email in K-Note?",
-        "pl": "Do you want to read your email in K-Note?",
-        "pt": "Do you want to read your email in K-Note?",
-        "zh": "Do you want to read your email in K-Note?",
-        "ru": "Do you want to read your email in K-Note?",
-        "es": "Do you want to read your email in K-Note?",
-        "hi": "Do you want to read your email in K-Note?",
-        "zh-Hant": "Do you want to read your email in K-Note?"
+        "fr": "Voulez-vous lire vos e-mails dans K-Note ?",
+        "pl": "Czy chcesz czytać pocztę we K-Note?",
+        "pt": "Quer ler o seu e-mail no K-Note?",
+        "zh": "你想在 K-Note 中阅读邮件吗？",
+        "ru": "Хотите читать почту во K-Note?",
+        "es": "¿Quieres leer tu correo en K-Note?",
+        "hi": "क्या आप K-Note में अपना ईमेल पढ़ना चाहते हैं?",
+        "zh-Hant": "你想在 K-Note 中閱讀郵件嗎？"
       },
       "answers": [
         {
