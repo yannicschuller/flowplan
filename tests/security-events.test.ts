@@ -53,6 +53,29 @@ test("addresses become a network and a keyed hash, never stored themselves", asy
   assert.ok(!JSON.stringify(row).includes("maria@"));
 });
 
+test("what is typed as the account and is none never shows in the log or the limits", async () => {
+  await reset();
+  const { loginKey, passwordLogin } = await import("../lib/local-auth");
+  const { ldapPasswordLogin } = await import("../lib/ldap-auth");
+  assert.equal(typeof ldapPasswordLogin, "function");
+  const known = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", known, known, "Vera", "vera@example.test");
+  assert.equal(await loginKey("email", " Vera@Example.test "), "email:vera@example.test");
+  // Passwords in the wrong field: with and without the look of an address.
+  for (const typed of ["Tr0ub4dor&3", "geheim@Horse.battery"]) {
+    assert.match(await loginKey("email", typed), /^email:#[0-9a-f]+$/i);
+    assert.equal(await loginKey("ldap", typed), await loginKey("ldap", typed.toUpperCase()));
+    await assert.rejects(passwordLogin({ email: typed, password: "x" }, "203.0.113.90", "en"), /is wrong/);
+  }
+  await assert.rejects(passwordLogin({ email: "vera@example.test", password: "x" }, "203.0.113.90", "en"), /is wrong/);
+  await settle();
+  const rows = await all<{ subject: string; subject_key: string }>("SELECT * FROM security_events WHERE kind='login.failure' ORDER BY id");
+  assert.deepEqual(rows.map((r) => r.subject), ["***", "***", "ve***@example.test"]);
+  assert.equal(new Set(rows.map((r) => r.subject_key)).size, 3, "still told apart, for the detection");
+  const stored = JSON.stringify([rows, await all("SELECT * FROM login_failures")]).toLowerCase();
+  for (const part of ["tr0ub", "geheim", "horse", "battery"]) assert.ok(!stored.includes(part), part);
+});
+
 test("an event inside a rolled-back transaction stays", async () => {
   await reset();
   await run("BEGIN");

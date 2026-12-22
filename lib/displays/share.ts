@@ -75,7 +75,7 @@ async function currentCode(display: DisplayRow, now: number) {
   }
   return null;
 }
-export type ShareState = { code: string; url: string; expiresAt: number; active: { name: string; media: { url: string; token: string; expiresAt: number } } | null };
+export type ShareState = { code: string; url: string; expiresAt: number; active: { id: string; name: string; media: { url: string; token: string; expiresAt: number } } | null };
 // `tag`: what of it is a change for the display (the token is new on every read).
 export async function shareState(display: DisplayRow, now: number): Promise<{ share: ShareState | null; tag: unknown }> {
   if (!shareAllowed(display) || (await readOnlyState()).readOnly) return { share: null, tag: null };
@@ -88,6 +88,7 @@ export async function shareState(display: DisplayRow, now: number): Promise<{ sh
   // In a call the screen arrives as a track of the call.
   if (active && !active.call_id && config)
     share.active = {
+      id: active.id,
       name: laptopName(active),
       media: {
         url: config.url,
