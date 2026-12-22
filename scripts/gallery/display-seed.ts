@@ -301,18 +301,21 @@ export const sendList = (): SendList => ({
 // A server under test has no media server, so no call can go to a display:
 // the app hears here that this one can, and who else is in it.
 export async function routeSend(page: Page, list: SendList, more: unknown[] = []) {
-  await page.addInitScript((people) => {
-    const change = (value: any) => {
+  // As text, not a function (see fakeBiometricApp in scenes.ts): with tsx it
+  // threw in the page, and the gallery's calls had no displays.
+  await page.addInitScript(`(() => {
+    const people = ${JSON.stringify(more)};
+    const change = (value) => {
       for (const call of [value, value?.call]) if (call && typeof call === "object" && Array.isArray(call.people) && "displays" in call) [call.displays, call.people] = [true, call.people.concat(people)];
       return value;
     };
     const parse = JSON.parse,
       json = Response.prototype.json;
-    JSON.parse = (text: string, reviver?: any) => change(parse(text, reviver));
+    JSON.parse = (text, reviver) => change(parse(text, reviver));
     Response.prototype.json = async function () {
       return change(await json.call(this));
     };
-  }, more);
+  })();`);
   const requests: { path: string; body: any }[] = [];
   const server = { list, requests, refuse: "" };
   await page.route(/\/api\/displays\/send(\/|\?|$)/, async (route) => {
