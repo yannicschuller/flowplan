@@ -1,4 +1,4 @@
-/* The record's comments and activity (#1091, modules/databases/ui/record-activity.tsx):
+/* The record's comments and activity (#1091, modules/screens/ui/record-activity.tsx):
    "Kommentare | Aktivität | Alles" beside the heading, the activity grouped
    by day, one compact line per entry. Colours from the theme tokens, so
    light and dark follow. */

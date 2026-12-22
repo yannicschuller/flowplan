@@ -4405,7 +4405,7 @@
     },
     "tests/browser/record-activity.spec.ts": {
       "upstream": "cd47036c811317fed9d25427721334f595efcfcc",
-      "fork": "d621552fdb233821ca791e7d99dac8739c8371cd"
+      "fork": "400f7d35defa62e7ab87c0142c653ffbbbadc5f9"
     },
     "tests/browser/record-appearance.spec.ts": {
       "upstream": "81639476cd212d784b01460921f44d1ec82ef749",
@@ -5713,7 +5713,7 @@
     },
     "tests/clock-everywhere-1276.test.ts": {
       "upstream": "637c5be1a0ea4d70371c5ddbafc3e77061dc0e70",
-      "fork": "043420d8ca14494fd06b0fe671ce52cb0e12ef0c"
+      "fork": "34e59ff57a6a7d3405f891236aee236d4859cf1c"
     },
     "tests/clock.test.ts": {
       "upstream": "718918c259322d31ae7d09b8d33ddcccd1c04ed3",

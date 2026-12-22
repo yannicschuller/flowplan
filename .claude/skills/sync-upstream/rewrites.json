@@ -76375,12 +76375,12 @@
       "note": "Hidden comments clear the highlights in the cleanup of DocumentComments (modules/comments/ui/inline-comments.tsx), shown only while comments are shown, instead of an effect of the editor (anti-slop/no-removable-effect)."
     },
     {
-      "from": "modules/databases/ui/record-activity.tsx",
+      "from": "modules/screens/ui/record-activity.tsx",
       "names": [
         "RecordActivity"
       ],
       "to": [
-        "modules/databases/ui/record-activity.tsx"
+        "modules/screens/ui/record-activity.tsx"
       ],
       "note": "Strict lint (2b9293c1f): the activity load is a useAbortableTask instead of a useEffect with a live flag: it is aborted on unmount and when pageId, rowId or the shown mode changes, reloads when refreshKey (now a number) changes, and an error sets failed. Port an upstream change to the loading into loadActivity and the task options."
     },
@@ -91358,12 +91358,12 @@
       "note": "No time/clock parameters: reminders stay 24-hour (sync 80bc1288)."
     },
     {
-      "from": "modules/databases/ui/record-activity.tsx",
+      "from": "modules/screens/ui/record-activity.tsx",
       "names": [
         "RecordActivity"
       ],
       "to": [
-        "modules/databases/ui/record-activity.tsx"
+        "modules/screens/ui/record-activity.tsx"
       ],
       "note": "Keeps formatDateValue (the fork's ISO date) instead of formatDateValueHere (sync 80bc1288)."
     },

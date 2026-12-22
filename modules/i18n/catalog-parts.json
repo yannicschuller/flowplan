@@ -1004,7 +1004,7 @@
    "databases",
    "shared"
   ],
-  "modules/databases/ui/record-activity.tsx": [
+  "modules/screens/ui/record-activity.tsx": [
    "databases",
    "shared"
   ],

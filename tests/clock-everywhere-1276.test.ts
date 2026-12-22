@@ -115,7 +115,7 @@ test("the consumers pass the reader's clock", () => {
   assert.match(read("modules/publishing/public-timeline.ts"), /zone: "UTC", t, hours/);
   // modules/shared/date-values.ts stays free of the clock's modules (#1163).
   assert.doesNotMatch(read("modules/shared/date-values.ts"), /from "\.\/clock/);
-  for (const file of ["modules/databases/ui/row-document.tsx", "modules/auth/ui/setup-restore.tsx", "modules/calls/ui/call-history-views.tsx", "modules/databases/ui/record-activity.tsx"])
+  for (const file of ["modules/databases/ui/row-document.tsx", "modules/auth/ui/setup-restore.tsx", "modules/calls/ui/call-history-views.tsx", "modules/screens/ui/record-activity.tsx"])
     assert.doesNotMatch(read(file), /toLocaleString\(\s*LOCALE_TAG\s*,?\s*\)/, file);
 });
 

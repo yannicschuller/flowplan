@@ -1,6 +1,6 @@
 import { parsedJson } from "../../modules/shared/json-value";
 import { z } from "zod";
-// The record's activity beside its comments (#1091, modules/databases/ui/record-activity.tsx):
+// The record's activity beside its comments (#1091, modules/screens/ui/record-activity.tsx):
 // "Aktivität" lists the property changes (old → new) and the creation,
 // grouped by day; "Alles" adds the comments; the choice stays on reload.
 import { test, expect, type Page } from "@playwright/test";
