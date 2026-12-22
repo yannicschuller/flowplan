@@ -207,7 +207,11 @@ Booking = {
 ```
 
 - `status: "checkin"`: a booking has started and nobody checked in; at
-  `checkin.by` (10 minutes after the start) the server frees the room.
+  `checkin.by` (set per room, 10 minutes after the start by default) the
+  server frees the room. `statusUntil` is then that moment. Checking in is
+  possible from 10 minutes before the start.
+- "Today" follows the room's own time zone.
+- `extend` keeps the room longer, not the meeting, and counts as checking in.
 - `private: true` has no `title` and `organizer`; the display writes "Busy".
 - `next`: the rest of the day, at most 8. `statusUntil: null`: free all day.
 - `equipment` values are open; unknown ones are not shown.
