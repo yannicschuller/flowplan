@@ -283,6 +283,18 @@ export async function pluginsForPage(user: Identity, pageId: string) {
   };
 }
 
+// The Flowlets a start page widget may show (#1496): the same as a page of
+// the workspace offers (pluginsForPage) – enabled, not blocked, Flowlets and
+// "Marketplace & Erweiterungen" on – for every member, and only Flowlets
+// (block extensions of protocol v1 stay in documents).
+export async function pluginsForHome(user: Identity, workspaceId: string) {
+  await requireMember(user, uuid.parse(workspaceId));
+  if ((await moduleOff("marketplace")) || !(await flowletsOn())) return { plugins: [] };
+  return {
+    plugins: await views(await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 AND kind='bundle' AND blocked=0 ORDER BY created_at", workspaceId)),
+  };
+}
+
 export async function updatePlugin(user: Identity, input: Record<string, unknown>) {
   const row = await requirePlugin(input.pluginId);
   await requireMember(user, row.workspace_id, "owner");

@@ -15,7 +15,7 @@ export async function checkContent(type: DisplayItemType, raw: unknown, ctx: Ren
   if ("pageId" in config) {
     const page = await requirePage(ctx.sharer, config.pageId);
     if (page.workspace_id !== ctx.workspaceId) throw new HttpError(404, "Seite nicht gefunden.");
-    if ((await isEncryptedPage(page)) || (await behindJournalPin(page))) throw new HttpError(409, "Diese Seite lässt sich nicht auf einem Display zeigen.");
+    if ((await isEncryptedPage(page)) || (await behindJournalPin(page))) throw new HttpError(409, "Aktion fehlgeschlagen.");
     return { title: page.title };
   }
   return { title: "headline" in config ? config.headline : type };

@@ -20,7 +20,7 @@ export async function roomPlan(_roomIds: string[], _now: number): Promise<RoomPl
   return [];
 }
 export async function roomAction(roomId: string, action: RoomAction, body: unknown, by: { displayId: string; displayName: string }, now: number): Promise<void> {
-  if (!roomsStub.action) throw new HttpError(404, "Raum nicht gefunden.");
+  if (!roomsStub.action) throw new HttpError(404, "Nicht gefunden.");
   await roomsStub.action(roomId, action, body, by, now);
   for (const listener of listeners) listener(roomId);
 }

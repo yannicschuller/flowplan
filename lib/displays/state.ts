@@ -11,11 +11,12 @@
 // is kept for a few seconds per person, content and language, so fifty TVs
 // with the same dashboard render it once.
 import { createHash } from "node:crypto";
-import { withContentLocale } from "../content-locale";
+import { ct, withContentLocale } from "../content-locale";
 import { brandAsset, brandFor } from "../branding";
 import { languageHours } from "../clock-pref";
 import { ensureCatalog } from "../i18n-catalogs-server";
 import { isLocale, localeTag, pickLocale, type Locale } from "../i18n";
+import { FLOWPLAN_THEME } from "../mobile-widget-theme";
 import { roomState } from "../rooms";
 import { sharpModule } from "../sharp-module";
 import { runnerIdentity } from "../workflows/runner";
@@ -24,9 +25,6 @@ import { checkContent, mediaHosts, renderContent, renderMedia } from "./render";
 import { powerAt, slotAt } from "./schedule";
 import { DisplayError, displayItems, messageOf, scheduleOf, type DisplayItem, type DisplayRow, type ItemConfig } from "./store";
 import type { DisplayItemType, MediaWidth, RenderContext, RenderedContent, Room } from "./types";
-
-// Flowplan's accent where the instance has none of its own (the contract's example).
-const ACCENT = "#4146E6";
 
 export function displayLocale(display: Pick<DisplayRow, "lang" | "device_lang">): Locale {
   return isLocale(display.lang) ? display.lang : pickLocale(null, display.device_lang || null);
@@ -140,7 +138,7 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
       lang,
       hour12: languageHours(localeTag(lang)) === 12,
       display: { id: display.id, name: display.name, kind: display.kind },
-      brand: { name: brand.name || brand.appName, accent: brand.accent || ACCENT, logoUrl: brand.logo ? `/api/display/media/logo?v=${createHash("sha256").update(brand.logo).digest("hex").slice(0, 12)}` : null },
+      brand: { name: brand.name || brand.appName, accent: brand.accent || FLOWPLAN_THEME.accent, logoUrl: brand.logo ? `/api/display/media/logo?v=${createHash("sha256").update(brand.logo).digest("hex").slice(0, 12)}` : null },
       appearance: display.appearance,
       power: powerAt(schedule, display.zone, now),
       message: messageOf(display, now),
@@ -162,7 +160,7 @@ export const etagOf = (value: unknown) => `"${createHash("sha256").update(JSON.s
 
 export async function displayContent(display: DisplayRow, itemId: string, now = Date.now()): Promise<{ body: Record<string, unknown>; etag: string }> {
   const item = (await displayItems(display.id)).find((i) => i.id === itemId);
-  if (!item) throw new DisplayError(403, "not_assigned", "Dieser Inhalt gehört nicht zu diesem Display.");
+  if (!item) throw new DisplayError(403, "not_assigned", ct("Dieser Inhalt gehört nicht zu diesem Display.", "This content does not belong to this display."));
   const lang = displayLocale(display);
   await ensureCatalog(lang);
   const content = await withContentLocale(lang, () => itemContent(display, item, now));

@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Whiteboards auf iPhone und iPad: Die Rückgängig- und Wiederholen-Gesten des Systems (mit drei Fingern streichen oder tippen, Schütteln, die Taste der iPad-Tastatur) wirken jetzt auch auf dem Board, wie schon in Dokumenten.",
+  "en": "Whiteboards on iPhone and iPad: the system's undo and redo gestures (three-finger swipe or tap, shake, the iPad keyboard's key) now work on the board too, as they already did in documents.",
+  "issues": [1465]
+}
