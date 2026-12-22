@@ -7055,12 +7055,13 @@ const errorScenes: Scene[] = [
     title: "Offline copy not up to date (sidebar)",
     path: "#home",
     devices: ["desktop"],
-    // A stored copy from long ago whose update fails (#1514).
+    // A stored copy from long ago (the gallery's clock stands at 15 October)
+    // whose update fails (#1514).
     steps: async (page) => {
-      await page.route("**/api/offline/changes**", (route) => route.fulfill({ status: 503, body: "" }));
+      await page.context().route("**/api/offline/changes**", (route) => route.fulfill({ status: 503, body: "" }));
       await page.evaluate(async () => {
         const { user, workspace } = await (await fetch("/api/bootstrap")).json();
-        const marker = { user: user.id, workspace: workspace.id, since: Date.UTC(2026, 9, 12), lastRefresh: Date.UTC(2026, 9, 12), pages: 12, bytes: 1 };
+        const marker = { user: user.id, workspace: workspace.id, since: Date.UTC(2026, 8, 28), lastRefresh: Date.UTC(2026, 8, 28), pages: 12, bytes: 1 };
         await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
       });
       await page.reload();
