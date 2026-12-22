@@ -275,6 +275,16 @@ test("publishing with a note, drafts beside versions, rollback, pinned versions"
   for (const who of [editor, viewer, { ...owner, demo: true } as Identity]) assert.deepEqual(await canEdit(who), [false]);
 });
 
+test("an unpublished Flowlet is not counted for others", async () => {
+  const { featureContentCounts } = await import("../lib/feature-content");
+  const count = async (who: Identity, scope: "me" | "workspace") => (await featureContentCounts(who, { scope, workspaceId: wid })).counts.marketplace || 0;
+  const [workspace, mine] = [await count(owner, "workspace"), await count(creator, "me")];
+  const made = await drafts.createDraftFlowlet(creator, { workspaceId: wid, name: "Heimlich" });
+  assert.equal(await count(owner, "workspace"), workspace);
+  assert.equal(await count(creator, "me"), mine + 1);
+  await drafts.deleteDraft(creator, { pluginId: made.pluginId });
+});
+
 test("a block keeps the version it is pinned to, and nothing else in its place", async () => {
   const { cleanHtml, storedDocument } = await import("../lib/document-server");
   const { withPublicPlugins } = await import("../lib/public-document");

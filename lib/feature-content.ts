@@ -75,12 +75,14 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
   // Chat messages (#951): the channels' workspace stands in for the page's.
   const [chw, chp] = authored(s, "m.author_id");
   out.chat = await count(`SELECT COUNT(*) n FROM chat_messages m JOIN chat_channels p ON p.id=m.channel_id WHERE m.deleted_at IS NULL AND ${chw}`, chp);
+  // A Flowlet nobody but its author sees yet (#1318) only counts for them.
+  const published = "(kind<>'bundle' OR active_version IS NOT NULL)";
   out.marketplace =
     s.kind === "me"
       ? await count("SELECT COUNT(*) n FROM plugins WHERE created_by=?", [s.userId])
       : s.kind === "workspace"
-        ? await count("SELECT COUNT(*) n FROM plugins WHERE workspace_id=?", [s.workspaceId])
-        : await count("SELECT COUNT(*) n FROM plugins", []);
+        ? await count(`SELECT COUNT(*) n FROM plugins WHERE workspace_id=? AND ${published}`, [s.workspaceId])
+        : await count(`SELECT COUNT(*) n FROM plugins WHERE ${published}`, []);
   return Object.fromEntries(FEATURE_MODULES.filter((m) => out[m] !== undefined).map((m) => [m, out[m]!])) as FeatureCounts;
 }
 
