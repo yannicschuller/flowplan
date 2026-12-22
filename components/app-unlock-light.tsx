@@ -31,7 +31,7 @@ export function useAppUnlock(info: AppUnlockInfo | undefined) {
     if (!allowed || !hasBridge()) return setDevice(null);
     let live = true;
     void import("@/lib/app-biometric").then(async (m) => {
-      const status = await m.appBiometricStatus();
+      const status = await m.appBiometricStatus("unlock");
       if (!live) return;
       setDevice(status ? { name: m.biometricName(status.kind, status.platform, tRef.current), face: status.kind === "face", stored: status.slots.includes("unlock") } : null);
     });
