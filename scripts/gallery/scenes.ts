@@ -141,32 +141,34 @@ async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<Fl
   if (!flowlet) throw new Error(`flowlet ${name}: not uploaded`);
   return flowlet;
 }
+// A task database for the example (fixed dates, nothing depends on today),
+// with the example's binding to it.
+async function flowletTasks(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Launch tasks" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Title", type: "text" },
+      { id: "done", name: "Done", type: "checkbox" },
+      { id: "due", name: "Due", type: "date" },
+    ],
+    views: database.views,
+  });
+  for (const [title, done, due] of [
+    ["Write the release notes", false, "2026-03-12"],
+    ["Record the demo video", false, "2026-03-13"],
+    ["Update the screenshots", true, "2026-03-10"],
+    ["Tell the beta testers", false, ""],
+  ] as const)
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
+  return { tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } };
+}
 // A page with the example's block, bound to a task database of its own.
 async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolean) {
-  let bindings = "";
-  if (bind) {
-    const db = await ctx.fixture({ kind: "database", title: "Launch tasks" });
-    const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-    await ctx.command({
-      action: "database.update",
-      pageId: db,
-      version: database.version,
-      fields: [
-        { id: "title", name: "Title", type: "text" },
-        { id: "done", name: "Done", type: "checkbox" },
-        { id: "due", name: "Due", type: "date" },
-      ],
-      views: database.views,
-    });
-    for (const [title, done, due] of [
-      ["Write the release notes", false, "2026-03-12"],
-      ["Record the demo video", false, "2026-03-13"],
-      ["Update the screenshots", true, "2026-03-10"],
-      ["Tell the beta testers", false, ""],
-    ] as const)
-      await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
-    bindings = JSON.stringify({ tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } });
-  }
+  const bindings = bind ? JSON.stringify(await flowletTasks(ctx)) : "";
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const html = `<h2>Launch week</h2><p>What is still open before Friday:</p><div data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="Task list" data-plugin-data="null"${bindings ? ` data-plugin-bindings="${attr(bindings)}"` : ""} class="plugin-block">Task list</div><p>Questions go to the launch channel.</p>`;
   const page = await ctx.fixture({ title: "Launch week", html });
@@ -4127,6 +4129,49 @@ const databaseScenes: Scene[] = [
       const id = await flowletPage(ctx, flowlet, false);
       await ctx.open(`#page=${id}`);
       await page.locator(".flowlet-consent").first().waitFor();
+    },
+  },
+  // Flowlets on the start page (#1496): the example as a widget, bound and
+  // approved for the workspace, next to one whose Flowlet is gone; and the
+  // gallery's "Flowlets" group.
+  {
+    id: "home-flowlet-widget",
+    group: "Pages",
+    title: "Start page: a Flowlet widget and one whose Flowlet is gone",
+    covers: ["components/home/widgets.tsx", "components/home/meta.ts", "components/flowlet-block.ts", "components/plugin-block.ts", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const bindings = await flowletTasks(ctx);
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "flowlet", kind: "flowlet", size: "m", config: { pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings: JSON.stringify(bindings) } },
+          { id: "gone", kind: "flowlet", size: "s", config: { pluginId: "00000000-0000-4000-8000-000000000001", blockType: "poll", label: "Team poll" } },
+          { id: "notes", kind: "notes", size: "s", config: {} },
+        ],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-flowlet-missing").waitFor();
+          await page.frameLocator(".home-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+        },
+      );
+    },
+  },
+  {
+    id: "home-flowlet-gallery",
+    group: "Dialogs",
+    title: "Start page: Flowlets in the widget gallery",
+    path: "#home",
+    covers: ["components/home/home-editor.tsx", "components/home/meta.ts"],
+    steps: async (page, ctx) => {
+      await exampleFlowlet(ctx);
+      await button(page, "Customize").click();
+      await page.getByText("Customize home page").first().waitFor();
+      await button(page, "Add widget").first().click();
+      const gallery = page.locator(".home-gallery-flowlets");
+      await gallery.getByText("Task list").first().waitFor();
+      await gallery.scrollIntoViewIfNeeded();
     },
   },
   {

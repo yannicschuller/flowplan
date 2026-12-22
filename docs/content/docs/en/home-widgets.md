@@ -35,7 +35,13 @@ How to add, move and set up widgets is described under [Customize your home page
 | **Links** | Your bookmarks in one place. |
 | **Instance status** | Backups, error rate, background workers and storage – for administrators only. |
 
-In the gallery they sit in four groups: **Overview**, **Plan**, **Write & capture** and **Tools**.
+In the gallery they sit in four groups: **Overview**, **Plan**, **Write & capture** and **Tools**. Flowlets of the workspace add a fifth, **Flowlets**. {since=0.16.0}
+
+## Flowlets {since=0.16.0}
+
+Each block of the workspace's [Flowlets](/flowlets#on-the-home-page) can be a widget: pick it under **Flowlets** in the gallery. Its heading, size and the choice of Flowlet are set in the gear like any widget's; its data sources are bound in the widget itself with **Data sources**, as in a document.
+
+The widget shows the Flowlet in the same isolated frame as in a document, with the same approval and only your rights, but without a page: a Flowlet learns no page title here. If the Flowlet was removed, switched off or blocked, the widget shows a short note and keeps its settings until it is back.
 
 ## Month and row {since=0.16.0}
 

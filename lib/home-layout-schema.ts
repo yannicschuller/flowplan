@@ -10,6 +10,7 @@
 // saveSchema() is the strict check for what the browser sends.
 import { z } from "zod";
 import { DUE_RANGES } from "./due-range";
+import { bindingsSchema } from "./flowlet-manifest";
 
 export const LAYOUT_VERSION = 1;
 // Caps: widgets per start page, bytes of a stored layout, text of a note.
@@ -17,6 +18,9 @@ export const MAX_HOME_WIDGETS = 24;
 export const MAX_LAYOUT_BYTES = 24_000;
 export const MAX_NOTE_LENGTH = 4000;
 export const MAX_LINKS = 20;
+// The state a Flowlet widget keeps (its block data, JSON): far below a
+// document block's 64 KB, as it lives in the layout (#1496).
+export const MAX_FLOWLET_WIDGET_DATA = 4000;
 
 // Widgets; new kinds go at the end. Server kinds get their data from
 // POST /api/home/data (lib/home-widgets.ts), the others from the bootstrap.
@@ -43,6 +47,7 @@ export const homeWidgetKinds = [
   "instance",
   "myActivity",
   "study",
+  "flowlet",
 ] as const;
 export type HomeWidgetKind = (typeof homeWidgetKinds)[number];
 export const serverWidgetKinds = ["tasks", "journal", "calendar", "database", "pinned", "focus", "habits", "counter", "activity", "stats", "instance", "myActivity", "study"] as const satisfies readonly HomeWidgetKind[];
@@ -81,6 +86,33 @@ export const linkUrl = z
   .trim()
   .max(2000)
   .refine((value) => /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i.test(value), "Ungültige Adresse.");
+
+// A Flowlet widget's state: JSON text of at most MAX_FLOWLET_WIDGET_DATA.
+const flowletData = z
+  .string()
+  .max(MAX_FLOWLET_WIDGET_DATA)
+  .refine((v) => {
+    try {
+      JSON.parse(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Ungültige Daten.");
+
+// Its bindings (lib/flowlet-manifest.ts), as JSON text like a block's
+// data-plugin-bindings: "" for none.
+const flowletBindings = z
+  .string()
+  .max(MAX_FLOWLET_WIDGET_DATA)
+  .refine((v) => {
+    if (!v) return true;
+    try {
+      return bindingsSchema.safeParse(JSON.parse(v)).success;
+    } catch {
+      return false;
+    }
+  }, "Ungültige Verknüpfung.");
 
 export const widgetConfigs = {
   greeting: z.object({
@@ -176,6 +208,18 @@ export const widgetConfigs = {
   // "Fällige Karten" (docs/specs/flashcards.md §10.1): the decks with cards
   // due today – all, or the chosen ones.
   study: z.object({ title, pageIds: z.array(uuid).max(20).default([]) }),
+  // A Flowlet's block (#1496, docs/specs/flowlets.md): which Flowlet and
+  // block, its name as it was added, its bindings to databases and its
+  // state. The Flowlet itself may be gone or switched off meanwhile – the
+  // widget then shows a placeholder and keeps its settings.
+  flowlet: z.object({
+    title,
+    pluginId: uuid.optional(),
+    blockType: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional(),
+    label: z.string().trim().max(80).default(""),
+    bindings: flowletBindings.default(""),
+    data: flowletData.default("null"),
+  }),
 } satisfies Record<HomeWidgetKind, z.ZodType>;
 export type WidgetConfig<K extends HomeWidgetKind> = z.infer<(typeof widgetConfigs)[K]>;
 
@@ -203,6 +247,7 @@ export const defaultSizes: Record<HomeWidgetKind, WidgetSize> = {
   instance: "s",
   myActivity: "m",
   study: "s",
+  flowlet: "m",
 };
 
 const widgetId = z.string().regex(/^[a-z0-9-]{1,40}$/i);
@@ -345,6 +390,8 @@ function repairAppearance(raw: unknown): HomeAppearance {
 export const inlineConfigs = {
   myActivity: z.object({ period: z.enum(activityPeriods) }).strict(),
   tasks: z.object({ mine: widgetTaskFiltersSchema }).strict(),
+  // A Flowlet's state and its bindings, as its block changes them.
+  flowlet: z.object({ data: flowletData.optional(), bindings: flowletBindings.optional() }).strict(),
 } satisfies Partial<Record<HomeWidgetKind, z.ZodObject>>;
 export type InlineKind = keyof typeof inlineConfigs;
 

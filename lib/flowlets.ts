@@ -153,6 +153,25 @@ async function requireFlowletRow(pluginId: unknown) {
   if (!row || row.kind !== "bundle") throw new HttpError(404, "Flowlet nicht gefunden.");
   return row;
 }
+// Where a frame runs (#1496): a page (documents, `pageId`) or the person's
+// start page (`workspaceId`, components/home/widgets.tsx). A page needs the
+// reader to read it (`edit`: to edit it); the start page belongs to the
+// person, so it needs membership of the workspace (`edit`: as an editor –
+// never viewers, guests, read tokens). The start page has no page: a
+// Flowlet there never learns a page's title, whatever it was granted.
+export const hostSchema = z.union([z.object({ pageId: uuid, workspaceId: z.undefined().optional() }), z.object({ workspaceId: uuid, pageId: z.undefined().optional() })]);
+export async function requireHost(user: Identity, input: { pageId?: unknown; workspaceId?: unknown }, workspaceId: string, edit = false): Promise<Page | null> {
+  if (input.pageId) {
+    const page = await requirePage(user, uuid.parse(input.pageId), edit);
+    if (page.workspace_id !== workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
+    return page;
+  }
+  const home = uuid.parse(input.workspaceId);
+  if (user.demo && edit) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
+  await requireMember(user, home, edit ? "editor" : "viewer");
+  if (home !== workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
+  return null;
+}
 async function versionOf(pluginId: string, hash: string | null) {
   if (!hash) return null;
   return (await one<VersionRow>("SELECT * FROM plugin_versions WHERE plugin_id=? AND hash=?", pluginId, hash)) ?? null;
@@ -304,14 +323,15 @@ export async function consentState(pluginId: string, hash: string, manifest: Flo
   const granted = approved ? approved.filter((g) => requested.includes(g)) : null;
   return { requested, approved: granted, wider: granted ? [] : wider.length ? wider : requested, network: intersectNetwork(granted ?? [], allow.origins, allow.on) };
 }
-// "Erlauben" in the block: someone who may edit the page approves the
-// active version's grants (the optional ones only when chosen).
+// "Erlauben" in the block: someone who may edit the page – or, for a start
+// page widget, an editor of the workspace – approves the active version's
+// grants (the optional ones only when chosen).
 export async function approveFlowlet(user: Identity, input: Record<string, unknown>) {
-  const b = z.object({ pluginId: uuid, hash: sha, pageId: uuid, optional: z.array(z.string()).max(10).default([]) }).parse(input);
+  const b = z.object({ pluginId: uuid, hash: sha, optional: z.array(z.string()).max(10).default([]) }).and(hostSchema).parse(input);
   await requireFlowlets();
   const row = await requireFlowletRow(b.pluginId);
-  const page = await requirePage(user, b.pageId, true);
-  if (page.workspace_id !== row.workspace_id) throw new HttpError(404, "Flowlet nicht gefunden.");
+  // On a page: who may edit it; on the start page (#1496): an editor of the workspace.
+  await requireHost(user, b, row.workspace_id, true);
   if (row.active_version !== b.hash) throw new HttpError(409, "Diese Version ist nicht mehr aktiv. Bitte neu laden.");
   const version = (await versionOf(row.id, b.hash))!;
   const grants = approvedGrants(manifestOf(version).grants, b.optional);
@@ -454,7 +474,7 @@ function compareValues(a: unknown, b: unknown) {
   return collator.compare(x, y);
 }
 
-export type RecordsInput = { pluginId: unknown; pageId: unknown; source: unknown; binding: unknown; op: unknown; query?: unknown; recordId?: unknown; values?: unknown };
+export type RecordsInput = { pluginId: unknown; pageId?: unknown; workspaceId?: unknown; source: unknown; binding: unknown; op: unknown; query?: unknown; recordId?: unknown; values?: unknown };
 // One request of a frame (components/flowlet-block.ts): "query",
 // "update" or "create" – never anything else.
 export async function flowletRecords(user: Identity, input: RecordsInput) {
@@ -462,7 +482,8 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
   const b = z
     .object({
       pluginId: uuid,
-      pageId: uuid,
+      pageId: uuid.optional(),
+      workspaceId: uuid.optional(),
       source: z.string().max(40),
       binding: bindingSchema,
       op: z.enum(["query", "update", "create"]),
@@ -470,12 +491,12 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
       recordId: uuid.optional(),
       values: recordValuesSchema.optional(),
     })
+    .and(hostSchema)
     .parse(input);
   await requireFlowlets();
   const row = await requireFlowletRow(b.pluginId);
   if (!row.enabled || row.blocked) throw new HttpError(404, "Flowlet nicht gefunden.");
-  const host = await requirePage(user, b.pageId);
-  if (host.workspace_id !== row.workspace_id) throw new HttpError(404, "Flowlet nicht gefunden.");
+  await requireHost(user, b, row.workspace_id);
   const version = await versionOf(row.id, row.active_version);
   if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
   const manifest = manifestOf(version);
@@ -574,28 +595,30 @@ async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof bou
 }
 
 // The context a frame may ask for: the page's title with page.read, the
-// reader's id and name with user.self – nothing else, ever.
+// reader's id and name with user.self – nothing else, ever. On the start
+// page (#1496) there is no page: only the reader, with user.self.
 export async function flowletContext(user: Identity, input: Record<string, unknown>) {
-  const b = z.object({ pluginId: uuid, pageId: uuid }).parse(input);
+  const b = z.object({ pluginId: uuid }).and(hostSchema).parse(input);
   const row = await requireFlowletRow(b.pluginId);
-  const page = await requirePage(user, b.pageId);
-  if (page.workspace_id !== row.workspace_id) throw new HttpError(404, "Flowlet nicht gefunden.");
+  const page = await requireHost(user, b, row.workspace_id);
   const version = await versionOf(row.id, row.active_version);
   if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
   const approved = (await consentState(row.id, version.hash, manifestOf(version))).approved ?? [];
   return {
-    ...(approved.includes("page.read") ? { page: { id: page.id, title: (page.title || "").slice(0, 500) } } : {}),
+    ...(page && approved.includes("page.read") ? { page: { id: page.id, title: (page.title || "").slice(0, 500) } } : {}),
     ...(approved.includes("user.self") ? { user: { id: user.id, name: user.name } } : {}),
   };
 }
 
 // What the block's settings offer: the databases of the workspace the
 // person may read, and for one of them its views and visible properties.
-export async function bindingOptions(user: Identity, input: { pageId: unknown; database?: unknown }) {
-  const host = await requirePage(user, uuid.parse(input.pageId));
+export async function bindingOptions(user: Identity, input: { pageId?: unknown; workspaceId?: unknown; database?: unknown }) {
+  const b = hostSchema.parse({ pageId: input.pageId || undefined, workspaceId: input.workspaceId || undefined });
+  const workspaceId = b.pageId ? (await requirePage(user, b.pageId)).workspace_id : b.workspaceId!;
+  if (!b.pageId) await requireMember(user, workspaceId);
   if (input.database) {
     const database = await requirePage(user, uuid.parse(input.database));
-    if (database.kind !== "database" || database.workspace_id !== host.workspace_id) throw new HttpError(404, "Datenbank nicht gefunden.");
+    if (database.kind !== "database" || database.workspace_id !== workspaceId) throw new HttpError(404, "Datenbank nicht gefunden.");
     await requireUnlocked(user, database);
     const raw = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", database.id);
     const fields = await visibleFields(user, database, JSON.parse(raw?.fields || "[]") as Field[]);
@@ -604,7 +627,7 @@ export async function bindingOptions(user: Identity, input: { pageId: unknown; d
       views: (JSON.parse(raw?.views || "[]") as { id: string; name: string }[]).map((v) => ({ id: v.id, name: v.name })),
     };
   }
-  const candidates = await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND kind='database' AND deleted_at IS NULL ORDER BY title LIMIT 500", host.workspace_id);
+  const candidates = await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND kind='database' AND deleted_at IS NULL ORDER BY title LIMIT 500", workspaceId);
   const databases: { id: string; title: string }[] = [];
   for (const page of candidates)
     try {
