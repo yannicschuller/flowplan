@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Beim CSV-Import vorhandene Einträge zu aktualisieren geht deutlich schneller, vor allem mit PostgreSQL.",
+  "en": "Updating existing records with a CSV import is much faster, above all with PostgreSQL."
+}
