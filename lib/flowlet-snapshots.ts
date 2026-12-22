@@ -51,7 +51,7 @@ const documentHtml = async (pageId: string, rowId?: string | null) =>
 // or null to remove the block's still picture (allowed without the grant).
 export async function saveFlowletSnapshot(user: Identity, input: unknown) {
   const b = z
-    .object({ pluginId: uuid, pageId: uuid, rowId: uuid.optional(), blockId, blockType: z.string().max(40), snapshot: z.unknown() })
+    .object({ pluginId: uuid, version: z.string().max(64).optional(), pageId: uuid, rowId: uuid.optional(), blockId, blockType: z.string().max(40), snapshot: z.unknown() })
     .strict()
     .parse(input);
   // Only in the app, where the notice says who will see it.
@@ -65,7 +65,7 @@ export async function saveFlowletSnapshot(user: Identity, input: unknown) {
     return { takenAt: null };
   }
   await requireFlowlets();
-  const { grants, blocks } = await flowletGrants(b.pluginId, page.workspace_id);
+  const { grants, blocks } = await flowletGrants(b.pluginId, page.workspace_id, b.version);
   if (!blocks.includes(b.blockType)) throw new HttpError(404, "Flowlet nicht gefunden.");
   if (!grants) throw new HttpError(403, "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.");
   if (!grants.includes("snapshot")) throw new HttpError(403, "Dieses Flowlet hat die Berechtigung snapshot nicht.");

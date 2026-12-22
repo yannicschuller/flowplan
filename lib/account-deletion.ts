@@ -387,6 +387,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   await run("DELETE FROM collections WHERE owner_id=?", userId);
   // Mailboxes this person shared (lib/mail-shares.ts): the sharing ends.
   await run("DELETE FROM mail_shares WHERE owner_id=?", userId);
+  // Their drafts of Flowlets (lib/flowlet-drafts.ts); published versions stay.
+  await (await import("./flowlet-drafts")).deleteDraftsOf(userId);
   await run("DELETE FROM grants WHERE user_id=?", userId);
   // Open requests for someone (#528): nobody asks any more.
   await run("DELETE FROM access_requests WHERE requested_by=?", userId);

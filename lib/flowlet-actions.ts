@@ -124,8 +124,8 @@ export async function flowletPowers(user: Identity, workspaceId: string): Promis
 export const EVENTS_PER_MINUTE = 10;
 export const EVENT_BYTES = 10 * 1024;
 export async function emitFlowletEvent(user: Identity, input: unknown) {
-  const b = z.object({ pluginId: uuid, event: name, values: z.record(name, z.unknown()).default({}) }).and(hostSchema).parse(input);
-  const { row, manifest, consent } = await activeFlowlet(b.pluginId);
+  const b = z.object({ pluginId: uuid, version: z.string().max(64).optional(), event: name, values: z.record(name, z.unknown()).default({}) }).and(hostSchema).parse(input);
+  const { row, manifest, consent } = await activeFlowlet(b.pluginId, b.version);
   await requireModuleIn("marketplace", row.workspace_id);
   // As for its state: only where the person may edit (never viewers, read
   // tokens, the demo). Starting workflows is for members, not guests.

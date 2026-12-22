@@ -42,6 +42,7 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
         if (!remove && mine.state !== "ready") continue;
         await api("/api/flowlets/snapshot", {
           pluginId: taker.pluginId,
+          ...(taker.version ? { version: taker.version } : {}),
           pageId: taker.pageId,
           ...(taker.rowId ? { rowId: taker.rowId } : {}),
           blockId: taker.blockId(),

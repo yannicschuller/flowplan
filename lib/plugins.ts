@@ -30,7 +30,8 @@ import {
   type PluginManifest,
 } from "./plugin-protocol";
 import type { Field, Identity, Page } from "./types";
-import { flowletHashes, flowletView, flowletsOn, forgetBundle } from "./flowlets";
+import { PLUGIN_COUNT, flowletHashes, flowletView, flowletsOn, forgetBundle, requireFlowletRow, runningVersion } from "./flowlets";
+import { editableFlowlets, myDrafts } from "./flowlet-drafts";
 import { flowletOrigin } from "./flowlet-signature";
 
 const uuid = z.uuid();
@@ -233,7 +234,7 @@ export async function registerPlugin(user: Identity, input: unknown) {
         existing.id,
       );
     else {
-      if (((await one<{ n: number }>("SELECT count(*) n FROM plugins WHERE workspace_id=?", b.workspaceId))?.n || 0) >= 50)
+      if (((await one<{ n: number }>(PLUGIN_COUNT, b.workspaceId))?.n || 0) >= 50)
         throw new HttpError(409, "Höchstens 50 Block-Erweiterungen je Arbeitsbereich.");
       await run(
         "INSERT INTO plugins(id,workspace_id,url,origin,manifest,permissions,settings,enabled,public,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,0,?,?,?)",
@@ -267,7 +268,7 @@ export async function listPlugins(user: Identity, workspaceId: string) {
   return {
     plugins: await views(rows),
     canManage: role === "owner" && !user.apiScope,
-    flowlets: { on: await flowletsOn(), canCreate: await canCreateFlowlets(user, workspaceId) },
+    flowlets: { on: await flowletsOn(), canCreate: await canCreateFlowlets(user, workspaceId), drafts: await myDrafts(user, workspaceId) },
   };
 }
 export async function pluginsForPage(user: Identity, pageId: string) {
@@ -278,13 +279,25 @@ export async function pluginsForPage(user: Identity, pageId: string) {
   // Flowlets switched off for the instance or blocked by an administrator
   // (#1318): not rendered either.
   const bundles = await flowletsOn();
+  const rows = (await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 ORDER BY created_at", page.workspace_id)).filter(
+    (row) => !isBundle(row) || (bundles && !row.blocked),
+  );
+  // "Edit" at a Flowlet's block (lib/flowlet-drafts.ts).
+  const editable = await editableFlowlets(user, page.workspace_id);
   return {
-    plugins: await views(
-      (await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 ORDER BY created_at", page.workspace_id)).filter(
-        (row) => !isBundle(row) || (bundles && !row.blocked),
-      ),
-    ),
+    plugins: (await views(rows)).map((view) => (view.kind === "bundle" ? { ...view, canEdit: editable(rows.find((r) => r.id === view.id)?.created_by ?? null) } : view)),
   };
+}
+// The version a block is pinned to (`data-plugin-version`), as the page's
+// list has the active one; null when it is gone, not approved or no longer
+// has the block (lib/flowlets.ts runningVersion).
+export async function pinnedFlowlet(user: Identity, input: { pluginId: unknown; pageId: unknown; version: unknown }) {
+  const page = await requirePage(user, uuid.parse(input.pageId));
+  const row = await requirePlugin(input.pluginId);
+  if (!isBundle(row) || row.workspace_id !== page.workspace_id || !row.enabled || row.blocked || !(await flowletsOn())) throw new HttpError(404, "Flowlet nicht gefunden.");
+  const flowlet = await requireFlowletRow(row.id);
+  const version = await runningVersion(flowlet, input.version);
+  return { plugin: version ? await anyPluginView({ ...row, active_version: version.hash }) : null };
 }
 
 // The Flowlets a start page widget may show (#1496): the same as a page of

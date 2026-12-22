@@ -9,6 +9,7 @@
 import { newBlockId, validBlockId } from "@/lib/block-ids";
 import { PluginBlock } from "@/lib/plugin-node";
 import { mountFlowlet } from "./flowlet-block";
+import { FLOWLETS_CHANGED } from "./flowlet-editor-open";
 import type { DataSource, FlowletSurface } from "@/lib/flowlet-manifest";
 import type { ConsentState } from "@/lib/flowlets";
 import { onEditableChange } from "./editor-editable";
@@ -41,6 +42,8 @@ export type PluginInfo = {
   hash?: string;
   dataSources?: Record<string, DataSource>;
   consent?: ConsentState;
+  // Whether the reader may open it in the editor (lib/flowlet-drafts.ts).
+  canEdit?: boolean;
   // Who published it in the Marketplace (null: uploaded here).
   publisher?: string | null;
 };
@@ -84,6 +87,19 @@ export function homePlugins(workspaceId: string): Promise<PluginInfo[]> {
   homeCache.set(workspaceId, { at: Date.now(), list });
   return list;
 }
+// The version a block is pinned to (lib/plugins.ts pinnedFlowlet); null when
+// it is gone or nobody approved it: the block then shows the active one.
+async function pinnedPlugin(active: PluginInfo, version: string, pageId: string, blockType: string): Promise<PluginInfo | null> {
+  if (active.hash === version) return active;
+  try {
+    const params = new URLSearchParams({ plugin: active.id, version, page: pageId });
+    const response = await fetch(`/api/flowlets/pinned?${params}`, { cache: "no-store" });
+    const pinned = response.ok ? ((await response.json()) as { plugin: PluginInfo | null }).plugin : null;
+    return pinned?.blocks.some((b) => b.type === blockType) ? { ...pinned, canEdit: active.canEdit } : null;
+  } catch {
+    return null;
+  }
+}
 async function sharedPlugin(token: string, pluginId: string): Promise<PluginInfo | null> {
   try {
     const response = await fetch(`/api/share/${encodeURIComponent(token)}/plugins/${encodeURIComponent(pluginId)}`, { cache: "no-store" });
@@ -101,6 +117,9 @@ type MountOptions = {
   // A Flowlet's bindings (JSON, lib/flowlet-manifest.ts).
   bindings?: string;
   onBindings?: (bindings: string) => void;
+  // The version a Flowlet's block is pinned to (SHA-256), empty: the active.
+  version?: string;
+  onVersion?: (version: string) => void;
   // Editors in an editable document; everyone else reads.
   editable: boolean;
   // In the app: the page the block is on. On published pages: the link token.
@@ -129,6 +148,7 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
   let listener: ((event: MessageEvent) => void) | null = null;
   // A Flowlet's own handle (components/flowlet-block.ts).
   let flowlet: ReturnType<typeof mountFlowlet> | null = null;
+  let unlisten = () => {};
   // A fresh nonce per frame; the plugin learns it from "init".
   const nonce = createNonce();
   element.classList.add("plugin-block");
@@ -153,7 +173,8 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
         : null;
     if (destroyed) return;
     const block = plugin?.blocks.find((b) => b.type === options.blockType);
-    if (!plugin || !block) {
+    // A pinned version may still have a block the active one dropped.
+    if (!plugin || (!block && !(plugin.kind === "bundle" && options.version))) {
       note(
         options.shareToken
           ? tr("Diese Erweiterung wird auf veröffentlichten Seiten nicht gezeigt.", "This extension is not shown on published pages.")
@@ -162,19 +183,42 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
       return;
     }
     if (plugin.kind === "bundle") {
+      let round = 0;
+      const start = async (active: PluginInfo) => {
+        const mine = ++round;
+        const pinned = options.version && options.pageId ? await pinnedPlugin(active, options.version, options.pageId, options.blockType) : null;
+        if (destroyed || mine !== round) return;
+        flowlet?.destroy();
+        if (!pinned && !active.blocks.some((b) => b.type === options.blockType)) {
+          flowlet = null;
+          return note(tr("Diese Erweiterung ist nicht verfügbar.", "This extension is not available."));
+        }
+        flowlet = mountFlowlet(element, {
+          ...options,
+          plugin: pinned || active,
+          pinned: pinned ? options.version : undefined,
+          notice: options.version && !pinned ? tr("Die angeheftete Version gibt es nicht mehr oder sie ist nicht freigegeben. Hier läuft die aktive Version.", "The pinned version is gone or not approved. The active version runs here.") : undefined,
+          data,
+          bindings: options.bindings || "",
+          reload: remount,
+          onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)),
+        });
+      };
       const remount = () => {
         if (!options.pageId) return;
         forgetPagePlugins(options.pageId);
-        flowlet?.destroy();
-        flowlet = null;
         void pagePlugins(options.pageId).then((list) => {
           const next = list.find((p) => p.id === plugin.id);
-          if (!destroyed && next) flowlet = mountFlowlet(element, { ...options, plugin: next, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
+          if (!destroyed && next) void start(next);
         });
       };
-      flowlet = mountFlowlet(element, { ...options, plugin, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
+      // Published or activated in this tab (components/flowlet-editor.tsx).
+      window.addEventListener(FLOWLETS_CHANGED, remount);
+      unlisten = () => window.removeEventListener(FLOWLETS_CHANGED, remount);
+      await start(plugin);
       return;
     }
+    if (!block) return;
     const readOnly = !options.editable;
     const isPublic = !!options.shareToken;
     const post = (message: Outgoing) =>
@@ -276,6 +320,7 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
     },
     destroy() {
       destroyed = true;
+      unlisten();
       flowlet?.destroy();
       if (listener) window.removeEventListener("message", listener);
       element.replaceChildren();
@@ -302,6 +347,7 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; rowId?: stri
           label: current.attrs.label,
           data: current.attrs.data,
           bindings: current.attrs.bindings,
+          version: current.attrs.version,
           editable: editor.isEditable,
           pageId,
           rowId,
@@ -334,6 +380,17 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; rowId?: stri
             if (at?.type.name !== "pluginBlock") return;
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, bindings }));
           },
+          onVersion: (version) => {
+            const pos = typeof getPos === "function" ? getPos() : undefined;
+            if (typeof pos !== "number" || !editor.isEditable) return;
+            const at = editor.state.doc.nodeAt(pos);
+            if (at?.type.name !== "pluginBlock") return;
+            // The same choice again: no change to the document, the block starts again.
+            if (at.attrs.version === version) {
+              handle.destroy();
+              handle = mount();
+            } else editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, version }));
+          },
         });
       let handle = mount();
       // Reading mode on or off: the block starts again, read-only or not (issue #67).
@@ -348,7 +405,7 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; rowId?: stri
             return false;
           if (next.attrs.data !== current.attrs.data) handle.update(next.attrs.data);
           // Bindings changed elsewhere (another editor, undo): the block starts again.
-          const rebind = next.attrs.bindings !== current.attrs.bindings;
+          const rebind = next.attrs.bindings !== current.attrs.bindings || next.attrs.version !== current.attrs.version;
           current = next;
           if (rebind) {
             handle.destroy();

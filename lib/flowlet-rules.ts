@@ -93,9 +93,8 @@ export function checkBundle(files: Map<string, Uint8Array>): { problems: BundleP
 
 // The policy of a version's files: its own path and the SDK's for scripts,
 // styles, pictures and fonts; requests only to `network`; an opaque origin
-// (sandbox allow-scripts) framed by the app alone.
-export function flowletPolicy(origin: string, pluginId: string, hash: string, network: string[], ancestors: string[] = []) {
-  const own = `${origin}/ext/${pluginId}/${hash}/`;
+// (sandbox allow-scripts) framed by the app alone. `own`: another path of the files, a draft's.
+export function flowletPolicy(origin: string, pluginId: string, hash: string, network: string[], ancestors: string[] = [], own = `${origin}/ext/${pluginId}/${hash}/`) {
   const sdk = `${origin}/ext/sdk/${FLOWLET_SDK_VERSION}/`;
   return [
     "default-src 'none'",

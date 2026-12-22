@@ -5,10 +5,11 @@
 // active, switch it off or remove it. The approval of the grants happens
 // where a block is inserted (components/flowlet-block.ts).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
-import { useT } from "./i18n";
+import { PencilSimple, Plus, PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
+import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
-import { confirmDanger } from "./confirm-dialog";
+import { confirmDanger, promptText } from "./confirm-dialog";
+import { FLOWLETS_CHANGED, flowletsChanged, openFlowletEditor } from "./flowlet-editor-open";
 import { showToast } from "./toast";
 import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "./settings-ui";
@@ -34,7 +35,9 @@ type Flowlet = {
   marketplace: FlowletOrigin | null;
   publisher: string | null;
 };
-type Version = { hash: string; version: string; name: string; grants: string[]; approved: string[] | null; size: number; files: number; createdAt: number; marketplace: FlowletOrigin | null };
+type Version = { hash: string; version: string; name: string; grants: string[]; approved: string[] | null; size: number; files: number; createdAt: number; note: string; author: string; source: string; marketplace: FlowletOrigin | null };
+// The person's own drafts (lib/flowlet-drafts.ts myDrafts).
+type Draft = { pluginId: string; name: string; savedAt: number; published: boolean };
 
 // A version from the Marketplace that is newer there than the active one.
 const isUpdate = (v: Version, info?: { active: string | null; versions: Version[] }) => {
@@ -44,15 +47,16 @@ const isUpdate = (v: Version, info?: { active: string | null; versions: Version[
 
 export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { workspaceId: string; owner: boolean; marketplace?: MarketplaceClientConfig | null; onError: (message: string) => void }) {
   const t = useT();
+  const locale = useLocale();
   const [flowlets, setFlowlets] = useState<Flowlet[]>([]),
-    [state, setState] = useState<{ on: boolean; canCreate: boolean }>({ on: true, canCreate: false }),
+    [state, setState] = useState<{ on: boolean; canCreate: boolean; drafts: Draft[] }>({ on: true, canCreate: false, drafts: [] }),
     [busy, setBusy] = useState(""),
     [versions, setVersions] = useState<Record<string, { active: string | null; canManage: boolean; versions: Version[] }>>({});
   const file = useRef<HTMLInputElement>(null);
   const target = useRef<string>("");
   const load = useCallback(async () => {
     try {
-      const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean } }>(`/api/plugins?workspace=${workspaceId}`);
+      const r = await api<{ plugins: (Flowlet | { kind: "url" })[]; flowlets?: { on: boolean; canCreate: boolean; drafts: Draft[] } }>(`/api/plugins?workspace=${workspaceId}`);
       const list = r.plugins.filter((p): p is Flowlet => p.kind === "bundle");
       setFlowlets(list);
       if (r.flowlets) setState(r.flowlets);
@@ -64,6 +68,12 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
     }
   }, [workspaceId, onError]);
   useEffect(() => void load(), [load]);
+  // Published or saved in the editor (components/flowlet-editor.tsx).
+  useEffect(() => {
+    const changed = () => void load();
+    window.addEventListener(FLOWLETS_CHANGED, changed);
+    return () => window.removeEventListener(FLOWLETS_CHANGED, changed);
+  }, [load]);
   const act = async (body: Record<string, unknown>) => {
     try {
       await api("/api/command", body);
@@ -72,6 +82,31 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       onError((e as Error).message);
     }
   };
+  const begin = async () => {
+    const name = await promptText(t("Wie soll das Flowlet heißen?", "What should the Flowlet be called?"), { confirm: t("Erstellen", "Create"), maxLength: 60 });
+    if (!name) return;
+    setBusy("begin");
+    try {
+      const { pluginId } = await api<{ pluginId: string }>("/api/flowlets/drafts/new", { workspaceId, name });
+      openFlowletEditor({ pluginId });
+      await load();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const discard = async (draft: Draft) => {
+    if (!(await confirmDanger(t("Dieses Flowlet verwerfen? Es wurde noch nicht veröffentlicht und ist danach weg.", "Discard this Flowlet? It was not published yet and is gone afterwards."), t("Verwerfen", "Discard")))) return;
+    try {
+      await api("/api/flowlets/drafts/delete", { pluginId: draft.pluginId });
+      await load();
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  const sources: Record<string, string> = { ai: t("mit KI", "with AI") };
+  const day = (at: number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
   const upload = async (picked: File, flowletId: string) => {
     setBusy(flowletId || "new");
     try {
@@ -129,11 +164,36 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
         )}
         {state.on && state.canCreate && (
           <SettingRow
+            label={t("Flowlet schreiben", "Write a Flowlet")}
+            description={t("Im Editor mit Vorschau, auf Wunsch schreibt die KI mit. Andere sehen es erst, wenn du es veröffentlichst.", "In the editor with a preview, with the AI if you like. Others see it once you publish it.")}
+          >
+            <button type="button" className="button primary" disabled={!!busy} onClick={() => void begin()}>
+              <Plus aria-hidden />
+              {t("Neues Flowlet", "New Flowlet")}
+            </button>
+          </SettingRow>
+        )}
+        {state.drafts
+          .filter((d) => !d.published)
+          .map((d) => (
+            <SettingRow key={d.pluginId} label={d.name} description={t(`Dein Entwurf vom ${day(d.savedAt)}, noch nicht veröffentlicht`, `Your draft of ${day(d.savedAt)}, not published yet`)}>
+              <span className="flowlet-version-actions">
+                <button type="button" className="button" onClick={() => void discard(d)}>
+                  {t("Verwerfen", "Discard")}
+                </button>
+                <button type="button" className="button" onClick={() => openFlowletEditor({ pluginId: d.pluginId })}>
+                  {t("Weiterschreiben", "Continue")}
+                </button>
+              </span>
+            </SettingRow>
+          ))}
+        {state.on && state.canCreate && (
+          <SettingRow
             label={t("Flowlet hochladen", "Upload a Flowlet")}
             id="flowlet-upload"
             description={t("Ein ZIP mit flowplan-plugin.json (manifestVersion 2) und seinen Dateien, höchstens 5 MB.", "A ZIP with flowplan-plugin.json (manifestVersion 2) and its files, at most 5 MB.")}
           >
-            <button id="flowlet-upload" type="button" className="button primary" disabled={!!busy} onClick={() => pick("")}>
+            <button id="flowlet-upload" type="button" className="button" disabled={!!busy} onClick={() => pick("")}>
               <UploadSimple aria-hidden />
               {busy === "new" ? t("Wird geprüft …", "Checking …") : t("ZIP hochladen", "Upload ZIP")}
             </button>
@@ -153,7 +213,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
           <div className="setting-row wide">
             <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Flowlets", "No Flowlets yet")}>
               {state.canCreate
-                ? t("Lade ein Flowlet als ZIP hoch, etwa das Beispiel aus examples/flowlet-tasks.", "Upload a Flowlet as a ZIP, such as the example in examples/flowlet-tasks.")
+                ? t("Schreib dein erstes im Editor oder lade eins als ZIP hoch, etwa das Beispiel aus examples/flowlet-tasks.", "Write your first one in the editor or upload one as a ZIP, such as the example in examples/flowlet-tasks.")
                 : t("Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“ laden Flowlets hoch.", "Owners and groups with the permission “Create Flowlets” upload Flowlets.")}
             </EmptyState>
           </div>
@@ -227,14 +287,26 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                     <strong>{v.version}</strong>
                     <code title={v.hash}>{v.hash.slice(0, 12)}</code>
                     <span className="ws-note">
-                      {t(`${v.files} Dateien`, `${v.files} files`)} · {size(v.size)}
-                      {v.marketplace && ` · ${t(`Marketplace, von ${v.marketplace.publisher}`, `Marketplace, by ${v.marketplace.publisher}`)}`}
+                      {[
+                        day(v.createdAt),
+                        v.author,
+                        v.marketplace ? t(`Marketplace, von ${v.marketplace.publisher}`, `Marketplace, by ${v.marketplace.publisher}`) : sources[v.source],
+                        t(`${v.files} Dateien`, `${v.files} files`),
+                        size(v.size),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                     {info?.active === v.hash && <StatusBadge tone="ok">{t("Aktiv", "Active")}</StatusBadge>}
                     {isUpdate(v, info) && <StatusBadge tone="info">{t("Update", "Update")}</StatusBadge>}
                     {manage && info?.active !== v.hash && (
                       <span className="flowlet-version-actions">
-                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash })}>
+                        {state.canCreate && (
+                          <button type="button" className="button" title={t("Mit dieser Version weiterschreiben", "Go on from this version")} onClick={() => openFlowletEditor({ pluginId: flowlet.id, version: v.hash })}>
+                            {t("Öffnen", "Open")}
+                          </button>
+                        )}
+                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash }).then(flowletsChanged)}>
                           {t("Aktivieren", "Activate")}
                         </button>
                         <button type="button" className="button" onClick={() => void act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash })}>
@@ -242,11 +314,18 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                         </button>
                       </span>
                     )}
+                    {v.note && <p className="flowlet-version-note">{v.note}</p>}
                   </li>
                 ))}
               </ul>
               {manage && (
                 <div className="flowlet-upload">
+                  {state.canCreate && !flowlet.blocked && (
+                    <button type="button" className="button" disabled={!!busy} onClick={() => openFlowletEditor({ pluginId: flowlet.id })}>
+                      <PencilSimple aria-hidden />
+                      {state.drafts.some((d) => d.pluginId === flowlet.id) ? t("Entwurf weiterschreiben", "Continue your draft") : t("Bearbeiten", "Edit")}
+                    </button>
+                  )}
                   <button type="button" className="button" disabled={!!busy} onClick={() => pick(flowlet.id)}>
                     <UploadSimple aria-hidden />
                     {busy === flowlet.id ? t("Wird geprüft …", "Checking …") : t("Neue Version hochladen", "Upload a new version")}

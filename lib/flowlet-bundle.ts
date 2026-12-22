@@ -44,8 +44,16 @@ export async function readBundle(zip: Buffer): Promise<Bundle> {
     if (files.has(path)) throw new HttpError(400, "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge.");
     files.set(path, bytes);
   }
-  // The rules the CLI applies too (lib/flowlet-rules.ts): the first problem is the answer.
+  return checkedBundle(files);
+}
+
+// The files of a bundle, checked: names, types, sizes and the manifest with
+// its entry pages. The one check for every source – a ZIP above, the editor
+// (lib/flowlet-drafts.ts) and the AI (lib/ai/flowlet-builder.ts) – with the
+// rules the CLI applies too (lib/flowlet-rules.ts): the first problem is the
+// answer.
+export function checkedBundle(files: Map<string, Buffer>): Bundle {
   const { problems, manifest, size } = checkBundle(files);
   if (problems.length || !manifest) throw new HttpError(problems[0]?.status ?? 400, problems[0]?.message ?? "Ungültiges Manifest.");
-  return { manifest, files, hash: bundleHash(files), size };
+  return { manifest, files: new Map(files), hash: bundleHash(files), size };
 }

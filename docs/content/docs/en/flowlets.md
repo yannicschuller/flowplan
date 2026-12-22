@@ -8,6 +8,8 @@ Flowlets are your own blocks whose code Flowplan hosts itself: a task list bound
 
 {since=0.16.0} Flowlets are the next version of [block extensions](/plugins): those keep working unchanged on their own address, Flowlets need no server of their own.
 
+Instead of uploading a ZIP you can also write a Flowlet in the [Flowlet editor](/flowlet-editor), with a live preview, versions and AI.
+
 ## Upload a Flowlet {since=0.16.0}
 
 ::: steps

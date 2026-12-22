@@ -13,6 +13,8 @@ export type SnapshotTaker = {
   // Gives the block an id when it has none yet.
   blockId: () => string;
   pluginId: string;
+  // The version the block is pinned to.
+  version?: string;
   blockType: string;
   name: string;
   // Asks the frame; null when the Flowlet has none to give.

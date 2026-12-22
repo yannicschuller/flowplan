@@ -133,25 +133,48 @@ version, not load it: only `plugins.active_version` loads.**
 
 ### Versions, editor, AI (part A)
 
-- `plugin_versions.draft_by` = the author's id: a working copy. Only that person
-  may load, preview, change or delete it; it is never `active_version`, never
-  approved for others and never in lists of others. At most one draft per
-  person and Flowlet; saving replaces it. Publishing clears `draft_by`, sets
-  `note` and may activate the version. A draft does not count to the
-  50 versions. A draft's files are served only with a short-lived signed
-  token in the path that the author's session fetched (the frame has no
-  cookies).
+- `plugin_versions.draft_by` = the author's id: a working copy
+  (`lib/flowlet-drafts.ts`). Only that person may load, preview, change,
+  publish or delete it; it is never `active_version`, never approved for
+  others and never in lists of others. At most one draft per person and
+  Flowlet; saving replaces it and names the one it replaces, so another tab
+  or the AI is never overwritten blindly (409). A draft does not count to the
+  50 versions. Not with API tokens, not in the demo, not for a blocked
+  Flowlet.
+- A draft's `hash` is a random name, not the SHA-256 of its files: `(plugin_id,
+  hash)` is the key, and a draft may equal a version or somebody else's draft.
+  Publishing therefore stores a new row under the real SHA-256, with `note`
+  and the draft's `source`, may activate it, and deletes the draft.
+  `versionOf` finds published versions only, so nothing written for versions
+  ever meets a draft.
+- A Flowlet begun in the editor is a `plugins` row without `active_version`:
+  it exists for its author alone, does not count to the workspace's 50 and is
+  gone when its draft is discarded. At most 5 per person and workspace.
+- A draft's files: `/ext/draft/<token>/<flowlet>/<draft>/…` (the frame has no
+  cookies). The token is `<end>.<signature over author, Flowlet, draft, end>`,
+  five minutes, fetched by the author's session for each run. On every request
+  the author's right, the account, the module and the block are checked again.
+  `no-store`, `no-referrer`, never as a document, never the network.
 - A block may pin a version (`data-plugin-version`): it loads that one while
-  it exists and has an approval, else the active one with a notice.
+  it exists and either asks for nothing or has an approval **of its own** –
+  one carried over is not enough, so nobody can start a version by pinning it
+  that was never activated and approved. Else the active one with a notice.
+  Home widgets follow the active version.
+  Its records, context, events and still picture go by the pinned version too.
 - The editor (settings, and "Edit" at a block for its managers): file list,
   code, manifest, live preview in the usual sandbox with sample records made
-  from the manifest's data sources, never real ones, until the author binds a
-  database.
-- AI: produces a file map, which becomes a draft with `source = 'ai'`. The
-  model gets the description, the field names and types of a database the
-  person picks, the SDK's reference and the current files; never records.
-  A result never asks for `network:` grants. Nothing is published or approved
-  without the person seeing code and permissions.
+  from the manifest's data sources in the browser (`lib/flowlet-samples.ts`).
+  A database the author binds there is read with the author's rights and
+  never written. The preview answers a fixed list of messages; every other
+  one, also of later protocol parts, is refused and never reaches the server.
+- AI (`lib/ai/flowlet-builder.ts`, AI feature `flowlets`): produces changed
+  files, which become the draft with `source = 'ai'` (kept through later edits
+  by hand). The model gets the description, the names and types of the
+  properties of a database the person picks (those they may see and the AI may
+  read), the SDK's reference and the current files; never records or options.
+  Its answer is checked like an upload, all `network:` grants are taken out,
+  also those the draft had before, and the version number is kept. Nothing is
+  published or approved without the person seeing code and permissions.
 
 ### Actions, events, CLI (part B)
 

@@ -26,6 +26,7 @@ import { readBundle, type Bundle } from "./flowlet-bundle";
 import { isNetworkGrant, networkOrigin, widerGrants } from "./flowlet-manifest";
 import { SIGNATURE_PROBLEMS, flowletOrigin, verifyFlowlet, type FlowletOrigin } from "./flowlet-signature";
 import {
+  PLUGIN_COUNT,
   MAX_FLOWLET_VERSIONS,
   canCreateFlowlets,
   flowletsOn,
@@ -130,11 +131,11 @@ export async function installFlowlet(user: Identity, workspaceId: string, manife
     if (installed) {
       await requireManager(user, await requireFlowletRow(installed.id));
       const known = !!(await versionOf(pluginId, bundle.hash));
-      if (!known && (await one<{ n: number }>("SELECT count(*) n FROM plugin_versions WHERE plugin_id=?", pluginId))!.n >= MAX_FLOWLET_VERSIONS)
+      if (!known && (await one<{ n: number }>("SELECT count(*) n FROM plugin_versions WHERE plugin_id=? AND draft_by IS NULL", pluginId))!.n >= MAX_FLOWLET_VERSIONS)
         throw new HttpError(409, "Höchstens 50 Versionen je Flowlet.");
       await run("UPDATE plugins SET marketplace=?,updated_at=? WHERE id=?", origin, now, pluginId);
     } else {
-      if (((await one<{ n: number }>("SELECT count(*) n FROM plugins WHERE workspace_id=?", workspaceId))?.n || 0) >= 50)
+      if (((await one<{ n: number }>(PLUGIN_COUNT, workspaceId))?.n || 0) >= 50)
         throw new HttpError(409, "Höchstens 50 Block-Erweiterungen je Arbeitsbereich.");
       await run(
         "INSERT INTO plugins(id,workspace_id,url,origin,manifest,permissions,settings,enabled,public,created_by,created_at,updated_at,kind,active_version,marketplace) VALUES(?,?,?,?,?,?,?,1,0,?,?,?,'bundle',?,?)",
