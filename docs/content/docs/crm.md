@@ -75,7 +75,7 @@ Darüber stehen **Letzter Kontakt** und **Nächster Schritt**. Mit **Anruf**, **
 
 Zwei Eigenschaftstypen füllt Flowplan selbst – füge sie wie jede [Eigenschaft](/database-properties) hinzu:
 
-- **Letzter Kontakt**: das Neueste aus Anrufen, Treffen, Notizen, angehängten Mails und verknüpften Terminen, die schon begonnen haben. Kommentare und Änderungen zählen nicht. Mails, die nur live in deinem Postfach liegen, kennt der Server nicht: Damit eine Mail zählt, hänge sie an. Auch Serienmails zählen nicht.
+- **Letzter Kontakt**: das Neueste aus Anrufen, Treffen, angehängten Mails und verknüpften Terminen, die schon begonnen haben. Notizen, Kommentare und Änderungen zählen nicht. Mails, die nur live in deinem Postfach liegen, kennt der Server nicht: Damit eine Mail zählt, hänge sie an. Auch Serienmails zählen nicht.
 - **Nächster Schritt**: der früheste offene Termin oder die früheste offene Aufgabe, die mit dem Eintrag verknüpft ist – auch eine überfällige. Der Verlauf nennt dazu ihren Titel.
 
 Beide sind Datumswerte: Du filterst („Letzter Kontakt vor mehr als 30 Tagen“, „Nächster Schritt ist leer“), sortierst und zeigst sie in jeder Ansicht wie ein Datum. Flowplan rechnet sie neu, sobald sich ein Eintrag im Verlauf oder ein verknüpfter Termin ändert, und alle paar Minuten, damit vergangene Termine und Aufgaben im Inhalt mitzählen. Eintippen lassen sie sich nicht.

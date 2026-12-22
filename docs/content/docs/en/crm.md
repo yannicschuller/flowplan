@@ -75,7 +75,7 @@ Above them are **Last contact** and **Next step**. With **Call**, **Meeting** an
 
 Flowplan fills two property types itself – add them like any [property](/database-properties):
 
-- **Last contact**: the newest of calls, meetings, notes, attached mails and linked appointments that have begun. Comments and changes do not count. Mails that are only live in your mailbox are unknown to the server: attach a mail to count it. Serial mails do not count either.
+- **Last contact**: the newest of calls, meetings, attached mails and linked appointments that have begun. Notes, comments and changes do not count. Mails that are only live in your mailbox are unknown to the server: attach a mail to count it. Serial mails do not count either.
 - **Next step**: the earliest open appointment or open task linked to the record – an overdue one too. The history names its title.
 
 Both are date values: you filter ("Last contact more than 30 days ago", "Next step is empty"), sort and show them in every view like a date. Flowplan works them out again as soon as an entry of the history or a linked appointment changes, and every few minutes, so past appointments and tasks in the content count too. They cannot be typed.

@@ -191,7 +191,7 @@ export type FieldType =
   // never typed – "ok", "risk", "missed", "paused" or "met".
   | "sla"
   // CRM (#1440, lib/record-contact.ts): filled by the server, never typed –
-  // the newest contact with the record (a call, meeting, note, attached
+  // the newest contact with the record (a call, meeting, attached
   // mail or past appointment) and the earliest open task or coming
   // appointment linked to it, each a date value.
   | "last_contact"

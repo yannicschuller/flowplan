@@ -2,12 +2,12 @@
 // types the server fills in (lib/record-contact-server.ts), each a date
 // value, usable in filters, sorting and views like a date.
 //
-// - Last contact: the newest of the record's calls, meetings, notes and
-//   attached mails (lib/record-entries.ts) and of the appointments linked
-//   to it that have begun – records of another database with a date that
+// - Last contact: the newest of the record's calls, meetings and attached
+//   mails (lib/record-entries.ts) and of the appointments linked to it that
+//   have begun – records of another database with a date that
 //   link the record and are no tasks. Live mails do not count: the server
-//   never sees them (attach one to count it). Comments and changes of the
-//   record are no contact.
+//   never sees them (attach one to count it). Notes, comments and changes
+//   of the record are no contact.
 // - Next step: the earliest open task linked to the record – a task in its
 //   content with a due date, a record of a task database (one with a done
 //   rule) that links it and has a date – or coming appointment.
@@ -22,6 +22,8 @@ export const isContactType = (type: string): type is ContactType => (CONTACT_TYP
 export type LinkedDated = { pageId: string; rowId: string; title: string; date: string; task: boolean; done: boolean };
 // A task in the record's content (doc_tasks).
 export type ContentTask = { text: string; due: string | null; checked: boolean };
+// Whether a stored entry (lib/record-entries.ts) is a contact with them.
+export const isContact = (kind: string) => kind !== "note";
 export type ContactSources = { entries: { at: number }[]; linked: LinkedDated[]; tasks: ContentTask[] };
 export type NextStep = { date: string; title: string; kind: "task" | "appointment"; pageId?: string; rowId?: string };
 

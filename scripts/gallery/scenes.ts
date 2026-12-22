@@ -2651,6 +2651,24 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // The mail client switched on while its building block is off for the
+    // instance (#1437): the hint above the switch says why it stays off.
+    id: "admin-mail-client-block-off",
+    group: "Admin",
+    title: "Name & version: mail client kept off by its building block",
+    covers: ["components/settings/admin/mail-client.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.settings = { ...d.settings, mailClient: true, modulesOff: ["mail"] };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/general/mail");
+      await page.locator("#mail-client .callout").waitFor();
+    },
+  },
+  {
     // The mail client (docs/specs/mail.md): Settings → Instance → Name &
     // version → Mail, switched on with OAuth client ids and a host list
     // (shown from a stand-in of the administration's data, nothing saved).
@@ -6936,32 +6954,48 @@ async function crmContact(ctx: SceneContext) {
 
 const mailScenes: Scene[] = [
   {
-    // "Letzter Kontakt" and "Nächster Schritt" (#1440) as table columns,
-    // and the advanced filter offering the date conditions for them.
+    // "Letzter Kontakt" and "Nächster Schritt" (#1440) as table columns next
+    // to the name: a call, and a meeting of another database to come (far
+    // ahead, so the scene does not change with today's date).
     id: "crm-properties",
     instanceSettings: MAIL_ON,
     group: "Databases",
     title: "CRM – last contact and next step",
     devices: ["desktop"],
-    covers: ["components/field-type-icon.tsx", "components/database-filter-editor.tsx", "components/database-view.tsx", "lib/record-contact-server.ts"],
+    covers: ["components/field-type-icon.tsx", "components/database-view.tsx", "lib/record-contact-server.ts"],
     steps: async (page, ctx) => {
       const { db, row } = await crmContact(ctx);
       await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind: "call", at: "2026-11-05T14:30:00.000Z", text: "Quote" } });
       await ctx.command({ action: "row.create", pageId: db, cells: { title: "Ben Okafor", company: "Okafor & Partner", email: "ben@okafor.example" } });
-      const read = async () => (await (await ctx.api.get(`/api/pages/${db}`)).json()).database;
-      const database = await read();
+      const read = async (pageId: string) => (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).database;
+      const table = (views: { type: string }[]) => views.filter((v) => v.type === "table").slice(0, 1);
+      const meetings = await ctx.fixture({ kind: "database", title: "Meetings" });
+      const theirs = await read(meetings);
+      await ctx.command({
+        action: "database.update",
+        pageId: meetings,
+        version: theirs.version,
+        fields: [theirs.fields[0], { id: "when", name: "When", type: "date" }, { id: "contact", name: "Contact", type: "relation", relationPage: db }],
+        views: table(theirs.views),
+      });
+      await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2030-01-15T10:00", contact: [row] } });
+      // Only the contact's own columns, so both new ones are in the picture.
+      const database = await read(db);
       await ctx.command({
         action: "database.update",
         pageId: db,
         version: database.version,
-        fields: [...database.fields, { id: "last", name: "Last contact", type: "last_contact" }, { id: "next", name: "Next step", type: "next_step" }],
-        views: database.views,
+        fields: [
+          { ...database.fields[0], name: "Name" },
+          { id: "company", name: "Company", type: "text" },
+          { id: "last", name: "Last contact", type: "last_contact" },
+          { id: "next", name: "Next step", type: "next_step" },
+          { id: "email", name: "Email", type: "email" },
+        ],
+        views: table(database.views),
       });
       await ctx.open(`#page=${db}`);
-      await page.locator(".date-cell").first().waitFor();
-      await page.getByRole("button", { name: /^Filter/ }).first().click();
-      await button(page, "Advanced …").first().click();
-      await waitDialog(page, "Edit filters");
+      await page.locator(".date-cell").nth(1).waitFor();
     },
   },
   {

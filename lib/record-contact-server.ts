@@ -180,7 +180,7 @@ export async function contactSources(pageId: string, rowIds?: readonly string[])
   };
   const ids = only && only.size <= LOOKUP_MAX ? [...only] : null;
   const within = ids ? ` AND row_id IN (${marks(ids.length)})` : "";
-  for (const e of await all<{ row_id: string; at: number }>(`SELECT row_id,MAX(at) at FROM record_entries WHERE page_id=? AND at<=?${within} GROUP BY row_id`, pageId, Date.now(), ...(ids ?? [])))
+  for (const e of await all<{ row_id: string; at: number }>(`SELECT row_id,MAX(at) at FROM record_entries WHERE page_id=? AND kind<>'note' AND at<=?${within} GROUP BY row_id`, pageId, Date.now(), ...(ids ?? [])))
     if (!only || only.has(e.row_id)) slot(e.row_id).entries.push({ at: Number(e.at) });
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   if (page) for (const [rowId, list] of await linkedDated(pageId, await sharedView(page), only)) slot(rowId).linked.push(...list);

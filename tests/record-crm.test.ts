@@ -180,6 +180,12 @@ test("the properties: filled by the server, refreshed by entries and linked appo
   const call = await entries.addRecordEntry(owner.identity, { pageId: contacts, rowId: anna, kind: "call", at: new Date().toISOString(), text: "Kurz telefoniert" });
   assert.equal((await cellsOf(anna)).last, `${call.at.slice(0, 19)}Z`);
   await entries.deleteRecordEntry(owner.identity, { pageId: contacts, rowId: anna, entryId: call.id });
+  // A note is no contact: neither the property nor the history counts it.
+  const before = (await cellsOf(anna)).last;
+  const note = await entries.addRecordEntry(owner.identity, { pageId: contacts, rowId: anna, kind: "note", at: new Date().toISOString(), text: "Mag kurze Mails" });
+  assert.equal((await cellsOf(anna)).last, before);
+  assert.equal((await recordHistory(owner.identity, contacts, anna)).lastContact, before);
+  await entries.deleteRecordEntry(owner.identity, { pageId: contacts, rowId: anna, entryId: note.id });
   // The round finds nothing more to do; values do not change on their own.
   assert.equal(await processRecordContacts(), 0);
   assert.equal(await refreshRecordContacts(contacts), 0);

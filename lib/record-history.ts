@@ -16,7 +16,7 @@ import { linkedDated, type LinkedView } from "./record-contact-server";
 import { serialMailHistory, type SerialSend } from "./serial-mail";
 import { visibleFields } from "./field-access";
 import { requireUnlocked } from "./journal-extras";
-import { lastContact, nextStep, type ContentTask, type LinkedDated, type NextStep } from "./record-contact";
+import { isContact, lastContact, nextStep, type ContentTask, type LinkedDated, type NextStep } from "./record-contact";
 import type { Identity } from "./types";
 
 export type HistoryLinked = LinkedDated & { database: string };
@@ -55,6 +55,6 @@ export async function recordHistory(user: Identity, pageId: string, rowId: strin
     due: t.due,
     checked: !!t.checked,
   }));
-  const sources = { entries: entries.map((e) => ({ at: Date.parse(e.at) })), linked, tasks };
+  const sources = { entries: entries.filter((e) => isContact(e.kind)).map((e) => ({ at: Date.parse(e.at) })), linked, tasks };
   return { entries, serial, linked, tasks, lastContact: lastContact(sources, now), nextStep: nextStep(sources, now) };
 }
