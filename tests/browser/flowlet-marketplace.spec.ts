@@ -23,7 +23,7 @@ function account() {
   const uid = randomUUID(),
     token = randomBytes(32).toString("hex");
   try {
-    db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at,email_verified) VALUES(?,?,?,?,?,1)").run(uid, `flowlet-market:${uid}`, "Flo Market", `${uid}@example.test`, Date.now());
+    db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at,email_verified,settings_level) VALUES(?,?,?,?,?,1,'expert')").run(uid, `flowlet-market:${uid}`, "Flo Market", `${uid}@example.test`, Date.now());
     db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 600_000);
   } finally {
     db.close();
