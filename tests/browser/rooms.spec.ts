@@ -62,6 +62,8 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // For a look at the screens in the run's report.
+    const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
     // Settings → Instance → Rooms.
@@ -72,11 +74,13 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await form.getByLabel("Plätze", { exact: true }).fill("8");
     await form.getByLabel("Gebäude", { exact: true }).fill("Haus 1");
     await form.getByRole("checkbox", { name: "Kamera" }).check();
+    await shot("room-form");
     await form.getByRole("button", { name: "Speichern" }).click();
     await expect(form).toBeHidden();
     const listed = page.getByRole("listitem").filter({ hasText: room });
     await expect(listed).toContainText("8 Plätze · Haus 1 · Bildschirm, Kamera");
     await fits();
+    await shot("rooms-list");
 
     // A meeting two days ahead at 10:00 books it, with its title for the room.
     const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
@@ -99,10 +103,13 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     const show = wizard.getByRole("checkbox", { name: /Titel und Organisator am Raum-Display zeigen/ });
     await expect(show).not.toBeChecked();
     await show.check();
+    await show.scrollIntoViewIfNeeded();
+    await shot("wizard-room");
     await wizard.getByRole("button", { name: "Jetzt planen" }).or(wizard.getByRole("button", { name: "Planen", exact: true })).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Sprintplanung" })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator(".room-state-name")).toContainText(room);
     await fits();
+    await shot("meeting");
 
     // The same hour again: taken, and not by what.
     await page.goto(`${origin}/#meetings`);
@@ -133,10 +140,12 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     const property = page.locator(".record-room");
     await property.getByRole("button", { name: /^Raum/ }).click({ timeout: 30_000 });
     const pick = page.getByRole("combobox", { name: "Raum" });
+    await expect(pick.locator("option", { hasText: room })).toHaveText(/frei$/);
     await pick.selectOption({ label: `${room} · 8 Plätze · frei` });
     await expect(property).toContainText(room);
     const booking = async () => (await (await context.request.get(`${origin}/api/rooms/booking?page=${created.id}&row=${row.id}`)).json()).room;
     await expect.poll(async () => (await booking())?.name).toBe(room);
+    await shot("record");
 
     // "Räume" on the meetings page: both hours of that day.
     await page.goto(`${origin}/#meetings`);
@@ -147,6 +156,7 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
     await expect(line).toContainText("Belegt: 10:00 – 11:00");
     await expect(line).not.toContainText("Sprintplanung");
     await expect(line).not.toContainText("Workshop");
+    await shot("rooms-day");
     if (phone) expect(await rooms.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.keyboard.press("Escape");
 
