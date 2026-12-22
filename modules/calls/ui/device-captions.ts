@@ -183,7 +183,7 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
     const begin = (next: MediaStreamTrack) => {
       track = next;
       unheard = 0;
-      listening = listen({
+      const own: Listening = listen({
         track: next,
         language: tag,
         purpose: "captions",
@@ -200,15 +200,18 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
           if (level > CHUNKER.SPEECH_ON) unheard += ms;
         },
         onError: (code) => {
-          listening = null;
+          // One stopped before does not end the one that listens now.
+          const current = listening === own;
+          if (current) listening = null;
           send(lines.flush());
-          if (over) return;
+          if (over || !current) return;
           // What it could not do may be known now (permission, language).
           checkSpeech(true).catch(checkFailed);
           if (failures.current.again(code, Date.now())) resume = Date.now() + 1000;
           else setFailedAttempt(attempt);
         },
       });
+      listening = own;
     };
     const poll = window.setInterval(() => {
       const now = Date.now();

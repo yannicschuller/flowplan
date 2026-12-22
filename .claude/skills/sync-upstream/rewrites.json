@@ -96161,6 +96161,149 @@
         "tests/text-size-pref.test.ts"
       ],
       "note": "Sync 0b56ce93: --doc-text-size is 16px in K-Note's own look (upstream 15px)."
+    },
+    {
+      "from": "modules/databases/record-entries.ts",
+      "names": [
+        "addRecordEntry",
+        "attachRecordMail",
+        "updateRecordEntry",
+        "deleteRecordEntry",
+        "archivedEntrySchema"
+      ],
+      "to": [
+        "modules/databases/record-entries.ts"
+      ],
+      "note": "Review of sync 0b56ce93: changes run in changing(): the row is locked and its rights are read inside the transaction; an archived time must fit a Date."
+    },
+    {
+      "from": "modules/databases/record-contact-server.ts",
+      "names": [
+        "linkedDated"
+      ],
+      "to": [
+        "modules/databases/record-contact-server.ts"
+      ],
+      "note": "Review of sync 0b56ce93: no cap of 500 linked records; recordHistory shows the latest 500."
+    },
+    {
+      "from": "modules/mail/record-history.ts",
+      "names": [
+        "recordHistory"
+      ],
+      "to": [
+        "modules/mail/record-history.ts"
+      ],
+      "note": "Review of sync 0b56ce93: the last contact counts every stored entry and linked record, not only those shown."
+    },
+    {
+      "from": "modules/api/link-check-write.ts",
+      "names": [
+        "writeLinkResults"
+      ],
+      "to": [
+        "modules/api/link-check-write.ts"
+      ],
+      "note": "Review of sync 0b56ce93: no property beyond 80."
+    },
+    {
+      "from": "modules/databases/ui/link-check.tsx",
+      "names": [
+        "LinkCheckDialog"
+      ],
+      "to": [
+        "modules/databases/ui/link-check.tsx"
+      ],
+      "note": "Review of sync 0b56ce93: only records of batches that were written count as taken over; closing aborts through a stable ref."
+    },
+    {
+      "from": "modules/ui/native-speech.ts",
+      "names": [
+        "listen",
+        "SpeechTranscript"
+      ],
+      "to": [
+        "modules/ui/native-speech.ts"
+      ],
+      "note": "Review of sync 0b56ce93: start and stop are bounded, and a stop that fails or is late reports an error, so the transcript is incomplete."
+    },
+    {
+      "from": "modules/meetings/meeting-recorder.ts",
+      "names": [
+        "MeetingRecorder"
+      ],
+      "to": [
+        "modules/meetings/meeting-recorder.ts"
+      ],
+      "note": "Review of sync 0b56ce93: the media recorders stop before the recogniser finishes."
+    },
+    {
+      "from": "modules/settings/ui/admin-context.tsx",
+      "names": [
+        "AdminProvider"
+      ],
+      "to": [
+        "modules/settings/ui/admin-context.tsx"
+      ],
+      "note": "Review of sync 0b56ce93: a change also makes the parts of closed sections old."
+    },
+    {
+      "from": "modules/ui/ui/virtual-rows.tsx",
+      "names": [
+        "VirtualRows"
+      ],
+      "to": [
+        "modules/ui/ui/virtual-rows.tsx"
+      ],
+      "note": "Review of sync 0b56ce93: onNeed is called after the commit: useLiveRef is empty while layout effects run."
+    },
+    {
+      "from": "tests/browser/home-flowlet.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-flowlet.spec.ts"
+      ],
+      "note": "Review of sync 0b56ce93: \"Anpassen\" is matched exactly (K-Note's sidebar has its own)."
+    },
+    {
+      "from": "tests/browser/table-virtual-rows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-virtual-rows.spec.ts"
+      ],
+      "note": "Review of sync 0b56ce93: printing is found through the page menu's search."
+    },
+    {
+      "from": "tests/browser/settings-load.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-load.spec.ts"
+      ],
+      "note": "Review of sync 0b56ce93: waits for the section's link; K-Note's settings are a dialog without the heading."
+    },
+    {
+      "from": "tests/title-save.test.ts",
+      "names": [],
+      "to": [
+        "tests/title-save.test.ts"
+      ],
+      "note": "Review of sync 0b56ce93: one more test: only the newest title's answer counts."
+    },
+    {
+      "from": "tests/device-captions.test.ts",
+      "names": [],
+      "to": [
+        "tests/device-captions.test.ts"
+      ],
+      "note": "Review of sync 0b56ce93: two more tests for shells that do not answer."
+    },
+    {
+      "from": "tests/document-preview.test.ts",
+      "names": [],
+      "to": [
+        "tests/document-preview.test.ts"
+      ],
+      "note": "Review of sync 0b56ce93: no toolbar room: K-Note hides the toolbar by default."
     }
   ]
 }

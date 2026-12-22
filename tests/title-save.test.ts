@@ -6,6 +6,7 @@
 // "beforeunload" never came, and the title goes only once.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import type { CommandAnswer } from "../modules/shared/command-answer";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
@@ -20,7 +21,7 @@ for (const [name, value] of Object.entries(browser)) Object.defineProperty(globa
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
-const { useTitleSave, titleToSend } = await import("../modules/documents/ui/title-save");
+const { createTitleSaver, useTitleSave, titleToSend } = await import("../modules/documents/ui/title-save");
 
 type Sent = { url: string; init: RequestInit };
 const sent: Sent[] = [];
@@ -132,4 +133,30 @@ test("after the page goes away, the listeners go too", async () => {
   leave("beforeunload");
   leave("pagehide");
   assert.equal(sent.length, 0);
+});
+
+test("the page leaves while an older title travels: only the newest title's answer counts", async () => {
+  const settled = () => new Promise((done) => setImmediate(done));
+  for (const newest of [true, false]) {
+    answer = () => Promise.resolve(new Response("{}", { status: newest ? 200 : 500 }));
+    let answerOlder: (value: CommandAnswer) => void = () => {};
+    const states: string[] = [];
+    const saver = createTitleSaver({
+      pageId: "p1",
+      title: "Alt",
+      delay: 60_000,
+      onTitle: () => new Promise((done) => (answerOlder = done)),
+      onState: (state) => states.push(state),
+    });
+    saver.change("Neu");
+    saver.flush();
+    await settled();
+    saver.change("Neuer");
+    saver.leave();
+    await settled();
+    answerOlder(newest ? null : { ok: true });
+    await settled();
+    assert.equal(states.at(-1), newest ? "saved" : "failed");
+  }
+  answer = () => Promise.resolve(new Response("{}", { status: 200 }));
 });

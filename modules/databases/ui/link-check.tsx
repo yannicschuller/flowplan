@@ -5,7 +5,7 @@
 // addresses of moved links are taken over one by one or all at once; the
 // state and the day of the check can go into properties
 // (modules/api/link-check-write.ts). Nothing runs once the dialog is closed.
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { ArrowRight, CheckCircle, LinkBreak, MagnifyingGlass, Question, Shuffle, Stop, type Icon } from "@phosphor-icons/react";
 import { LINK_CHECK_BATCH, LINK_CHECK_MAX, LINK_STATES, LINK_STATE_NAMES, LINK_WRITE_BATCH, type LinkCheckAnswer, type LinkResult, type LinkState } from "@/modules/databases/link-check-states";
@@ -67,7 +67,8 @@ const byName = (fields: Field[], names: string[]) => fields.find((f) => names.so
 
 // What "rows.linkCheck" answers (modules/api/link-check-write.ts).
 const written = z.object({ changed: z.number(), skipped: z.number(), stateField: z.string().optional(), dateField: z.string().optional() });
-type Written = z.infer<typeof written>;
+// `written`: how many of the records were sent before a batch failed (all, when none did).
+type Written = z.infer<typeof written> & { written: number };
 type Target = { stateField?: string | true; dateField?: string | true; date?: string };
 type WrittenRow = { id: string; value: string; state?: LinkState; address?: string };
 export type LinkCheckCommand = Target & { action: "rows.linkCheck"; fieldId: string; rows: WrittenRow[] };
@@ -115,7 +116,7 @@ export default function LinkCheckDialog({
   const [dateField, setDateField] = useState(() => byName(writable("date"), ["Link geprüft am", "Link checked on", t("Link geprüft am", "Link checked on")]));
   const abort = useRef<AbortController | null>(null);
   // Nothing runs once the dialog is closed.
-  const stopOnClose = () => () => abort.current?.abort();
+  const stopOnClose = useCallback(() => () => abort.current?.abort(), []);
 
   // The links of the view, in its order.
   async function linksOf(url: Field, signal: AbortSignal) {
@@ -187,11 +188,12 @@ export default function LinkCheckDialog({
 
   async function write(extra: Target, list: WrittenRow[]): Promise<Written | null> {
     if (!field) return null;
-    const sum: Written = { changed: 0, skipped: 0 };
+    const sum: Written = { changed: 0, skipped: 0, written: 0 };
     let choice = extra;
     for (let i = 0; i < list.length; i += LINK_WRITE_BATCH) {
       const part = written.safeParse(await act({ action: "rows.linkCheck", fieldId: field.id, ...choice, rows: list.slice(i, i + LINK_WRITE_BATCH) })).data;
       if (!part) return i ? sum : null;
+      sum.written = Math.min(list.length, i + LINK_WRITE_BATCH);
       sum.changed += part.changed;
       sum.skipped += part.skipped;
       sum.stateField = part.stateField;
@@ -208,7 +210,7 @@ export default function LinkCheckDialog({
     const done = await write({}, list.map((r) => ({ id: r.rowId, value: r.value, address: r.address })));
     setBusy(false);
     if (!done) return;
-    const taken = new Set(list.map((r) => r.rowId));
+    const taken = new Set(list.slice(0, done.written).map((r) => r.rowId));
     // The new address answered: the link is fine now.
     if (!done.skipped) setResults((all) => all.map((r) => (taken.has(r.rowId) && r.address ? { rowId: r.rowId, title: r.title, value: r.address, state: "ok", status: r.status } : r)));
     setMessage((done.changed === 1 ? t("1 Adresse übernommen.", "1 address taken over.") : t(`${done.changed} Adressen übernommen.`, `${done.changed} addresses taken over.`)) + skippedText(done.skipped));

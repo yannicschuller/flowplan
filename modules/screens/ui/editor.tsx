@@ -1754,10 +1754,10 @@ function TiptapSession({
       if (editor.isDestroyed) return;
       const writing = editor.view.dom.closest(".document-writing-surface"),
         surface = editor.view.dom.closest(".block-editor-surface");
-      if (writing && surface) rememberTextOffset(editable, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
+      if (writing && surface) rememberTextOffset(editable, toolbarShown, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
     });
     return () => cancelAnimationFrame(frame);
-  }, [editor, embedded, rowId, editable]);
+  }, [editor, embedded, rowId, editable, toolbarShown]);
   // The caret follows the keyboard as it comes up and moves (#181).
   useSubscription(() => {
     if (!editor || editor.isDestroyed || !editable || !keyboardOpen) return () => {};

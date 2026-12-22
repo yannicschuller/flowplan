@@ -130,21 +130,21 @@ function WorkspaceHome(props: HomeProps) {
 
   const saveConfig: HomeEnv["saveConfig"] = (widgetId, config) => {
     api("/api/command", { action: "home.config", workspaceId, widgetId, config }).catch(notifyError);
+    const apply = (layout: HomeLayout): HomeLayout => ({
+      ...layout,
+      widgets: layout.widgets.map((w) => {
+        if (w.id !== widgetId) return w;
+        if (w.kind === "tasks" && "mine" in config) return { ...w, config: { ...w.config, mine: config.mine } };
+        if (w.kind === "myActivity" && "period" in config) return { ...w, config: { ...w.config, period: config.period } };
+        if (w.kind === "flowlet" && ("data" in config || "bindings" in config)) return { ...w, config: { ...w.config, ...config } };
+        return w;
+      }),
+    });
     // In the layout right away: the widget's data follows its settings.
-    if (boot.home)
-      onHome({
-        ...boot.home,
-        layout: {
-          ...boot.home.layout,
-          widgets: boot.home.layout.widgets.map((w) => {
-            if (w.id !== widgetId) return w;
-            if (w.kind === "tasks" && "mine" in config) return { ...w, config: { ...w.config, mine: config.mine } };
-            if (w.kind === "myActivity" && "period" in config) return { ...w, config: { ...w.config, period: config.period } };
-            if (w.kind === "flowlet" && ("data" in config || "bindings" in config)) return { ...w, config: { ...w.config, ...config } };
-            return w;
-          }),
-        },
-      });
+    if (boot.home) onHome({ ...boot.home, layout: apply(boot.home.layout) });
+    // A Flowlet saves its last change as it leaves for "Anpassen": the draft,
+    // copied just before, would put the old state back.
+    setDraft((prior) => prior && apply(prior));
   };
 
   // ---- Editing ----

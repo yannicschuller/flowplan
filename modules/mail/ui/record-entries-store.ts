@@ -5,7 +5,7 @@
 // History tab (modules/screens/ui/record-history.tsx) read the same answer, so
 // attaching a mail or adding a call shows in both at once.
 import { useCallback, useSyncExternalStore } from "react";
-import { api } from "@/modules/ui/ui/ui";
+import { api, ApiError } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { MailCardAttrs } from "@/modules/document-model/mail-card";
 import type { RecordEntry } from "@/modules/databases/record-entries";
@@ -36,6 +36,8 @@ export async function loadRecordHistory(pageId: string, rowId: string) {
   } catch (cause) {
     console.warn("A record's history could not be loaded", cause);
     failed = true;
+    // No longer allowed (a lock, a right taken): nothing of it stays on screen.
+    if (cause instanceof ApiError && [401, 403, 404, 423].includes(cause.status)) data = null;
   }
   if (run !== slot.run) return;
   slot.data = data;
@@ -56,7 +58,11 @@ function subscribeTo(rowId: string, listener: () => void) {
   slot.listeners.add(listener);
   return () => {
     slot.listeners.delete(listener);
-    if (!slot.listeners.size) slot.key = null;
+    // Closed: read anew when it opens again, never what was readable before.
+    if (!slot.listeners.size && slots.get(rowId) === slot) {
+      slot.run++;
+      slots.delete(rowId);
+    }
   };
 }
 
@@ -71,15 +77,15 @@ type RecordEntryChange = { pageId: string; rowId: string } & (
 // at once and reads the rest (last contact, next step) again.
 export async function changeRecordEntries(body: RecordEntryChange): Promise<RecordEntry | null> {
   const answer = await api<RecordEntry | { ok: true }>("/api/record-history", body);
-  const slot = slotOf(body.rowId);
-  if (slot.data) {
+  const slot = slots.get(body.rowId);
+  if (slot?.data) {
     const current = slot.data.entries;
     const entries = body.action === "delete" ? current.filter((e) => e.id !== body.entryId) : "id" in answer ? [answer, ...current.filter((e) => e.id !== answer.id)].sort((a, b) => b.at.localeCompare(a.at)) : current;
     slot.data = { ...slot.data, entries };
     emit(slot);
   }
   // (It reports its own failure.)
-  loadRecordHistory(body.pageId, body.rowId).catch(console.error);
+  if (slot) loadRecordHistory(body.pageId, body.rowId).catch(console.error);
   return "id" in answer ? answer : null;
 }
 

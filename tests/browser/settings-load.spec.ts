@@ -68,15 +68,16 @@ test("an instance section asks /api/admin once; the start page keeps its summary
 test("a section's code loads while the pointer rests on its link", async ({ page }) => {
   await signIn(page);
   await page.goto(`${origin}/#settings`);
-  await expect(page.getByRole("heading", { name: "Einstellungen", level: 1 })).toBeVisible({ timeout: 30_000 });
+  const link = page.getByRole("navigation", { name: "Bereiche der Einstellungen" }).locator('a[href="#settings/notifications"]');
+  await expect(link).toBeVisible({ timeout: 30_000 });
   await settle(page);
+  // (K-Note's wide dialog opens on Appearance & language, loaded already.)
   const script = page.waitForRequest((r) => r.resourceType() === "script", { timeout: 10_000 });
-  const link = page.getByRole("navigation", { name: "Bereiche der Einstellungen" }).locator('a[href="#settings/appearance"]');
   await link.hover();
   // The section's chunk was asked for before any click.
   await script;
   await link.click();
-  await expect(page.locator('.settings-detail[data-detail="appearance"]')).toBeVisible();
+  await expect(page.locator('.settings-detail[data-detail="notifications"]')).toBeVisible();
 });
 
 test("the account page shows its cards below the fold, which load with their own code", async ({ page }) => {

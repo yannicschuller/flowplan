@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isCellText } from "@/modules/database-model/empty-value";
 import { purgeRecordInk } from "@/modules/document-model/page-ink-surfaces";
-import { all, id, one, run, nowText, daysAgoText } from "@/modules/platform/db";
+import { all, id, one, run, nowText, daysAgoText, sql } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";
@@ -27,8 +27,9 @@ export { trashedRole };
 export const ROW_TRASH_DAYS = 30;
 // Called inside the command transaction instead of deleting a record directly.
 export async function trashRow(user: Identity, page: Page, rowId: string) {
+  // Locked first: a history entry written meanwhile (record-entries.ts) is in what is read below.
   const row = await one<Payload["row"]>(
-    "SELECT * FROM rows WHERE id=? AND page_id=?",
+    `SELECT * FROM rows WHERE id=? AND page_id=?${sql.forUpdate()}`,
     rowId,
     page.id,
   );

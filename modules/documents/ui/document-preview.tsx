@@ -11,7 +11,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { z } from "zod";
 import { lazyImages } from "@/modules/documents/lazy-html";
+import { useFormattingToolbar } from "@/modules/documents/toolbar-pref-client";
 import { tr } from "@/modules/i18n/locale-tag";
+import { showsFormattingToolbar } from "@/modules/shared/toolbar-pref";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 
 export type DocumentPreviewInfo = { html: string; editable: boolean } | null;
 export const DocumentPreviewContext = createContext<DocumentPreviewInfo>(null);
@@ -26,7 +30,8 @@ export function previewable(html: string | null | undefined): html is string {
 // kind of window: the preview keeps that room, so the text does not move
 // when the editor arrives. Unknown: the placeholder toolbar's room.
 const OFFSET_KEY = "flowplan:document-text-offset";
-const offsetSlot = (editable: boolean) => `${editable ? "edit" : "read"}:${typeof window !== "undefined" && window.innerWidth >= 768 ? "wide" : "narrow"}`;
+// K-Note hides the formatting toolbar unless the person shows it: its room is kept apart.
+const offsetSlot = (editable: boolean, toolbar: boolean) => `${editable ? (toolbar ? "edit" : "edit-plain") : "read"}:${typeof window !== "undefined" && window.innerWidth >= 768 ? "wide" : "narrow"}`;
 const storedOffsets = z.record(z.string(), z.number());
 function readOffsets() {
   try {
@@ -39,19 +44,20 @@ function readOffsets() {
 // wide window while editing (the formatting toolbar, its margin and what
 // sits above the text; measured in the browser spec at 1280 px). Elsewhere
 // (phones, reading) the placeholder toolbar's room is used.
-const DEFAULT_OFFSETS = new Map([["edit:wide", 90]]);
-export function textOffset(editable: boolean): number | null {
-  const slot = offsetSlot(editable);
+const DEFAULT_OFFSETS = new Map([["edit:wide", 90], ["edit-plain:wide", 0], ["edit-plain:narrow", 0]]);
+export function textOffset(editable: boolean, toolbar: boolean): number | null {
+  const slot = offsetSlot(editable, toolbar);
   const value = readOffsets()[slot] ?? DEFAULT_OFFSETS.get(slot);
   return value !== undefined && value >= 0 && value < 400 ? value : null;
 }
-export function rememberTextOffset(editable: boolean, offset: number) {
+export function rememberTextOffset(editable: boolean, toolbar: boolean, offset: number) {
   if (!(offset >= 0 && offset < 400)) return;
   const rounded = Math.round(offset);
   const all = readOffsets();
-  if (all[offsetSlot(editable)] === rounded) return;
+  const slot = offsetSlot(editable, toolbar);
+  if (all[slot] === rounded) return;
   try {
-    localStorage.setItem(OFFSET_KEY, JSON.stringify({ ...all, [offsetSlot(editable)]: rounded }));
+    localStorage.setItem(OFFSET_KEY, JSON.stringify({ ...all, [slot]: rounded }));
   } catch {}
 }
 
@@ -72,21 +78,22 @@ export function DocumentPreviewText({ html }: { html: string }) {
 
 // The editor's frame with the text, while its code loads.
 export function DocumentPreview({ html, editable }: { html: string; editable: boolean }) {
-  const offset = textOffset(editable);
+  const toolbar = showsFormattingToolbar(useFormattingToolbar(), useMedia(TOUCH_PHONE_MEDIA));
+  const offset = textOffset(editable, toolbar);
   return (
     <div className="editor-wrapper document-preview" data-document-preview="" role="status" aria-busy="true" inert>
       <span className="sr-only">{tr("Dokument wird geöffnet …", "Opening document …")}</span>
       <div className="document-writing-surface">
         {offset !== null ? (
           <div className="document-preview-room" style={{ "--preview-room": `${offset}px` }} aria-hidden="true">
-            {editable && (
+            {editable && toolbar && (
               <div className="sk-toolbar">
                 <span className="sk" />
               </div>
             )}
           </div>
         ) : (
-          editable && (
+          editable && toolbar && (
             <div className="sk-toolbar" aria-hidden="true">
               <span className="sk" />
             </div>

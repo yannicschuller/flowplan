@@ -258,7 +258,10 @@ export function VirtualRows({
       const ask = `${keys.length}:${next.end}`;
       if (asked.current !== ask) {
         asked.current = ask;
-        onNeed(Math.min(total, next.end + 200));
+        // After the commit: this can run in a layout effect, before the view
+        // around the list has its own refs (useLiveRef) back.
+        const need = onNeed;
+        queueMicrotask(() => need(Math.min(total, next.end + 200)));
       }
     }
     // The focused row of this list stays drawn (an open editor, a lifted

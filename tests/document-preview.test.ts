@@ -17,8 +17,8 @@ test("the stored text shows, inert, where the editor will draw it", () => {
   assert.match(shown, /role="status"/);
   assert.match(shown, /aria-busy="true"/);
   assert.match(shown, / inert=""/);
-  // The toolbar's room and the gutter of an editable editor.
-  assert.match(shown, /class="sk-toolbar"/);
+  // The gutter of an editable editor; no room for the toolbar, which K-Note hides by default.
+  assert.doesNotMatch(shown, /class="sk-toolbar"/);
   assert.match(shown, /class="block-editor-surface relative min-w-\[0\] with-block-handles"/);
   assert.match(shown, /class="document-editor document-preview-text"/);
   // Not a ".ProseMirror": what looks for the editor's view never finds the copy.

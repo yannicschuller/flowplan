@@ -81,6 +81,8 @@ export async function writeLinkResults(user: Identity, page: Page, stored: Field
   const day = resolve(dateField, "date");
   if (day && !date) throw new HttpError(400, "Ungültige Eingabe.");
 
+  if (fields.length > 80) throw new HttpError(400, "Zu viele Eigenschaften.");
+
   const byId = new Map((await all<{ id: string; cells: string; access: string; created_by: string | null }>(
     `SELECT id,cells,access,created_by FROM rows WHERE page_id=? AND id IN ${sql.jsonValues()}${sql.forUpdate()}`,
     page.id,

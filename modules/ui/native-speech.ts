@@ -327,15 +327,24 @@ export function listen(o: ListenOptions): Listening {
   return {
     stop: () =>
       (stopping ??= (async () => {
-        await starting;
+        // A shell that never answers must not hold the recording; one that
+        // did not stop cleanly may owe the last words (fail(): incomplete).
+        const answered = async <T,>(step: Promise<T>) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const late = new Promise<boolean>((done) => (timer = setTimeout(() => done(false), STOP_MS)));
+          const ok = await Promise.race([step.then(() => true, () => false), late]);
+          clearTimeout(timer);
+          return ok;
+        };
+        const begun = await answered(starting);
         if (over) return;
+        if (!begun) return fail("error");
         stopFeed?.();
         stopFeed = null;
-        let timer: ReturnType<typeof setTimeout> | undefined;
         // The last results come before stop() answers.
-        await Promise.race([Promise.resolve().then(() => bridge!.stop(id)).catch(() => console.warn("Speech recognition did not stop cleanly")), new Promise((done) => (timer = setTimeout(done, STOP_MS)))]);
-        clearTimeout(timer);
+        const ended = await answered(Promise.resolve().then(async () => await bridge!.stop(id)));
         if (over) return;
+        if (!ended) return fail("error");
         end();
         settle();
       })()),
@@ -363,7 +372,7 @@ export class SpeechTranscript {
     if (!this.complete || this.listening) return;
     const from = this.o.elapsed();
     let spoke = -1;
-    this.listening = listen({
+    const own: Listening = listen({
       ...this.o,
       purpose: "transcript",
       onPartial: (text) => {
@@ -381,9 +390,11 @@ export class SpeechTranscript {
       },
       onError: () => {
         this.complete = false;
-        this.listening = null;
+        // One that ended at a pause does not take the present one away.
+        if (this.listening === own) this.listening = null;
       },
     });
+    this.listening = own;
   }
   pause() {
     if (this.listening) this.ending.push(this.listening.stop());

@@ -114,7 +114,7 @@ export async function linkedDated(pageId: string, view: LinkedView, only?: Reado
   const add = (target: string, item: LinkedDated) => {
     if (only && !only.has(target)) return;
     const list = out.get(target) ?? [];
-    if (list.length < 500) list.push(item);
+    list.push(item);
     out.set(target, list);
   };
   const ids = only && only.size <= LOOKUP_MAX ? [...only] : null;

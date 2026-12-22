@@ -278,9 +278,12 @@ export function AdminProvider({ children, mutate, onError, userId }: AdminProps 
   // What the open sections show; at least the base. A change made meanwhile
   // needs a new answer, not the one in flight.
   const load = useCallback(async () => {
-    const views = [...new Set<AdminView>(["base", ...watched.current.keys()])];
-    await Promise.all(keptFor(userId).pending.values());
-    await fetchViews(views);
+    // The parts of sections not open now are old too: asked again when they open.
+    const own = keptFor(userId);
+    own.loadedAt.clear();
+    await Promise.all(own.pending.values());
+    own.loadedAt.clear();
+    await fetchViews([...new Set<AdminView>(["base", ...watched.current.keys()])]);
   }, [userId, fetchViews]);
   const act = useCallback<Ctx["act"]>(
     async (b) => {

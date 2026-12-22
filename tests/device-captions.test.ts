@@ -384,3 +384,42 @@ test("encrypted spaces: only encrypted text of the current key, never sound or p
     c.stop();
   }
 });
+
+// A shell that never answers holds no recording back, and one that does not
+// stop cleanly leaves the transcript incomplete, so the server transcribes.
+const turn = () => new Promise((done) => setImmediate(done));
+const never = () => new Promise<void>(() => {});
+const shellWith = (part: Partial<import("../modules/ui/native-speech").SpeechBridge>): import("../modules/ui/native-speech").SpeechBridge => ({
+  version: 1,
+  availability: async () => ({ available: true, permission: "granted", input: "app", languages: [] }),
+  start: async () => {},
+  stop: async () => {},
+  cancel: () => {},
+  ...part,
+});
+const transcriptWith = (part: Partial<import("../modules/ui/native-speech").SpeechBridge>) => new speech.SpeechTranscript({ track, language: "de-DE", audio: "app", bridge: shellWith(part), elapsed: () => 0 });
+
+test("a shell that never starts ends the recording's transcript after a while, incomplete", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let cancelled = 0;
+  const transcript = transcriptWith({ start: never, cancel: () => { cancelled++; } });
+  transcript.start();
+  const finished = transcript.finish();
+  await turn();
+  t.mock.timers.tick(15_000);
+  assert.deepEqual(await finished, { segments: [], complete: false });
+  assert.equal(cancelled, 1);
+});
+
+test("a stop that fails or never answers leaves the transcript incomplete", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const stop of [never, () => Promise.reject(new Error("gone"))]) {
+    const transcript = transcriptWith({ stop });
+    transcript.start();
+    await turn();
+    const finished = transcript.finish();
+    await turn();
+    t.mock.timers.tick(15_000);
+    assert.equal((await finished).complete, false);
+  }
+});

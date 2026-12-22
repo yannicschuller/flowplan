@@ -105,7 +105,7 @@ test("a Flowlet as a start page widget: approved there, records in its frame, a 
   expect(saved).toEqual(["tasks", "gone"]);
 
   // The gallery offers it under "Flowlets".
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   await page.getByRole("button", { name: "Widget hinzufügen" }).first().click();
   const gallery = page.getByRole("dialog", { name: "Widget hinzufügen" });
   await expect(gallery.getByRole("heading", { name: "Flowlets" })).toBeVisible();

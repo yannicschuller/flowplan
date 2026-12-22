@@ -11,7 +11,7 @@
 // records); writing needs edit rights on it. Table record_entries
 // (modules/platform/db.ts migrateRecordEntries).
 import { z } from "zod";
-import { all, id, one, run } from "@/modules/platform/db";
+import { all, id, one, run, sql, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireRow } from "@/modules/record-access/require-row";
 import { mailCardAttrs, type MailCardAttrs } from "@/modules/document-model/mail-card";
@@ -90,6 +90,16 @@ const cleanText = (text: string) => {
   return value;
 };
 
+// A change of a record's entries: the record stays where it is (not moved to
+// another database, not trashed) and its rights hold until the commit.
+async function changing<T>(user: Identity, input: { pageId: string; rowId: string }, change: (pageId: string) => Promise<T>): Promise<T> {
+  return await transaction(async () => {
+    await one(`SELECT id FROM rows WHERE id=?${sql.forUpdate()}`, input.rowId);
+    const { page } = await requireRow(user, input.pageId, input.rowId, true);
+    return await change(page.id);
+  });
+}
+
 async function assertRoom(rowId: string) {
   const n = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM record_entries WHERE row_id=?", rowId))?.n || 0);
   if (n >= ENTRIES_PER_RECORD_MAX) throw new HttpError(409, "Dieser Eintrag hat zu viele Verlaufseinträge.");
@@ -103,27 +113,28 @@ async function entryOf(rowId: string, entryId: string) {
 
 // "Anruf", "Treffen", "Notiz" on a record.
 export async function addRecordEntry(user: Identity, input: { pageId: string; rowId: string; kind: "call" | "meeting" | "note"; at: string; text: string }): Promise<RecordEntry> {
-  const { page } = await requireRow(user, input.pageId, input.rowId, true);
-  if (!["call", "meeting", "note"].includes(input.kind)) throw new HttpError(400, "Ungültige Eingabe.");
-  const at = validAt(input.at);
-  const text = cleanText(input.text);
-  await assertRoom(input.rowId);
-  const entryId = id();
-  const now = Date.now();
-  await run(
-    "INSERT INTO record_entries(id,page_id,row_id,kind,at,text,mail,user_id,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,?,?,?)",
-    entryId,
-    page.id,
-    input.rowId,
-    input.kind,
-    at,
-    text,
-    user.id,
-    now,
-    now,
-  );
-  await refreshRecordContacts(page.id, [input.rowId]);
-  return present(await entryOf(input.rowId, entryId))!;
+  return await changing(user, input, async (pageId) => {
+    if (!["call", "meeting", "note"].includes(input.kind)) throw new HttpError(400, "Ungültige Eingabe.");
+    const at = validAt(input.at);
+    const text = cleanText(input.text);
+    await assertRoom(input.rowId);
+    const entryId = id();
+    const now = Date.now();
+    await run(
+      "INSERT INTO record_entries(id,page_id,row_id,kind,at,text,mail,user_id,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,?,?,?)",
+      entryId,
+      pageId,
+      input.rowId,
+      input.kind,
+      at,
+      text,
+      user.id,
+      now,
+      now,
+    );
+    await refreshRecordContacts(pageId, [input.rowId]);
+    return present(await entryOf(input.rowId, entryId))!;
+  });
 }
 
 async function attachedMails(rowId: string) {
@@ -145,48 +156,51 @@ export async function mergeRecordEntries(from: string, to: string) {
 // A mail attached to a record on purpose ("An Eintrag anhängen"): the
 // card's attributes; the same mail once per record.
 export async function attachRecordMail(user: Identity, input: { pageId: string; rowId: string; card: Parameters<typeof mailCardAttrs>[0] }): Promise<RecordEntry> {
-  const { page } = await requireRow(user, input.pageId, input.rowId, true);
-  const card = mailCardAttrs(input.card);
-  if (!card) throw new HttpError(400, "Ungültige Eingabe.");
-  const known = (await attachedMails(input.rowId)).find((e) => sameMail(e.card, card));
-  if (known) return present(await entryOf(input.rowId, known.id))!;
-  await assertRoom(input.rowId);
-  const entryId = id();
-  const now = Date.now();
-  const at = card.date ? Date.parse(card.date) : now;
-  await run(
-    "INSERT INTO record_entries(id,page_id,row_id,kind,at,text,mail,user_id,created_at,updated_at) VALUES(?,?,?,'mail',?,'',?,?,?,?)",
-    entryId,
-    page.id,
-    input.rowId,
-    at,
-    JSON.stringify(card),
-    user.id,
-    now,
-    now,
-  );
-  await refreshRecordContacts(page.id, [input.rowId]);
-  return present(await entryOf(input.rowId, entryId))!;
+  return await changing(user, input, async (pageId) => {
+    const card = mailCardAttrs(input.card);
+    if (!card) throw new HttpError(400, "Ungültige Eingabe.");
+    const known = (await attachedMails(input.rowId)).find((e) => sameMail(e.card, card));
+    if (known) return present(await entryOf(input.rowId, known.id))!;
+    await assertRoom(input.rowId);
+    const entryId = id();
+    const now = Date.now();
+    const at = card.date ? Date.parse(card.date) : now;
+    await run(
+      "INSERT INTO record_entries(id,page_id,row_id,kind,at,text,mail,user_id,created_at,updated_at) VALUES(?,?,?,'mail',?,'',?,?,?,?)",
+      entryId,
+      pageId,
+      input.rowId,
+      at,
+      JSON.stringify(card),
+      user.id,
+      now,
+      now,
+    );
+    await refreshRecordContacts(pageId, [input.rowId]);
+    return present(await entryOf(input.rowId, entryId))!;
+  });
 }
 
 // Changes the time or text of a call, meeting or note.
 export async function updateRecordEntry(user: Identity, input: { pageId: string; rowId: string; entryId: string; at?: string; text?: string }): Promise<RecordEntry> {
-  const { page } = await requireRow(user, input.pageId, input.rowId, true);
-  const e = await entryOf(input.rowId, input.entryId);
-  if (e.kind === "mail") throw new HttpError(400, "Ungültige Eingabe.");
-  const at = input.at === undefined ? Number(e.at) : validAt(input.at);
-  const text = input.text === undefined ? e.text : cleanText(input.text);
-  await run("UPDATE record_entries SET at=?,text=?,updated_at=? WHERE id=?", at, text, Date.now(), e.id);
-  await refreshRecordContacts(page.id, [input.rowId]);
-  return present(await entryOf(input.rowId, e.id))!;
+  return await changing(user, input, async (pageId) => {
+    const e = await entryOf(input.rowId, input.entryId);
+    if (e.kind === "mail") throw new HttpError(400, "Ungültige Eingabe.");
+    const at = input.at === undefined ? Number(e.at) : validAt(input.at);
+    const text = input.text === undefined ? e.text : cleanText(input.text);
+    await run("UPDATE record_entries SET at=?,text=?,updated_at=? WHERE id=?", at, text, Date.now(), e.id);
+    await refreshRecordContacts(pageId, [input.rowId]);
+    return present(await entryOf(input.rowId, e.id))!;
+  });
 }
 
 export async function deleteRecordEntry(user: Identity, input: { pageId: string; rowId: string; entryId: string }) {
-  const { page } = await requireRow(user, input.pageId, input.rowId, true);
-  const e = await entryOf(input.rowId, input.entryId);
-  await run("DELETE FROM record_entries WHERE id=?", e.id);
-  await refreshRecordContacts(page.id, [input.rowId]);
-  return { ok: true };
+  return await changing(user, input, async (pageId) => {
+    const e = await entryOf(input.rowId, input.entryId);
+    await run("DELETE FROM record_entries WHERE id=?", e.id);
+    await refreshRecordContacts(pageId, [input.rowId]);
+    return { ok: true };
+  });
 }
 
 // ---- The workspace archive (modules/import-export/archive-extras.ts) ----
@@ -194,7 +208,8 @@ export async function deleteRecordEntry(user: Identity, input: { pageId: string;
 export const archivedEntrySchema = z.object({
   row_id: z.uuid(),
   kind: z.enum(ENTRY_KINDS),
-  at: z.number().int(),
+  // What a Date can hold: another number would break reading the history.
+  at: z.number().int().min(-8.64e15).max(8.64e15),
   text: z.string().max(ENTRY_TEXT_MAX).default(""),
   mail: z.record(z.string(), z.unknown()).optional(),
 });

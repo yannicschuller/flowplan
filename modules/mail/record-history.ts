@@ -7,7 +7,7 @@
 // contact and next step worked out from what this person may see. Comments
 // and changes come from their own routes; live mails only from the
 // browser (modules/mail/ui/record-mail-live.ts).
-import { all } from "@/modules/platform/db";
+import { all, one } from "@/modules/platform/db";
 import { requireRow } from "@/modules/record-access/require-row";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
@@ -16,7 +16,7 @@ import { linkedDated, type LinkedView } from "@/modules/databases/record-contact
 import { serialMailHistory, type SerialSend } from "./serial-mail";
 import { visibleFields } from "@/modules/record-access/visible-fields";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
-import { isContact, lastContact, nextStep, type ContentTask, type LinkedDated, type NextStep } from "@/modules/shared/record-contact";
+import { instantOf, lastContact, nextStep, type ContentTask, type LinkedDated, type NextStep } from "@/modules/shared/record-contact";
 import type { Identity } from "@/modules/shared/types";
 
 export type HistoryLinked = LinkedDated & { database: string };
@@ -30,6 +30,9 @@ export type RecordHistory = {
   lastContact: string | null;
   nextStep: NextStep | null;
 };
+
+// At most this many linked records show, the latest ones; all count for the dates.
+const LINKED_SHOWN = 500;
 
 export async function recordHistory(user: Identity, pageId: string, rowId: string, now = Date.now()): Promise<RecordHistory> {
   await requireRow(user, pageId, rowId);
@@ -55,6 +58,9 @@ export async function recordHistory(user: Identity, pageId: string, rowId: strin
     due: t.due,
     checked: !!t.checked,
   }));
-  const sources = { entries: entries.filter((e) => isContact(e.kind)).map((e) => ({ at: Date.parse(e.at) })), linked, tasks };
-  return { entries, serial, linked, tasks, lastContact: lastContact(sources, now), nextStep: nextStep(sources, now) };
+  // Of every entry, also those older than the ones shown.
+  const newest = await one<{ at: number | null }>("SELECT MAX(at) at FROM record_entries WHERE row_id=? AND kind<>'note' AND at<=?", rowId, now);
+  const sources = { entries: newest?.at == null ? [] : [{ at: Number(newest.at) }], linked, tasks };
+  const shown = linked.length > LINKED_SHOWN ? [...linked].sort((a, b) => instantOf(b.date) - instantOf(a.date)).slice(0, LINKED_SHOWN) : linked;
+  return { entries, serial, linked: shown, tasks, lastContact: lastContact(sources, now), nextStep: nextStep(sources, now) };
 }

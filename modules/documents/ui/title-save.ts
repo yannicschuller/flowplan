@@ -43,19 +43,30 @@ export function createTitleSaver(first: TitleField) {
   // The last title known to be saved: what a failed one falls back to, so
   // typing it again sends it again.
   let kept = first.title;
-  // The newest request: only its failure takes `sent` back.
+  // The newest request: only its failure takes `sent` back, and only its
+  // outcome is what the top bar says in the end.
   let newest = 0;
+  let newestFailed = false;
+  // The request `kept` comes from: an older one that ends later changes nothing.
+  let keptBy = 0;
   let inflight = 0;
   let chain = Promise.resolve();
 
   // A request came back.
   const settle = (next: { pageId: string; title: string }, request: number, ok: boolean) => {
     inflight--;
+    // A title of the page shown before fails on its own.
+    let failed = !ok;
     if (next.pageId === field.pageId) {
-      if (ok) kept = next.title;
-      else if (request === newest) sent = kept;
+      if (ok && request > keptBy) {
+        kept = next.title;
+        keptBy = request;
+      }
+      if (request === newest) newestFailed = !ok;
+      if (newestFailed) sent = kept;
+      failed = newestFailed;
     }
-    if (!ok) field.onState?.("failed");
+    if (failed) field.onState?.("failed");
     else if (!inflight && pending === null) field.onState?.("saved");
   };
 
@@ -78,6 +89,7 @@ export function createTitleSaver(first: TitleField) {
     if (waiting.pageId === field.pageId) sent = waiting.title;
     inflight++;
     const request = ++newest;
+    newestFailed = false;
     // One after the other: an older title never lands after a newer one.
     chain = chain.then(() => save(waiting, request));
   };
@@ -133,6 +145,7 @@ export function createTitleSaver(first: TitleField) {
       const body = JSON.stringify({ action: "page.update", pageId: next.pageId, patch: { title: next.title } });
       inflight++;
       const request = ++newest;
+      newestFailed = false;
       const send = async () => {
         let ok = false;
         try {

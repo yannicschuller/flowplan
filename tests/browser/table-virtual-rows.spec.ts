@@ -9,6 +9,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { z } from "zod";
 import type { JsonMembers } from "../../modules/shared/json-value";
 import { nextFrame } from "./frame-signals";
+import { searchPageMenu } from "./page-top-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const COUNT = 1200;
@@ -401,6 +402,7 @@ test("a long view inside a document is printed with its first 1,000 rows", async
   });
   await open(page, host);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await searchPageMenu(page, "Drucken / PDF");
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
   const copy = page.frameLocator("iframe.print-frame");
