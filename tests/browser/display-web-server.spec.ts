@@ -85,6 +85,10 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
   const roomId = ((await added.json()).rooms as { id: string; name: string }[]).find((r) => r.name === roomName)!.id;
   await act({ action: "save", id, name, kind: "room", roomId, appearance: "auto", lang: null, zone: "UTC" });
   const room = page.locator(".scene:last-child .room");
+  // Free: the playlist goes on until somebody touches the screen.
+  await expect.poll(async () => (await (await context.request.get(`${origin()}/api/display/state`)).json()).room?.name).toBe(roomName);
+  await page.waitForTimeout(2000);
+  await page.mouse.click(5, 5);
   await expect(room.locator(".room-name")).toHaveText(roomName, { timeout: 15_000 });
   await expect(room.locator(".code-card svg")).toBeVisible();
   const status = async () => (await (await context.request.get(`${origin()}/api/display/state`)).json()).room;

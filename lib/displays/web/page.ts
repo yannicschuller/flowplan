@@ -11,24 +11,27 @@ import type { Locale } from "../../i18n";
 import { displayTexts } from "./texts";
 import { DISPLAY_ASSETS } from "./assets";
 
-export const DISPLAY_POLICY = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self'",
-  "connect-src 'self'",
-  "worker-src 'self'",
-  "manifest-src 'self'",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
+// `media`: the media server's addresses (lib/calls/media-config.ts), for the
+// room's calls and shared screens.
+export const displayPolicy = (media: string[] = []) =>
+  [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self'",
+    `connect-src ${["'self'", ...media].join(" ")}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 
 const text = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function displayPage(locale: Locale, name: string, version: string) {
   // As text of an element, never as a script: "<" escaped, so no text ends it.
-  const data = JSON.stringify({ version, lang: locale, texts: displayTexts(locale) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ version, lang: locale, live: `/display/live.js?v=${DISPLAY_ASSETS.live}`, texts: displayTexts(locale) }).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="${text(locale)}" data-theme="dark">
 <head>

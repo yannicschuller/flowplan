@@ -21,14 +21,17 @@ export const TARGET = ["chrome68", "safari12", "firefox78"];
 const SUPPORTED = { destructuring: true };
 
 export async function displayFiles() {
-  const bundle = async (entry) => {
-    const { outputFiles } = await build({ entryPoints: [join(client, entry)], bundle: true, minify: true, format: "iife", target: TARGET, supported: SUPPORTED, legalComments: "none", charset: "utf8", write: false, absWorkingDir: root, logLevel: "error" });
+  const bundle = async (entry, more = {}) => {
+    const { outputFiles } = await build({ entryPoints: [join(client, entry)], bundle: true, minify: true, format: "iife", target: TARGET, supported: SUPPORTED, legalComments: "none", charset: "utf8", write: false, absWorkingDir: root, logLevel: "error", ...more });
     return outputFiles[0].text;
   };
   const files = { "display.js": await bundle("main.ts"), "display.css": await bundle("display.css"), "sw.js": await bundle("sw.ts") };
+  // With LiveKit's client, whose licence stays in it. "globalThis" is younger
+  // than the oldest browsers.
+  files["live.js"] = await bundle("live.ts", { legalComments: "eof", define: { globalThis: "window" }, supported: { ...SUPPORTED, bigint: true } });
   const version = (name) => createHash("sha256").update(files[name]).digest("hex").slice(0, 12);
   const out = Object.fromEntries(Object.entries(files).map(([name, text]) => [`public/display/${name}`, text]));
-  out["lib/displays/web/assets.ts"] = `// Written by scripts/display-page.mjs: the versions of public/display/*.\nexport const DISPLAY_ASSETS = ${JSON.stringify({ js: version("display.js"), css: version("display.css") }, null, 2).replace(/"(\w+)":/g, "$1:")};\n`;
+  out["lib/displays/web/assets.ts"] = `// Written by scripts/display-page.mjs: the versions of public/display/*.\nexport const DISPLAY_ASSETS = ${JSON.stringify({ js: version("display.js"), css: version("display.css"), live: version("live.js") }, null, 2).replace(/"(\w+)":/g, "$1:")};\n`;
   return out;
 }
 

@@ -1435,3 +1435,205 @@ td {
     animation: none;
   }
 }
+
+/* ---- Calls and shared screens (§8) ---- */
+
+.portrait .guest-codes {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: top;
+}
+.portrait .guest-codes .share-how {
+  flex: none;
+  width: calc(var(--u) * 20);
+}
+.portrait .share-code {
+  font-size: var(--text-l);
+}
+.share-how {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.share-how .title {
+  font-weight: 600;
+}
+.share-how .text {
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: break-word;
+}
+.share-code {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.call,
+.watch {
+  display: flex;
+  flex-direction: column;
+}
+.call-stage {
+  position: relative;
+}
+.call-stage,
+.stage-people,
+.watch-screen {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.watch-screen > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.shared-screen {
+  position: relative;
+  flex: 4 1 0;
+  min-width: 0;
+  border-radius: var(--radius);
+  background: #000000;
+  overflow: hidden;
+}
+.cast {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.seat {
+  width: calc(100% / var(--columns, 1));
+  height: calc(100% / var(--rows, 1));
+  padding: var(--space-1);
+}
+.portrait .shared {
+  flex-direction: column;
+}
+.portrait .shared .seat {
+  width: 25%;
+  height: 50%;
+}
+.seat-in {
+  position: relative;
+  height: 100%;
+  border: calc(var(--u) * 0.3) solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.speaking .seat-in {
+  border-color: var(--accent-mark);
+}
+.seat.more,
+.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.face,
+.camera {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.camera {
+  background: #000000;
+  object-fit: cover;
+}
+.seat-name {
+  position: absolute;
+  bottom: var(--space-1);
+  left: var(--space-1);
+  max-width: calc(100% - var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--u) * 0.4);
+  background: rgba(0, 0, 0, 0.7);
+  color: #ffffff;
+  font-size: var(--text-s);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.call-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: var(--space-2);
+}
+.call-bar > * + * {
+  margin-left: var(--space-3);
+}
+.call-bar button.on {
+  border-color: var(--accent-mark);
+}
+.call-note,
+.call-code {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.recording {
+  display: flex;
+  align-items: center;
+  color: var(--busy);
+  font-weight: 600;
+}
+.recording::before {
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--busy);
+  content: "";
+}
+.caption {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 10%;
+  right: 10%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.8);
+  color: #ffffff;
+  font-size: var(--text-l);
+  text-align: center;
+}
+.question {
+  position: absolute;
+  top: 0;
+  left: 15%;
+  right: 15%;
+  padding: var(--space-3);
+  border: calc(var(--u) * 0.15) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.question-text {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-l);
+}
+.ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.ask-text {
+  max-width: calc(var(--u) * 70);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}

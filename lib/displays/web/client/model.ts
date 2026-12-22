@@ -17,12 +17,16 @@ export type State = {
   message: Message | null;
   room: Room | null;
   playlist: { rotateSeconds: number; items: PlaylistItem[]; until: number | null };
-  // §7 to §9: not shown by this page yet.
+  // §7 and §9: not shown by this page yet.
   present: unknown;
-  call: unknown;
-  share: unknown;
-  features: { book: boolean; checkin: boolean };
+  // The call the room is in, on every display of the room.
+  call: { callId: string; title: string; since: number } | null;
+  share: Share | null;
+  features: { book: boolean; checkin: boolean; calls?: boolean; screenShare?: boolean };
 };
+export type Share = { code: string; url: string; expiresAt: number; active: { name: string; media: { url: string; token: string; expiresAt: number } } | null };
+export type Recording = { status: "asking" | "recording" | "stopping"; kind: "av" | "audio"; by: string | null };
+export type CallEvent = { callId: string; type: string; name?: string; text?: string; recording?: Recording | null };
 export type Content = RenderedContent & { id: string };
 
 // What stands on the stage. `layout` runs once it is in the document (sizes

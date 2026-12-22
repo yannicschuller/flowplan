@@ -6,18 +6,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { displayPage, DISPLAY_POLICY } from "../lib/displays/web/page";
+import { displayPage, displayPolicy } from "../lib/displays/web/page";
 import { displayTexts } from "../lib/displays/web/texts";
 import { nextChange, sceneOf } from "../lib/displays/web/client/scene";
 import { ensureCatalog } from "../lib/i18n-catalogs-server";
 import { LOCALES, type Locale } from "../lib/i18n";
-import { AT, booking, room, state } from "../scripts/gallery/display-seed";
+import { AT, booking, room, share, state } from "../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 const kind = (more: Parameters<typeof state>[0], playable = true, asked = false) => sceneOf(state(more, ["page"]), AT, playable, asked).kind;
 const urgent = { id: "m", text: "Fire", level: "urgent" as const, until: AT + MINUTE };
 
-test("the order of §3: urgent message, power, booking, playlist, room or welcome", () => {
+test("the order of §3: urgent message, call, screen, power, booking, playlist, room or welcome", () => {
   const off = { power: { on: false, until: null } };
   assert.equal(kind({ ...off, message: urgent, room: room(booking()) }), "message");
   assert.equal(kind({ ...off, message: { ...urgent, until: AT - 1 } }), "off", "over");
@@ -32,11 +32,18 @@ test("the order of §3: urgent message, power, booking, playlist, room or welcom
   assert.equal(kind({}, false), "welcome");
   assert.equal(kind({ display: { id: "d", name: "Foyer", kind: "wall" }, room: room(null) }, false), "welcome");
   // What this page does not show yet changes nothing.
-  assert.equal(kind({ present: { id: "p" }, call: { callId: "c" }, share: { code: "1" } }), "playlist");
+  assert.equal(kind({ present: { id: "p" } }), "playlist");
+  // The room's call on another display, a code nobody used: no scene of its own.
+  assert.equal(kind({ call: { callId: "c", title: "Meeting", since: AT }, share: share() }), "playlist");
+  assert.equal(kind({ ...off, share: share("Laptop of Ben") }), "share");
+  const calling = (more: Parameters<typeof state>[0]) => sceneOf(state(more, ["page"]), AT, true, false, true).kind;
+  assert.equal(calling({ ...off, share: share("Laptop of Ben") }), "call");
+  assert.equal(calling({ message: urgent }), "message");
 });
 test("the state is read again when it says that something changes", () => {
   assert.equal(nextChange(state()), Infinity);
   assert.equal(nextChange(state({ power: { on: true, until: AT + 5 }, message: { ...urgent, until: AT + 3 } })), AT + 3);
+  assert.equal(nextChange(state({ share: { ...share(), expiresAt: AT + 9 } })), AT + 9, "a new code");
   assert.equal(nextChange(state({ power: { on: true, until: AT - 5 }, room: room(booking({ checkin: { required: true, done: false, by: AT + 2 } })) })), AT + 2);
 });
 
@@ -75,7 +82,8 @@ test("the page: its own files, no inline style or script, texts that end no elem
   const data = /id="display-data">([\s\S]*?)<\/script>/.exec(html)![1];
   assert.ok(!data.includes("<"));
   assert.equal(JSON.parse(data).texts.free, "Free");
-  assert.doesNotMatch(DISPLAY_POLICY, /unsafe|https:|\*/);
+  assert.doesNotMatch(displayPolicy(), /unsafe|https:|\*/);
+  assert.match(displayPolicy(["wss://lk.example", "https://lk.example"]), /; connect-src 'self' wss:\/\/lk\.example https:\/\/lk\.example;/);
 });
 test("every language has the display's texts with their placeholders", async () => {
   const english = displayTexts("en") as Record<string, string>;

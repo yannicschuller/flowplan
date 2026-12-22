@@ -177,3 +177,81 @@ export async function routeDisplay(page: Page, first: State | null): Promise<Dis
   );
   return server;
 }
+
+/* ---------- A call and a shared screen without a media server (§8) ---------- */
+
+// Instead of public/display/live.js: the people and screens a test names,
+// with drawn pictures. window.__live says what the page asked of it.
+export type Cast = { me: string; people?: string[]; cameras?: string[]; speaking?: string; screens?: { name: string; own?: boolean }[]; more?: number; noMicrophone?: boolean };
+function fakeLive(cast: Cast) {
+  const drawn = (name: string, wide: boolean, at: number) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [1280, 720];
+    const g = canvas.getContext("2d")!;
+    const draw = () => {
+      g.fillStyle = wide ? "#f4f2ee" : ["#31506b", "#5a4a78", "#3d6654", "#7a4f3f"][at % 4];
+      g.fillRect(0, 0, 1280, 720);
+      g.fillStyle = wide ? "#2b2a33" : "#e8c9ad";
+      if (wide) {
+        g.font = "600 56px sans-serif";
+        g.fillText("Quarterly figures", 90, 130);
+        [220, 340, 300, 460].forEach((height, i) => g.fillRect(120 + i * 270, 640 - height, 170, height));
+      } else {
+        g.beginPath();
+        g.arc(640, 300, 130, 0, 7);
+        g.ellipse(640, 720, 280, 240, 0, 0, 7);
+        g.fill();
+      }
+    };
+    draw();
+    // A canvas gives a picture only when it is drawn again.
+    setInterval(draw, 200);
+    return canvas.captureStream(5).getVideoTracks()[0];
+  };
+  const it = { mic: false, cam: false, closed: 0, connects: [] as string[], on: null as { change(): void; lost(): void } | null, cast };
+  const tracks = new Map<string, MediaStreamTrack>();
+  const track = (name: string, wide: boolean, at = 0) => {
+    const key = `${name} ${wide}`;
+    if (!tracks.has(key)) tracks.set(key, drawn(name, wide, at));
+    return tracks.get(key)!;
+  };
+  (window as any).__live = it;
+  (window as any).flowplanLive = async (media: { token: string }, on: { change(): void; lost(): void }) => {
+    it.connects.push(media.token);
+    it.on = on;
+    [it.mic, it.cam] = [false, false];
+    return {
+      seen: () => ({
+        people: [{ id: "me", name: it.cast.me, speaking: false, camera: it.cam ? track(it.cast.me, false) : null }].concat(
+          (it.cast.people || []).map((name, i) => ({ id: name, name, speaking: it.cast.speaking === name, camera: (it.cast.cameras || []).indexOf(name) >= 0 ? track(name, false, i + 1) : null })),
+        ),
+        screens: (it.cast.screens || []).map((s) => ({ id: s.name, name: s.name, own: !!s.own, track: track(s.name, true) })),
+        more: it.cast.more || 0,
+      }),
+      mine: () => ({ mic: it.mic, cam: it.cam, may: true }),
+      microphone: async (wanted: boolean) => {
+        if (it.cast.noMicrophone) throw new Error("NotFoundError");
+        it.mic = wanted;
+        on.change();
+      },
+      camera: async (wanted: boolean) => {
+        it.cam = wanted;
+        on.change();
+      },
+      play: () => {},
+      close: () => void it.closed++,
+    };
+  };
+}
+export async function routeLive(page: Page, cast: Cast) {
+  await page.route("**/display/live.js*", (route) => route.fulfill({ contentType: "text/javascript", body: `(${fakeLive.toString().replace(/__name\([^;]*\);/g, "")})(${JSON.stringify(cast)});` }));
+}
+export const CALL_FEATURES = { book: true, checkin: true, calls: true, screenShare: true };
+export const callBooking = (more: Partial<Booking> = {}) => booking({ join: { kind: "flowplan", available: true }, ...more });
+export const joined = (more: Record<string, unknown> = {}) => ({ callId: "call", title: "Sprint planning", media: { url: "wss://livekit.example", token: "t", expiresAt: 0 }, me: "room", publish: { microphone: true, camera: true, screen: false }, captions: false, recording: null, ...more });
+export const share = (active: string | null = null, room = "share.1"): NonNullable<State["share"]> => ({
+  code: "482193",
+  url: "https://flowplan.example/share-screen/482193",
+  expiresAt: AT + 15 * MINUTE,
+  active: active ? { name: active, media: { url: "wss://livekit.example", token: `x.${Buffer.from(JSON.stringify({ video: { room } })).toString("base64url")}.${Math.random()}`, expiresAt: AT + 240 * MINUTE } } : null,
+});

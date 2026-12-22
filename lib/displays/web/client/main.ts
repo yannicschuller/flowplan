@@ -4,6 +4,7 @@
 // the document, nothing kept that the playlist does not name any more.
 import type { DisplayTexts } from "../texts";
 import { Failure, request, setRequestLang, uuid, type Answer } from "./api";
+import { Call, setLiveSource, Watch } from "./call";
 import { hour, jumped, longDate, now, say, setLocale, setTexts, sync, time } from "./clock";
 import { contentView } from "./content";
 import { clear, h } from "./dom";
@@ -26,9 +27,10 @@ const POLL_MS = 60_000,
   SHIFT_MS = 3 * 60_000,
   FADE_MS = 500;
 
-const data = JSON.parse(document.getElementById("display-data")!.textContent || "{}") as { version: string; lang: string; texts: DisplayTexts };
+const data = JSON.parse(document.getElementById("display-data")!.textContent || "{}") as { version: string; lang: string; live: string; texts: DisplayTexts };
 setTexts(data.texts);
 setRequestLang(data.lang);
+setLiveSource(data.live);
 setLocale({ lang: data.lang, zone: "UTC", hour12: false });
 
 const root = document.documentElement;
@@ -202,7 +204,7 @@ function paint() {
   mode.lost = clock - contact > LOST_ROOM_MS;
   if (sure && clock > sure) sure = 0;
   mode.sure = sure > 0;
-  const scene: Scene = sceneOf(state, at, items().some(usable), asked > clock);
+  const scene: Scene = sceneOf(state, at, items().some(usable), asked > clock, call.phase !== "none");
   mount.classList.toggle("off", scene.kind === "off");
   if (scene.kind !== "playlist" && standing && standing.key.startsWith("item ")) item = null;
   switch (scene.kind) {
@@ -213,12 +215,18 @@ function paint() {
         show(`message ${scene.message.id}`, { el });
       }
       break;
+    case "call":
+      if (key() !== call.key) show(call.key, call.view(), !key().startsWith("call "), header(call.title || (state.room ? state.room.name : "")));
+      break;
+    case "share":
+      if (key() !== watch.key) show(watch.key, watch.view(state.share!.active!.name));
+      break;
     case "off":
       if (key() !== "off") show("off", { el: h("div", "black") }, false);
       break;
     case "room": {
       const next = `room ${roomKey(state, mode, at)}`;
-      if (key() !== next) show(next, roomView(state, mode, at, press, askEnd), !key().startsWith("room "), h("div", "head", brand(), h("div", "head-clock", time(at))));
+      if (key() !== next) show(next, roomView(state, mode, at, press, askEnd, (booking) => void call.join(booking)), !key().startsWith("room "), h("div", "head", brand(), h("div", "head-clock", time(at))));
       break;
     }
     case "playlist":
@@ -305,6 +313,17 @@ async function press(action: string, body: Record<string, unknown>) {
   }
 }
 
+/* ---------- Calls and shared screens (§8) ---------- */
+
+const page = { changed: () => paint(), tell, trouble: (failure: Failure) => trouble(failure), share: () => (state && state.features.screenShare ? state.share : null) };
+const call = new Call(page);
+const watch = new Watch(page, () => {
+  // The token to watch with is no change of the state (its ETag).
+  stateTag = null;
+  void read();
+});
+window.addEventListener("pagehide", () => call.gone());
+
 /* ---------- Reading ---------- */
 
 function reached(answer: Answer) {
@@ -366,6 +385,7 @@ function apply(next: State) {
   const ids = new Set(next.playlist.items.map((i) => i.id));
   for (const id of Array.from(contents.keys())) if (!ids.has(id)) contents.delete(id);
   if (dead.size > 100) dead.clear();
+  watch.follow(next.share);
   loadAll();
   keep(next, Array.from(contents.values()));
   paint();
@@ -429,11 +449,12 @@ const events = new Events(
       name.textContent = state.display.name;
       name.hidden = false;
       nameUntil = performance.now() + 10_000;
-    } else if (event === "reload") {
+    } else if (event === "call") call.event(value);
+    else if (event === "reload") {
       forget();
       setTimeout(() => location.reload(), 500);
     }
-    // `present`, `notes` and `call` (§7 to §9) come with their views.
+    // `present` and `notes` (§7, §9) come with their views.
   },
   () => void read(),
 );
@@ -473,6 +494,8 @@ function switchedOff() {
 }
 function leave() {
   paired = off = false;
+  call.drop();
+  watch.drop();
   state = null;
   stateTag = null;
   item = null;
@@ -526,7 +549,7 @@ let checking = false;
 async function renew() {
   if (checking || !state || mode.busy) return;
   const up = performance.now() - startedAt;
-  const quiet = key() === "off" || (!asked && !(state.room && state.room.current));
+  const quiet = key() === "off" || (!asked && call.phase === "none" && !state.share?.active && !(state.room && state.room.current));
   const night = up > 20 * 3_600_000 && hour() >= 2 && hour() < 5;
   if (!quiet || !(night || (outdated && up > 60_000))) return;
   checking = true;
@@ -678,6 +701,8 @@ function tick() {
     void beat();
     void renew();
   }
+  call.tick();
+  watch.tick();
   shift();
   void stayAwake();
   paint();
