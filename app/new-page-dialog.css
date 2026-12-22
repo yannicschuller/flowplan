@@ -340,7 +340,7 @@
     height: 66px;
   }
   .np-type span {
-    font-size: var(--text-xs);
+    font-size: var(--caption-text);
   }
   .np-segmented label {
     padding: 7px 8px;

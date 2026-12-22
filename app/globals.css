@@ -92,6 +92,9 @@
   --display-lg: 34px;
   --display-xl: 42px;
   --badge-text: 10px;
+  /* Captions under icons side by side: they stay small on phones too, or they
+     would touch each other. */
+  --caption-text: 11px;
   --font-ui: "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     "Noto Sans SC", sans-serif;
@@ -1795,18 +1798,18 @@ a.icon-button {
   align-items: center;
   padding-left: 21px;
   color: var(--paint-violet-55);
-  background: var(--paint-grey-95-2);
+  background: var(--paint-violet-95);
 }
 .illustration-1 {
-  background: var(--paint-grey-95);
+  background: var(--paint-green-95);
   color: var(--paint-green-65);
 }
 .illustration-2 {
-  background: var(--paint-grey-95);
+  background: var(--paint-orange-95);
   color: var(--paint-yellow-70-2);
 }
 .illustration-3 {
-  background: var(--paint-grey-95);
+  background: var(--paint-violet-95);
   color: var(--paint-violet-65);
 }
 .recent-illustration > svg {
@@ -1927,7 +1930,7 @@ a.icon-button {
   color: var(--paint-blue-65);
 }
 .quick-icon.orange {
-  background: var(--paint-grey-95);
+  background: var(--paint-orange-95);
   color: var(--paint-orange-75);
 }
 .quick-icon.green {
@@ -9334,7 +9337,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   color-scheme: dark;
 }
 [data-theme="dark"] .recent-illustration {
-  background: var(--paint-grey-25);
+  background: var(--paint-blue-25);
   color: var(--paint-blue-70-2);
 }
 [data-theme="dark"] .illustration-1 {
@@ -9346,7 +9349,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   color: var(--paint-orange-75);
 }
 [data-theme="dark"] .illustration-3 {
-  background: var(--paint-grey-25);
+  background: var(--paint-violet-25);
   color: var(--paint-violet-70);
 }
 [data-theme="dark"] .mini-document,
@@ -19955,7 +19958,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: inherit;
 }
 .live-strip-head.error .live-strip-icon {
-  background: var(--paint-grey-95);
+  background: var(--paint-red-95-2);
   color: var(--danger);
 }
 .live-strip-items {
@@ -25300,7 +25303,7 @@ h3 .block-reactions {
   font-size: var(--text-md);
 }
 .notebook-audio-bar.is-error {
-  background: var(--paint-grey-95);
+  background: var(--paint-red-95-2);
   color: var(--paint-red-40-2);
 }
 :root[data-theme="dark"] .notebook-audio-bar.is-error {
@@ -38036,7 +38039,7 @@ td.ai-filled {
   box-shadow:
     inset -1px 0 0 var(--border),
     8px 0 12px -8px var(--shade-25),
-    var(--foot-lines, 0 0 var(--shade-4));
+    var(--foot-lines, 0 0 transparent);
 }
 /* Sticky header row (#287): while the table's top has scrolled past the
    top of its pane, the header cells move down with it (--sticky-head-y,
@@ -38240,7 +38243,7 @@ td.ai-filled {
     box-shadow:
       inset -1px 0 0 var(--border),
       8px 0 12px -8px var(--shade-25),
-      var(--foot-lines, 0 0 var(--shade-4));
+      var(--foot-lines, 0 0 transparent);
   }
   .data-table-scroll.scrolled-x .sticky-col-more.sticky-col-end {
     box-shadow: var(--foot-lines, none);
@@ -39384,7 +39387,7 @@ tr:hover .row-open-mark,
     color: var(--muted);
     /* Five captions side by side in 78 px each: at 14 px "Posteingang"
        and "Navigation" would be cut off, so they keep 11 px (#639). */
-    font-size: var(--text-xs);
+    font-size: var(--caption-text);
     font-weight: 500;
     line-height: 1.1;
     -webkit-tap-highlight-color: transparent;

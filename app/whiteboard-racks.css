@@ -332,7 +332,7 @@
 }
 .wb-rack-totals .over {
   border-color: var(--paint-red-80-3);
-  background: var(--paint-grey-95);
+  background: var(--paint-red-95-2);
 }
 [data-theme="dark"] .wb-rack-totals .over {
   background: rgba(250, 82, 82, 0.12);

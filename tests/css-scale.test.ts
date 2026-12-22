@@ -50,7 +50,7 @@ test("the scale tokens are defined in :root, six type steps and no half steps", 
   const expect = {
     "radius-xs": "4px", "radius-sm": "6px", "radius-md": "8px", "radius-lg": "12px", "radius-full": "999px",
     "text-xs": "11px", "text-sm": "12px", "text-md": "13px", "text-base": "14px", "text-lg": "16px", "text-xl": "20px",
-    "display-sm": "24px", "display-md": "28px", "display-lg": "34px", "display-xl": "42px", "badge-text": "10px",
+    "display-sm": "24px", "display-md": "28px", "display-lg": "34px", "display-xl": "42px", "badge-text": "10px", "caption-text": "11px",
     "control-sm": "28px", "control-md": "32px", "control-lg": "36px", "control-touch": "44px",
     "space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px", "space-5": "20px", "space-6": "24px", "space-7": "28px", "space-8": "32px",
   };

@@ -40,6 +40,7 @@
   --light-90: #ffffffe5;
   --paint-blue-20: #111827;
   --paint-blue-25-a31: #17243850;
+  --paint-blue-25: #1f2233;
   --paint-blue-30: #273449;
   --paint-blue-30-a80: #1f2937cc;
   --paint-blue-35: #2b3a67;
@@ -89,6 +90,7 @@
   --paint-green-80: #94d5a5;
   --paint-green-80-2: #6fdc9b;
   --paint-green-85: #0f0;
+  --paint-green-95: #eef1ed;
   --paint-grey-15: #0f0e13;
   --paint-grey-20: #16151b;
   --paint-grey-25: #24232b;
@@ -107,7 +109,7 @@
   --paint-grey-85: #c3c7d1;
   --paint-grey-90: #d2d6dd;
   --paint-grey-90-2: #dee2e6;
-  --paint-grey-95: #fcf1f1;
+  --paint-grey-95: #f3f4f5;
   --paint-grey-95-2: #e9e9ec;
   --paint-grey-95-3: #edf3ff;
   --paint-grey-95-4: #e8f5ee;
@@ -131,6 +133,7 @@
   --paint-orange-80-2: #ff9a5c;
   --paint-orange-85: #eabe87;
   --paint-orange-85-2: #ffb08f;
+  --paint-orange-95: #f8f0e7;
   --paint-pink-60: #d6336c;
   --paint-pink-70-a22: #d878ad38;
   --paint-pink-75: #ff7d9c;
@@ -166,10 +169,12 @@
   --paint-red-80-3: #ffa8a8;
   --paint-red-85: #ffb4bb;
   --paint-red-95: #ffe3e3;
+  --paint-red-95-2: #fcf1f1;
   --paint-teal-70: #83a8a0;
   --paint-teal-70-2: #15aabf;
   --paint-teal-90: #0ff;
   --paint-violet-30-a85: #2a2d38d8;
+  --paint-violet-25: #231f30;
   --paint-violet-35: #3a3843;
   --paint-violet-40: #4a4855;
   --paint-violet-55: #5a60c9;
@@ -182,6 +187,7 @@
   --paint-violet-70: #a898cf;
   --paint-violet-70-2: #9a96a3;
   --paint-violet-80: #c9a4ea;
+  --paint-violet-95: #edecf8;
   --paint-yellow-30: #3a2c14;
   --paint-yellow-35: #4d3f17;
   --paint-yellow-40: #5a4720;
