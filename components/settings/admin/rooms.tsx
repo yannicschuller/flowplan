@@ -3,7 +3,7 @@
 // instance's meeting rooms – name, seats, equipment, where they are, which
 // workspaces book them, the check-in and booking at the display.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, MapPin, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, CalendarBlank, MapPin, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import type { AdminRoom } from "@/lib/rooms/types";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
@@ -16,12 +16,15 @@ import { Modal, api } from "../../ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs } from "./parts";
+import { RoomCalendarDialog, calendarLine, calendarNote } from "./room-calendar";
 import { QrCodes, qrReady } from "./qr-codes";
 import "@/app/rooms.css";
 
 type Data = { rooms: AdminRoom[]; workspaces: { id: string; name: string }[]; equipment: string[] };
-type Draft = Omit<AdminRoom, "id" | "upcoming" | "source"> & { id: string | null };
+type Draft = Omit<AdminRoom, "id" | "upcoming" | "source" | "calendar"> & { id: string | null };
 const MAX_MINUTES = [0, 15, 30, 60, 90, 120, 240];
+
+const draftOf = ({ upcoming: _upcoming, source: _source, calendar: _calendar, ...room }: AdminRoom): Draft => room;
 
 export default function RoomsSection() {
   const t = useT();
@@ -31,6 +34,7 @@ export default function RoomsSection() {
   errorRef.current = onError;
   const [data, setData] = useState<Data | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [calendarRoom, setCalendarRoom] = useState<string | null>(null);
   const [saveState, run] = useSaveState();
   const load = useCallback(async () => {
     try {
@@ -52,10 +56,15 @@ export default function RoomsSection() {
     void post({ action: "order", ids });
   };
   const n = data.rooms.length;
+  const troubled = data.rooms.filter((r) => r.calendar && calendarNote(t, r.calendar)).length;
+  const calendarOf = data.rooms.find((r) => r.id === calendarRoom);
   return (
     <>
       <AdminStatus
-        items={[n ? { tone: "ok", label: n === 1 ? t("1 Raum", "1 room") : t(`${n} Räume`, `${n} rooms`) } : { tone: "off", label: t("Keine Räume", "No rooms") }]}
+        items={[
+          ...(troubled ? [{ tone: "warn" as const, label: troubled === 1 ? t("1 Raumkalender prüfen", "Check 1 room calendar") : t(`${troubled} Raumkalender prüfen`, `Check ${troubled} room calendars`) }] : []),
+          n ? { tone: "ok", label: n === 1 ? t("1 Raum", "1 room") : t(`${n} Räume`, `${n} rooms`) } : { tone: "off", label: t("Keine Räume", "No rooms") },
+        ]}
         action={<FixLink href={docs("rooms")}>{t("Anleitung", "Guide")}</FixLink>}
       >
         {t("Mitglieder buchen Räume in Meetings und Kalendereinträgen. Jeder Raum ist zur selben Zeit nur einmal vergeben.", "Members book rooms in meetings and calendar records. Each room is given out only once at a time.")}
@@ -87,6 +96,8 @@ export default function RoomsSection() {
                 <div className="ws-item-text">
                   <strong>{r.name}</strong>
                   <small>{[seats(t, r.capacity), roomDetails(t, r), r.allWorkspaces ? "" : r.workspaces.length === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${r.workspaces.length} Arbeitsbereiche`, `${r.workspaces.length} workspaces`)].filter(Boolean).join(" · ")}</small>
+                  {r.calendar && <small>{calendarLine(t, r.calendar)}</small>}
+                  {r.calendar && calendarNote(t, r.calendar) && <small className="room-taken">{calendarNote(t, r.calendar)}</small>}
                 </div>
                 <div className="ws-item-controls">
                   <button type="button" className="icon-button" disabled={i === 0} aria-label={t(`${r.name} nach oben`, `Move ${r.name} up`)} onClick={() => move(i, -1)}>
@@ -95,7 +106,10 @@ export default function RoomsSection() {
                   <button type="button" className="icon-button" disabled={i === n - 1} aria-label={t(`${r.name} nach unten`, `Move ${r.name} down`)} onClick={() => move(i, 1)}>
                     <ArrowDown size={16} aria-hidden />
                   </button>
-                  <button type="button" className="icon-button" aria-label={t(`${r.name} bearbeiten`, `Edit ${r.name}`)} onClick={() => setDraft(r)}>
+                  <button type="button" className="icon-button" aria-label={t(`Externer Kalender von ${r.name}`, `External calendar of ${r.name}`)} title={t("Externer Kalender", "External calendar")} onClick={() => setCalendarRoom(r.id)}>
+                    <CalendarBlank size={16} aria-hidden />
+                  </button>
+                  <button type="button" className="icon-button" aria-label={t(`${r.name} bearbeiten`, `Edit ${r.name}`)} onClick={() => setDraft(draftOf(r))}>
                     <PencilSimple size={16} aria-hidden />
                   </button>
                   <button
@@ -129,6 +143,7 @@ export default function RoomsSection() {
           </EmptyState>
         )}
       </SettingGroup>
+      {calendarOf && <RoomCalendarDialog key={calendarOf.id} room={calendarOf} onChange={(rooms) => setData({ ...data, rooms })} onClose={() => setCalendarRoom(null)} />}
       {draft && (
         <RoomDialog
           draft={draft}

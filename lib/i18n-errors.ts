@@ -286,6 +286,17 @@ const exact: Record<string, string> = {
   "Zu dieser Zeit findet kein Termin der Serie statt.": "No meeting of the series takes place at this time.",
   // Meeting rooms (#1472, lib/rooms/).
   "Diesen Raum gibt es nicht (mehr).": "This room does not exist (any more).",
+  // External calendars of rooms (lib/rooms/external.ts).
+  "Dieser Raum hat keinen externen Kalender.": "This room has no external calendar.",
+  "In diesen Kalender darf Flowplan nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.": "Flowplan may not write to this calendar. Choose another one or switch writing off.",
+  "In diesen Kalender darf Flowplan nicht schreiben.": "Flowplan may not write to this calendar.",
+  "Dieses Konto hat keine Kalender.": "This account has no calendars.",
+  "Mit einem Demokonto lassen sich keine Kalender verbinden.": "A demo account can't connect calendars.",
+  "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt.": "The CalDAV server refused the username or app password.",
+  "Der Kalender ist zu groß.": "The calendar is too large.",
+  "Diese Adresse ist nicht erlaubt.": "This address is not allowed.",
+  "Unter dieser Adresse gibt es keinen Kalender.": "There is no calendar at this address.",
+  "Der Kalenderserver erlaubt den Zugriff nicht.": "The calendar server doesn't allow access.",
   "Der Raum ist zu dieser Zeit schon belegt. Wähle eine andere Zeit oder einen anderen Raum.": "The room is already taken at this time. Choose another time or another room.",
   "Der Raum ist zu einigen Zeiten der Serie schon belegt. Buche ihn nur für die freien Termine oder wähle einen anderen Raum.": "The room is already taken at some times of the series. Book it only for the free ones, or choose another room.",
   "Das geht gerade nicht.": "That is not possible right now.",

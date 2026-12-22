@@ -2590,6 +2590,19 @@ export function migrateRooms(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS room_rows_delete AFTER DELETE ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=OLD.id; END;
     CREATE TRIGGER IF NOT EXISTS room_pages_trash AFTER UPDATE OF deleted_at ON pages BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.id; END;
     CREATE TRIGGER IF NOT EXISTS room_views_update AFTER UPDATE OF fields,views ON databases BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.page_id; END;`);
+  // External calendars of rooms (lib/rooms/external.ts): the connection (its
+  // address and credentials sealed), what of Flowplan's bookings it wrote
+  // there, and the times read from it as slots of one booking per room.
+  // room_calendars has no foreign key: a connection that ends (closing) still
+  // takes its own events out of the other calendar, also after the room.
+  const has = (table: string, name: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === name);
+  if (!has("room_bookings", "external")) d.exec("ALTER TABLE room_bookings ADD COLUMN external INTEGER NOT NULL DEFAULT 0");
+  if (!has("room_slots", "title")) d.exec("ALTER TABLE room_slots ADD COLUMN title TEXT");
+  if (!has("room_slots", "organizer")) d.exec("ALTER TABLE room_slots ADD COLUMN organizer TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS room_calendars(id TEXT PRIMARY KEY,room_id TEXT NOT NULL,kind TEXT NOT NULL,secret TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',host TEXT NOT NULL DEFAULT '',show_details INTEGER NOT NULL DEFAULT 0,writes INTEGER NOT NULL DEFAULT 0,closing INTEGER NOT NULL DEFAULT 0,ctag TEXT NOT NULL DEFAULT '',skipped INTEGER NOT NULL DEFAULT 0,read_at INTEGER,synced_at INTEGER,next_at INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,lease INTEGER NOT NULL DEFAULT 0,error TEXT,created_at INTEGER NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS room_calendars_room ON room_calendars(room_id) WHERE closing=0;
+    CREATE UNIQUE INDEX IF NOT EXISTS room_bookings_external ON room_bookings(room_id) WHERE external=1;
+    CREATE TABLE IF NOT EXISTS room_exports(calendar_id TEXT NOT NULL REFERENCES room_calendars(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,href TEXT NOT NULL DEFAULT '',etag TEXT NOT NULL DEFAULT '',start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,title TEXT NOT NULL DEFAULT '',rewrites INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(calendar_id,slot_id));`);
 }
 // display_presentations: one per display. Bound to the session it was
 // started from: signing out ends it (ON DELETE CASCADE). `slide`: the slide

@@ -8,6 +8,7 @@ import { requireAdmin } from "../permissions";
 import { validZone } from "../date-values";
 import type { Identity } from "../types";
 import { qrFits } from "../qr";
+import { calendarStatus, closeCalendar } from "./external-store";
 import { tellOrganizer } from "./notify";
 import { ROOM_TEXTS, equipmentOf, guestQrOf, lockRoom, roomChanged, roomRow, MINUTE, type BookingRow, type RoomRow } from "./store";
 import { EQUIPMENT, type AdminRoom } from "./types";
@@ -38,7 +39,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("order"), ids: z.array(uuid).max(MAX_ROOMS) }),
 ]);
 
-function requireRoomAdmin(user: Identity) {
+export function requireRoomAdmin(user: Identity) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht möglich.");
   requireAdmin(user);
 }
@@ -46,8 +47,9 @@ export async function adminRooms(user: Identity, now = Date.now()): Promise<{ ro
   requireRoomAdmin(user);
   const links = await all<{ room_id: string; workspace_id: string }>("SELECT room_id,workspace_id FROM room_workspaces");
   const counts = new Map(
-    (await all<{ room_id: string; n: number }>("SELECT room_id,COUNT(DISTINCT booking_id) n FROM room_slots WHERE state='booked' AND end_ms>? GROUP BY room_id", now)).map((c) => [c.room_id, Number(c.n)]),
+    (await all<{ room_id: string; n: number }>("SELECT s.room_id,COUNT(DISTINCT s.booking_id) n FROM room_slots s JOIN room_bookings b ON b.id=s.booking_id WHERE b.external=0 AND s.state='booked' AND s.end_ms>? GROUP BY s.room_id", now)).map((c) => [c.room_id, Number(c.n)]),
   );
+  const calendars = await calendarStatus(now);
   return {
     rooms: (await all<RoomRow>("SELECT * FROM rooms ORDER BY position,lower(name),id")).map((r) => ({
       id: r.id,
@@ -64,6 +66,7 @@ export async function adminRooms(user: Identity, now = Date.now()): Promise<{ ro
       spontaneousMax: r.spontaneous_max,
       guestQr: guestQrOf(r).map(({ title, text, qr }) => ({ title, text, qr })),
       source: r.source,
+      calendar: calendars.get(r.id) ?? null,
       upcoming: counts.get(r.id) ?? 0,
     })),
     workspaces: await all<{ id: string; name: string }>("SELECT id,name FROM workspaces ORDER BY lower(name),id LIMIT 2000"),
@@ -88,6 +91,7 @@ export async function changeRooms(user: Identity, body: unknown, now = Date.now(
         const next = await one<{ start_ms: number; end_ms: number }>("SELECT start_ms,end_ms FROM room_slots WHERE booking_id=? AND state='booked' AND end_ms>? ORDER BY start_ms LIMIT 1", booking.id, now);
         if (next) await tellOrganizer(booking, room, "removed", { start: Number(next.start_ms), end: Number(next.end_ms) });
       }
+      await closeCalendar(b.id, now);
       await run("DELETE FROM rooms WHERE id=?", b.id);
       // Its displays (displays.room_id, no foreign key) show no room from now on.
       roomChanged(b.id);
@@ -115,6 +119,8 @@ export async function changeRooms(user: Identity, body: unknown, now = Date.now(
       // The new rule holds for what has not begun; a running booking keeps its own.
       if (!!before.checkin !== r.checkin || before.checkin_min !== r.checkinMin)
         await run("UPDATE room_slots SET checkin_until=CASE WHEN ?=1 THEN start_ms+? ELSE NULL END WHERE room_id=? AND start_ms>?", r.checkin ? 1 : 0, r.checkinMin * MINUTE, id, now);
+      // Whole days and times without a zone of the external calendar move.
+      if (before.time_zone !== r.timeZone) await run("UPDATE room_calendars SET ctag='',next_at=0 WHERE room_id=?", id);
       await run("DELETE FROM room_workspaces WHERE room_id=?", id);
     }
     if (!r.allWorkspaces)

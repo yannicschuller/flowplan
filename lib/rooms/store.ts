@@ -41,6 +41,8 @@ export type BookingRow = {
   show_details: number;
   // The live notes of the event on the room's display (#1478).
   show_notes: number;
+  // The times of the room's external calendar (lib/rooms/external-store.ts).
+  external: number;
   stale: number;
   synced_until: number | null;
   created_at: number;
@@ -57,6 +59,9 @@ export type SlotRow = {
   state: "booked" | "taken" | "released" | "ended";
   checkin_until: number | null;
   checkin_at: number | null;
+  // From an external calendar, only where the room may show them.
+  title: string | null;
+  organizer: string | null;
 };
 export const MINUTE = 60_000;
 export const DAY = 86_400_000;

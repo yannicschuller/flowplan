@@ -112,7 +112,8 @@
   inset-block: 0;
   background: var(--blue);
 }
-.room-dialog form {
+.room-dialog form,
+.room-calendar {
   display: grid;
   gap: var(--space-4);
 }
@@ -137,6 +138,37 @@
 .room-workspaces {
   max-height: 14rem;
   overflow-y: auto;
+}
+/* A room's external calendar (settings/admin/room-calendar.tsx). */
+.room-calendar p {
+  margin: 0;
+}
+.room-calendar-name,
+.room-conflicts li {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.room-calendar small {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.room-calendar .room-taken {
+  margin-block-start: var(--space-2);
+}
+.room-calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+.room-conflicts {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
 }
 @media (max-width: 600px) {
   .rooms-day-list li {

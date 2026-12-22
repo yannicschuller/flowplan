@@ -8,6 +8,7 @@
 //   POST /api/rooms/booking               book, change or give back that room
 //   POST /api/rooms/checkin               check in without a display
 //   GET, POST /api/rooms/admin            Settings → Instance → Rooms
+//   POST /api/rooms/calendar              a room's external calendar (administrators)
 //
 // A meeting's room is part of scheduling.create and scheduling.update
 // (/api/command). Answers never say who has a room or what for.
@@ -18,6 +19,7 @@ import { withRequestLocale } from "@/lib/content-locale";
 import { adminRooms, changeRooms } from "@/lib/rooms/admin";
 import { availability, listRooms, recordRoom, roomDay, setRecordRoom } from "@/lib/rooms/book";
 import { checkIn } from "@/lib/rooms/check-in";
+import { changeRoomCalendar } from "@/lib/rooms/external";
 import { RoomError } from "@/lib/rooms/store";
 
 export const runtime = "nodejs";
@@ -72,6 +74,8 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
         return Response.json(await checkIn(user, body), noStore);
       case "admin":
         return Response.json(await changeRooms(user, body), noStore);
+      case "calendar":
+        return Response.json(await changeRoomCalendar(user, body), noStore);
       default:
         throw new HttpError(404, "Nicht gefunden.");
     }

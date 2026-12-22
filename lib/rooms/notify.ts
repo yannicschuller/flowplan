@@ -1,6 +1,6 @@
 // What an event's organizer hears about its room (#1472): the room was
 // given back because nobody checked in, somebody else has it at the event's
-// new time, or it no longer exists. The event itself stays as it is. In the
+// new time, its external calendar took it, or it no longer exists. The event itself stays as it is. In the
 // inbox (kind "meeting", so the person's choice for meetings applies).
 import { id as newId, one, run } from "../db";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "../notification-fields";
@@ -10,7 +10,7 @@ import { userClockHours } from "../user-clock";
 import { userLocale } from "../user-locale";
 import { MINUTE, type BookingRow, type RoomRow } from "./store";
 
-export async function tellOrganizer(booking: BookingRow, room: Pick<RoomRow, "name" | "time_zone">, reason: "checkin" | "taken" | "removed", time: { start: number; end: number }) {
+export async function tellOrganizer(booking: BookingRow, room: Pick<RoomRow, "name" | "time_zone">, reason: "checkin" | "taken" | "removed" | "external" | "overlap", time: { start: number; end: number }) {
   if (!booking.organizer_id) return;
   const user = await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", booking.organizer_id);
   if (!user || user.disabled) return;
@@ -24,7 +24,7 @@ export async function tellOrganizer(booking: BookingRow, room: Pick<RoomRow, "na
     newId(),
     booking.organizer_id,
     // The inbox, push and e-mail word it anew from the params (lib/notification-display.ts).
-    `Raum ${room.name}: ${{ checkin: "wieder freigegeben", taken: "schon belegt", removed: "gibt es nicht mehr" }[reason]}`,
+    `Raum ${room.name}: ${{ checkin: "wieder freigegeben", taken: "schon belegt", removed: "gibt es nicht mehr", external: "im externen Kalender belegt", overlap: "im externen Kalender belegt" }[reason]}`,
     booking.row_id ? booking.page_id : null,
     booking.row_id,
     booking.meeting_id ? `#meeting/${booking.meeting_id}` : null,

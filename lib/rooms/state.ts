@@ -17,6 +17,7 @@ import type { Field } from "../types";
 import { moduleOffIn } from "../workspace-modules";
 import { shownDetails } from "./privacy";
 import { HOLDS, MINUTE, ROOM_TEXTS, RoomError, checkinBy, equipmentOf, guestQrOf, heldSlots, lockRoom, roomChanged, roomRow, type BookingRow, type RoomRow, type SlotRow } from "./store";
+import { readSoon } from "./external-store";
 import { freshen, syncBooking } from "./sync";
 import { EXTEND_MINUTES, SPONTANEOUS_MINUTES, type Room, type RoomBooking, type RoomPlanEntry, type RoomStatus } from "./types";
 
@@ -71,7 +72,7 @@ async function joinOf(b: BookingRow): Promise<RoomBooking["join"]> {
 const spontaneousTotal = (room: RoomRow, booking: BookingRow, s: SlotRow, minutes: number) => !booking.display_id || s.end_ms - s.start_ms + minutes * MINUTE <= room.spontaneous_max * MINUTE;
 async function view(room: RoomRow, s: SlotRow, now: number, next: SlotRow | null, lang: Locale): Promise<RoomBooking> {
   const b = (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", s.booking_id))!;
-  const shown = b && (await shownDetails(b, lang));
+  const shown = b && (await shownDetails(b, lang, s));
   const running = s.start_ms <= now;
   return {
     id: s.id,
@@ -81,8 +82,9 @@ async function view(room: RoomRow, s: SlotRow, now: number, next: SlotRow | null
     ...(shown ?? {}),
     checkin: s.checkin_until === null ? null : { required: true, done: s.checkin_at !== null, by: s.checkin_until },
     join: b ? await joinOf(b) : null,
-    canEnd: running,
-    canExtend: running && b ? EXTEND_MINUTES.filter((m) => (!next || s.end_ms + m * MINUTE <= next.start_ms) && spontaneousTotal(room, b, s, m)) : [],
+    // A time of the external calendar is changed there.
+    canEnd: running && !b?.external,
+    canExtend: running && b && !b.external ? EXTEND_MINUTES.filter((m) => (!next || s.end_ms + m * MINUTE <= next.start_ms) && spontaneousTotal(room, b, s, m)) : [],
   };
 }
 
@@ -121,7 +123,7 @@ export async function roomPlan(roomIds: string[], now: number, lang: Locale = "d
     if (!room) continue;
     const s = status(await upcoming(id, now), now, room.time_zone);
     const booking = s.current && (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", s.current.booking_id));
-    const shown = booking && (await shownDetails(booking, lang));
+    const shown = booking && (await shownDetails(booking, lang, s.current));
     out.push({ id, name: room.name, capacity: room.capacity, status: s.status, statusUntil: s.until, ...(shown ? { label: shown.title } : {}) });
   }
   return out;
@@ -167,6 +169,7 @@ export async function roomAction(roomId: string, action: RoomAction, body: unkno
         checkinBy(room, now, now),
         room.checkin ? now : null,
       );
+      await readSoon(roomId, now);
       return roomChanged(roomId);
     }
     const input = (action === "extend" ? extendBody : bookingBody).parse(body) as { booking: string; minutes?: number };
@@ -181,13 +184,14 @@ export async function roomAction(roomId: string, action: RoomAction, body: unkno
       return roomChanged(roomId);
     }
     if (slot.start_ms > now) throw notNow();
+    const booking = (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", slot.booking_id))!;
+    if (booking.external) throw notAllowed();
     if (action === "end") {
       await run("UPDATE room_slots SET state='ended',end_ms=? WHERE id=?", now, slot.id);
       return roomChanged(roomId);
     }
     const minutes = input.minutes!;
     if (!(EXTEND_MINUTES as readonly number[]).includes(minutes)) throw new HttpError(400, "Ungültige Eingabe.");
-    const booking = (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", slot.booking_id))!;
     if (!spontaneousTotal(room, booking, slot, minutes)) throw notAllowed();
     const end = slot.end_ms + minutes * MINUTE;
     if ((await heldSlots(roomId, slot.end_ms, end, now, slot.booking_id)).length) throw conflict();

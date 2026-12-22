@@ -10,7 +10,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { api, reportError } from "../ui";
-import { formatWhen } from "../scheduling/meeting-format";
+import { formatMoment, formatWhen } from "../scheduling/meeting-format";
 import { roomDetails, seats, type RoomPick } from "./room-data";
 import "@/app/rooms.css";
 
@@ -97,6 +97,16 @@ export function RoomPicker({
         {chosen && full(chosen) && <p className="room-taken">{t(`Dann schon belegt: ${blocks}. Wähle einen anderen Raum oder eine andere Zeit.`, `Already taken then: ${blocks}. Choose another room or another time.`)}</p>}
         {chosen && chosen.taken > 0 && !full(chosen) && (
           <p>{t(`Gebucht werden nur die freien Termine. Belegt sind zum Beispiel: ${blocks}.`, `Only the free times are booked. Taken, for example: ${blocks}.`)}</p>
+        )}
+        {chosen?.external && (
+          <p>
+            {chosen.external.staleSince
+              ? t(
+                  `Der externe Kalender dieses Raums antwortet seit ${formatMoment(chosen.external.staleSince, LOCALE_TAG, zone)} nicht. Neue Belegungen von dort fehlen vielleicht.`,
+                  `This room's external calendar hasn't answered since ${formatMoment(chosen.external.staleSince, LOCALE_TAG, zone)}. New bookings from there may be missing.`,
+                )
+              : t("Dieser Raum hat auch einen externen Kalender. Wird er dort zur selben Zeit vergeben, verliert dein Termin den Raum und du bekommst eine Nachricht.", "This room also has an external calendar. If it is given out there for the same time, your event loses the room and you get a notification.")}
+          </p>
         )}
         {chosen?.checkinMin && (
           <p>{t(`Wer nicht innerhalb von ${chosen.checkinMin} Minuten nach Beginn eincheckt, verliert den Raum.`, `Without a check-in within ${chosen.checkinMin} minutes after the start, the room is released.`)}</p>

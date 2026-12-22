@@ -15,6 +15,7 @@ import { requireRow } from "../row-documents";
 import { MAX_DURATION_MIN, occurrenceStarts, validLocal } from "../scheduling/time";
 import type { Identity } from "../types";
 import { DAY, MINUTE, ROOM_TEXTS, RoomError, dropBooking, equipmentOf, heldSlots, lockRoom, overlapping, roomChanged, roomRow, type BookingRow, type RoomRow, type SlotRow } from "./store";
+import { externalRooms, readSoon } from "./external-store";
 import { HORIZON_MS, eventTimes, freshen, syncBooking, type Times } from "./sync";
 import type { EventRoom, RoomAvailability, RoomChoice, RoomDay } from "./types";
 
@@ -36,13 +37,15 @@ const OPEN_TO = "(r.all_workspaces=1 OR EXISTS(SELECT 1 FROM room_workspaces w W
 async function requireMember(user: Identity, workspaceId: string) {
   if (!(await memberRole(user, workspaceId)) || (await isGuest(user, workspaceId))) fail(403, TEXTS.workspace);
 }
-const choice = (r: RoomRow): RoomChoice => ({ id: r.id, name: r.name, capacity: r.capacity, equipment: equipmentOf(r), building: r.building, floor: r.floor, checkinMin: r.checkin ? r.checkin_min : null });
+type External = Awaited<ReturnType<typeof externalRooms>>;
+const choice = (r: RoomRow, external: External): RoomChoice => ({ id: r.id, name: r.name, capacity: r.capacity, equipment: equipmentOf(r), building: r.building, floor: r.floor, checkinMin: r.checkin ? r.checkin_min : null, external: external.get(r.id) ?? null });
 const roomsOf = async (workspaceId: string) => await all<RoomRow>(`SELECT r.* FROM rooms r WHERE ${OPEN_TO} ORDER BY r.position,lower(r.name),r.id LIMIT 500`, workspaceId);
 
 export async function listRooms(user: Identity, workspaceId: unknown): Promise<{ rooms: RoomChoice[] }> {
   const wid = uuid.parse(workspaceId);
   await requireMember(user, wid);
-  return { rooms: (await roomsOf(wid)).map(choice) };
+  const external = await externalRooms(Date.now());
+  return { rooms: (await roomsOf(wid)).map((r) => choice(r, external)) };
 }
 
 // ---- Free or taken ----
@@ -70,6 +73,7 @@ export async function availability(user: Identity, input: unknown, now = Date.no
   }
   const rooms = await roomsOf(q.workspaceId);
   await freshen(rooms.map((r) => r.id), now);
+  const external = await externalRooms(now);
   const out: RoomAvailability[] = [];
   for (const room of rooms) {
     const held = times.length ? await heldSlots(room.id, now, times.reduce((n, t) => Math.max(n, t.end), now), now, own) : [];
@@ -80,7 +84,7 @@ export async function availability(user: Identity, input: unknown, now = Date.no
       if (hits.length) taken++;
       for (const h of hits) if (conflicts.size < 3) conflicts.set(h.id, { start: Number(h.start_ms), end: Number(h.end_ms) });
     }
-    out.push({ ...choice(room), times: times.length, taken, conflicts: [...conflicts.values()] });
+    out.push({ ...choice(room, external), times: times.length, taken, conflicts: [...conflicts.values()] });
   }
   return { rooms: out, times: times.length };
 }
@@ -91,9 +95,10 @@ export async function roomDay(user: Identity, input: unknown, now = Date.now()):
   await requireMember(user, q.workspaceId);
   const rooms = await roomsOf(q.workspaceId);
   await freshen(rooms.map((r) => r.id), now);
+  const external = await externalRooms(now);
   const out: RoomDay[] = [];
   for (const room of rooms)
-    out.push({ ...choice(room), timeZone: room.time_zone, busy: (await heldSlots(room.id, q.from, q.to, now)).map((s) => ({ start: Number(s.start_ms), end: Number(s.end_ms) })) });
+    out.push({ ...choice(room, external), timeZone: room.time_zone, busy: (await heldSlots(room.id, q.from, q.to, now)).map((s) => ({ start: Number(s.start_ms), end: Number(s.end_ms) })) });
   return { rooms: out };
 }
 
@@ -160,6 +165,7 @@ async function setRoom(user: Identity, event: Event, input: RoomInput | null, no
   // Free at none of the times: that is no booking.
   const slots = await all<{ state: string }>("SELECT state FROM room_slots WHERE booking_id=? AND end_ms>?", id, now);
   if (moved && slots.length && slots.every((s) => s.state === "taken")) throw new RoomError(409, ROOM_TEXTS.taken, "conflict");
+  await readSoon(input.id, now);
   roomChanged(input.id);
   return moved;
 }

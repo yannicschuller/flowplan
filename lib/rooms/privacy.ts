@@ -11,7 +11,7 @@ import { pageShielded } from "../journal-extras";
 import { cellText } from "../cell-text";
 import { translate, type Locale } from "../i18n";
 import type { Field } from "../types";
-import type { BookingRow } from "./store";
+import type { BookingRow, SlotRow } from "./store";
 
 type Shown = { title: string; organizer?: string };
 async function hidden(pageIds: (string | null | undefined)[]) {
@@ -23,7 +23,10 @@ async function hidden(pageIds: (string | null | undefined)[]) {
   return false;
 }
 // Title and organizer, or null: private.
-export async function shownDetails(b: BookingRow, lang: Locale): Promise<Shown | null> {
+export async function shownDetails(b: BookingRow, lang: Locale, slot: Pick<SlotRow, "title" | "organizer"> | null = null): Promise<Shown | null> {
+  // From an external calendar: kept only when the administrators let the
+  // room show it, never of a private event (lib/rooms/external.ts).
+  if (b.external) return slot?.title ? { title: slot.title, ...(slot.organizer ? { organizer: slot.organizer } : {}) } : null;
   if (!b.show_details || b.display_id) return null;
   let title: string;
   if (b.meeting_id) {

@@ -102,7 +102,7 @@ export async function syncBooking(booking: BookingRow, now: number, options: Syn
   // marks the booking again.
   if (!(await run("UPDATE room_bookings SET stale=0 WHERE id=?", booking.id)).changes) return;
   const room = await roomRow(booking.room_id);
-  if (!room || booking.display_id) return;
+  if (!room || booking.display_id || booking.external) return;
   const horizon = now + HORIZON_MS;
   const event = await eventTimes(booking, now, horizon);
   const existing = await all<SlotRow>("SELECT * FROM room_slots WHERE booking_id=? AND planned_end>? ORDER BY start_ms", booking.id, now);
