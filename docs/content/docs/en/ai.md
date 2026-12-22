@@ -63,9 +63,11 @@ Then choose the provider **Ollama** under **Settings → Instance → AI**. **Lo
 The Flowplan app for iPhone or iPad with **iOS/iPadOS 26** or later, on a device that supports Apple Intelligence (such as iPhone 15 Pro or later, iPad with an M chip).
 == Mac (desktop app)
 The desktop app 1.2.0 or later on a Mac with an M chip and **macOS 26** or later.
+== Android
+The Android app on a device with **Gemini Nano** (Google's AICore, such as Pixel 9 or later). {since=0.16.0}
 :::
 
-On both, **Apple Intelligence must be switched on** (Settings → Apple Intelligence & Siri). In the browser and on other devices this path does not exist. The server needs a Flowplan version newer than 0.7.0 (currently the beta image).
+On iPhone, iPad and Mac, **Apple Intelligence must be switched on** (Settings → Apple Intelligence & Siri).
 
 **What runs on the device** – the light actions on an open page:
 
@@ -76,12 +78,12 @@ On both, **Apple Intelligence must be switched on** (Settings → Apple Intellig
 
 Results from the device carry the label **On this device**, and the bottom line reads “Apple Intelligence · only on this device”. The answer appears piece by piece as usual, and **Stop** cancels on the device too.
 
-**Limits:** the on-device model is small and has little room (about 4,000 tokens for instruction, text and answer together). For the writing assistant that is enough for a few paragraphs; longer pages are summarised in parts. What is too long is taken over by the server if you may use AI there – otherwise Flowplan says the text is too long, or summarises only the beginning. If the model declines a request under Apple's safety rules, it is not sent to the server instead.
+**Limits:** the on-device model is small and has little room (about 4,000 tokens for instruction, text and answer together). For the writing assistant that is enough for a few paragraphs; longer pages are summarised in parts. What is too long is taken over by the server if you may use AI there – otherwise Flowplan says the text is too long, or summarises only the beginning. If the model declines a request under its safety rules, it is not sent to the server instead.
 
 **Switching it on and off:**
 
-- **Everyone** under **Settings → AI → On this device (Apple)**: **When possible (default)** – on the device when it can, otherwise on the server; **Only without AI on the server** – the device only when the server offers no AI; **Off** – Flowplan never asks the device. It also shows whether Apple Intelligence on this device is **available**, **turned off in Settings** or **not supported**. Switching off **Use AI features** turns off on-device AI too.
-- **Administrators** under **Settings → Instance → AI → On-device AI (Apple)** for the whole instance (or with `FLOWPLAN_AI_DEVICE=off`, [configuration](/configuration-ai-push#ai)). The main switch **Turn on AI** applies to AI through the server; on-device AI has its own switch and is allowed by default – also without a provider.
+- **Everyone** under **Settings → AI → On this device**: **When possible (default)** – on the device when it can, otherwise on the server; **Only without AI on the server** – the device only when the server offers no AI; **Off** – Flowplan never asks the device. It also shows whether the device's model is **available**, **turned off in Settings** or **not supported**. Switching off **Use AI features** turns off on-device AI too.
+- **Administrators** under **Settings → Instance → AI → On-device AI (Apple, Android)** for the whole instance (or with `FLOWPLAN_AI_DEVICE=off`, [configuration](/configuration-ai-push#ai)). The main switch **Turn on AI** applies to AI through the server; on-device AI has its own switch and is allowed by default – also without a provider.
 - **On the Mac** also in the desktop app under **Settings… → Apple Intelligence (optional) → Use Apple Intelligence on this Mac** – on by default where it is available. Off, the app never starts the model and the instance cannot reach it. This switch applies to this Mac only.
 - **Pages and spaces closed to the AI** stay closed, as do your own rules, the switches of the individual features, **Selected people** and **Guests too**.
 
@@ -103,7 +105,7 @@ Under **Settings → Instance → AI**:
    - **Guests too** – when off, guests have no AI features.
    - **People may add their own provider/key** – then everyone can set up their own provider with their own key in their settings. This also works with no instance provider at all: people use AI with their own account at a provider, without the instance paying for it.
 4. **Features:** allow or forbid each one separately. Optionally turn on [semantic search](/ask-ai#semantic-search-optional).
-5. **On-device AI (Apple):** allowed by default, independently of the switch in step 1 ([on-device AI](#on-device-ai-apple)). Switch it off if there should be no AI on the instance at all.
+5. **On-device AI (Apple, Android):** allowed by default, independently of the switch in step 1 ([on-device AI](#on-device-ai-apple)). Switch it off if there should be no AI on the instance at all.
 6. **Save.**
 
 :::
@@ -134,7 +136,7 @@ Under **Settings → AI**:
 
 - **Provider in use:** which provider works for you and whether your text leaves the server ("Your text is processed on this server and does not leave it." with Ollama).
 - **Use AI features:** switch AI off for yourself entirely – or single features.
-- **On this device (Apple):** whether Apple Intelligence is available here and whether Flowplan should use it – **When possible (default)**, **Only without AI on the server** or **Off** ([on-device AI](#on-device-ai-apple)).
+- **On this device:** whether the device's model is available here and whether Flowplan should use it – **When possible (default)**, **Only without AI on the server** or **Off** ([on-device AI](#on-device-ai-apple)).
 - **Set up own provider** (if administrators allow it): provider, address, model and your key. Your own providers need public `https` addresses. If there is an instance provider too, choose under **Which provider to use** between **The instance's** and **My own**.
 
 **Model:** below **Provider in use** you see the model that works for you. If the administrators set it for you or your group, it says **Set by the administration** ([model per person and group](/ai-quotas#model-per-person-and-group)). {since=0.11.0}
@@ -185,9 +187,9 @@ Texts the AI reads – pages, records, e-mails, form answers, transcripts – ca
 
 ## Frequently asked questions
 
-**Do I have to use AI?** No. AI through the server is off until administrators switch it on, and everyone can switch it off for themselves. AI on Apple devices is allowed because the text does not leave the device, and it is just as optional: **Settings → AI → On this device (Apple) → Off**.
+**Do I have to use AI?** No. AI through the server is off until administrators switch it on, and everyone can switch it off for themselves. On-device AI is allowed because the text does not leave the device, and it is just as optional: **Settings → AI → On this device → Off**.
 
-**Does anything go to the server with on-device AI?** No. The text is processed on the iPhone, iPad or Mac; the server only learns which setting you chose.
+**Does anything go to the server with on-device AI?** No. The text is processed on the iPhone, iPad, Mac or Android device; the server only learns which setting you chose.
 
 **Does it work without any cloud?** Yes, with Ollama on your own server. Then no text leaves the server.
 

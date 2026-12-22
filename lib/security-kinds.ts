@@ -50,6 +50,12 @@ export const securityKinds = {
   "admin.settings": { severity: "warn", de: "Sicherheitsrelevante Einstellung geändert", en: "Security-relevant setting changed" },
   // SSO groups → workspace roles and groups (lib/sso-mappings.ts, #321).
   "admin.sso_mapping_changed": { severity: "warn", de: "SSO-Gruppenzuordnung geändert", en: "SSO group mapping changed" },
+  // Displays (#1473, lib/displays).
+  "display.paired": { severity: "warn", de: "Display gekoppelt", en: "Display paired" },
+  "display.pair_refused": { severity: "warn", de: "Zu viele Display-Codes probiert", en: "Too many display codes tried" },
+  "display.declined": { severity: "info", de: "Display abgelehnt", en: "Display declined" },
+  "display.assigned": { severity: "info", de: "Inhalt einem Display zugewiesen", en: "Content assigned to a display" },
+  "display.revoked": { severity: "info", de: "Display abgemeldet oder entfernt", en: "Display signed out or removed" },
   "role.changed": { severity: "info", de: "Rolle geändert", en: "Role changed" },
   "invite.created": { severity: "info", de: "Einladung verschickt", en: "Invitation sent" },
   // Invitation links for several people (#320, lib/invite-links.ts).

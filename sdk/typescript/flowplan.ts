@@ -5669,7 +5669,7 @@ export type CommandHomeSave = {
       config: {
         title?: string;
         mode?: "edited" | "viewed";
-        style?: "cards" | "list";
+        style?: "cards" | "list" | "row";
         max?: number;
       };
     } | {
@@ -5745,6 +5745,8 @@ export type CommandHomeSave = {
         }[];
         tasks?: boolean;
         max?: number;
+        display?: "list" | "month";
+        month?: string;
       };
     } | {
       id: string;
@@ -5860,6 +5862,18 @@ export type CommandHomeSave = {
       config: {
         title?: string;
         pageIds?: string[];
+      };
+    } | {
+      id: string;
+      kind: "flowlet";
+      size: "s" | "m" | "l" | "full";
+      config: {
+        title?: string;
+        pluginId?: string;
+        blockType?: string;
+        label?: string;
+        bindings?: string;
+        data?: string;
       };
     })[];
     appearance: {
@@ -8862,8 +8876,8 @@ export class FlowplanClient {
     return this.request("GET", `/api/calendar/${encodeURIComponent(token)}.ics`, {}, options);
   }
 
-  /** Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins) */
-  async listPlugins(query?: { workspace?: string; page?: string }, options?: RequestOptions): Promise<{
+  /** Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. With `home`: the Flowlets of that workspace's start page. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins) */
+  async listPlugins(query?: { workspace?: string; page?: string; home?: string }, options?: RequestOptions): Promise<{
     plugins: Record<string, unknown>[];
     canManage?: boolean;
   }> {
@@ -8901,10 +8915,11 @@ export class FlowplanClient {
   }>("POST", `/api/flowlets`, { form }, options);
   }
 
-  /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. (POST /api/flowlets/records) */
+  /** A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records) */
   async flowletRecords(body: {
     pluginId: string;
-    pageId: string;
+    pageId?: string;
+    workspaceId?: string;
     source: string;
     binding: Record<string, unknown>;
     op: "query" | "update" | "create";
@@ -9536,6 +9551,51 @@ export class FlowplanClient {
     return this.json<{
     ok: boolean;
   }>("POST", `/api/workflow-approvals/${encodeURIComponent(approvalId)}`, { json: body }, options);
+  }
+
+  /** Ask for a pairing code — Since 0.16.0. 403 `displays_off` while displays are switched off; 10 per address and hour. (POST /api/display/pair) */
+  async displayPair(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/pair`, { json: body }, options);
+  }
+
+  /** Wait for the token (POST /api/display/pair/poll) */
+  async displayPairPoll(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/pair/poll`, { json: body }, options);
+  }
+
+  /** The display signs itself out (DELETE /api/display/token) */
+  async displaySignOut(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("DELETE", `/api/display/token`, {}, options);
+  }
+
+  /** What the display shows now — Since 0.16.0. `ETag`/304. (GET /api/display/state) */
+  async displayState(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/display/state`, {}, options);
+  }
+
+  /** Server-sent events: read again (GET /api/display/events) */
+  async displayEvents(options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/display/events`, {}, options);
+  }
+
+  /** A sign of life, once a minute (POST /api/display/heartbeat) */
+  async displayHeartbeat(body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/heartbeat`, { json: body }, options);
+  }
+
+  /** The render model of a playlist item (GET /api/display/content/{id}) */
+  async displayContent(id: string, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/display/content/${encodeURIComponent(id)}`, {}, options);
+  }
+
+  /** A picture a model names (GET /api/display/media/{id}) */
+  async displayMedia(id: string, query?: { w?: 480 | 960 | 1920 | 3840 }, options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/display/media/${encodeURIComponent(id)}`, { query }, options);
+  }
+
+  /** Book, check in, extend or end — Needs an `Idempotency-Key`. 409 carries the fresh `state`. (POST /api/display/room/{action}) */
+  async displayRoomAction(action: string, body: Record<string, unknown>, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/display/room/${encodeURIComponent(action)}`, { json: body, idempotent: true }, options);
   }
 
   /** Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
