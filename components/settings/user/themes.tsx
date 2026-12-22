@@ -18,7 +18,7 @@ import { showToast } from "../../toast";
 import { api } from "../../ui";
 import { PublishButton } from "../../marketplace";
 import { useUserSettings } from "../user-context";
-import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, readThemeFile, serializeTheme, themeFileName, themeName, type ThemeEntry, type ThemeFile } from "@/lib/ui-theme";
+import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, portableTheme, readThemeFile, serializeTheme, themeFileName, themeName, type ThemeEntry, type ThemeFile } from "@/lib/ui-theme";
 import type { ThemeFont } from "@/lib/workspace-theme";
 import type { EditorScope } from "./theme-editor";
 
@@ -26,7 +26,7 @@ const ThemeEditor = dynamic(() => import("./theme-editor"), { ssr: false, loadin
 
 type ListEntry = ThemeEntry & { editable: boolean };
 type View = { themes: ListEntry[]; choice: string | null; workspaceDefault: string | null; active: string; source: string; canSetDefault: boolean; canInstall: boolean; fonts: ThemeFont[] };
-type Editing = { theme: ThemeFile; id?: string; scopes: EditorScope[] | null };
+type Editing = { theme: ThemeFile; id?: string; scopes: EditorScope[] | null; scope?: EditorScope };
 
 function Swatch({ theme }: { theme: ThemeFile }) {
   return (
@@ -110,7 +110,7 @@ export default function ThemesSection() {
     if (!editing) return;
     setBusy(true);
     try {
-      const saved = (await mutate({ action: "theme.save", workspaceId, ...(editing.id ? { id: editing.id } : { scope }), theme })) as { id: string };
+      const saved = (await mutate({ action: "theme.save", workspaceId, ...(editing.id ? { id: editing.id } : { scope }), theme: scope === "workspace" ? theme : portableTheme(theme) })) as { id: string };
       if (apply) await mutate({ action: "theme.choose", workspaceId, themeId: saved.id });
       setEditing(null);
       await load();
@@ -153,7 +153,7 @@ export default function ThemesSection() {
   if (editing && view)
     return (
       <SettingGroup id="theme-editor" title={editing.id ? t("Theme bearbeiten", "Edit theme") : t("Neues Theme", "New theme")}>
-        <ThemeEditor initial={editing.theme} scopes={editing.id ? null : editing.scopes} fonts={view.fonts} busy={busy} onCancel={() => setEditing(null)} onSave={(theme, scope, apply) => void save(theme, scope, apply)} />
+        <ThemeEditor initial={editing.theme} scopes={editing.id ? null : editing.scopes} savedIn={editing.scope} fonts={view.fonts} busy={busy} onCancel={() => setEditing(null)} onSave={(theme, scope, apply) => void save(theme, scope, apply)} />
       </SettingGroup>
     );
 
@@ -224,7 +224,7 @@ export default function ThemesSection() {
                       <CopySimple size={17} />
                     </button>
                     {entry.editable && entry.theme && (
-                      <button type="button" className="icon-button" title={t("Bearbeiten", "Edit")} aria-label={t(`${nameOf(entry)} bearbeiten`, `Edit ${nameOf(entry)}`)} onClick={() => setEditing({ theme: entry.theme!, id: entry.id, scopes: null })}>
+                      <button type="button" className="icon-button" title={t("Bearbeiten", "Edit")} aria-label={t(`${nameOf(entry)} bearbeiten`, `Edit ${nameOf(entry)}`)} onClick={() => setEditing({ theme: entry.theme!, id: entry.id, scopes: null, scope: entry.scope as EditorScope })}>
                         <PencilSimple size={17} />
                       </button>
                     )}

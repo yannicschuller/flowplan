@@ -4,6 +4,7 @@
 // the browser (the server's clock would differ from the reader's); updated
 // every minute.
 import { useEffect, useState } from "react";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "./i18n";
 import { relativeTime } from "./home/format";
 
@@ -19,7 +20,7 @@ export function TopbarEdited({ updatedAt }: { updatedAt: string | null | undefin
   if (!updatedAt || clock === null) return null;
   const when = relativeTime(updatedAt, clock, locale);
   return (
-    <span className="topbar-edited" title={new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(updatedAt) ? updatedAt : updatedAt.replace(" ", "T") + "Z").toLocaleString()}>
+    <span className="topbar-edited" title={new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(updatedAt) ? updatedAt : updatedAt.replace(" ", "T") + "Z").toLocaleString(LOCALE_TAG)}>
       {t(`Bearbeitet ${when}`, `Edited ${when}`)}
     </span>
   );

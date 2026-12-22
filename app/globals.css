@@ -142,14 +142,17 @@
   --space-8: 32px;
   /* Sizes a theme may change (lib/ui-theme.ts, docs/specs/themes.md):
      Flowplan's own here. The sidebar's labels and rows, the titles of
-     settings groups, the text of documents and its line height, and the
-     page title's size, weight and tracking. */
+     settings groups, the text of documents and its line height, the page
+     title's size (also in windows up to 1200 px), weight and tracking, and
+     the size text inherits from the body (14 px on phones too). */
   --sidebar-text-size: var(--text-md);
   --sidebar-row: 30px;
   --section-title-size: 15px;
   --doc-text-size: 15px;
   --doc-leading: 1.85;
   --page-title-base: 38px;
+  --page-title-narrow: 31px;
+  --body-text-size: 14px;
   --page-title-weight: 650;
   --page-title-tracking: -0.028em;
   /* The width of the list pages (My tasks, Inbox, Meetings, Trash, Tags …):
@@ -189,7 +192,7 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--bg);
-  font-size: var(--text-base);
+  font-size: var(--body-text-size);
   line-height: 1.5;
 }
 button,
@@ -2092,7 +2095,7 @@ a.icon-button {
 @media (max-width: 1200px) {
   .sk-title-box,
   .page-title {
-    --page-title-size: round(var(--page-title-base) * 0.82, 1px);
+    --page-title-size: var(--page-title-narrow);
   }
 }
 .page-title:focus {

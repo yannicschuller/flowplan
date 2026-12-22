@@ -40,6 +40,8 @@ export function setUiSwitchesLocal(raw: Partial<ThemeSwitches> | null | undefine
 }
 // Leaving the workspace app: nothing of the theme stays on <html>.
 export function clearUiSwitches() {
+  known = false;
+  current = SWITCH_DEFAULTS;
   applyToDocument(SWITCH_DEFAULTS, null);
 }
 function subscribe(listener: () => void) {

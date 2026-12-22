@@ -18,7 +18,7 @@
 import { z } from "zod";
 import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, FONT_SLOTS, customFontId } from "./theme-fonts";
 import { type ThemeSwitches } from "./ui-theme-switches";
-import { MIN_CONTRAST, contrast, derivePalette, oklchToHex, type Mode } from "./workspace-theme";
+import { MIN_CONTRAST, contrast, luminance, oklchToHex, type Mode } from "./workspace-theme";
 
 export * from "./ui-theme-switches";
 export * from "./ui-theme-css";
@@ -140,19 +140,26 @@ export type ThemeFile = z.infer<typeof themeFileSchema>;
 
 // ---- Readability ----
 
-export type ContrastProblem = { mode: Mode; role: "text" | "secondary" | "muted"; on: "bg" | "surface" | "sidebar"; ratio: number };
+export type ContrastProblem = { mode: Mode; role: "text" | "secondary" | "muted"; on: "bg" | "surface" | "sidebar" | "hover"; ratio: number; reversed?: true };
 // Text, secondary and muted text must reach 4.5:1 on the page, the raised
 // surfaces and the sidebar in both modes (as Flowplan's own colours do,
 // DESIGN.md); the accent is fitted instead (lib/workspace-theme.ts
-// derivePalette), never refused.
+// derivePalette), never refused. Text and secondary text also on the hover
+// colour, where the theme sets one. And the light mode is dark text on
+// light surfaces, the dark mode the other way round (else: `reversed`):
+// what a theme does not set – warnings, tags, native fields – is made for
+// that and would be unreadable.
 export function contrastProblems(tokens: Pick<ThemeTokens, "colors">): ContrastProblem[] {
   const problems: ContrastProblem[] = [];
   for (const mode of ["light", "dark"] as const) {
     const c = tokens.colors[mode];
     for (const role of ["text", "secondary", "muted"] as const)
-      for (const on of ["bg", "surface", "sidebar"] as const) {
-        const ratio = contrast(c[role], c[on]);
-        if (ratio < MIN_CONTRAST - 1e-6) problems.push({ mode, role, on, ratio: Math.round(ratio * 100) / 100 });
+      for (const on of ["bg", "surface", "sidebar", "hover"] as const) {
+        const ground = c[on];
+        if (!ground || (on === "hover" && role === "muted")) continue;
+        const ratio = Math.round(contrast(c[role], ground) * 100) / 100;
+        if (contrast(c[role], ground) < MIN_CONTRAST - 1e-6) problems.push({ mode, role, on, ratio });
+        else if (luminance(c[role]) > luminance(ground) !== (mode === "dark")) problems.push({ mode, role, on, ratio, reversed: true });
       }
   }
   return problems;
@@ -252,7 +259,7 @@ export const FLOWPLAN_THEME = file(
       dark: { bg: "#16151b", surface: "#1d1c23", sidebar: "#121117", hover: "#29272f", border: "#2e2c35", text: "#ecebf1", secondary: "#b3afbd", muted: "#8e8a98", accent: "#959bff" },
     },
     fonts: { ui: "instrument-sans", display: "instrument-serif", mono: "jetbrains-mono" },
-    type: { base: 14, sidebar: 13, section: 16, doc: 15, docLeading: 1.85, title: 38, titleWeight: 650, titleTracking: -0.028 },
+    type: { base: 14, sidebar: 13, section: 15, doc: 15, docLeading: 1.85, title: 38, titleWeight: 650, titleTracking: -0.028 },
     density: { sidebarRow: 30, control: 32 },
     radius: { panel: 12, control: 6 },
     spacing: 1,

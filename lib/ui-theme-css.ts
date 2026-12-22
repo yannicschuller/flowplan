@@ -82,13 +82,13 @@ export function shapeVariables(tokens: ThemeTokens, fonts: { id: string; categor
   const type = tokens.type ?? {};
   if (type.base) {
     const s = typeScale(type.base);
-    Object.assign(vars, { "--text-xs": px(s.xs), "--text-sm": px(s.sm), "--text-md": px(s.md), "--text-base": px(s.base), "--text-lg": px(s.lg), "--text-xl": px(s.xl) });
+    Object.assign(vars, { "--text-xs": px(s.xs), "--text-sm": px(s.sm), "--text-md": px(s.md), "--text-base": px(s.base), "--text-lg": px(s.lg), "--text-xl": px(s.xl), "--body-text-size": "var(--text-base)" });
   }
   if (type.sidebar) vars["--sidebar-text-size"] = px(type.sidebar);
   if (type.section) vars["--section-title-size"] = px(type.section);
   if (type.doc) vars["--doc-text-size"] = px(type.doc);
   if (type.docLeading) vars["--doc-leading"] = String(type.docLeading);
-  if (type.title) vars["--page-title-base"] = px(type.title);
+  if (type.title) Object.assign(vars, { "--page-title-base": px(type.title), "--page-title-narrow": px(type.title * 0.82) });
   if (type.titleWeight) vars["--page-title-weight"] = String(type.titleWeight);
   if (type.titleTracking !== undefined) vars["--page-title-tracking"] = `${type.titleTracking}em`;
   const d = tokens.density ?? {};
@@ -122,14 +122,20 @@ export const declarations = (vars: Record<string, string>) =>
 
 // The whole style sheet of a theme: the light variables on the root (more
 // specific than app/globals.css), the dark ones with data-theme="dark", the
-// corners unless the person chose their own, phones kept at their minimum
+// corners unless the person chose their own, print in Flowplan's print
+// colours, phones kept at their minimum
 // sizes (#639), and the bundled faces it uses. Empty for "Flowplan".
 export function uiThemeCss(theme: ThemeFile | null | undefined, fonts: { id: string; category?: "sans" | "serif" | "mono" }[] = [], scope = "html:root") {
   if (!theme) return "";
   const t = theme.tokens;
-  const light = { ...colorVariables(t.colors.light, "light").vars, ...shapeVariables(t, fonts) };
+  const light = colorVariables(t.colors.light, "light").vars;
   const dark = colorVariables(t.colors.dark, "dark").vars;
-  const parts = [`${scope}{${declarations(light)}}`, `${scope}[data-theme="dark"]{${declarations(dark)}}`];
+  const shape = shapeVariables(t, fonts);
+  // Colours for the screen only: these rules are more specific than the
+  // print palette of app/globals.css, so a page printed from the dark
+  // theme would come out as light text on white paper.
+  const parts = [`@media screen{${scope}{${declarations(light)}}${scope}[data-theme="dark"]{${declarations(dark)}}}`];
+  if (Object.keys(shape).length) parts.push(`${scope}{${declarations(shape)}}`);
   const radius = radiusVariables(t);
   if (Object.keys(radius).length) parts.push(`${scope}:not([data-corners]){${declarations(radius)}}`);
   if (t.type?.base) {

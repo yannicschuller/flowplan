@@ -20,6 +20,8 @@ type Props = {
   // A new theme: where it is saved (the choices this person has); an
   // existing one keeps its place.
   scopes: EditorScope[] | null;
+  // Where an existing one is saved (its uploaded faces are a workspace's).
+  savedIn?: EditorScope;
   fonts: ThemeFont[];
   busy: boolean;
   onCancel: () => void;
@@ -28,10 +30,40 @@ type Props = {
 
 const CORNER_PRESETS = { sharp: { panel: 2, control: 2 }, medium: { panel: 12, control: 6 }, round: { panel: 18, control: 10 } } as const;
 
-export default function ThemeEditor({ initial, scopes, fonts, busy, onCancel, onSave }: Props) {
+// A number within its range. What is typed stays as typed until it is a
+// value of the range ("4" on the way to "40"); leaving the field takes the
+// nearest one.
+function NumberField({ label, value, min, max, step, unit, onValue }: { label: string; value: number; min: number; max: number; step: number; unit: string; onValue: (v: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const fit = (v: number) => Math.min(max, Math.max(min, step === 1 ? Math.round(v) : v));
+  return (
+    <label className="theme-editor-number">
+      <span>{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={typed ?? value}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          setTyped(e.target.value);
+          if (e.target.value !== "" && fit(v) === v) onValue(v);
+        }}
+        onBlur={() => {
+          if (typed !== null && typed !== "" && Number.isFinite(Number(typed))) onValue(fit(Number(typed)));
+          setTyped(null);
+        }}
+      />
+      <span className="muted">{unit}</span>
+    </label>
+  );
+}
+
+export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onCancel, onSave }: Props) {
   const t = useT();
   const [theme, setTheme] = useState<ThemeFile>(() => structuredClone(initial));
-  const [scope, setScope] = useState<EditorScope>(scopes?.[0] ?? "user");
+  const [scope, setScope] = useState<EditorScope>(savedIn ?? scopes?.[0] ?? "user");
   const tokens = theme.tokens;
   const setTokens = (change: (draft: ThemeTokens) => void) =>
     setTheme((prev) => {
@@ -46,6 +78,8 @@ export default function ThemeEditor({ initial, scopes, fonts, busy, onCancel, on
       return { ...prev, switches };
     });
   const problems = useMemo(() => contrastProblems(tokens), [tokens]);
+  // The wrong way round is said once per mode, not for every pair.
+  const shownProblems = problems.filter((p, i) => !p.reversed || problems.findIndex((q) => q.reversed && q.mode === p.mode) === i);
   const s = switchesOf(theme.switches);
   const roleNames: Record<ColorRole, string> = {
     bg: t("Seite", "Page"),
@@ -60,11 +94,7 @@ export default function ThemeEditor({ initial, scopes, fonts, busy, onCancel, on
   };
   const slotNames: Record<FontSlot, string> = { ui: t("Oberfläche", "Interface"), display: t("Überschriften", "Headings"), mono: t("Code", "Code") };
   const number = (label: string, value: number | undefined, fallback: number, min: number, max: number, step: number, set: (v: number) => void, unit = "px") => (
-    <label className="theme-editor-number">
-      <span>{label}</span>
-      <input type="number" min={min} max={max} step={step} value={value ?? fallback} onChange={(e) => e.target.value !== "" && set(Math.min(max, Math.max(min, Number(e.target.value))))} />
-      <span className="muted">{unit}</span>
-    </label>
+    <NumberField label={label} value={value ?? fallback} min={min} max={max} step={step} unit={unit} onValue={set} />
   );
   const valid = !problems.length && !!theme.name.en?.trim();
   return (
@@ -118,9 +148,9 @@ export default function ThemeEditor({ initial, scopes, fonts, busy, onCancel, on
           </div>
           {problems.length > 0 && (
             <ul className="theme-editor-problems" role="alert">
-              {problems.slice(0, 6).map((p, i) => (
+              {shownProblems.slice(0, 6).map((p, i) => (
                 <li key={i}>
-                  {t(
+                  {p.reversed ? (p.mode === "light" ? t("Hell braucht dunklen Text auf hellen Flächen.", "Light needs dark text on light surfaces.") : t("Dunkel braucht hellen Text auf dunklen Flächen.", "Dark needs light text on dark surfaces.")) : t(
                     `${roleNames[p.role]} auf ${roleNames[p.on]} (${p.mode === "light" ? "hell" : "dunkel"}): ${p.ratio} : 1, nötig sind 4,5 : 1.`,
                     `${roleNames[p.role]} on ${roleNames[p.on]} (${p.mode}): ${p.ratio}:1, 4.5:1 is needed.`,
                   )}

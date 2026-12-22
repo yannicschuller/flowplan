@@ -44,7 +44,7 @@ test("the built-in themes are valid and readable; Flowplan has no tokens", () =>
     for (const mode of ["light", "dark"] as const) {
       const v = T.colorVariables(e.theme!.tokens.colors[mode], mode);
       assert.ok(contrast(v.vars["--blue"], v.vars["--on-accent"]) >= 4.5, `${e.id} ${mode}: text on the accent`);
-      for (const on of ["--bg", "--surface", "--sidebar"]) assert.ok(contrast(v.vars["--blue"], v.vars[on]) >= 4.5, `${e.id} ${mode}: accent on ${on}`);
+      for (const on of ["--bg", "--surface", "--sidebar", "--hover"]) assert.ok(contrast(v.vars["--blue"], v.vars[on]) >= 4.5, `${e.id} ${mode}: accent on ${on}`);
     }
   }
   assert.doesNotThrow(() => T.validateTheme(clone(T.FLOWPLAN_THEME)));
@@ -103,6 +103,17 @@ test("unreadable text is refused in either mode; the accent is fitted instead", 
     () => T.validateTheme(t),
     (e: unknown) => e instanceof T.ThemeError && e.code === "contrast" && e.problems.some((p) => p.mode === "dark" && p.role === "muted"),
   );
+  // The hover colour of a row must not swallow its text.
+  const hover = clone(T.CLEAR_THEME);
+  hover.tokens.colors.light.hover = "#252522";
+  assert.ok(T.contrastProblems(hover.tokens).some((p) => p.mode === "light" && p.role === "text" && p.on === "hover"));
+  assert.throws(() => T.validateTheme(hover), (e: unknown) => e instanceof T.ThemeError && e.code === "contrast");
+  // Light and dark swapped: every pair has its contrast, but what a theme
+  // does not set (warnings, tags, native fields) would be unreadable.
+  const swapped = clone(T.CLEAR_THEME);
+  swapped.tokens.colors = { light: swapped.tokens.colors.dark, dark: swapped.tokens.colors.light };
+  assert.ok(T.contrastProblems(swapped.tokens).every((p) => p.reversed) && T.contrastProblems(swapped.tokens).length > 0);
+  assert.throws(() => T.validateTheme(swapped), (e: unknown) => e instanceof T.ThemeError && e.code === "contrast");
   const pale = clone(T.CLEAR_THEME);
   pale.tokens.colors.light.accent = "#9fe8ff";
   const v = T.colorVariables(T.validateTheme(pale).tokens.colors.light, "light");
@@ -112,7 +123,10 @@ test("unreadable text is refused in either mode; the accent is fitted instead", 
 
 test("a theme becomes variables on the root, corners only without the person's own", () => {
   const css = T.uiThemeCss(T.CLEAR_THEME);
-  assert.match(css, /^html:root\{--bg:#ffffff;/);
+  assert.match(css, /^@media screen\{html:root\{--bg:#ffffff;/);
+  // The colours are the screen's: print keeps the print palette of
+  // app/globals.css (dark text on white, also from the dark theme).
+  assert.doesNotMatch(css.slice(css.indexOf("\n")), /--(bg|text|surface|muted|blue):/);
   assert.match(css, /html:root\[data-theme="dark"\]\{--bg:#202020;/);
   assert.match(css, /--text-base:16px/);
   assert.match(css, /--sidebar-text-size:14px/);
@@ -131,6 +145,11 @@ test("a theme becomes variables on the root, corners only without the person's o
   assert.match(css, /--font-display-weight:700/);
   assert.doesNotMatch(T.uiThemeCss(T.LAGOON_THEME), /--font-display/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\n  --font-display-weight: 400;/);
+  // Flowplan's own look keeps its sizes to the pixel: text the body hands
+  // down is 14 px on phones too, the title 31 px in narrower windows; its
+  // copy in the editor starts with the same values.
+  const root = readFileSync("app/globals.css", "utf8");
+  for (const own of ["--body-text-size: 14px;", "--page-title-narrow: 31px;", `--section-title-size: ${T.FLOWPLAN_THEME.tokens.type!.section}px;`, `--doc-text-size: ${T.FLOWPLAN_THEME.tokens.type!.doc}px;`, `--page-title-base: ${T.FLOWPLAN_THEME.tokens.type!.title}px;`]) assert.ok(root.includes(own), own);
   // The bundled faces a theme uses come along.
   assert.match(T.uiThemeCss(T.ATELIER_THEME), /@font-face\{font-family:"Inter"/);
   // Every variable a theme writes is a token of app/globals.css.
@@ -221,6 +240,8 @@ test("a person's choice over the workspace's default over Flowplan's; owners, ad
   await command(editor, { action: "theme.choose", workspaceId: wid, themeId: null });
   assert.equal((await bootstrap(editor, wid)).uiTheme?.id, "clear");
   await status(() => command(editor, { action: "theme.choose", workspaceId: wid, themeId: "nope" }), 404);
+  // Only in a workspace one belongs to: the answer carries its theme.
+  await assert.rejects(() => command(owner, { action: "theme.choose", workspaceId: other, themeId: "clear" }), (e: unknown) => [403, 404].includes((e as { status?: number }).status ?? 0));
 
   // Own themes: anyone; a workspace's: owners; the instance's: administrators.
   const mine = await command(editor, { action: "theme.save", workspaceId: wid, scope: "user", theme: clone(T.LAGOON_THEME) }) as { id: string };

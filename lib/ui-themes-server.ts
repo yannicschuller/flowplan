@@ -37,6 +37,20 @@ export async function availableThemes(userId: string, workspaceId: string | null
   return [...BUILTIN_THEMES, ...rows.map(entryOf).filter((e): e is ThemeEntry => !!e)];
 }
 
+// Only the themes the choices name, for the bootstrap: it must not read and
+// check up to 150 themes on every load. The same conditions as above.
+async function chosenThemes(userId: string, workspaceId: string, ids: (string | null)[]): Promise<ThemeEntry[]> {
+  const stored = [...new Set(ids)].filter((x): x is string => !!x && !BUILTIN_THEME_IDS.includes(x));
+  if (!stored.length) return BUILTIN_THEMES;
+  const rows = await all<Row>(
+    `SELECT id,scope,workspace_id,user_id,data,updated_at FROM ui_themes WHERE id IN (${stored.map(() => "?").join(",")}) AND (scope='instance' OR (scope='workspace' AND workspace_id=?) OR (scope='user' AND user_id=?))`,
+    ...stored,
+    workspaceId,
+    userId,
+  );
+  return [...BUILTIN_THEMES, ...rows.map(entryOf).filter((e): e is ThemeEntry => !!e)];
+}
+
 export async function themeChoices(userId: string, workspaceId: string | null) {
   const [user, ws] = await Promise.all([
     one<{ ui_theme: string | null }>("SELECT ui_theme FROM users WHERE id=?", userId),
@@ -58,7 +72,8 @@ export type BootTheme = {
   fonts: ThemeFont[];
 };
 export async function bootTheme(userId: string, workspaceId: string): Promise<BootTheme> {
-  const [available, choices] = await Promise.all([availableThemes(userId, workspaceId), themeChoices(userId, workspaceId)]);
+  const choices = await themeChoices(userId, workspaceId);
+  const available = await chosenThemes(userId, workspaceId, [choices.choice, choices.workspaceDefault]);
   const { entry, source } = resolveTheme(choices.choice, choices.workspaceDefault, available);
   const custom = new Set(FONT_SLOTS.map((s) => customFontId(entry.theme?.tokens.fonts?.[s])).filter((x): x is string => !!x));
   const fonts = custom.size ? (await workspaceFonts(workspaceId)).filter((f) => custom.has(f.id)) : [];
@@ -177,6 +192,8 @@ export async function readTheme(user: Identity, themeId: string, workspaceId: st
 const choiceSchema = z.string().max(64).nullable();
 // A person's own choice (null: the workspace's), in every workspace.
 export async function chooseTheme(user: Identity, input: unknown, workspaceId: string) {
+  // The answer carries this workspace's theme and typefaces.
+  await requireMember(user, workspaceId);
   const choice = choiceSchema.parse(input ?? null);
   if (choice && !BUILTIN_THEME_IDS.includes(choice) && !(await availableThemes(user.id, workspaceId)).some((e) => e.id === choice))
     throw bad("Dieses Theme gibt es nicht.", "This theme does not exist.", 404);

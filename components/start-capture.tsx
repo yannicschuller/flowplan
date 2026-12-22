@@ -133,8 +133,8 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
       {/* The workspace's look and this person's typeface, as in the
           workspace (components/workspace-app.tsx), which is not mounted
           while the capture start screen shows (#626). */}
-      <WorkspaceThemeStyle look={shownLook(initial)} />
-      {/* The person's theme (docs/specs/themes.md) over the look. */}
+      <WorkspaceThemeStyle look={initial.uiTheme?.theme ? null : shownLook(initial)} />
+      {/* The person's theme (docs/specs/themes.md) instead of the look. */}
       {initial.uiTheme?.theme && <UiThemeStyle theme={initial.uiTheme.theme} fonts={initial.uiTheme.fonts} />}
       <PersonalFontStyle font={initial.uiFont} />
       <main className="start-capture" aria-labelledby="start-capture-title">
