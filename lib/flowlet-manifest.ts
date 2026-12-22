@@ -5,6 +5,7 @@
 // data sources a block declares and the bindings a block instance stores.
 // No server imports. Design note: docs/specs/flowlets.md.
 import { z } from "zod";
+import { PROPERTY_TYPES } from "./flowlet-fields";
 import { DEFAULT_FRAME_HEIGHT, MAX_FRAME_HEIGHT, MIN_FRAME_HEIGHT } from "./plugin-protocol";
 
 export const FLOWLET_PROTOCOL = "flowplan-plugin/2";
@@ -38,20 +39,7 @@ export const flowletGrant = z
   .transform((value) => (value.startsWith("network:") ? value.toLowerCase() : value))
   .refine((value) => (PLAIN_GRANTS as readonly string[]).includes(value) || isNetworkGrant(value), "Unbekannte Berechtigung.");
 
-// The value types a data source's property may have, and the property
-// types of a database each one can be bound to.
-export const PROPERTY_TYPES = ["text", "number", "checkbox", "select", "multiSelect", "date", "url", "person"] as const;
-export type PropertyType = (typeof PROPERTY_TYPES)[number];
-export const COMPATIBLE_FIELDS: Record<PropertyType, readonly string[]> = {
-  text: ["text", "url", "email", "phone", "id"],
-  number: ["number"],
-  checkbox: ["checkbox"],
-  select: ["select"],
-  multiSelect: ["multiselect"],
-  date: ["date"],
-  url: ["url", "text"],
-  person: ["person"],
-};
+export { COMPATIBLE_FIELDS, PROPERTY_TYPES, type PropertyType } from "./flowlet-fields";
 // Properties a Flowlet may write (the others are computed or system values).
 export const WRITABLE_FIELDS = new Set(["text", "number", "checkbox", "select", "multiselect", "date", "url", "email", "phone", "person"]);
 

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { FlowletSurface } from "@/lib/flowlet-manifest";
 import type { FlowletPlacement } from "@/lib/flowlet-surfaces";
-import { surfaceBlocks } from "./plugin-block";
+import type { surfaceBlocks } from "./plugin-block";
 import { useT } from "./i18n";
 import { Select } from "./select";
 
@@ -15,7 +15,11 @@ export function useSurfaceBlocks(pageId: string | undefined, surface: FlowletSur
   useEffect(() => {
     if (!enabled || !pageId) return;
     let live = true;
-    void surfaceBlocks(pageId, surface).then((list) => live && setBlocks(list));
+    // The block's own code (and the editor's with it) only when it is needed.
+    void import("./plugin-block").then((m) => m.surfaceBlocks(pageId, surface)).then(
+      (list) => live && setBlocks(list),
+      () => live && setBlocks([]),
+    );
     return () => {
       live = false;
     };

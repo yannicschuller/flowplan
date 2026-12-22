@@ -24,7 +24,7 @@ import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, 
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/lib/flowlet-protocol";
 import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type FlowletSurface, type RecordQuery } from "@/lib/flowlet-manifest";
 import { FLOWLET_TOKENS } from "@/lib/flowlet-sdk";
-import { guessProperties } from "@/lib/flowlet-surfaces";
+import { guessProperties } from "@/lib/flowlet-fields";
 import { joinFlowletLive } from "./flowlet-live";
 import { parseFlowletSnapshot, type FlowletSnapshot } from "@/lib/flowlet-snapshot";
 import { figureOf, openSnapshotDialog, registerTaker, storedSnapshots, type SnapshotTaker } from "./flowlet-snapshots";

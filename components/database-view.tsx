@@ -39,7 +39,7 @@ import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
-import { guessProperties } from "@/lib/flowlet-surfaces";
+import { guessProperties } from "@/lib/flowlet-fields";
 import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
 import TicketThread from "./ticket-thread";

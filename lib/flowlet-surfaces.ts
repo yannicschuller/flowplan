@@ -8,7 +8,7 @@
 // (keepStored): they have commands of their own (dashboard.flowlet,
 // database.flowlet), so an open editor with an older copy cannot undo them.
 import { z } from "zod";
-import { COMPATIBLE_FIELDS, MAX_BINDINGS_TEXT, MAX_SURFACE_DATA, decodeBindings, storedBindings, type Bindings, type DataSource } from "./flowlet-manifest";
+import { MAX_BINDINGS_TEXT, MAX_SURFACE_DATA, decodeBindings, storedBindings, type Bindings } from "./flowlet-manifest";
 import { byteLength } from "./plugin-protocol";
 
 const stateText = z
@@ -59,16 +59,6 @@ export function viewBindings(text: string, source: string | undefined, database:
   if (!source) return storedBindings(text);
   bindings[source] = { database, view, properties: bindings[source]?.properties ?? {} };
   return JSON.stringify(bindings);
-}
-
-// A property of the same name is the first guess.
-export function guessProperties(source: DataSource, fields: { id: string; name: string; type: string }[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [prop, spec] of Object.entries(source.properties)) {
-    const field = fields.find((f) => COMPATIBLE_FIELDS[spec.type].includes(f.type) && f.name.trim().toLowerCase() === spec.name.trim().toLowerCase());
-    if (field) out[prop] = field.id;
-  }
-  return out;
 }
 
 /* ---- Whiteboard elements ---- */

@@ -5,9 +5,8 @@
 // (components/use-workspace-signals.ts passes it on as an event).
 import { byteLength, createNonce } from "@/lib/plugin-protocol";
 import { LIVE_PER_SECOND, MAX_LIVE_BYTES } from "@/lib/flowlet-manifest";
+import { FLOWLET_LIVE_EVENT, type FlowletLiveMessage } from "./flowlet-live-event";
 
-export const FLOWLET_LIVE_EVENT = "flowplan:flowlet-live";
-export type FlowletLiveMessage = { room: string; from: string; data: unknown };
 // Shorter than MEMBER_MS on the server.
 const REJOIN_MS = 20_000;
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,100}$/;

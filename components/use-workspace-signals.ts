@@ -8,7 +8,7 @@
 // `notified` hears of every change of the notifications at once, hidden
 // or not (the sound for new ones, components/use-notification-sound-alerts.ts).
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { FLOWLET_LIVE_EVENT } from "./flowlet-live";
+import { FLOWLET_LIVE_EVENT } from "./flowlet-live-event";
 import { followWorkspace, type LiveEvent } from "./workspace-live";
 
 // The timed refresh with the live signal, and without it (as before).
