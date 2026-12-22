@@ -22,6 +22,7 @@ import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
 import { setUserNextcloudEmbedsAuto, userNextcloudEmbedsAuto } from "./user-nextcloud-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
+import { bootTheme, chooseTheme, deleteTheme, saveTheme, setWorkspaceTheme, themeToolbarDefault, themesView } from "./ui-themes-server";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
 import { setUserMotion, userMotion } from "./user-motion";
 import { setUserCorners, userCorners } from "./user-corners";
@@ -531,6 +532,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
   const { members, tag: membersTag } = await workspaceMembers(user, workspace.id, guestHere);
   // The workspace as a library and its hidden places (#564).
   const navigation = await workspaceNavigation(workspace.id);
+  const shownTheme = await bootTheme(user.id, workspace.id);
   return withKeptParts({
     // The session's unlock key stays on the server (#950).
     user: { ...user, unlockKey: undefined },
@@ -547,6 +549,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // person chose Flowplan's own look or their own colours instead (#796:
     // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
+    // The theme that applies here (docs/specs/themes.md, lib/ui-theme.ts):
+    // this person's choice over the workspace's default over Flowplan's.
+    uiTheme: shownTheme,
     // The workspace's own logo and icon (#1127, lib/branding.ts): the
     // sidebar's mark and the browser tab while it is open.
     branding: await workspaceBrand(workspace.id),
@@ -584,7 +589,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
-    formattingToolbar: await userFormattingToolbar(user.id),
+    // Never chosen: the theme's default (switch formattingToolbar).
+    formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
     // built-in one) and whether it is the person's own.
@@ -1725,6 +1731,24 @@ async function runCommand(
         break;
       case "workspace.theme":
         result = await saveWorkspaceTheme(user, wid(), b.theme);
+        break;
+      // Themes (docs/specs/themes.md, lib/ui-themes-server.ts): the list,
+      // saving and deleting (the instance's: administrators, a workspace's:
+      // owners, one's own), a person's choice and the workspace's default.
+      case "theme.list":
+        result = await themesView(user, wid());
+        break;
+      case "theme.save":
+        result = await saveTheme(user, { id: b.id, scope: b.scope, workspaceId: wid(), theme: b.theme });
+        break;
+      case "theme.delete":
+        result = await deleteTheme(user, b.id);
+        break;
+      case "theme.choose":
+        result = await chooseTheme(user, b.themeId, wid());
+        break;
+      case "workspace.uiTheme":
+        result = await setWorkspaceTheme(user, wid(), b.themeId);
         break;
       // The workspace's own logo and icon (#1127, lib/branding.ts): members
       // read them, owners remove them (uploads: POST /api/branding/upload).

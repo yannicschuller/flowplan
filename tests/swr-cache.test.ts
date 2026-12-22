@@ -138,3 +138,36 @@ test("policies: journals and PIN pages never, encrypted spaces only in memory", 
   cache.set(pageKey("db"), page("db"), { policy: "persist" });
   assert.equal(recordCachePolicy(cache, "db"), "persist");
 });
+
+test("documents may keep a larger copy in the tab's storage, at most half of it", () => {
+  const storage = memoryStorage();
+  let now = 1;
+  const cache = createSwrCache({ storage, maxPersistBytes: 2000, maxStoredBytes: 10_000, now: () => now++ });
+  cache.scope("u1");
+  const big = { ...page("doc"), html: `<p>${"x".repeat(3000)}</p>` };
+  cache.set(pageKey("doc"), big, { policy: "persist" });
+  assert.equal(cache.get(pageKey("doc"))?.persist, false, "over the general limit: memory only");
+  cache.set(pageKey("doc"), big, { policy: "persist", maxBytes: 8000 });
+  assert.equal(cache.get(pageKey("doc"))?.persist, true, "a document within its own limit is kept");
+  const huge = { ...page("huge"), html: `<p>${"x".repeat(6000)}</p>` };
+  cache.set(pageKey("huge"), huge, { policy: "persist", maxBytes: 8000 });
+  assert.equal(cache.get(pageKey("huge"))?.persist, false, "never more than half the storage");
+  // A reload finds it.
+  const again = createSwrCache({ storage, maxPersistBytes: 2000, maxStoredBytes: 10_000 });
+  again.scope("u1");
+  assert.equal((again.get(pageKey("doc"))?.value as { html: string }).html, big.html);
+});
+
+test("trimming reads each entry's age without parsing it, and still trims old entries", () => {
+  const storage = memoryStorage();
+  let now = 100;
+  const cache = createSwrCache({ storage, maxPersistBytes: 3000, maxStoredBytes: 5000, now: () => now++ });
+  cache.scope("u1");
+  // An entry written in the earlier layout (age last) is the oldest.
+  storage.setItem(`${STORAGE_PREFIX}u1:${pageKey("old")}`, JSON.stringify({ value: { html: "x".repeat(2000) }, version: "", at: 1, persist: true }));
+  cache.set(pageKey("a"), { ...page("a"), html: "a".repeat(2000) }, { policy: "persist" });
+  assert.match(storage.getItem(`${STORAGE_PREFIX}u1:${pageKey("a")}`)!, /^\{"at":\d+,/);
+  cache.set(pageKey("b"), { ...page("b"), html: "b".repeat(2000) }, { policy: "persist" });
+  assert.equal(storage.getItem(`${STORAGE_PREFIX}u1:${pageKey("old")}`), null, "the oldest goes first");
+  assert.ok(storage.getItem(`${STORAGE_PREFIX}u1:${pageKey("b")}`));
+});

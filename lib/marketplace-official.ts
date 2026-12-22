@@ -152,6 +152,7 @@ const kindTag: Record<MarketplaceKind, string> = {
   workflow: "Workflow",
   appearance: "Erscheinungsbild",
   "link-rules": "Automatische Links",
+  theme: "Theme",
 };
 
 // The payload of a marketplace-only template, in its kind's exchange format.

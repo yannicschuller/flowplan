@@ -35,6 +35,7 @@ import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
+import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
@@ -1490,6 +1491,13 @@ function DatabaseViewBody({
   const [quietPanel, setQuietPanel] = useState<"filter" | "sort" | null>(null);
   // Filter, sort and search as plain icons beside the tabs (#1347).
   const quiet = !viewEditable;
+  // The theme's switch viewTools "icons" (docs/specs/themes.md): for those
+  // who may change the view too, the tools beside the tabs; the row of
+  // filter, sort and group chips opens from the funnel and stays while the
+  // view filters, sorts or groups.
+  const iconTools = useUiSwitches().viewTools === "icons" && !quiet;
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const viewShaped = (view.filters?.length ?? 0) > 0 || (view.filterGroup?.rules.length ?? 0) > 0 || (view.sorts?.length ?? 0) > 0 || !!view.groupBy;
   const personalActive = hasPersonalFilters(personalApplied);
   const pageKey = JSON.stringify([view.id, appliedQuery, view.filters, view.filterGroup, personalApplied, view.sorts, view.tree, pageSize]);
   const pageIndex = pageState.key === pageKey ? pageState.page : 0;
@@ -5891,6 +5899,21 @@ function DatabaseViewBody({
               <div className="toolbar-right">{toolbarRightItems()}</div>
             </>
           )}
+          {iconTools && (
+            <>
+              <button
+                type="button"
+                className={`icon-button quiet-tool view-tools-toggle${toolsOpen || viewShaped ? " active" : ""}`}
+                aria-expanded={toolsOpen || viewShaped}
+                aria-label={t("Filter, Sortierung und Gruppierung", "Filter, sort and group")}
+                title={t("Filter, Sortierung und Gruppierung", "Filter, sort and group")}
+                onClick={() => setToolsOpen((open) => !open)}
+              >
+                <Funnel size={17} weight={viewShaped ? "fill" : "regular"} />
+              </button>
+              <div className="toolbar-right">{toolbarRightItems()}</div>
+            </>
+          )}
           {view.type !== "study" && (
             <SearchChip plain={quiet} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} focusRequest={searchFocus} />
           )}
@@ -5908,7 +5931,7 @@ function DatabaseViewBody({
         />
       )}
       {quiet && quietPanel === "sort" && <ViewSortLine view={view} fields={fields} />}
-      {!quiet && (
+      {!quiet && (!iconTools || toolsOpen || viewShaped) && (
         <div className="database-toolbar">
           <div className="toolbar-left toolbar-chips">
             <DatabaseToolbarChips
@@ -5930,9 +5953,11 @@ function DatabaseViewBody({
               onGroupOpenChange={setGroupChipOpen}
             />
           </div>
-          <div className="toolbar-right">
-            {toolbarRightItems()}
-          </div>
+          {!iconTools && (
+            <div className="toolbar-right">
+              {toolbarRightItems()}
+            </div>
+          )}
         </div>
       )}
       </CompactHead>)}

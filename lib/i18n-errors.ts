@@ -634,6 +634,13 @@ const exact: Record<string, string> = {
   "Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).": "The content is not a Flowplan template (flowplan-template-1).",
   "Der Workflow ist größer als 2 MB.": "The workflow is larger than 2 MB.",
   "Die Art der Vorlage passt nicht zum Paket.": "The kind of template does not match the package.",
+  // Themes in the marketplace (docs/specs/themes.md, lib/marketplace-package.ts).
+  "Nur wer das Theme bearbeiten darf, kann es veröffentlichen.": "Only who may edit the theme can publish it.",
+  "Das Theme ist ungültig.": "The theme is invalid.",
+  "Keine Theme-Datei (flowplan.theme).": "Not a theme file (flowplan.theme).",
+  "Der Text wäre nicht gut lesbar (Kontrast unter 4,5 : 1).": "The text would be hard to read (contrast below 4.5:1).",
+  "Der Text des Themes wäre nicht gut lesbar.": "The theme's text would be hard to read.",
+  "Das Theme ist größer als 16 KB.": "The theme is larger than 16 KB.",
   "Die Beschreibung ist zu lang.": "The description is too long.",
   "Die Beschreibung der Vorlage (template.json) ist ungültig.": "The template's description (template.json) is invalid.",
   "Die Schriftenliste ist ungültig.": "The list of typefaces is invalid.",

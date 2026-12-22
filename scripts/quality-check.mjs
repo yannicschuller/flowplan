@@ -165,6 +165,9 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // measured document 1355.1, database 1008.7, settings 890.3, settings
 // section 978.2, instance 890.3, monitoring 925.3 KB; each raised to about
 // 3 KB above.
+// The mark the app sets when it loads code ahead while idle (components/
+// workspace-app.tsx EDITOR_IDLE_MARK).
+const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
   { path: "/login", measuredKb: 267.9 },
   { path: "/register", measuredKb: 267.9 },
@@ -275,7 +278,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
   });
   const sizes = [];
   page.on("requestfinished", (request) => {
-    if (request.resourceType() === "script") sizes.push(request.sizes().then((s) => s.responseBodySize).catch(() => 0));
+    if (request.resourceType() === "script") sizes.push(request.sizes().then((s) => ({ url: request.url(), size: s.responseBodySize })).catch(() => ({ url: request.url(), size: 0 })));
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -283,7 +286,19 @@ async function checkPage(browser, base, path, vp, options = {}) {
   // Paint once more before reading LCP.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const lcp = await page.evaluate(() => window.__qualityLcp);
-  const jsBytes = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+  // Code loaded ahead while the page is idle (the editor on the start page,
+  // components/workspace-app.tsx EDITOR_IDLE_MARK) is not the page's own.
+  const ahead = new Set(
+    await page.evaluate((mark) => {
+      const at = performance.getEntriesByName(mark)[0]?.startTime;
+      if (at === undefined) return [];
+      return performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.startTime >= at)
+        .map((entry) => entry.name);
+    }, IDLE_PRELOAD_MARK),
+  );
+  const jsBytes = (await Promise.all(sizes)).filter((s) => !ahead.has(s.url)).reduce((a, b) => a + b.size, 0);
 
   const overflow = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
