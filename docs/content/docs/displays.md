@@ -46,6 +46,12 @@ Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, A
 - Seiten aus Ende-zu-Ende-verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen, auch nicht nachträglich.
 - Titel von Seiten, die du nicht lesen darfst, siehst du auch in der Verwaltung nicht.
 
+## Auf einem Display präsentieren {since=0.16.0}
+
+Dokumente und Whiteboards lassen sich [auf einem Display zeigen](/reading-and-presenting#auf-bildschirm-zeigen), gesteuert vom Laptop oder Handy. Dafür schaltest du das Display unter **Bearbeiten → Allgemein** mit **Zum Präsentieren freigeben** ein. Ausgeschaltet ist es, bis du das tust.
+
+Präsentieren dürfen dann alle Mitglieder des Arbeitsbereichs, Gäste nicht. Gezeigt wird **mit den Leserechten der präsentierenden Person**, nie mit deinen. Eine laufende Präsentation liegt über der Playlist, der Raumansicht und auch über einem schwarzen Bildschirm; nur eine dringende Nachricht geht vor. Schaltest du die Freigabe aus oder entfernst das Display, endet sie sofort. Der Beginn jeder Präsentation steht im [Aktivitätsprotokoll](/administration).
+
 ## Zeiten {since=0.16.0}
 
 Unter **Zeiten** legst du je Wochentag fest, wann das Display **an** ist; außerhalb wird der Bildschirm schwarz. Den Fernseher selbst schaltet Flowplan nicht aus. Ein Zeitfenster wie 22:00–06:00 läuft in den nächsten Tag.

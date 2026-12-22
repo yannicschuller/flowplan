@@ -4,7 +4,7 @@
 // server's side has its own tests; here scripts/gallery/display-seed.ts
 // answers. No spec depends on today: the page's time is the state's `at`.
 import { expect, test, type Page } from "@playwright/test";
-import { AT, booking, CALL_FEATURES, callBooking, joined, room, routeDisplay, routeLive, share, state } from "../../scripts/gallery/display-seed";
+import { AT, booking, CALL_FEATURES, callBooking, joined, NOTES, PRESENT, room, routeDisplay, routeLive, share, state } from "../../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 test.use({ viewport: { width: 1280, height: 720 }, locale: "en-GB" });
@@ -460,4 +460,103 @@ test("the media server's client loads under the page's policy and names what it 
   await expect.poll(() => server.requests.filter((r) => r.path === "call/leave").length).toBe(1);
   // Only the address the instance does not have is refused.
   expect(errors.filter((text) => !text.includes("livekit.invalid"))).toEqual([]);
+});
+
+test("somebody presents: slides, steps and the pointer, the remote control's arrows, and the end", async ({ page }) => {
+  const server = await routeDisplay(page, state({ room: room(booking()), present: { ...PRESENT } }));
+  server.events = [{ event: "present", data: { id: PRESENT.id, index: 0, pointer: { x: 0.5, y: 0.25 } } }];
+  await open(page);
+  await pass(page, 2000);
+  await expect(scene(page).getByText("Where we stand")).toBeVisible();
+  await expect(page.locator(".pointer:visible")).toHaveCount(1);
+  await expect(page.getByText("Sprint planning")).toHaveCount(0);
+  server.answer = (path, body) => {
+    if (path !== `present/${PRESENT.id}`) return null;
+    server.state = state({ room: room(booking()), present: { ...PRESENT, index: body.index } });
+    return { status: 200, json: { ok: true, index: body.index } };
+  };
+  await page.keyboard.press("ArrowRight");
+  await expect(scene(page).getByText("12 new customers")).toBeVisible();
+  await expect(page.locator(".pointer:visible")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(scene(page).locator(".slide-area img")).toBeVisible();
+  expect(server.requests.filter((r) => r.path === `present/${PRESENT.id}`).map((r) => r.body)).toEqual([{ index: 1 }, { index: 2 }]);
+  // Nothing of it stays on the device.
+  expect(await page.evaluate(() => localStorage.getItem("flowplan-display") ?? "")).not.toContain("Quarterly");
+  server.state = state({ room: room(booking()) });
+  server.events = [{ event: "state" }];
+  await pass(page, 70_000);
+  await expect(scene(page).getByText("Sprint planning")).toBeVisible();
+});
+test("live notes beside the room; a recording is named also without them and on a black screen", async ({ page }) => {
+  const features = { book: true, checkin: true, notes: true };
+  const server = await routeDisplay(page, state({ room: room(booking()), features }));
+  server.notes = NOTES;
+  await open(page);
+  await expect(scene(page).getByText("Send the offer to ACME")).toBeVisible();
+  await expect(scene(page).getByText("Release 2.4 on Monday")).toBeVisible();
+  const notice = page.getByText("This meeting is being transcribed");
+  await expect(notice).toBeVisible();
+  server.notes = { ...NOTES, rev: "2", title: "", agenda: [], tasks: [], decisions: [] };
+  server.state = state({ room: room(booking()), features, power: { on: false, until: null } });
+  await pass(page, 65_000, 5000);
+  await expect(page.locator("#display.off")).toBeVisible();
+  await expect(notice).toBeVisible();
+  await expect(page.getByText("Send the offer to ACME")).toHaveCount(0);
+  server.notes = null;
+  server.state = state({ room: room(booking()) });
+  await pass(page, 65_000, 5000);
+  await expect(notice).toBeHidden();
+  await expect(scene(page).getByText("Later today")).toBeVisible();
+});
+
+test("a call starts during a presentation: joining covers it, leaving brings it back", async ({ page }) => {
+  await routeLive(page, { me: "Alster", people: ["Ben Short"] });
+  const at = (index: number, more: Parameters<typeof state>[0] = {}) => state({ room: room(callBooking()), features: CALL_FEATURES, present: { ...PRESENT, index }, ...more });
+  const server = await routeDisplay(page, at(0, { room: room(callBooking({ join: { kind: "flowplan", available: false, reason: "not_started" } })), at: AT - 1 }));
+  server.answer = (path) => (path === "call/join" ? { status: 200, json: joined() } : null);
+  await open(page);
+  await page.clock.runFor(1000);
+  await expect(scene(page).getByText("Where we stand")).toBeVisible();
+  await expect(button(page, "Join the meeting")).toBeHidden();
+  // Somebody starts the call: offered over the slide, for a while.
+  server.state = at(0);
+  server.events = [{ event: "state" }];
+  await pass(page, 65_000, 1000);
+  await expect.poll(async () => { await page.keyboard.press("ArrowUp"); return button(page, "Join the meeting").isVisible(); }).toBe(true);
+  await pass(page, 21_000);
+  await expect(button(page, "Join the meeting")).toBeHidden();
+  // The remote control: a key brings it back, down goes to it, Enter joins.
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await expect(button(page, "Join the meeting")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Leave")).toBeVisible();
+  await expect(page.getByText("Where we stand")).toBeHidden();
+  expect(server.requests.filter((r) => r.path.startsWith("present/present") && r.method === "POST")).toHaveLength(0);
+  // It goes on meanwhile.
+  server.state = at(1, { call: { callId: "call", title: "Sprint planning", since: AT } });
+  await pass(page, 65_000, 5000);
+  await expect(button(page, "Leave")).toBeVisible();
+  server.state = at(1);
+  await button(page, "Leave").click();
+  await expect(scene(page).getByText("12 new customers")).toBeVisible();
+});
+test("somebody starts presenting during a call: the call stays, the presentation follows", async ({ page }) => {
+  await routeLive(page, { me: "Alster", people: ["Ben Short"] });
+  const server = await routeDisplay(page, state({ room: room(callBooking()), features: CALL_FEATURES }));
+  server.answer = (path) => (path === "call/join" ? { status: 200, json: joined() } : null);
+  await open(page);
+  await button(page, "Join the meeting").click();
+  await expect(button(page, "Leave")).toBeVisible();
+  // And a laptop at the same time: below both.
+  server.state = state({ room: room(callBooking()), features: CALL_FEATURES, call: { callId: "call", title: "Sprint planning", since: AT }, present: { ...PRESENT }, share: share("Laptop of Ben") });
+  await pass(page, 65_000, 5000);
+  await expect(button(page, "Leave")).toBeVisible();
+  await expect(page.getByText("Where we stand")).toHaveCount(0);
+  await button(page, "Leave").click();
+  await expect(scene(page).getByText("Where we stand")).toBeVisible();
+  server.state = state({ room: room(callBooking()), features: CALL_FEATURES, share: share("Laptop of Ben") });
+  await pass(page, 65_000, 5000);
+  await expect(scene(page).getByRole("button", { name: "Stop sharing" })).toBeVisible();
 });

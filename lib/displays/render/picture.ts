@@ -23,6 +23,8 @@ import { sanitizeDrawioSvg } from "../../drawio-svg";
 import { inkPicture } from "../../ink-export";
 import { withLookups } from "../../resolve-ahead";
 import { whiteboardSnapshotItems } from "../../whiteboard";
+import { frameMembers } from "../../whiteboard-frames";
+import { connectorPoint } from "../../whiteboard-model";
 import { whiteboardSvg, type WhiteboardSvgContext } from "../../whiteboard-svg";
 import { mediaUrl, readMediaId, type MediaRef } from "./media-id";
 import { rasterSvg, svgSize } from "./svg";
@@ -84,10 +86,11 @@ async function fileSize(file: MediaFile) {
   return size;
 }
 
-export async function boardPicture(reader: Reader, page: Page): Promise<ModelPicture | null> {
-  const svg = await boardSvg(reader, page, false);
+// `frame`: only that frame with what lies in it, as a slide shows it.
+export async function boardPicture(reader: Reader, page: Page, frame = ""): Promise<ModelPicture | null> {
+  const svg = await boardSvg(reader, page, false, frame);
   const size = svg && svgSize(svg);
-  return size ? { imageUrl: mediaUrl({ kind: "board", host: reader.host, board: page.id, stamp: stampOf(svg) }), ...size } : null;
+  return size ? { imageUrl: mediaUrl({ kind: "board", host: reader.host, board: page.id, stamp: stampOf(svg), ...(frame ? { frame } : {}) }), ...size } : null;
 }
 // A flow diagram, a draw.io diagram or a drawing of a document.
 export async function blockPicture(reader: Reader, node: PMNode, source: { pageId: string; rowId?: string }): Promise<ModelPicture | null> {
@@ -132,8 +135,16 @@ const wanted = (node: PMNode) => node.type.name === "flowDiagram" || node.type.n
 // A whiteboard as the exports draw it (lib/export-content.ts), with the
 // names and pictures the display may show; "" for an empty board. Without
 // `drawn` its pictures are only named: enough to tell whether it changed.
-async function boardSvg(reader: Reader, page: Page, drawn: boolean): Promise<string> {
-  const items = await whiteboardSnapshotItems(page);
+async function boardSvg(reader: Reader, page: Page, drawn: boolean, frame = ""): Promise<string> {
+  let items = await whiteboardSnapshotItems(page);
+  if (frame) {
+    const own = items.find((item) => item.id === frame && item.type === "frame");
+    // A frame that is gone, or left out of the presentation meanwhile.
+    if (!own || own.presentHidden) return "";
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const members = frameMembers(own, items, (end) => connectorPoint(end, byId));
+    items = items.filter((item) => members.has(item.id));
+  }
   const t = translate(reader.ctx.lang);
   let pictures = 0;
   const svg = await withLookups<WhiteboardSvgContext, string | null>(
@@ -231,9 +242,9 @@ export async function mediaOf(id: string, width: MediaWidth, allowed: (host: str
     const page = await reader.source(ref.board);
     if (page?.kind !== "whiteboard") return null;
     // An older id shows the board as it is now, kept under what it shows.
-    const outline = await boardSvg(reader, page, false);
+    const outline = await boardSvg(reader, page, false, ref.frame);
     key = `${ref.board} ${ref.host} ${ctx.lang} ${stampOf(outline)}`;
-    draw = async () => (outline ? await drawSvg(await boardSvg(reader, page, true), width) : blank(width));
+    draw = async () => (outline ? await drawSvg(await boardSvg(reader, page, true, ref.frame), width) : blank(width));
   } else {
     const svg = await findBlock(reader, ref);
     if (!svg) return null;

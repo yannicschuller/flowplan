@@ -15,36 +15,22 @@ import { ct, withContentLocale } from "../content-locale";
 import { brandAsset, brandFor } from "../branding";
 import { languageHours } from "../clock-pref";
 import { ensureCatalog } from "../i18n-catalogs-server";
-import { isLocale, localeTag, pickLocale, type Locale } from "../i18n";
+import { localeTag, type Locale } from "../i18n";
 import { FLOWPLAN_THEME } from "../mobile-widget-theme";
 import { roomState } from "../rooms";
 import { mediaServerConfigured } from "../calls/media-config";
 import { sharpModule } from "../sharp-module";
-import { runnerIdentity } from "../workflows/runner";
-import type { Identity } from "../types";
 import { callTitle, roomCall } from "./call-rooms";
+import { displayLocale, renderContext } from "./context";
+import { notesAvailable, notesHosts } from "./notes";
+import { presentHost, presentState, type Present } from "./present";
 import { shareAllowed, shareState, type ShareState } from "./share";
 import { checkContent, mediaHosts, renderContent, renderMedia } from "./render";
 import { powerAt, slotAt } from "./schedule";
 import { DisplayError, displayItems, messageOf, scheduleOf, type DisplayItem, type DisplayRow, type ItemConfig } from "./store";
 import type { DisplayItemType, MediaWidth, RenderContext, RenderedContent, Room } from "./types";
 
-export function displayLocale(display: Pick<DisplayRow, "lang" | "device_lang">): Locale {
-  return isLocale(display.lang) ? display.lang : pickLocale(null, display.device_lang || null);
-}
-// The person content is shown by, as the background sees them: no session
-// (no unlocked journal), no administration, and read rights only – also none
-// a running call lends them (lib/permissions.ts callShareRole).
-export async function sharerIdentity(userId: string | null): Promise<Identity | null> {
-  const user = await runnerIdentity(userId);
-  return user ? { ...user, apiScope: "read" } : null;
-}
-export async function renderContext(display: Pick<DisplayRow, "workspace_id" | "zone" | "lang" | "device_lang">, sharedBy: string | null, now: number): Promise<RenderContext | null> {
-  const sharer = display.workspace_id ? await sharerIdentity(sharedBy) : null;
-  if (!sharer || !display.workspace_id) return null;
-  const lang = displayLocale(display);
-  return { sharer, workspaceId: display.workspace_id, lang, zone: display.zone, hour12: languageHours(localeTag(lang)) === 12, now };
-}
+export { displayLocale, renderContext, sharerIdentity } from "./context";
 // Whether the item may be shown right now, and its title.
 export async function itemTitle(item: Pick<DisplayItem, "type" | "config">, ctx: RenderContext | null): Promise<string | null> {
   if (!ctx) return null;
@@ -101,11 +87,12 @@ export type DisplayState = {
   message: { id: string; text: string; level: "info" | "urgent"; until: number } | null;
   room: Room | null;
   playlist: { rotateSeconds: number; items: { id: string; type: DisplayItemType; title: string; rev: string; seconds: number | null }[]; until: number | null };
-  present: null;
+  // §7: somebody presents on this display.
+  present: Present | null;
   // The call the room is in, on every display of the room.
   call: { callId: string; title: string; since: number } | null;
   share: ShareState | null;
-  features: { book: boolean; checkin: boolean; calls: boolean; screenShare: boolean; notes: false };
+  features: { book: boolean; checkin: boolean; calls: boolean; screenShare: boolean; notes: boolean };
 };
 
 async function roomOf(display: DisplayRow, now: number, lang: Locale): Promise<Room | null> {
@@ -150,11 +137,10 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
       message: messageOf(display, now),
       room,
       playlist: { rotateSeconds: Number(display.rotate_seconds), items: playlist, until: due.until },
+      present: await presentState(display, now),
       call: inCall && display.room_id ? { callId: inCall.call_id, title: await callTitle(inCall.slot_id, display.room_id, lang), since: Number(inCall.joined_at) } : null,
       share,
-      // Later steps of the contract (§7, §9).
-      present: null,
-      features: { book: !!room, checkin: !!room, calls: !!room && mediaServerConfigured(), screenShare: shareAllowed(display), notes: false },
+      features: { book: !!room, checkin: !!room, calls: !!room && mediaServerConfigured(), screenShare: shareAllowed(display), notes: await notesAvailable(display, now) },
     };
     // `at` and the token to watch a laptop with change with every read;
     // everything else is the state.
@@ -194,6 +180,18 @@ async function logo(width: MediaWidth): Promise<{ bytes: Buffer; mime: string; e
 // somebody who may still read it.
 export async function displayMedia(display: DisplayRow, mediaId: string, width: MediaWidth, now = Date.now()) {
   if (mediaId === "logo") return await logo(width);
+  // A picture of the slides somebody presents here now.
+  const slide = await presentHost(display, now);
+  if (slide) {
+    const found = await renderMedia(mediaId, width, (host) => host === slide.host, slide.ctx);
+    if (found) return found;
+  }
+  // One in the live notes of the room's meeting.
+  const notes = await notesHosts(display, now);
+  if (notes) {
+    const found = await renderMedia(mediaId, width, (host) => notes.hosts.includes(host), notes.ctx);
+    if (found) return found;
+  }
   const bySharer = new Map<string, DisplayItem[]>();
   for (const item of await displayItems(display.id)) if (item.sharedBy) bySharer.set(item.sharedBy, [...(bySharer.get(item.sharedBy) ?? []), item]);
   for (const [sharer, items] of bySharer) {

@@ -24,7 +24,9 @@ export type EventRoom = {
   id: string;
   name: string;
   show: boolean;
-  // Whether this person may switch `show` on (only the organizer).
+  // The meeting's notes, live on the room's display (#1478).
+  notes: boolean;
+  // Whether this person may switch `show` and `notes` on (only the organizer).
   mayShow: boolean;
   // Times that got no room (somebody else had it), the first few.
   without: number[];

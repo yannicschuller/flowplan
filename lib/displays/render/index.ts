@@ -27,7 +27,8 @@ import { line, millis, opaqueId } from "./format";
 import type { Page } from "../../types";
 import type { DisplayBodies, DisplayItemConfig, DisplayItemType, MediaWidth, RenderContext, RenderedContent } from "../types";
 
-export { documentBlocks, type DocumentOptions } from "./documents";
+export { documentBlocks, nodeBlocks, type DocumentOptions } from "./documents";
+export { slideDeck, type SlideDeck } from "./slides";
 export { Reader } from "./access";
 export { MEDIA_WIDTHS, type RenderedMedia } from "./picture";
 
@@ -42,7 +43,7 @@ const KINDS: Partial<Record<DisplayItemType, Page["kind"]>> = {
 const LINE = 300;
 
 // In the display's language, with the lookups of one pass remembered.
-async function within<T>(ctx: RenderContext, work: () => Promise<T>): Promise<T> {
+export async function within<T>(ctx: RenderContext, work: () => Promise<T>): Promise<T> {
   await ensureCatalog(ctx.lang);
   return await withContentLocale(ctx.lang, () => withReadMemo(work));
 }

@@ -38,6 +38,14 @@ When an event is moved, shortened or deleted, the booking goes with it; a record
 
 A room display is a TV or tablet that you pair under [Displays](/displays#pairing-a-display) and assign to the room. It only says **Busy** and the time of a booking. Title and name appear once you, as the organizer, switch on **Show title and organizer on the room display**. Events in encrypted spaces, behind a journal PIN or page protection, and records only certain people may see always stay private.
 
+### Live notes in the room {since=0.16.0}
+
+When you switch on **Show the notes in the room** next to the room, the agenda, notes, tasks, decisions and summary are on the room display during the event. What you write on a laptop or phone appears there within seconds. Only the event's organizer can switch this on; it is off at first.
+
+The notes come from the meeting's minutes page and from the [meeting block](/meetings) there or in the calendar record. The **transcript** never appears in the room, nor does the list of people invited.
+
+While a recording runs, the room display says **This meeting is being transcribed**, also when the notes are not shown.
+
 ## Checking in {since=0.16.0}
 
 If a room requires a check-in, someone taps **Check in** on the room display from 10 minutes before the start – or in the meeting or calendar record in Flowplan when the room has no display. If nobody comes, the room is released. The event itself stays, and its organizer gets a notification.

@@ -6,15 +6,22 @@ import { say, time } from "./clock";
 import { shareAddress, shareCode } from "./call";
 import { qrCard, qrCode } from "./content";
 import { h } from "./dom";
-import type { State, View } from "./model";
+import type { Notes, State, View } from "./model";
+import { hasNotes, notesView } from "./notes";
 
+// The booking whose call this display may join now. Not from outside the door.
+export function joinable(state: State, now: number): string | null {
+  const current = state.room && state.room.current;
+  if (!current || current.end <= now || state.display.kind === "door" || !state.features.calls) return null;
+  return current.join && current.join.kind === "flowplan" && current.join.available ? current.id : null;
+}
 export type Press = (action: "book" | "checkin" | "extend" | "end", body: Record<string, unknown>) => void;
 // `sure`: "End" was pressed once; `busy`: a request is on its way.
 export type RoomMode = { busy: boolean; sure: boolean; lost: boolean };
 
 export const roomKey = (state: State, mode: RoomMode, now: number) => JSON.stringify([state.room, state.call, state.share, state.features, state.lang, state.hour12, state.display.kind, mode, Math.floor(now / 60_000)]);
 
-export function roomView(state: State, mode: RoomMode, now: number, press: Press, askEnd: () => void, enter: (booking: string) => void): View {
+export function roomView(state: State, mode: RoomMode, now: number, press: Press, askEnd: () => void, enter: (booking: string) => void, notes: Notes | null = null): View {
   const room = state.room!;
   const door = state.display.kind === "door";
   // Without a connection for long nothing here is certain any more (§10).
@@ -34,27 +41,29 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
   const waiting = !!current && !!current.checkin && current.checkin.required && !current.checkin.done;
   const join = current && current.join;
   if (current) {
-    // Somebody who joins is there: no check-in needed before. Not from outside
-    // the door.
-    if (!door && join && join.kind === "flowplan" && join.available && state.features.calls) buttons.push(button("join", say("join"), () => enter(current.id), "primary"));
+    // Somebody who joins is there: no check-in needed before.
+    if (joinable(state, now)) buttons.push(button("join", say("join"), () => enter(current.id), "primary"));
     if (waiting && state.features.checkin) buttons.push(button("checkin", say("checkIn"), () => press("checkin", { booking: current.id }), "primary"));
     if (!waiting) for (const minutes of current.canExtend.slice(0, 3)) buttons.push(button(`extend${minutes}`, say("more", minutes), () => press("extend", { booking: current.id, minutes })));
     if (current.canEnd) buttons.push(button("end", mode.sure ? say("endSure") : say("end"), mode.sure ? () => press("end", { booking: current.id }) : askEnd, mode.sure ? "danger" : ""));
   } else if (room.status === "free" && state.features.book) for (const minutes of room.book.minutes.slice(0, 4)) buttons.push(button(`book${minutes}`, say("minutes", minutes), () => press("book", { minutes }), "primary"));
   const status = current && waiting ? "checkin" : room.status;
+  // The notes of the meeting that runs, in place of what comes later.
+  const written = current && !door && hasNotes(notes) ? notesView(notes) : null;
   const el = h(
     "div",
-    `room ${status}${door ? " door" : ""}`,
+    `room ${status}${door ? " door" : ""}${written ? " noted" : ""}`,
     h(
       "div",
       "now",
       h("div", "room-name", room.name),
       h("div", "status-word", h("span", "sign"), say(status)),
       h("div", "status-line", line(room, current, waiting)),
-      current && h("div", "booking", !current.private && current.title && h("div", "title", current.title), !current.private && current.organizer && h("div", "organizer", current.organizer), join && h("div", "note", state.call ? say("roomInCall") : joinNote(join))),
+      current && h("div", "booking", !current.private && current.title && h("div", "title", current.title), !current.private && current.organizer && h("div", "organizer", current.organizer), join && h("div", "note", state.call ? say("roomInCall") : joinNote(join)), written && share && h("div", "note", say("shareShort", shareAddress(share), shareCode(share)))),
       buttons.length > 0 && h("div", "actions", !current && h("div", "label", say("bookNow")), h("div", "buttons", ...buttons)),
     ),
-    h(
+    written && h("div", "later written", written.el),
+    !written && h(
       "div",
       "later",
       h("div", "label", next.length ? say("next") : say("nothingNext")),
@@ -64,7 +73,7 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
       !door && room.guestQr.length > 0 && h("div", "guest-codes", ...room.guestQr.slice(0, share ? 1 : 2).map((item) => qrCard(item))),
     ),
   );
-  return { el };
+  return written ? { el, layout: written.layout, page: written.page } : { el };
 }
 // Why there is no button to join, or nothing.
 const joinNote = (join: NonNullable<Booking["join"]>) =>

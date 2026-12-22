@@ -2169,6 +2169,11 @@ function migrate(d: DatabaseSync) {
   // room_slots (the times the room is held, one per occurrence). An older
   // version ignores the tables (and offers no rooms), so no new number.
   migrateRooms(d);
+  // Presenting on a display and live notes in a room (#1479, #1478):
+  // displays.present (opened for presenting), room_bookings.show_notes (the
+  // organizer shows the notes in the room) and display_presentations (who
+  // presents what on which display now). An older version ignores them.
+  migrateDisplayPresent(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2574,6 +2579,19 @@ export function migrateRooms(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS room_rows_delete AFTER DELETE ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=OLD.id; END;
     CREATE TRIGGER IF NOT EXISTS room_pages_trash AFTER UPDATE OF deleted_at ON pages BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.id; END;
     CREATE TRIGGER IF NOT EXISTS room_views_update AFTER UPDATE OF fields,views ON databases BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.page_id; END;`);
+}
+// display_presentations: one per display. Bound to the session it was
+// started from: signing out ends it (ON DELETE CASCADE). `slide`: the slide
+// shown now; pointer and zoom are events only, never stored. `seen_at`: the
+// presenter's last sign of life (lib/displays/present.ts).
+export function migrateDisplayPresent(d: DatabaseSync) {
+  for (const [table, column] of [["displays", "present"], ["room_bookings", "show_notes"]])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  d.exec(`CREATE TABLE IF NOT EXISTS display_presentations(id TEXT PRIMARY KEY,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,slide INTEGER NOT NULL DEFAULT 0,started_at INTEGER NOT NULL,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_presentations_page ON display_presentations(page_id);
+    CREATE INDEX IF NOT EXISTS display_presentations_user ON display_presentations(user_id);
+    CREATE INDEX IF NOT EXISTS display_presentations_session ON display_presentations(session_token);
+    CREATE INDEX IF NOT EXISTS display_presentations_seen ON display_presentations(seen_at);`);
 }
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])

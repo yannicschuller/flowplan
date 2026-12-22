@@ -29,6 +29,7 @@ const TEXTS = {
   encrypted: "Für Termine in verschlüsselten Bereichen lässt sich kein Raum buchen.",
   meeting: "Dieser Eintrag gehört zu einem Meeting. Den Raum buchst du dort.",
   show: "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.",
+  notes: "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.",
 };
 
 const OPEN_TO = "(r.all_workspaces=1 OR EXISTS(SELECT 1 FROM room_workspaces w WHERE w.room_id=r.id AND w.workspace_id=?))";
@@ -102,6 +103,8 @@ export const roomInput = z.object({
   id: uuid,
   // "Titel und Organisator im Raum zeigen".
   show: z.boolean().optional(),
+  // "Notizen im Raum zeigen" (#1478).
+  notes: z.boolean().optional(),
   // A series: only the times at which the room is free.
   skipTaken: z.boolean().optional(),
 });
@@ -125,7 +128,9 @@ async function setRoom(user: Identity, event: Event, input: RoomInput | null, no
   if (!room && before?.room_id !== input.id) fail((await roomRow(input.id)) ? 403 : 404, (await roomRow(input.id)) ? ROOM_TEXTS.notHere : ROOM_TEXTS.notFound);
   const organizer = before ? before.organizer_id : event.organizer_id;
   const show = input.show ?? !!before?.show_details;
+  const notes = input.notes ?? !!before?.show_notes;
   if (show && !before?.show_details && organizer !== user.id) fail(403, TEXTS.show);
+  if (notes && !before?.show_notes && organizer !== user.id) fail(403, TEXTS.notes);
   const moved = before?.room_id !== input.id;
   const id = before?.id ?? newId();
   if (before) {
@@ -133,10 +138,10 @@ async function setRoom(user: Identity, event: Event, input: RoomInput | null, no
       await run("DELETE FROM room_slots WHERE booking_id=?", id);
       roomChanged(before.room_id);
     }
-    await run("UPDATE room_bookings SET room_id=?,show_details=?,view_id=COALESCE(?,view_id),time_zone=?,updated_at=? WHERE id=?", input.id, show ? 1 : 0, event.view_id ?? null, event.time_zone, now, id);
+    await run("UPDATE room_bookings SET room_id=?,show_details=?,show_notes=?,view_id=COALESCE(?,view_id),time_zone=?,updated_at=? WHERE id=?", input.id, show ? 1 : 0, notes ? 1 : 0, event.view_id ?? null, event.time_zone, now, id);
   } else
     await run(
-      "INSERT INTO room_bookings(id,room_id,workspace_id,meeting_id,page_id,row_id,view_id,time_zone,organizer_id,show_details,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO room_bookings(id,room_id,workspace_id,meeting_id,page_id,row_id,view_id,time_zone,organizer_id,show_details,show_notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
       id,
       input.id,
       event.workspace_id,
@@ -147,6 +152,7 @@ async function setRoom(user: Identity, event: Event, input: RoomInput | null, no
       event.time_zone,
       event.organizer_id,
       show ? 1 : 0,
+      notes ? 1 : 0,
       now,
       now,
     );
@@ -182,6 +188,7 @@ async function eventRoom(user: Identity, booking: BookingRow | undefined, now: n
     id: room.id,
     name: room.name,
     show: !!booking.show_details,
+    notes: !!booking.show_notes,
     mayShow: booking.organizer_id === user.id,
     without: slots.filter((s) => s.state === "taken").slice(0, 5).map((s) => Number(s.occurrence_ms)),
     checkin: open ? { id: open.id, by: Number(open.checkin_by) } : null,

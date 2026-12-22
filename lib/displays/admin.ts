@@ -29,6 +29,7 @@ import type { Identity, Page } from "../types";
 import { qrFits } from "../qr";
 import { leaveAllCalls } from "./call-rooms";
 import { signalDisplay } from "./events";
+import { endPresentations } from "./present-store";
 import { endShares } from "./share";
 import { acceptPairing, declinePairing, pendingDisplay } from "./pairing";
 import { checkContent } from "./render";
@@ -90,6 +91,8 @@ export type AdminDisplay = {
   deviceLang: string;
   zone: string;
   appearance: DisplayRow["appearance"];
+  // Members of its workspace may present on it (#1479).
+  present: boolean;
   rotateSeconds: number;
   // Laptops may share their screen to it (a TV in a room).
   screenShare: boolean;
@@ -170,6 +173,7 @@ export async function adminDisplays(actor: Identity, now = Date.now()): Promise<
       deviceLang: row.device_lang,
       zone: row.zone,
       appearance: row.appearance,
+      present: !!row.present,
       rotateSeconds: Number(row.rotate_seconds),
       screenShare: !!Number(row.screen_share),
       schedule: scheduleOf(row),
@@ -197,7 +201,9 @@ const saveAction = z
     appearance: z.enum(DISPLAY_APPEARANCES),
     lang: z.string().refine(isLocale).nullable(),
     zone,
+    // Left out by an older page: as they were.
     screenShare: z.boolean().optional(),
+    present: z.boolean().optional(),
   })
   .strict();
 const uuid = z.uuid();
@@ -446,12 +452,14 @@ export async function displayAdminAction(actor: Identity, headers: Headers | nul
       const row = await requireDisplay(b.id);
       if (b.roomId !== row.room_id) await checkRoom(row.workspace_id, b.roomId);
       const share = b.screenShare ?? !!Number(row.screen_share);
-      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,screen_share=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, share ? 1 : 0, row.id);
+      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,screen_share=?,present=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, share ? 1 : 0, (b.present ?? !!row.present) ? 1 : 0, row.id);
       if (share !== !!Number(row.screen_share)) await audit(user.id, "display.screenShare", row.id, share ? "on" : "off");
       // Another room, or no sharing any more: what runs through it ends.
       if (b.roomId !== row.room_id) await leaveAllCalls(row.id);
       if (b.roomId !== row.room_id || !share || b.kind !== "room") await endShares(row.id);
       await audit(user.id, "display.update", row.id, b.name);
+      // Closed for presenting: whoever presents now is told.
+      if (b.present === false) await endPresentations(row.id);
       signalDisplay(row.id, "state");
       return await adminDisplays(user, now);
     }

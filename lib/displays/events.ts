@@ -7,7 +7,7 @@ import { all } from "../db";
 import { onBus, publish } from "../cluster/bus";
 import { onRoomChange } from "../rooms";
 
-export type DisplayEvent = "state" | "content" | "call" | "identify" | "reload";
+export type DisplayEvent = "state" | "content" | "present" | "notes" | "call" | "identify" | "reload";
 // `onState`: the stream also follows the call its room may be in now.
 type Stream = { send: (chunk: string) => void; stop: () => void; onState?: () => void };
 // `end`: the display's token ended; its streams close, and the reconnect

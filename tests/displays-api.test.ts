@@ -473,12 +473,8 @@ test("room actions: with a key, once, with the fresh state; conflicts carry it t
   assert.equal((await call("room/extend", { token: d.token, body: { booking: "b" }, headers: key() })).status, 400);
 });
 
-test("later steps answer 404 not_available, unknown addresses not_found", async () => {
+test("unknown addresses answer 404 not_found", async () => {
   const d = await paired();
-  for (const [path, body] of [["notes"], ["present/x/slides/1"], ["present/x", {}]] as [string, object?][]) {
-    const answer = await call(path, { token: d.token, body });
-    assert.deepEqual([answer.status, answer.body.code], [404, "not_available"], path);
-  }
   assert.equal((await call("users", { token: d.token })).body.code, "not_found");
   assert.equal((await call("notes")).status, 401, "nothing without a token");
   assert.equal((await call("media/logo", { token: d.token })).status, 404, "no logo of its own");

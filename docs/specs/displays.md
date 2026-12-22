@@ -1,10 +1,10 @@
 # Displays, rooms and the Apple TV app (#1480): contract
 
-Status: **contract v1, draft before implementation**. The server side
-(#1472 to #1475, #1477 to #1479) and the tvOS app (#1476, repository
-flowplan-app) are written against this file in parallel. A change of a shape
-here changes both; until v1 is implemented, additions are allowed, renames
-only after telling the other side. The app works against the mock in
+Status: **contract v1**, implemented on the server (#1472 to #1475, #1477 to
+#1479) and by the browser display (`lib/displays/web/client`). The tvOS app
+(#1476, repository flowplan-app) is written against this file. A change of a
+shape here changes all three; additions are allowed, renames only after
+telling the other side. The app works against the mock in
 flowplan-app (`tools/display-mock.mjs`) until the server is ready.
 
 ## 1. Principles
@@ -161,6 +161,16 @@ first read and the open stream would otherwise be missed.
 is in → `present` → screen share → `power.on === false` (black) → a room
 display within 10 minutes before and during a booking: room view → playlist →
 room view (kind `room`/`door`) or the welcome screen.
+
+"The `call` the display is in" is the one it joined itself: `state.call` alone
+(another display of the room joined) changes nothing on this one. What is
+covered goes on: a call that starts during a presentation covers it, and the
+presentation is back at its present slide when the display leaves.
+While a presentation or a laptop's screen covers the room, the display still
+has to offer "Join" when the call of the running booking can be joined
+(`join.available`, §8); the browser shows it in the corner for 20 seconds, and
+again after a key or a touch. A laptop that shares moves into the call by
+itself when the room joins.
 
 ### GET /api/display/events (Server-Sent Events)
 
@@ -333,6 +343,11 @@ Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true,
 - Moves arrive as `present` events (pointer and zoom in 0…1 of the slide,
   `pointer` missing: hide it). The state is the truth after a reconnect.
 - The phone and the laptop control it through their own session, not here.
+- Pointer and zoom count in 0…1 of the picture for `type: "picture"`, else of
+  the whole area the slide is shown in. `zoom.x`/`y` is the point in the
+  middle; no `zoom` in an event: not zoomed.
+- 410 `ended`: the presentation is over (stopped, taken over, or the presenter
+  signed out, lost the page or was not heard of for 2 minutes). Read the state.
 - The remote may move as well: `POST /api/display/present/{id}` `{ "index": 4 }`.
 
 ## 8. Calls and the screen (#1475, #1476, #1477)
@@ -345,7 +360,7 @@ be joined.
 
 ### POST /api/display/call/join `{ "booking": "id", "consent"?: true }`
 
-or `{ "callId": "…" }` for a ringing room. Answer:
+or `{ "callId": "…" }`, the call of the booking that runs now. Answer:
 
 ```json
 { "callId": "uuid", "title": "Sprint planning",
@@ -356,9 +371,31 @@ or `{ "callId": "…" }` for a ringing room. Answer:
 
 - 428 `consent`: the call is being recorded. Ask on the screen, then join
   with `consent: true`. While recorded, the display shows it all the time.
+- `recording` = `{ "status": "asking" | "recording" | "stopping", "kind":
+  "av" | "audio", "by": "Anna" | null }` or null.
 - 409 `not_started`: nobody has started the call yet; the button waits.
-- 403 `not_allowed`, 409 `full`.
-- `state.call` = `{ "callId", "title", "since" }` on every display of the room.
+- 409 `no_media_server`: the instance has none, or this call runs without it.
+- 409 `full`; 403 `not_allowed` (not a call of this room, or somebody removed
+  the room from it).
+- `state.call` = `{ "callId", "title", "since" }` on every display of the
+  room; null when it is in none. `title` is "Meeting" (in `lang`) for a
+  private booking.
+- **The room is in a call once.** Another display of the room that joins takes
+  over; the one before gets `ended`.
+- Joining counts as checking in.
+- The room may stay up to 10 minutes after its booking's end, unless the
+  room's next booking begins; then `alive` answers 410 `ended`.
+- In a webinar the room only listens: `join.reason` is `listeners_only`
+  (`available` stays true) and `publish` is false for everything.
+- A display of kind `door` does not offer to join. Microphone and camera start
+  **off**; somebody in the room switches them on.
+
+**A recording that starts while the room is in the call** arrives as a `call`
+event `{ "callId", "type": "recording", "recording": { … } | null }`, as above.
+`asking`: ask in the room and answer with a second
+`POST /api/display/call/join { "callId", "consent": true | false }`, which
+gives the answer and a fresh `media` (the running connection stays). null: no
+recording any more.
 
 ### Other call endpoints
 
@@ -375,22 +412,38 @@ devices of one person count as one. A `moderator` mutes the room through
 LiveKit; the display never switches a microphone on by itself.
 
 Captions: `call` event `{ "type": "captions", "name": "Anna", "text": "…" }`,
-shown for 6 s, never stored.
+shown for 6 s, never stored. `{ "callId", "type": "ended" }`: the display is
+out of the call, whatever the reason; disconnect. `call` events go only to the
+display that joined.
 
 ### Sharing a laptop screen
 
 With `features.screenShare` the room view shows `state.share`:
 
 ```json
-"share": { "code": "4821", "url": "https://flowplan.example/share-screen/4821", "expiresAt": 0,
+"share": { "code": "482193", "url": "https://flowplan.example/share-screen/482193", "expiresAt": 0,
            "active": null | { "name": "Laptop of Ben", "media": { "url", "token", "expiresAt" } } }
 ```
 
-The laptop opens `url` in its browser and shares; the display then gets
-`active` and subscribes (view only). When the room is in a call, the screen
-goes into the call instead and arrives as a normal screen track. `POST
-/api/display/share/stop` `{}` ends it from the remote. The code is new after
-every share and every 15 minutes.
+The laptop opens `url` in its browser, or `/share-screen` and types the code,
+and shares, without an account; the display then gets `active` and subscribes
+(view only). `POST /api/display/share/stop` `{}` ends it from the remote.
+
+- `code`: 6 digits, shown as `482 193`. It works **once** and for 15 minutes;
+  after that the state has a new one. Read the state again at `expiresAt`.
+- `share` is null without `features.screenShare`: an administrator allows it
+  per display (off by default), only for kind `room` with a room, with a media
+  server, and not while the instance is read-only. It is also null while
+  `power.on` is false.
+- `active.media.token` lives 4 hours and is not part of the state's ETag: the
+  state may bring another token for the same screen; stay connected. A new
+  laptop has another media room.
+- **During a call** the laptop's screen goes into the call as a device of the
+  room (`participant.metadata.person` is the room's `me`) and arrives as a
+  normal screen track; `share.active` stays null.
+- What the laptop's page gets: 404 `wrong_code`, 409 `busy` (somebody else
+  shares to this display), 409 `full` (as many screens as the call may have),
+  410 `ended`, 429.
 
 ## 9. Live meeting notes (#1478)
 
@@ -405,7 +458,10 @@ every share and every 15 minutes.
 
 Only when the organizer shows the notes in the room. `transcribing: true`:
 "This meeting is being transcribed" stays visible, also outside this view.
-The display changes nothing in the notes.
+A recording is announced even when the notes are not shown: the answer then has
+`transcribing: true` and everything else empty. `features.notes` is true
+whenever this endpoint has an answer. `title` is empty when the organizer does
+not show it. The display changes nothing in the notes.
 
 ## 10. Limits and offline
 

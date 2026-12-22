@@ -3,6 +3,17 @@
 // items does not load and decode their pictures again and again.
 const KEEP = 6;
 const WIDTHS = [480, 960, 1920, 3840];
+// Of a presentation or live notes: shown now, never kept on the device
+// (sw.ts leaves addresses with "live" alone).
+let passing = false;
+export function live<T>(make: () => T): T {
+  passing = true;
+  try {
+    return make();
+  } finally {
+    passing = false;
+  }
+}
 const kept = new Map<string, HTMLImageElement>();
 
 export function picture(address: string | null | undefined, cssWidth: number, className = "", alt = ""): HTMLImageElement | null {
@@ -10,7 +21,7 @@ export function picture(address: string | null | undefined, cssWidth: number, cl
   if (!address || !/^\/api\/display\/media\/[\w-]+(\?v=[\w-]*)?$/.test(address)) return null;
   const pixels = Math.min(cssWidth * (window.devicePixelRatio || 1), Math.max(1920, screen.width * (window.devicePixelRatio || 1)));
   const width = WIDTHS.filter((w) => w >= pixels * 0.9)[0] || 3840;
-  const src = `${address}${address.indexOf("?") < 0 ? "?" : "&"}w=${width}`;
+  const src = `${address}${address.indexOf("?") < 0 ? "?" : "&"}w=${width}${passing ? "&live=1" : ""}`;
   let image = kept.get(src);
   if (image && image.parentNode) image = undefined;
   if (!image) {

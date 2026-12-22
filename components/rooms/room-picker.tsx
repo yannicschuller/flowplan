@@ -62,6 +62,16 @@ export function RoomPicker({
   const full = (r: RoomAvailability) => r.taken > 0 && r.taken === r.times;
   const state = (r: RoomAvailability) => (!r.taken ? t("frei", "free") : full(r) ? t("belegt", "taken") : t(`${r.taken} von ${r.times} Terminen belegt`, `taken at ${r.taken} of ${r.times} times`));
   const blocks = chosen?.conflicts.map((c) => formatWhen(c.start, Math.round((c.end - c.start) / 60_000), zone, LOCALE_TAG)).join("; ");
+  // What of the event shows in the room: the organizer's choice, off at first.
+  const shown = ({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) => (
+    <label className="room-show">
+      <input type="checkbox" checked={checked} disabled={disabled || (!mayShow && !checked)} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        <small>{mayShow ? hint : t("Einschalten kann das nur, wer den Termin organisiert.", "Only the event's organizer can switch this on.")}</small>
+      </span>
+    </label>
+  );
   return (
     <div className="room-picker">
       <Select
@@ -71,7 +81,7 @@ export function RoomPicker({
         aria-describedby={`${id}-note`}
         onChange={(e) => {
           const room = rooms?.find((r) => r.id === e.target.value);
-          onChange(room ? { id: room.id, name: room.name, show: value?.show ?? false, partly: room.taken > 0 && !full(room) } : null);
+          onChange(room ? { id: room.id, name: room.name, show: value?.show ?? false, notes: value?.notes ?? false, partly: room.taken > 0 && !full(room) } : null);
         }}
       >
         <option value="">{rooms ? t("Kein Raum", "No room") : t("Lädt …", "Loading …")}</option>
@@ -93,13 +103,20 @@ export function RoomPicker({
         )}
       </div>
       {value && (
-        <label className="room-show">
-          <input type="checkbox" checked={value.show} disabled={disabled || (!mayShow && !value.show)} onChange={(e) => onChange({ ...value, show: e.target.checked })} />
-          <span>
-            {t("Titel und Organisator am Raum-Display zeigen", "Show title and organizer on the room display")}
-            <small>{mayShow ? t("Sonst steht dort nur „Belegt“.", "Otherwise it only says “Busy”.") : t("Einschalten kann das nur, wer den Termin organisiert.", "Only the event's organizer can switch this on.")}</small>
-          </span>
-        </label>
+        <>
+          {shown({
+            label: t("Titel und Organisator am Raum-Display zeigen", "Show title and organizer on the room display"),
+            hint: t("Sonst steht dort nur „Belegt“.", "Otherwise it only says “Busy”."),
+            checked: value.show,
+            onChange: (show) => onChange({ ...value, show }),
+          })}
+          {shown({
+            label: t("Notizen im Raum zeigen", "Show the notes in the room"),
+            hint: t("Agenda, Notizen, Aufgaben und Entscheidungen stehen live am Raum-Display, das Transkript nie.", "Agenda, notes, tasks and decisions show live on the room display, never the transcript."),
+            checked: value.notes,
+            onChange: (notes) => onChange({ ...value, notes }),
+          })}
+        </>
       )}
     </div>
   );

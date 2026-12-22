@@ -224,7 +224,8 @@ p {
 .banner,
 .toast,
 .identify,
-.lost-mark {
+.lost-mark,
+.transcribed {
   position: absolute;
   z-index: 2;
 }
@@ -247,6 +248,27 @@ p {
 }
 .with-banner .stage {
   bottom: calc(var(--u) * 6);
+}
+.with-notice .stage {
+  bottom: calc(var(--u) * 4);
+}
+.with-notice.with-banner .stage {
+  bottom: calc(var(--u) * 10);
+}
+.with-notice .lost-mark {
+  bottom: calc(var(--u) * 4.5);
+}
+.with-banner .transcribed {
+  bottom: calc(var(--u) * 6 + var(--space-1));
+}
+.offer {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--u) * 3);
+  bottom: calc(var(--u) * 3);
+}
+.with-banner > .offer {
+  bottom: calc(var(--u) * 7.5);
 }
 .toast {
   top: var(--space-4);
@@ -278,6 +300,26 @@ p {
   font-size: calc(var(--u) * 9);
   font-weight: 700;
   text-align: center;
+}
+/* A recording runs: above everything, also a black screen. */
+.transcribed {
+  bottom: var(--space-1);
+  left: calc(var(--u) * 3);
+  z-index: 4;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background: #1e1d25;
+  color: #ffffff;
+  font-size: var(--text-s);
+}
+.transcribed::before {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: #f04438;
 }
 .urgent {
   display: flex;
@@ -535,6 +577,68 @@ button:focus {
 }
 .door .later {
   padding-top: var(--space-4);
+}
+
+/* A message and a recording's notice take room from it: nothing cut off. */
+.with-notice.with-banner .room .now {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+/* The meeting's notes beside its room. */
+.room .written {
+  display: flex;
+  flex: 2 1 0;
+  flex-direction: column;
+}
+.noted .now {
+  padding: var(--space-3);
+}
+.noted .status-word {
+  font-size: var(--text-xl);
+}
+.noted .booking .title {
+  font-size: var(--text-l);
+}
+.written .flow {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* ---- Presenting ---- */
+
+.slide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.slide-area {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.slide-area.whole {
+  width: 100%;
+  height: 100%;
+}
+.zoomed {
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+}
+.slide .blocks {
+  font-size: calc(var(--u) * 2.8);
+  transform-origin: 0 0;
+}
+.pointer {
+  position: absolute;
+  width: calc(var(--u) * 1.8);
+  height: calc(var(--u) * 1.8);
+  margin: calc(var(--u) * -0.9) 0 0 calc(var(--u) * -0.9);
+  border: calc(var(--u) * 0.2) solid #ffffff;
+  border-radius: 50%;
+  background: #d92d20;
+  box-shadow: 0 0 calc(var(--u) * 0.6) rgba(0, 0, 0, 0.5);
 }
 
 /* ---- Documents ---- */

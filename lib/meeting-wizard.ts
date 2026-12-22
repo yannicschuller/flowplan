@@ -34,7 +34,7 @@ export type MeetingDraft = {
   // Minutes before; 0: no reminder.
   remind: number;
   // A meeting room for its times (#1472); `partly`: only where it is free.
-  room: { id: string; name: string; show: boolean; partly: boolean } | null;
+  room: { id: string; name: string; show: boolean; notes: boolean; partly: boolean } | null;
 };
 
 // The server's limits (lib/scheduling/meetings.ts LIMITS, tests compare).
@@ -160,7 +160,7 @@ export type MeetingCreate = {
   spaceId: string | null;
   calendar?: { pageId: string; viewId: string };
   guestLink?: true;
-  room?: { id: string; show: boolean; skipTaken?: true };
+  room?: { id: string; show: boolean; notes: boolean; skipTaken?: true };
 };
 export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; calendar?: { pageId: string; viewId: string } | null; guestLinks: boolean; mail: boolean }): MeetingCreate {
   const poll = draft.kind === "poll" ? pollSlots(draft.slots).slice(0, MEETING_LIMITS.slots) : null;
@@ -181,6 +181,6 @@ export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; ca
     spaceId: draft.spaceId || null,
     ...(o.calendar ? { calendar: o.calendar } : {}),
     ...(draft.guestLink && o.guestLinks ? { guestLink: true as const } : {}),
-    ...(draft.room && !poll ? { room: { id: draft.room.id, show: draft.room.show, ...(draft.room.partly ? { skipTaken: true as const } : {}) } } : {}),
+    ...(draft.room && !poll ? { room: { id: draft.room.id, show: draft.room.show, notes: draft.room.notes, ...(draft.room.partly ? { skipTaken: true as const } : {}) } } : {}),
   };
 }

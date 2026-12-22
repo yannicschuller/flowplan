@@ -11,7 +11,7 @@ import { displayTexts } from "../lib/displays/web/texts";
 import { nextChange, sceneOf } from "../lib/displays/web/client/scene";
 import { ensureCatalog } from "../lib/i18n-catalogs-server";
 import { LOCALES, type Locale } from "../lib/i18n";
-import { AT, booking, room, share, state } from "../scripts/gallery/display-seed";
+import { AT, PRESENT, booking, room, share, state } from "../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
 const kind = (more: Parameters<typeof state>[0], playable = true, asked = false) => sceneOf(state(more, ["page"]), AT, playable, asked).kind;
@@ -31,14 +31,18 @@ test("the order of §3: urgent message, call, screen, power, booking, playlist, 
   assert.equal(kind({ room: room(null) }, false), "room");
   assert.equal(kind({}, false), "welcome");
   assert.equal(kind({ display: { id: "d", name: "Foyer", kind: "wall" }, room: room(null) }, false), "welcome");
-  // What this page does not show yet changes nothing.
-  assert.equal(kind({ present: { id: "p" } }), "playlist");
+  // Somebody presents: above a booking and a black screen, below a warning.
+  assert.equal(kind({ ...off, present: PRESENT, room: room(booking()) }), "present");
+  assert.equal(kind({ present: PRESENT, message: urgent }), "message");
   // The room's call on another display, a code nobody used: no scene of its own.
   assert.equal(kind({ call: { callId: "c", title: "Meeting", since: AT }, share: share() }), "playlist");
-  assert.equal(kind({ ...off, share: share("Laptop of Ben") }), "share");
+  // All at once: the call this display is in, the presentation, the laptop.
+  const laptop = share("Laptop of Ben");
   const calling = (more: Parameters<typeof state>[0]) => sceneOf(state(more, ["page"]), AT, true, false, true).kind;
-  assert.equal(calling({ ...off, share: share("Laptop of Ben") }), "call");
-  assert.equal(calling({ message: urgent }), "message");
+  assert.equal(calling({ message: urgent, present: PRESENT, share: laptop }), "message");
+  assert.equal(calling({ ...off, present: PRESENT, share: laptop }), "call");
+  assert.equal(kind({ ...off, present: PRESENT, share: laptop, room: room(booking()) }), "present");
+  assert.equal(kind({ ...off, share: laptop, room: room(booking()) }), "share");
 });
 test("the state is read again when it says that something changes", () => {
   assert.equal(nextChange(state()), Infinity);

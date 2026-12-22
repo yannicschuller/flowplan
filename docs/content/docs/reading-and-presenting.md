@@ -1,5 +1,5 @@
 ---
-keywords: Inhaltsverzeichnis, einklappen, Lesemodus, Fokusmodus, Präsentation, Folien, Autoren
+keywords: Inhaltsverzeichnis, einklappen, Lesemodus, Fokusmodus, Präsentation, Folien, Autoren, Fernseher, Bildschirm, Fernbedienung, Zeiger
 ---
 
 # Lesen, Präsentieren und Überblick
@@ -73,6 +73,21 @@ Ein Klick ins rechte Zwei-Drittel der Folie blättert weiter, ins linke Drittel 
 ### Sprechernotizen und Referentenansicht
 
 Ein **Hinweis** (`/hinweis`, Art „Hinweis“) als letzter Block einer Folie enthält die **Sprechernotizen**: Auf der Folie erscheint er nicht. **Referentenansicht** (Notizblock-Symbol in der Leiste) öffnet ein zweites Fenster mit der aktuellen und der nächsten Folie, den Notizen und der verstrichenen Zeit – praktisch auf dem Laptop, während der Beamer die Folien zeigt. Beide Fenster bleiben im Gleichschritt: Blättern geht in jedem von beiden.
+
+### Auf Bildschirm zeigen {since=0.16.0}
+
+Hat die Administration einen [Fernseher im Büro](/displays#auf-einem-display-praesentieren) zum Präsentieren freigegeben, zeigst du Dokumente und Whiteboards dort statt im eigenen Vollbild: **Auf Bildschirm zeigen …** im Menü `…` oder das Bildschirm-Symbol in der Leiste der Präsentation. Zur Wahl stehen die freigegebenen Bildschirme des Arbeitsbereichs, die gerade an sind. Präsentiert dort schon jemand, fragt Flowplan, ob du übernehmen möchtest.
+
+Auf deinem Gerät öffnet sich die **Fernbedienung** mit der aktuellen und der nächsten Folie, den Sprechernotizen und der Zeit:
+
+- **Weiter** und **Zurück**, auch mit den Pfeiltasten oder der Fernbedienung des Fernsehers.
+- **Zeiger:** Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.
+- **Vergrößern** zoomt an die Stelle, auf die du zeigst.
+- **Mit dem Handy steuern** zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.
+
+Der Bildschirm zeigt die Seite mit deinen Leserechten, **Sprechernotizen nie**. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.
+
+Die Präsentation endet mit **Beenden**, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist.
 
 ### Folien als PDF
 

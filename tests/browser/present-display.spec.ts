@@ -1,0 +1,135 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { expect, test, type Browser } from "@playwright/test";
+import { fakeDisplay } from "../../scripts/gallery/present-display";
+
+// "Show on a display" (#1479) on desktop and phone: from the page menu to a
+// display nobody stands in front of (it speaks the display's API), the
+// remote with steps, pointer and zoom, notes only there, a step taken on the
+// display, taking over after a question, and the end. An account of its own.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const database = () => {
+  const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
+  if (!dataDir.startsWith("/tmp/")) throw new Error("This spec writes into the server's database: it needs a throwaway data directory under /tmp.");
+  const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  return db;
+};
+const setDisplays = (on: boolean) => {
+  const db = database();
+  db.prepare("INSERT INTO instance_settings(key,value) VALUES('displays',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(on));
+  db.close();
+};
+test.afterEach(() => {
+  if (process.env.FLOWPLAN_DATA_DIR) setDisplays(false);
+});
+
+async function person(browser: Browser, name: string, phone: boolean, groups: string[] = []) {
+  const db = database();
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `present:${uid}`, name, `${uid}@example.test`, Date.now());
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, JSON.stringify(groups), Date.now() + 600_000);
+  db.close();
+  const context = await browser.newContext({
+    locale: "en-GB",
+    timezoneId: "Europe/Berlin",
+    ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } }),
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
+  return { uid, context };
+}
+const DECK =
+  '<h1>Review</h1><p>Where we stand</p><aside data-callout="note"><p>Only for me</p></aside><h1>Numbers</h1><p>12 new customers</p><h1>Outlook</h1><p>Two hires</p>';
+
+test("present a page on a display, control it, and hand it over", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(120_000);
+  const phone = info.project.name === "mobile";
+  setDisplays(true);
+  const { context } = await person(browser, "Dana Presents", phone, ["flowplan-admins"]);
+  const page = await context.newPage();
+  await page.goto(`${origin}/#home`);
+  await page.locator("aside.sidebar, .topbar").first().waitFor({ timeout: 30_000 });
+  const boot = await (await context.request.get(`${origin}/api/bootstrap`)).json();
+  const workspaceId = boot.workspace.id as string;
+  const made = await context.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: "Review", kind: "document" } });
+  const pageId = (await made.json()).id as string;
+  const db = database();
+  db.prepare("UPDATE documents SET html=?,state=NULL,generation=? WHERE page_id=?").run(DECK, randomUUID(), pageId);
+  db.close();
+  const display = await fakeDisplay(context.request, origin, workspaceId, `Alster ${randomBytes(3).toString("hex")}`);
+
+  await page.goto(`${origin}/#page=${pageId}`);
+  await page.reload();
+  await page.getByRole("button", { name: "Page actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: display.name })).toBeVisible();
+  // Pictures for the report of the run.
+  await page.screenshot({ path: info.outputPath("choose.png") });
+  await page.getByRole("dialog").getByRole("button", { name: display.name }).click();
+  const current = page.locator(".present-remote-current");
+  await expect(current.getByText("Where we stand")).toBeVisible();
+  await expect(page.locator(".present-remote-notes")).toContainText("Only for me");
+  const shown = (await display.get("state")).present;
+  expect(shown).toMatchObject({ kind: "slides", title: "Review", by: "Dana Presents", count: 3, index: 0 });
+  expect(JSON.stringify(await display.get(`present/${shown.id}/slides/0`))).not.toContain("Only for me");
+
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(current.getByText("12 new customers")).toBeVisible();
+  await expect.poll(async () => (await display.get("state")).present.index).toBe(1);
+  // The pointer goes out as part of a slide's place, zoom with it.
+  const box = (await page.locator(".present-remote-current .present-remote-area").boundingBox())!;
+  const pointed = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(`/api/displays/present/${shown.id}`) && !!r.postDataJSON().pointer);
+  const finger = phone ? await context.newCDPSession(page) : null;
+  if (finger) {
+    // A finger that goes over the slide, not a made-up event.
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 3, y: box.y + box.height / 2 }] });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x + box.width / 4, y: box.y + box.height / 2 }] });
+  } else await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 3 });
+  const { pointer } = (await pointed).postDataJSON() as { pointer: { x: number; y: number } };
+  expect(pointer.x).toBeGreaterThanOrEqual(0);
+  expect(pointer.x).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath("remote.png") });
+  if (finger) await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const zoomed = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(shown.id) && r.postDataJSON().zoom?.scale === 1.5);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await zoomed;
+  // Somebody presses the display's own remote: this one follows.
+  await page.waitForTimeout(1000);
+  await display.post(`present/${shown.id}`, { index: 2 });
+  await expect(current.getByText("Two hires")).toBeVisible();
+  // The phone's address, on the same account.
+  const second = await context.newPage();
+  await second.goto(`${origin}/remote/${shown.id}`);
+  await expect(second.locator(".present-remote-current").getByText("Two hires")).toBeVisible();
+  await second.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(current.getByText("12 new customers")).toBeVisible();
+  await second.close();
+
+  // A colleague is asked before taking over; then this remote has ended.
+  const other = await person(browser, "Eli Next", phone);
+  const db2 = database();
+  db2.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(workspaceId, other.uid);
+  db2.close();
+  const theirs = await other.context.newPage();
+  await theirs.goto(`${origin}/#page=${pageId}`);
+  await theirs.getByRole("button", { name: "Page actions" }).first().click();
+  await theirs.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await expect(theirs.getByRole("dialog")).toContainText("Dana Presents is presenting");
+  await theirs.getByRole("dialog").getByRole("button", { name: display.name }).click();
+  await expect(theirs.getByRole("alertdialog")).toContainText("Dana Presents is presenting on");
+  await theirs.screenshot({ path: info.outputPath("take-over.png") });
+  await theirs.getByRole("button", { name: "Take over" }).click();
+  await expect(theirs.locator(".present-remote-current").getByText("Where we stand")).toBeVisible();
+  await expect(page.getByText("The presentation on the display has ended.")).toBeVisible({ timeout: 40_000 });
+  expect((await display.get("state")).present.by).toBe("Eli Next");
+  await theirs.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(theirs.locator(".present-remote")).toHaveCount(0);
+  await expect.poll(async () => (await display.get("state")).present).toBeNull();
+  await display.remove();
+  await other.context.close();
+  await context.close();
+});

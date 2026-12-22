@@ -52,6 +52,7 @@ import * as clipsPath from "../clips/[...path]/handler";
 import * as contacts from "../contacts/handler";
 import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
 import * as displayPath from "../display/[...path]/handler";
+import * as displaysPath from "../displays/[[...path]]/handler";
 import * as exportConfluence from "../export/confluence/handler";
 import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
@@ -179,6 +180,7 @@ const routes = apiRoutes([
   ["contacts", contacts],
   ["device-calendars/[[...path]]", deviceCalendarsPath],
   ["display/[...path]", displayPath],
+  ["displays/[[...path]]", displaysPath],
   ["export/confluence", exportConfluence],
   ["export/docx", exportDocx],
   ["export/epub", exportEpub],

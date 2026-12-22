@@ -1,6 +1,12 @@
 // The state document of a display (docs/specs/displays.md §3) as the page
 // reads it. Types only.
+import type { DisplayNotes } from "../../notes";
+import type { Present } from "../../present";
+import type { Slide } from "../../render/slides";
 import type { DisplayItemType, RenderedContent, Room } from "../../types";
+
+export type { Present, Slide };
+export type Notes = DisplayNotes;
 
 export type PlaylistItem = { id: string; type: DisplayItemType; title: string; rev: string; seconds: number | null };
 export type Message = { id: string; text: string; level: "info" | "urgent"; until: number | null };
@@ -17,12 +23,12 @@ export type State = {
   message: Message | null;
   room: Room | null;
   playlist: { rotateSeconds: number; items: PlaylistItem[]; until: number | null };
-  // §7 and §9: not shown by this page yet.
-  present: unknown;
-  // The call the room is in, on every display of the room.
+  // §7.
+  present: Present | null;
+  // §8: the call the room is in, on every display of the room.
   call: { callId: string; title: string; since: number } | null;
   share: Share | null;
-  features: { book: boolean; checkin: boolean; calls?: boolean; screenShare?: boolean };
+  features: { book: boolean; checkin: boolean; calls?: boolean; screenShare?: boolean; notes?: boolean };
 };
 export type Share = { code: string; url: string; expiresAt: number; active: { name: string; media: { url: string; token: string; expiresAt: number } } | null };
 export type Recording = { status: "asking" | "recording" | "stopping"; kind: "av" | "audio"; by: string | null };

@@ -68,6 +68,12 @@ export function displayTexts(locale: Locale) {
     shareShort: t("Bildschirm teilen: {0}, Code {1}", "Share a screen: {0}, code {1}"),
     shareStop: t("Teilen beenden", "Stop sharing"),
     screenSoon: t("Das Bild kommt gleich …", "The picture is on its way …"),
+    // Live notes
+    tasks: t("Aufgaben", "Tasks"),
+    decisions: t("Entscheidungen", "Decisions"),
+    notes: t("Notizen", "Notes"),
+    summary: t("Zusammenfassung", "Summary"),
+    transcribing: t("Dieses Meeting wird transkribiert", "This meeting is being transcribed"),
     // Everywhere
     noConnection: t("Keine Verbindung", "No connection"),
     noConnectionSince: t("Keine Verbindung seit {0}", "No connection since {0}"),

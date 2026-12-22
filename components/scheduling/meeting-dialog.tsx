@@ -78,7 +78,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
   );
   const [remind, setRemind] = useState(meeting.remindMin);
   const rooms = useRooms(meeting.workspaceId);
-  const [room, setRoom] = useState<RoomPick | null>(meeting.room ? { id: meeting.room.id, name: meeting.room.name, show: meeting.room.show, partly: false } : null);
+  const [room, setRoom] = useState<RoomPick | null>(meeting.room ? { id: meeting.room.id, name: meeting.room.name, show: meeting.room.show, notes: meeting.room.notes, partly: false } : null);
   const [more, setMore] = useState(false);
   const [free, setFree] = useState<FreeBusy | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,7 +139,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         emails,
         remindMin: remind,
         ...(poll ? {} : { start, rule: rule() }),
-        ...(!poll && (room || meeting.room) ? { room: room && { id: room.id, show: room.show, ...(room.partly ? { skipTaken: true } : {}) } } : {}),
+        ...(!poll && (room || meeting.room) ? { room: room && { id: room.id, show: room.show, notes: room.notes, ...(room.partly ? { skipTaken: true } : {}) } } : {}),
       });
       onSaved(meeting.id);
     } catch (e) {

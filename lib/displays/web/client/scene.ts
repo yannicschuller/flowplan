@@ -1,11 +1,11 @@
 // What is on the screen, highest first (docs/specs/displays.md §3).
-import type { Message, State } from "./model";
+import type { Message, Present, State } from "./model";
 
 export type Scene =
   | { kind: "message"; message: Message }
-  // The call this display is in, or a laptop's screen (§8, call.ts). A
-  // presentation (§7) and the notes (§9) come later.
+  // The call this display is in, a presentation (§7), a laptop's screen (§8).
   | { kind: "call" }
+  | { kind: "present"; present: Present }
   | { kind: "share" }
   | { kind: "off" }
   | { kind: "room" }
@@ -21,6 +21,7 @@ export function sceneOf(state: State, now: number, playable: boolean, asked = fa
   const { message, power, room, display } = state;
   if (message && message.level === "urgent" && (!message.until || message.until > now)) return { kind: "message", message };
   if (calling) return { kind: "call" };
+  if (state.present) return { kind: "present", present: state.present };
   if (state.share && state.share.active) return { kind: "share" };
   if (!power.on) return { kind: "off" };
   const next = room && room.next[0];

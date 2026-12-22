@@ -46,7 +46,7 @@ export function RecordRoom({ workspaceId, pageId, row, fields, views, view, edit
   const save = async (pick: RoomPick | null) => {
     try {
       setAnswer(
-        await api<Answer>("/api/rooms/booking", { pageId, rowId: row.id, viewId: dated.id, timeZone: zone, room: pick && { id: pick.id, show: pick.show, ...(pick.partly ? { skipTaken: true } : {}) } }),
+        await api<Answer>("/api/rooms/booking", { pageId, rowId: row.id, viewId: dated.id, timeZone: zone, room: pick && { id: pick.id, show: pick.show, notes: pick.notes, ...(pick.partly ? { skipTaken: true } : {}) } }),
       );
     } catch (e) {
       reportError(e);
@@ -71,11 +71,11 @@ export function RecordRoom({ workspaceId, pageId, row, fields, views, view, edit
               <RoomPicker
                 query={{ workspaceId, pageId, rowId: row.id, viewId: dated.id, timeZone: zone }}
                 zone={zone}
-                value={room && { id: room.id, name: room.name, show: room.show, partly: false }}
+                value={room && { id: room.id, name: room.name, show: room.show, notes: room.notes, partly: false }}
                 mayShow={!room || room.mayShow}
                 onChange={(pick) => {
                   // Only what the person chose, not the picker's own note of it.
-                  if (pick?.id !== room?.id || pick?.show !== room?.show) void save(pick);
+                  if (pick?.id !== room?.id || pick?.show !== room?.show || pick?.notes !== room?.notes) void save(pick);
                 }}
               />
             )}

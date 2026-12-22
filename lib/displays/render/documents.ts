@@ -61,16 +61,28 @@ export type DocumentOptions = {
 type State = { blocks: number; text: number; images: number; sources: number; cut: boolean; chain: string[] };
 
 export async function documentBlocks(html: string, reader: Reader, options: DocumentOptions = {}): Promise<Block[]> {
-  const state: State = {
-    blocks: options.maxBlocks ?? LIMITS.blocks,
-    text: options.maxText ?? LIMITS.text,
-    images: LIMITS.images,
-    sources: LIMITS.sources,
-    cut: false,
-    chain: options.source ? [options.source.pageId] : [],
-  };
+  const state = newState(options);
   const blocks = await new Converter(reader, state, options.source).document(html);
-  if (state.cut) blocks.push({ type: "unsupported", label: translate(reader.ctx.lang)("Gekürzt – der Rest steht auf der Seite.", "Shortened – the rest is on the page.") });
+  if (state.cut) blocks.push(cutNote(reader));
+  return blocks;
+}
+const newState = (options: DocumentOptions): State => ({
+  blocks: options.maxBlocks ?? LIMITS.blocks,
+  text: options.maxText ?? LIMITS.text,
+  images: LIMITS.images,
+  sources: LIMITS.sources,
+  cut: false,
+  chain: options.source ? [options.source.pageId] : [],
+});
+const cutNote = (reader: Reader): Block => ({ type: "unsupported", label: translate(reader.ctx.lang)("Gekürzt – der Rest steht auf der Seite.", "Shortened – the rest is on the page.") });
+
+// Some top-level blocks of a document that was read already: a slide
+// (slides.ts), a part of a meeting's notes (../notes.ts). `html`: the whole
+// document, for a table of contents among them.
+export async function nodeBlocks(nodes: readonly PMNode[], reader: Reader, options: DocumentOptions & { html?: string } = {}): Promise<Block[]> {
+  const state = newState(options);
+  const blocks = await new Converter(reader, state, options.source).nodes(nodes, options.html ?? "");
+  if (state.cut) blocks.push(cutNote(reader));
   return blocks;
 }
 
@@ -98,6 +110,15 @@ class Converter {
       if (this.full()) break;
       if (!node) this.state.cut = true;
       else await this.block(node, out);
+    }
+    return out;
+  }
+  async nodes(nodes: readonly PMNode[], html: string): Promise<Block[]> {
+    this.html = html;
+    const out: Block[] = [];
+    for (const node of nodes) {
+      if (this.full()) break;
+      await this.block(node, out);
     }
     return out;
   }

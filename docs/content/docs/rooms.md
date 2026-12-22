@@ -38,6 +38,14 @@ Wird ein Termin verschoben, gekürzt oder gelöscht, zieht die Buchung mit; ein 
 
 Ein Raum-Display ist ein Fernseher oder Tablet, das du unter [Displays](/displays#ein-display-koppeln) koppelst und dem Raum zuordnest. Dort steht zu einer Buchung nur **Belegt** und die Zeit. Titel und Name erscheinen erst, wenn du als Organisatorin oder Organisator **Titel und Organisator am Raum-Display zeigen** einschaltest. Termine in verschlüsselten Bereichen, hinter einer Journal-PIN oder dem Seitenschutz und Einträge, die nur bestimmte Personen sehen, bleiben immer privat.
 
+### Notizen live im Raum {since=0.16.0}
+
+Schaltest du beim Raum **Notizen im Raum zeigen** ein, stehen Agenda, Notizen, Aufgaben, Entscheidungen und Zusammenfassung während des Termins auf dem Raum-Display. Was ihr am Laptop oder Handy schreibt, erscheint dort nach wenigen Sekunden. Einschalten kann das nur, wer den Termin organisiert; am Anfang ist es aus.
+
+Die Notizen kommen von der Protokollseite des Meetings und aus dem [Besprechungsblock](/meetings) dort oder im Kalendereintrag. Das **Transkript** erscheint nie im Raum, ebenso wenig die Liste der Eingeladenen.
+
+Läuft eine Aufnahme, steht auf dem Raum-Display **Dieses Meeting wird transkribiert**, auch wenn die Notizen nicht gezeigt werden.
+
 ## Einchecken {since=0.16.0}
 
 Verlangt ein Raum das Einchecken, tippt jemand ab 10 Minuten vor Beginn am Raum-Display auf **Einchecken** – oder im Meeting oder Kalendereintrag in Flowplan, wenn der Raum kein Display hat. Kommt niemand, wird der Raum frei. Der Termin selbst bleibt, und wer ihn organisiert, bekommt eine Nachricht.

@@ -5,6 +5,7 @@ import { all, one, run } from "../db";
 import { HttpError } from "../auth";
 import { ct } from "../content-locale";
 import { instanceSettings } from "../instance-settings";
+import type { Identity } from "../types";
 import { EMPTY_SCHEDULE, displaySchedule, type DisplaySchedule } from "./schedule";
 import type { DisplayItemConfig, DisplayItemType } from "./types";
 
@@ -23,6 +24,8 @@ export const DISPLAY_APPEARANCES = ["dark", "light", "auto"] as const;
 export const PAIR_MS = 10 * 60_000;
 // Without contact this long a display is offline / its token ends.
 export const ONLINE_MS = 3 * 60_000;
+// A presenter not heard of this long no longer presents (#1479).
+export const PRESENTER_MS = 2 * 60_000;
 export const DISPLAY_IDLE_MS = 90 * 86_400_000;
 
 // A refusal with the contract's machine-readable code.
@@ -70,10 +73,16 @@ export type DisplayRow = {
   uptime: number | null;
   // 1: laptops may share their screen to it (lib/displays/share.ts).
   screen_share: number;
+  // Opened for presenting by an administrator (#1479).
+  present: number;
 };
 export type DisplayItem = { id: string; displayId: string; slot: string; type: DisplayItemType; config: ItemConfig; seconds: number | null; sharedBy: string | null };
 
 export const displaysOn = async () => (await instanceSettings()).displays;
+
+// Whether a workspace has a display its members may present on (#1479).
+export const presentDisplays = async (user: Identity, workspaceId: string) =>
+  (await displaysOn()) && !user.apiScope && !user.demo && !!(await one("SELECT 1 FROM displays d WHERE d.workspace_id=? AND d.present=1 AND d.token_hash IS NOT NULL AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=d.workspace_id AND g.user_id=?) LIMIT 1", workspaceId, user.id));
 
 export const displayRow = async (id: string) => await one<DisplayRow>("SELECT * FROM displays WHERE id=?", id);
 
@@ -111,11 +120,13 @@ export async function displayItems(displayId: string): Promise<DisplayItem[]> {
 export async function endDisplayToken(id: string) {
   await run("UPDATE displays SET token_hash=NULL WHERE id=?", id);
   await run("DELETE FROM display_pairs WHERE display_id=?", id);
+  await run("DELETE FROM display_presentations WHERE display_id=?", id);
 }
 
 // Codes past their ten minutes with their sealed tokens, and the tokens of
 // displays not seen for 90 days (the operations worker, every ten minutes).
 export async function sweepDisplays(now = Date.now()) {
   await run("DELETE FROM display_pairs WHERE expires_at<=?", now);
+  await run("DELETE FROM display_presentations WHERE seen_at<=?", now - PRESENTER_MS);
   await run("UPDATE displays SET token_hash=NULL WHERE token_hash IS NOT NULL AND COALESCE(last_seen_at,paired_at)<?", now - DISPLAY_IDLE_MS);
 }

@@ -6,7 +6,7 @@ import type { RoomChoice } from "@/lib/rooms/types";
 import { api } from "../ui";
 
 type T = (de: string, en: string) => string;
-export type RoomPick = { id: string; name: string; show: boolean; partly: boolean };
+export type RoomPick = { id: string; name: string; show: boolean; notes: boolean; partly: boolean };
 
 const KEEP_MS = 5 * 60_000;
 const known = new Map<string, { at: number; rooms: Promise<RoomChoice[]> }>();

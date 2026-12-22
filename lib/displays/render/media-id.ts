@@ -18,8 +18,9 @@ export type MediaRef = {
   | // An uploaded picture, shown by the page `source`; `view`: its crop and
     // turn (lib/image-view.ts viewQuery).
     { kind: "file"; source: string; file: string; view: string }
-  // A whiteboard; `stamp` changes with what it shows.
-  | { kind: "board"; board: string; stamp: string }
+  // A whiteboard, or one of its frames (a slide); `stamp` changes with what
+  // it shows.
+  | { kind: "board"; board: string; stamp: string; frame?: string }
   // A drawing, flow diagram or draw.io diagram in the document of the page
   // `source` (or of its record `row`): the block with this fingerprint.
   | { kind: "block"; source: string; row: string; block: string; stamp: string }
@@ -31,7 +32,7 @@ const seal = (text: string) => createHmac("sha256", signingKey("display-media-ma
 
 function fields(ref: MediaRef): string[] {
   if (ref.kind === "file") return ["f", ref.host, ref.source, ref.file, ref.view];
-  if (ref.kind === "board") return ["b", ref.host, ref.board, ref.stamp];
+  if (ref.kind === "board") return ["b", ref.host, ref.board, ref.stamp, ...(ref.frame ? [ref.frame] : [])];
   return ["k", ref.host, ref.source, ref.row, ref.block, ref.stamp];
 }
 export function mediaId(ref: MediaRef): string {
@@ -53,6 +54,6 @@ export function readMediaId(id: unknown): MediaRef | null {
   if (!timingSafeEqual(seal(text), mac)) return null;
   const [kind, host, ...rest] = JSON.parse(text) as string[];
   if (kind === "f") return { kind: "file", host, source: rest[0], file: rest[1], view: rest[2] };
-  if (kind === "b") return { kind: "board", host, board: rest[0], stamp: rest[1] };
+  if (kind === "b") return { kind: "board", host, board: rest[0], stamp: rest[1], ...(rest[2] ? { frame: rest[2] } : {}) };
   return { kind: "block", host, source: rest[0], row: rest[1], block: rest[2], stamp: rest[3] };
 }
