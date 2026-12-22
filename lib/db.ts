@@ -2094,6 +2094,12 @@ function migrate(d: DatabaseSync) {
   // 'free' (transparent) or 'oof' (out of office). An older version ignores
   // the column (every event counts as busy, as before), so no new number.
   migrateCalendarSyncShow(d);
+  // Themes (docs/specs/themes.md, lib/ui-themes-server.ts): ui_themes (the
+  // instance's, a workspace's and a person's own themes as their
+  // flowplan.theme JSON), workspaces.ui_theme (the workspace's default) and
+  // users.ui_theme (a person's own choice; NULL: the workspace's). An older
+  // version ignores them and shows Flowplan's own look, so no new number.
+  migrateUiThemes(d);
   // Publishing a whole space and the side bar of published pages
   // (docs/content/docs/publishing.md, lib/publication.ts):
   // publications.space_id – the space a publication shows (its start page
@@ -2554,6 +2560,13 @@ export function migrateMailShares(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS mail_share_people_user ON mail_share_people(user_id);
     CREATE TABLE IF NOT EXISTS mail_share_keys(share_id TEXT NOT NULL REFERENCES mail_shares(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,sealed TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(share_id,user_id));
     CREATE INDEX IF NOT EXISTS mail_share_keys_user ON mail_share_keys(user_id);`);
+}
+export function migrateUiThemes(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS ui_themes(id TEXT PRIMARY KEY,scope TEXT NOT NULL CHECK(scope IN ('instance','workspace','user')),workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,data TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ui_themes_workspace ON ui_themes(workspace_id);
+    CREATE INDEX IF NOT EXISTS ui_themes_user ON ui_themes(user_id);`);
+  if (!(d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).some((c) => c.name === "ui_theme")) d.exec("ALTER TABLE workspaces ADD COLUMN ui_theme TEXT");
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "ui_theme")) d.exec("ALTER TABLE users ADD COLUMN ui_theme TEXT");
 }
 export function migrateMailShareInbox(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_share_inbox(share_id TEXT PRIMARY KEY REFERENCES mail_shares(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)`);

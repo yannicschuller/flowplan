@@ -10,7 +10,7 @@
 // connection, none for notebooks (their PDFs are large) and nothing larger
 // than 1.5 MB is kept. Prefetch requests say so (X-Flowplan-Prefetch): the
 // server does not count them as a visit or as presence on the page.
-import { appCache, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/lib/swr-cache";
+import { appCache, DOCUMENT_PERSIST_BYTES, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/lib/swr-cache";
 import { parsePageLocation } from "@/lib/page-location";
 import { pageRequest, withPageRows } from "./page-rows";
 
@@ -61,7 +61,8 @@ async function load(job: Job) {
   if (text.length > MAX_BYTES) return;
   // A database's records as the app loads them (components/page-rows.ts).
   const value = withPageRows(JSON.parse(text), null);
-  appCache().set(job.key, value, { version: job.version, policy: job.policy(value) });
+  const isDocument = (value as { page?: { kind?: string } } | null)?.page?.kind === "document";
+  appCache().set(job.key, value, { version: job.version, policy: job.policy(value), ...(isDocument ? { maxBytes: DOCUMENT_PERSIST_BYTES } : {}) });
   return value;
 }
 

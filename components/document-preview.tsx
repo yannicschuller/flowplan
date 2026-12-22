@@ -8,7 +8,8 @@
 // The HTML is the server's own rendering of the document (lib/document-server.ts
 // stateHtml, through cleanHtml), as for read-only documents; encrypted pages
 // have none (their editor is EncryptedPage) and keep the placeholder.
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+import { lazyImages } from "@/lib/lazy-html";
 import { tr } from "@/lib/locale-tag";
 
 export type DocumentPreviewInfo = { html: string; editable: boolean } | null;
@@ -59,9 +60,10 @@ export function rememberTextOffset(editable: boolean, offset: number) {
 // few rules of the view's classes that shape the text are its own in
 // app/page-loading.css.
 export function DocumentPreviewText({ html }: { html: string }) {
+  const lazy = useMemo(() => lazyImages(html), [html]);
   return (
     <div>
-      <div className="document-editor document-preview-text" data-document-preview-text="" aria-hidden="true" inert dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="document-editor document-preview-text" data-document-preview-text="" aria-hidden="true" inert dangerouslySetInnerHTML={{ __html: lazy }} />
     </div>
   );
 }

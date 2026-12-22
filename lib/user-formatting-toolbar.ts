@@ -4,10 +4,11 @@ import { one, run } from "./db";
 import { formattingToolbarOf, formattingToolbarSchema } from "./toolbar-pref";
 import type { Identity } from "./types";
 
-export async function userFormattingToolbar(userId: string) {
-  return formattingToolbarOf(
-    (await one<{ formatting_toolbar: string | null }>("SELECT formatting_toolbar FROM users WHERE id=?", userId))?.formatting_toolbar,
-  );
+// Never chosen: the active theme's default (lib/ui-theme.ts switch
+// formattingToolbar: "on-demand" hides it), else shown.
+export async function userFormattingToolbar(userId: string, themeDefault?: "always" | "on-demand") {
+  const stored = (await one<{ formatting_toolbar: string | null }>("SELECT formatting_toolbar FROM users WHERE id=?", userId))?.formatting_toolbar;
+  return formattingToolbarOf(stored ?? (themeDefault === "on-demand" ? "hide" : null));
 }
 export async function setUserFormattingToolbar(user: Identity, input: unknown) {
   const formattingToolbar = formattingToolbarSchema.parse(input);

@@ -99,6 +99,8 @@ export const SECTION_TABS = {
         ],
       },
       { id: "navigation", anchors: ["sidebar", "sidebar-tabs", "sidebar-tools", "start", "start-screen", "page-open", "page-mode"] },
+      // Themes (docs/specs/themes.md, components/settings/user/themes.tsx).
+      { id: "theme-gallery", anchors: ["themes", "theme-choice", "workspace-theme-default", "theme-editor"] },
       {
         id: "editing",
         anchors: [

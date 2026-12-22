@@ -28,7 +28,7 @@ import { all, audit, id, lockFor, one, onTransactionRollback, run, transaction, 
 import { appUrl, hash, HttpError } from "./auth";
 import { pageRole } from "./permissions";
 import { createPage } from "./seed";
-import { cleanHtml, htmlState } from "./document-server";
+import { cleanHtml, storedDocument } from "./document-server";
 import { replaceRowDocument } from "./row-documents";
 import { rowCreated } from "./automations";
 import { emitWebhook } from "./webhooks";
@@ -892,8 +892,8 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
     const payload = { pageId: target.id, rowId, cells, source: "email" };
     await emitWebhook(target.workspace_id, "row.created", payload);
   } else {
-    const safe = cleanHtml(html);
-    await run("UPDATE documents SET html=?,state=?,updated_at=? WHERE page_id=?", safe, htmlState(safe), nowText(), owner);
+    const stored = storedDocument(html);
+    await run("UPDATE documents SET html=?,state=?,updated_at=? WHERE page_id=?", stored.html, stored.state, nowText(), owner);
     await emitWebhook(target.workspace_id, "page.created", { pageId: owner, title, parentId: target.id, source: "email" });
     await pageCreatedEvent(owner, user.id);
   }

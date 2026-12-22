@@ -128,6 +128,7 @@ test("search targets of the personal and connection sections exist in their pane
     "components/settings/user/toolbar-layout-editor.tsx",
     "components/settings/user/feature-modules.tsx",
     "components/settings/user/sidebar-tools-settings.tsx",
+    "components/settings/user/themes.tsx",
     "components/settings/user/postpone-settings.tsx",
     "components/settings/user/usage.tsx",
     "components/settings/user/devices.tsx",

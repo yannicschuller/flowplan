@@ -6,6 +6,7 @@ import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
+import { ATELIER_THEME, CLEAR_THEME, LAGOON_THEME, switchesOf, themeBackground, type ThemeFile } from "../../lib/ui-theme";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
@@ -2742,7 +2743,7 @@ const editorScenes: Scene[] = [
     id: "image-crop",
     group: "Documents & editor",
     title: "Crop image",
-    covers: ["components/image-crop.tsx"],
+    covers: ["components/image-crop.tsx", "components/image-view-node.ts", "components/image-placeholder.ts"],
     steps: async (page, ctx) => {
       const { diagramPng } = await import("../../tests/helpers/png");
       const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "diagram.png", mimeType: "image/png", buffer: diagramPng() } } });
@@ -3290,6 +3291,49 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // "Check links" of a database (#1176): the results of a finished check.
+  // The sites' answers are made up here; the gallery asks no website.
+  {
+    id: "database-link-check",
+    group: "Databases",
+    title: "Check links: results",
+    covers: ["components/link-check.tsx", "components/database-tools.tsx", "app/link-check.css"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Bookmarks" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Title", type: "text" },
+          { id: "url", name: "Link", type: "url" },
+        ],
+        views: database.views,
+      });
+      const results: Record<string, unknown>[] = [];
+      for (const [title, value, result] of [
+        ["Sourdough for beginners", "https://bread.example.com/recipes/sourdough", { state: "ok", status: 200 }],
+        ["Trail map of the Harz", "http://trails.example.org/harz", { state: "redirected", status: 200, address: "https://trails.example.org/maps/harz" }],
+        ["Bike repair basics", "http://bikes.example.net/repair", { state: "redirected", status: 200, address: "https://bikes.example.net/workshop/repair" }],
+        ["Festival line-up", "https://festival.example.com/line-up", { state: "broken", reason: "gone", status: 404 }],
+        ["Old photo blog", "https://photos.example.net/", { state: "broken", reason: "name" }],
+        ["Course material", "https://campus.example.edu/course", { state: "unclear", reason: "login", status: 401 }],
+        ["Router", "http://192.168.0.1/", { state: "unclear", reason: "internal" }],
+      ] as const) {
+        const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title, url: value } })) as { id: string };
+        results.push({ rowId: row.id, value, ...result });
+      }
+      await page.route(`**/api/pages/${db}/link-check`, (route) => route.fulfill({ json: { results, later: [] } }));
+      await ctx.open(`#page=${db}`);
+      await page.getByRole("button", { name: /^(More tools|Weitere Werkzeuge)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Check links|Links prüfen) …$/ }).click();
+      const dialog = page.locator(".link-check-dialog");
+      await dialog.getByRole("button", { name: /^(Check links|Links prüfen)$/ }).click();
+      await dialog.locator(".link-check-list > li").nth(6).waitFor();
+      await ctx.settle();
+    },
+  },
   // "No border": the header, tabs and toolbar stay, only the frame goes.
   {
     id: "linked-database-borderless",
@@ -3308,7 +3352,7 @@ const databaseScenes: Scene[] = [
     id: "database-group-totals",
     group: "Databases",
     title: "Grouped table: totals and selection",
-    covers: ["components/database-view.tsx"],
+    covers: ["components/database-view.tsx", "components/virtual-rows.tsx"],
     // Phones open a database as cards.
     devices: ["desktop"],
     steps: async (page, ctx) => {
@@ -7679,6 +7723,111 @@ const mailScenes: Scene[] = [
   ),
 ];
 
+// ------------------------------------------------------------------ themes
+// Themes (docs/specs/themes.md): the customizer, and the app in each shipped
+// theme. The theme goes into this browser's bootstrap only (the seeded
+// account is shared by every scene): the first bootstrap comes with the
+// page, the start page loads it again through the route.
+const SHIPPED_THEMES: [string, ThemeFile][] = [
+  ["clear", CLEAR_THEME],
+  ["lagoon", LAGOON_THEME],
+  ["atelier", ATELIER_THEME],
+];
+async function withTheme(page: Page, ctx: SceneContext, id: string, theme: ThemeFile, hash: string) {
+  const patch = {
+    uiTheme: { id, source: "person", theme, choice: id, workspaceDefault: null, background: themeBackground(theme), fonts: [] },
+    formattingToolbar: switchesOf(theme.switches).formattingToolbar === "on-demand" ? "hide" : "show",
+  };
+  await page.route("**/api/bootstrap?*", async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
+  });
+  await ctx.open("#tasks");
+  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
+  await page.evaluate(() => {
+    location.hash = "home";
+  });
+  await reloaded;
+  await page.locator("style[data-ui-theme]").waitFor({ state: "attached" });
+  if (hash !== "home")
+    await page.evaluate((h) => {
+      location.hash = h;
+    }, hash);
+  await ctx.settle();
+}
+const THEME_COVERS = ["app/ui-theme.css", "components/ui-theme-style.tsx", "components/topbar-edited.tsx", "components/page-starters.tsx"];
+const themeScenes: Scene[] = [
+  {
+    id: "settings-themes",
+    group: "Settings",
+    title: "Appearance: themes",
+    path: "#settings/appearance/theme-gallery",
+    covers: ["components/settings/user/themes.tsx", "app/themes.css"],
+    steps: async (page) => {
+      await page.locator(".theme-list .theme-card").first().waitFor();
+    },
+  },
+  {
+    id: "settings-theme-editor",
+    group: "Settings",
+    title: "Appearance: theme editor with live preview",
+    path: "#settings/appearance/theme-gallery",
+    covers: ["components/settings/user/theme-editor.tsx", "components/settings/user/theme-preview.tsx", "app/themes.css"],
+    steps: async (page) => {
+      await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Duplicate and edit Clear" }).click();
+      await page.locator(".theme-editor .theme-preview-pane").first().waitFor();
+    },
+  },
+  ...SHIPPED_THEMES.flatMap(([id, theme]): Scene[] => [
+    {
+      id: `theme-${id}-home`,
+      group: "Pages",
+      title: `Theme ${theme.name.en}: start page`,
+      covers: THEME_COVERS,
+      steps: async (page, ctx) => withTheme(page, ctx, id, theme, "home"),
+    },
+    {
+      id: `theme-${id}-document`,
+      group: "Pages",
+      title: `Theme ${theme.name.en}: document and sidebar`,
+      covers: THEME_COVERS,
+      steps: async (page, ctx) => {
+        await withTheme(page, ctx, id, theme, `page=${ctx.ids.documentId}`);
+        await documentReady(page);
+      },
+    },
+    {
+      id: `theme-${id}-database`,
+      group: "Pages",
+      title: `Theme ${theme.name.en}: database`,
+      covers: THEME_COVERS,
+      steps: async (page, ctx) => {
+        await withTheme(page, ctx, id, theme, `page=${ctx.ids.databaseId}`);
+        await loaded(page);
+      },
+    },
+  ]),
+  // The screen of the knote fork the Notion-style theme follows (the
+  // maintainer's reference): an empty page "Test" with "Get started with".
+  {
+    id: "theme-clear-empty-page",
+    group: "Pages",
+    title: "Theme Clear: empty page (as the knote reference)",
+    devices: ["desktop"],
+    viewport: { width: 1904, height: 1010 },
+    covers: THEME_COVERS,
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Test", html: "<p></p>" });
+      await withTheme(page, ctx, "clear", CLEAR_THEME, `page=${id}`);
+      await documentReady(page);
+      await page.locator(".page-starters").waitFor();
+    },
+  },
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...editorScenes,
@@ -7695,4 +7844,5 @@ export const SCENES: Scene[] = [
   ...loadingScenes,
   ...designSystemScenes,
   ...mailScenes,
+  ...themeScenes,
 ];

@@ -47,6 +47,8 @@ import type { MarketplaceClientConfig } from "@/lib/marketplace-config";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import type { Bootstrap } from "@/lib/types";
+import type { ThemeFile } from "@/lib/ui-theme";
+import type { PreviewLabels } from "@/lib/ui-theme-preview";
 
 // The configuration of the open app (set by MarketplaceReceiver), for the
 // buttons deep inside pages: workflow, whiteboard.
@@ -93,7 +95,7 @@ export function MarketplaceLink({ config, path, className, children }: { config?
   );
 }
 
-export type MarketplaceKind ="document" | "database" | "workflow" | "whiteboard" | "appearance" | "link-rules";
+export type MarketplaceKind ="document" | "database" | "workflow" | "whiteboard" | "appearance" | "link-rules" | "theme";
 type T = (de: string, en: string) => string;
 export const kindLabel = (kind: string, t: T) =>
   ({
@@ -103,6 +105,7 @@ export const kindLabel = (kind: string, t: T) =>
     whiteboard: t("Whiteboard-Vorlage", "Whiteboard template"),
     appearance: t("Erscheinungsbild", "Appearance"),
     "link-rules": t("Automatische Links", "Automatic links"),
+    theme: t("Theme", "Theme"),
   })[kind] ?? kind;
 const languages = (t: T) => [
   ["de", "Deutsch"],
@@ -130,7 +133,44 @@ function downloadFile(name: string, bytes: ArrayBuffer) {
 
 /* ---------- Publishing ---------- */
 
-export type PublishSource = { kind: MarketplaceKind; workspaceId: string; id?: string | null; title?: string };
+// The texts of a theme's pictures (lib/ui-theme-preview.ts), in the
+// publisher's language.
+const previewLabels = (t: T): PreviewLabels => ({
+  light: t("Hell", "Light"),
+  dark: t("Dunkel", "Dark"),
+  primary: t("Speichern", "Save"),
+  secondary: t("Abbrechen", "Cancel"),
+  field: t("Suchen …", "Search …"),
+  chips: [t("Geplant", "Planned"), t("Offen", "Open"), t("Fertig", "Done")],
+  menu: [t("Favorit", "Favourite"), t("Umbenennen", "Rename"), t("Verschieben", "Move")],
+  dialogTitle: t("Seite löschen?", "Delete the page?"),
+  dialogText: t("Sie kommt in den Papierkorb.", "It goes to the trash."),
+  cancel: t("Abbrechen", "Cancel"),
+  confirm: t("Löschen", "Delete"),
+  table: [t("Name", "Name"), t("Fällig", "Due"), t("Status", "Status")],
+  rows: [
+    [t("Entwurf", "Draft"), "12.", t("Offen", "Open")],
+    [t("Prüfung", "Review"), "14.", t("Geplant", "Planned")],
+    [t("Start", "Launch"), "20.", t("Fertig", "Done")],
+  ],
+  card: t("Kundenportal", "Client portal"),
+  home: t("Startseite", "Home"),
+  greeting: t("Guten Morgen", "Good morning"),
+  recent: t("Zuletzt geöffnet", "Recently opened"),
+  tasks: t("Meine Aufgaben", "My tasks"),
+  pages: [t("Handbuch", "Handbook"), t("Projektstart", "Project kickoff"), t("Aufgaben", "Tasks"), t("Wochenplan", "Weekly plan"), t("Ideen", "Ideas"), t("Archiv", "Archive")],
+  docTitle: t("Projektstart", "Project kickoff"),
+  heading: t("Warum wir das machen", "Why we are doing this"),
+  paragraph: t("Ein kurzer Absatz, ruhig gesetzt.", "A short paragraph, set calmly."),
+  callout: t("Ein Hinweis in der Akzentfläche.", "A note on the accent's tint."),
+  quote: t("Ein Zitat.", "A quote."),
+  code: "const theme = 'clear';",
+  dbTitle: t("Aufgaben", "Tasks"),
+  views: [t("Tabelle", "Table"), t("Board", "Board"), t("Kalender", "Calendar")],
+});
+
+// `theme`: a theme's file, for the pictures the dialog draws of it (docs/specs/themes.md).
+export type PublishSource = { kind: MarketplaceKind; workspaceId: string; id?: string | null; title?: string; theme?: ThemeFile };
 type Draft = { kind: MarketplaceKind; title: string; category: string; minVersion: string; notes: { code: string; count?: number }[] };
 type Picture = { file: File; url: string };
 // "file": no hand-over possible here (or no answer) – the package was saved
@@ -161,6 +201,7 @@ const defaultSummary = (kind: string, title: string) => {
     whiteboard: `Whiteboard-Vorlage „${title}“.`,
     appearance: "Erscheinungsbild für einen Arbeitsbereich: Akzentfarbe, Hintergrund und Schriften.",
     "link-rules": "Regeln für automatische Links.",
+    theme: `Theme „${title}“: Farben, Schriften, Größen und Aufbau der Oberfläche.`,
   };
   const en: Record<string, string> = {
     document: `Document template “${title}”.`,
@@ -169,6 +210,7 @@ const defaultSummary = (kind: string, title: string) => {
     whiteboard: `Whiteboard template “${title}”.`,
     appearance: "Appearance for a workspace: accent colour, background and typefaces.",
     "link-rules": "Rules for automatic links.",
+    theme: `Theme “${title}”: colours, typefaces, sizes and layout of the interface.`,
   };
   return { de: de[kind] ?? "", en: en[kind] ?? "" };
 };
@@ -219,6 +261,13 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
         setSummaryDe(s.de.slice(0, 300));
         setSummaryEn(s.en.slice(0, 300));
         setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
+        // A theme: four pictures drawn from its tokens – the components,
+        // home, a document and a database, light and dark side by side.
+        if (d.kind === "theme" && source.theme)
+          void import("@/lib/theme-preview-images")
+            .then((m) => m.renderThemePreviews(source.theme!, previewLabels(t)))
+            .then((files) => live && setPictures(files.map((file) => ({ file, url: URL.createObjectURL(file) }))))
+            .catch(() => {});
       })
       .catch((e: Error) => live && setLoadError(e.message));
     return () => {
@@ -346,6 +395,8 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
       ? t(`${n.count} Elemente bleiben hier (hochgeladene Bilder und Datensatzkarten gibt es nur in diesem Arbeitsbereich).`, `${n.count} elements stay here (uploaded pictures and record cards only exist in this workspace).`)
       : n.code === "references-cleared"
         ? t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`)
+        : n.code === "theme-fonts"
+          ? t(`${n.count} hochgeladene Schriften bleiben hier; ihre Stellen nehmen wieder die Standardschrift.`, `${n.count} uploaded typefaces stay here; their places take the default typeface again.`)
         : n.code === "fonts"
           ? t(`Enthält ${n.count} hochgeladene Schriften – veröffentliche nur Schriften, deren Lizenz das erlaubt.`, `Contains ${n.count} uploaded typefaces – only publish typefaces whose licence allows it.`)
           : n.code === "study-never"
@@ -766,7 +817,7 @@ function ImportDialog({
 
   const ws = boot.workspace;
   const kind = preview?.kind;
-  const ownerOnly = kind === "appearance" || kind === "link-rules";
+  const ownerOnly = kind === "appearance" || kind === "link-rules" || (kind === "theme" && !mine);
   const workspaces = boot.workspaces.filter((w) => !w.guest && (ownerOnly ? w.role === "owner" : w.role === "owner" || w.role === "editor"));
   const allowedHere = workspaces.some((w) => w.id === ws.id);
   const spaces = boot.spaces.filter((s) => !s.deleted_at);
@@ -802,6 +853,8 @@ function ImportDialog({
               ? t(`${result.added ?? 0} Linkregeln hinzugefügt.`, `${result.added ?? 0} link rules added.`)
               : result.kind === "appearance"
                 ? t("Erscheinungsbild übernommen.", "Appearance taken over.")
+                : result.kind === "theme"
+                  ? t("Theme installiert – wähle es unter Einstellungen → Darstellung → Themes.", "Theme installed – choose it under Settings → Appearance → Themes.")
                 : t("Vorlage übernommen.", "Template taken over."),
         tone: "info",
       });
@@ -831,6 +884,10 @@ function ImportDialog({
             ? t(`Eine neue Workflow-Seite „${c.name}“.`, `A new workflow page “${c.name}”.`)
             : preview.kind === "appearance"
               ? t("Das Erscheinungsbild des Arbeitsbereichs – es ersetzt das jetzige.", "The workspace's appearance – it replaces the current one.")
+              : preview.kind === "theme"
+                ? mine
+                  ? t(`Ein Theme „${c.name}“ für dich – angewendet wird es erst, wenn du es wählst.`, `A theme “${c.name}” for you – it applies only once you choose it.`)
+                  : t(`Ein Theme „${c.name}“ für den Arbeitsbereich – angewendet wird es erst, wenn es gewählt wird.`, `A theme “${c.name}” for the workspace – it applies only once it is chosen.`)
               : t(`${c.rules?.length ?? 0} Regeln für automatische Links, zu den vorhandenen hinzugefügt.`, `${c.rules?.length ?? 0} rules for automatic links, added to the existing ones.`);
   const wf = c?.workflow;
   // The node's kind in the reader's language (the server sends both).
@@ -965,7 +1022,7 @@ function ImportDialog({
                 </Select>
               </label>
             )}
-            {(kind === "document" || kind === "database" || kind === "whiteboard") && (
+            {(kind === "document" || kind === "database" || kind === "whiteboard" || kind === "theme") && (
               <label className="checkbox-label">
                 <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
                 {t("Nur für mich", "Only for me")}
