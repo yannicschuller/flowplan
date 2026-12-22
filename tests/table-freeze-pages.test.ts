@@ -103,7 +103,7 @@ async function user(name: string): Promise<Identity> {
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 
-test("stored with the view, seen by everyone, set by MCP; every page of a large table carries the calculations", async () => {
+test("stored with the view, seen by everyone, set by MCP; the calculations of a large table in pages cover every page", async () => {
   const owner = await user("owner"),
     viewer = await user("viewer"),
     wid = await createWorkspace(owner.id, "Freeze and pages"),
@@ -131,8 +131,10 @@ test("stored with the view, seen by everyone, set by MCP; every page of a large 
   const third = (await windowRows(owner, pageId, { view: table.id, offset: 40, limit: 20 })) as unknown as Window;
   assert.equal(third.total, 45);
   assert.equal(third.rows.length, 5);
-  assert.ok(third.summaries?.amount, "the last page has the footer's sum too");
-  assert.deepEqual(third.summaries, first.summaries);
+  // The footer covers every page: one request of its own, whatever page.
+  assert.equal(first.summaries, undefined);
+  const footer = (await windowRows(owner, pageId, { view: table.id, summaries: true })) as unknown as Window;
+  assert.match(JSON.stringify(footer.summaries?.amount), new RegExp(`\\b${(45 * 46) / 2}\\b`));
 
   // MCP: by name, null back to the default, the page size and back.
   let answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { frozenColumns: ["Amount", "Ticket"], pageSize: 100 } })) as unknown as { view: { settings?: Record<string, unknown> } };

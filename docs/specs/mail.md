@@ -215,10 +215,12 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   `#mail/all/INBOX/<account>-<uid>` (`lib/mail-app/route.ts`). Never sent to
   the server.
 - **Vault contents** (`lib/mail-app/accounts.ts`): accounts (IMAP 993, SMTP
-  465/587, password or OAuth refresh token, signature, whether the provider
+  465/587, password or OAuth refresh token, signature as text and optionally
+  HTML with its place above or below the quote, whether the provider
   files sent mail itself), settings with personal data (senders whose images
   load, "KI-Hinweis nicht mehr zeigen", open = read, undo seconds,
-  notifications) and the recent recipients. Settings without personal data
+  notifications, the contacts database's id), the recent recipients and the
+  text snippets. Settings without personal data
   that must work while locked (auto-lock, conversations) are kept per person
   in `localStorage` (`lib/mail-app/prefs.ts`).
 - **Runtime** (`components/mail/runtime.ts`): one IMAP connection per account
@@ -274,6 +276,242 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   token. Gmail uses an app password; the setup shows how to make one. A
   `mailClientGoogleId` stored by an earlier beta is ignored, and settings
   files that carry it still import.
+
+## Conversations
+
+Code: `lib/mail-app/threads.ts` (grouping), `lib/mail-app/inbox.ts`
+(`threadRows`), `lib/mail-app/quotes.ts` (quote folding),
+`components/mail/mail-thread.tsx` (the view, loaded when the first
+conversation of more than one mail opens). Tests: `tests/mail-threads.test.ts`,
+`tests/browser/mail.spec.ts`. Maintainer's decision: one row per thread with
+count and participants, a conversation view, on by default ("Als
+Unterhaltungen anzeigen", per person in `localStorage`, `DevicePrefs.threads`).
+
+- **Grouping** per account and list (the unified inbox groups per account):
+  union of Message-ID, In-Reply-To and References (fetched with the envelope
+  as `BODY.PEEK[HEADER.FIELDS (REFERENCES)]`, kept in the device cache, the
+  newest 30 ids); a parent outside the list still joins its replies. Where
+  the server announces `THREAD=REFERENCES`, `UID THREAD REFERENCES UTF-8 UID
+  <page>` after each sync adds its groups (kept in memory per list, never
+  stored). Without a link, a reply or forward (subject with a prefix) joins
+  the newest conversation with the same normalised subject if that one's last
+  mail is at most 14 days older (`THREAD_WINDOW_MS`); a subject without prefix
+  starts a conversation of its own.
+- **Row:** the newest mail's subject, date and snippet, the senders in order,
+  the count, unread when any is. Read, flag, move, archive and delete from
+  the row (menu) act on all its mails; "Als ungelesen" on the newest.
+- **View:** the mails oldest first; open are the newest, the one in the
+  address and the unread ones, the others one line (sender, start of the
+  text, date). Each open mail is the reader in its embedded form: the sender
+  as heading (folds it), its own bar acting on that mail (archived alone, the
+  view keeps the rest), the trailing quote folded behind "…": in text the
+  ">" lines at the end with the line that introduces them ("On … wrote:",
+  "Am … schrieb …:", …) or an Outlook header block; in HTML the containers of
+  Gmail, Outlook, Apple Mail, Thunderbird and Yahoo or a last `<blockquote>`
+  with nothing after it – never when nothing would be left. Folding works on
+  the sanitized HTML before it goes into the sandboxed frame.
+
+## Writing
+
+Code: `lib/mail-app/compose.ts` (pure), `components/mail/mail-compose.tsx`,
+`components/mail/compose-helpers.tsx` (loaded on first use: the snippet list
+and picker, the contacts, the settings' editors). Tests:
+`tests/mail-threads.test.ts`, `tests/browser/mail.spec.ts`.
+
+- **Signature** per account: text, or HTML (`signatureHtml`, sanitized with
+  `sanitizeMailHtml` when saved and again when sent; its text, from the DOM,
+  in `signature`). In new mail at the end; in replies and forwards right
+  below one's own text and above the quote, or at the very end
+  (`signaturePlacement`). With an HTML signature the mail gets an HTML part:
+  the text as simple HTML ("> " lines as blockquotes) with the signature block
+  replaced by the HTML one – only while the block is unchanged in the text.
+- **Text snippets** (`snippets` in the vault, at most 200, name 80 and text
+  5 000 characters): "/" at the start of a line or after a space and the
+  start of a name lists them below the text (arrows, Enter or Tab, Escape);
+  the footer's "Textbaustein einfügen" opens a search.
+- **Recipients:** recent addresses (vault), the workspace's people, and the
+  records of a database chosen in the settings (`settings.contactsDatabase`,
+  only the id in the vault): read with `GET /api/pages/<id>` like any page,
+  the first property as name, every `email` property (without one: text
+  properties holding an address) as address, at most 5 000, kept five
+  minutes in memory.
+
+## Organising
+
+Code: `lib/mail-app/organise.ts` (vault part, rules, due work, times),
+`lib/mail-app/unsubscribe.ts`, `lib/mail-app/invite.ts` (pure,
+`tests/mail-organise.test.ts`), `components/mail/organise.ts` (the
+`Organiser`, loaded with the mail screen), `components/mail/organise-ui.tsx`
+and `components/mail/mail-extras.tsx` (dialogs and the reader's extras, each
+loaded on first use). Browser spec: the organising test in
+`tests/browser/mail.spec.ts`.
+
+Everything runs in the browser while the vault is unlocked; the server
+gets nothing new (no rule, no due time, no address). Maintainer's
+decision: no server-side scheduling, the limitation is stated in the
+interface and the docs.
+
+- **Vault:** `organise: { rules, scheduled, snoozed, followUps }` in the
+  vault contents (normalized like the rest; an older client that does not
+  know it drops it on its next write). Limits: 100 rules of 10 conditions,
+  50 scheduled sends, 300 snoozed entries, 200 reminders.
+- **Undo send:** as before (`undoSeconds`: 0, 5, 10, 20, 30).
+- **Send later:** the message is built and APPENDed to the account's
+  Drafts folder (`\Draft \Seen`); the vault keeps folder, UID, Message-ID,
+  the SMTP envelope (Bcc only there), subject and recipients for the list,
+  due time and the reminder days. The draft the editor saved goes. Due: the
+  tab claims the entry in the vault first (`claim: {by: tab id, at}`,
+  versioned write, so two tabs never both send; a claim older than 5
+  minutes is taken over), fetches the draft (by UID, else `SEARCH HEADER
+  Message-ID`), replaces its Date header and sends the bytes as they are
+  (`runtime.deliverRaw`: SMTP, a copy in Sent, \Answered), then deletes the
+  draft. A failure is kept on the entry and sent again only on a click.
+  A send due more than 10 minutes before the tab unlocked is not sent
+  without asking ("überfällig" bar).
+- **Snooze:** the messages (a row's in one folder) move into a folder named
+  "Zurückgestellt" or "Snoozed" (created in the interface's language when
+  missing); the vault keeps their Message-IDs, where they came from and the
+  due time. Due (or "Jetzt zurückholen"): `SEARCH HEADER Message-ID` in that
+  folder, `-FLAGS \Seen`, MOVE back.
+- **Reminder when no answer:** after sending, an entry with the Message-ID
+  and due time; due, `SEARCH HEADER In-Reply-To`/`References` in the inbox,
+  the archive and "All Mail" (and the cached inbox); none: shown as fired
+  until dismissed.
+- **Filter rules:** for one account or all (a move only for one). Each
+  condition is one `UID SEARCH` (FROM, TO, SUBJECT, TEXT, HEADER List-Id) –
+  the provider matches; "all" intersects, "any" unites. Plan: \Seen,
+  \Flagged and keywords first, then one MOVE per target; a message moved by
+  a rule is left to no later rule. Run on new inbox mail (`runtime.arrivals`)
+  and at unlock on the UIDs after a per-device marker in `localStorage`
+  (`flowplan-mail-rules:<user>:<account>` = `{v: UIDVALIDITY, u: UID}`, only
+  numbers); the first time from now on. "Auf vorhandene Mails anwenden": the
+  whole inbox. Labels are IMAP keywords (letters, digits, `_-.`), shown in
+  the list without the system ones.
+- **Search in all folders:** the cache over every folder at once, then
+  `SEARCH TEXT` per selectable folder (not \All), the newest 50 per folder;
+  a hit opens in its folder and the hits stay.
+- **Unsubscribe:** `List-Unsubscribe` (angle brackets only, mailto: and
+  https: without user info) and `List-Unsubscribe-Post`. mailto: a mail with
+  exactly the subject and body of the URL (RFC 6068) through the undo queue,
+  after a confirmation that names the address. https: opened in a new tab
+  with `noopener,noreferrer`. The RFC 8058 one-click POST is not sent: the
+  pages' CSP allows `connect-src`/`form-action` only to this origin, and the
+  link must not go to the server.
+- **Invitations:** a `text/calendar` part or `.ics` file is read in the
+  browser (`parseInvite`: the first VEVENT, TZID by IANA name, other names
+  and floating times in the person's zone; the server's reader in
+  `lib/caldav-client.ts` is Node-only). "In Kalender übernehmen": a database
+  the person may write to, its first view with a date (a calendar view
+  first), `row.create` with the title and the view's start/end
+  (`scheduleFields`): all-day as dates with an inclusive end, timed as UTC
+  to the minute, a date property without time gets the day. No iTIP answer.
+  Attendees as contacts (#1445, `lib/mail-app/invite-contacts.ts`,
+  `components/mail/invite-contacts.tsx`): the organizer and the ATTENDEE
+  lines with a mailto: address (not CUTYPE ROOM/RESOURCE, not the person's
+  own account addresses) are matched by e-mail with the records of the
+  contacts database (`settings.contactsDatabase` in the vault, the same key
+  as the editor's contact suggestions); matched ones are ticked and go into
+  the calendar database's relation to the contacts database in the same
+  `row.create`. "Als Kontakt anlegen": `row.create` in the contacts database
+  (title and the first e-mail property). Without a relation, "Eigenschaft
+  „Kontakte“ anlegen" adds a one-way relation (`database.update`); the
+  contact sees the event through its backlinks.
+
+## Desktop watch
+
+Code: `lib/mail-desktop-watch.ts` (the bridge contract, the hand-over),
+`components/mail/desktop-watch.ts` (the runtime's side),
+`components/mail/mail-settings.tsx` (the switch); the desktop app's
+`mail-watch*.js` and `mail-watcher.js` (flowplan-desktop). Tests:
+`tests/mail-desktop-watch.test.ts`, flowplan-desktop `test/mail-watch.mjs`.
+Maintainer's decision: new mail is announced also while Flowplan is closed
+or mail locked, in the desktop app only, opt-in per account, without the
+server ever getting a credential.
+
+- **Bridge** `window.FlowplanDesktop.mailWatch` (version 1; only the main
+  frame of the profile's own instance): `status(userId)` →
+  `{ version, available, accounts: [{ accountId, state, unread }] }` (never
+  the sign-in; accounts of another person on that profile are dropped),
+  `enable(handover)`, `disable(accountId)`, `reset()`, `active(on)`.
+- **Hand-over** (with mail unlocked, on the person's click; again after
+  every unlock when the sign-in changed, compared by a SHA-256 of it):
+  `{ version: 1, userId, accountId, label, email, imap: { host, port: 993,
+  user }, auth }`, `auth` the password or `{ kind: "oauth", provider:
+  "microsoft", refreshToken, clientId, tokenUrl }` (the instance's client id,
+  `login.microsoftonline.com` only). Not SMTP, not the signature. The app
+  checks every field again and refuses local names and private or
+  special-purpose addresses (the rules of `lib/mail-relay-filter.ts`: the web
+  app cannot reach such servers either).
+- **In the app:** kept in one file encrypted with Electron `safeStorage`
+  (never in plain text; without a key store the switch cannot be turned on);
+  one IMAP connection per account, TLS 1.3 with the system's trust store and
+  the host name checked, straight to the mail server (not through the
+  relay), the inbox opened read-only, IDLE (or a check every three minutes),
+  reconnect with backoff, closed while the computer sleeps. New unread mail
+  above the last UID seen: ENVELOPE and FLAGS only, never a body; a system
+  notification with sender and subject (three, then "… more"), a click opens
+  `#mail/<account>/INBOX/<uid>` in the profile's window; the unread count of
+  the watched inboxes adds to the icon's number. Microsoft's refresh token is
+  redeemed with the instance's origin (the single-page application's rule);
+  a rotated one is kept.
+- **Quiet:** while a page of that profile has mail unlocked and announces it
+  itself (`active(true)`: unlocked, notifications on and allowed), during the
+  app's "Nicht stören", the system's Do Not Disturb (read on Linux), and the
+  chat status' `silenced` (`GET /api/chat/status`, which also names the
+  caller's `userId`: another person or none signed in on the profile → no
+  notification; unknown → not silenced).
+- **Removed:** on switching off, removing the account, signing out
+  (`clearAccountData`), deleting the vault, removing the profile in the app,
+  and when another person's page asks for the status. On Windows and Linux
+  the tray icon stays while an account is watched, so closing the window
+  keeps the app running.
+
+## Templates and serial mail
+
+Issue #1441. Code: `lib/mail-app/placeholders.ts` and `lib/mail-app/serial.ts`
+(pure), `components/mail/serial-mail-dialog.tsx` (loaded with the button),
+`lib/serial-mail.ts` with `app/api/mail/serial` and `app/api/mail/unsubscribe`,
+`app/unsubscribe` (the page behind the link). Tests: `tests/serial-mail.test.ts`.
+
+- **Templates** are snippets with a `subject` (vault, at most 300 characters).
+  Inserting one fills an empty subject.
+- **Placeholders** `{Name}` / `{Name|fallback}` name a property; matched without
+  case, accents and repeated spaces. Values: plain text, options joined with
+  ", ", dates in the page's language, people by name (serial mail only: the
+  server sends the names), checkboxes yes/no; relations, rollups and formulas
+  are empty. An unknown name stays as written and blocks a serial mail. In
+  the editor the values come from the contacts database
+  (`settings.contactsDatabase`) for exactly one recipient; placeholders left
+  when sending take their fallbacks.
+- **Serial mail** ("An diese Ansicht senden …", database views with an `email`
+  property, edit rights, instance setting `mailClientSerial`, default on):
+  `POST /api/mail/serial {action:"list"}` gives the view's recipients
+  (`viewRowIds`: filter, sorts, search of the view; readable properties only),
+  skipping no address, duplicates, a ticked unsubscribe checkbox and addresses
+  unsubscribed earlier in this database. `{action:"start", rowIds}` (≤ 200,
+  6 runs an hour, the rows must still be in the list) creates one
+  `serial_mail_sends` row per mail with the SHA-256 of a random token and
+  returns the links (`/unsubscribe?token=…` for the text,
+  `/api/mail/unsubscribe?token=…` for `List-Unsubscribe` with
+  `List-Unsubscribe-Post`, https only). The browser sends one mail at a time
+  (`MailRuntime.sendSerial`: no undo, a copy in Sent, recipients not added to
+  the recents), waits the pause (2–600 s, default 10), stops after 3 failures
+  in a row or on "Anhalten", keeps mail unlocked meanwhile
+  (`MailRuntime.hold()`), and reports each mail with `{action:"sent", sendId,
+  subject}`. Unsent rows are removed after 30 days. No open tracking.
+- **What was sent, per record** – for the record's timeline (#1440): table
+  `serial_mail_sends(id, run_id, page_id, row_id, user_id, address, subject,
+  token_hash, unsubscribe_field, created_at, sent_at, unsubscribed_at)`, times
+  in ms. A mail counts once `sent_at` is set. Read it with
+  `serialMailHistory(user, pageId, rowId)` from `lib/serial-mail.ts` (checks
+  read access to the record) or `GET /api/mail/serial?page=<db>&row=<record>`
+  → `{ sends: [{ id, runId, sentAt, subject, address, sentBy: { id, name } |
+  null, unsubscribedAt }] }`, newest first, at most 200. Deleting the record
+  or database deletes its rows; a deleted account leaves `sentBy` null.
+- **Unsubscribe**: the page's button or the one-click POST finds the row by
+  the token's hash, ticks `unsubscribe_field` on the record (when it is still
+  a checkbox) and sets `unsubscribed_at`. No sign-in; works while the mail
+  client or serial mail is off.
 
 ## Shared mailboxes
 
@@ -359,6 +597,54 @@ mail). Relay limits count per person, as before.
 | A removed member | everything they saw until removal, possibly the password or a token they copied; nothing encrypted after the next key – until the password is changed at the provider they can still sign in there directly |
 | The server operator | that a mailbox is shared, by whom, with whom and when it changed, sizes; never credentials, addresses or mail |
 | A malicious server | can hand out a wrong public key or modified JavaScript (as with encrypted spaces: not protected against) |
+
+## Team inbox
+
+Code: `lib/mail-app/team-inbox.ts` (the document, conversation keys, views),
+`lib/mail-share-inbox.ts` (storage, through `app/api/mail/shares/handler.ts`),
+`lib/mail-vault.ts` (`encryptShareInbox`), `components/mail/runtime.ts`
+(`loadTeam`, `changeTeam`, the `inbox` of `rotate`), `components/mail/team-views.tsx`
+(views, row badge), `components/mail/team-inbox.tsx` (the conversation's panel).
+Tests: `tests/mail-team-inbox.test.ts`, `tests/browser/mail-team.spec.ts`. Issue
+#1442; maintainer's decision: stored encrypted with the mailbox key.
+
+**Document.** One per shared mailbox: `{ v: 1, items: { <key>: { assignee,
+status, notes: [{ id, author, text, at }], at } } }` – `assignee` and `author`
+are user ids, `status` `open` | `waiting` | `done`, `at` the last change of
+assignee or status. `<key>`: 32 hex digits of SHA-256 over
+`flowplan:mail:team:v1:<root Message-ID>`; the root is the first References
+entry of any mail of the conversation, else what the oldest answers, else the
+oldest's own Message-ID – the same in every member's browser and folder. A
+mail newer than `at` shows a waiting or done conversation as open ("Neue
+Antwort"). Notes at most 2,000 characters, 50 per conversation; over about
+360,000 characters the conversations done longest ago go first. Encrypted as
+AES-256-GCM with the mailbox key, associated data
+`flowplan:mail:share-inbox:v1:<share>:<key version>`.
+
+**Table** (no new schema number): `mail_share_inbox(share_id, key_version,
+version, ciphertext, size, updated_at)`; deleted with the shared mailbox. Who
+wrote is not stored.
+
+**API.** `GET /api/mail/shares?inbox=<share>[&since=<version>]` → `{ inbox: {
+keyVersion, version, data } | null }` or `{ unchanged: true }` (everyone with
+access); `POST { action: "inbox.save", shareId, keyVersion, baseVersion, data }`
+→ `{ version }` (holders of the current key; `baseVersion` 0 creates; 512 KB;
+409 when stale – the browser reads again and applies its change anew).
+`rotate` must carry `inbox: { baseVersion, data }`, the document encrypted
+with the new key, when there is one (409 otherwise).
+
+**Interface.** In a shared mailbox the list has the views Alle, Meine, Nicht
+zugewiesen, Offen, Wartet, Erledigt (over the loaded mail); rows show
+assignee and status (also in "Alle Posteingänge"). Above the open
+conversation (on phones below) "Zugewiesen an", the status and "Interne
+Notiz". No push: the document is read when mail is unlocked and when a
+shared mailbox's list is opened or refreshed; then a notice and the Mail
+tab say how many conversations are assigned to me.
+
+**Threat model.** The server operator sees that a mailbox's team document
+changed, when and its size – not who changed it (beyond the request's
+session), whom it assigns, statuses, notes or which mail. Members see all of
+it; a removed member nothing after the next key.
 
 ## Mail cards
 

@@ -1,5 +1,5 @@
 "use client";
-import { setMailAvailable } from "@/lib/mail-known";
+import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
@@ -451,6 +451,7 @@ import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
 import { preloadLinked } from "./linked-preload";
+import { DocumentLoading, DocumentPreviewContext, type DocumentPreviewInfo } from "./document-preview";
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
@@ -460,6 +461,7 @@ import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
+import { isUndoSink } from "@/lib/system-undo";
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
@@ -482,9 +484,11 @@ const loadNotebookView = () => import("./notebook/notebook-view");
 // template was chosen reads it with catalogNow().
 const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
 const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
+// While it loads, the document's stored text shows in its place
+// (components/document-preview.tsx), else the editor's shape.
 const DocumentEditor = dynamic(() => loadView(loadEditor), {
   ssr: false,
-  loading: () => <Loading what="document" />,
+  loading: () => <DocumentLoading shape={(editable) => <PageBodyLoading variant="document" editable={editable} />} />,
 });
 // Databases with their views, toolbar, tools and records: loaded with the
 // first database (started together with the page's data, below, and on
@@ -726,8 +730,10 @@ function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; activ
   );
 }
 // Typing there: "?" is a character, not the shortcut overlay.
+// (The whiteboard's field for the system undo gestures is no text, #1465.)
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
+  !isUndoSink(el) &&
   (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 // Menus and lists take letters for themselves (type to find an entry):
 // bare keys there are no shortcut either (the "G" of "G, then T", #967).
@@ -3590,6 +3596,15 @@ export default function WorkspaceApp({
   const describeStepRef = useRef(describeStep);
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
+  // The settings' callbacks, stable: the settings are memoised and render
+  // again only when their data changes, not with every render of the app.
+  const settingsLatest = useRef({ switchWorkspace, chooseTheme });
+  settingsLatest.current = { switchWorkspace, chooseTheme };
+  const settingsExit = useCallback((id: string | null) => {
+    if (id) return settingsLatest.current.switchWorkspace(id);
+    window.location.assign("/");
+  }, []);
+  const settingsTheme = useCallback((choice: ThemeChoice) => settingsLatest.current.chooseTheme(choice), []);
   // The journal used last ("Journal: Heute", its shortcut).
   const usedJournal = data?.page.kind === "journal" ? data.page.id : data?.journalDay?.journalId || null;
   useEffect(() => {
@@ -3757,6 +3772,8 @@ export default function WorkspaceApp({
       return byDatabase;
     }, [boot.recordParents, treeIndex]),
     editable = mayEdit && !reading,
+    // The stored text while the editor's code loads (components/document-preview.tsx).
+    documentPreview: DocumentPreviewInfo = data && data.page.kind === "document" && !data.encrypted && !data.locked ? { html: data.html || "", editable } : null,
     sourceOpen = !!data && data.page.kind === "document" && !data.locked && sourcePage === data.page.id,
     // The page's text is the document editor, with block handles while
     // editable: its head starts where the text starts, the handles' room
@@ -3933,7 +3950,10 @@ export default function WorkspaceApp({
   const mailBoot = boot.instance?.mailClient ?? null;
   const mailShown = !!mailBoot && !boot.workspace.guest;
   // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
-  useEffect(() => setMailAvailable(mailShown), [mailShown]);
+  useEffect(() => {
+    setMailAvailable(mailShown);
+    setMailClient(mailShown && mailBoot ? { boot: mailBoot, userId: boot.user.id } : null);
+  }, [mailShown, mailBoot, boot.user.id]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
@@ -8746,6 +8766,7 @@ export default function WorkspaceApp({
                         onError={(message) => notifyError(new Error(message))}
                       />
                     ) : (
+                    <DocumentPreviewContext.Provider value={documentPreview}>
                     <DocumentEditor
                       key={`${data.page.id}-${data.generation}-${epoch}`}
                       draft={editorDraft}
@@ -8779,6 +8800,7 @@ export default function WorkspaceApp({
                             : undefined
                       }
                     />
+                    </DocumentPreviewContext.Provider>
                     )}
                     {data.journalDay && data.journalDay.options?.completed !== false && (
                       <JournalCompleted key={`completed-${data.page.id}`} pageId={data.page.id} journalId={data.journalDay.journalId} />
@@ -9010,17 +9032,14 @@ export default function WorkspaceApp({
           {screen === "settings" && (
             <Settings
               key={boot.workspace.id}
-              onWorkspaceExit={(id) => {
-                if (id) return switchWorkspace(id);
-                window.location.assign("/");
-              }}
+              onWorkspaceExit={settingsExit}
               onRefresh={refresh}
               boot={boot}
               mutate={mutate}
               onError={notifyError}
               theme={theme}
-              setTheme={chooseTheme}
-              describePlace={describeStep}
+              setTheme={settingsTheme}
+              describePlace={describePlace}
             />
           )}
         </div>

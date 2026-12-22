@@ -481,13 +481,16 @@ export async function unregisterMobileDevice(user: Identity, installationId: unk
 export async function unregisterByDeviceToken(header: string | null) {
   const match = header?.match(/^Bearer\s+(fpd_[A-Za-z0-9_-]{20,80})$/);
   if (!match) return false;
-  const device = await one<{ id: string; push_subscription_id: string | null }>(
-    "SELECT id,push_subscription_id FROM mobile_devices WHERE token_hash=?",
+  const device = await one<{ id: string; user_id: string; session_token: string; push_subscription_id: string | null }>(
+    "SELECT id,user_id,session_token,push_subscription_id FROM mobile_devices WHERE token_hash=?",
     hashToken(match[1]),
   );
   if (!device) return false;
   if (device.push_subscription_id) await run("DELETE FROM push_subscriptions WHERE id=?", device.push_subscription_id);
   await run("DELETE FROM mobile_devices WHERE id=?", device.id);
+  // The app forgets this server: the watches it signed in with that
+  // session go too (#1471, lib/watch-tokens.ts).
+  await run("DELETE FROM watch_tokens WHERE user_id=? AND session_token=?", device.user_id, device.session_token);
   return true;
 }
 

@@ -1,0 +1,106 @@
+/* Serial mail to a database view (#1441, components/mail/serial-mail-dialog.tsx). */
+.serial-mail,
+.serial-mail-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.serial-mail label,
+.serial-mail-unlock label {
+  margin-bottom: 0;
+}
+.serial-mail-count {
+  margin: 0;
+}
+.serial-mail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+.serial-mail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.serial-mail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: calc(-1 * var(--space-2));
+}
+.serial-mail-chip {
+  padding: 0 var(--space-2);
+  min-height: var(--control-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.serial-mail-chip:hover,
+.serial-mail-chip:focus-visible {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.serial-mail-note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.serial-mail-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.serial-mail-preview header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.serial-mail-preview dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-md);
+}
+.serial-mail-preview dt {
+  color: var(--muted);
+}
+.serial-mail-preview dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.serial-mail-preview-text {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: var(--text-md);
+}
+.serial-mail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.serial-mail-progress p {
+  margin: 0;
+}
+.serial-mail-progress progress {
+  width: 100%;
+}
+.serial-mail-failed {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  max-height: 160px;
+  overflow: auto;
+}

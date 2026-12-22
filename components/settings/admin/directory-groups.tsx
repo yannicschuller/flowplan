@@ -179,14 +179,16 @@ export function DirectoryMembersButton({ name, label }: { name: string; label: s
 
 export function DirectoryMembersDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const t = useT();
-  const { data, ensure, mutate, load, onError } = useAdmin();
+  const { data, have, ensure, mutate, load, onError } = useAdmin();
   const [info, setInfo] = useState<DirectoryGroupInfo | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  // The people to choose from come with the administration's data.
+  // The people to choose from come with the administration's data (its
+  // part "people", which the sections of AI and limits do not load).
+  const people = have.has("people");
   useEffect(() => {
-    if (!data) ensure();
-  }, [data, ensure]);
+    if (!people) ensure("people");
+  }, [people, ensure]);
   const refresh = useCallback(async () => {
     try {
       setInfo((await mutate({ action: "admin.directoryGroupMembers", name })) as DirectoryGroupInfo);

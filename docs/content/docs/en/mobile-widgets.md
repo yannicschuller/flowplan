@@ -137,6 +137,8 @@ Long-press a notification (or pull it down) for its buttons. They do their work 
 
 **Reminders without push:** if your instance does not send push notifications to the app (switched off by the operators, or a test build without push), the app reminds you of your tasks itself – at 09:00 on the day a task is due, as long as notifications are allowed for Flowplan. It uses the tasks the app knows from its summary (the next eight).
 
+Apple Watch and Wear OS: [Watches](/watches).
+
 ## Live Activities and ongoing notifications
 
 On iPhone what is running appears on the lock screen and in the Dynamic Island, on Android as a notification (a Live Update on Android 16):

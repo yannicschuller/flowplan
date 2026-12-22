@@ -120,6 +120,8 @@ async function settingsView(user: Identity, workspaceId: string | null) {
       provider: !!instance.provider,
       features: Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, instance.features[id] !== false])),
       device: instance.device,
+      // Whether the administration's instructions go along (#1457) – not their text.
+      instructions: !!instance.instructions,
     },
   };
 }

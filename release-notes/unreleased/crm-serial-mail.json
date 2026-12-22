@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Mail-Vorlagen und Textbausteine mit Platzhaltern aus dem Datensatz ({Vorname}, {Firma|zusammen}). Serienmail an eine Datenbankansicht: eine Mail je Datensatz vom eigenen Konto, Vorschau, höchstens 200 je Lauf, Pause und Abmeldelink. Administratoren können sie ausschalten.",
+  "en": "Mail templates and text snippets with placeholders from a record ({First name}, {Company|there}). Serial mail to a database view: one mail per record from one's own account, a preview, at most 200 per run, a pause and an unsubscribe link. Admins can switch it off.",
+  "issues": [
+    1441
+  ]
+}

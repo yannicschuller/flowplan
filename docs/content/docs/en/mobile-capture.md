@@ -17,7 +17,7 @@ Every way leads to the app's capture screen: type a note or task, record a voice
 | **Control Center and the Action button** (iOS 18) | New note, Quick capture, Today's tasks (shows how many are due), Voice memo, Start focus, Timer (a switch) |
 | **Long-press the app icon** (iPhone, iPad) | Inbox, My tasks, Search, New note, Switch profile. The iPhone shows the first four of them, *Switch profile* when signed out. |
 | **Long-press the app icon** (Android) | *New note* and *Quick capture* (always there, even before the first sign-in), then the **pages you opened last**, Inbox, My tasks, Search, Voice memo and Switch profile. Most launchers show four of them; every shortcut can be dragged to the home screen. Shortcuts to pages of another profile are greyed out until that profile is active again. |
-| **Android Quick Settings** | "New note" and "Quick capture" tiles (also from the lock screen). From Android 13, **App settings → Widgets → Add “Quick capture” to Quick Settings** adds the tile with one tap; otherwise use the pencil of Quick Settings. |
+| **Android Quick Settings** | "New note" and "Quick capture" tiles (also from the lock screen), **Timer** (starts or stops the timer). From Android 13, **App settings → Widgets → Add “Quick capture” to Quick Settings** adds the tile with one tap; otherwise use the pencil of Quick Settings. |
 
 **Quick capture** (tile and shortcut on Android) opens the app's capture screen, into the **inbox** ([your default capture database](/offline-and-apps#capture-into-a-database)) or, with **Save to**, another target. Files come through **Share** (below).
 
@@ -36,9 +36,11 @@ The Shortcuts app also has the action **Copy Flowplan details** (app 1.1.12 or n
 
 Siri, Shortcuts and the controls use the **active** profile. Pages of end-to-end encrypted spaces do not appear (not even their titles). Adding tasks, what's due, opening pages, searching, the new controls and focus filters need a Flowplan server 0.7.0 or newer.
 
+Capturing on the Apple Watch (dictation, Scribble, voice notes): [Watches](/watches).
+
 ## Capture right on opening {since=0.9.7}
 
-Under **Settings → Appearance & language → Sidebar & opening → On opening** {since=0.14.1} you choose for **When opening on a phone** between **Home** (the default) and **Quick capture** (from the Normal [level](/settings#settings-levels) on). With **Quick capture**, Flowplan on a phone (app, web app or browser) opens with capturing over the full screen: the title has the cursor, the target is your default capture database, and **Improve text** works as in the [capture window](/offline-and-apps#capture-into-a-database). After saving: **One more** or **To the app**. Links, notifications and shares still open their target; tablets and computers always open the app. Offline the record waits on the device. The choice applies on all your devices.
+Under **Settings → Appearance & language → Sidebar & opening → On opening** {since=0.14.1} you choose for **When opening on a phone** between **Home** (the default) and **Quick capture** (from the Normal [level](/settings#settings-levels) on). With **Quick capture**, Flowplan on a phone opens with capturing over the full screen: the title has the cursor, the target is your default capture database, and **Improve text** works as in the [capture window](/offline-and-apps#capture-into-a-database). After saving: **One more** or **To the app**. Links, notifications and shares still open their target; tablets and computers always open the app. Offline the record waits on the device. The choice applies on all your devices.
 
 ## Share from other apps
 
@@ -56,7 +58,7 @@ In any app that can share (browser, Photos or gallery, Files, mail, scanner …)
 
 **On Android** the window lists under *Not taken* what it cannot take (other file types, more than 10 files). PDFs get a preview of their first page in the record. You can change the title; left empty it is the first line of the text, the link's address or the first file name. After **Save**, **Back to the app** returns to the app you shared from; **Open** shows the result in Flowplan. Not signed in yet? Text and links then go to the instance's preview as in the browser and continue after signing in.
 
-The share sheet on iPhone and iPad as well as photos and PDFs on Android need a Flowplan server 0.7.0 or newer. Up to 0.6.0, Android takes only text and links, through the instance's preview.
+The share sheet on iPhone and iPad as well as photos and PDFs on Android need a Flowplan server 0.7.0 or newer.
 
 ## Scan documents and Spotlight (iPhone and iPad)
 
@@ -65,8 +67,6 @@ The share sheet on iPhone and iPad as well as photos and PDFs on Android need a 
 **On Android** Flowplan scans with the document scanner of Google Play services: it finds the edges, straightens the pages and lets you crop them; Flowplan recognises the text on the device (languages in Latin script) and adds a searchable PDF, just as on the iPhone. The app needs no camera permission for this. On the first scan, Google Play services download the scanner and the text recognition once; until then a scan arrives without text. Without Google Play services, **Scan document** offers to add a PDF or photo as a file instead.
 
 **Spotlight.** The app puts the titles of your most recently changed pages (up to 500, with where they are and a line of their content) and your open tasks – including database records assigned to you, those with a due date first – into the phone's search. A tap on a result opens it in Flowplan. Nothing of end-to-end encrypted spaces, pages behind a journal PIN or journal days goes there; signing out or switching profiles empties it. The index stays on the phone.
-
-The scanner and Spotlight need a Flowplan server 0.7.0 or newer.
 
 ## Sorting the inbox {since=0.13.4}
 
@@ -85,17 +85,17 @@ With AI, a better title and a cleaned-up text are offered as well – a voice no
 
 In the app, **Voice note** (`/voice`) in a document records with the phone's microphone – up to 30 minutes, also with the screen locked. **Insert** puts the recording into the page as audio:
 
-- **Insert as text** (iPhone and iPad): the spoken words become text on the device with Apple's speech recognition – the recording does not leave the phone for it. The text follows below the audio as a **Transcript** with timestamps. The app asks once for permission to use speech recognition. It works for the languages the device can recognise by itself (set by the device's language; most major languages, depending on the iOS version).
-- Where the device cannot (Android, other languages), your instance's speech recognition turns it into text if it is set up ([Voice notes](/media-and-files#voice-notes-and-meetings)); otherwise the audio stays on its own.
+- **Insert as text** (iPhone, iPad, Android 13+): the spoken words become text with the device's own speech recognition – the recording does not leave the phone. The text follows below the audio as a **Transcript** (on iPhone and iPad with timestamps). The app asks once for permission. It works for the languages the device can recognise by itself (set by the device's language; most major languages, depending on the iOS version).
+- Where the device cannot (older Android versions, other languages), your instance's speech recognition turns it into text if it is set up ([Voice notes](/media-and-files#voice-notes-and-meetings)); otherwise the audio stays on its own.
 - **Then summarise with AI** puts a summary below the text when the [AI](/ai-writing#summaries) is available to you.
 
 This needs a Flowplan server 0.7.0 or newer. In the browser, `/voice` records as before.
 
 ## On-device AI and Writing Tools (iPhone and iPad)
 
-**Optional:** on an iPhone or iPad with **iOS/iPadOS 26** or later that supports Apple Intelligence, with **Apple Intelligence switched on** (Settings → Apple Intelligence & Siri), the writing assistant and the summary of open pages run with Apple's language model **on the device**. The text does not leave the device, also in encrypted spaces; the instance needs no AI provider for it. Results carry the label **On this device**. This needs a Flowplan server newer than 0.7.0 (currently the beta image).
+**Optional:** on an iPhone or iPad with **iOS/iPadOS 26** or later that supports Apple Intelligence, with **Apple Intelligence switched on** (Settings → Apple Intelligence & Siri), the writing assistant and the summary of open pages run with Apple's language model **on the device**. The text does not leave the device, also in encrypted spaces; the instance needs no AI provider for it. Results carry the label **On this device**.
 
-- **Switch it off:** **Settings → AI → On this device (Apple) → Off** – Flowplan then never asks the device. It also shows whether Apple Intelligence on this device is available, turned off in Settings or not supported. Administrators can switch it off for the whole instance.
+- **Switch it off:** **Settings → AI → On this device → Off** {since=0.16.0} – Flowplan then never asks the device. It also shows whether Apple Intelligence on this device is available, turned off in Settings or not supported. Administrators can switch it off for the whole instance.
 - **Server AI stays:** questions to the workspace, AI in databases and AI actions keep running through the instance when it is set up; it also takes over texts that are too long.
 - **Older devices and iOS versions** (from iOS 16.4) use the app as before, just without this path.
 - **Writing Tools:** Apple's Writing Tools (proofread, rewrite, summarise) work right in the editor – select text and choose **Writing Tools** in the text menu (from iOS 18 with Apple Intelligence).
@@ -108,7 +108,7 @@ More: [on-device AI](/ai#on-device-ai-apple).
 
 ## iPad: windows, keyboard and Handoff
 
-- **Several windows:** in a page's menu (right-click or long-press it in the sidebar), **Open in new window** gives the page a window of its own – side by side in Split View, in Slide Over or in Stage Manager. On iPhone Duo this works on the open display; on the closed one the menu item is not there. Links that would open a new tab do the same. Long-press the app icon → **Show All Windows** lists them. The first window holds the app settings, notifications and widgets; the others show a page and come back with it after a restart. All windows use the active profile and the app lock.
-- **Hardware keyboard:** hold <kbd>⌘</kbd> and the iPad lists Flowplan's shortcuts – search ++⌘ K++, new page ++⌘ N++, quick capture ++⌘ ⌥ N++, the overview ++⌘ /++ and the others with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, including [your own](/keyboard-shortcuts#your-own-shortcuts). A shortcut works in the window in front. The editor's shortcuts (bold, undo …) work as in the browser.
+- **Several windows:** in a page's menu (right-click or long-press it in the sidebar), **Open in new window** gives the page a window of its own – side by side in Split View, in Slide Over or in Stage Manager. On iPhone Duo only on the open display. Links that would open a new tab do the same. Long-press the app icon → **Show All Windows** lists them. The first window holds the app settings, notifications and widgets; the others show a page and come back with it after a restart. All windows use the active profile and the app lock. Android tablets and Chromebooks (app after 1.4.1) can too: in split screen, desktop windows and on large screens.
+- **Hardware keyboard:** hold <kbd>⌘</kbd> and the iPad lists Flowplan's shortcuts – search ++⌘ K++, new page ++⌘ N++, quick capture ++⌘ ⌥ N++, the overview ++⌘ /++ and the others with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, including [your own](/keyboard-shortcuts#your-own-shortcuts). A shortcut works in the window in front. The editor's shortcuts (bold, undo …) work as in the browser. On Android, ++Meta /++ lists them (with <kbd>Ctrl</kbd>).
 - **Trackpad and mouse:** the pointer hovers over buttons and links as in Safari.
-- **Handoff:** the page in front is offered to your Mac and your other devices (same Apple Account, Handoff on under Settings → General → AirPlay & Continuity). On the Mac it opens in the [desktop app](/desktop-app), without it in the browser. Pages from the Mac or another device open in the app on the profile of their instance; pages of an instance without a profile open in Safari. Pages behind the app lock are not offered while it is locked.
+- **Handoff:** the page in front is offered to your Mac and your other devices (same Apple Account, Handoff on). On the Mac it opens in the [desktop app](/desktop-app), without it in the browser. Pages from the Mac or another device open in the app on the profile of their instance; pages of an instance without a profile open in Safari. Nothing is offered while the app is locked.

@@ -206,6 +206,12 @@ export const instanceSettingsSchema = z.object({
   // people or a workspace. Off: nothing new is shared; existing shared
   // mailboxes keep working until their owners end them.
   mailClientShare: z.boolean().default(true),
+  // "Serienmails erlauben" (#1441, docs/specs/mail.md "Serial mail"):
+  // "An diese Ansicht senden …" on a database view – one mail per record,
+  // sent from the person's browser over their own SMTP. Off: the entry
+  // is gone and the server refuses to start a run; unsubscribe links of
+  // mails already sent keep working.
+  mailClientSerial: z.boolean().default(true),
   // The public OAuth client id of a Microsoft app (its GUID; PKCE in the
   // browser, no client secret ever). '' = no sign-in with Microsoft. Gmail
   // works with an app password only: Google's token endpoint wants a client
@@ -295,6 +301,7 @@ const defaults: InstanceSettings = {
   mailClient: false,
   mailClientAi: false,
   mailClientShare: true,
+  mailClientSerial: true,
   mailClientMicrosoftId: "",
   mailRelayConnections: 4,
   mailRelayDailyMb: 2048,

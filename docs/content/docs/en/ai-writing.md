@@ -79,4 +79,15 @@ Long pages are read in parts: each part is summarised, then the parts are merged
 
 Every AI panel names the provider at the bottom, e.g. "Ollama · llama3.1 · local" or "… · Data goes to api.openai.com". With local AI the text stays on your server; otherwise the selected text, your instruction and – with **Page as context** and summaries – the page content go to that provider. Flowplan loads page and database content itself on the server and first checks that the AI may read it.
 
+{since=0.16.0} [Custom instructions](#custom-instructions) go with every request.
+
 On pages the AI may not read, every AI entry is greyed out with the hint "The AI has no access to this page" – also for selected text. The server refuses such requests as well.
+
+## Custom instructions {since=0.16.0}
+
+Plain text (at most 4000 characters), e.g. about language, spelling or tone, that Flowplan sends with every AI request through the server – for a local model that otherwise drifts into another variant of a language, e.g. "Always write European Portuguese ("ficheiro", not "arquivo")". It applies to every feature through the server: writing assistant, free writing, summaries, Ask AI, AI actions, AI properties, whiteboard and AI steps in workflows.
+
+- **For everyone:** administrators enter them under **Settings → Instance → AI → Custom instructions**, preset with `FLOWPLAN_AI_INSTRUCTIONS` or `FLOWPLAN_AI_INSTRUCTIONS_FILE` ([environment variables](/configuration-ai-push#ai)). They only go to the instance provider, not to people's own providers.
+- **For you:** **Settings → AI → My instructions**, with any provider you use – the instance's and your own alike.
+
+Both sit in a delimited block **after** Flowplan's own instructions, the administration's first, then yours. They adjust style and language but do not lift the [protection rules](/ai#protection-against-prompt-injection): material stays data, answers stay proposals. [On-device AI](/ai#on-device-ai-apple) does not get them; its instructions are built in the app.

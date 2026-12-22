@@ -79,4 +79,15 @@ Lange Seiten werden abschnittsweise gelesen: Jeder Teil wird zusammengefasst, da
 
 Jedes KI-Fenster nennt unten den Anbieter, etwa „Ollama · llama3.1 · lokal“ oder „… · Daten gehen an api.openai.com“. Bei lokaler KI bleibt der Text auf deinem Server; sonst gehen der markierte Text, deine Anweisung und – bei **Seite als Kontext** und Zusammenfassungen – der Seiteninhalt an diesen Anbieter. Flowplan lädt Seiten- und Datenbankinhalte selbst auf dem Server und prüft vorher, ob die KI sie lesen darf.
 
+{since=0.16.0} [Eigene Anweisungen](#eigene-anweisungen) gehen mit jeder Anfrage mit.
+
 Auf Seiten, die die KI nicht lesen darf, sind alle KI-Einträge ausgegraut mit dem Hinweis „KI hat keinen Zugriff auf diese Seite“ – auch für markierten Text. Der Server lehnt solche Anfragen ebenfalls ab.
+
+## Eigene Anweisungen {since=0.16.0}
+
+Klartext (höchstens 4000 Zeichen), etwa zu Sprache, Schreibweise oder Ton, den Flowplan bei jeder KI-Anfrage über den Server mitschickt – für ein lokales Modell, das sonst in eine andere Sprachvariante rutscht, z. B. „Schreibe immer europäisches Portugiesisch („ficheiro“, nicht „arquivo“)“. Das gilt für alle Funktionen über den Server: Schreibassistent, freies Schreiben, Zusammenfassungen, KI fragen, KI-Aktionen, KI-Eigenschaften, Whiteboard und KI-Schritte in Workflows.
+
+- **Für alle:** Administratoren tragen sie unter **Einstellungen → Instanz → KI → Eigene Anweisungen** ein, vorbelegt mit `FLOWPLAN_AI_INSTRUCTIONS` oder `FLOWPLAN_AI_INSTRUCTIONS_FILE` ([Umgebungsvariablen](/configuration-ai-push#ki)). Sie gehen nur an den Anbieter der Instanz, nicht an eigene Anbieter der Personen.
+- **Für dich:** **Einstellungen → KI → Meine Anweisungen**, mit jedem Anbieter, den du nutzt – dem der Instanz wie deinem eigenen.
+
+Beide stehen in einem abgegrenzten Block **nach** Flowplans eigenen Anweisungen, erst die der Administration, dann deine. Sie passen Stil und Sprache an, heben die [Schutzregeln](/ai#schutz-vor-prompt-injection) aber nicht auf: Material bleibt Daten, Antworten bleiben Vorschläge. Die [KI auf dem Gerät](/ai#ki-auf-dem-geraet-apple) bekommt sie nicht; ihre Anweisungen entstehen in der App.
