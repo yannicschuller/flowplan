@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Der Titel einer Seite wird jetzt schon beim Tippen gespeichert und auch, wenn du den Tab schließt oder neu lädst. Bisher ging ein neuer Titel verloren, wenn das Feld beim Neuladen noch den Fokus hatte, obwohl oben „Gespeichert“ stand.",
+  "en": "A page's title is now saved while you type, and also when you close or reload the tab. Before, a new title was lost when the field still had the focus on reload, although the top bar said “Saved”.",
+  "issues": [1408]
+}

@@ -3,12 +3,12 @@ import { moduleOff } from "./instance-modules";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { embedPageId } from "./page-embed";
 import { whiteboardSnapshotItems } from "./whiteboard";
-import { mapLinkPictures, mapPreviewPictures, previewPictures, type WhiteboardItem } from "./whiteboard-model";
+import { previewPictures } from "./whiteboard-model";
 import { createHash } from "node:crypto";
 import { imageFileId } from "./page-appearance";
 import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
-import { requirePage } from "./permissions";
+import { assertSharingRight, requirePageSharer } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, shieldsCover } from "./journal-extras";
 import { cleanHtml, cleanHtmlAsync } from "./document-server";
 import { checkShareProtection } from "./share-access";
@@ -104,14 +104,72 @@ export async function shareAppearance(token: string): Promise<PublicAppearance> 
     (await one<{ appearance: string | null; creator: string | null }>("SELECT appearance,created_by creator FROM record_shares WHERE token=?", token));
   return row ? await storedPublicAppearance(row.appearance, row.creator) : { ...DEFAULT_PUBLIC_APPEARANCE };
 }
+// A publication switched off by its owner is kept aside (#1413, the table
+// publication_parked): its address, password, end date and settings. No
+// reader of publications or pages.public_token sees it – off answers 404
+// exactly as before – and switching on again brings back the same
+// publication. Settings given explicitly win over the kept ones. A takedown
+// (an administrator, a report, a PIN on the journal) forgets it.
+type Parked = {
+  token: string;
+  space_id: string | null;
+  include_children: number;
+  auto_children: number;
+  allow_copy: number;
+  external_link_icon: number;
+  appearance: string | null;
+  password_hash: string | null;
+  expires_at: number | null;
+  sidebar: number;
+};
+export async function parkedPublication(pageId: string) {
+  return await one<Parked>(
+    "SELECT token,space_id,include_children,auto_children,allow_copy,external_link_icon,appearance,password_hash,expires_at,sidebar FROM publication_parked WHERE page_id=?",
+    pageId,
+  );
+}
+// Keeps the publication of the page aside before it ends.
+export async function parkPublication(pageId: string) {
+  const row = await one<Omit<Parked, "token"> & { token: string | null }>(
+    "SELECT g.public_token token,u.space_id,u.include_children,u.auto_children,u.allow_copy,u.external_link_icon,u.appearance,u.password_hash,u.expires_at,u.sidebar FROM publications u JOIN pages g ON g.id=u.page_id WHERE u.page_id=?",
+    pageId,
+  );
+  await forgetParkedPublication(pageId);
+  if (!row?.token) return;
+  await run(
+    "INSERT INTO publication_parked(page_id,token,space_id,include_children,auto_children,allow_copy,external_link_icon,appearance,password_hash,expires_at,sidebar,parked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    pageId,
+    row.token,
+    row.space_id,
+    row.include_children ? 1 : 0,
+    row.auto_children ? 1 : 0,
+    row.allow_copy ? 1 : 0,
+    row.external_link_icon ? 1 : 0,
+    row.appearance,
+    row.password_hash,
+    row.expires_at,
+    row.sidebar ? 1 : 0,
+    Date.now(),
+  );
+}
+export async function forgetParkedPublication(pageId: string) {
+  await run("DELETE FROM publication_parked WHERE page_id=?", pageId);
+}
+// The kept token, unless another page has taken it meanwhile.
+export async function parkedToken(parked: Pick<Parked, "token"> | undefined) {
+  if (!parked?.token) return null;
+  return (await one("SELECT 1 FROM pages WHERE public_token=?", parked.token)) ? null : parked.token;
+}
 export async function publishPage(
   user: Identity,
   page: Page,
   enabled: boolean,
-  includeChildren: boolean,
-  allowCopy = true,
+  // Not given: for a publication switched on again what it had (#1413),
+  // else off.
+  includeChildrenGiven?: boolean,
+  allowCopyGiven?: boolean,
   // New sub-pages join by themselves (only together with the sub-pages).
-  autoChildren = false,
+  autoChildrenGiven?: boolean,
   // The arrow after links to the web (#217). Not given: what the
   // publication had, or for a new one the publisher's own setting.
   externalLinkIcon?: boolean,
@@ -122,11 +180,27 @@ export async function publishPage(
   // The side bar with the published pages; not given: what the
   // publication had (on for a new one).
   sidebar?: boolean,
+  // Off: kept aside to come back (the owner's switch); false for a takedown.
+  // `takedown`: an administrator acting on a report (lib/content-reports.ts)
+  // only ends the publication and needs no sharing right on the page.
+  { park = true, takedown = false }: { park?: boolean; takedown?: boolean } = {},
 ) {
+  if (takedown && enabled) throw new Error("A takedown only ends a publication.");
+  // Switched on again: the publication kept aside when it was switched off.
+  // (A space's kept publication comes back with the space, lib/space-publication.ts.)
+  const parkedRow = enabled && !page.public_token ? await parkedPublication(page.id) : undefined;
+  const parked = parkedRow?.space_id ? undefined : parkedRow;
+  // Not given: the kept publication's choice, else as always (sub-pages
+  // off, copying allowed).
+  const includeChildren = includeChildrenGiven ?? (parked ? !!parked.include_children : false);
+  const autoChildren = autoChildrenGiven ?? (parked ? !!parked.auto_children : false);
+  const allowCopy = allowCopyGiven ?? (parked ? !!parked.allow_copy : true);
   // A journal with a PIN is never published (setting the PIN ended its
   // publications, lib/journal-extras.ts); below a published page it stays
   // out with all its days.
   if (enabled && await inPinJournal(page)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+  // Only with an editing right of the person's own, not one a call gives.
+  if (!takedown) await assertSharingRight(user, page);
   // Workflow pages are never published, not even below a published page (#168).
   if (enabled && page.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich nicht veröffentlichen oder per Link teilen.");
   const pinned = enabled && includeChildren ? (await pinJournalPageIds(page.workspace_id)) : new Set<string>();
@@ -146,16 +220,21 @@ export async function publishPage(
     // Like share links: nothing below a journal whose PIN the person has not entered.
     const locked = await lockedPageIds(user, page.workspace_id);
     for (const p of pages) {
-      await requirePage(user, p.id, true);
+      await requirePageSharer(user, p.id);
       if (locked.has(p.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
     }
   }
   // Password and end date stay while the page remains published.
   // So does the arrow choice when none is given.
-  const kept = await one<{ password_hash: string | null; expires_at: number | null; external_link_icon: number; appearance: string | null; published_by: string | null; space_id: string | null; sidebar: number }>(
-    "SELECT password_hash,expires_at,external_link_icon,appearance,published_by,space_id,sidebar FROM publications WHERE page_id=?",
-    page.id,
-  );
+  // Switched on again (#1413): the kept password, end date, look and side bar.
+  const kept =
+    (await one<{ password_hash: string | null; expires_at: number | null; external_link_icon: number; appearance: string | null; published_by: string | null; space_id: string | null; sidebar: number }>(
+      "SELECT password_hash,expires_at,external_link_icon,appearance,published_by,space_id,sidebar FROM publications WHERE page_id=?",
+      page.id,
+    )) ??
+    // An end date already past is not brought back: switched on again, the
+    // link works (the password stays).
+    (parked ? { ...parked, expires_at: parked.expires_at && parked.expires_at > Date.now() ? parked.expires_at : null, published_by: user.id, space_id: null } : undefined);
   // The start page of a published space: changed with the space
   // (publishSpace); ending it here ends the space's publication (an
   // administrator acting on a report, lib/content-reports.ts).
@@ -169,13 +248,15 @@ export async function publishPage(
     for (const [key, value] of Object.entries(appearance || {}))
       if (value !== undefined) (look as Record<string, unknown>)[key] = value;
   }
+  if (!enabled) {
+    if (park && page.public_token) await parkPublication(page.id);
+    else if (!park) await forgetParkedPublication(page.id);
+  }
+  const token = enabled ? page.public_token || (await parkedToken(parked)) || id() : null;
+  if (enabled) await forgetParkedPublication(page.id);
   await run("DELETE FROM publication_pages WHERE root_id=?", page.id);
   await run("DELETE FROM publications WHERE page_id=?", page.id);
-  await run(
-    "UPDATE pages SET public_token=? WHERE id=?",
-    enabled ? page.public_token || id() : null,
-    page.id,
-  );
+  await run("UPDATE pages SET public_token=? WHERE id=?", token, page.id);
   if (enabled) {
     await run(
       "INSERT INTO publications(page_id,include_children,auto_children,published_at,published_by,allow_copy,external_link_icon,appearance,password_hash,expires_at,sidebar) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
@@ -228,7 +309,7 @@ async function joinedSubPages(root: Page, publishedBy: string | null, descendant
   for (const p of candidates) {
     if (locked.has(p.id)) continue;
     try {
-      await requirePage(publisher, p.id, true);
+      await requirePageSharer(publisher, p.id);
       joined.push(p.id);
     } catch {
       // Not theirs to publish: stays private.
@@ -503,25 +584,6 @@ async function pageShowsFile(page: Page, fileId: string) {
     return { tagName, attribs };
   });
   return referenced.has(fileId);
-}
-// An element of a shared or published whiteboard as the link shows it:
-// its image and the pictures of its link card or table previews (#898)
-// only through the share, and only if publicFile serves them; others are
-// dropped (an image from a public HTTPS address stays).
-export async function publicBoardItem<T extends Pick<WhiteboardItem, "src" | "preview" | "links">>(token: string, item: T): Promise<T> {
-  const shown = new Map<string, string | undefined>();
-  for (const value of [item.src, ...previewPictures(item)]) {
-    const file = /^\/api\/files\/([\w-]+)$/.exec(value || "");
-    if (!file || shown.has(value!)) continue;
-    shown.set(value!, await publicFile(token, file[1]).then(() => `/api/share/${token}/files/${file[1]}`, () => undefined));
-  }
-  const out = { ...item };
-  if (item.src) out.src = shown.has(item.src) ? shown.get(item.src) : item.src;
-  // Previews show only files of the board, as on share links (lib/share-canvas.ts).
-  const picture = (value: string) => shown.get(value);
-  if (item.preview) out.preview = mapPreviewPictures(item.preview, picture) as T["preview"];
-  if (item.links) out.links = mapLinkPictures(item.links, picture) as T["links"];
-  return out;
 }
 // The published pages with the icons links to them show (#96): uploaded
 // pictures through the share's own file address, or none when the picture

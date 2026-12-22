@@ -20,7 +20,7 @@ import { FeedCompact } from "./feed-compact";
 import { WhiteboardStatic } from "./whiteboard/render";
 import { PublicNotebook } from "./notebook/public-notebook";
 import { publicNotebookSheets } from "@/lib/ink-export";
-import { whiteboardSnapshotItems } from "@/lib/whiteboard";
+import { publicBoardItems } from "@/lib/share-canvas";
 import { rowOrderRanks } from "@/lib/row-order";
 import { PageIcon } from "./ui";
 import { notFound } from "next/navigation";
@@ -29,7 +29,7 @@ import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { all, one } from "@/lib/db";
 import { database, publicRows as rows } from "@/lib/api";
-import { publicPage, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance, type PublicSite } from "@/lib/publication";
+import { publicPage, publicFile, publishedLinkPages, publicationNotice, shareAppearance, type PublicSite } from "@/lib/publication";
 import { PersonalFontStyle } from "./personal-font-style";
 import { renderedTheme } from "@/lib/custom-domains";
 import { workspaceLook } from "@/lib/workspace-fonts";
@@ -570,9 +570,9 @@ async function renderPublishedPage({
         canvas(<WhiteboardStatic
           height={640}
           pages={pages.map((p) => ({ id: p.id, title: p.title, kind: p.kind }))}
-          // Images and preview pictures only through the share, and only if
-          // they are published (#898).
-          items={await mapAsync(await whiteboardSnapshotItems(page), (item) => publicBoardItem(token, item))}
+          // What the link's live projection shows (lib/share-canvas.ts):
+          // images and preview pictures only through the share (#898).
+          items={await publicBoardItems(token, page, new Set(pages.map((p) => p.id)))}
         />)
       ) : d && !record && activeView?.type === "study" ? (
         await publicStudySection({

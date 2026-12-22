@@ -1,6 +1,7 @@
-// On-device AI: Apple's language model through the native apps – the
-// iPhone/iPad app's window.FlowplanApp.ai and the Mac app's
-// window.FlowplanDesktop.ai, one contract for both (version 1):
+// On-device AI: the device's own language model through the native apps –
+// Apple's in the iPhone/iPad app's window.FlowplanApp.ai and the Mac app's
+// window.FlowplanDesktop.ai, Gemini Nano (ML Kit, AICore) in the Android
+// app's window.FlowplanApp.ai – one contract for all (version 1):
 //
 //   availability() → { available, reason?, languages? }
 //   generate({ id, instructions?, prompt, schema?, temperature?, maxTokens? }) → { text } | { json }
@@ -46,7 +47,7 @@ const REASONS: DeviceUnavailableReason[] = ["unsupported-os", "device-not-eligib
 export const DEVICE_ERROR_TEXT: Record<DeviceAiCode, readonly [string, string]> = {
   unavailable: ["Die KI auf diesem Gerät ist gerade nicht verfügbar.", "The on-device AI is not available right now."],
   "context-too-long": ["Der Text ist zu lang für die KI auf diesem Gerät. Bitte weniger Text auswählen.", "The text is too long for the on-device AI. Please select less text."],
-  guardrail: ["Die KI auf diesem Gerät hat die Anfrage abgelehnt (Sicherheitsregeln von Apple).", "The on-device AI declined the request (Apple's safety rules)."],
+  guardrail: ["Die KI auf diesem Gerät hat die Anfrage abgelehnt (Sicherheitsregeln des Modells).", "The on-device AI declined the request (the model's safety rules)."],
   cancelled: ["Abgebrochen.", "Cancelled."],
   busy: ["Die KI auf diesem Gerät ist mit einer anderen Anfrage beschäftigt. Bitte gleich noch einmal versuchen.", "The on-device AI is busy with another request. Please try again in a moment."],
   error: ["Die KI auf diesem Gerät ist fehlgeschlagen.", "The on-device AI failed."],
@@ -63,7 +64,15 @@ export const DEVICE_REASON_TEXT: Record<DeviceUnavailableReason | "available" | 
   "model-not-ready": ["wird noch geladen – bitte später erneut versuchen", "still downloading – please try again later"],
   "unsupported-language": ["spricht die Sprache der Oberfläche nicht", "does not speak the interface language"],
   error: ["nicht verfügbar", "not available"],
-  "no-app": ["nur in den Flowplan-Apps auf iPhone, iPad und Mac", "only in the Flowplan apps on iPhone, iPad and Mac"],
+  "no-app": ["nur in den Flowplan-Apps auf iPhone, iPad, Mac und Android", "only in the Flowplan apps on iPhone, iPad, Mac and Android"],
+};
+// The same line in the Android app (Gemini Nano in AICore), where it says
+// something else than on Apple's devices.
+// i18n-table: 1 – [German, English] pairs
+export const DEVICE_REASON_TEXT_ANDROID: Partial<Record<keyof typeof DEVICE_REASON_TEXT, readonly [string, string]>> = {
+  "unsupported-os": ["nicht unterstützt – braucht eine neuere Android-Version", "not supported – needs a newer Android version"],
+  "device-not-eligible": ["nicht unterstützt – dieses Gerät hat kein Gemini Nano (AICore)", "not supported – this device has no Gemini Nano (AICore)"],
+  "model-not-ready": ["Gemini Nano wird noch geladen – bitte später erneut versuchen", "Gemini Nano is still downloading – please try again later"],
 };
 
 export class DeviceAiError extends Error {
@@ -88,8 +97,18 @@ const abortError = () => new DOMException("The operation was aborted.", "AbortEr
 
 // ---- The bridge ----
 
-type Host = { FlowplanApp?: { ai?: unknown } | null; FlowplanDesktop?: { ai?: unknown } | null };
+type Host = { FlowplanApp?: { ai?: unknown; platform?: unknown } | null; FlowplanDesktop?: { ai?: unknown } | null };
 const browserHost = (): Host | undefined => (typeof window === "undefined" ? undefined : (window as unknown as Host));
+
+// The device's model by name, for the settings line and the footer: Gemini
+// Nano in the Android app, Apple Intelligence in the apps for iPhone, iPad
+// and Mac.
+export type DeviceModel = "apple" | "android";
+export const deviceModel = (host: Host | undefined = browserHost()): DeviceModel => (host?.FlowplanApp?.platform === "android" ? "android" : "apple");
+export const DEVICE_MODEL_NAME: Record<DeviceModel, string> = { apple: "Apple Intelligence", android: "Gemini Nano" };
+// The settings line for a reason, on this device's platform.
+export const deviceReasonText = (reason: keyof typeof DEVICE_REASON_TEXT, model: DeviceModel = deviceModel()) =>
+  (model === "android" && DEVICE_REASON_TEXT_ANDROID[reason]) || DEVICE_REASON_TEXT[reason];
 
 // The app's bridge, or null in a browser (or an app without it).
 export function deviceBridge(host: Host | undefined = browserHost()): DeviceAiBridge | null {

@@ -40,6 +40,8 @@ How you notice it in production: under **Settings → Instance → Monitoring** 
 
 From 10,000 records (those a person may see), tables and lists no longer load a database's records with the page: they load 200 at a time as you scroll, filtered, sorted and searched on the server. The count, column calculations, **Select all** and the CSV export still cover every record of the view. Boards, calendars, timelines, galleries, charts, feeds and grouped views load all records once and then only what changed; databases with a relation to themselves always load all records.
 
+The records show first, the column calculations below the table follow shortly after: computed over every record they take longer, and the table no longer waits for them. {since=0.16.0}
+
 When someone changes records, other open tabs fetch only the changed, added and removed records instead of the whole database – also below 10,000 records. `FLOWPLAN_ROWS_PAGE_THRESHOLD` changes the limit of 10,000.
 
 Measured with 70,000 records of 12 properties (SQLite): opening a table sends about 14 KB (compressed) instead of about 4 MB, each further 200 records take about 30 ms on the server, and a change reaches the other tabs as about 1.5 KB instead of the whole database.

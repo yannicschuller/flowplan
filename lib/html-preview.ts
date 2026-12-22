@@ -26,8 +26,8 @@ export const HTML_PREVIEW_CSP =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox";
 
 // "Run scripts" (#398), per opening of the viewer: the frame becomes
-// <iframe sandbox="allow-scripts"> and loads the preview with ?scripts=1,
-// whose policy lets the file's own inline scripts run and nothing else –
+// <iframe sandbox="allow-scripts"> and loads the preview with ?scripts=1
+// (honoured only for a frame, Sec-Fetch-Dest: iframe), whose policy lets the file's own inline scripts run and nothing else –
 // no script from elsewhere, no request of any kind (connect-src, images
 // only data:/blob:), no forms. The sandbox keeps the page's origin opaque
 // (never allow-same-origin): no access to the app, its cookies or storage,
@@ -102,7 +102,11 @@ export async function htmlPreviewResponse(
     const head = req.method === "HEAD";
     const bytes = head ? (await handle.read(Buffer.alloc(1024), 0, 1024, 0)).buffer.subarray(0, Math.min(size, 1024)) : await handle.readFile();
     const allowed = htmlPreviewScriptsAllowed();
-    const scripts = allowed && new URL(req.url).searchParams.get("scripts") === "1";
+    // Scripts only inside the viewer's frame: opened as a page of its own
+    // (a link, a new window, an app's main view) the file gets the
+    // scriptless policy, ?scripts=1 or not. Browsers send Sec-Fetch-Dest
+    // themselves; a request without it counts as not framed.
+    const scripts = allowed && new URL(req.url).searchParams.get("scripts") === "1" && req.headers.get("sec-fetch-dest") === "iframe";
     const remember: Record<string, string> = allowed && head && remembered ? { [HTML_PREVIEW_REMEMBERED_HEADER]: (await remembered()) ? "yes" : "no" } : {};
     return new Response(head ? null : new Uint8Array(bytes), {
       headers: {

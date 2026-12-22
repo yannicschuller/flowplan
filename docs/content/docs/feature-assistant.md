@@ -8,13 +8,13 @@ Flowplan hat viele Funktionen, und kaum jemand braucht alle. Es gibt sie als Bau
 
 ## Die Bausteine {since=0.13.0}
 
-Unter **Einstellungen → Funktionen** stehen die Funktionen als 24 Karten in fünf Gruppen, jede mit Bild, einem Satz und ihrem Schalter. Fährst du mit der Maus über eine Karte oder steht der Fokus darauf, zeigt eine kurze Animation ohne Ton, was die Funktion tut; auf Telefon und Tablet tippst du auf das Bild ([Bausteine als Karten](/settings#bausteine-als-karten)).
+Unter **Einstellungen → Funktionen** stehen die Funktionen als 25 Karten in fünf Gruppen, jede mit Bild, einem Satz und ihrem Schalter. Fährst du mit der Maus über eine Karte oder steht der Fokus darauf, zeigt eine kurze Animation ohne Ton, was die Funktion tut; auf Telefon und Tablet tippst du auf das Bild ([Bausteine als Karten](/settings#bausteine-als-karten)).
 
 | Gruppe | Bausteine |
 | --- | --- |
 | **Schreiben** | **Dokumente** (immer an), **Notizbücher & Handschrift**, **PDF-Anmerkungen**, **Whiteboards**, **draw.io-Diagramme** |
 | **Ordnen** | **Datenbanken** (immer an), **Weitere Ansichten** (Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints), **Formulare & Umfragen**, **Dashboards**, **Journal** |
-| **Planen & Team** | **Aufgaben & Erinnerungen** (immer an), **Besprechungen & Transkription**, **Kommentare**, **Kalender-Abgleich**, **Zeiterfassung**, **Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** ([Chat](/chat), [Anrufe](/calls), [Meetings planen](/scheduled-meetings)) {since=0.14.0}, **E-Mail** ([Mail-Client](/mail-client)) {since=0.15.1} |
+| **Planen & Team** | **Aufgaben & Erinnerungen** (immer an), **Besprechungen & Transkription**, **Kommentare**, **Kalender-Abgleich**, **Zeiterfassung**, **Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** ([Chat](/chat), [Anrufe](/calls), [Meetings planen](/scheduled-meetings)) {since=0.14.0}, **E-Mail** ([Mail-Client](/mail-client)) {since=0.16.0} |
 | **Lernen** | **Lernkarten** |
 | **Teilen & Erweitern** | **Veröffentlichen & öffentliche Links**, **Workflows**, **Marketplace & Erweiterungen**, **KI** |
 
@@ -22,7 +22,7 @@ Unter **Einstellungen → Funktionen** stehen die Funktionen als 24 Karten in f�
 
 **Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** sind in jedem Arbeitsbereich zuerst aus, bis die Eigentümer sie unter **Einstellungen → Arbeitsbereich → Funktionen** einschalten ([Funktionen des Arbeitsbereichs](/workspace-appearance#funktionen-des-arbeitsbereichs)). {since=0.14.0}
 
-**E-Mail** ist auf einer Instanz aus, bis die Admins den Mail-Client unter **Mail** einschalten ([Mail-Client](/mail-client#einschalten)); bis dahin kann die Karte an sein, aber niemand hat einen Tab **Mail**. {since=0.15.1}
+**E-Mail** ist auf einer Instanz aus, bis die Admins den Mail-Client unter **Mail** einschalten ([Mail-Client](/mail-client#einschalten)); bis dahin kann die Karte an sein, aber niemand hat einen Tab **Mail**. {since=0.16.0}
 
 ## Drei Ebenen {since=0.13.0}
 
@@ -39,7 +39,7 @@ Admins legen außerdem fest, mit welchen Funktionen **neue Konten** starten ([Fu
 ## Wo der Assistent erscheint {since=0.13.0}
 
 - **In der Einführung eines neuen Kontos** als Schritt **Was brauchst du?**, nach **Womit möchtest du starten?** ([Die Einführung](/settings#die-einfuehrung)). Die Antwort dort beantwortet schon die erste Frage, etwa **Studium & Schreiben** → **Lernen**. Konten, die die Einführung schon hinter sich haben, sehen den Schritt nicht – auch nicht, wenn sie die Einführung noch einmal öffnen.
-- **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen** – solange **KI** an ist; mit KI aus fehlt der Assistent dort ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.15.1}
+- **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen** – solange **KI** an ist; mit KI aus fehlt der Assistent dort ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.16.0}
 - **Für Admins** als Schritt **Was braucht deine Instanz?** – siehe [Für die ganze Instanz](#fuer-die-ganze-instanz).
 
 **Schritt überspringen** (in der Einführung) oder **Abbrechen** ändert nichts.
@@ -57,7 +57,7 @@ Eine Frage nach der anderen, als große Kacheln; die Punkte oben zeigen, wo du b
 5. **Ladet ihr Externe zu Terminen ein?** Ja (**Gastlinks**, mit **Anrufe** und **Meetings planen**) oder Nein (**Gastlinks** aus). {since=0.14.0}
 6. **Wie schreibst du?** Tippen, mit Stift, Diagramme & Skizzen, PDFs lesen und anmerken (mehrere möglich).
 7. **Was planst du?** Wenig, Aufgaben, Projekte, Termine, Arbeitszeit (mehrere möglich).
-8. **Möchtest du deine E-Mails in Flowplan lesen?** Ja, meine Postfächer hier (**E-Mail**) oder Nein (**E-Mail** aus). {since=0.15.1}
+8. **Möchtest du deine E-Mails in Flowplan lesen?** Ja, meine Postfächer hier (**E-Mail**) oder Nein (**E-Mail** aus). {since=0.16.0}
 9. **Soll Flowplan Abläufe für dich erledigen?** Nein, ein paar oder möglichst viele.
 10. **Möchtest du KI nutzen?** Ja oder Nein.
 
@@ -65,7 +65,7 @@ Eine Frage nach der anderen, als große Kacheln; die Punkte oben zeigen, wo du b
 
 Wählst du **Allein**, entfallen die Fragen 3 bis 5, und Antworten darauf zählen nicht mehr. Ein Nein dort wiegt wie ein Nein zur KI: Der Baustein bleibt aus, auch wenn **Mit einem Team** ihn vorschlagen würde. {since=0.14.0}
 
-Mit der Tastatur: ++tab++ erreicht die Antworten, ++space++ wählt eine; **Nächste Frage** {since=0.15.1} und **Zurück** wechseln die Frage. Nach der letzten zeigt **Vorschlag ansehen** das Ergebnis.
+Mit der Tastatur: ++tab++ erreicht die Antworten, ++space++ wählt eine; **Nächste Frage** {since=0.16.0} und **Zurück** wechseln die Frage. Nach der letzten zeigt **Vorschlag ansehen** das Ergebnis.
 
 ## Der Vorschlag {since=0.13.0}
 
@@ -77,7 +77,7 @@ Was die Administration für die Instanz oder die Eigentümer für den Arbeitsber
 
 ## KI-Vorschlag aus deiner Beschreibung {since=0.13.0}
 
-Hat die Instanz [KI](/ai) und ist die KI-Funktion **Funktionsassistent** für dich an, steht neben den Fragen unter **KI-Vorschlag aus deiner Beschreibung** {since=0.15.1} ein Feld **Beschreib kurz, wofür du Flowplan nutzt**. **Mit KI vorschlagen** schickt den Text (bis 1.000 Zeichen) mit der Liste der Bausteine in einer Anfrage an die KI der Instanz – sonst nichts von dir oder deinen Seiten. Die KI wählt nur aus dieser Liste; ihre Gründe stehen auf den Karten mit **Vorschlag der KI**, deine Antworten auf die Fragen zählen mit. Auch hier ändert sich nichts ohne **Übernehmen**. Die Anfrage zählt zu deinem [KI-Kontingent](/ai-quotas).
+Hat die Instanz [KI](/ai) und ist die KI-Funktion **Funktionsassistent** für dich an, steht neben den Fragen unter **KI-Vorschlag aus deiner Beschreibung** {since=0.16.0} ein Feld **Beschreib kurz, wofür du Flowplan nutzt**. **Mit KI vorschlagen** schickt den Text (bis 1.000 Zeichen) mit der Liste der Bausteine in einer Anfrage an die KI der Instanz – sonst nichts von dir oder deinen Seiten. Die KI wählt nur aus dieser Liste; ihre Gründe stehen auf den Karten mit **Vorschlag der KI**, deine Antworten auf die Fragen zählen mit. Auch hier ändert sich nichts ohne **Übernehmen**. Die Anfrage zählt zu deinem [KI-Kontingent](/ai-quotas).
 
 Admins schalten die Funktion unter **Einstellungen → Instanz → KI** ab, du selbst unter **Einstellungen → KI**. Ohne KI, wenn **KI** im Arbeitsbereich aus ist oder du sie ausgeblendet hast, fehlt das Feld – die Fragen funktionieren immer, auch wenn die KI einmal keinen brauchbaren Vorschlag liefert.
 

@@ -141,7 +141,7 @@ test("bootstrap: the mail client's settings only while it is on; the vault goes 
   const cara = await person("Cara");
   const wid = await createWorkspace(cara.id, "Cara");
   const boot = await bootstrap(cara.identity, wid);
-  assert.deepEqual(boot.instance?.mailClient, { relay: "/api/mail/relay", ai: false, share: true, oauth: { microsoft: null }, connections: 4, dailyMb: 2048 });
+  assert.deepEqual(boot.instance?.mailClient, { relay: "/api/mail/relay", ai: false, share: true, serial: true, oauth: { microsoft: null }, connections: 4, dailyMb: 2048 });
   await assert.rejects(() => saveInstanceSettings({ mailClientMicrosoftId: "not-a-guid" }));
   await assert.rejects(() => saveInstanceSettings({ mailRelayDenyHosts: ["http://x"] }));
   // Gmail signs in with an app password only: a Google client id of an
@@ -170,6 +170,9 @@ test("Content Security Policy: the ISPDB, Microsoft's token endpoint only with a
   assert.deepEqual(mailClientConnectOrigins(base), ["https://autoconfig.thunderbird.net"]);
   assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: "00000000-1111-2222-3333-444444444444" }), ["https://autoconfig.thunderbird.net", "https://login.microsoftonline.com"]);
   assert.deepEqual(mailClientConnectOrigins({ ...base, mailClientMicrosoftId: microsoft }, { FLOWPLAN_MAIL_CLIENT: "off" }), []);
+  // The building block "mail" switched off for the instance: off as well (#1437).
+  assert.deepEqual(mailClientConnectOrigins({ ...base, modulesOff: ["mail"] }), []);
+  assert.deepEqual(mailClientConnectOrigins({ ...base, modulesOff: ["chat"] }), ["https://autoconfig.thunderbird.net"]);
   assert.equal(connect(contentSecurityPolicy("n", false)), "connect-src 'self'");
   assert.equal(connect(contentSecurityPolicy("n", false, [], true, [], { google: true }, ["wss://flowplan.example.test", "https://login.microsoftonline.com"])), "connect-src 'self' wss://flowplan.example.test https://login.microsoftonline.com");
 });
@@ -232,4 +235,15 @@ test("vault: apps unlock with the secret they keep behind their biometrics; remo
   ])
     await assert.rejects(() => putMailVault(carla, { baseVersion: 4, ...bad }));
   await assert.rejects(() => putMailVault(carla, { baseVersion: 4, ...many, devices: [...many.devices!, two.body.devices![0]] }));
+});
+
+test("the building block “mail” switched off for the instance switches the mail client off", async () => {
+  const { mailClientPolicyOf } = await import("../lib/mail-client-config");
+  const { instanceSettings } = await import("../lib/instance-settings");
+  const on = { ...(await instanceSettings()), modulesOff: [], mailClient: true };
+  assert.ok(mailClientPolicyOf(on, {}));
+  assert.equal(mailClientPolicyOf({ ...on, modulesOff: ["mail"] }, {}), null);
+  // Only its own block counts, and the block alone does not switch it on.
+  assert.ok(mailClientPolicyOf({ ...on, modulesOff: ["chat"] }, {}));
+  assert.equal(mailClientPolicyOf({ ...on, mailClient: false }, {}), null);
 });

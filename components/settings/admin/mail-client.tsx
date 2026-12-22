@@ -6,9 +6,10 @@
 // and the relay's limits and host lists. Each person adds their own mail
 // accounts; their credentials and mails never reach this server unencrypted.
 import { useEffect, useId, useState } from "react";
+import { Info } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
-import { InstanceNumber, InstanceSwitch, InstanceText, useDocs, useInstanceSettings } from "./parts";
+import { FixLink, InstanceNumber, InstanceSwitch, InstanceText, useDocs, useInstanceSettings } from "./parts";
 
 const listOf = (text: string) =>
   text
@@ -21,6 +22,9 @@ export function MailClientSettings() {
   const docs = useDocs();
   const { settings } = useInstanceSettings();
   const on = !!settings?.mailClient;
+  // The building block "mail" switched off for the instance wins over the
+  // switch here (mailClientPolicyOf): the feature assistant's "No" does that.
+  const blockOff = !!settings?.modulesOff.includes("mail");
   return (
     <SettingGroup
       id="mail-client"
@@ -37,6 +41,20 @@ export function MailClientSettings() {
         </>
       }
     >
+      {on && blockOff && (
+        <div className="callout admin-update" role="status">
+          <Info size={20} aria-hidden="true" />
+          <span>
+            {t(
+              "Der Mail-Client bleibt aus: Der Baustein „E-Mail“ ist für diese Instanz ausgeschaltet.",
+              "The mail client stays off: the building block “Email” is switched off for this instance.",
+            )}
+          </span>
+          <span className="admin-update-links">
+            <FixLink href="#settings/instance/general/features">{t("Funktionen dieser Instanz", "Features of this instance")}</FixLink>
+          </span>
+        </div>
+      )}
       <InstanceSwitch field="mailClient" label={t("Mail-Client einschalten", "Switch on the mail client")} description={t("Ein Tab „Mail“ neben Seiten, Chat und Kalender. Jede Person kann ihn für sich ausblenden.", "A “Mail” tab next to Pages, Chat and Calendar. Everyone can hide it for themselves.")} />
       <InstanceSwitch
         field="mailClientAi"
@@ -54,6 +72,15 @@ export function MailClientSettings() {
         description={t(
           "Wer ein Konto verbunden hat, kann es Ende-zu-Ende-verschlüsselt mit Personen oder einem Arbeitsbereich teilen. Ausgeschaltet wird nichts Neues geteilt; bestehende geteilte Postfächer bleiben.",
           "Who connected an account can share it, end-to-end encrypted, with people or a workspace. Off, nothing new is shared; existing shared mailboxes stay.",
+        )}
+      />
+      <InstanceSwitch
+        field="mailClientSerial"
+        disabled={!on}
+        label={t("Serienmails erlauben", "Allow serial mail")}
+        description={t(
+          "„An diese Ansicht senden …“ in Datenbanken: eine Mail je Datensatz, höchstens 200 je Lauf, aus dem Browser über das eigene Mailkonto, mit Abmeldelink. Ausgeschaltet startet niemand einen neuen Lauf; Abmeldelinks gesendeter Mails gelten weiter.",
+          "“Send to this view …” in databases: one mail per record, at most 200 per run, from the browser through one's own mail account, with an unsubscribe link. Off, nobody starts a new run; unsubscribe links of mails already sent keep working.",
         )}
       />
       {on && (

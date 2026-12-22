@@ -15,8 +15,8 @@ const { run, id } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, database } = await import("../lib/api");
 const { replaceRowDocument } = await import("../lib/row-documents");
-const { templatePdfSource, exportTemplatePdf, previewTemplate, templateDiagnostics, TemplateError } = await import("../lib/pdf-template-render");
-const { stopTypstChild } = await import("../lib/typst-pdf");
+const { templatePdfSource, exportTemplatePdf, previewTemplate, templateDiagnostics, TemplateError, PREVIEW_TIMEOUT_MS } = await import("../lib/pdf-template-render");
+const { stopTypstChild, compileTypst, TypstLimitError } = await import("../lib/typst-pdf");
 const { englishMessage } = await import("../lib/i18n-errors");
 
 after(() => stopTypstChild());
@@ -212,6 +212,22 @@ test("the sandbox: no server files, no packages, no plugins – and errors say w
   // The next preview works again.
   const ok = await previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" });
   assert.equal(ok.pages, 3, "sample data: three records");
+  assert.ok(PREVIEW_TIMEOUT_MS <= 10_000, "a preview has a short time");
+});
+
+test("PDFs one at a time per person; a preview whose request ended is not made", async () => {
+  // A slow PDF of the editor's is being made.
+  const slow = compileTypst({ main: `#let n = 0\n#for i in range(100000) { for j in range(100000) { n += 1 } }`, files: [] }, { owner: editor.id, timeoutMs: 3000 }).catch((e: unknown) => e);
+  assert.equal(await status(previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id })), 429);
+  // Somebody else's waits for its turn.
+  const other = await previewTemplate(owner, { workspaceId: wid, source: RECORDS, logo: "" }, { owner: owner.id });
+  assert.equal(other.pages, 3);
+  assert.ok((await slow) instanceof TypstLimitError);
+  const ended = new AbortController();
+  ended.abort();
+  const gone = await previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id, signal: ended.signal }).catch((e: unknown) => e);
+  assert.equal((gone as Error)?.name, "AbortError");
+  assert.equal((await previewTemplate(editor, { databaseId: customers, source: RECORDS, logo: "" }, { owner: editor.id })).pages, 3, "free again");
 });
 
 test("the preview: sample data from the database's properties, or a real record – for those who may change templates", async () => {

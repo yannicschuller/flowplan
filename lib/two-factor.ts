@@ -9,8 +9,9 @@
 //   short-lived signed token (not a session) and enters a code from the app
 //   or a recovery code. Codes count once (the last accepted time step is
 //   kept), wrong ones are limited per account and per address.
-// - Passkeys count as strong on their own: no code after a passkey, unless
-//   the person turns that on. SSO accounts and API tokens are not affected. The policy lives in lib/two-factor-policy.ts.
+// - Passkeys that verify the person count as strong on their own: no code
+//   after such a passkey, unless the person turns that on. One that only
+//   proves presence is a first factor: the code follows where there is one. SSO accounts and API tokens are not affected. The policy lives in lib/two-factor-policy.ts.
 import { createHash, randomInt } from "node:crypto";
 import { z } from "zod";
 import { one, run } from "./db";
@@ -22,7 +23,7 @@ import { ldapGroups, verifyLdapPassword } from "./ldap-auth";
 import { openSecret, sealSecret, signValue, validSignature } from "./secret-box";
 import { matchTotp, newTotpSecret, otpauthUri } from "./totp";
 import { qrModules, qrPath } from "./qr";
-import { codeAfterPasskey, hasPasskey, totpEnabled, twoFactorRequired } from "./two-factor-policy";
+import { codeAfterPasskey, hasPasskey, hasVerifiedPasskey, totpEnabled, twoFactorRequired } from "./two-factor-policy";
 import { instanceSettings } from "./instance-settings";
 import { queueLinkMail } from "./mail";
 import { translate, type Locale } from "./i18n";
@@ -195,7 +196,7 @@ async function confirmWithPasswordOrCode(userId: string, input: unknown, address
 export async function disableTotp(userId: string, input: unknown, address: string, locale: Locale) {
   const t = tr(locale);
   if (!(await totpEnabled(userId))) return await twoFactorStatus(userId);
-  if (await twoFactorRequired(userId) && !(await hasPasskey(userId)))
+  if (await twoFactorRequired(userId) && !(await hasVerifiedPasskey(userId)))
     throw new HttpError(409, t("Auf dieser Instanz ist die Zwei-Faktor-Anmeldung vorgeschrieben. Erstelle zuerst einen Passkey.", "Two-factor sign-in is required on this instance. Add a passkey first."));
   await confirmWithPasswordOrCode(userId, input, address, t);
   // An administrator's account is marked: whether they were one at this
@@ -238,8 +239,16 @@ export async function afterPassword(userId: string, remember: boolean, locale: L
   return { userId };
 }
 // After a passkey: signed in, or a code first if the person asked for one.
-export async function afterPasskey(userId: string, remember: boolean): Promise<{ pending: string } | { userId: string }> {
-  if (await codeAfterPasskey(userId) && await account(userId)) return { pending: await pendingToken(userId, remember) };
+// A passkey answer without user verification (presence only) is one
+// factor: the code follows when the account has the app; where the policy
+// asks for two factors and there is no code, an account with a verifying
+// passkey uses that one, and an account without signs in to set one up
+// (needsTwoFactorSetup), as after a password.
+export async function afterPasskey(userId: string, remember: boolean, userVerified: boolean, locale: Locale): Promise<{ pending: string } | { userId: string }> {
+  const code = userVerified ? await codeAfterPasskey(userId) : await totpEnabled(userId);
+  if (code && await account(userId)) return { pending: await pendingToken(userId, remember) };
+  if (!userVerified && !code && await twoFactorRequired(userId) && await hasVerifiedPasskey(userId))
+    throw new HttpError(403, tr(locale)("Für dein Konto ist eine Zwei-Faktor-Anmeldung vorgeschrieben – bitte melde dich mit einem Passkey an, der dich per PIN oder Biometrie prüft.", "Your account requires two-factor sign-in – please sign in with a passkey that verifies you by PIN or biometrics."));
   return { userId };
 }
 // "<user>.<expires>.<remember>.<password fingerprint>.<signature>": signed by

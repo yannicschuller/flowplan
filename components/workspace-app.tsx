@@ -1,5 +1,5 @@
 "use client";
-import { setMailAvailable } from "@/lib/mail-known";
+import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
@@ -61,7 +61,7 @@ import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
 import { InstallHint } from "./install-hint";
 import { OpenInApp } from "./open-in-app";
-import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
+import { actionLabel } from "./shortcut-labels";
 import { PageEdgeDrop } from "./split-edge";
 import { SPLIT_MIN, splitLimits } from "@/lib/split-layout";
 import { FrameDrop, MIN_FRAME_HEIGHT, MIN_FRAME_WIDTH, TabBar, boxVars, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
@@ -117,11 +117,10 @@ import { AiProvider, useAiRoute } from "./ai-context";
 import type { AiSummaryTarget } from "./ai-summary";
 import { aiUsable } from "@/lib/ai/client";
 import type { AiCardsStart } from "./study/ai-cards";
-import { CommandPalette, type CommandAction, type CommandPaletteProps, type PaletteDeck, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
+import type { CommandAction, CommandPaletteProps, PaletteDeck, PaletteHandle, PaletteOpenOptions } from "./command-palette";
 import { PageIconPicker } from "./page-icon-picker";
 import { VersionChanges } from "./version-changes";
 import { LinkPreview } from "./link-preview";
-import { Inbox } from "./inbox";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "./pointer-drag";
 import {
   checkOfflineOwner,
@@ -325,7 +324,8 @@ import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-p
 import { moveTargets, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MetaResolveDialog, moveIntro, ScopeChoice } from "./meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
-import { JournalView, localDay, localZone, type JournalDay } from "./journal-view";
+import { localDay, localZone } from "./journal-day";
+import type { JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
 import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
@@ -374,12 +374,7 @@ import {
   type Reader,
   type SinceVisit,
 } from "./page-activity";
-import {
-  JournalDayBar,
-  JournalLockScreen,
-  type DayEntry,
-  type JournalSettings,
-} from "./journal-parts";
+import type { DayEntry, JournalSettings } from "./journal-parts";
 import { JournalCompleted } from "./journal-completed";
 import type { ShareLink } from "@/lib/share-links";
 import { loadCatalog, loadedCatalog } from "@/lib/template-catalog-client";
@@ -464,6 +459,7 @@ import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
+import { isUndoSink } from "@/lib/system-undo";
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
@@ -598,6 +594,17 @@ const ShareDialog = dynamic(() => loadView(() => import("./share-dialog").then((
 // "Meine Aufgaben" brings the task status commands (Yjs): loaded when opened.
 // The lock screen of a protected page (#950): loaded when one is opened locked.
 const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
+// Journals (components/journal-view.tsx, journal-parts.tsx): the overview,
+// the bar above a day and the PIN lock, loaded when a journal opens.
+const JournalView = dynamic(() => loadView(() => import("./journal-view").then((m) => ({ default: m.JournalView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const JournalDayBar = dynamic(() => import("./journal-parts").then((m) => m.JournalDayBar), { ssr: false });
+const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+// The notifications screen (#inbox): loaded when it is opened.
+const Inbox = dynamic(() => loadView(() => import("./inbox").then((m) => ({ default: m.Inbox }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+// The shortcut overlay and the command palette: loaded with their first
+// opening (by shortcut too: they open as soon as their code is there).
+const KeyboardShortcuts = dynamic(() => import("./keyboard-shortcuts").then((m) => m.KeyboardShortcuts), { ssr: false });
+const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette), { ssr: false });
 // The chat (#951, components/chat/): the screen and the sidebar section,
 // loaded only while chat is on for the workspace.
 const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
@@ -638,7 +645,7 @@ type PageData = DatabaseData & {
   };
   // Behind a journal PIN that was not entered yet – or a protected page
   // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
+  locked?: { journalId: string; title?: string; icon?: string; digits?: number | null; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
   // An unlocked protected page (#950): its space, the protected page above
   // (or itself) and until when the space stays open.
   protection?: { spaceId: string; rootId: string; until: number | null };
@@ -715,8 +722,10 @@ function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; activ
   );
 }
 // Typing there: "?" is a character, not the shortcut overlay.
+// (The whiteboard's field for the system undo gestures is no text, #1465.)
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
+  !isUndoSink(el) &&
   (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 // Menus and lists take letters for themselves (type to find an entry):
 // bare keys there are no shortcut either (the "G" of "G, then T", #967).
@@ -843,6 +852,8 @@ export default function WorkspaceApp({
     [mobile, setMobile] = useState(false),
     // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
     [shortcuts, setShortcuts] = useState(false),
+    // The overlay's code loads with its first opening; kept mounted after.
+    [shortcutsMounted, setShortcutsMounted] = useState(false),
     // The AI flashcards dialog and where it was opened from (the study
     // view, a selection in the editor, the command palette).
     [aiCards, setAiCards] = useState<AiCardsStart | null>(null),
@@ -1187,6 +1198,10 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (share) setShareMounted(true);
   }, [share]);
+  // So does the shortcut overlay.
+  useEffect(() => {
+    if (shortcuts) setShortcutsMounted(true);
+  }, [shortcuts]);
   useEffect(() => {
     const listen = (e: Event) => setReminderFor((e as CustomEvent<PageReminderTarget>).detail);
     window.addEventListener(PAGE_REMINDER_EVENT, listen);
@@ -1519,8 +1534,50 @@ export default function WorkspaceApp({
   // The quick search and command palette (components/command-palette.tsx):
   // its state is its own, so opening it and typing in it never re-render
   // the workspace (#610). Opened and closed through this handle.
-  const palette = useRef<PaletteHandle>(null);
-  const openSearch = useCallback((options?: PaletteOpenOptions) => palette.current?.open(options), []);
+  // Its code loads with the first opening: until then the wish waits, and
+  // what is typed meanwhile goes into its query (paletteTyping); the palette
+  // opens with both once mounted (paletteHandle), its field focused.
+  const palette = useRef<PaletteHandle | null>(null),
+    paletteWish = useRef<PaletteOpenOptions | null>(null),
+    paletteTyping = useRef<(() => void) | null>(null),
+    [paletteMounted, setPaletteMounted] = useState(false);
+  const paletteHandle = useCallback((handle: PaletteHandle | null) => {
+    palette.current = handle;
+    if (!handle) return;
+    paletteTyping.current?.();
+    const wish = paletteWish.current;
+    paletteWish.current = null;
+    if (wish) handle.open(wish);
+  }, []);
+  const openSearch = useCallback((options?: PaletteOpenOptions) => {
+    if (palette.current) return palette.current.open(options);
+    paletteWish.current = { ...paletteWish.current, ...options };
+    setPaletteMounted(true);
+    if (paletteTyping.current) return;
+    const typed = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !paletteWish.current) return;
+      const query = paletteWish.current.query ?? "";
+      if (e.key === "Escape") {
+        paletteWish.current = null;
+        stop();
+        return;
+      }
+      if (e.key === "Backspace") paletteWish.current = { ...paletteWish.current, query: query.slice(0, -1) };
+      else if (e.key.length === 1) paletteWish.current = { ...paletteWish.current, query: query + e.key };
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    // Should the code never come (offline without it), typing works again.
+    const timer = window.setTimeout(() => stop(), 10_000);
+    const stop = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", typed, true);
+      paletteTyping.current = null;
+    };
+    window.addEventListener("keydown", typed, true);
+    paletteTyping.current = stop;
+  }, []);
   const closeSearch = () => palette.current?.close();
   const searchOpen = () => !!palette.current?.isOpen();
   // A new tab (#444): the quick search; the page picked opens in a new tab
@@ -2314,6 +2371,17 @@ export default function WorkspaceApp({
       }
     },
     [mutate, notifyError],
+  );
+  // The page title, saved while one types (#1408, components/title-save.ts).
+  const saveTitle = useCallback((title: string, id: string) => act({ action: "page.update", pageId: id, patch: { title } }), [act]);
+  // "Speichern …" while a title change waits; back to saved only from there,
+  // so the editor's own state of the text is not covered.
+  const titleState = useCallback(
+    (state: "saving" | "saved" | "failed") => {
+      if (state !== "saved") setStatus(state);
+      else if (saveStatus.get() === "saving") setStatus("saved");
+    },
+    [setStatus, saveStatus],
   );
   // "Jetzt sperren" on an unlocked protected page (#950): the space closes
   // for this session.
@@ -3824,7 +3892,10 @@ export default function WorkspaceApp({
   // (lib/feature-modules.ts) hides the tab and "Mail öffnen" as well.
   const mailShown = !!mailBoot && !boot.workspace.guest && featureShown("mail");
   // Mail cards in pages offer "Mail öffnen" only to people with the mail client.
-  useEffect(() => setMailAvailable(mailShown), [mailShown]);
+  useEffect(() => {
+    setMailAvailable(mailShown);
+    setMailClient(mailShown && mailBoot ? { boot: mailBoot, userId: boot.user.id } : null);
+  }, [mailShown, mailBoot, boot.user.id]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
@@ -6076,8 +6147,13 @@ export default function WorkspaceApp({
               run: () => void act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following }),
             },
             ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) }] : []),
-            { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
-            { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+            // Not for an end-to-end encrypted page, as in the page menu and Ctrl/⌘+P.
+            ...(!openPageData.encrypted
+              ? [
+                  { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
+                  { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
+                ]
+              : []),
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
             ...(openPageData.page.kind === "document" && !openPageData.locked
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
@@ -8381,7 +8457,8 @@ export default function WorkspaceApp({
                         ? () => setCommentsCompose((n) => n + 1)
                         : undefined
                     }
-                    onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                    onTitle={saveTitle}
+                    onTitleState={titleState}
                     aiTitle={
                       data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
                         ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
@@ -8477,6 +8554,9 @@ export default function WorkspaceApp({
                   ) : data.locked ? (
                     <JournalLockScreen
                       journalId={data.locked.journalId}
+                      title={data.locked.title}
+                      icon={data.locked.icon}
+                      digits={data.locked.digits}
                       canReset={!!data.locked.canReset}
                       passkey={!!data.locked.passkey}
                       appUnlock={data.locked.appUnlock}
@@ -8525,7 +8605,8 @@ export default function WorkspaceApp({
                               page={data.page}
                               readOnly={!editable}
                               kindOff={kindOff}
-                              onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                              onTitle={saveTitle}
+                    onTitleState={titleState}
                               title={
                                 data.encrypted?.encryptTitles ? (
                                   <EncryptedTitleInput
@@ -8676,7 +8757,8 @@ export default function WorkspaceApp({
                           readOnly={!editable}
                           kindOff={kindOff}
                           onIcon={editable ? () => setIconPicker(true) : undefined}
-                          onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                          onTitle={saveTitle}
+                    onTitleState={titleState}
                         />
                       }
                       more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
@@ -9129,7 +9211,7 @@ export default function WorkspaceApp({
         onSeen={() => api("/api/command", { action: "profile.updateNotes", seen: true })}
       />
       <FindInPage open={find.open} focusKey={find.key} onClose={() => setFind((f) => ({ ...f, open: false }))} />
-      <KeyboardShortcuts
+      {(shortcuts || shortcutsMounted) && <KeyboardShortcuts
         open={shortcuts}
         onClose={() => setShortcuts(false)}
         ai={!!uiAi?.features.write.ok}
@@ -9139,7 +9221,7 @@ export default function WorkspaceApp({
           setBoot((b) => ({ ...b, shortcuts: result.bindings }));
           setKeymapOverrides(result.bindings);
         }}
-      />
+      />}
       {spacePublish && <SpacePublishDialog spaceId={spacePublish} onClose={() => setSpacePublish(null)} onError={notifyError} />}
       {spaceExport && (
         <SpaceExportDialog spaces={boot.spaces} initial={spaceExport} onClose={() => setSpaceExport(null)} />
@@ -9274,8 +9356,8 @@ export default function WorkspaceApp({
           </button>
         </div>
       </Modal>
-      <CommandPalette
-        handle={palette}
+      {paletteMounted && <CommandPalette
+        handle={paletteHandle}
         workspaceId={boot.workspace.id}
         chatSearch={chatShown}
         onOpenChat={(hash, mode) => {
@@ -9300,7 +9382,7 @@ export default function WorkspaceApp({
           setCollectionDraft((d) => d && { ...d, name });
         }}
         onOpened={onPaletteOpened}
-      />
+      />}
       {/* Mounted with the first opening and kept: a closed panel keeps its
           conversation (and a running answer) for the next time. */}
       {canAsk && (askMounted || !!ask) && (
