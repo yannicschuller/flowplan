@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -17,6 +17,8 @@ const command = async (page: Page, data: Record<string, unknown>) => {
   expect(response.ok(), `${data.action}: ${response.status()}`).toBe(true);
   return await response.json();
 };
+// The select in a label (whose name also holds the options' texts).
+const field = (dialog: Locator, name: string) => dialog.locator("label").filter({ hasText: new RegExp(`^\\s*${name}`) }).locator("select");
 // An account of its own (uploading Flowlets is not for the demo).
 function account() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -113,8 +115,8 @@ test("dashboard: add a Flowlet as a tile, approve it there; its state survives, 
   await page.goto(`/#page=${dash}`);
   await page.getByRole("button", { name: "Erste Kachel hinzufügen" }).click();
   const dialog = page.getByRole("dialog", { name: "Kachel hinzufügen" });
-  await dialog.getByLabel("Art", { exact: true }).selectOption("flowlet");
-  await dialog.getByLabel("Flowlet", { exact: true }).selectOption({ label: "🔎 Probe · Probe" });
+  await field(dialog, "Art").selectOption("flowlet");
+  await field(dialog, "Flowlet").selectOption({ label: "🔎 Probe · Probe" });
   await dialog.getByRole("button", { name: "Hinzufügen" }).click();
   const tile = page.locator(".dashboard-tile.type-flowlet");
   await expect(tile.getByRole("heading", { name: "Probe" })).toBeVisible();
@@ -163,7 +165,7 @@ test("database: a view shown by a Flowlet, with the view's filter and sort and t
     await page.getByRole("button", { name: "Ansicht hinzufügen" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Ansicht hinzufügen" });
     await dialog.locator(".view-type-card").filter({ hasText: "Flowlet" }).click();
-    await expect(dialog.getByLabel("Flowlet", { exact: true }).last()).toBeVisible();
+    await expect(field(dialog, "Flowlet")).toBeVisible();
     await dialog.getByRole("button", { name: "Ansicht erstellen" }).click();
   } else {
     const { database: now } = await (await page.request.get(`/api/pages/${db}`)).json();
