@@ -44,7 +44,7 @@ In den Einstellungen zeigt jede Version ihre Notiz, Datum, Autor und ob die KI d
 
 ## Einen Block auf einer Version halten {since=0.16.0}
 
-Ein Block folgt der aktiven Version. Soll einer bleiben, wie er ist, wähle unter dem Block **Version** und dort eine Version. Zur Wahl stehen Versionen, deren Berechtigungen schon einmal freigegeben wurden oder die nach keinen fragen. Wird die Version später gelöscht, läuft im Block die aktive und er sagt es dazu. Widgets der Startseite folgen immer der aktiven Version.
+Ein Block folgt der aktiven Version. Soll einer bleiben, wie er ist, wähle unter dem Block **Version** und dort eine Version. Zur Wahl stehen Versionen, deren Berechtigungen schon einmal freigegeben wurden oder die nach keinen fragen. Wird die Version später gelöscht, läuft im Block die aktive und er sagt es dazu. Soll eine Version nirgends mehr laufen, lösch sie also, statt nur eine neue zu aktivieren. Widgets der Startseite folgen immer der aktiven Version.
 
 ## Mit KI schreiben {since=0.16.0}
 

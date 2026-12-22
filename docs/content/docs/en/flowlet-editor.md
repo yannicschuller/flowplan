@@ -44,7 +44,7 @@ In the settings each version shows its note, date, author and whether the AI wro
 
 ## Keep a block on one version {since=0.16.0}
 
-A block follows the active version. To keep one as it is, choose **Version** below the block and pick a version. You can choose versions whose permissions were approved before, or that ask for none. If the version is deleted later, the block runs the active one and says so. Widgets on the home page always follow the active version.
+A block follows the active version. To keep one as it is, choose **Version** below the block and pick a version. You can choose versions whose permissions were approved before, or that ask for none. If the version is deleted later, the block runs the active one and says so. So a version that should stop running everywhere has to be deleted, not just replaced. Widgets on the home page always follow the active version.
 
 ## Write with AI {since=0.16.0}
 

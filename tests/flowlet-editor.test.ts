@@ -242,6 +242,7 @@ test("publishing with a note, drafts beside versions, rollback, pinned versions"
   const published = list.versions.find((v) => v.hash === v2.hash)!;
   assert.deepEqual([published.version, published.note, published.source, published.author], ["1.1.0", "Schneller", "editor", "fe-creator"]);
   assert.equal(list.versions.find((v) => v.hash === v1.hash)!.note, "Erste Fassung");
+  assert.equal((await flowlets.flowletVersions(guest, v1.id)).versions.some((v) => v.author), false, "guests learn no member's name");
   assert.match(v2.hash, /^[0-9a-f]{64}$/);
   assert.equal((await get(`/ext/${v1.id}/${v2.hash}/app.js`)).status, 200);
 

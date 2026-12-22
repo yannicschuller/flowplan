@@ -29,7 +29,7 @@ import { z } from "zod";
 import { rmSync } from "node:fs";
 import { all, audit, id, lockFor, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
-import { requireMember, requirePage } from "./permissions";
+import { isGuest, requireMember, requirePage } from "./permissions";
 import { requireModuleIn } from "./workspace-modules";
 import { moduleOff, requireModule } from "./instance-modules";
 import { instanceSettings } from "./instance-settings";
@@ -400,6 +400,8 @@ export async function flowletVersions(user: Identity, pluginId: string) {
     "SELECT v.*,u.name author FROM plugin_versions v LEFT JOIN users u ON u.id=v.created_by WHERE v.plugin_id=? AND v.draft_by IS NULL ORDER BY v.created_at DESC",
     row.id,
   );
+  // Guests do not learn the workspace's members.
+  const guest = await isGuest(user, row.workspace_id);
   return {
     active: row.active_version,
     canManage: await requireManager(user, row).then(
@@ -421,7 +423,7 @@ export async function flowletVersions(user: Identity, pluginId: string) {
           // What changed, who published it and where it came from ('upload',
           // 'editor', 'ai', 'cli', 'marketplace').
           note: v.note,
-          author: v.author || "",
+          author: guest ? "" : v.author || "",
           source: v.source,
           // A block may be pinned to it.
           pinnable: !!(await runningVersion(row, v.hash)),

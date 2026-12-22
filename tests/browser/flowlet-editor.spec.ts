@@ -34,6 +34,13 @@ async function start(page: Page) {
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspace.id}`)).json();
   return { workspace: workspace.id as string, space: boot.spaces[0].id as string };
 }
+// The settings of the block extensions; they belong to the level "Experte".
+async function openSettings(page: Page) {
+  await page.goto("/#settings/extensions");
+  const anyway = page.getByRole("button", { name: "Trotzdem zeigen" });
+  await expect(anyway.or(page.getByRole("button", { name: "Neues Flowlet" }))).toBeVisible({ timeout: 20_000 });
+  if (await anyway.isVisible()) await anyway.click();
+}
 const editorOf = (page: Page) => page.getByRole("dialog").filter({ has: page.locator(".flowlet-editor-body") });
 // On a phone the editor shows one area at a time.
 async function area(page: Page, mobile: boolean, name: string) {
@@ -56,7 +63,7 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
     if (r.url().includes("/api/flowlets/records")) records.push(r.url());
   });
 
-  await page.goto("/#settings/extensions");
+  await openSettings(page);
   await page.getByRole("button", { name: "Neues Flowlet" }).click();
   await page.getByRole("textbox", { name: "Wie soll das Flowlet heißen?" }).fill("Leseliste");
   await page.getByRole("button", { name: "Erstellen", exact: true }).click();
@@ -154,7 +161,7 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   await expect(inBlock.getByText("Roman: Momo", { exact: true })).toBeVisible({ timeout: 20_000 });
 
   // Rolled back in the settings.
-  await page.goto("/#settings/extensions");
+  await openSettings(page);
   const older = page.locator(".flowlet-version").filter({ hasText: "Erste Fassung" });
   await older.getByRole("button", { name: "Aktivieren" }).click();
   await expect(older.getByText("Aktiv", { exact: true })).toBeVisible();
