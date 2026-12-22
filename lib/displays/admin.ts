@@ -78,7 +78,8 @@ export type AdminDisplay = {
   // "signedOut": without a token (signed itself out, 90 days away).
   status: "online" | "offline" | "waiting" | "signedOut";
   lastSeenAt: number | null;
-  // What it says it shows: an item's id, room, call, present or off.
+  // What it says it shows: an item's id or a word of the contract; newer
+  // apps may say words this server does not know.
   showing: string;
   error: string;
   lang: string | null;
@@ -259,6 +260,7 @@ async function pair(user: Identity, headers: Headers | null, b: z.infer<typeof p
   if (!(await displaysOn())) throw new HttpError(409, ct("Displays sind ausgeschaltet. Schalte sie zuerst ein.", "Displays are switched off. Switch them on first."));
   if (!(await memberRole(user, b.workspaceId))) throw new HttpError(403, ct("Wähle einen Arbeitsbereich, in dem du Mitglied bist.", "Choose a workspace you are a member of."));
   await checkRoom(b.workspaceId, b.roomId);
+  let replaced: string | null = null;
   const display = await acceptPairing(
     user.id,
     headers,
@@ -266,10 +268,10 @@ async function pair(user: Identity, headers: Headers | null, b: z.infer<typeof p
     async (device, tokenHash) => {
       const facts = [device.platform, device.model, device.appVersion, device.osVersion, device.deviceId, device.lang] as const;
       if (b.displayId) {
-        // A new screen (or the same one after signing out) takes over an
-        // entry with its playlist and schedule.
+        // A new screen takes over an entry that signed out, or the same
+        // device its own again: the administrator chose it by name.
         const existing = await requireDisplay(b.displayId);
-        if (existing.token_hash) throw new HttpError(409, ct("Dieses Display ist noch angemeldet.", "This display is still signed in."));
+        if (existing.token_hash && existing.device_id !== device.deviceId) throw new HttpError(409, ct("Dieses Display ist noch angemeldet.", "This display is still signed in."));
         if (existing.workspace_id !== b.workspaceId) throw new HttpError(409, ct("Dieses Display gehört zu einem anderen Arbeitsbereich.", "This display belongs to another workspace."));
         await run(
           "UPDATE displays SET name=?,kind=?,room_id=?,zone=?,platform=?,model=?,app_version=?,os_version=?,device_id=?,device_lang=?,token_hash=?,paired_at=?,first_used_at=NULL,last_seen_at=NULL,showing='',error='',uptime=NULL WHERE id=?",
@@ -282,6 +284,7 @@ async function pair(user: Identity, headers: Headers | null, b: z.infer<typeof p
           now,
           existing.id,
         );
+        if (existing.token_hash) replaced = existing.id;
         return { id: existing.id };
       }
       await lockFor("displays");
@@ -307,6 +310,8 @@ async function pair(user: Identity, headers: Headers | null, b: z.infer<typeof p
     },
     now,
   );
+  // The device's earlier token is no token any more.
+  if (replaced) signalDisplay(replaced, "end");
   await audit(user.id, "display.pair", display.id, b.name);
   return display.id;
 }

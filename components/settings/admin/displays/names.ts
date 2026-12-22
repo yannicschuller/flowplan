@@ -32,3 +32,26 @@ export function itemName(item: { type: DisplayItemType; title: string | null; co
 }
 // Whether a room can be used in a workspace (null: a room of all of them).
 export const roomOpenTo = (room: { workspaces: string[] | null }, workspaceId: string | undefined) => !!workspaceId && (!room.workspaces || room.workspaces.includes(workspaceId));
+// What a display says it shows, besides its items (docs/specs/displays.md §3
+// "heartbeat"); null for what this version does not know.
+export function showingName(showing: string, t: T): string | null {
+  switch (showing) {
+    case "room":
+      return t("Raumansicht", "room view");
+    case "call":
+      return t("Anruf", "call");
+    case "present":
+      return t("Präsentation", "presentation");
+    case "share":
+      return t("geteilter Bildschirm", "shared screen");
+    case "message":
+      return t("Nachricht", "message");
+    case "welcome":
+      return t("Begrüßung", "welcome screen");
+    case "starting":
+      return t("startet gerade", "starting up");
+    case "off":
+      return t("schwarzer Bildschirm (Zeitplan)", "black screen (schedule)");
+  }
+  return null;
+}

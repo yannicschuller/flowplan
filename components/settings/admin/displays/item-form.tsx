@@ -2,6 +2,7 @@
 // What a display shows (#1473): the type, then the page or database view
 // (found by name on the server, only what this administrator may read), the
 // rooms, or the texts of a welcome screen and QR codes.
+import dynamic from "next/dynamic";
 import { useEffect, useId, useState } from "react";
 import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
 import type { AdminDisplayItem, DisplayTarget } from "@/lib/displays/admin";
@@ -12,6 +13,8 @@ import { Select } from "../../../select";
 import { SettingsBlock, SettingsFooter, SettingsGroup, SettingsRow } from "../../../settings-dialog";
 import { api } from "../../../ui";
 import { typeNames } from "./names";
+
+const MediaPickerDialog = dynamic(() => import("../../../media-picker"), { ssr: false });
 
 export type ItemDraft = { type: DisplayItemType; config: ItemConfig; title: string };
 const TYPES: DisplayItemType[] = ["dashboard", "announcements", "calendar", "board", "page", "picture", "roomPlan", "welcome", "qr"];
@@ -39,6 +42,8 @@ export function ItemForm({
   const [roomIds, setRooms] = useState<string[]>(start && "roomIds" in start ? start.roomIds : rooms.map((r) => r.id));
   const [welcome, setWelcome] = useState(start && "headline" in start ? { ...start, guests: start.guests.join("\n") } : { headline: t("Willkommen", "Welcome"), guests: "", text: "" });
   const [codes, setCodes] = useState<Qr[]>(start && "items" in start ? start.items : [{ title: "", text: "", qr: "" }]);
+  const [picking, setPicking] = useState(false);
+  const picture = "imageFileId" in welcome ? welcome.imageFileId : undefined;
   const byPage = !["roomPlan", "welcome", "qr"].includes(type);
   const byView = ["board", "calendar", "announcements"].includes(type);
   const guests = welcome.guests
@@ -107,6 +112,35 @@ export function ItemForm({
             <SettingsRow label={t("Text", "Text")} htmlFor={`${id}-text`} wide>
               <textarea id={`${id}-text`} rows={3} maxLength={1000} value={welcome.text} onChange={(e) => setWelcome({ ...welcome, text: e.target.value })} />
             </SettingsRow>
+            <SettingsRow label={t("Bild", "Picture")} hint={t("Aus der Mediathek des Arbeitsbereichs.", "From the workspace's media library.")}>
+              {picture && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="display-welcome-picture" src={`/api/files/${picture}`} alt={t("Gewähltes Bild", "Chosen picture")} />
+              )}
+              <button type="button" className="button compact" onClick={() => setPicking(true)}>
+                {picture ? t("Bild ändern", "Change picture") : t("Bild auswählen", "Choose picture")}
+              </button>
+              {picture && (
+                <button type="button" className="button compact" onClick={() => setWelcome({ headline: welcome.headline, guests: welcome.guests, text: welcome.text })}>
+                  {t("Bild entfernen", "Remove picture")}
+                </button>
+              )}
+            </SettingsRow>
+            {picking && (
+              <MediaPickerDialog
+                open
+                workspaceId={workspaceId}
+                pageId=""
+                filters={["images"]}
+                intro={t("Bilder aus allen Seiten, die du lesen kannst. Das Display zeigt das Bild, solange du es lesen darfst.", "Pictures from all pages you can read. The display shows the picture as long as you may read it.")}
+                choose={async (item) => ({ id: item.id, url: item.url, name: item.name, mime: item.mime, size: item.size })}
+                onPick={(file) => {
+                  setWelcome({ ...welcome, imageFileId: file.id });
+                  setPicking(false);
+                }}
+                onClose={() => setPicking(false)}
+              />
+            )}
           </>
         )}
         {type === "qr" &&

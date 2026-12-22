@@ -17,13 +17,13 @@ Displays sind ausgeschaltet, bis eine Administratorin oder ein Administrator dor
 1. Öffne Flowplan auf dem Bildschirm. Er zeigt einen Code aus acht Zeichen und einen QR-Code, zehn Minuten lang gültig.
 2. Gib den Code unter **Einstellungen → Instanz → Displays** ein oder scanne den QR-Code mit dem Handy.
 3. Prüfe das angezeigte Gerät. **Koppel es nur, wenn du genau diesen Code auf dem Bildschirm vor dir siehst**; sonst **Ablehnen**.
-4. Wähle Arbeitsbereich, Name und Art (**Anzeige im Büro**, **Im Besprechungsraum**, **An der Tür**), bei Bedarf den Raum. Danach öffnet sich das Display, und du legst die Inhalte fest.
+4. Wähle Arbeitsbereich, Name und Art (**Anzeige im Büro**, **Im Besprechungsraum**, **An der Tür**), bei Bedarf den Raum. War das Gerät schon einmal gekoppelt, ist sein bisheriger Eintrag vorausgewählt. Danach öffnet sich das Display, und du legst die Inhalte fest.
 
 Du koppelst nur in Arbeitsbereiche, in denen du selbst Mitglied bist. Ein Display, das sich abgemeldet hat, bleibt in der Liste; beim nächsten Koppeln übernimmst du unter **Eintrag** seine Playlist und seinen Zeitplan.
 
 ## Inhalte und Leserechte {since=0.16.0}
 
-Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, Ankündigungen (eine Datenbankansicht), Kalender, Boards, Dokumente, Whiteboards als Bild, die Raumübersicht, eine Willkommensseite mit Gästen und QR-Codes. Jeder Inhalt kann eine eigene Dauer haben, sonst gilt der **Wechsel**.
+Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, Ankündigungen (eine Datenbankansicht), Kalender, Boards, Dokumente, Whiteboards als Bild, die Raumübersicht, eine Willkommensseite mit Gästen und einem Bild aus der Mediathek, und QR-Codes. Jeder Inhalt kann eine eigene Dauer haben, sonst gilt der **Wechsel**.
 
 - Du gibst Inhalte **mit deinen Leserechten** frei. Verlierst du den Zugriff oder wird dein Konto deaktiviert, verschwindet der Inhalt vom Display. Die Liste nennt, mit wessen Rechten ein Display zeigt.
 - **Mit meinen Rechten zeigen** übernimmt einen Inhalt, den jemand anderes zugewiesen hat.

@@ -108,6 +108,7 @@ test("pairing: a code, an administrator, the token until it is used once", async
   assert.match(p.secret, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(p.url, `${ORIGIN}/#settings/displays/pair/${p.code}`);
   assert.equal(p.pollMs, 3000);
+  assert.equal(p.expiresAt - p.at, PAIR_MS, "the server's clock, to count down by");
   assert.ok(Math.abs(p.expiresAt - Date.now() - PAIR_MS) < 5000);
   assert.deepEqual((await poll(p)).body, { state: "waiting", pollMs: 3000 });
 
@@ -330,12 +331,35 @@ test("switched off, removed, signed out, 90 days away: what the token still does
   assert.equal((await one<{ token_hash: string | null }>("SELECT token_hash FROM displays WHERE id=?", f.id))!.token_hash, null);
 });
 
+test("the same device again: its entry is suggested, taken over only when an administrator says so", async () => {
+  const deviceId = randomUUID();
+  const d = await paired({ name: "Hall" }, { deviceId });
+  await act(anna, content(d.id, [item(news)]));
+  await call("state", { token: d.token });
+  const again = (await ask({ deviceId })).body;
+  assert.equal((await act(anna, { action: "pair.check", code: again.code })).device.knownAs, d.id);
+  assert.equal((await poll(again)).body.state, "waiting");
+  assert.equal((await call("state", { token: d.token })).status, 200, "asking alone changes nothing: a deviceId is no secret");
+  const { paired: same } = await act(anna, { action: "pair", code: again.code, ...pairFields, name: "Hall", displayId: d.id });
+  assert.equal(same, d.id);
+  assert.equal((await call("state", { token: d.token })).status, 401, "one token per entry");
+  assert.equal((await call("state", { token: (await poll(again)).body.token })).body.playlist.items.length, 1);
+  // Another device does not take over an entry that is signed in.
+  const other = (await ask()).body;
+  assert.equal((await act(anna, { action: "pair.check", code: other.code })).device.knownAs, null);
+  assert.equal(await status(() => act(anna, { action: "pair", code: other.code, ...pairFields, displayId: d.id })), 409);
+});
+
 test("the heartbeat: what the screen shows, online for three minutes", async () => {
   const d = await paired();
   assert.deepEqual((await call("heartbeat", { token: d.token, body: { appVersion: "1.6.0", osVersion: "19.2", showing: "room", uptime: 3600, error: null, later: true } })).body, { ok: true });
   const look = async (now = Date.now()) => (await adminDisplays(anna, now)).displays.find((x) => x.id === d.id)!;
   const seen = await look();
   assert.deepEqual([seen.status, seen.showing, seen.appVersion, seen.error], ["online", "room", "1.6.0", ""]);
+  for (const showing of ["share", "message", "welcome", "starting", "something-new"]) {
+    assert.equal((await call("heartbeat", { token: d.token, body: { showing } })).status, 200);
+    assert.equal((await look()).showing, showing);
+  }
   assert.equal((await look(Date.now() + 4 * 60_000)).status, "offline");
 });
 

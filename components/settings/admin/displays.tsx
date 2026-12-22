@@ -18,7 +18,7 @@ import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import { DisplayEditor } from "./displays/edit";
-import { itemName, kindNames, platformNames, roomOpenTo, typeNames } from "./displays/names";
+import { itemName, kindNames, platformNames, roomOpenTo, showingName, typeNames } from "./displays/names";
 
 // The code in the address, once: "K7QM2WPD" of …/displays/pair/K7QM2WPD.
 function linkedCode() {
@@ -136,16 +136,13 @@ function DisplayRow({ display: d, onOpen }: { display: AdminDisplay; onOpen: () 
   const names = typeNames(t);
   const current = d.items.find((i) => i.id === d.showing);
   // What the screen last said it shows, else its playlist.
+  const showing = d.status !== "online" ? null : current ? itemName(current, names, t) : showingName(d.showing, t);
   const shows =
-    d.status === "online" && current
-      ? t(`Zeigt: ${itemName(current, names, t)}`, `Shows: ${itemName(current, names, t)}`)
-      : d.status === "online" && d.showing === "room"
-        ? t("Zeigt: Raumansicht", "Shows: room view")
-        : d.status === "online" && d.showing === "off"
-          ? t("Bildschirm schwarz (Zeitplan)", "Screen black (schedule)")
-          : d.items.length
-            ? t(`Playlist: ${d.items.map((i) => itemName(i, names, t)).join(", ")}`, `Playlist: ${d.items.map((i) => itemName(i, names, t)).join(", ")}`)
-            : t("Noch keine Inhalte", "No content yet");
+    showing !== null
+      ? t(`Zeigt: ${showing}`, `Shows: ${showing}`)
+      : d.items.length
+        ? t(`Playlist: ${d.items.map((i) => itemName(i, names, t)).join(", ")}`, `Playlist: ${d.items.map((i) => itemName(i, names, t)).join(", ")}`)
+        : t("Noch keine Inhalte", "No content yet");
   const sharers = [...new Map(d.items.filter((i) => i.sharedBy).map((i) => [i.sharedBy!.id, i.sharedBy!.name])).values()];
   const lost = d.items.filter((i) => i.unavailable).length;
   return (
@@ -249,14 +246,17 @@ function PairDisplay({ view, post, onPaired }: { view: AdminDisplays; post: (bod
 function PairForm({ view, device, busy, onPair, onDecline, onCancel }: { view: AdminDisplays; device: PendingDisplay; busy: boolean; onPair: (fields: Record<string, unknown>) => void; onDecline: () => void; onCancel: () => void }) {
   const t = useT();
   const id = useId();
-  const [workspaceId, setWorkspace] = useState(view.workspaces[0]?.id ?? "");
-  const [displayId, setDisplay] = useState("");
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<AdminDisplay["kind"]>("wall");
-  const [roomId, setRoom] = useState("");
+  // This device was here before: its entry is suggested, so name, room and
+  // playlist stay – the administrator decides.
+  const before = view.displays.find((d) => d.id === device.knownAs && d.workspace?.member) ?? null;
+  const [workspaceId, setWorkspace] = useState(before?.workspace?.id ?? view.workspaces[0]?.id ?? "");
+  const [displayId, setDisplay] = useState(before?.id ?? "");
+  const [name, setName] = useState(before?.name ?? "");
+  const [kind, setKind] = useState<AdminDisplay["kind"]>(before?.kind ?? "wall");
+  const [roomId, setRoom] = useState(before?.room?.id ?? "");
   const rooms = view.rooms.filter((r) => roomOpenTo(r, workspaceId));
   // Entries whose screen signed out: a new screen may take one over.
-  const free = view.displays.filter((d) => d.status === "signedOut" && d.workspace?.id === workspaceId);
+  const free = view.displays.filter((d) => (d.status === "signedOut" || d.id === before?.id) && d.workspace?.id === workspaceId);
   const takeOver = (value: string) => {
     setDisplay(value);
     const existing = free.find((d) => d.id === value);
@@ -301,7 +301,11 @@ function PairForm({ view, device, busy, onPair, onDecline, onCancel }: { view: A
         </Select>
       </SettingRow>
       {free.length > 0 && (
-        <SettingRow id={`${id}-entry`} label={t("Eintrag", "Entry")} description={t("Ein abgemeldetes Display weiterverwenden: Playlist und Zeitplan bleiben.", "Reuse a display that signed out: its playlist and schedule stay.")}>
+        <SettingRow id={`${id}-entry`} label={t("Eintrag", "Entry")} description={
+            displayId && displayId === before?.id
+              ? t("Dieses Gerät war schon gekoppelt. Name, Raum, Playlist und Zeitplan bleiben; seine alte Anmeldung endet.", "This device was paired before. Name, room, playlist and schedule stay; its old sign-in ends.")
+              : t("Ein abgemeldetes Display weiterverwenden: Playlist und Zeitplan bleiben.", "Reuse a display that signed out: its playlist and schedule stay.")
+          }>
           <Select id={`${id}-entry`} className="control-md" value={displayId} onChange={(e) => takeOver(e.target.value)}>
             <option value="">{t("Neues Display", "New display")}</option>
             {free.map((d) => (

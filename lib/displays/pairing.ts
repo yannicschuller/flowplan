@@ -94,7 +94,7 @@ export async function startPairing(headers: Headers, input: unknown, now = Date.
     );
     return fresh;
   });
-  return { pairId, secret, code, url: `${new URL(appUrl()).origin}/#settings/displays/pair/${code}`, expiresAt, pollMs: POLL_MS };
+  return { pairId, secret, code, url: `${new URL(appUrl()).origin}/#settings/displays/pair/${code}`, at: now, expiresAt, pollMs: POLL_MS };
 }
 
 const pollInput = z.object({ pairId: z.uuid(), secret: z.string().min(1).max(200) });
@@ -116,7 +116,11 @@ export async function pollPairing(input: unknown, now = Date.now()): Promise<Pol
 
 /* ---------- The administrator's side (rights checked by the caller) ---------- */
 
-export type PendingDisplay = { platform: DisplayPlatform; model: string; appVersion: string; osVersion: string; lang: string; expiresAt: number };
+// knownAs: the entry this device had before (its deviceId, which is no
+// secret: a suggestion for the administrator, never taken over by itself).
+export type PendingDisplay = { knownAs: string | null; platform: DisplayPlatform; model: string; appVersion: string; osVersion: string; lang: string; expiresAt: number };
+
+const deviceOf = (pair: PairRow) => ({ platform: pair.platform, model: pair.model, appVersion: pair.app_version, osVersion: pair.os_version, lang: pair.lang, expiresAt: Number(pair.expires_at) });
 
 // "k7qm 2wpd" → the waiting pairing. Every attempt counts: per
 // administrator and per address, so nobody finds a code by trying.
@@ -134,7 +138,8 @@ async function waitingPair(actorId: string, headers: Headers | null, input: unkn
 
 export async function pendingDisplay(actorId: string, headers: Headers | null, code: unknown, now = Date.now()): Promise<PendingDisplay> {
   const pair = await waitingPair(actorId, headers, code, now);
-  return { platform: pair.platform, model: pair.model, appVersion: pair.app_version, osVersion: pair.os_version, lang: pair.lang, expiresAt: Number(pair.expires_at) };
+  const before = await one<{ id: string }>("SELECT id FROM displays WHERE device_id=? ORDER BY COALESCE(last_seen_at,paired_at) DESC,id LIMIT 1", pair.device_id);
+  return { knownAs: before?.id ?? null, ...deviceOf(pair) };
 }
 
 // Uses the code up: `attach` stores the display with the hash of its new
@@ -143,7 +148,7 @@ export async function acceptPairing<T extends { id: string }>(
   actorId: string,
   headers: Headers | null,
   code: unknown,
-  attach: (device: PendingDisplay & { deviceId: string }, tokenHash: string) => Promise<T>,
+  attach: (device: ReturnType<typeof deviceOf> & { deviceId: string }, tokenHash: string) => Promise<T>,
   now = Date.now(),
 ): Promise<T> {
   const pair = await waitingPair(actorId, headers, code, now);
@@ -154,7 +159,7 @@ export async function acceptPairing<T extends { id: string }>(
     );
     if (!claimed) throw new HttpError(409, ct("Dieser Code wurde gerade schon benutzt.", "This code was just used."));
     const display = await attach(
-      { platform: pair.platform, model: pair.model, appVersion: pair.app_version, osVersion: pair.os_version, lang: pair.lang, expiresAt: Number(pair.expires_at), deviceId: pair.device_id },
+      { ...deviceOf(pair), deviceId: pair.device_id },
       hashDisplayToken(token),
     );
     await run("UPDATE display_pairs SET display_id=? WHERE id=?", display.id, pair.id);
